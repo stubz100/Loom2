@@ -3847,6 +3847,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/mesh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Mesh Put
+         * @description RS2b (D197 G2, Q16): the version's image → 3D settings kept without a run — a place's, whose moving things' models are made from
+         *     them (a character's shell and a prop's model keep theirs with their run).
+         */
+        put: operations["profile_mesh_put_story_profiles__pid__versions__vid__mesh_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles/{pid}/versions/{vid}/model": {
         parameters: {
             query?: never;
@@ -4086,6 +4107,27 @@ export interface paths {
          *     bake).
          */
         post: operations["profile_set_fit_story_profiles__pid__versions__vid__set_fit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/set/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Set Run Put
+         * @description RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,
+         *     as the run forms show them. A model the build does not offer for the loop is refused.
+         */
+        put: operations["profile_set_run_put_story_profiles__pid__versions__vid__set_run_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6636,6 +6678,10 @@ export interface components {
             samplers: string[];
             /** Schedulers */
             schedulers: string[];
+            /** Set */
+            set?: {
+                [key: string]: unknown;
+            };
             stage: components["schemas"]["StageCaps"];
             story?: components["schemas"]["StoryCaps"] | null;
             /** Te Alternates */
@@ -12945,6 +12991,7 @@ export interface components {
             poses: {
                 [key: string]: components["schemas"]["Pose-Output"];
             };
+            set_run: components["schemas"]["SetRun-Output"] | null;
             /** Shell Asset Id */
             shell_asset_id: string | null;
             /** Shell From */
@@ -14288,6 +14335,104 @@ export interface components {
             place_set: components["schemas"]["PlaceSet-Input"];
             /** Revision */
             revision: number;
+        };
+        /**
+         * SetRun
+         * @description RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
+         *     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
+         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
+         *     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).
+         */
+        "SetRun-Input": {
+            /**
+             * Clean Feather
+             * @default 8
+             */
+            clean_feather?: number;
+            /**
+             * Crowd Strength
+             * @default 0.6
+             */
+            crowd_strength?: number;
+            /**
+             * Decimation
+             * @default 2
+             */
+            decimation?: number;
+            /**
+             * Fill Expand
+             * @default 6
+             */
+            fill_expand?: number;
+            /**
+             * Fill Feather
+             * @default 8
+             */
+            fill_feather?: number;
+            /** Lens Deg */
+            lens_deg?: number | null;
+            /** Loop Model Id */
+            loop_model_id?: string | null;
+            /**
+             * Loop Preset
+             * @default draft
+             */
+            loop_preset?: string;
+            /**
+             * Relief
+             * @default cut
+             * @enum {string}
+             */
+            relief?: "cut" | "sheet";
+        };
+        /**
+         * SetRun
+         * @description RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
+         *     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
+         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
+         *     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).
+         */
+        "SetRun-Output": {
+            /**
+             * Clean Feather
+             * @default 8
+             */
+            clean_feather: number;
+            /**
+             * Crowd Strength
+             * @default 0.6
+             */
+            crowd_strength: number;
+            /**
+             * Decimation
+             * @default 2
+             */
+            decimation: number;
+            /**
+             * Fill Expand
+             * @default 6
+             */
+            fill_expand: number;
+            /**
+             * Fill Feather
+             * @default 8
+             */
+            fill_feather: number;
+            /** Lens Deg */
+            lens_deg: number | null;
+            /** Loop Model Id */
+            loop_model_id: string | null;
+            /**
+             * Loop Preset
+             * @default draft
+             */
+            loop_preset: string;
+            /**
+             * Relief
+             * @default cut
+             * @enum {string}
+             */
+            relief: "cut" | "sheet";
         };
         /**
          * SetSource
@@ -24341,6 +24486,42 @@ export interface operations {
             };
         };
     };
+    profile_mesh_put_story_profiles__pid__versions__vid__mesh_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeshSettings-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     profile_model_pick_story_profiles__pid__versions__vid__model_put: {
         parameters: {
             query?: never;
@@ -24821,6 +25002,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetFitQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_set_run_put_story_profiles__pid__versions__vid__set_run_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRun-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
                 };
             };
             /** @description Validation Error */

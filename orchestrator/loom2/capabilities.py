@@ -74,7 +74,7 @@ def capabilities(svc: Services) -> dict:
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
-            "mesh": _mesh(svc, variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "cut": _cut(svc)}   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
+            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "cut": _cut(svc)}   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
 
 
 def _sample_models(svc: Services, variant: str) -> list[dict]:
@@ -280,6 +280,18 @@ def _mouth_model(svc: Services) -> dict:
     why = lipsync_available(s)
     return {"available": why is None, "why": why, "steps": s.lipsync.steps, "guidance": s.lipsync.guidance, "seconds_per_77": SECONDS_PER_77,
             "licence": "LatentSync 1.5 — the code Apache-2.0, the weights OpenRAIL++ (the full variant only)"}
+
+
+def _set(variant: str) -> dict:
+    """RS2b (D197 G2): a place's set jobs — the model that reads the set picture's depth (the fit's tile) and the video models that run a
+    crowd's or walkers' loop from a first to a last frame, each with its presets (the loop's tiles); the default first."""
+    def card(s: Any) -> dict:
+        return {"id": s.id, "label": s.label, "short": s.short or s.label, "hint": s.hint}
+    fit = registry.get(registry.default_model("set", variant)) if any(s.recipes.default_for and "set" in s.recipes.default_for for s in registry.SPECS.values()) else None
+    default = registry.default_model("i2v", variant)
+    loops = sorted((s for s in registry.SPECS.values() if s.recipes.flf and _offered(s, variant)), key=lambda s: (s.id != default, s.order))
+    return {"fit_models": [card(fit)] if fit is not None else [],
+            "loop_models": [{**card(s), "presets": list(s.video.presets), "seconds": s.estimates.base_seconds} for s in loops]}
 
 
 def _mesh(svc: Services, variant: str) -> dict:

@@ -41,7 +41,7 @@ SURFACE: dict[str, list[str]] = {
     "Reangle": ["suites/generate/generateStore.ts"],
     "StageShot": ["suites/stage/stageStore.ts"],
     "ImageToMesh": ["suites/story/MeshRunForm.tsx", "suites/story/storyStore.ts"],
-    "ImageToSet": ["suites/stage/stageStore.ts", "suites/story/setBuilder.ts"],
+    "ImageToSet": ["suites/story/SetRunForms.tsx", "suites/stage/stageStore.ts", "suites/story/setBuilder.ts"],   # RS2b: the fit's form
     "Render": ["suites/story/episode/sequenceStore.ts", "suites/story/episode/SequencePanel.tsx"],
     "TTS": ["suites/story/storyStore.ts", "suites/story/VoicesBlock.tsx"],
     "CompRender": ["suites/animate/RenderSettingsBlock.tsx", "suites/animate/FinalSuite.tsx"],
@@ -61,6 +61,7 @@ STRUCTURAL = {
 
 ALLOW: dict[str, str] = {
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
+    "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
     "T2I.size_policy": "how a size off the model's grid is snapped — the panel shows the snapped size (T8), the policy is the server's",
     "I2V.size_policy": "as T2I's",
     "Segment.seeds": "segmentation is deterministic — the field exists for the queue's batch seam",
@@ -79,10 +80,6 @@ ALLOW: dict[str, str] = {
 }
 
 OWED: dict[str, str] = {
-    "ImageToSet.model_id": "RS2b — the set's run form (one model, MoGe-2: its tile)",
-    "ImageToSet.lens_deg": "RS2b — the set's run form (the place's route sends none; the stage's asks it)",
-    "ImageToSet.relief": "RS2b — the set's run form (cut is sent; sheet cannot be reached)",
-    "ImageToSet.decimation": "RS2b — the set's run form",
     "Keypoints.model_id": "RS9 — the body fit's form, or allowed as a measurement",
     "Keypoints.boxes": "RS9 — as above",
     "Keypoints.inset": "RS9 — as above",
@@ -115,11 +112,10 @@ ROUTES_OWED: list[str] = [
     "A28 / A29 the plate along the path and its keyframe Fills — RS6",
     "A34 / A35 the face pass and lip-sync — RS6",
     "A38 the stage clip (model, guide strength, seed) — RS6",
-    "A21 / A22 the crowd's and the walkers' loops (model, strength, frames, seed) — RS2b",
-    "A20 / A24 the Fills' and the clean's prompt leads, expand, feather — RS2b",
-    "A39 the turn test (preset, seed, frames) — RS2b",
-    "A14 a set's moving things (Pixal3D at the recipe's defaults) — RS2b",
-    "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults) — RS2b",
+    "A21 / A22 the crowd's and the walkers' words, frames and seed (the loop's model, preset and the refine are shown, RS2b) — RS2c",
+    "A20 / A24 the Fills' and the clean's prompt leads (their expand and feather are shown, RS2b) — RS2c",
+    "A39 the turn test (preset, seed, frames) — RS2c",
+    "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults) — RS2c",
 ]
 
 

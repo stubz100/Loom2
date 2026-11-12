@@ -41,7 +41,7 @@ export function RunForm({ testId, models, model, onModel, fields, values, onChan
 }) {
   return (
     <div className="run-form" data-testid={testId}>
-      <div className="run-row"><span>model</span><ModelCards items={models} value={model} onPick={onModel} label="the model that runs" time /></div>
+      {models.length > 0 && <div className="run-row"><span>model</span><ModelCards items={models} value={model} onPick={onModel} label="the model that runs" time /></div>}{/* none: the surface shows its own card (the set's, D186) */}
       {fields.map((f) => (
         <div className="run-row" key={f.key} data-field={f.key}>
           <span>{f.label}{f.help ? <> <Help text={f.help} /></> : null}</span>

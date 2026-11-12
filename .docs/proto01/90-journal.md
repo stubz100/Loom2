@@ -17102,3 +17102,43 @@ build, lint 63 warnings as before, settings audit 326 / 0, model literals 0, age
 (`MeshSettings`, `MeshCaps.models`); e2e alone 91 / 92 — the live character sheet's mention again (it passes alone, as on 2026-11-10 and in
 RS1's first run: a load-order flake that predates proto02, to be looked at), the prop's scenario now changes the faces in the form and finds
 them on the job and the version. The form's screenshot sent. No GPU job.
+
+## 2026-11-12 16:40 — RS2b: the set's run forms, the things' models on the place's settings; the shell at 1536 on the rig
+
+proto02 03's RS2, its second slice (D197 G2; Q16), on the author's "continue".
+
+- **`SetRun` on the place version** (`ProfileVersion.set_run`, PUT `…/set/run`; the fit runs before there is a set, so it is the version's):
+  the fit's **lens** (none: MoGe reads it), **relief** (cut · sheet — sheet could not be reached before) and **decimation**; the Fills'
+  **expand** and **feather**; a crowd's **refine** strength; the loop's **model** and **preset** (a crowd's and the walkers': any offered
+  first-to-last-frame video model, the default first — it always ran the i2v default); the clean's **feather**. The defaults are the old
+  constants (D120, D143, W21, E49b, D173, E57), said behind each ?. The fit's route, `prepare_fill`, `prepare_crowd`, `queue_crowd_loop`
+  and the clean read them.
+- **The forms** (`suites/story/SetRunForms.tsx`, on `RunForm`): the fit's above *Build the set ▶* with MoGe's tile, the painting's above
+  *Fill ▶* (the set's own model card stays the set's, D186), the loop's above the faces' rows; a change is kept at once.
+  `/capabilities.set` gives the fit's model and the loop's models with their presets (D65: no model id in the forms).
+- **The moving things' models** run the place version's image → 3D settings (`mesh_recipe`), shown as a form under the things' rows (PUT
+  `…/mesh` keeps them without a run).
+- **The exposure audit:** ImageToSet's lens, relief and decimation struck — 108 shown, 24 owed, 0 problems; eight server-built jobs listed.
+
+**Rig** (`scripts/rs2_shell_rig.py`: a scratch project, char01's A-pose front copied from stubz002, nothing written there; alone on the GPU):
+
+| char01's shell | how | seconds | triangles | file | peak VRAM |
+| --- | --- | --- | --- | --- | --- |
+| 1024 / 50 000 / seed 0 | queued by itself after the fit (D183), no settings kept | 264.2 (the engine starting, cold) | 49 560 | 22.4 MB | 8.63 GB |
+| 1536 / 100 000 / seed 0 | *Make the shell ▶* with the form's settings, kept on the version | 84.0 | 99 722 | 27.0 MB | 9.16 GB |
+
+The 1536 shell's texture is visibly sharper (the face, the tattoo, the straps; `.docs/proto01/img/rs2-shell-form.jpg`, sent). Its 84 s is
+not a clean cost: it ran right after the 1024 make of the same picture, and the engine reuses the stages whose inputs did not change — the
+form's cost line says so, and that 1536 alone is not measured. Both face counts came out as asked. The default stays 1024 / 50 000 unless the
+author prefers the other.
+
+The live character sheet's flake: the server takes the mention's pictures from v1's page, and in the failing runs that page gave a picture
+that is not v1's hero. Not found by reading; the scenario now prints v1's page, the picture and the profile when it fails (`DIAG live-sheet`).
+It passed in both full runs since.
+
+Owed (RS2c): the prompt leads as editable text (the Fills, the crowd, the clean — 05 §B22–B25), the crowd's words / frames / seed in the
+loop's form, the turn test's form, the bake's texel, the Bin's *Make a 3D prop…*.
+
+Checks: offline 901 (2 new, `test_rs2b_set_run.py`; the route snapshot gained the two PUTs), Vitest 822 + 3 skipped (eight fixtures gained
+`set_run`), typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the
+API contract regenerated; e2e alone 92 / 92 twice (7.0 and 7.2 min). One GPU session (the rig's two shells and the body fit).

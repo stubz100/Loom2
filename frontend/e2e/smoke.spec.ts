@@ -2200,6 +2200,12 @@ test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on 
   const m2 = second.recipe.mentions!.find((m) => m.profile_id === p1.id)!
   expect(m2.version).toBe('v1')
   expect(m2.group_id).toBe(v1.group_id)
+  if (!m2.asset_ids?.includes(hero)) {                                                                      // a load-order flake (journal 2026-11-11): say what v1's page held
+    const page1 = await api<unknown>('GET', `/groups/${v1.group_id}`).catch((e) => String(e))
+    const got = await api<unknown>('GET', `/assets/${m2.asset_ids?.[0]}`).catch((e) => String(e))
+    const prof = await api<unknown>('GET', `/story/profiles/${p1.id}`).catch((e) => String(e))
+    console.log('DIAG live-sheet', JSON.stringify({ hero, src: src.id, got: m2.asset_ids, v1, v2, page1, asset: got, prof }).slice(0, 6000))
+  }
   expect(m2.asset_ids).toContain(hero)                                                                      // v1's own hero, not v2's copy
   expect(second.recipe.refs?.filter((r) => r.mention === v1.group_id).map((r) => r.asset_id)).toContain(hero)
   expect(second.recipe.refs?.some((r) => r.mention === v2.group_id)).toBe(false)

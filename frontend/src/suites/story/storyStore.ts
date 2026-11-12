@@ -67,6 +67,9 @@ export function revealClass(cls: ProfileClass): void {
 export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; faces: number; seed: number }
 export const MESH_DEFAULTS: MeshSettings = { model_id: null, resolution: 1024, faces: 50000, seed: 0 }
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
+/** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
+export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; crowd_strength: number; loop_model_id: string | null; loop_preset: string; clean_feather: number }
+export const SET_RUN_DEFAULTS: SetRun = { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8 }
 
 export interface TrainOpts { model_id: string | null; steps: number; rank: number; resolution: number; name: string; setting: string; stage: boolean }
 const DEFAULT_TRAIN: TrainOpts = { model_id: null, steps: 1000, rank: 16, resolution: 512, name: '', setting: '', stage: true }
@@ -128,6 +131,9 @@ export interface StoryState {
   /** RS2 (G2, Q16): the image → 3D run form's settings not run yet, per version (`meshKey`) — the next make sends them and the version keeps them. */
   meshDraft: Record<string, MeshSettings>
   setMeshDraft: (pid: string, vid: string, m: MeshSettings) => void
+  /** RS2b (Q16): a place version's set-run settings, and its image → 3D settings (its moving things' models), kept at once. */
+  putSetRun: (pid: string, vid: string, run: SetRun) => Promise<void>
+  putMesh: (pid: string, vid: string, m: MeshSettings) => Promise<void>
   setShell: (assetId: string | null) => Promise<void>
   /** AP1b (D141): a character version's own pose saved (Animate's *Save for ‹character›*) or deleted; true when it landed. */
   saveCharacterPose: (pid: string, vid: string, name: string, pose: NonNullable<ProfileVersion['poses']>[string]) => Promise<boolean>
@@ -750,6 +756,14 @@ export const useStory = create<StoryState>()((set, get) => {
     },
     setSkeleton: (on) => set({ skeleton: on }),
     meshDraft: {},
+    putSetRun: async (pid, vid, run) => {
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/run', { params: { path: { pid, vid } }, body: run }))) }
+      catch (e) { toast(`The set's settings: ${detail(e)}`) }
+    },
+    putMesh: async (pid, vid, m) => {
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/mesh', { params: { path: { pid, vid } }, body: m }))) }
+      catch (e) { toast(`The 3D settings: ${detail(e)}`) }
+    },
     setMeshDraft: (pid, vid, m) => set({ meshDraft: { ...get().meshDraft, [meshKey(pid, vid)]: m } }),
     refitBody: (points) => inTurn(async () => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return false

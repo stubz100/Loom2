@@ -192,6 +192,38 @@ class MeshSettings(BaseModel):
     seed: int = Field(0, ge=0, le=2**31 - 1)
 
 
+class SetRun(BaseModel):
+    """RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
+    there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
+    reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
+    default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    lens_deg: float | None = Field(None, ge=10.0, le=120.0)   # the fit: the picture's horizontal field of view; None = MoGe reads it
+    relief: Literal["cut", "sheet"] = "cut"                  # the fit: the relief torn at depth edges, or one sheet
+    decimation: int = Field(2, ge=1, le=8)                   # the fit: every n-th point of the map
+    fill_expand: int = Field(6, ge=0, le=64)                 # a Fill: the selection grown by this many px
+    fill_feather: int = Field(8, ge=0, le=64)                # a Fill: its edge softened over this many px
+    crowd_strength: float = Field(0.6, ge=0.05, le=1.0)      # a crowd's start: how far the refine moves the face
+    loop_model_id: str | None = None                         # a crowd's or walkers' loop: a first-to-last-frame video model; None = the build's default
+    loop_preset: str = "draft"                               # … and its preset
+    clean_feather: int = Field(8, ge=0, le=64)               # the clean under the things: its edge
+
+
+def set_run(v: Any) -> "SetRun":
+    """RS2b: the version's set-run settings, the measured defaults when it keeps none."""
+    return getattr(v, "set_run", None) or SetRun()
+
+
+def loop_model(v: Any, variant: str | None) -> str:
+    """RS2b: the model a crowd's or walkers' loop runs — the one the form names when the build offers it and it runs from a first to a
+    last frame, else the build's default image-to-video model (D173)."""
+    want = set_run(v).loop_model_id
+    spec = registry.get(want) if want else None
+    if spec is not None and registry.offered(spec, variant) and spec.recipes.flf:
+        return spec.id
+    return registry.default_model("i2v", variant)
+
+
 def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict[str, Any]:
     """RS2: the image → 3D recipe of a version's shell or model — its kept settings (`MeshSettings`, the defaults when it has none) on the
     model it names, else the build's first offered one. ValueError when the build offers none, or not the one named."""
@@ -241,6 +273,7 @@ class ProfileVersion(BaseModel):
                                                   # the turn test's stance (S4), the skeleton bench's points (CS2)
     anim_ref_note: str | None = None              # S8: what the fit saw wrong in the reference's stance ("arms_close"); None = fine or not fitted
     anim_test_clip_id: str | None = None          # CA0: the last test animation of the reference (a turn on the spot, Wan Animate) — a clip id
+    set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the crowd, the clean); None = the defaults
     mesh: MeshSettings | None = None              # RS2 (G2, Q16): the image → 3D run form's settings (the shell's, a prop's model's); None = the defaults
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
     shell_from: str | None = None                 #   its figures are drawn in (bound to the skeleton); the reference it was made from (a newer one marks it stale)
@@ -2805,6 +2838,14 @@ class StoryStore(_ShotMixin, _FlowMixin):
             v.shell_asset_id, v.shell_from = asset_id, (source if asset_id else None)
             if v.body is not None:
                 v.body = with_sole(v.body, v.body_points, v.body_fit_from, v.shell_from, figure_box)
+        return self._change_version(pid, vid, apply)
+
+    def set_set_run(self, pid: str, vid: str, run: SetRun | None) -> Profile:
+        """RS2b (Q16): a place version's set-run settings, as its forms sent them (None: back to the defaults)."""
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "place":
+                raise ValueError("only a place has a set")
+            v.set_run = run
         return self._change_version(pid, vid, apply)
 
     def set_mesh_settings(self, pid: str, vid: str, settings: MeshSettings | None) -> Profile:

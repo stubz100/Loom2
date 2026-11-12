@@ -3295,6 +3295,11 @@
             "title": "Schedulers",
             "type": "array"
           },
+          "set": {
+            "additionalProperties": true,
+            "title": "Set",
+            "type": "object"
+          },
           "stage": {
             "$ref": "#/components/schemas/StageCaps"
           },
@@ -19042,6 +19047,16 @@
             "title": "Poses",
             "type": "object"
           },
+          "set_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetRun-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shell_asset_id": {
             "anyOf": [
               {
@@ -19114,6 +19129,7 @@
           "body_points",
           "anim_ref_note",
           "anim_test_clip_id",
+          "set_run",
           "mesh",
           "shell_asset_id",
           "shell_from",
@@ -22291,6 +22307,177 @@
           "place_set"
         ],
         "title": "SetPut",
+        "type": "object"
+      },
+      "SetRun-Input": {
+        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's\ndefault first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).",
+        "properties": {
+          "clean_feather": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Clean Feather",
+            "type": "integer"
+          },
+          "crowd_strength": {
+            "default": 0.6,
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Crowd Strength",
+            "type": "number"
+          },
+          "decimation": {
+            "default": 2,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Decimation",
+            "type": "integer"
+          },
+          "fill_expand": {
+            "default": 6,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Fill Expand",
+            "type": "integer"
+          },
+          "fill_feather": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Fill Feather",
+            "type": "integer"
+          },
+          "lens_deg": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Deg"
+          },
+          "loop_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loop Model Id"
+          },
+          "loop_preset": {
+            "default": "draft",
+            "title": "Loop Preset",
+            "type": "string"
+          },
+          "relief": {
+            "default": "cut",
+            "enum": [
+              "cut",
+              "sheet"
+            ],
+            "title": "Relief",
+            "type": "string"
+          }
+        },
+        "title": "SetRun",
+        "type": "object"
+      },
+      "SetRun-Output": {
+        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's\ndefault first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).",
+        "properties": {
+          "clean_feather": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Clean Feather",
+            "type": "integer"
+          },
+          "crowd_strength": {
+            "default": 0.6,
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Crowd Strength",
+            "type": "number"
+          },
+          "decimation": {
+            "default": 2,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Decimation",
+            "type": "integer"
+          },
+          "fill_expand": {
+            "default": 6,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Fill Expand",
+            "type": "integer"
+          },
+          "fill_feather": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Fill Feather",
+            "type": "integer"
+          },
+          "lens_deg": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Deg"
+          },
+          "loop_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loop Model Id"
+          },
+          "loop_preset": {
+            "default": "draft",
+            "title": "Loop Preset",
+            "type": "string"
+          },
+          "relief": {
+            "default": "cut",
+            "enum": [
+              "cut",
+              "sheet"
+            ],
+            "title": "Relief",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lens_deg",
+          "relief",
+          "decimation",
+          "fill_expand",
+          "fill_feather",
+          "crowd_strength",
+          "loop_model_id",
+          "loop_preset",
+          "clean_feather"
+        ],
+        "title": "SetRun",
         "type": "object"
       },
       "SetSource-Input": {
@@ -40218,6 +40405,68 @@
         ]
       }
     },
+    "/story/profiles/{pid}/versions/{vid}/mesh": {
+      "put": {
+        "description": "RS2b (D197 G2, Q16): the version's image → 3D settings kept without a run — a place's, whose moving things' models are made from\nthem (a character's shell and a prop's model keep theirs with their run).",
+        "operationId": "profile_mesh_put_story_profiles__pid__versions__vid__mesh_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeshSettings-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Mesh Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
     "/story/profiles/{pid}/versions/{vid}/model": {
       "post": {
         "description": "D110 (PS2): make a prop version's 3D model from its animation reference (else its hero) — the image → mesh job (P18), a background\njob of some minutes; the finisher stands it upright and sets it on the version with the image it came from.",
@@ -41094,6 +41343,68 @@
           }
         },
         "summary": "Profile Set Fit",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/set/run": {
+      "put": {
+        "description": "RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,\nas the run forms show them. A model the build does not offer for the loop is refused.",
+        "operationId": "profile_set_run_put_story_profiles__pid__versions__vid__set_run_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRun-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Set Run Put",
         "tags": [
           "story"
         ]

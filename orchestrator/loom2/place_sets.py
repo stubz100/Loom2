@@ -204,6 +204,12 @@ def fill_order(ps: PlaceSet, only: list[str] | None = None) -> list[str]:
     return [f.id for f in sorted(faces, key=lambda f: (f.bad or 0.0, f.id))]
 
 
+def _run_of(v: Any) -> Any:
+    """RS2b: the version's set-run settings (story.set_run, imported late: story imports this module's records)."""
+    from .story import set_run
+    return set_run(v)
+
+
 def set_model(ps: Any, variant: str, kind: str = "inpaint") -> str:
     """D186: the model a set's painting job runs — the set's card (`PlaceSet.model_id`) when it runs `kind` (the Fill mode for the Fills,
     the walkers and the cleans; a refine for a crowd's start) and the variant offers it, else the kind's default (Klein 4B under `open`, D26)."""
@@ -283,8 +289,10 @@ def prepare_fill(q: Any, pid: str, vid: str, order: list[str], seed: int | None 
         od.dirty = True
         od.save()
         prompt = fill_prompt(fid, face.material, compose_sheet(v, name=p.name, cls=p.cls), ps.kind)
+        from .story import set_run as _set_run
+        run = _set_run(v)
         recipe = {"kind": "inpaint", "mode": "fill", "model_id": set_model(ps, q.app.settings.variant),   # D186: the set's card; Klein 4B under `open` (D26)
-                  "document_id": od.doc.id, "prompt_text": prompt, "seeds": [face_seed(seed, fid)], "expand": 6, "feather": 8}   # W21
+                  "document_id": od.doc.id, "prompt_text": prompt, "seeds": [face_seed(seed, fid)], "expand": run.fill_expand, "feather": run.fill_feather}   # W21; RS2b: the form's
         origin = JobOrigin(suite="story", surface=SET_FILL_SURFACE, ref=pid,
                            payload={"version": vid, "face": fid, "rest": order[k + 1:], "seed": seed, "document_id": od.doc.id, "again": again})
         return FillPlan(pid, vid, fid, recipe, origin)
@@ -557,7 +565,7 @@ def prepare_crowd(q: Any, pid: str, vid: str, fid: str, from_m: float, to_m: flo
     else:
         start, _ = crowd_prompts(fid, face.material, words, walkers)
         recipe = {"kind": "i2i", "model_id": set_model(ps, q.app.settings.variant, "i2i"), "document_id": od.doc.id, "source": "visible",   # D186: the card when it refines
-                  "prompt_text": start, "strength": CROWD_STRENGTH, "match_colour": True, "seeds": [seed]}   # E51: the face's own colours kept (ΔE 0.01)
+                  "prompt_text": start, "strength": _run_of(p.version(vid)).crowd_strength, "match_colour": True, "seeds": [seed]}   # E51: the face's own colours kept (ΔE 0.01); RS2b: the form's strength
     od.save()
     origin = JobOrigin(suite="story", surface=CROWD_START_SURFACE, ref=pid,
                        payload={"version": vid, "face": fid, "layer": layer, "from_m": round(from_m, 3), "to_m": round(to_m, 3), "words": words,
@@ -638,16 +646,19 @@ async def queue_crowd_loop(q: Any, job: Any, start_id: str) -> None:
         if cur is None:
             job.log_tail.append(f"the set's {fid}: its {'crowd' if layer == 'crowd' else 'walkers'} were removed or made again meanwhile")
             return
-        model = registry.default_model("i2v", q.app.settings.variant)
+        from .story import StoryStore, loop_model
+        prof = StoryStore(q.ws).profile(pid)
+        ver = prof.version(vid) if prof is not None else None
+        model = loop_model(ver, q.app.settings.variant)                      # RS2b (G2): the form's model when it loops, else the default (D173)
         spec = registry.get(model)
         if spec is None or not spec.recipes.flf:
             raise ValueError("no video model in this build runs from a first to a last frame")
-        from .story import StoryStore
+        preset = _run_of(ver).loop_preset if _run_of(ver).loop_preset in spec.video.presets else "draft"
         face = _face(StoryStore(q.ws), pid, vid, fid)
         _, motion = crowd_prompts(fid, face.material, str(pl.get("words") or ""), layer != "crowd")
         w, h = pl.get("size") or [1088, 480]
         recipe = {"kind": "i2v", "model_id": model, "start_asset": start_id, "end_asset": start_id, "prompt_text": motion, "frames": CROWD_FRAMES,
-                  "fps": CROWD_FPS, "width": int(w), "height": int(h), "preset": "draft", "seeds": [int(pl.get("seed") or 0)]}
+                  "fps": CROWD_FPS, "width": int(w), "height": int(h), "preset": preset, "seeds": [int(pl.get("seed") or 0)]}
         origin = JobOrigin(suite="story", surface=CROWD_SURFACE, ref=pid, payload={**pl, "start_asset_id": start_id})
         nxt = await _staged(q, recipe, origin, pid, vid, fid, layer, {"from_m": cur.from_m, "to_m": cur.to_m, "words": cur.words})
         job.result["next_job_id"] = nxt.id

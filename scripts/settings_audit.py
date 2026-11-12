@@ -47,6 +47,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "reangle": ["recipe:Reangle.move", "recipe:Reangle.method", "recipe:Reangle.te_id"],   # P14 (D82): the Angle tab's moves and methods
     "instruct": ["recipe:Instruct.model_id", "recipe:Instruct.source", "recipe:Instruct.max_pixels"],   # D151: the AI tab's edit by instruction — the model, what it edits, the engine size
     "stage": ["recipe:StageShot.method", "recipe:StageShot.passes", "recipe:StageShot.refs", "recipe:StageShot.te_id", "recipe:I2V.guide"],   # P13 ST3 / ST4: the Shot tab's methods, passes and the clip's guide
+    "set": ["recipe:ImageToSet.model_id", "recipe:I2V.model_id", "recipe:I2V.preset"],   # RS2b: the set's run forms' tiles (the fit's model, the loop's models and presets)
     "mesh": ["recipe:ImageToMesh.model_id", "recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces"],   # P18 (D84): image → mesh props
     "story": None,                                     # 17 (D85): the Expand route's model, presets and vocabulary (plan_expand builds T2I recipes from them)
     "tiers": ["recipe:T2I.tier"],

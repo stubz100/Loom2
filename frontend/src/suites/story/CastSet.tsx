@@ -14,6 +14,8 @@ import { changeKind, dragTo, handles, outlines, rescale, type Handle, type Sourc
 import { autoBake, faceNoun, makeCrowd, makeWalkers, saveSet, setCamera, setPicture, setStatus, useCrowdForm, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
 import { onStoryItem } from './storyCommands'
 import { PlaceThingsSheet, ThingRows } from './PlaceThingsSheet'
+import { MeshRunForm } from './MeshRunForm'
+import { SetFitForm, SetLoopForm, SetPaintForm } from './SetRunForms'
 import { ModelCards } from '../../frame/ModelCards'
 import { defaultFirstItems, imageModelItems } from '../../frame/modelCardItems'
 import { defaultModel } from '../../store/modelCaps'
@@ -88,18 +90,19 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
                 onChange={(e) => { const on = e.target.checked; edit((cur) => ({ ...cur, parts: { ...cur.parts, [k]: on } })) }} /> {PART_LABEL[k] ?? k}</label>)}
             </div>
           </>}
+          {/* RS2b (D197 G2): each run under its form — the fit's, then the painting's */}
+          <SetFitForm p={p} v={v}>{!ps && <CommandButton id="cast.place.picture" text />}<CommandButton id="cast.place.build" text /></SetFitForm>
+          {ps && <SetPaintForm p={p} v={v}><CommandButton id="cast.place.fill" text /></SetPaintForm>}
           <div className="verbs">
-            {!ps && <CommandButton id="cast.place.picture" text />}
-            <CommandButton id="cast.place.build" text />
             <CommandButton id="cast.place.bake" text />
-            <CommandButton id="cast.place.fill" text />
             <CommandButton id="story.cast.bench" text />
             {ps && <CommandButton id="cast.place.clear" text />}
           </div>
         </div>
       </div>
-      {ps && ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} />}
+      {ps && ps.faces.some((f) => f.baked_asset_id) && <><h4 className="set-run-head">Crowd and walkers — the loop</h4><SetLoopForm p={p} v={v} /><FaceRows ps={ps} onEdit={edit} /></>}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
+      {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
       <PlaceThingsSheet />
     </section>
   )

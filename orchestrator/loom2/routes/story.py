@@ -23,7 +23,7 @@ from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_prompt import ShotPrompt, shot_prompt
-from ..story import FOR_SHOT, Animatic, MeshSettings, anim_ref_frame, mesh_recipe, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -787,11 +787,51 @@ async def profile_set_fit(svc: Svc, pid: str, vid: str, body: SetFitBody):
         raise HTTPException(422, f"the set picture is letterboxed — black bars of {top} px at the top and {bottom} px at the bottom (a Look's "
                                  "'cinematic' or 'widescreen' words do it); they would be projected into every plate: make it again, or pick another")
     try:
-        jobs = svc.queue.submit({"kind": "image_to_set", "asset_id": source}, origin=fit_origin(p.id, v.id, source, body.camera_height_m))
+        run = set_run(v)                                                    # RS2b (G2): the fit's form — the lens, the relief, the decimation
+        jobs = svc.queue.submit({"kind": "image_to_set", "asset_id": source, "lens_deg": run.lens_deg, "relief": run.relief, "decimation": run.decimation},
+                                origin=fit_origin(p.id, v.id, source, body.camera_height_m))
     except ValueError as e:
         raise HTTPException(422, str(e))
     await svc.queue.flush()
     return {"job_id": jobs[0].id, "source_asset_id": source}
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/mesh", response_model=Profile)
+async def profile_mesh_put(svc: Svc, pid: str, vid: str, body: MeshSettings):
+    """RS2b (D197 G2, Q16): the version's image → 3D settings kept without a run — a place's, whose moving things' models are made from
+    them (a character's shell and a prop's model keep theirs with their run)."""
+    ws, _, _ = svc.require_project()
+    try:
+        mesh_recipe(ProfileVersion(id="v", group_id="g", mesh=body), "ast", svc.app.settings.variant)   # the model named is one the build offers
+        p = await asyncio.to_thread(StoryStore(ws).set_mesh_settings, pid, vid, body)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/set/run", response_model=Profile)
+async def profile_set_run_put(svc: Svc, pid: str, vid: str, body: SetRun):
+    """RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,
+    as the run forms show them. A model the build does not offer for the loop is refused."""
+    from ..models import registry
+    ws, _, _ = svc.require_project()
+    if body.loop_model_id:
+        spec = registry.get(body.loop_model_id)
+        if spec is None or not registry.offered(spec, svc.app.settings.variant) or not spec.recipes.flf:
+            raise HTTPException(422, f"{body.loop_model_id!r} runs no first-to-last-frame loop in this build")
+        if body.loop_preset not in spec.video.presets:
+            raise HTTPException(422, f"{spec.label} has no preset {body.loop_preset!r}")
+    try:
+        p = await asyncio.to_thread(StoryStore(ws).set_set_run, pid, vid, body)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
 
 
 class SetPut(BaseModel):

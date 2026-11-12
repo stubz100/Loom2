@@ -246,7 +246,10 @@ async def model_job(q: Any, store: Any, catalogue: Any, pid: str, vid: str, tid:
     src = await asyncio.to_thread(_model_source, q, store, catalogue, pid, vid, tid)
     from .bins import home_now
     await asyncio.to_thread(home_now, q.groups, q.ws, src)
-    return await _staged(q, store, pid, vid, {"kind": "image_to_mesh", "asset_id": src.id},
+    from .story import mesh_recipe
+    prof = await asyncio.to_thread(store.profile, pid)
+    recipe = mesh_recipe(prof.version(vid), src.id, q.app.settings.variant)     # RS2b (G2): the place version's image → 3D settings, as its form shows
+    return await _staged(q, store, pid, vid, recipe,
                          JobOrigin(suite="story", surface=MODEL_SURFACE, ref=pid, payload={"version": vid, "thing": tid}),
                          lambda x, jid: setattr(thing_of(x, tid), "mesh_job_id", jid))
 
@@ -340,9 +343,10 @@ async def clean_job(q: Any, store: Any, documents: Any, catalogue: Any, pid: str
     landing makes the cleaned picture the set's, and the faces are baked from it again (keeping their Fills)."""
     from .place_sets import set_model
     prep = await asyncio.to_thread(prepare_clean, store, documents, catalogue, pid, vid, q.job_live)
-    _, ps = await asyncio.to_thread(_place_set, store, pid, vid)
+    prof, ps = await asyncio.to_thread(_place_set, store, pid, vid)
+    from .story import set_run
     recipe = {"kind": "inpaint", "mode": "fill", "model_id": set_model(ps, q.app.settings.variant),   # D186: the set's card
-              "document_id": prep["document_id"], "prompt_text": clean_prompt(prep["names"]), "feather": 8}
+              "document_id": prep["document_id"], "prompt_text": clean_prompt(prep["names"]), "feather": set_run(prof.version(vid)).clean_feather}   # RS2b: the form's
     origin = JobOrigin(suite="story", surface=CLEAN_SURFACE, ref=pid, payload={"version": vid, "things": prep["things"], "picture": prep["picture"]})
     return await _staged(q, store, pid, vid, recipe, origin, lambda x, jid: setattr(x, "clean_job_id", jid)), prep
 

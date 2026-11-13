@@ -93,3 +93,6 @@ button.w-ready-item { background: transparent; border: 1px dashed var(--line2); 
 /* RS1 (D197): the parts of World's Clay under the mode rail */
 .w-clay-tabs { margin-top: 4px; }
 .w-clay-tabs button { font-size: 11px; }
+/* RS6c (D197 Q8): Sketches' Pictures | Motion test */
+.w-sketch-what { display: flex; align-items: center; gap: 4px; margin: 8px 10px 0; }
+.sketch-motion { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }

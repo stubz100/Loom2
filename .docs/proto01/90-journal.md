@@ -17405,3 +17405,18 @@ The first half of RS6c; the second (free image to video in World › Sketches, Q
 Checks: offline 908 (1 new: the clay, an edit of it, another scene's, an import, the end, a free clip, Speaking), Vitest 831 + 3 skipped,
 typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems; e2e alone 92 / 94
 (the Bin's two, above) then **94 / 94** (7.1 min).
+
+## 2026-11-13 20:00 — RS6c, Sketches (D197 Q8, proto02 01 §4): free image to video in World › Sketches — RS6c done
+
+The second half of RS6c. No backend change; no GPU job.
+
+- **Sketches' Pictures | Motion test** (`WorldSketches.SketchColumn`; `AnimateSuite.SketchMotion` / `SketchMotionFoot`): image to video from any
+  picture — the sketch picked is its start — as a mood test. No shot is named (the For chip cleared), so the clip is free and lands in the
+  Sketches (the Bin's `free_home` for a free Animate clip). Inside a shot every clip starts from its clay (G4); this is the one place a clip
+  starts from anything, and G4's refusal names it.
+- **A fault found while wiring it:** RS4c's forms followed the image-to-video panel whenever a shot was open on the bench — a change made in
+  another layer (now Sketches' motion test, the same form) would have been written to that shot's version. They are written only while Clay
+  is shown.
+
+Checks: Vitest 831 + 3 skipped, typecheck + build, lint 63 warnings as before; e2e alone **95 / 95** (7.1 min) with a new scenario: the
+picture refused as a shot's start (G4), then the motion test from it in Sketches — the job no shot's, the clip in the Sketches. Screenshot sent.

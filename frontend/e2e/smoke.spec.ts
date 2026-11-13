@@ -4119,6 +4119,40 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
 })
 
+test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const home = await api<{ id: string }>('POST', '/bin/homes', { path: 'world/sketches' })
+  await api('POST', '/groups/move', { items: [{ kind: 'asset', id: pic }], to: home.id })
+  // G4: inside a shot the same picture is refused as a start
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Motion ${tag}`, scene: 'new' })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const rec = { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: pic, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `mood ${tag}` }
+  const env0 = env()
+  const refused = await fetch(`http://127.0.0.1:${env0.port}/jobs`, { method: 'POST', headers: { 'X-Loom-Token': env0.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ recipe: rec, stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } }) })
+  expect(refused.status).toBe(422)
+  expect((await refused.json()).detail).toContain('World › Sketches')
+  // the motion test in the Sketches
+  await openShell(page, 'world/sketches')
+  const col = page.locator('[data-testid="world-sketches"]')
+  await page.locator(`.w-tile[data-id="${pic}"]`).click()
+  await col.locator('.w-sketch-what button', { hasText: 'Motion test' }).click()
+  await expect(col.locator('[data-testid="sketch-motion"]')).toBeVisible()
+  await expect(col.locator('.slots .slot').first().locator('img')).toBeVisible()                            // the sketch picked is the start
+  await col.locator('[data-testid="sketch-motion"] textarea').first().fill(`a slow push-in ${tag}`)
+  const before = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
+  await col.locator('.w-foot button.primary', { hasText: /^Animate/ }).click()
+  type JobLite = { id: string; status: string; recipe: { kind: string; start_asset?: string }; origin: { surface?: string } | null; result: { asset_ids?: string[] } | null }
+  const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => !before.has(j.id) && j.recipe.kind === 'i2v')
+  await expect.poll(async () => (await jobOf())?.status, { timeout: 60_000 }).toBe('done')
+  const job = (await jobOf())!
+  expect(job.recipe.start_asset).toBe(pic)
+  expect(job.origin?.surface).not.toBe('for_shot')                                                           // no shot's take
+  await expect.poll(async () => (await api<{ path: string }>('GET', `/bin/things/${job.result!.asset_ids![0]}`)).path, { timeout: 10_000 }).toBe('world/sketches')
+})
+
 test("a take's composition (RS6a, D197 PG12): a shot made by image to video reaches Final — Compose the take ▶ makes its final and composition from the take, and the render becomes the shot's clip", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

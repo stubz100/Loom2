@@ -2,7 +2,7 @@
 // pictures are made with Image's whole column (the full prompt, the Library's words, here only) in a Make context of their own; a sketch's
 // *Prototype ▸* makes a draft entity of a class from it — the picture becomes its hero. RG1 (D187 Q1, D188): a hand and a feet framing
 // to sketch hands and shoes freely — the reference framings' sentences, square, on Klein; the words are the author's own.
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
@@ -17,6 +17,9 @@ import { useSketches } from './sketches'
 import type { Asset } from '../../api/types'
 import '../../suites/generate/generate.css'
 import '../bin/bin.css'
+
+const SketchMotion = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.SketchMotion })))   // RS6c: the i2v form loads with it
+const SketchMotionFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.SketchMotionFoot })))
 
 const MENU: MenuItem[] = [{ cmd: 'world.sketch.character' }, { cmd: 'world.sketch.prop' }, { cmd: 'world.sketch.place' }, { sep: true }, { cmd: 'world.sketch.trash' }]
 
@@ -45,13 +48,26 @@ function SketchFramings() {
 export function SketchColumn() {
   const pv = useGenerate((s) => s.preview)
   const count = useGenerate((s) => s.panel.count)
+  const [what, setWhat] = useState<'pictures' | 'motion'>('pictures')
+  const selected = useSketches((s) => s.selected)
   useEffect(() => { makeContext.enter('world/sketches') }, [])
   const secs = pv?.estimate.seconds ? Math.round(pv.estimate.seconds * count) : null
   return (
-    <div className="w-sketch-col" data-testid="world-sketches">
-      <SketchFramings />
-      <div className="w-sketch-gen"><GenerateColumn tab="prompt" /></div>
-      <div className="w-foot"><CommandButton id="world.sketch.make" text label={`Make ${count} sketch${count === 1 ? '' : 'es'} ▶${secs ? ` ≈ ${secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : ''}`} /></div>
+    <div className="w-sketch-col" data-testid="world-sketches" data-what={what}>
+      <div className="segmented w-sketch-what" role="group" aria-label="what to make">{/* RS6c (D197 Q8): a motion test from any picture, here only */}
+        <button type="button" className={what === 'pictures' ? 'active' : ''} aria-pressed={what === 'pictures'} onClick={() => setWhat('pictures')}>Pictures</button>
+        <button type="button" className={what === 'motion' ? 'active' : ''} aria-pressed={what === 'motion'} onClick={() => setWhat('motion')}
+          title="Image to video from any picture — a mood test, no shot's (a shot's clips start from its clay, in Clay's Process)">Motion test</button>
+        <Help text="A motion test makes a clip from any picture — a sketch, a reference — to try a mood; it lands here, in the Sketches, and is no shot's take. Inside a shot every clip starts from the shot's clay (Clay › Process)." />
+      </div>
+      {what === 'pictures' ? <>
+        <SketchFramings />
+        <div className="w-sketch-gen"><GenerateColumn tab="prompt" /></div>
+        <div className="w-foot"><CommandButton id="world.sketch.make" text label={`Make ${count} sketch${count === 1 ? '' : 'es'} ▶${secs ? ` ≈ ${secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : ''}`} /></div>
+      </> : <Suspense fallback={<div className="w-empty">Loading the motion test…</div>}>
+        <div className="w-sketch-gen"><SketchMotion start={selected} /></div>
+        <div className="w-foot"><SketchMotionFoot /></div>
+      </Suspense>}
     </div>
   )
 }

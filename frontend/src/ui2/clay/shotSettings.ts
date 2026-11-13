@@ -90,6 +90,7 @@ async function changed(): Promise<void> {
   if (applying || !at || !kept) return
   const c = useClay.getState()
   if (c.rail !== 'shot' || c.from?.shot !== at.shot || c.from.version !== at.version) return
+  if ((await import('../layers')).useLayer.getState().layer !== 'clay') return        // RS6c: only while the bench shows it (Sketches' motion test uses the same form)
   const v = useStory.getState().shots.find((x) => x.id === at!.shot)?.versions.find((y) => y.id === at!.version)
   if (!v || v.state !== 'open') return                                                  // a final version keeps its own
   const now = await current(), snap = snapOf(now)

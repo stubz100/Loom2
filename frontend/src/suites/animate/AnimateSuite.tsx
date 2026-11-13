@@ -707,6 +707,22 @@ export function ProcessColumn() {
   )
 }
 
+/** RS6c (D197 Q8, proto02 01 §4): World › Sketches' motion test — image to video from any picture (a sketch, by default the one selected),
+ *  a mood test that is no shot's: no For chip, so the clip is free and lands in the Sketches. Inside a shot every clip starts from its clay
+ *  (G4); this is the one place a clip starts from anything. */
+export function SketchMotion({ start }: { start: string | null }) {
+  useAnimateLoad()
+  useEffect(() => { useMakeFor.getState().set('animate', null) }, [])                    // free: no shot's take
+  useEffect(() => { if (start) an().setStart(start) }, [start])
+  return (
+    <div className="sketch-motion" data-testid="sketch-motion">
+      <InputsTab /><h4>Model</h4><ModelTab /><h4>Length &amp; size</h4><LengthTab /><h4>Presets</h4><PresetsTab />
+    </div>
+  )
+}
+/** The motion test's foot: Animate ▶ and Queue, with why they cannot run. */
+export function SketchMotionFoot() { return <PrimaryAction /> }
+
 /** The Process foot: the kind's verb — Speaking and Extend carry their own in the column. */
 export function ProcessFoot() {
   const v = useStory((x) => x.shotVersion())

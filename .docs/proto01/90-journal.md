@@ -17309,3 +17309,29 @@ Checks: offline 906 (1 new), Vitest 830 + 3 skipped (2 new), typecheck + build, 
 literals 0, agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has the new PUT); e2e alone **93 / 93**
 (6.9 min) with a new scenario: the Still's words written on the version, the next shot opened empty, the first back with its own, the
 second's version untouched by opening it.
+
+## 2026-11-13 16:12 — RS5 (D197, proto02 01 §6; PG10, PG11, PG17): Shots is the overview
+
+Built to the plan's RS5 row. No backend change; no GPU job.
+
+- **Shots' rail is the Flow alone** (canvas · list with its sequences); the storyboard with Play stays. The old level commands remain as
+  ways into Clay's bench (`shots.level.clay|performance|final`, in the panel and the menus, not the rail).
+- **The shot header is a read-only ledger** (`ui2/shots/ShotHeader.tsx`): the shot ▾ (which shot the ledger shows), its version, the
+  description, the lines (who and the words, voiced or not), the scene (its own name, the camera, the frames; *the lines run … — extend it in
+  Clay*), the cast (a click opens one in World), the performance (the method and the take — *takes ▸*), the final (*Final ▸* / *open the
+  composition ▸*), the animatic (▶ plays it, *Record ▸*), and **Open in Clay ▸** (`shots.openInClay`, also on the storyboard's right-click).
+  Gone from Shots: the description field, the lines editor, the scene and camera menus, the method ▾, *Perform ▶*, *Mark final ✓*, *Extend to
+  the lines* and the words — every one is Clay's.
+- **Moved to Clay:** the shot ▾ has *Start the scene again ▸* (an empty scene · at a World place · like the shot before — RS3's copy);
+  the header says when the lines outlast the shot, with *Extend to the lines*; **the words** the shot's pictures are told sit at the top of
+  Process, where the models read them (Q-row of 01 §5.4).
+- The template select and the stage picker were already out of the bench (RS4a); the Episode's finals list opens Clay's Final (RS4a). The
+  Flow's own Inspector stays as it is: it is where the story's nodes and their dialogue are written.
+- **The flake RS2c recorded, found:** *places in Clay* took the project's newest image, which in a full run could be another scenario's
+  letterboxed picture — the place's check refused it rightly ("black bars of 277 px"). The scenario makes its own plain picture now
+  (`plainPng`, zlib, no dependency); passed twice alone, then the full run.
+
+Checks: Vitest 830 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure
+audit 0 problems (offline suite and API contract untouched — no backend change); e2e alone 92 / 93 (that flake) then **93 / 93** (7.0 min);
+the Shots scenario starts the scene again from Clay's shot ▾, finds the words in Process, extends from Clay's notice; the ledger scenario sets
+the method from Process's card. Screenshots sent.

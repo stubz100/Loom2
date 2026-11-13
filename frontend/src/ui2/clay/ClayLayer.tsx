@@ -16,7 +16,9 @@ import { SHOT_MODES, startClay, useClay, useOpenScene } from './clayStore'
 import { clampLength, fpsOf, SCENE_SECONDS_MAX, sceneLength, sceneSeconds } from '../../suites/stage/sceneLength'
 import { askConfirm } from '../../store/session'
 import { OnShotBench } from '../../suites/stage/shotBench'
-import { useRouteRows } from '../shots/scene'
+import { extendRange, liteOf, rescene, useRouteRows } from '../shots/scene'
+import { ShotWords } from '../shots/ShotWords'
+import { lineSpans, linesOutlast } from '../../suites/stage/tracks'
 import { owedTitle, useShots } from '../shots/shotsStore'
 import { ShotRail } from './ShotRail'
 import '../shots/shots.css'
@@ -131,13 +133,24 @@ function ShotBenchHeader() {
   const scene = useOpenScene()
   const route = useRouteRows()
   const project = useSession((x) => x.project)
+  const profiles = useStory((x) => x.profiles)
+  const secs = useStory((x) => x.audioSecs)
   const [len, setLen] = useState<string | null>(null)
+  useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
   if (!s || !v) return <div className="w-head" data-testid="clay-shot-header"><span className="w-empty">Pick a shot on the rail, or make one <CommandButton id="clay.shot.new" text label="New shot…" /></span></div>
   const r = route.find((x) => x.shot.id === s.id)
   const mine = scene && v.stage_id === scene.id ? scene : null
   const open = v.state === 'open'
+  const at = route.findIndex((x) => x.shot.id === s.id)
+  const before = at > 0 ? route[at - 1] : undefined
+  const places = profiles.filter((p) => p.cls === 'place')
+  const again = (): MenuItem => ({ label: 'Start the scene again', disabled: !open, items: [                 // RS5 (from Shots' scene menu): the shot's scene made anew
+    { cmd: 'shots.scene.new', label: 'An empty scene' },
+    ...(places.length ? [{ label: 'At a World place', items: places.map((pl): MenuItem => ({ label: pl.name, run: () => void rescene('new', { place_id: pl.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() }) })) }] : []),
+    { label: before ? `Like ${before.n} · ${before.label} — a copy of its scene` : 'Like the shot before — a copy of its scene', disabled: !before?.v.stage_id,
+      run: () => void rescene('same', { like: before?.node?.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() }) }] })
   const shotMenu = (): MenuItem[] => [...route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => void useClay.getState().openShot(x.shot.id) })),
-    { sep: true }, { cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }]
+    { sep: true }, { cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true }, again()]
   const versions = (): MenuItem[] => [...s.versions.map((x) => ({ label: `${x.id}${x.state === 'final' ? ' · final' : ''}`, checked: x.id === v.id, run: () => void useClay.getState().openShot(s.id, undefined, { version: x.id }) })),
     { sep: true }, { cmd: 'story.shot.newVersion' }, { cmd: 'story.shot.finalize' }]
   const fmt = (project as { format?: { width: number; height: number; fps: number } } | null)?.format
@@ -153,6 +166,7 @@ function ShotBenchHeader() {
       ...[24, 25, 30].map((fps): MenuItem => ({ label: `${fps} fps${fmt?.fps === fps ? " · the project's" : ''}`, checked: cur.fps === fps, disabled: !open, run: () => void setSceneRate(fps, mine) })),
     ]
   }
+  const need = mine && node ? linesOutlast(lineSpans(node.lines, secs, mine.range.start, fpsOf(mine)), mine.range) : null   // F39: the lines outlast the shot
   const commitLen = () => {
     const x = Number(len)
     setLen(null)
@@ -174,6 +188,8 @@ function ShotBenchHeader() {
         {!mine && v.stage_id && <span className="w-val">reading the scene…</span>}
         {!v.stage_id && <span className="w-val">no scene yet</span>}
       </div>
+      {mine && need !== null && <span className="s-outlast c-outlast" data-testid="clay-outlast">the lines run {((need - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s, the shot {((mine.range.end - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s
+        {open && <button className="link" title="The shot to the lines' end — the scene lengthened first when they run past it (20 s at most)" onClick={() => void extendRange({ start: mine.range.start, end: need }, liteOf(mine as never))}>Extend to the lines</button>}</span>}
       {node && <input className="c-shot-desc" aria-label="description" placeholder="what happens" value={node.text} onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} />}
       <div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
         {SHOT_MODES.map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
@@ -223,6 +239,7 @@ function ShotBench() {
   const shot = useStory((st) => st.shotId)
   const project = useSession((x) => x.project)
   const graph = useSession((x) => !!x.ui.graph)
+  const sceneRev = useOpenScene()?.revision ?? null
   useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the rail's shots and their nodes
   const m = staged ? mode : 'scene'
   if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
@@ -239,7 +256,8 @@ function ShotBench() {
     const [Col, Strip, Stage] = m === 'process' ? [PerfColumn, PerfStrip, PerfStage] : [FinalColumn, FinalStrip, FinalStage]
     return <>
       <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-        <div className="w-panel"><OnShotBench.Provider value={true}><Suspense fallback={null}><Col /></Suspense></OnShotBench.Provider></div>
+        <div className="w-panel">{m === 'process' && <ShotWords stageRev={sceneRev ?? undefined} />}{/* RS5: the words the shot's pictures are told, where the models read them */}
+          <OnShotBench.Provider value={true}><Suspense fallback={null}><Col /></Suspense></OnShotBench.Provider></div>
         <ProcessFoot mode={m} /></section>
       <section className="w-centre c-wide">
         <Suspense fallback={<div className="w-empty">Loading {m === 'process' ? 'Process' : 'Final'}…</div>}>

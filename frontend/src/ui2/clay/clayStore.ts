@@ -164,7 +164,7 @@ export const useClay = create<ClayState>()((set, get) => ({
 }))
 
 /** The scene open in the editor, read without loading the stage store into the layer: null until it is. */
-export function useOpenScene(): Pick<StageDoc, 'id' | 'name' | 'purpose' | 'objects' | 'cameras' | 'range' | 'size' | 'length'> | null {
+export function useOpenScene(): Pick<StageDoc, 'id' | 'name' | 'purpose' | 'objects' | 'cameras' | 'range' | 'size' | 'length' | 'revision'> | null {
   const [doc, setDoc] = useState<StageDoc | null>(null)
   useEffect(() => {
     let live = true, off: (() => void) | undefined

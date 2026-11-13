@@ -25,7 +25,7 @@ const StoryInspector = lazy(() => import('../../suites/story/StoryParts').then((
 // C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there (shotsStore.openInClay). RS4 (D197): Performance and Final
 // are Clay's Process and Final (ui2/clay/ClayLayer.tsx) — the rail's two buttons open the shot there.
 
-const NEW_SHOT: MenuItem[] = [{ cmd: 'shots.new.scene' }, { cmd: 'shots.new.same' }, { sep: true }, { cmd: 'shots.board.play' }]   // C4: the storyboard's right-click plays it too
+const NEW_SHOT: MenuItem[] = [{ cmd: 'shots.new.scene' }, { cmd: 'shots.new.same' }, { sep: true }, { cmd: 'shots.openInClay' }, { cmd: 'shots.board.play' }]   // C4: the storyboard's right-click plays it too
 
 /** C4 (04 §4.4, "the storyboard plays"): the cards' current pictures in order over the centre — a video plays for its length, a still
  *  holds for the shot's; the card playing is marked on the strip; ■ or the end stops it. */
@@ -74,7 +74,7 @@ function Storyboard() {
 function Rail() {
   const level = useShots((s) => s.level)
   useStory((s) => s.shotId)                                               // the levels of a shot enable with the selection
-  return <nav className="w-rail" aria-label="Shots">{LEVELS.map((l, i) => {
+  return <nav className="w-rail" aria-label="Shots">{LEVELS.filter((l) => l.id === 'flow').map((l, i) => {   // RS5: the Flow alone — a shot opens on Clay's bench
     const c = command(`shots.level.${l.id}`)
     if (!c) return null
     const Icon = c.icon!

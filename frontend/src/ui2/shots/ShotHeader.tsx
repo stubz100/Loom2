@@ -1,20 +1,19 @@
-// U4 (D157, proto01_UI2 04 §2.1): the shot header — the shot and its version, the description, the lines, the scene (its stage, the shot's
-// camera, its range) and the cast standing on the stage, each cast member with what it still lacks for Clay (a click opens it in World).
-import { lazy, Suspense, useEffect, useState } from 'react'
+// U4 (D157, proto01_UI2 04 §2.1) → RS5 (D197, proto02 01 §6): the shot's ledger in Shots — read-only: the shot and its version, the description,
+// the lines, the scene (its stage, the shot's camera, its frames), the cast standing on it (a click opens one in World), the performance, the
+// final and the animatic, each with the way to Clay where it is made; *Open in Clay ▸*. Every editor of a shot is Clay's bench (RS4).
+import { useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
 import { Help } from '../../frame/Help'
 import { navigate } from '../../frame/router'
 import { useStory } from '../../suites/story/storyStore'
+import { lineVoiceStale } from '../../suites/story/board'
 import { lineSpans, linesOutlast } from '../../suites/stage/tracks'
 import { useWorld } from '../world/worldStore'
 import { api } from '../../api/client'
-import { animaticState, cameraUsers, castOf, extendRange, rescene, useRouteRows, useShotStage, type CastMember } from './scene'
-import { flushClay, METHOD_LABEL, METHODS, newestFinal, recordInClay, setShotMethod, useShots } from './shotsStore'
-import { ShotWords } from './ShotWords'
+import { animaticState, castOf, useRouteRows, useShotStage, type CastMember } from './scene'
+import { METHOD_LABEL, newestFinal, recordInClay, useShots } from './shotsStore'
 import type { Shot, ShotVersion } from '../../api/types'
-
-const LinesEditor = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.LinesEditor })))
 
 /** A cast member's World page (its class's rail, the entity and the version the stage wears). */
 function openInWorld(m: CastMember): void {
@@ -53,26 +52,23 @@ function AnimaticRow({ a, stage, open }: { a: NonNullable<ShotVersion['animatic'
 
 /** C4 (D181, 04 §4.4; Q8): the ledger's *performance* row — the method (▾ sets it), the take in use with its identity, what the final owes;
  *  Perform ▶ with its minutes, takes ▸ (the Performance level, its editor beneath). */
-function PerformanceRow({ v, open }: { v: ShotVersion; open: boolean }) {
+function PerformanceRow({ v }: { v: ShotVersion }) {
   const clip = useStory((st) => (v.clip_id ? st.clipsById[v.clip_id] : undefined))
   const owed = useShots((x) => x.owed)
   const method = (v.method ?? 'layered') as keyof typeof METHOD_LABEL
   const ident = clip?.identity && typeof (clip.identity as { mean?: unknown }).mean === 'number' ? ` · identity ${((clip.identity as { mean: number }).mean).toFixed(2)}` : ''
   const take = clip ? `${clip.model_id === 'composition' ? 'the render' : 'take'} · ${clip.frames} f at ${clip.fps} fps${ident}` : v.clip_id ? 'a take' : 'no take yet'
-  const items = (): MenuItem[] => METHODS.map((m) => ({ label: METHOD_LABEL[m], checked: method === m, disabled: !open, run: () => void setShotMethod(m) }))
   return (
     <span className="s-ledger" data-testid="shots-row-performance" data-method={method}>
-      <MenuButton label={METHOD_LABEL[method]} items={items} text />
-      <span className="w-val">· {take}{owed?.queued ? ` · ${owed.queued} owed` : ''}</span>
-      {owed?.queued ? <CommandButton id="shots.performOwed" text label={`Perform ▶ · ≈ ${owed.minutes} min`} /> : null}
-      <button className="link" onClick={() => useShots.getState().setLevel('performance')} title="The Performance level: the takes, the method's card, the clips">takes ▸</button>
+      <span className="w-val">{METHOD_LABEL[method]} · {take}{owed?.queued ? ` · ${owed.queued} owed` : ''}</span>
+      <button className="link" onClick={() => useShots.getState().setLevel('performance')} title="Clay's Process: the method, the takes, the clips">takes ▸</button>
     </span>
   )
 }
 
 /** C4 (04 §4.4): the ledger's *final* row — the newest final made for the version (its layers, its assembly), the render as the shot's clip,
  *  marked or not; Render ▶ and open the composition ▸ at the Final level, Mark final ✓. */
-function FinalRow({ s, v, open }: { s: Shot; v: ShotVersion; open: boolean }) {
+function FinalRow({ s, v }: { s: Shot; v: ShotVersion }) {
   const finals = useStory((st) => st.boardFinals)
   const clip = useStory((st) => (v.clip_id ? st.clipsById[v.clip_id] : undefined))
   const f = newestFinal(finals as { id: string; shot_id?: string | null; shot_version?: string | null; created_at: string; revision?: number; layers: { status: string }[]; clip_id: string | null; assembled_at?: string | null }[], s.id, v.id)
@@ -82,8 +78,7 @@ function FinalRow({ s, v, open }: { s: Shot; v: ShotVersion; open: boolean }) {
   return (
     <span className="s-ledger" data-testid="shots-row-final" data-state={marked ? 'marked' : rendered ? 'rendered' : f ? 'made' : 'none'}>
       <span className="w-val">{fact} · {marked ? 'marked final ✓' : 'not marked'}</span>
-      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "The Final level: the composition's layers, blends and mattes; Render the finished shot ▶" : 'The Final level — Performance makes the final shot first'}>{f ? 'open the composition ▸' : 'Final ▸'}</button>
-      {open && v.clip_id && !marked && <CommandButton id="story.shot.finalize" text label="Mark final ✓" />}
+      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "Clay's Final: the composition's layers, blends and mattes; Render the finished shot ▶, Mark final" : "Clay's Final — Process makes the final shot first"}>{f ? 'open the composition ▸' : 'Final ▸'}</button>
     </span>
   )
 }
@@ -92,68 +87,51 @@ export function ShotHeader() {
   const s = useStory((st) => st.shot())
   const v = useStory((st) => st.shotVersion())
   const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
-  const shots = useStory((st) => st.shots)
   const profiles = useStory((st) => st.profiles)
   const route = useRouteRows()
   const stage = useShotStage(v?.stage_id ?? null)
-  const scene = useStory((st) => (node?.scene_id ? st.scenes.find((x) => x.id === node.scene_id) : undefined))   // W26: the Flow's scene, the one the Inspector names
-  const level = useShots((x) => x.level)
   const secs = useStory((st) => st.audioSecs)
   useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
   if (!s || !v) return <div className="w-head"><span className="w-empty">Pick a shot on the storyboard, or make one</span></div>
-  const at = route.findIndex((x) => x.shot.id === s.id)
-  const r = at >= 0 ? route[at] : undefined
-  const before = at > 0 ? route[at - 1] : undefined
-  const open = v.state === 'open'
+  const r = route.find((x) => x.shot.id === s.id)
   const shotMenu = (): MenuItem[] => route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => useShots.getState().open(x.shot.id) }))
-  const versions = (): MenuItem[] => [...s.versions.map((x) => ({ label: `${x.id}${x.state === 'final' ? ' · final' : ''}`, checked: x.id === v.id, run: () => useStory.getState().selectShot(s.id, x.id) })),
-    { sep: true }, { cmd: 'story.shot.newVersion' }, { cmd: 'story.shot.finalize' }]
-  const places = profiles.filter((p) => p.cls === 'place')
-  const sceneMenu = (): MenuItem[] => [
-    { cmd: 'shots.scene.new' },
-    { label: before ? `Like ${before.n} · ${before.label} — a copy of its scene` : 'Like the shot before — a copy of its scene', disabled: !open || !before?.v.stage_id, run: () => void rescene('same', { like: before?.node?.id }).then(() => useShots.getState().reopen()) },
-    ...(places.length ? [{ label: 'A new scene at a World place', items: places.map((p): MenuItem => ({ label: p.name, disabled: !open, run: () => void rescene('new', { place_id: p.id }).then(() => useShots.getState().reopen()) })) }] : []),
-  ]
-  const users = stage ? cameraUsers(stage.id, shots) : {}
-  const camMenu = (): MenuItem[] => (stage?.cameras ?? []).map((c) => ({
-    label: `${c.name}${users[c.id] && users[c.id] !== s.name ? ` · ${users[c.id]}'s (a copy is made)` : ''}`, checked: c.id === v.camera_id, disabled: !open,
-    run: () => void flushClay().then(() => useStory.getState().linkStage(s.id, v.id, stage!.id, c.id)).then(() => useShots.getState().reopen()) }))
   const cam = stage?.cameras.find((c) => c.id === v.camera_id)
   const cast = stage ? castOf(stage, profiles) : []
   const range = (v.range ?? stage?.range) as { start: number; end: number } | undefined
-  // F39 (U5d): the lines outlast the shot — say so, and extend the range to them only when asked (the range never moves by itself)
   const fps = stage?.fps ?? 24
   const need = range && node ? linesOutlast(lineSpans(node.lines, secs, range.start, fps), range) : null
+  const who = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.name ?? 'someone' : 'narrator')
+  const lines = (node?.lines ?? []).filter((l) => l.text.trim())
   return (
-    <div className="w-head" data-testid="shots-header">
-      <div className="w-head-row"><MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text /><MenuButton label={`${v.id}${v.state === 'final' ? ' · final' : ''}`} items={versions} text /></div>
-      {node && <label className="w-field"><span>description</span><textarea rows={2} value={node.text} aria-label="description" placeholder="what happens"
-        onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} /></label>}
-      {node && <div className="w-field stack"><span>lines</span><div className="s-lines"><Suspense fallback={null}><LinesEditor n={node} /></Suspense></div></div>}
+    <div className="w-head s-ledger-head" data-testid="shots-header">
+      <div className="w-head-row"><MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
+        <span className="w-val" title="the version the shot shows — its versions are Clay's">{v.id}{v.state === 'final' ? ' · final' : ''}</span>
+        <span className="spacer" /><CommandButton id="shots.openInClay" text label="Open in Clay ▸" className="primary" /></div>
+      <div className="w-field"><span>description</span><span className="w-val s-desc" data-testid="shots-description">{node?.text?.trim() || 'none yet'}</span></div>
+      <div className="w-field"><span>lines</span>
+        {lines.length ? <ol className="s-line-list" data-testid="shots-lines">{lines.map((l, i) => (
+          <li key={i} data-voiced={l.audio_asset_id ? (lineVoiceStale(l) ? 'stale' : 'yes') : 'no'}><b>{who(l.speaker)}</b> {l.text}</li>))}</ol>
+          : <span className="w-val">none yet</span>}</div>
       <div className="w-field"><span>scene</span>
         {v.stage_id ? <span className="s-scene" data-testid="shots-scene">
-          <span title={scene && stage && scene.name !== stage.name ? `the scene ${scene.name}, on the stage ${stage.name}` : undefined}><MenuButton label={scene?.name ?? stage?.name ?? 'the stage'} items={sceneMenu} text /></span>
-          <MenuButton label={cam?.name ?? 'no camera'} items={camMenu} text />
+          <span className="w-val">{stage?.name ?? 'the stage'} · {cam?.name ?? 'no camera'}</span>
           {range && stage && <RangeField start={range.start} end={range.end} fps={stage.fps} whole={!v.range} />}
-          {need !== null && range && <span className="s-outlast" data-testid="shots-outlast">the lines run {((need - range.start + 1) / fps).toFixed(1)} s, the shot {((range.end - range.start + 1) / fps).toFixed(1)} s
-            {open && <button className="link" title="The scene's range to the lines' end — the scene lengthened first when they run past it (C3; RS3: the scene's range is the shot's)" onClick={() => void extendRange({ start: range.start, end: need }, stage)}>Extend to the lines</button>}</span>}
-        </span> : <span className="w-val">{scene ? `${scene.name} — no stage yet` : 'no scene yet'} <MenuButton label={scene ? 'Give it a stage' : 'Give it a scene'} items={sceneMenu} text /></span>}
+          {need !== null && range && <span className="s-outlast" data-testid="shots-outlast">the lines run {((need - range.start + 1) / fps).toFixed(1)} s, the shot {((range.end - range.start + 1) / fps).toFixed(1)} s — extend it in Clay</span>}
+        </span> : <span className="w-val">no scene yet</span>}
       </div>
-      {stage && <div className="w-field"><span>cast <Help text="What stands on the shot's stage, from World: add a figure or a prop in Clay's Scene section. A member that is not ready for Clay says what it lacks; a click opens it in World." /></span>
+      {stage && <div className="w-field"><span>cast <Help text="What stands on the shot's scene, from World; one not ready for Clay says what it lacks — a click opens it in World." /></span>
         <span className="s-cast" data-testid="shots-cast">{cast.length ? cast.map((m) => (
           <button key={m.id} className={`s-member${m.owed ? ' owed' : ''}`} disabled={!m.profile} title={m.profile ? `${m.line} — open in World` : m.line} onClick={() => openInWorld(m)}>
             {m.name}{m.owed ? <span className="s-owed"> · {m.line}</span> : m.profile ? null : <span className="s-owed"> · unbound</span>}
           </button>)) : <span className="w-val">nobody yet</span>}
-          {open && level !== 'clay' && <CommandButton id="shots.level.clay" text label="Add in Clay ▸" />}
         </span>
       </div>}
-      {v.stage_id && <div className="w-field"><span>performance <Help text="How the moving picture is made — Layered (the scene split into layers, each character performed and matted), One pass (the stage's sequence animated from a still), From the start still — the take in use and what the final still owes. ▾ sets the method; takes ▸ opens the Performance level." /></span>
-        <PerformanceRow v={v} open={open} /></div>}{/* C4 (04 §4.4): the ledger */}
-      {v.stage_id && <div className="w-field"><span>final <Help text="The newest final made for this version — its layers, its assembly, the render as the shot's clip — and whether the shot is marked final (the Flow and the Episode bind that clip)." /></span>
-        <FinalRow s={s} v={v} open={open} /></div>}
-      {v.stage_id && <div className="w-field"><span>animatic <Help text="Record ▶ in Clay's Record mode writes the scene's lit clay through the shot's camera over its range as a clip, on the CPU: the storyboard plays it and Episode cuts it until a performance replaces it. Stale: the scene changed since it was recorded." /></span>
-        <AnimaticRow a={v.animatic ?? null} stage={stage ? { id: stage.id, revision: stage.revision } : null} open={open} /></div>}{/* C3 (D181) */}
-      <ShotWords stageRev={stage?.revision} />
+      {v.stage_id && <div className="w-field"><span>performance <Help text="How the moving picture is made — the method, the take in use and what the final still owes. Clay's Process sets and makes them." /></span>
+        <PerformanceRow v={v} /></div>}
+      {v.stage_id && <div className="w-field"><span>final <Help text="The newest final made for this version and whether the shot is marked final (the Flow and the Episode bind its clip). Clay's Final makes and marks it." /></span>
+        <FinalRow s={s} v={v} /></div>}
+      {v.stage_id && <div className="w-field"><span>animatic <Help text="The scene's lit clay through the shot's camera, recorded in Clay's Record mode. Stale: the scene changed since it was recorded." /></span>
+        <AnimaticRow a={v.animatic ?? null} stage={stage ? { id: stage.id, revision: stage.revision } : null} open={v.state === 'open'} /></div>}
     </div>
   )
 }

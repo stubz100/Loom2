@@ -19,9 +19,13 @@ registerCommands([
   { id: 'shots.graph', scope: 'shots', label: 'Graph', icon: Workflow, placement: ['rail'], hint: "the shot's recipe — what it is made of, what is stale; a node opens where it is made",
     when: () => !!shot(), run: () => { const s = useSession.getState(); s.setUi({ graph: !s.ui.graph }) } },   // RS4: on Clay's rail, over Process and Final
   { id: 'shots.level.flow', scope: 'shots', label: 'Flow', icon: GitBranch, placement: ['rail'], when: open, run: level('flow'), hint: 'the story\'s graph — its shots, lines and choices' },
-  { id: 'shots.level.clay', scope: 'shots', label: 'Clay', icon: Box, placement: ['rail'], when: () => !!shot(), run: level('clay'), hint: 'the shot\'s scene in Clay\'s editor, through its camera — blocking, poses, the camera\'s moves; ← Back returns here (C0, D181)' },
-  { id: 'shots.level.performance', scope: 'shots', label: 'Performance', icon: Clapperboard, placement: ['rail'], when: () => !!shot(), run: level('performance') },
-  { id: 'shots.level.final', scope: 'shots', label: 'Final', icon: MonitorPlay, placement: ['rail'], when: () => !!shot(), run: level('final') },
+  // RS5 (D197, proto02 01 §6): Shots is the overview — the shot is made on Clay's bench; the old levels open it there in that mode
+  { id: 'shots.openInClay', scope: 'shots', label: 'Open in Clay ▸', icon: Box, placement: ['panel', 'context'], when: () => !!shot(),
+    hint: "the shot on Clay's bench — its scene, its process, its final (in the mode last used)",
+    run: () => { const s = shot(); if (s) void import('../clay/clayStore').then((m) => m.useClay.getState().openShot(s.id)) } },
+  { id: 'shots.level.clay', scope: 'shots', label: 'Clay', icon: Box, placement: ['panel'], when: () => !!shot(), run: level('clay'), hint: "the shot's scene on Clay's bench, through its camera" },
+  { id: 'shots.level.performance', scope: 'shots', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => !!shot(), run: level('performance'), hint: "the shot's Process on Clay's bench" },
+  { id: 'shots.level.final', scope: 'shots', label: 'Final', icon: MonitorPlay, placement: ['panel'], when: () => !!shot(), run: level('final'), hint: "the shot's Final on Clay's bench" },
   // 04 §2.1: the header's scene menu (the same scene as the shot before is the menu's own entry: it names that shot)
   { id: 'shots.scene.new', scope: 'shots', label: 'New scene', icon: SquarePlus, placement: ['panel'], when: () => useStory.getState().shotVersion()?.state === 'open',
     hint: "a scene and a stage of this shot's own — its place's set when the shot has a place, else an empty stage",

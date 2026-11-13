@@ -1295,7 +1295,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await expect(dialog).toContainText(/4 layers/)
   await expect(dialog).toContainText(/9 frames/)
-  await expect(dialog).toContainText(/The plate is its still projected along the path: the camera moves little/)   // CA3: the camera's travel advises
+  await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText('projected · chosen: the camera moves little')   // CA3: the camera's travel advises — RS6e: preset, the author's to change
   await page.screenshot({ path: 'node_modules/.e2e/ca3-make-confirm.png' })
   await dialog.locator('button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
@@ -1830,7 +1830,7 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
   })
   await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
-  await expect(dialog).toContainText(/The plate is projected and filled .*: the camera turns \d+°/)            // D135: the camera's travel advises it
+  await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText(/^projected and filled · chosen: the camera turns \d+°$/)   // D135: the camera's travel advises it — RS6e: the choice preset
   await page.screenshot({ path: 'node_modules/.e2e/pf1-make-confirm.png' })
   await dialog.locator('button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
@@ -4181,6 +4181,13 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   const fid = (await mine())!.id
   await expect.poll(async () => (await api<{ layers: { kind: string }[] } | null>('GET', `/finals/${fid}/composition`))?.layers.map((l) => l.kind) ?? null, { timeout: 15_000 }).toEqual(['footage'])
   await expect(page.locator('.final-viewer img.final-frame')).toBeVisible({ timeout: 20_000 })              // the take in the compositor
+  // RS6e (P16, A43): delivered at the shot's rate — the scene's 24, RIFE from the take's 16; another rate named in the Output is kept
+  await expect(page.locator('[data-delivery]')).toContainText('24 fps (RIFE from 16)')
+  await page.locator('select[aria-label="render rate"]').selectOption('25')
+  await expect.poll(async () => (await api<{ render: { rate: number | null } }>('GET', `/finals/${fid}`)).render.rate, { timeout: 10_000 }).toBe(25)
+  await expect(page.locator('[data-delivery]')).toContainText('25 fps (RIFE from 16)')
+  await page.locator('select[aria-label="render rate"]').selectOption('')
+  await expect.poll(async () => (await api<{ render: { rate: number | null } }>('GET', `/finals/${fid}`)).render.rate, { timeout: 10_000 }).toBeNull()
   await page.locator('[data-testid="clay-shot"] .s-foot button.primary', { hasText: /^Render the finished shot/ }).click()
   await expect.poll(async () => (await api<{ clip_id: string | null }>('GET', `/finals/${fid}/composition`)).clip_id, { timeout: 60_000 }).toBeTruthy()
   const rendered = (await api<{ clip_id: string }>('GET', `/finals/${fid}/composition`)).clip_id

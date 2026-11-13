@@ -10,7 +10,7 @@ import { inField } from '../../frame/fieldKeys'
 import { Help } from '../../frame/Help'
 import type { SuiteParts } from '../../frame/suiteParts'
 import { useSession } from '../../store/session'
-import { rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
+import { deliveryRate, rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
 import { RenderSettingsBlock } from './RenderSettingsBlock'
 import { ShotHead } from '../stage/ShotStepper'
 import { st, useStage } from '../stage/stageStore'
@@ -88,15 +88,18 @@ function OutputSection() {
   const polled = useFinals((s) => (fid ? s.compositions[fid] ?? null : null))          // the poll sees the render's clip land
   const f = useFinals((s) => s.finals.find((x) => x.id === fid))
   useSession((s) => s.jobs)                                                            // re-render as the render job moves
+  const scene = useStage((s) => s.current)                                             // RS6e: the shot's scene — its rate is the delivery's
   if (!fid || !final) return <span className="hint">No final open.</span>
   const comp = polled ?? own
   const busy = rendering(fid)
   return (
     <div className="final-output" data-output={fid}>
-      <div className="kv"><span>shot</span><span>{final.frames} frames at {final.rate} fps · {final.size.w}×{final.size.h}</span></div>
+      <div className="kv"><span>made</span><span>{final.frames} frames at {final.rate} fps · {final.size.w}×{final.size.h}</span></div>
+      {f && <div className="kv" data-delivery><span>delivered <Help text="The finished shot's rate is the shot's (its scene's) unless the rate below names another; RIFE conforms the final to it when they differ. Its size is the size it was made at — the scene's size is the frame it was framed in (an upscale is a pass of its own)." /></span>
+        <span>{deliveryRate(f, scene)} fps{deliveryRate(f, scene) !== final.rate ? ` (RIFE from ${final.rate})` : ''} · {final.size.w}×{final.size.h}{scene && scene.id === f.stage_id && (scene.size.w !== final.size.w || scene.size.h !== final.size.h) ? ` · the scene is ${scene.size.w}×${scene.size.h}` : ''}</span></div>}
       <div className="kv"><span>composition</span><span>{comp ? `revision ${comp.revision}${comp.stale ? ' · stale: the final changed' : ''}` : 'none'}</span></div>
       <div className="kv"><span>render</span><span data-render-state>{busy ? 'rendering…' : comp?.clip_id ? `rendered at revision ${comp.rendered_revision}` : 'not rendered yet'}
-        <Help text="effectcraft-cli renders the composition on the CPU with the settings below (RIFE to 24 fps at F16); the clip becomes the final's and a take on its shot." /></span></div>
+        <Help text="effectcraft-cli renders the composition on the CPU with the settings below (RIFE to the delivery rate when it differs); the clip becomes the final's and a take on its shot." /></span></div>
       {f && <RenderSettingsBlock f={f} />}
       <div className="verbs">
         {f?.clip_id && <button type="button" className="quiet" data-play onClick={() => useFinals.getState().play(fid)} title="The final's clip in the Performance player">Play ▶</button>}

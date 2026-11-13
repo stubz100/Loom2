@@ -568,7 +568,8 @@ class RenderSettings(BaseModel):
     frame_blending: Literal["comp", "off"] = "comp"
     depth: Literal[8, 16, 32] = 8                          # bits per channel while compositing; the PNG master is 8-bit, the ProRes 12-bit
     alpha: bool = False                                    # the master and the ProRes keep the alpha (where the layers leave the frame open)
-    prores: bool = False                                   # a ProRes 4444 beside the master, at the master's rate (24 fps after RIFE at F16)
+    prores: bool = False                                   # a ProRes 4444 beside the master, at the master's rate
+    rate: int | None = Field(None, ge=8, le=60)            # RS6e (D197 P16, A43): the finished shot's rate — none: the shot's (its scene's); RIFE conforms to it
 
 
 class CompRender(BaseModel):

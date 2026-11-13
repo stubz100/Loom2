@@ -21447,6 +21447,19 @@
             "title": "Quality",
             "type": "string"
           },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 8.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
           "resolution": {
             "default": "full",
             "enum": [

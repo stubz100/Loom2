@@ -286,7 +286,12 @@ def rife_binary() -> Path | None:
     return next(iter(sorted(root.glob("rife-ncnn-vulkan-*/rife-ncnn-vulkan.exe"))), None)
 
 
-def conform_24_alpha(src: Path, dst: Path, n16: int, cancelled: Callable[[], bool] | None = None) -> list[Path] | None:
+def conformed_frames(n: int, rate_in: int, rate_out: int) -> int:
+    """RS6e: the frames a sequence of `n` at `rate_in` has at `rate_out` — the same span, first to last frame (RIFE's `-n`)."""
+    return round((n - 1) * rate_out / rate_in) + 1
+
+
+def conform_24_alpha(src: Path, dst: Path, n16: int, cancelled: Callable[[], bool] | None = None, *, rate_in: int = 16, rate_out: int = 24) -> list[Path] | None:
     """AE5: F16 to 24 fps keeping the alpha — RIFE reads and writes RGB, so the colour and the alpha (as a grey picture) are conformed in two
     runs and put back together; None without the binary. RIFE shifts a flat grey by a few levels (the AE5 rig: an opaque 255 came back 250),
     so an opaque sequence keeps 255 without a second run, and the alpha's near-ends are snapped back (≤ 8 → 0, ≥ 247 → 255)."""
@@ -300,8 +305,9 @@ def conform_24_alpha(src: Path, dst: Path, n16: int, cancelled: Callable[[], boo
         im = Image.open(p).convert("RGBA")
         im.convert("RGB").save(col / f"{i:06d}.png")
         im.getchannel("A").convert("RGB").save(alp / f"{i:06d}.png")
-    c = conform_24(col, dst.parent / f"{dst.name}-rgb", n16, cancelled)
-    a = (c if opaque else conform_24(alp, dst.parent / f"{dst.name}-a", n16, cancelled)) if c is not None else None
+    kw = {} if (rate_in, rate_out) == (16, 24) else {"rate_in": rate_in, "rate_out": rate_out}   # RS6e: another rate than F16 → 24 named
+    c = conform_24(col, dst.parent / f"{dst.name}-rgb", n16, cancelled, **kw)
+    a = (c if opaque else conform_24(alp, dst.parent / f"{dst.name}-a", n16, cancelled, **kw)) if c is not None else None
     if c is None or a is None:
         return None
     shutil.rmtree(dst, ignore_errors=True)
@@ -350,7 +356,7 @@ def write_prores(frames: list[Path], dst: Path, fps: float, alpha: bool) -> dict
 RIFE_STALL_S = 90.0                              # V35: RIFE writing no new frame for this long is a hang (E9: 121 frames in ≈ 2 s; the first waits for Vulkan)
 
 
-def conform_24(src: Path, dst: Path, n16: int, cancelled: Callable[[], bool] | None = None) -> list[Path] | None:
+def conform_24(src: Path, dst: Path, n16: int, cancelled: Callable[[], bool] | None = None, *, rate_in: int = 16, rate_out: int = 24) -> list[Path] | None:
     """F16 to 24 fps with RIFE v4.6 (E9: ≈ 2 s for 81 → 121 frames; D102: F16 then RIFE), or None without the binary. V35: RIFE runs
     under a watchdog — in the orchestrator's Job Object (it dies with the orchestrator), killed with its tree when it writes nothing new
     for `RIFE_STALL_S` (a Vulkan hang used to hold the worker thread, and with it the queue, until a restart) → TimeoutError, which fails
@@ -364,7 +370,7 @@ def conform_24(src: Path, dst: Path, n16: int, cancelled: Callable[[], bool] | N
         return None
     shutil.rmtree(dst, ignore_errors=True)
     dst.mkdir(parents=True)
-    n24 = round((n16 - 1) * 24 / 16) + 1
+    n24 = conformed_frames(n16, rate_in, rate_out)                                # RS6e: to the shot's rate (24 unless named)
     argv = [str(exe), "-i", str(src), "-o", str(dst), "-n", str(n24), "-m", str(exe.parent / "rife-v4.6"), "-f", "%06d.png", "-g", "0"]
     proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _assign_to_job(proc)

@@ -779,6 +779,18 @@ def _stage_result(q: JobQueue, stage_id: str, camera_id: str, kind: str, ref_id:
         q.hub.broadcast("story.changed", {"kind": "shot", "id": None, "revision": 0, "error": str(e)})
 
 
+def out_rate(ws: Any, f: Any) -> int:
+    """RS6e (D197 P16, A43): the rate a final is delivered at — the Output's when named, else the shot's (its scene's rate), else 24; F16 and
+    a scene at 24 is D27's RIFE to 24, as every final before."""
+    rs = getattr(f, "render", None)
+    if rs is not None and getattr(rs, "rate", None):
+        return int(rs.rate)
+    from ..stages import StageStore
+    st = StageStore(ws).get(f.stage_id) if getattr(f, "stage_id", None) else None
+    fps = int(st.size.get("fps", 24)) if st is not None and isinstance(st.size, dict) else 24
+    return fps if 8 <= fps <= 60 else 24
+
+
 def _final_take(q: JobQueue, f: Any, clip_id: str, use: bool | None, run: dict[str, Any] | None) -> None:
     """D125 (A1): a final's assembled or rendered clip as a take — of the Story shot version it was made for (the For chip's; a final made
     before D125 names no version: the shot's current one), else of the shots whose current open version points at its stage and camera, as
@@ -1476,12 +1488,14 @@ async def run_assemble(job: JobRecord, recipe: AssembleFinal, q: JobQueue) -> bo
     q.check_cancel(job)
     paths = sorted((tmp / "f16").glob("*.png"))
     fps = f.rate
-    conformed = await asyncio.to_thread(conform_24, tmp / "f16", tmp / "f24", f.frames, lambda: job.id in q._cancel_requested) if f.rate == 16 else None
+    target = out_rate(q.ws, f)                                                                      # RS6e: the shot's rate (24 unless the scene or the Output says)
+    kw = {} if (f.rate, target) == (16, 24) else {"rate_in": f.rate, "rate_out": target}
+    conformed = await asyncio.to_thread(conform_24, tmp / "f16", tmp / "f24", f.frames, lambda: job.id in q._cancel_requested, **kw) if target != f.rate else None
     q.check_cancel(job)                                                                                 # V35: RIFE killed on a cancel
     if conformed:
-        paths, fps = conformed, 24
-        stats["conform"] = "RIFE v4.6 to 24 fps (D27)"
-    job.log_tail.append(f"assembly: {stats['frames']} frames in {stats['seconds']} s; offsets {stats['offsets_px']}; " + (f"conformed to {len(paths)} at 24 fps" if conformed else f"at {fps} fps"))
+        paths, fps = conformed, target
+        stats["conform"] = f"RIFE v4.6 from {f.rate} to {target} fps (D27; RS6e: the shot's rate)"
+    job.log_tail.append(f"assembly: {stats['frames']} frames in {stats['seconds']} s; offsets {stats['offsets_px']}; " + (f"conformed to {len(paths)} at {target} fps" if conformed else f"at {fps} fps"))
     q.progress(job, "writing the master")
     parents = [x.still_asset_id for x in f.layers if x.still_asset_id] + [x.reference_asset_id for x in f.layers if x.reference_asset_id]
     await q.irreversible(job)                        # review K24 (C8): the clip lands once — a crash from here never makes a second one
@@ -1569,13 +1583,15 @@ async def run_comp_render(job: JobRecord, recipe: CompRender, q: JobQueue) -> bo
     for stray in (x for x in (tmp / "f16").iterdir() if x.suffix.lower() != ".png"):   # a render log or the like: RIFE reads every file in the folder
         stray.unlink()
     conform = conform_24_alpha if rs.alpha else conform_24
-    conformed = await asyncio.to_thread(conform, tmp / "f16", tmp / "f24", f.frames, lambda: job.id in q._cancel_requested) if f.rate == 16 else None
+    target = out_rate(q.ws, f)                                                                      # RS6e: the shot's rate, else the Output's
+    kw = {} if (f.rate, target) == (16, 24) else {"rate_in": f.rate, "rate_out": target}
+    conformed = await asyncio.to_thread(conform, tmp / "f16", tmp / "f24", f.frames, lambda: job.id in q._cancel_requested, **kw) if target != f.rate else None
     q.check_cancel(job)                                                                                 # V35: RIFE killed on a cancel
     if conformed:
-        paths, fps = conformed, 24
+        paths, fps = conformed, target
     job.log_tail.append(f"composition rendered: {f.frames} frames in {render_s} s (revision {c.revision}; {rs.quality}, {rs.resolution}, "
                         f"{rs.depth}-bit{', alpha' if rs.alpha else ''}{', no motion blur' if rs.motion_blur == 'off' else ''}"
-                        f"{', no frame blending' if rs.frame_blending == 'off' else ''})" + (f"; conformed to {len(paths)} at 24 fps" if conformed else ""))
+                        f"{', no frame blending' if rs.frame_blending == 'off' else ''})" + (f"; conformed to {len(paths)} at {target} fps" if conformed else ""))
     q.progress(job, "writing the master")
     await q.irreversible(job)                        # review K24 (C8): the clip and set_render land once
     previous = await asyncio.to_thread(clips.get, f.clip_id) if f.clip_id else None

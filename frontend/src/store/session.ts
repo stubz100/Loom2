@@ -62,7 +62,7 @@ export interface SessionState {
   toast: (text: string, kind?: Toast['kind'], action?: (() => void) | ToastAction) => void
   askConfirm: (o: AskOptions) => Promise<boolean>
   askText: (o: AskOptions) => Promise<string | null>
-  resolveAsk: (value: string | boolean | null) => void
+  resolveAsk: (value: string | boolean | null | Record<string, string>) => void
   dismissToast: (id: number) => void
   dismissBanner: (id: string) => void
   openSettings: (open: boolean) => void
@@ -78,8 +78,9 @@ export interface SessionState {
 /** D90 (02 §7): which tab of Models & engine opens, and whether the roster shows only the missing weights (every Fetch link does). */
 export interface ModelsSheetState { tab?: 'roster' | 'engine'; missing?: boolean }
 
-export interface AskOptions { title: string; text?: string; initial?: string; placeholder?: string; okLabel?: string; danger?: boolean; allowEmpty?: boolean; check?: string; checkOn?: boolean; multiline?: boolean }   // W2: multiline — a long text (the synopsis), Ctrl+Enter confirms   // allowEmpty: an empty answer is one (D123's lens: MoGe reads it); D125: a confirm's one checkbox
-export interface AskRequest extends AskOptions { kind: 'confirm' | 'prompt'; resolve: (v: string | boolean | null) => void }
+export interface AskChoice { key: string; label: string; value: string; options: { value: string; label: string; hint?: string }[] }   // RS6e: a confirm's choices, each preset
+export interface AskOptions { title: string; text?: string; initial?: string; placeholder?: string; okLabel?: string; danger?: boolean; allowEmpty?: boolean; check?: string; checkOn?: boolean; multiline?: boolean; choices?: AskChoice[] }   // W2: multiline — a long text (the synopsis), Ctrl+Enter confirms   // allowEmpty: an empty answer is one (D123's lens: MoGe reads it); D125: a confirm's one checkbox
+export interface AskRequest extends AskOptions { kind: 'confirm' | 'prompt'; resolve: (v: string | boolean | null | Record<string, string>) => void }
 
 let socket: EventsSocket | null = null
 let toastSeq = 1
@@ -357,6 +358,10 @@ export const askText = (o: AskOptions): Promise<string | null> => useSession.get
 /** D125: a confirm with one checkbox (`o.check`) — null when cancelled, else whether the box was ticked. */
 export const askConfirmCheck = (o: AskOptions & { check: string }): Promise<{ checked: boolean } | null> =>
   new Promise((resolve) => { const s = useSession.getState(); s.ask?.resolve(null); useSession.setState({ ask: { ...o, kind: 'confirm', resolve: (v) => resolve(v === true || v === 'checked' ? { checked: v === 'checked' } : null) } }) })
+
+/** RS6e (D197 G2): a confirm with choices (`o.choices`, each preset to its value) — null when cancelled, else what each was left at. */
+export const askConfirmChoose = (o: AskOptions & { choices: AskChoice[] }): Promise<Record<string, string> | null> =>
+  new Promise((resolve) => { const s = useSession.getState(); s.ask?.resolve(null); useSession.setState({ ask: { ...o, kind: 'confirm', resolve: (v) => resolve(v && typeof v === 'object' ? v : null) } }) })
 
 if (DEV_HOOKS) {                                                       // dev: the headed check switches suites and feeds event frames (D69 release)
   const w = window as unknown as { __loom2Session?: typeof useSession; __loom2ApplyEvent?: (f: EventFrame) => void }

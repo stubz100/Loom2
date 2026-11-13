@@ -41,7 +41,7 @@ def test_a_shots_clip_starts_from_its_clay(tmp_path: Path):
             st = cl.get(f"/stages/{v['stage_id']}").json()
             r = cl.post(f"/stages/{v['stage_id']}/passes", json={"camera_id": v["camera_id"], "revision": st["revision"], "size": {"w": 64, "h": 64}, "passes": {"clay": sha}})
             assert r.status_code == 200, r.text
-            return next(x["id"] for x in cl.get("/assets?folder=all&kind=image&sort=created_desc&limit=1").json()["items"])
+            return [e for e in r.json()["passes"] if e["camera_id"] == v["camera_id"]][-1]["assets"]["clay"]   # the pass's own id (not "the newest image": two can share a time)
         mine, theirs = clay_pass(va, (90, 90, 90)), clay_pass(vb, (40, 40, 40))
         src = tmp_path / "import.png"
         _png(src, (200, 10, 10))

@@ -10,11 +10,12 @@ export function AskDialog() {
   const resolve = useSession((s) => s.resolveAsk)
   const [value, setValue] = useState('')
   const [checked, setChecked] = useState(false)
+  const [picks, setPicks] = useState<Record<string, string>>({})                       // RS6e: the confirm's choices
   const okRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { setValue(ask?.initial ?? ''); setChecked(!!ask?.checkOn); if (ask?.kind === 'confirm') okRef.current?.focus() }, [ask])
+  useEffect(() => { setValue(ask?.initial ?? ''); setChecked(!!ask?.checkOn); setPicks(Object.fromEntries((ask?.choices ?? []).map((c) => [c.key, c.value]))); if (ask?.kind === 'confirm') okRef.current?.focus() }, [ask])
   if (!ask) return null
   const canOk = ask.kind === 'confirm' || !!ask.allowEmpty || value.trim().length > 0
-  const ok = () => { if (canOk) resolve(ask.kind === 'prompt' ? (ask.multiline ? value.replace(/\s+$/, '') : value.trim()) : ask.check && checked ? 'checked' : true) }
+  const ok = () => { if (canOk) resolve(ask.kind === 'prompt' ? (ask.multiline ? value.replace(/\s+$/, '') : value.trim()) : ask.choices?.length ? picks : ask.check && checked ? 'checked' : true) }
   const cancel = () => resolve(null)
   return (
     <div className="modal-backdrop" onClick={cancel}>
@@ -25,6 +26,11 @@ export function AskDialog() {
           {ask.text && <p className="ask-text">{ask.text}</p>}
           {ask.kind === 'prompt' && !ask.multiline && <input type="text" autoFocus value={value} placeholder={ask.placeholder} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} />}
           {ask.kind === 'prompt' && ask.multiline && <textarea autoFocus rows={10} value={value} placeholder={ask.placeholder} aria-label={ask.title} onChange={(e) => setValue(e.target.value)} />}{/* W2: Enter is a new line, Ctrl+Enter confirms */}
+          {ask.kind === 'confirm' && (ask.choices ?? []).map((c) => (
+            <div key={c.key} className="ask-choice" data-choice={c.key}><span>{c.label}</span>
+              <span className="segmented" role="group" aria-label={c.label}>{c.options.map((o) => (
+                <button key={o.value} type="button" className={picks[c.key] === o.value ? 'active' : ''} aria-pressed={picks[c.key] === o.value} title={o.hint}
+                  onClick={() => setPicks({ ...picks, [c.key]: o.value })}>{o.label}</button>))}</span></div>))}
           {ask.kind === 'confirm' && ask.check && <label className="ask-check"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> {ask.check}</label>}
         </div>
         <div className="foot">

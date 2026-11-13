@@ -101,7 +101,7 @@ def test_the_render_settings_route(tmp_path: Path):
         st = StageStore(ws).create("Room")
         f, _ = _final_assembled(ws, st.id, st.cameras[0].id, tmp_path / "src")
         assert cl.get(f"/finals/{f.id}").json()["render"] == {"quality": "best", "resolution": "full", "motion_blur": "comp", "frame_blending": "comp", "depth": 8,
-                                                             "alpha": False, "prores": False}                       # AE1's render, as before
+                                                             "alpha": False, "prores": False, "rate": None}         # AE1's render, as before (RS6e: the shot's rate)
         r = cl.put(f"/finals/{f.id}/render", json={"quality": "draft", "resolution": "quarter", "motion_blur": "off", "frame_blending": "off", "depth": 32, "alpha": True, "prores": True})
         assert r.status_code == 200 and r.json()["render"]["depth"] == 32 and r.json()["revision"] == f.revision
         assert cl.put(f"/finals/{f.id}/render", json={"depth": 12}).status_code == 422

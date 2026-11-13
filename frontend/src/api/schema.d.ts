@@ -14053,6 +14053,8 @@ export interface components {
              * @enum {string}
              */
             quality?: "best" | "draft";
+            /** Rate */
+            rate?: number | null;
             /**
              * Resolution
              * @default full

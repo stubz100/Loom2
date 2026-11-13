@@ -183,3 +183,14 @@ describe('D163 (E43): a character layer performed in its own window', () => {
     expect(matteWarning(null)).toBeNull()
   })
 })
+
+describe('RS6e: the delivery rate', () => {
+  it("is the Output's when named, else the shot's scene's, else 24", async () => {
+    const { deliveryRate } = await import('./finalShot')
+    const f = { stage_id: 'stg_a', render: { rate: null } } as never
+    expect(deliveryRate(f, { id: 'stg_a', size: { fps: 25 } })).toBe(25)
+    expect(deliveryRate(f, { id: 'stg_b', size: { fps: 25 } })).toBe(24)                     // another scene open: not this final's
+    expect(deliveryRate({ stage_id: 'stg_a', render: { rate: 30 } } as never, { id: 'stg_a', size: { fps: 25 } })).toBe(30)
+    expect(deliveryRate(f, null)).toBe(24)
+  })
+})

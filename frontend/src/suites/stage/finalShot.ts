@@ -9,7 +9,7 @@ import { create } from 'zustand'
 import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import type { BatchPlan, Composition, Final, FinalOwed, RenderSettings, StageDoc, StageObject } from '../../api/types'
 import { useComposition } from '../animate/compositionStore'
-import { askConfirm, useSession } from '../../store/session'
+import { askConfirm, askConfirmChoose, useSession } from '../../store/session'
 import type { Keypoint } from './passes'
 import { forLabel, useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
@@ -690,18 +690,32 @@ export const useFinals = create<FinalsState>((set, get) => ({
     const picture = hasPictureSet(doc), built = !picture && hasBuiltSet(doc)               // SC3e; CW7: a built set's plate is the set
     const cam = st().activeCamera()
     const extras = plan.extras.length
-    const plate = extras ? { method: 'generated' as const, why: `${extras} figure${extras === 1 ? '' : 's'} ride on it` } : picture || built || !cam ? null : plateChoice(cameraTravel(doc, cam.id, plan.times))   // D184
-    const ok = await askConfirm({ title: 'Make the final shot?', okLabel: 'Split into layers',
-      text: `The scene through ${st().activeCamera()?.name ?? 'the camera'}, frames ${range.start}–${range.end} at ${rate} fps: ${plan.times.length} frames at ${w}×${h}. ` +
+    const auto = extras ? { method: 'generated' as const, why: `${extras} figure${extras === 1 ? '' : 's'} ride on it` } : picture || built || !cam ? null : plateChoice(cameraTravel(doc, cam.id, plan.times))   // D184
+    // RS6e (D197 G2, B43 · A30): the plate's way and the working rate are the author's — preset to the automatic choice, its reason said
+    const clipOk = !!s.capabilities?.stage?.clip && s.capabilities.stage.clip.health !== 'missing'
+    const ways: { value: string; label: string; hint?: string }[] = auto && !extras ? [
+      { value: 'projected', label: `projected${auto.method === 'projected' ? ` · chosen: ${auto.why}` : ''}`, hint: 'The still cast along the camera path by Stage, no GPU job — exact for a small move, smeared where a large one shows what the still never saw (D130: 12°, 15% more)' },
+      { value: 'filled', label: `projected and filled${auto.method === 'filled' ? ` · chosen: ${auto.why}` : ''}`, hint: 'D135: projected, and what it never saw filled by Klein at keyframes Stage places — it stays on the set (a few minutes on the GPU)' },
+      ...(clipOk && plan.times.length <= PLATE_PATH_MAX ? [{ value: 'generated', label: 'generated along the path', hint: 'CA3: LTX-2.3 from the still on the bare set\'s depth — draws what comes into view, but drifts against the set' }] : []),
+    ] : []
+    const picks = await askConfirmChoose({ title: 'Make the final shot?', okLabel: 'Split into layers',
+      choices: [
+        { key: 'rate', label: 'made at', value: String(rate), options: [{ value: '16', label: 'F16', hint: "Wan Animate's own rate — RIFE conforms the finished shot to the shot's rate (D102)" },
+          { value: '24', label: 'F24', hint: 'Every frame at 24 — no conform; the performances take half as long again' }] },
+        ...(ways.length ? [{ key: 'plate', label: 'the plate', value: auto!.method, options: ways }] : []),
+      ],
+      text: `The scene through ${st().activeCamera()?.name ?? 'the camera'}, frames ${range.start}–${range.end}: ${plan.times.length} frames (at F16) at ${w}×${h}. ` +
         `${plan.layers.length} layers — the plate${plan.extras.length ? ` with ${plan.extras.length} figure${plan.extras.length === 1 ? '' : 's'} on it` : ''}, ${figures} exact figure${figures === 1 ? '' : 's'}, ${props} prop${props === 1 ? '' : 's'} and the shadows. Stage renders their passes here (a minute or two)` +
         (extras ? ', and the plate generated along the path from the clay with the figures on it — Klein stills at every five seconds and the last frame as its anchors, LTX on the depth; the other layers are made next.' : picture ? ', and the plate from the picture set\'s picture; the other layers are made next.' : built ? ', and the plate from the built set (its baked and filled faces, no drift on any move); the other layers are made next.' : '; the layers are made from them next.') +
-        (plate && !extras ? ` The plate is ${plate.method === 'filled' ? 'projected and filled (Klein fills what the still never saw at keyframes: a few minutes on the GPU)' : 'its still projected along the path'}: ${plate.why}.` : '') +
         (forShot ? ` The finished shot becomes a take of ${forLabel(forShot)}.` : ' Its clips become takes of the shots that use this camera.') })
-    if (!ok) return null
+    if (!picks) return null
+    const madeAt = (Number(picks.rate) === 24 ? 24 : 16) as Rate
+    const plate = auto ? (picks.plate ? { method: picks.plate as PlateMethod, why: auto.why } : auto) : null
+
     set({ making: { done: 0, total: 1, what: 'starting' } })
     try {
       const n = get().finals.filter((f) => f.stage_id === doc.id).length + 1
-      let f = await makeFinal({ rate, name: `Final ${n}`, shotId: forShot?.shot_id ?? null, shotVersion: forShot?.version ?? null, plate: plate?.method ?? null,
+      let f = await makeFinal({ rate: madeAt, name: `Final ${n}`, shotId: forShot?.shot_id ?? null, shotVersion: forShot?.version ?? null, plate: plate?.method ?? null,
         onProgress: (done, total, what) => set({ making: { done, total, what } }) })
       set({ finals: [f, ...get().finals] })
       if (picturePlated(f)) {                                                  // SC3e: the plate is the picture — rendered now, no job to wait for
@@ -757,4 +771,11 @@ export function useFinalsPoll(stageId: string | null | undefined): void {
     if (pollTimer === null) pollTimer = window.setInterval(() => void useFinals.getState().tick(), 3000)
     return () => { polls--; if (!polls && pollTimer !== null) { window.clearInterval(pollTimer); pollTimer = null } }
   }, [])
+}
+
+/** RS6e (D197 P16, A43): the rate the finished shot is delivered at — the Output's when named, else its scene's (the shot's), else 24. */
+export function deliveryRate(f: Pick<import('../../api/types').Final, 'render' | 'stage_id'>, scene: { id: string; size: { fps?: number } } | null): number {
+  const r = (f.render as { rate?: number | null }).rate
+  if (r) return r
+  return scene && scene.id === f.stage_id && scene.size.fps ? scene.size.fps : 24
 }

@@ -17443,3 +17443,28 @@ skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, 
 server-built jobs owed), the API contract regenerated; e2e alone **95 / 95** (7.1 min) — the final-shot scenario performs its character
 through the form (the pose 0.8 and the words run, kept on the layer); after the run form's CSS, the scenarios with run forms again (5 / 6:
 *a place's set*, the not-repeat-safe one RS2c recorded, passed alone twice). Screenshot sent.
+
+## 2026-11-13 21:29 — RS6e (D197 G2 · P16, proto02 05 A30 · A43 · B43): the shot's rate and the plate's way, the author's
+
+Part of RS6e; the passes' forms, the presets' hidden fields and the other prompt leads are RS6f. No GPU job.
+
+- **Delivered at the shot's rate** (A43, P16): the render's and the assembly's conform go to the shot's rate — its scene's, unless the
+  Output names one (`RenderSettings.rate`, none: the shot's) — instead of 24 always: RIFE from the final's working rate to it when they
+  differ (`finishers.out_rate`; `final_assembly.conformed_frames`: the same span first to last frame; `conform_24(_alpha)` take the two
+  rates, named only when they are not D27's 16 → 24). A scene at 24 and an F16 final is RIFE to 24, as before.
+- **Final › Output** says what was made and what is delivered — "made 9 frames at 16 fps · 832×480", "delivered 24 fps (RIFE from 16) ·
+  832×480 · the scene is 1920×1080" — and has the **rate** (the shot's · 16 · 24 · 25 · 30). The size stays the final's working size: the
+  scene's size is the frame it was framed in; an upscale is a pass of its own (said behind the ?).
+- **Make the final shot? asks** (B43, A30): the working **rate** (F16 · F24 — it was always 16) and **the plate's way** (projected · projected
+  and filled · generated along the path, the last where LTX is offered and the plate is short enough), preset to D130 / D135's automatic
+  choice with its reason on it ("projected and filled · chosen: the camera turns 45°"). The app's confirm takes choices for it
+  (`askConfirmChoose`, `AskChoice`).
+- **A flaky test of mine fixed:** RS6c's clay-start test took its clay pass as "the newest image", which two passes in the same second can
+  tie — it reads the pass's id from the passes route's reply now (5 / 5).
+- **A slip of mine, recorded:** a full e2e run was started and then the e2e bundle was rebuilt under it; its result was set aside and the
+  suite run again alone.
+
+Checks: offline 911 (2 new: the delivery rate, the conform's rates named), Vitest 832 + 3 skipped (1 new), typecheck + build, lint 63
+warnings as before, settings audit 328 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone
+**95 / 95** (7.1 min) — the take's-composition scenario sees "24 fps (RIFE from 16)", names 25 and back to the shot's; the two final-shot
+scenarios read the plate's automatic choice on the dialog's preset. Screenshot sent.

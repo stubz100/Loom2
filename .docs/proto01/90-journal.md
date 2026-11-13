@@ -17385,3 +17385,23 @@ The second part of RS6. No backend change; no GPU job.
 Checks: Vitest 831 + 3 skipped (1 new), typecheck + build, lint 63 warnings as before, settings audit, model literals, agents and exposure
 audit unchanged (no backend change); e2e alone **94 / 94** (7.0 min) — the Performance card names in the scenarios mapped to the kinds
 (Image to video → From the still, Stage clip → One pass, Final shot → Layered). Screenshot sent.
+
+## 2026-11-13 19:49 — RS6c, G4 (D197, proto02 01 §5.5): a shot's clips start from its clay
+
+The first half of RS6c; the second (free image to video in World › Sketches, Q8) follows. No GPU job.
+
+- **The rule** (`loom2/clay_lineage.py`): a picture is the shot's clay when it — or an ancestor through the catalogue's lineage (an edit, a
+  redraw, a frame harvested from a take) — was made from the shot's scene (origin `stage` with the scene's id: a pass, a still rendered in
+  Clay, the animatic, a guide). A picture made *for* the shot another way (a text-to-image frame) or from elsewhere (an import, World,
+  another shot's scene — RS3's copy has its own id) is not.
+- **Where it is checked:** `POST /jobs` — an image-to-video job for a shot (`for_shot`) whose version has a scene: its start and its end
+  ("the start picture is not from Gate's clay — … a clip from any picture is made in World › Sketches", 422); the Speaking take's still
+  (`…/lipsync`). A version with no scene (made before RS3) and a free clip (no shot) are not checked.
+- **Process's From the still** starts from the shot's still when nothing is kept for it (`shotSettings.startingForms`).
+- **The e2e:** the scenarios that made a take from "the newest image" now make a clay picture on the shot's scene (`clayStart`: a clay pass
+  through the passes route) — G4 refused the old way, as it should; the Bin's two scenarios that duplicated "the newest image" now import a
+  free picture of their own (`freePicture`): the newest was another scenario's clay pass, homed in its shot.
+
+Checks: offline 908 (1 new: the clay, an edit of it, another scene's, an import, the end, a free clip, Speaking), Vitest 831 + 3 skipped,
+typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems; e2e alone 92 / 94
+(the Bin's two, above) then **94 / 94** (7.1 min).

@@ -38,12 +38,13 @@ export function formsOf(shot: Record<string, unknown>, clip: { clipMethod: strin
 }
 const snapOf = (f: { still: Still; clip: Clip; i2v: I2V }): Snap => ({ still: JSON.stringify(f.still), clip: JSON.stringify(f.clip), i2v: JSON.stringify(f.i2v) })
 
-/** What a version with nothing kept for a part starts from: the shot's own content cleared, the tools kept. */
-export function startingForms(k: Settings | null | undefined, now: { still: Still; clip: Clip; i2v: I2V }): { still: Still; clip: Clip; i2v: I2V } {
+/** What a version with nothing kept for a part starts from: the shot's own content cleared, the tools kept; RS6c: image to video's start is
+ *  the shot's still (from its clay) when it has one. */
+export function startingForms(k: Settings | null | undefined, now: { still: Still; clip: Clip; i2v: I2V }, still: string | null = null): { still: Still; clip: Clip; i2v: I2V } {
   return {
     still: k?.still ?? { ...now.still, prompt_text: '', refs: [], use_as_is: false },
     clip: k?.clip ?? { ...now.clip, start: null },
-    i2v: k?.i2v ?? { ...now.i2v, start: null, end: null, prompt: '', beats: [], camera: null },
+    i2v: k?.i2v ?? { ...now.i2v, start: still, end: null, prompt: '', beats: [], camera: null },   // RS6c (G4): From the still starts from the shot's still
   }
 }
 
@@ -60,7 +61,7 @@ export async function applyShotSettings(): Promise<void> {
   const v = f ? useStory.getState().shots.find((x) => x.id === f.shot)?.versions.find((y) => y.id === f.version) : undefined
   if (!f || !v) { at = null; kept = null; return }
   const [{ useStage }, { useAnimate }] = await Promise.all([stages(), animates()])
-  const want = startingForms(v.settings, await current())
+  const want = startingForms(v.settings, await current(), v.frame_asset_id ?? null)
   applying = true
   try {
     useStage.getState().setShot({ ...want.still, refs: want.still.refs.map((r) => ({ asset_id: r.asset_id, note: r.note })) })

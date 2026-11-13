@@ -3,6 +3,7 @@
 // fresh page and picks its own assets; they share one project (global-setup.ts), so none relies on another's leftovers.
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { api, appUrl, binTiles, centre, contextChoose, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
@@ -2627,6 +2628,27 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   await page.screenshot({ path: 'node_modules/.e2e/cw6-bench.png' })
 })
 
+/** RS6c: a free picture of the test's own (an import, in no shot's home) — "the newest image" of the shared project may be another
+ *  scenario's clay pass, homed in its shot. */
+async function freePicture(tag: string): Promise<string> {
+  const png = join(tmpdir(), `loom2-e2e-free-${tag}-${Math.random().toString(36).slice(2, 8)}.png`)
+  writeFileSync(png, plainPng(640, 360))
+  return (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: [png] })).items[0].id
+}
+
+/** RS6c (D197 G4): a picture from the shot's clay — a clay pass put on its scene through the passes route (a shot with no scene, made
+ *  before RS3: the project's newest image — not checked). */
+async function clayStart(shotId: string): Promise<string> {
+  const v = (await api<{ versions: { stage_id: string | null; camera_id: string | null }[] }>('GET', `/story/shots/${shotId}`)).versions[0]
+  if (!v.stage_id || !v.camera_id) return (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const png = plainPng(320, 180), sha = createHash('sha256').update(png).digest('hex'), e = env()
+  const put = await fetch(`http://127.0.0.1:${e.port}/blobs/${sha}`, { method: 'PUT', headers: { 'X-Loom-Token': e.token, 'Content-Type': 'application/octet-stream' }, body: png })
+  if (!put.ok) throw new Error(`PUT /blobs → ${put.status}`)
+  const st = await api<{ revision: number }>('GET', `/stages/${v.stage_id}`)
+  const out = await api<{ passes: { camera_id: string; assets: Record<string, string> }[] }>('POST', `/stages/${v.stage_id}/passes`,
+    { camera_id: v.camera_id, revision: st.revision, size: { w: 320, h: 180 }, passes: { clay: sha } })
+  return out.passes.filter((x) => x.camera_id === v.camera_id).at(-1)!.assets.clay
+}
 /** RS5 (the flake RS2c recorded): a plain picture of the test's own — the newest image of the shared project could be another scenario's
  *  letterboxed one, which a place rightly refuses. A grey PNG, no bars (zlib and a CRC table: no dependency). */
 function plainPng(w: number, h: number): Buffer {
@@ -3478,8 +3500,7 @@ test('the Shots board (D125 SP3): the shots in the Flow\'s order with their step
   await expect(rowB.locator('button[data-step="stage"]')).toHaveClass(/done/)
   // Approved: a clip on A (the fake engine), then the cell marks it final — at its draft size (D125 #6)
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'board' }, stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'board' }, stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<ShotLite>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
   await expect(rowA.locator('button[data-step="clip"]')).toHaveClass(/done/, { timeout: 15_000 })
   expect(job.id).toBeTruthy()
@@ -3552,9 +3573,8 @@ test('the cut from the Flow (D125 SP6): Assemble from the Flow… asks at the Ch
   await api('PUT', '/story/flow/graph', { revision: g2.revision, start, edges: [...g2.edges.filter((e) => e.from !== start), { from: start, port: 'out', to: a.id }, { from: a.id, port: 'out', to: choice.id },
     { from: choice.id, port: 'opt:stay', to: b.id }, { from: choice.id, port: 'opt:leave', to: c.id }] })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   const clipFor = async (sid: string, use = false) => {
-    const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: sid }, stage: false,
+    const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(sid), width: 832, height: 480, frames: 9, fps: 16, prompt_text: sid }, stage: false,
       origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: sid, version: 'v1', ...(use ? { use: true } : {}) } } })).jobs[0]
     await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
     return (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.clip_id!
@@ -3624,7 +3644,7 @@ test('the recipe graph in Animate (RC1b): Graph shows the For chip\'s shot as it
   const n = await api<NodeLite>('POST', '/story/flow/nodes', { type: 'shot', title: `Graph ${tag}` })
   await api('PUT', `/story/shots/${n.shot_id}/versions/v1/source`, { stage_id: st.id, camera_id: st.cameras[0].id })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'graph' },
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(n.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'graph' },
     stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: n.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
   // the graph record
@@ -3659,10 +3679,9 @@ test('the recipe graph in Story and the Catalogue (RC1c): Open its recipe shows 
   const tag = Date.now().toString(36)
   type NodeLite = { id: string; shot_id: string }
   type JobLite = { id: string; status: string; result: { clip_id?: string } }
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   const n = await api<NodeLite>('POST', '/story/flow/nodes', { type: 'shot', title: `Rec ${tag}`, x: 4000, y: 4000 })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'recipe' },
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(n.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'recipe' },
     stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: n.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
   const clipId = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.clip_id!
@@ -4106,8 +4125,7 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Take ${tag}`, scene: 'new' })
   await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
-  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `take ${tag}` }, stage: false,
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `take ${tag}` }, stage: false,
     origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
   type V = { versions: { clip_id: string | null }[] }
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
@@ -4181,9 +4199,8 @@ test('Assemble in Episode (U7b, D157 · proto01_UI2 05 §1, F33, F40): each shot
   const g2 = (await api<{ graph: { revision: number; edges: { from: string; port: string; to: string }[] } }>('GET', '/story/flow')).graph
   await api('PUT', '/story/flow/graph', { revision: g2.revision, start, edges: [...g2.edges.filter((e) => e.from !== start), { from: start, port: 'out', to: a.id }, { from: a.id, port: 'out', to: b.id }, { from: b.id, port: 'out', to: c.id }] })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   const finalFor = async (sid: string) => {                                    // a clip made from the start still: the version's final (one pass)
-    const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: sid }, stage: false,
+    const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(sid), width: 832, height: 480, frames: 9, fps: 16, prompt_text: sid }, stage: false,
       origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: sid, version: 'v1', use: true } } })).jobs[0]
     await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
     const sh = await api<{ revision: number }>('GET', `/story/shots/${sid}`)
@@ -4265,8 +4282,7 @@ test('the Bin (U8, D157 · proto01_UI2 05 §2): a take made for a shot is in its
   type JobLite = { id: string; status: string; result: { asset_ids?: string[] } }
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Quay ${tag}`, scene: 'new' })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `quay ${tag}` }, stage: false,
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `quay ${tag}` }, stage: false,
     origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
   const take = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.asset_ids![0]
@@ -4304,7 +4320,7 @@ test('the Bin (U8, D157 · proto01_UI2 05 §2): a take made for a shot is in its
 test("the Bin holds up (B0, D159 · proto01_UI2 11 R2–R6): a home of 262 things draws only the rows in view and reads its next page at the end; Move to… of the hero asks, naming the role, and the version lets go of it; a deleted character's home says so and gives its things to the Sketches", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture(tag)                                                                     // RS6c: a free picture of its own
   const [hero, cand] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [img, img] })).ids
   await api('POST', '/bin/homes', { path: 'world/sketches' })
   const mara = await api<{ id: string }>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', hero_asset_id: hero })
@@ -4352,7 +4368,7 @@ const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUl
 test("one Bin (B1, D159 · proto01_UI2 11 §3): two selected and tagged at once; the keys move, show large and pin; two pinned side by side; the hero's Inspector says who uses it; Import… lands in the open home; the drawer in World offers the verbs of where you are", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture(tag)                                                                     // RS6c: a free picture of its own
   const [hero, a1, a2] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [img, img, img] })).ids
   const lia = await api<{ id: string }>('POST', '/story/profiles', { name: `Lia ${tag}`, cls: 'character', hero_asset_id: hero })
   type Node = { id: string; path: string; children: Node[] }
@@ -4747,7 +4763,7 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Kinds ${tag}`, scene: 'new' })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
   const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `kinds ${tag}` }, stage: false,
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `kinds ${tag}` }, stage: false,
     origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
   const take = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.asset_ids![0]

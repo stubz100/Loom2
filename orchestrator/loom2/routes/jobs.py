@@ -34,6 +34,13 @@ async def jobs_submit(svc: Svc, body: JobSubmit):
             await asyncio.to_thread(check_for_shot, StoryStore(ws), body.origin.payload)
         except ValueError as e:
             raise HTTPException(422, str(e))
+        rec = body.recipe if isinstance(body.recipe, dict) else body.recipe.model_dump()
+        if rec.get("kind") == "i2v":                                          # RS6c (D197 G4): a shot's clip starts from its clay
+            from ..clay_lineage import refused_start
+            why = await asyncio.to_thread(refused_start, svc.require_project()[1], StoryStore(ws), body.origin.payload,
+                                          {"start picture": rec.get("start_asset"), "end picture": rec.get("end_asset")})
+            if why:
+                raise HTTPException(422, why)
     try:
         jobs = q.submit(body.recipe, stage=body.stage, origin=body.origin)
     except FieldError as e:

@@ -2775,6 +2775,11 @@ async def shot_lipsync(svc: Svc, sid: str, vid: str, body: LipsyncBody):
     image_id = body.image_asset_id or v.frame_asset_id
     if not image_id:
         raise HTTPException(422, "the version has no frame — give it one (or name an image)")
+    if image_id:                                                                    # RS6c (D197 G4): Speaking starts from the shot's clay too
+        from ..clay_lineage import refused_start
+        why = await asyncio.to_thread(refused_start, cat, StoryStore(ws), {"shot_id": sid, "version": vid}, {"still": image_id})
+        if why:
+            raise HTTPException(422, why)
     spec = next((s for s in registry.lipsync_specs()), None)
     if spec is None:
         raise HTTPException(422, "no lip-sync model in this build")

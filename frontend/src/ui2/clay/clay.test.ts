@@ -93,6 +93,7 @@ describe("RS4c: the shot's forms (PG9)", () => {
     expect([fresh.still.prompt_text, fresh.still.refs, fresh.still.use_as_is, fresh.still.model_id, fresh.still.count]).toEqual(['', [], false, 'klein_9b', 2])
     expect([fresh.clip.method, fresh.clip.start]).toEqual(['animate', null])
     expect([fresh.i2v.start, fresh.i2v.prompt, fresh.i2v.beats, fresh.i2v.model_id, fresh.i2v.frames]).toEqual([null, '', [], 'wan', 81])
+    expect(startingForms(null, now, 'ast_still').i2v.start).toBe('ast_still')                // RS6c: From the still starts from the shot's still
     const kept = startingForms({ still: { ...now.still, prompt_text: 'kept' }, clip: null, i2v: null }, now)
     expect([kept.still.prompt_text, kept.clip.start]).toEqual(['kept', null])
   })

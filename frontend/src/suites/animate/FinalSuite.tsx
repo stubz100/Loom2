@@ -157,7 +157,7 @@ function FinalFoot() {
   markUsed('anim.final.render')
   const busy = fid ? rendering(fid) : false
   const c = polled ?? comp
-  const reason = !fid ? 'open a final in the Shot section' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
+  const reason = !fid ? 'no final yet — Process makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
   return (
     <div>
       <button className="primary" disabled={!!reason} onClick={() => runCommand('anim.final.render')} title="effectcraft-cli renders the composition on the CPU with the Output section's settings; the clip becomes the final's and a take on its shot (Ctrl+Enter)">

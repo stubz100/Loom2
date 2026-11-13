@@ -17212,3 +17212,44 @@ Built to the plan's RS3 row; no GPU job.
 
 Checks: offline 903, Vitest 825 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0,
 agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone **92 / 92** (7.2 min).
+
+## 2026-11-13 14:17 — RS4a (D197 Q4, Q5, Q9; proto02 01 §5, 03): Clay is the shot bench — the rail, the header, the modes
+
+The first part of RS4 (L): Clay's frame around a shot. The settings' move (the Lines track in the Inspector, the camera and the cast in the
+outliner, the Still's and the stage clip's settings kept on the shot, PG9) is RS4b. No backend change; no GPU job.
+
+- **The shot rail** (`ui2/clay/ShotRail.tsx`, the layout pure in `railLayout.ts`): the Flow's shots as a thin graph across the top of Clay —
+  the route's shots in order, each a small node with its number, its name and one state dot (scene · animatic · processed · final, the furthest
+  its current version came); a choice or a condition a small unlabelled diamond, each of its ways after the first on a lane of its own; starts,
+  hubs, actions, jumps and comments passed through (a merge through a hub still links on — a fault the unit test found); a shot not on a
+  route follows dashed. A click opens the shot on the bench in the mode last used; ＋ is *New shot…* (`clay.shot.new`); a node's right-click
+  offers New shot, Another angle, Delete shot.
+- **The rail Shot · Animations** (Q5): `clay.rail.shot` replaces Scenes; the animations' workshop unchanged. Clay's scene picker and
+  *← Back to the shot* are gone — the rail is the picker and the shot is here.
+- **The shot header** (Q17): the shot ▾ (the route's shots, New shot, Another angle), the version ▾ (*New version*, *Mark final*), the
+  description, the shot's **length** (the scene's, 20 s at most) and its **size and rate** (▾: the project's format first, 1280×720,
+  1920×1080, 1024×576, 2560×1440; 24 · 25 · 30 fps — a new rate asked first: the keys stay on their frames, so the seconds change; the
+  length kept under the cap and the range inside it; `stageStore.setSize`), then the modes **Scene · Process · Final** (`clay.mode.*`).
+- **Process and Final** (Q9) are Performance's and Final's parts mounted as they were in Shots, under the header; their Shot section shows
+  the steps only — no stage picker (PG17), no For chip, no recipe template select (PG11) — through `suites/stage/shotBench.ts`'s context.
+  The foot keeps *Perform the owed layers ▶*, then *Final ▸* / *Mark the shot final ✓*. The recipe Graph's toggle is on Clay's rail, over
+  Process's and Final's viewer. A shot with no scene says so with *New scene* (and the graph over it).
+- **The places:** `#clay/shot/<shot>[/process|/final]`; an old `#clay/scene/<stage>` opens the shot that owns it; the router puts the
+  `animate` and `final` suites on Clay's layer, so every way into Performance or Final — Shots' rail buttons, the ledger's *takes ▸* /
+  *Final ▸*, Episode's finals, World's uses, the Bin's verbs, an old `#shots/<shot>/performance` — lands on the bench. Shots is the Flow
+  (and the header for now): its Performance / Final parts are gone from it; RS5 makes it the read-only overview.
+- **Found while porting:** Shots' scene menu re-opened the shot after a change and, with the bench as the shot's home, took the author to
+  Clay — a change made from another layer now re-reads the scene and stays there (`clayStore.reopenShot`).
+
+Tests: Vitest 827 + 3 skipped (the rail's layout, the hash's shot and mode; the router's, the layers' and Shots' places moved); the e2e's
+`toLevel` helper on the bench, the Shots, Process / Final, Episode, recipe-graph, ledger, animatic and drawer scenarios ported (eleven sites).
+- **Two more found by the full runs:** choosing a Process card wrote the method to the record asynchronously, and Scene and back before it
+  landed re-opened Process on the old method and wrote that back — the store takes the method first now (`setShotMethod`); the place's hash
+  was written after Final's composition loaded, so it lagged the mode on a loaded machine — written as the mode changes. Final's empty
+  states no longer point at a Shot section that is not on the bench ("no final for this shot yet — Process makes it").
+
+Checks: Vitest 827 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure
+audit 0 problems (no backend change: offline suite and API contract untouched); e2e alone 89 / 92 → 91 / 92 → 91 / 92 (each the same new
+scenario, two real races above) → **92 / 92** (6.9 min). Screenshots of Scene, Process and Final sent. Owed in RS4b: the Lines track and its
+editor in the Inspector (Q19), the camera and the cast in the outliner, the Still's and the stage clip's settings kept on the shot and the
+Image to video panel's per shot (PG9); Shots' header made read-only is RS5.

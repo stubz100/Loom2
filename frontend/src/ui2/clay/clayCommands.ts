@@ -1,7 +1,8 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, Clapperboard, Copy, FilePlus, Film, Hammer, Library, Pencil, Save, SaveAll, Trash2 } from 'lucide-react'
+import { ArrowLeft, Box, Clapperboard, Copy, FilePlus, Film, Hammer, Layers, Library, Pencil, Save, SaveAll, SquarePlus, Trash2 } from 'lucide-react'
+import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
@@ -13,9 +14,18 @@ const open = () => !!useSession.getState().project?.open
 registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
     hint: "the animation workshop: your animations, the project's and the downloaded clips — opened on the bench, edited, saved", run: () => c().setRail('library') },
-  { id: 'clay.rail.scenes', scope: 'clay', label: 'Scenes', icon: Clapperboard, placement: ['rail'], when: open,
-    hint: 'the scenes the shots are cameras on, in the editor', run: () => c().setRail('scenes') },
-  { id: 'clay.scene.back', scope: 'clay', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], when: () => !!c().from, run: () => void c().backToShot() },
+  { id: 'clay.rail.shot', scope: 'clay', label: 'Shot', icon: Clapperboard, placement: ['rail'], when: open,
+    hint: 'the open shot on the bench — its scene, its process, its final (RS4: the shot rail above picks it)', run: () => c().setRail('shot') },
+  // RS4 (D197 Q9, proto02 01 §5.4–5.6): the shot's modes — its scene, the footage made from it, the composition
+  { id: 'clay.mode.scene', scope: 'clay', label: 'Scene', icon: Box, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
+    hint: "the shot's scene through its camera: Build arranges it, Record writes the animatic, a still and the passes", run: () => c().setMode('scene') },
+  { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
+    hint: "the shot's footage, made from its clay — layered, one pass or from a still; the takes", run: () => c().setMode('process') },
+  { id: 'clay.mode.final', scope: 'clay', label: 'Final', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
+    hint: "the composition of the shot's layers — passes, effects, the voice, the output; Render the finished shot ▶", run: () => c().setMode('final') },
+  { id: 'clay.shot.new', scope: 'clay', label: 'New shot…', icon: SquarePlus, placement: ['strip', 'context'], when: open,
+    hint: "a shot after the open one, with its scene — empty, or the place's set when the shot before has a place (RS3: a shot is its scene)",
+    run: () => void import('../shots/shotsStore').then((m) => m.newShot('new')) },
   // D182 (C2b): the animation workshop — the tiles' verbs act on the animation under the right-click (animSel); the bench's on the one open
   { id: 'clay.anim.new', scope: 'clay', label: 'New animation…', icon: FilePlus, placement: ['panel', 'context'], hint: 'a figure standing still over a few seconds, on the bench: pose it at the frames you want, then Save',
     when: () => c().rail === 'library' && c().view === 'page',

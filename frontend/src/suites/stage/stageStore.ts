@@ -240,6 +240,9 @@ interface StageState {
   setPlaying: (on: boolean) => void
   setRange: (start: number, end: number) => void
   setLength: (frames: number) => void                       // C3 (Q4): the scene's length in frames (never below its range, never past the cap)
+  /** RS4 (D197, proto02 01 §5.3; P16): the shot's size and rate — the scene's, every render of the shot reads them. A new rate keeps the keys on
+   *  their frames (the seconds change), the length kept under the cap. */
+  setSize: (size: { w?: number; h?: number; fps?: number }) => void
   keyCamera: () => void
   keyObject: (id: string) => void
   /** CA1: the figure's level — Simple (null) or Detailed (the starter set's male / female mannequin follows its joints). */
@@ -592,6 +595,12 @@ export const useStage = create<StageState>()((set, get) => ({
     get().apply((d) => ({ ...d, range: { start: s, end: e } }), 'range')
   },
   setLength: (frames) => get().apply((d) => ({ ...d, length: clampLength(d, frames / Math.max(1, d.size.fps)) }), 'length'),
+  setSize: (size) => get().apply((d) => {
+    const next = { ...d, size: { ...d.size, ...Object.fromEntries(Object.entries(size).filter(([, x]) => typeof x === 'number' && x > 0).map(([k, x]) => [k, Math.round(x as number)])) } }
+    if (next.size.fps === d.size.fps) return next
+    const length = clampLength(next, sceneLength(d) / Math.max(1, next.size.fps))                  // the frames kept, under the cap at the new rate
+    return { ...next, length, range: { start: Math.min(d.range.start, length - 2), end: Math.min(d.range.end, length - 1) } }
+  }, 'size'),
   keyCamera: () => {
     const sd = get().sampledDoc(); const cam = sd?.cameras.find((c) => c.id === sd.active_camera)
     if (!sd || !cam) return

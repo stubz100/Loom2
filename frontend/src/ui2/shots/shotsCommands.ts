@@ -17,7 +17,7 @@ registerCommands([
   { id: 'shots.flow.list', scope: 'shots', label: 'The Flow as a list', icon: List, placement: ['strip'], hint: "the shots in the Flow's order with their steps, by sequence, searched (the Shots board)", when: open,
     run: () => useShots.getState().setFlowView('list') },
   { id: 'shots.graph', scope: 'shots', label: 'Graph', icon: Workflow, placement: ['rail'], hint: "the shot's recipe — what it is made of, what is stale; a node opens where it is made",
-    when: () => !!shot() && useShots.getState().level !== 'flow', run: () => { const s = useSession.getState(); s.setUi({ graph: !s.ui.graph }) } },
+    when: () => !!shot(), run: () => { const s = useSession.getState(); s.setUi({ graph: !s.ui.graph }) } },   // RS4: on Clay's rail, over Process and Final
   { id: 'shots.level.flow', scope: 'shots', label: 'Flow', icon: GitBranch, placement: ['rail'], when: open, run: level('flow'), hint: 'the story\'s graph — its shots, lines and choices' },
   { id: 'shots.level.clay', scope: 'shots', label: 'Clay', icon: Box, placement: ['rail'], when: () => !!shot(), run: level('clay'), hint: 'the shot\'s scene in Clay\'s editor, through its camera — blocking, poses, the camera\'s moves; ← Back returns here (C0, D181)' },
   { id: 'shots.level.performance', scope: 'shots', label: 'Performance', icon: Clapperboard, placement: ['rail'], when: () => !!shot(), run: level('performance') },

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProfileVersion } from '../../api/types'
 import { clayReadiness } from '../world/readiness'
 import { placeOfHash, shotsOnStage } from './clayStore'
+import { railLayout, railState } from './railLayout'
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: '', outfit: '', colours: [], marks: '', body: null, anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, body_fit_from: null, model_asset_id: null, height_m: null,
@@ -31,7 +32,10 @@ describe('C0: the Library and the scenes', () => {
     expect(placeOfHash('#clay/library')).toMatchObject({ rail: 'library', stage: null, anim: null })
     expect(placeOfHash('#clay')).toMatchObject({ rail: 'library' })
     expect(placeOfHash('#clay/library/animation/anm/anm_1')).toMatchObject({ rail: 'library', anim: { kind: 'template', id: 'anm_1' } })
-    expect(placeOfHash('#clay/scene/stg_1')).toMatchObject({ rail: 'scenes', stage: 'stg_1' })
+    expect(placeOfHash('#clay/scene/stg_1')).toMatchObject({ rail: 'shot', stage: 'stg_1' })            // RS4: the scene's shot opens
+    expect(placeOfHash('#clay/shot/sht_1')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'scene' })
+    expect(placeOfHash('#clay/shot/sht_1/process')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'process' })
+    expect(placeOfHash('#clay/shot/sht_1/nonsense')).toMatchObject({ mode: 'scene' })
     expect(placeOfHash('#clay/library/set/prf_1/v2')?.entity).toEqual({ profile: 'prf_1', version: 'v2', tab: 'build' })
     expect(placeOfHash('#clay/library/figure/prf_1/v1/bench')?.entity).toEqual({ profile: 'prf_1', version: 'v1', tab: 'bench' })
     expect(placeOfHash('#clay/library/figure/prf_1/v1/skeleton')?.entity).toEqual({ profile: 'prf_1', version: 'v1', tab: 'skeleton' })   // D190's link
@@ -43,5 +47,31 @@ describe('C0: the Library and the scenes', () => {
       { id: 's2', name: 'The seal', current: 'v1', versions: [{ id: 'v1', stage_id: 'stg_a' }] }]
     expect(shotsOnStage('stg_a', shots).map((s) => s.name)).toEqual(['The seal'])
     expect(shotsOnStage('stg_b', shots).map((s) => s.name)).toEqual(['Arrival'])
+  })
+})
+
+describe('RS4: the shot rail (Q4)', () => {
+  const node = (id: string, type: string, extra: Record<string, unknown> = {}) => ({ id, type, title: id, options: [], shot_id: null, target: null, ...extra })
+  const shot = (id: string, owner: string, v: Record<string, unknown> = {}) => ({ id, name: id, owner_node: owner, current: 'v1', versions: [{ id: 'v1', state: 'open', stage_id: 'stg', clip_id: null, ...v }] })
+  it('lays the route out in order, a choice as a diamond and each way after the first on a lane of its own; a merge links back', () => {
+    const nodes = { st: node('st', 'start'), a: node('a', 'shot', { shot_id: 'A' }), ch: node('ch', 'choice', { options: [{ id: 'o1' }, { id: 'o2' }] }),
+      b: node('b', 'shot', { shot_id: 'B' }), c: node('c', 'shot', { shot_id: 'C' }), hub: node('hub', 'hub'), d: node('d', 'shot', { shot_id: 'D' }), e: node('e', 'shot', { shot_id: 'E' }) }
+    const edges = [{ from: 'st', to: 'a', port: 'out' }, { from: 'a', to: 'ch', port: 'out' }, { from: 'ch', to: 'c', port: 'opt:o2' }, { from: 'ch', to: 'b', port: 'opt:o1' },
+      { from: 'b', to: 'hub', port: 'out' }, { from: 'c', to: 'hub', port: 'out' }, { from: 'hub', to: 'd', port: 'out' }]
+    const shots = ['A', 'B', 'C', 'D'].map((x) => shot(x, x.toLowerCase())).concat([shot('E', 'e')])
+    const lay = railLayout({ start: 'st', edges } as never, nodes as never, shots as never)
+    const at = (id: string) => { const x = lay.items.find((i) => i.id === id)!; return `${x.kind}@${x.col},${x.row}${x.loose ? ' loose' : ''}` }
+    expect(['a', 'ch', 'b', 'd', 'c', 'e'].map(at)).toEqual(['shot@0,0', 'logic@1,0', 'shot@2,0', 'shot@3,0', 'shot@2,1', 'shot@4,0 loose'])   // the first option first; E not on a route
+    expect(lay.links).toEqual([{ from: 'a', to: 'ch' }, { from: 'ch', to: 'b' }, { from: 'b', to: 'd' }, { from: 'ch', to: 'c' }, { from: 'c', to: 'd' }])   // the hub passed through; C joins D
+    expect([lay.cols, lay.rows]).toEqual([5, 2])
+  })
+  it("a jump follows its target, a loop is linked once and a shot's state is the furthest its current version came", () => {
+    const nodes = { st: node('st', 'start'), a: node('a', 'shot', { shot_id: 'A' }), j: node('j', 'jump', { target: 'a' }) }
+    const lay = railLayout({ start: 'st', edges: [{ from: 'st', to: 'a', port: 'out' }, { from: 'a', to: 'j', port: 'out' }] } as never, nodes as never, [shot('A', 'a')] as never)
+    expect(lay.items.map((x) => x.id)).toEqual(['a'])
+    expect(lay.links).toEqual([])                                                    // a jump back to itself draws nothing
+    expect([railState(undefined), railState({ state: 'open', stage_id: null, clip_id: null }), railState({ state: 'open', stage_id: 's', clip_id: null }),
+      railState({ state: 'open', stage_id: 's', clip_id: null, animatic: { asset_id: 'x' } }), railState({ state: 'open', stage_id: 's', clip_id: 'c' }), railState({ state: 'final', stage_id: 's', clip_id: 'c' })])
+      .toEqual(['none', 'none', 'scene', 'animatic', 'processed', 'final'])
   })
 })

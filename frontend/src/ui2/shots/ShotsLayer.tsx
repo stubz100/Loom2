@@ -11,7 +11,7 @@ import { useStory } from '../../suites/story/storyStore'
 import { boardPlaylist, DOT, type PlayItem } from './route'
 import { useRouteRows } from './scene'
 import { ShotHeader } from './ShotHeader'
-import { LEVELS, owedTitle, startShots, useShots } from './shotsStore'
+import { LEVELS, startShots, useShots } from './shotsStore'
 import './shotsCommands'
 import '../world/world.css'
 import './shots.css'
@@ -21,18 +21,9 @@ import { NoProject } from '../NoProject'
 const ShotsFlow = lazy(() => import('./ShotsFlow').then((m) => ({ default: m.ShotsFlow })))   // B2a: the canvas or its List view, Play, a node's recipe
 const BoardPanel = lazy(() => import('../../suites/story/ShotsBoard').then((m) => ({ default: m.BoardPanel })))
 const FlowVariables = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.FlowVariables })))   // W23
-const AnimateGraph = lazy(() => import('../../suites/story/recipe/AnimateGraph'))   // B2a (RC1b): the shot's recipe over its level
 const StoryInspector = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.Inspector })))
-// C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there (shotsStore.openInClay)
-// U6b (04 §4–5): Performance and Final — Animate's two other modes, mounted as they are on the open shot (the For chip its version)
-const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: () => <m.AnimateSuite.Panel tab="performance" /> })))
-const PerfStrip = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Strip })))
-const PerfStage = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Stage })))
-const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.PrimaryAction! })))
-const FinalColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: () => <m.FinalSuite.Panel tab="layers" /> })))
-const FinalStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Strip })))
-const FinalStage = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Stage })))
-const FinalFoot = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.PrimaryAction! })))
+// C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there (shotsStore.openInClay). RS4 (D197): Performance and Final
+// are Clay's Process and Final (ui2/clay/ClayLayer.tsx) — the rail's two buttons open the shot there.
 
 const NEW_SHOT: MenuItem[] = [{ cmd: 'shots.new.scene' }, { cmd: 'shots.new.same' }, { sep: true }, { cmd: 'shots.board.play' }]   // C4: the storyboard's right-click plays it too
 
@@ -92,52 +83,19 @@ function Rail() {
       <button className={`w-rail-btn${level === l.id ? ' active' : ''}`} title={c.hint ? `${c.label} — ${c.hint}` : c.label} aria-label={c.label} data-level={l.id}
         disabled={!isEnabled(c)} onClick={() => runCommand(c.id)}><Icon size={18} /></button>
     </div>
-  })}<div className="w-rail-sep" /><GraphToggle /></nav>
-}
-
-/** B2a (RC1b): the shot's recipe graph over the level — on and off from the rail. */
-function GraphToggle() {
-  const on = useSession((s) => !!s.ui.graph)
-  useShots((s) => s.level)
-  const c = command('shots.graph')
-  if (!c) return null
-  const Icon = c.icon!
-  return <button className={`w-rail-btn${on ? ' active' : ''}`} title={`${c.label} — ${c.hint}`} aria-label={c.label} aria-pressed={on} data-level="graph"
-    disabled={!isEnabled(c)} onClick={() => runCommand(c.id)}><Icon size={18} /></button>
+  })}</nav>
 }
 
 function Centre() {
-  const level = useShots((s) => s.level)
-  const graph = useSession((s) => !!s.ui.graph)                                       // B2a: the Graph over the level (the rail's toggle)
-  const v = useStory((st) => st.shotVersion())
   const playing = useShots((s) => s.playing)
   if (playing) return <div className="s-clay"><BoardPlayer /></div>                     // C4: the storyboard playing takes the centre
-  if (level === 'flow') return <Suspense fallback={null}><ShotsFlow paneItems={[...NEW_SHOT, { sep: true }]} /></Suspense>
-  if (!v?.stage_id) return <div className="s-clay"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div>{graph && <Suspense fallback={null}><AnimateGraph /></Suspense>}</div>   // the recipe needs no scene
-  const [Strip, Stage] = level === 'performance' ? [PerfStrip, PerfStage] : [FinalStrip, FinalStage]
-  return <Suspense fallback={<div className="w-empty">Loading {level === 'performance' ? 'Performance' : 'Final'}…</div>}>
-    <div className="strip s-clay-strip" data-testid={`shots-${level}-strip`}><Strip /></div><div className="s-clay" data-testid={`shots-${level}`}><Stage />{graph && <AnimateGraph />}</div>
-  </Suspense>
+  return <Suspense fallback={null}><ShotsFlow paneItems={[...NEW_SHOT, { sep: true }]} /></Suspense>   // RS4 (D197): Shots shows the Flow — a shot's levels and its recipe graph are Clay's bench
 }
 
-/** The level's column and foot under the header (Clay's, Performance's or Final's), the way on to the next level beside the foot's verb. */
+/** The Flow's column under the header: the List view's filters and order (B2a), the variables (W23). RS4: a shot's levels are Clay's bench. */
 function LevelColumn() {
-  const level = useShots((s) => s.level)
-  const owed = useShots((s) => s.owed)
-  const staged = useStory((st) => !!st.shotVersion()?.stage_id)
-  useStory((st) => { const v = st.shotVersion(); return v ? `${v.state}|${v.clip_id ?? ''}|${!!(v.clip_id && st.clipsById[v.clip_id])}` : '' })   // W49: Mark final follows the clip landing
   const list = useShots((s) => s.flowView === 'list')
-  if (level === 'flow') return <div className="w-panel">{list && <Suspense fallback={null}><BoardPanel /></Suspense>}<Suspense fallback={null}><FlowVariables /></Suspense></div>   // B2a: the List view's filters and order; W23: the variables
-  if (!staged) return <div className="w-panel" />
-  const [Col, Foot, next] = level === 'performance' ? [PerfColumn, PerfFoot, 'shots.toFinal'] : [FinalColumn, FinalFoot, 'story.shot.finalize']
-  return <>
-    <div className="w-panel"><Suspense fallback={null}><Col /></Suspense></div>
-    <div className="s-foot"><Suspense fallback={null}><Foot /></Suspense>
-      {(level === 'performance' || level === 'final') && owed && <span className="s-owed-work" data-owed={owed.queued} title={owedTitle(owed)}>
-        {!!owed.queued && <CommandButton id="shots.performOwed" text label={`Perform the owed layers ▶ · ≈ ${owed.minutes} min on the GPU${owed.extra ? ` with ${owed.extra}` : ''}`} />}
-        {owed.items.length > owed.queued && <span className="hint" data-owed-listed={owed.items.length - owed.queued}>{owed.items.length - owed.queued} not queued</span>}</span>}
-      <CommandButton id={next} text label={level === 'final' ? 'Mark the shot final ✓' : undefined} /></div>
-  </>
+  return <div className="w-panel">{list && <Suspense fallback={null}><BoardPanel /></Suspense>}<Suspense fallback={null}><FlowVariables /></Suspense></div>
 }
 
 export function ShotsLayer() {

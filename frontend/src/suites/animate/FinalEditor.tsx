@@ -334,7 +334,7 @@ function LayerRow({ l }: { l: CompLayer }) {
 export function LayersSection() {
   const comp = useComposition((s) => s.comp)
   const layers = useComposition((s) => s.layers)
-  if (!comp) return <span className="hint">No composition open. <Help text="Open a final in the Shot section above (or Performance › Final shot › Open in Final): its layers show here, each one's editor under its row — properties, masks, effects, passes." /></span>
+  if (!comp) return <span className="hint">No composition open. <Help text="The shot's final opens here once Process has made it (Process › Final shot › Make the final shot, then its composition): its layers show here, each one's editor under its row — properties, masks, effects, passes." /></span>
   return (
     <div className="comp-layers">
       <div className="verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut']} />

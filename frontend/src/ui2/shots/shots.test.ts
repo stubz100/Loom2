@@ -23,7 +23,7 @@ describe('Shots\' place (U4)', () => {
   })
   it('a level reads with an old suite, and an old place lands on its level (Open the stage, Block it on a stage…)', () => {
     expect(['flow', 'clay', 'performance', 'final'].map((l) => suiteOf(l as never))).toEqual([{ suite: 'story', tab: 'flow' }, { suite: 'stage' }, { suite: 'animate' }, { suite: 'final' }])
-    expect([levelOf({ suite: 'stage' }), levelOf({ suite: 'animate' }), levelOf({ suite: 'final' }), levelOf({ suite: 'story', tab: 'flow' })]).toEqual([null, 'performance', 'final', 'flow'])   // C0 (D181): the stage suite is Clay's layer
+    expect([levelOf({ suite: 'stage' }), levelOf({ suite: 'animate' }), levelOf({ suite: 'final' }), levelOf({ suite: 'story', tab: 'flow' })]).toEqual([null, null, null, 'flow'])   // C0 (D181): the stage suite is Clay's layer; RS4: Performance and Final too
     expect([levelOf({ suite: 'story', tab: 'cast' }), levelOf({ suite: 'generate' })]).toEqual([null, null])
   })
 })

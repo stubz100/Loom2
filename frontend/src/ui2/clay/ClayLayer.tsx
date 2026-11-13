@@ -1,4 +1,5 @@
-// C0 (D181, propo02 04 §4.3): Clay — the scenes of the story, and the animations. The rail is Animations · Scenes. Animations is the
+// RS4 (D197, proto02 01 §5): Clay is the shot bench — the shot rail on top (the Flow's shots and forks), the rail Shot · Animations, the shot
+// header with its modes Scene · Process · Final. Before: C0 (D181, propo02 04 §4.3): Clay — the scenes of the story, and the animations. The rail is Animations · Scenes. Animations is the
 // workshop (D182): every animation as a tile, one opened on the animation bench. Scenes is the editor on a scene (a stage), opened from a
 // shot card with the way back. RS1 (D197, proto02 01 §4.2): an entity's 3D — the body, the shell, the skeleton, a prop's model, a place's
 // set, their bench and the line-up — is World's Clay mode (ui2/world/WorldClay.tsx); the Library's Figures / Props / Sets are gone.
@@ -11,8 +12,14 @@ import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { NoProject } from '../NoProject'
 import { Part } from '../Part'
-import { shotsOnStage, startClay, useClay, useOpenScene, useScenes } from './clayStore'
-import { sceneSeconds } from '../../suites/stage/sceneLength'
+import { SHOT_MODES, startClay, useClay, useOpenScene } from './clayStore'
+import { clampLength, fpsOf, SCENE_SECONDS_MAX, sceneLength, sceneSeconds } from '../../suites/stage/sceneLength'
+import { askConfirm } from '../../store/session'
+import { OnShotBench } from '../../suites/stage/shotBench'
+import { useRouteRows } from '../shots/scene'
+import { owedTitle, useShots } from '../shots/shotsStore'
+import { ShotRail } from './ShotRail'
+import '../shots/shots.css'
 import { Help } from '../../frame/Help'
 import './clayCommands'
 import '../world/world.css'
@@ -25,17 +32,39 @@ const ClayStage = lazy(() => import('../../suites/stage/StageParts').then((m) =>
 const ClayFoot = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.ClayFoot })))
 const SelectionInspector = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SelectionInspector })))   // C1: one selected thing, one editor
 const AnimationsGrid = lazy(() => import('./AnimationsGrid').then((m) => ({ default: m.AnimationsGrid })))   // D182 (C2b): the author's animations as tiles
+// RS4 (D197 Q9): the shot's Process and Final — Performance's and Final's parts, mounted as they were in Shots (U6b)
+const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: () => <m.AnimateSuite.Panel tab="performance" /> })))
+const PerfStrip = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Strip })))
+const PerfStage = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Stage })))
+const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.PrimaryAction! })))
+const FinalColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: () => <m.FinalSuite.Panel tab="layers" /> })))
+const FinalStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Strip })))
+const FinalStage = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Stage })))
+const FinalFoot = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.PrimaryAction! })))
+const AnimateGraph = lazy(() => import('../../suites/story/recipe/AnimateGraph'))   // B2a (RC1b): the shot's recipe over Process and Final
 
-const RAIL = [{ id: 'library', cmd: 'clay.rail.library', Icon: Film }, { id: 'scenes', cmd: 'clay.rail.scenes', Icon: Clapperboard }] as const
+const RAIL = [{ id: 'shot', cmd: 'clay.rail.shot', Icon: Clapperboard }, { id: 'library', cmd: 'clay.rail.library', Icon: Film }] as const   // RS4 (Q5): Shot · Animations
 
 function Rail() {
   const rail = useClay((s) => s.rail)
+  useClay((s) => s.mode)
+  useStory((s) => s.shotId)
   return <nav className="w-rail" aria-label="Clay">{RAIL.map(({ id, cmd, Icon }) => {
     const c = command(cmd)
     if (!c) return null
     return <button key={id} className={`w-rail-btn${rail === id ? ' active' : ''}`} title={c.hint ? `${c.label} — ${c.hint}` : c.label} aria-label={c.label} data-rail={id}
       disabled={!isEnabled(c)} onClick={() => runCommand(cmd)}><Icon size={18} /></button>
-  })}</nav>
+  })}{rail === 'shot' && <><div className="w-rail-sep" /><GraphToggle /></>}</nav>
+}
+
+/** B2a (RC1b) → RS4: the shot's recipe graph over Process's and Final's viewer — on and off from the rail. */
+function GraphToggle() {
+  const on = useSession((s) => !!s.ui.graph)
+  const c = command('shots.graph')
+  if (!c) return null
+  const Icon = c.icon!
+  return <button className={`w-rail-btn${on ? ' active' : ''}`} title={`${c.label} — ${c.hint}`} aria-label={c.label} aria-pressed={on} data-level="graph"
+    disabled={!isEnabled(c)} onClick={() => runCommand(c.id)}><Icon size={18} /></button>
 }
 
 function LibraryHeader() {
@@ -92,39 +121,136 @@ function Library() {
   </>
 }
 
-/** Scenes: the scene open in the editor (a picker of the project's scenes with the shots each serves), the way back to the shot, then the
- *  editor's column and foot. */
-function ScenesHeader() {
+/** RS4 (D197, proto02 01 §5): the shot header — the shot (▾ the route's shots), its version (▾ with *New version* and *Mark final*), its length,
+ *  size and rate (the scene's: every render of the shot reads them), the description, and the modes Scene · Process · Final. */
+function ShotBenchHeader() {
+  const s = useStory((st) => st.shot())
+  const v = useStory((st) => st.shotVersion())
+  const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
+  const mode = useClay((x) => x.mode)
   const scene = useOpenScene()
-  const scenes = useScenes(true)
-  const shots = useStory((s) => s.shots)
-  const nodes = useStory((s) => s.flowNodes)
-  const from = useClay((s) => s.from)
-  const label = (sh: { name: string; owner_node?: string | null }) => (sh.owner_node && nodes[sh.owner_node]?.title) || sh.name   // the storyboard's name for the shot
-  const fromShot = from ? shots.find((s) => s.id === from.shot) : undefined
-  const menu = (): MenuItem[] => [...scenes.map((s) => ({ label: `${s.name}${shotsOnStage(s.id, shots).length ? ` · ${shotsOnStage(s.id, shots).map(label).join(', ')}` : ''}`, checked: s.id === scene?.id, run: () => void useClay.getState().openScene(s.id, null) })),   // picked here: no shot to go back to
-    { sep: true }, { cmd: 'stage.new' }]
-  const on = scene ? shotsOnStage(scene.id, shots) : []
+  const route = useRouteRows()
+  const project = useSession((x) => x.project)
+  const [len, setLen] = useState<string | null>(null)
+  if (!s || !v) return <div className="w-head" data-testid="clay-shot-header"><span className="w-empty">Pick a shot on the rail, or make one <CommandButton id="clay.shot.new" text label="New shot…" /></span></div>
+  const r = route.find((x) => x.shot.id === s.id)
+  const mine = scene && v.stage_id === scene.id ? scene : null
+  const open = v.state === 'open'
+  const shotMenu = (): MenuItem[] => [...route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => void useClay.getState().openShot(x.shot.id) })),
+    { sep: true }, { cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }]
+  const versions = (): MenuItem[] => [...s.versions.map((x) => ({ label: `${x.id}${x.state === 'final' ? ' · final' : ''}`, checked: x.id === v.id, run: () => void useClay.getState().openShot(s.id, undefined, { version: x.id }) })),
+    { sep: true }, { cmd: 'story.shot.newVersion' }, { cmd: 'story.shot.finalize' }]
+  const fmt = (project as { format?: { width: number; height: number; fps: number } } | null)?.format
+  const sizeMenu = (): MenuItem[] => {
+    if (!mine) return []
+    const cur = mine.size
+    const sizes: [number, number][] = [...(fmt ? [[fmt.width, fmt.height] as [number, number]] : []), [1280, 720], [1920, 1080], [1024, 576], [2560, 1440]]
+    const seen = new Set<string>()
+    return [
+      ...sizes.filter(([w, h]) => { const k = `${w}x${h}`; if (seen.has(k)) return false; seen.add(k); return true })
+        .map(([w, h]): MenuItem => ({ label: `${w}×${h}${fmt && fmt.width === w && fmt.height === h ? " · the project's" : ''}`, checked: cur.w === w && cur.h === h, disabled: !open, run: () => void setSceneSize({ w, h }) })),
+      { sep: true },
+      ...[24, 25, 30].map((fps): MenuItem => ({ label: `${fps} fps${fmt?.fps === fps ? " · the project's" : ''}`, checked: cur.fps === fps, disabled: !open, run: () => void setSceneRate(fps, mine) })),
+    ]
+  }
+  const commitLen = () => {
+    const x = Number(len)
+    setLen(null)
+    if (!mine || !Number.isFinite(x) || x <= 0) return
+    const frames = clampLength(mine, x)
+    if (frames !== sceneLength(mine)) void import('../../suites/stage/stageStore').then((m) => m.useStage.getState().setLength(frames))
+  }
   return (
-    <div className="w-head c-scene-head" data-testid="clay-scene-header">
+    <div className="w-head c-shot-head" data-testid="clay-shot-header">
       <div className="w-head-row">
-        <MenuButton label={scene ? scene.name : scenes.length ? 'Pick a scene' : 'No scene yet'} items={menu} text />
-        {scene && <span className="w-val" title="the scene's length (its Inspector sets it)">{sceneSeconds(scene)} s</span>}{/* C3 (Q4) */}
-        <span className="spacer" />
-        {from && <CommandButton id="clay.scene.back" text label={fromShot ? `← ${label(fromShot)}` : '← Back to the shot'} />}
+        <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
+        <MenuButton label={`${v.id}${v.state === 'final' ? ' · final' : ''}`} items={versions} text />
       </div>
-      {scene && <span className="c-scene-shots">{on.length ? `the camera of ${on.map(label).join(', ')}` : 'no shot on it yet'}{scene.purpose && scene.purpose !== 'stage' ? ` · ${scene.purpose}` : ''}</span>}
+      <div className="w-head-row">
+        {mine && <span className="c-shot-len" data-testid="clay-shot-length" title="The shot's length — its scene's timeline (20 s at most); every render of the shot reads it">
+          <input type="number" min={(mine.range.end + 1) / fpsOf(mine)} max={SCENE_SECONDS_MAX} step={0.5} aria-label="the shot's length (s)" disabled={!open}
+            value={len ?? sceneSeconds(mine)} onChange={(e) => setLen(e.target.value)} onBlur={commitLen} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> s</span>}
+        {mine && <MenuButton label={`${mine.size.w}×${mine.size.h} · ${mine.size.fps} fps`} items={sizeMenu} text />}
+        {!mine && v.stage_id && <span className="w-val">reading the scene…</span>}
+        {!v.stage_id && <span className="w-val">no scene yet</span>}
+      </div>
+      {node && <input className="c-shot-desc" aria-label="description" placeholder="what happens" value={node.text} onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} />}
+      <div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
+        {SHOT_MODES.map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
+          <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
+      </div>
     </div>
   )
 }
 
-function Scenes() {
+/** The shot's size on its scene (the open stage store). */
+async function setSceneSize(size: { w: number; h: number }): Promise<void> {
+  const { useStage } = await import('../../suites/stage/stageStore')
+  useStage.getState().setSize(size)
+}
+/** A new rate keeps the keys on their frames, so the scene's seconds change: asked first. */
+async function setSceneRate(fps: number, scene: { size: { fps?: number }; length?: number; range: { start: number; end: number } }): Promise<void> {
+  const was = fpsOf(scene)
+  if (was === fps) return
+  const frames = sceneLength(scene)
+  const ok = await askConfirm({ title: `The shot at ${fps} fps?`, okLabel: `${fps} fps`,
+    text: `The keys stay on their frames: the scene's ${frames} frames run ${(frames / fps).toFixed(1)} s instead of ${(frames / was).toFixed(1)} s (20 s at most). Its renders are made again at the new rate.` })
+  if (!ok) return
+  const { useStage } = await import('../../suites/stage/stageStore')
+  useStage.getState().setSize({ fps })
+}
+
+/** The Process or Final mode's foot: the level's verb, what the final still owes, and the way on. */
+function ProcessFoot({ mode }: { mode: 'process' | 'final' }) {
+  const owed = useShots((x) => x.owed)
+  const Foot = mode === 'process' ? PerfFoot : FinalFoot
+  return (
+    <div className="s-foot"><Suspense fallback={null}><Foot /></Suspense>
+      {owed && <span className="s-owed-work" data-owed={owed.queued} title={owedTitle(owed)}>
+        {!!owed.queued && <CommandButton id="shots.performOwed" text label={`Perform the owed layers ▶ · ≈ ${owed.minutes} min on the GPU${owed.extra ? ` with ${owed.extra}` : ''}`} />}
+        {owed.items.length > owed.queued && <span className="hint" data-owed-listed={owed.items.length - owed.queued}>{owed.items.length - owed.queued} not queued</span>}</span>}
+      {mode === 'process' ? <CommandButton id="clay.mode.final" text label="Final ▸" /> : <CommandButton id="story.shot.finalize" text label="Mark the shot final ✓" />}
+    </div>
+  )
+}
+
+/** RS4: the open shot on the bench — Scene (Clay's editor on its scene), Process (Performance's parts) or Final (the compositor), under the
+ *  shot header; Process and Final mounted as they were in Shots, without the Shot section's stage picker and template select (OnShotBench). */
+function ShotBench() {
   const tab = useRailState((r) => r.active.stage) ?? 'scene'
-  const project = useSession((s) => s.project)
-  useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the shots on each scene, named by their nodes
+  const mode = useClay((x) => x.mode)
+  const staged = useStory((st) => !!st.shotVersion()?.stage_id)
+  const shot = useStory((st) => st.shotId)
+  const project = useSession((x) => x.project)
+  const graph = useSession((x) => !!x.ui.graph)
+  useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the rail's shots and their nodes
+  const m = staged ? mode : 'scene'
+  if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
+    <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
+    <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div>
+      {graph && <Suspense fallback={null}><AnimateGraph /></Suspense>}</div></section>
+  </>
+  if (!shot) return <>
+    <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
+    <section className="w-centre"><div className="w-empty">No shot open</div></section>
+    <aside className="w-insp" data-testid="clay-inspector" />
+  </>
+  if (m !== 'scene') {
+    const [Col, Strip, Stage] = m === 'process' ? [PerfColumn, PerfStrip, PerfStage] : [FinalColumn, FinalStrip, FinalStage]
+    return <>
+      <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
+        <div className="w-panel"><OnShotBench.Provider value={true}><Suspense fallback={null}><Col /></Suspense></OnShotBench.Provider></div>
+        <ProcessFoot mode={m} /></section>
+      <section className="w-centre c-wide">
+        <Suspense fallback={<div className="w-empty">Loading {m === 'process' ? 'Process' : 'Final'}…</div>}>
+          <div className="strip s-clay-strip" data-testid={`clay-${m}-strip`}><Strip /></div><div className="s-clay" data-testid={`clay-${m}`}><Stage />{graph && <AnimateGraph />}</div>
+        </Suspense>
+      </section>
+    </>
+  }
   return <>
     <section className="w-left" data-testid="clay-scenes">
-      <ScenesHeader />
+      <ShotBenchHeader />
       <div className="w-panel"><Suspense fallback={null}><ClayColumn tab={tab} /></Suspense></div>
       <div className="c-left-foot"><Suspense fallback={null}><ClayFoot /></Suspense></div>
     </section>
@@ -137,13 +263,19 @@ function Scenes() {
 
 export function ClayLayer() {
   const rail = useClay((s) => s.rail)
+  const mode = useClay((s) => s.mode)
+  const staged = useStory((st) => !!st.shotVersion()?.stage_id)
   const project = useSession((s) => s.project)
   useEffect(() => startClay(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>
+  const wide = rail === 'shot' && (!staged || mode !== 'scene')                // Process and Final (and a shot with no scene) have no Inspector
   return (
-    <div className="w-layer c-layer" data-testid="clay-layer" data-rail={rail}>
-      <Rail />
-      {rail === 'library' ? <Library /> : <Scenes />}
+    <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged ? mode : 'scene') : undefined}>
+      <ShotRail />
+      <div className={`w-layer c-layer s-body${wide ? ' no-insp' : ''}`}>
+        <Rail />
+        {rail === 'library' ? <Library /> : <ShotBench />}
+      </div>
     </div>
   )
 }

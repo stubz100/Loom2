@@ -65,7 +65,7 @@ export function layerOf(p: Place): Layer {
   if (p.layer) return p.layer
   switch (p.suite) {
     case 'stage': return 'clay'
-    case 'animate': case 'final': return 'shots'
+    case 'animate': case 'final': return 'clay'                         // RS4 (D197): Performance and Final are Clay's Process and Final
     case 'catalogue': return 'bin'
     case 'story': return p.tab === 'flow' || p.tab === 'shots' ? 'shots' : p.tab === 'episode' ? 'episode' : 'world'
     default: return 'world'

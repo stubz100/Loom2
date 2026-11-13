@@ -8,6 +8,7 @@ import { navigate, onNavigate, type Place } from '../../frame/router'
 import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import type { FinalOwed } from '../../api/types'
+import { useClay, type ShotMode } from '../clay/clayStore'
 
 export type ShotLevel = 'flow' | 'clay' | 'performance' | 'final'
 /** U4d (G13): the picture the header's words are shown for. */
@@ -32,10 +33,12 @@ export function suiteOf(level: ShotLevel): { suite: 'story' | 'stage' | 'animate
   return level === 'flow' ? { suite: 'story', tab: 'flow' } : level === 'clay' ? { suite: 'stage' } : level === 'performance' ? { suite: 'animate' } : { suite: 'final' }
 }
 
-/** The level an old place is (a command of the old suites navigates there), or null — the stage suite is Clay's layer (C0). */
+/** The level an old place is (a command of the old suites navigates there), or null — the stage suite is Clay's layer (C0); RS4 (D197):
+ *  Performance and Final are Clay's Process and Final, so only the Flow is Shots'. */
 export function levelOf(p: Place): ShotLevel | null {
-  return p.suite === 'animate' ? 'performance' : p.suite === 'final' ? 'final' : p.suite === 'story' && p.tab === 'flow' ? 'flow' : null
+  return p.suite === 'story' && p.tab === 'flow' && (!p.layer || p.layer === 'shots') ? 'flow' : null
 }
+const clayMode = (): string | null => { const c = useClay.getState(); return c.rail === 'shot' ? c.mode : null }
 
 interface ShotsState {
   level: ShotLevel
@@ -117,23 +120,26 @@ export const METHODS: Method[] = ['layered', 'one_pass', 'start_still']
 export async function setShotMethod(method: Method): Promise<void> {
   const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
   if (!s || !v || v.state !== 'open' || (v.method ?? 'layered') === method) return
+  // RS4: the store first — Process re-opened before the write lands (Scene and back) reads the card picked, not the old one, and so does
+  // not write the old one back
+  useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === s.id ? { ...x, versions: x.versions.map((y) => (y.id === v.id ? { ...y, method } : y)) } : x)) })
   try {
     const next = await unwrap(http.PATCH('/story/shots/{sid}', { params: { path: { sid: s.id } }, body: { revision: s.revision, versions: [{ id: v.id, method }] } as never }))
     useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
-    if (useShots.getState().level === 'performance') { const { useAnimRoute } = await import('../../suites/animate/routeStore'); useAnimRoute.getState().set(CARD[method] ?? 'final') }
-  } catch (e) { useSession.getState().toast(`Method: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+    if (clayMode() === 'process') { const { useAnimRoute } = await import('../../suites/animate/routeStore'); useAnimRoute.getState().set(CARD[method] ?? 'final') }
+  } catch (e) { useSession.getState().toast(`Method: ${(e as { detail?: string }).detail ?? e}`, 'error'); void useStory.getState().loadShots() }
 }
 
 /** U6b: Performance and Final act on this shot (F41) — Animate's For chip is the open shot version, its method's card is open, and the
  *  card picked is kept as the shot's method. */
-async function enterPerformance(): Promise<void> {
+export async function enterPerformance(): Promise<void> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return
   const [{ useMakeFor }, { forShot }, { useAnimRoute }] = await Promise.all([import('../../store/origin'), import('../../suites/story/makeFor'), import('../../suites/animate/routeStore')])
   useMakeFor.getState().set('animate', forShot(s, v))
   useAnimRoute.getState().set(CARD[(v.method ?? 'layered') as Method] ?? 'final')
   unfollow?.()
-  unfollow = useAnimRoute.subscribe((r, prev) => { if (r.route !== prev.route && useShots.getState().level === 'performance') void keepMethod(r.route as Card) })
+  unfollow = useAnimRoute.subscribe((r, prev) => { if (r.route !== prev.route && clayMode() === 'process') void keepMethod(r.route as Card) })   // RS4: Clay's Process
   void followOwed()
   if (v.clip_id) {                                                       // W50: the Clips card opens on this shot's clip, not the oldest final's or another shot's
     const { useAnimate } = await import('../../suites/animate/animateStore')
@@ -145,7 +151,7 @@ let unfollow: (() => void) | null = null
 
 /** U6b (04 §5): Final opens on this shot's final — the newest final made for the shot version that has its composition — not a final of
  *  whatever stage was open last (F41). None yet: Final says so, and Performance makes one. */
-async function openShotFinal(): Promise<void> {
+export async function openShotFinal(): Promise<void> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return
   const [{ useFinals }, { useComposition }] = await Promise.all([import('../../suites/stage/finalShot'), import('../../suites/animate/compositionStore')])
@@ -158,7 +164,7 @@ async function openShotFinal(): Promise<void> {
 }
 
 /** Clay on the shot's scene, through its camera (U4: the stage the version points at, its camera active). */
-async function openClay(): Promise<void> {
+export async function openShotStage(): Promise<void> {
   const v = useStory.getState().shotVersion()
   if (!v?.stage_id) return
   const { useStage, stageContext } = await import('../../suites/stage/stageStore')
@@ -170,17 +176,14 @@ async function openClay(): Promise<void> {
   if (v.camera_id) { useStage.getState().setActiveCamera(v.camera_id); useStage.getState().setView('camera') }   // 04 §3: the shot's camera by default
 }
 
-/** C0 (D181): the shot's Clay — its scene in Clay's editor, through its camera, with *← Back to the shot*. */
 /** C3 (D181): the shot's scene in Clay's Record mode — Record ▸ / Record again ▸ on the header's animatic row. */
-export const recordInClay = (): Promise<void> => openInClay(true)
+export const recordInClay = (): Promise<void> => openInClay('scene', true)
 
-async function openInClay(record = false): Promise<void> {
+/** C0 (D181) → RS4 (D197): the shot on Clay's bench — its scene through its camera, or its Process or Final. */
+export async function openInClay(mode: ShotMode = 'scene', record = false): Promise<void> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return
-  if (!v.stage_id) { useSession.getState().toast('The shot has no scene yet — give it one in the header', 'info'); return }
-  await openClay()
-  const { useClay } = await import('../clay/clayStore')
-  await useClay.getState().openScene(v.stage_id, { shot: s.id, version: v.id, camera: v.camera_id ?? null, record })
+  await useClay.getState().openShot(s.id, mode, { version: v.id, record })
 }
 
 /** Before a server change to the open stage (a camera copied for a shot): Clay's pending save goes first. */
@@ -190,18 +193,17 @@ export async function flushClay(): Promise<void> {
 }
 
 let opens = 0                                                            // the shots opened: the mount's place from the hash yields to a later one
-const level0 = placeOfHash(location.hash)?.level
+
 export const useShots = create<ShotsState>()((set, get) => ({
-  level: level0 && level0 !== 'clay' ? level0 : 'flow',                 // C0: a Clay hash opens the scene in Clay's layer; Shots stays where it was
+  level: 'flow',                                                        // RS4 (D197): a shot's Clay, Performance and Final are Clay's bench; Shots is the Flow
   flowView: 'canvas',
   setFlowView: (flowView) => set({ flowView }),
   setLevel: (level) => {
     opens++                                                             // e2e 2026-11-08: a level picked counts as a place chosen, as an open does
-    if (level === 'clay') { void openInClay(); return }                   // C0 (D181): Clay is its own layer
+    if (level !== 'flow') { void openInClay(level === 'performance' ? 'process' : level === 'final' ? 'final' : 'scene'); return }   // RS4: Clay's bench, in its mode
     set({ level })
     navigate(suiteOf(level))
     writeHash(useStory.getState().shotId, level)
-    if (level !== 'flow') void openClay().then(() => (level === 'performance' || level === 'final' ? enterPerformance() : undefined)).then(() => (level === 'final' ? openShotFinal() : undefined))   // U6b: every level of a shot is on its stage
   },
   open: (shotId, level) => {
     opens++
@@ -213,9 +215,10 @@ export const useShots = create<ShotsState>()((set, get) => ({
     st.selectShot(shotId)
     const s = useStory.getState().shot()
     if (s?.owner_node) useStory.getState().selectNode(s.owner_node)
-    get().setLevel(level ?? get().level)                                // 04 §2: a card opens the shot at the level last used
+    if (level) get().setLevel(level)                                    // RS4: a level other than the Flow opens Clay's bench
+    else writeHash(shotId, 'flow')
   },
-  reopen: () => { const l = get().level; if (l !== 'flow') void openClay().then(() => (l === 'performance' || l === 'final' ? enterPerformance() : undefined)) },
+  reopen: () => { void useClay.getState().reopenShot() },               // RS4: the bench shows the shot
   wordsOpen: false, wordsFor: 'still', owed: null,
   toggleWords: () => set({ wordsOpen: !get().wordsOpen }),
   setWordsFor: (wordsFor) => set({ wordsFor }),
@@ -243,8 +246,8 @@ export function startShots(): () => void {
                                                                         // project loaded) — the hash read at the start no longer sends it back to the Flow
       const bare = location.hash.slice(1) === 'shots' || location.hash.slice(1) === 'shots/'   // the layer's tab, from another layer
       if (from?.shot && useStory.getState().shots.some((x) => x.id === from.shot)) sh.open(from.shot, from.level)
-      else if (bare && useStory.getState().shotId && sh.level !== 'flow') sh.setLevel(sh.level)   // C0 (D181): the tab lands where Shots was left — the open shot at its level, not the Flow
-      else sh.setLevel(from?.level === 'flow' || !useStory.getState().shotId ? 'flow' : from?.level ?? 'flow')
+      else if (from?.level && from.level !== 'flow' && !bare && useStory.getState().shotId) sh.setLevel(from.level)   // an old #shots/<shot>/<level> link: Clay's bench
+      else sh.setLevel('flow')
     })
   }
   const off = useSession.subscribe((s, prev) => {

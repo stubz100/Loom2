@@ -147,7 +147,7 @@ test('Edit opens from a Bin tile on WebGL2 (B2a): a mouse stroke dirties the doc
 test('Performance: the drawer\'s right-click fills the start and the end slots of Image to video (B2a)', async ({ page }) => {
   const tag = Date.now().toString(36)
   const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Slots ${tag}`, scene: 'new' })
-  await openShell(page, `shots/${a.shot_id}/performance`)
+  await openShell(page, `clay/shot/${a.shot_id}/process`)                                                 // RS4 (D197): Performance is Clay's Process
   await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
   await expect(page.locator('.perf-cards button.active')).toHaveText('Image to video')
   await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
@@ -245,15 +245,19 @@ async function section(page: import('@playwright/test').Page, id: string): Promi
   await page.locator(`#anim-sec-${id}`).evaluate((el) => el.scrollIntoView({ block: 'start' }))
 }
 /** B2a: the open shot's level, from the rail. C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there. */
+/** RS4 (D197): the open shot on Clay's bench, in a mode — Scene (the old Clay level), Process (Performance) or Final; reached from Shots' rail
+ *  (its level buttons open the bench) or, already in Clay, from the header's modes. */
 async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'performance' | 'final'): Promise<void> {
-  if (!(await page.locator('[data-testid="shots-layer"]').isVisible())) await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
-  await page.locator(`.w-rail-btn[data-level="${level}"]`).click()
-  if (level === 'clay') {
-    await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')
-    await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
-    return
+  const mode = level === 'clay' ? 'scene' : level === 'performance' ? 'process' : 'final'
+  const clay = page.locator('[data-testid="clay-layer"]')
+  if (await page.locator('[data-testid="clay-shot-modes"]').isVisible()) await page.locator(`[data-testid="clay-shot-modes"] button[data-mode="${mode}"]`).click()
+  else {
+    if (!(await page.locator('[data-testid="shots-layer"]').isVisible())) await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+    await page.locator(`.w-rail-btn[data-level="${level}"]`).click()
   }
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', level)
+  await expect(clay).toHaveAttribute('data-rail', 'shot')
+  await expect(clay).toHaveAttribute('data-mode', mode)
+  if (mode === 'scene') await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
 }
 /** B2a: a card of the open shot's Performance — Image to video, Stage clip or Final shot (the foot follows the card). */
 async function perfCardOf(page: import('@playwright/test').Page, card: 'Image to video' | 'Stage clip' | 'Final shot'): Promise<void> {
@@ -1374,7 +1378,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   expect(comp.layers.map((l) => l.id)).toEqual(['plate', 'shadows', ...comp.stack])
   await page.screenshot({ path: 'node_modules/.e2e/d121-performance-final-shot.png' })                  // D121: a look for the author — Performance's Final shot card
   await page.locator('.final-section [data-open-final]').click()
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'final')            // B2: the Shots rail is the levels
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')               // RS4 (D197): the shot's Final on Clay's bench
   await expect(page.locator('#anim-sec-shot .final-pick.active')).toContainText(fin.name)                  // D121: the Final level's own column — the final open
   await expect(page.locator('#anim-sec-performance')).toHaveCount(0)                                        // and nothing of the other levels
   await expect(page.locator('.final-viewer img.final-frame')).toBeVisible()
@@ -1992,7 +1996,7 @@ test("experimental extension and lip-sync (D88): Animate's Extend ▶ continues 
   const voice = await api<{ id: string }>('POST', '/story/voices', { name: `${name} voice`, voice: 'af_heart' })
   const tts = await api<{ job_ids: string[] }>('POST', `/story/flow/nodes/${node.id}/lines/0/voice`, { voice_id: voice.id })
   await jobDone(tts.job_ids[0])
-  await openShell(page, `shots/${shot.id}/clay`)
+  await openShell(page, `shots/${shot.id}/flow`)                                                         // RS4: Shots is the Flow
   await page.locator('.w-rail-btn[data-level="flow"]').click()                                             // the node's Inspector in Shots' Flow
   await page.waitForFunction(() => !!(window as unknown as { __loom2Story?: unknown }).__loom2Story)
   await page.evaluate(async (id) => { const h = (window as unknown as { __loom2Story: { loadFlow: () => Promise<void>; selectNode: (id: string) => void } }).__loom2Story; await h.loadFlow(); h.selectNode(id) }, node.id)
@@ -2364,7 +2368,7 @@ test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Sho
   await page.mouse.move(to.x, to.y, { steps: 12 })
   await page.mouse.up()
   await expect(page.locator(`.ref-slots .ref-slot img[src*="${id2}"]`)).toHaveCount(1)
-  await page.goto(`${appUrl()}#shots/${a.shot_id}/performance`)
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
   await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
   await expect(page.locator('.perf-cards button.active')).toHaveText('Image to video')
   await expect(page.locator('.dock .bin')).toBeVisible()                                                    // the drawer stays open across the layers
@@ -3510,8 +3514,8 @@ test('readiness in World (D125 SP5, B2a): the header says what the character owe
   await make(`Second ${tag}`)
   // a use opens its shot in Shots
   await uses.locator('button', { hasText: `Walk ${tag}` }).click()
-  await expect(page.locator('[data-testid="shots-layer"]')).toBeVisible()
-  await expect.poll(() => new URL(page.url()).hash, { timeout: 10_000 }).toBe(`#shots/${walk.shot_id}/performance`)   // C0: the shot's page, never Clay's layer
+  await expect(page.locator('[data-testid="clay-layer"]')).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash, { timeout: 10_000 }).toBe(`#clay/shot/${walk.shot_id}/process`)   // RS4 (D197): the shot on Clay's bench, its Process
 })
 
 test('the cut from the Flow (D125 SP6): Assemble from the Flow… asks at the Choice and lays the route\'s shots in order, stamped; a newer take marks a lane clip changed and its badge updates it; Assemble again takes the other route; Export for Resolve writes one folder (Episode, B2a)', async ({ page }) => {
@@ -3615,8 +3619,8 @@ test('the recipe graph in Animate (RC1b): Graph shows the For chip\'s shot as it
   expect([state['step:clip'], state.take, state.camera]).toEqual(['done', 'done', 'done'])
   expect(g.edges).toContainEqual({ from: 'step:clip', to: 'take' })
   // the shot open at Performance in Shots → the rail's Graph
-  await openShell(page, `shots/${n.shot_id}/performance`)
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'performance')
+  await openShell(page, `clay/shot/${n.shot_id}/process`)                                                  // RS4 (D197): the shot's Process on Clay's bench, the Graph on its rail
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
   await page.locator('.w-rail-btn[data-level="graph"]').click()
   const graph = page.locator('[data-testid="animate-graph"]')
   await expect(graph).toBeVisible()
@@ -3625,9 +3629,9 @@ test('the recipe graph in Animate (RC1b): Graph shows the For chip\'s shot as it
   await expect(graph.locator(`.recipe-node[data-id="motion:${fig}"] .badge`)).toHaveText('done')
   // the motion opens Clay's Motion on its figure; the graph stays over the viewer until its pill turns it off
   await graph.locator(`.recipe-node[data-id="motion:${fig}"]`).click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')            // C0 (D181): Clay's layer, the scene
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')              // C0 (D181): Clay's layer, the scene (RS4: the shot's)
   await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: { state: () => { selected: string | null } } }).__loom2Stage.state().selected)).toBe(fig)
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // back in Shots the graph is still over the level
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()               // back in Process the graph is still over the viewer
   await expect(graph).toBeVisible()
   await page.locator('.w-rail-btn[data-level="graph"]').click()
   await expect(graph).toHaveCount(0)
@@ -3647,7 +3651,7 @@ test('the recipe graph in Story and the Catalogue (RC1c): Open its recipe shows 
   const clipId = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.clip_id!
   const clipAsset = (await api<{ asset_id: string }>('GET', `/clips/${clipId}`)).asset_id
   // the Flow: the node's Open its recipe, in place of the canvas; The Flow brings the canvas back
-  await openShell(page, `shots/${n.shot_id}/clay`)
+  await openShell(page, `shots/${n.shot_id}/flow`)                                                         // RS4: Shots is the Flow
   await page.locator('.w-rail-btn[data-level="flow"]').click()
   await page.waitForFunction(() => !!(window as unknown as { __loom2Story?: unknown }).__loom2Story)
   type Hook = { loadFlow: () => Promise<void>; selectNode: (id: string) => void }
@@ -3885,24 +3889,27 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   type ShotLite = { id: string; owner_node: string | null; versions: { stage_id: string | null; camera_id: string | null }[] }
   const a = await api<NodeLite>('POST', '/story/flow/shots', { title: `Quay ${tag}`, scene: 'new' })
   const b = await api<NodeLite>('POST', '/story/flow/shots', { title: `Pier ${tag}`, after: a.id, scene: 'same' })
-  await page.goto(`${appUrl()}#shots/${a.shot_id}/performance`)
+  await page.goto(`${appUrl()}#shots/${a.shot_id}/performance`)                                           // RS4 (D197): an old Performance link opens Clay's Process
+  const bench = page.locator('[data-testid="clay-shot-header"]')
+  await expect(bench).toContainText(`Quay ${tag}`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
+  await expect(page.locator('[data-testid="clay-process"]')).toBeVisible()
+  const railShot = (id: string) => page.locator(`.c-rail-shot[data-id="${id}"]`)                          // RS4 (Q4): the shot rail
+  await expect(railShot(a.shot_id!)).toHaveClass(/active/)
+  await railShot(b.shot_id!).click()                                                                        // a shot on the rail opens in the mode last used
+  await expect(bench).toContainText(`Pier ${tag}`)
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${b.shot_id}/process`)
+  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
   const head = page.locator('[data-testid="shots-header"]')
-  await expect(head).toContainText(`Quay ${tag}`)
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'performance')
-  await expect(page.locator('[data-testid="shots-scene"] button').first()).toHaveText(new RegExp(`Quay ${tag}`))   // the scene's stage and the shot's camera, by name
-  await expect(page.locator('[data-testid="shots-scene"] button').nth(1)).toHaveText(/Camera 1/)
-  await expect(page.locator('[data-testid="shots-performance"]')).toBeVisible()
-  const card = (id: string) => page.locator(`.s-card[data-id="${id}"]`)
-  await expect(card(a.shot_id!)).toHaveClass(/active/)
-  await card(b.shot_id!).click()                                                                            // a card opens the shot at the level last used
   await expect(head).toContainText(`Pier ${tag}`)
-  await expect.poll(() => new URL(page.url()).hash).toBe(`#shots/${b.shot_id}/performance`)
-  await page.locator('.w-rail-btn[data-level="flow"]').click()
+  await expect(page.locator('[data-testid="shots-scene"] button').first()).toHaveText(new RegExp(`Quay ${tag}`))   // the scene's stage (another angle: a copy named after it) and the camera
+  await expect(page.locator('[data-testid="shots-scene"] button').nth(1)).toHaveText(/Camera 1/)
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
   await page.locator(`.react-flow__node[data-id="${a.id}"]`).dblclick()                                    // a Shot node's double-click opens its scene in Clay (C0: Clay's layer)
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')
-  await expect(page.locator('[data-testid="clay-scene-header"]')).toContainText(`Quay ${tag}`)
-  await page.locator('[data-testid="clay-scene-header"] button', { hasText: `← Quay ${tag}` }).click()       // ← Back to the shot: Shots, where it was left
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'scene')
+  await expect(bench).toContainText(`Quay ${tag}`)
+  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // RS4: Shots shows the shot open on the bench
   await expect(head).toContainText(`Quay ${tag}`)
   await page.locator('.s-new button', { hasText: 'New shot' }).click()
   await page.locator('.ctx-menu button', { hasText: /^Another angle/ }).click()                            // RS3 (D197 Q2): a copy of the scene
@@ -3913,7 +3920,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect.poll(async () => (await shots()).filter((s) => !known.has(s.id) && s.owner_node).length, { timeout: 10_000 }).toBeGreaterThan(0)
   const stages = new Set((await shots()).map((s) => s.versions[0].stage_id).filter(Boolean))
   expect(stages.size).toBe((await shots()).filter((s) => s.versions[0].stage_id).length)                  // every shot its own scene
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')          // C0 (D181): a new shot opens its scene in Clay
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')            // C0 (D181): a new shot opens its scene in Clay
   await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // back in Shots the new shot is the open one
   await expect(page.locator('.s-card.active')).not.toHaveAttribute('data-id', a.shot_id!)
   // U4c (04 §2.1): the header's scene menu gives the open shot a scene of its own; its range on the scene's timeline
@@ -4025,27 +4032,31 @@ test('World\'s owed parts (U3f, D157 · proto01_UI2 03 §2, §5, §8): a charact
   await expect(page.locator('[data-testid="world-make"]')).toBeVisible()
 })
 
-test('Performance and Final in Shots (U6b–c, D157 · proto01_UI2 04 §4–5): the open shot\'s levels — the For chip its version, the Layered method by default and kept on the shot\'s record, To Final ▸', async ({ page }) => {
+test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 01 §5): the open shot\'s modes under its header — no stage picker, no For chip, the Layered method by default and kept on the shot\'s record, Final ▸', async ({ page }) => {
   test.setTimeout(90_000)
   const tag = Date.now().toString(36)
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Lantern ${tag}`, scene: 'new' })
-  await page.goto(`${appUrl()}#shots/${a.shot_id}/performance`)
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'performance')
-  await expect(page.locator('.for-chip').first()).toContainText(`Lantern ${tag} · v1`)                          // this shot's takes (F41)
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
+  const clay = page.locator('[data-testid="clay-layer"]')
+  await expect(clay).toHaveAttribute('data-mode', 'process')
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Lantern ${tag}`)                 // the header names the shot and its version
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText('v1')
+  await expect(page.locator('[data-testid="clay-shot"] .stage-picker')).toHaveCount(0)                           // PG17: no stage picker under the header
+  await expect(page.locator('[data-testid="clay-shot"] .for-chip')).toHaveCount(0)
   await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Final shot')                 // Layered, the default
   await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
-  await page.locator('.w-rail-btn[data-level="clay"]').click()                                             // C0: the scene in Clay's layer, and back
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')
-  await page.locator('[data-testid="clay-scene-header"] button', { hasText: `← Lantern ${tag}` }).click()
-  await page.locator('.w-rail-btn[data-level="performance"]').click()
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="scene"]').click()                       // the scene, and back
+  await expect(clay).toHaveAttribute('data-mode', 'scene')
+  await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()
   await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Image to video')             // the shot's method, kept
   await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
     { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
-  await page.locator('.s-foot button', { hasText: 'To Final ▸' }).click()
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'final')
-  await expect(page.locator('[data-testid="shots-final"]')).toBeVisible()
-  await expect(page.locator('.s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
-  expect(new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/final`)
+  await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Final ▸' }).click()
+  await expect(clay).toHaveAttribute('data-mode', 'final')
+  await expect(page.locator('[data-testid="clay-final"]')).toBeVisible()
+  await expect(page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
 })
 
 test('Episode (U7a, D157 · proto01_UI2 05 §1): the cut editor in its own layer, the route\'s finals listed beside it — a shot owes its final, a click opens it in Shots at Final', async ({ page }) => {
@@ -4063,8 +4074,8 @@ test('Episode (U7a, D157 · proto01_UI2 05 §1): the cut editor in its own layer
   expect(cut.x).toBeGreaterThanOrEqual(stage.x - 1)                                                // not over the left column
   expect(cut.width).toBeLessThanOrEqual(stage.width + 1)
   await row.locator('button').click()
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'final')
-  expect(new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/final`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')              // RS4: the shot's Final on Clay's bench
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
 })
 
 test('Assemble in Episode (U7b, D157 · proto01_UI2 05 §1, F33, F40): each shot of the route at its final, a shot without one left out and counted; Assemble again keeps the author\'s edit and places only the new final; the clips named after their shots', async ({ page }) => {
@@ -4544,7 +4555,7 @@ test('Record (D181, C3): a scene has a length and the shot\'s range lies inside 
   expect(doc.length).toBe(5 * doc.size.fps)                                                                       // Q4: the project's default
   expect(doc.range).toEqual({ start: 0, end: 5 * doc.size.fps - 1 })
   // RS3 (D197 Q2b): a shot is its scene — the header says the scene's frames (set on Clay's timeline; here through the record)
-  await openShell(page, `shots/${shot}/performance`)
+  await openShell(page, `shots/${shot}/flow`)                                                                    // RS4: the shot open in Shots (its levels are Clay's bench)
   await expect(page.locator('[data-testid="shots-animatic"]')).toHaveAttribute('data-state', 'none')
   await expect(page.locator('[data-testid="shots-range"] input')).toHaveCount(0)
   const d0 = await api<Doc>('GET', `/stages/${stage}`)
@@ -4554,14 +4565,14 @@ test('Record (D181, C3): a scene has a length and the shot\'s range lies inside 
   await page.locator('[data-testid="shots-animatic"] button', { hasText: 'Record ▸' }).click()
   await expect(page.locator('[data-testid="clay-layer"]')).toBeVisible()
   await expect(page.locator('[data-testid="record-bar"]')).toBeVisible()
-  await expect(page.locator('[data-testid="clay-scene-header"]')).toContainText('5.0 s')
+  await expect(page.locator('[data-testid="clay-shot-length"] input')).toHaveValue('5.0')                      // RS4: the shot header's length
   await page.locator('.mode-pill button', { hasText: 'Build' }).click()
   const box = (await page.locator('canvas.stage-canvas').boundingBox())!
   await page.mouse.click(box.x + 60, box.y + box.height - 40)                                                     // empty floor, bottom-left: nothing selected
   const len = page.locator('[data-testid="scene-length"] input')
   await len.fill('8'); await len.press('Enter')
   await expect.poll(async () => (await api<Doc>('GET', `/stages/${stage}`)).length, { timeout: 15_000 }).toBe(8 * doc.size.fps)
-  await expect(page.locator('[data-testid="clay-scene-header"]')).toContainText('8.0 s')
+  await expect(page.locator('[data-testid="clay-shot-length"] input')).toHaveValue('8.0')
   // Record ▶: the shot's twelve frames as the animatic — a clip of the project, its proxy under the shot, the version stamped
   await page.locator('.mode-pill button', { hasText: 'Record' }).click()
   await expect(page.locator('[data-testid="record-bar"] button', { hasText: 'Record ▶ · ≈ 0.5 s' })).toBeVisible()
@@ -4578,7 +4589,7 @@ test('Record (D181, C3): a scene has a length and the shot\'s range lies inside 
   const card = cards.items.find((x) => x.shot_id === shot)!
   expect(card.length_from).toBe('animatic'); expect(card.take_asset_id).toBe(an.asset_id)
   // the header's row: current, played here; stale once the scene changed; Record again ▸
-  await openShell(page, `shots/${shot}/performance`)
+  await openShell(page, `shots/${shot}/flow`)
   const row = page.locator('[data-testid="shots-animatic"]')
   await expect(row).toHaveAttribute('data-state', 'current')
   await expect(row).toContainText('12 frames')
@@ -4623,8 +4634,9 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await expect(fin).toHaveAttribute('data-state', 'none')
   await expect(fin).toContainText('no final yet')
   await fin.locator('button', { hasText: 'Final ▸' }).click()
-  await expect(page.locator('[data-testid="shots-layer"]')).toHaveAttribute('data-level', 'final')
-  await expect(page.locator('[data-testid="shots-final-strip"]')).toBeVisible()
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')              // RS4: the shot's Final on Clay's bench
+  await expect(page.locator('[data-testid="clay-final-strip"]')).toBeVisible()
+  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
   // Play: the cards' current pictures in order over the centre — this shot has nothing yet, the player says so; Stop
   await page.locator('.s-new button', { hasText: 'Play' }).click()
   const player = page.locator('[data-testid="shots-player"]')

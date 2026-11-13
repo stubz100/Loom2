@@ -3,7 +3,10 @@
 // entity's 3D (a character's body, shell and skeleton, a prop's model, a place's set) and its bench are World's Clay mode again
 // (ui2/world/worldStore.ts); a link to the old pages (#clay/library/figure|prop|set/<profile>/<version>[/bench|/skeleton]) lands there.
 // The place is kept in the hash: #clay/library, #clay/library/animation/anm/<id> and #clay/scene/<stage>. The scene is the stage store's
-// open stage (loaded on demand: three.js stays out of the layer until the editor shows).
+// open stage (loaded on demand: three.js stays out of the layer until the editor shows). RS4 (D197, proto02 01 §5): Clay is the shot bench —
+// the rail is Shot · Animations; Shot is the open shot (the Story store's selection) in one of three modes, Scene (the editor on its scene,
+// through its camera), Process (Performance's parts) and Final (the compositor); #clay/shot/<shot>[/process|/final]; a scene's link
+// (#clay/scene/<stage>) opens the shot that owns it.
 import { create } from 'zustand'
 import { useEffect, useState } from 'react'
 import { http, unwrap } from '../../api/client'
@@ -13,18 +16,24 @@ import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import type { AnimRef } from '../../suites/stage/animationBench'
 
-export type ClayRail = 'library' | 'scenes'
+export type ClayRail = 'library' | 'shot'
+/** RS4 (Q9): the open shot's three modes. */
+export type ShotMode = 'scene' | 'process' | 'final'
+export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }, { id: 'final', label: 'Final' }]
+const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process' || x === 'final'
 /** RS1: the class of an old Library kind (a link from before the move). */
 const OLD_KIND: Record<string, 'build'> = { figure: 'build', prop: 'build', set: 'build' }
 
-export interface ClayPlace { rail: ClayRail; stage: string | null; anim: AnimRef | null
+export interface ClayPlace { rail: ClayRail; stage: string | null; anim: AnimRef | null; shot?: string | null; mode?: ShotMode
   /** RS1: an old Library link's entity — opened in World's Clay (on its bench or its skeleton when the link said so). */
   entity?: { profile: string; version: string | null; tab: 'build' | 'bench' | 'skeleton' } }
-/** The hash's Clay place: #clay/library[/animation/anm/<id> | /animation/clip/<file>/<clip>], #clay/scene/<stage> (the parts optional). */
+/** The hash's Clay place: #clay/library[/animation/anm/<id> | /animation/clip/<file>/<clip>], #clay/shot/<shot>[/<mode>], #clay/scene/<stage>
+ *  (the parts optional). */
 export function placeOfHash(hash: string): ClayPlace | null {
   const [layer, rail, a, b, c, d] = hash.replace(/^#/, '').split('/')
   if (layer !== 'clay') return null
-  if (rail === 'scene') return { rail: 'scenes', stage: a || null, anim: null }
+  if (rail === 'scene') return { rail: 'shot', stage: a || null, anim: null }                 // RS4: an old scene link — the shot that owns it
+  if (rail === 'shot') return { rail: 'shot', stage: null, anim: null, shot: a || null, mode: isMode(b) ? b : 'scene' }
   if (a === 'animation') {                                                          // D182 (C2b): #clay/library/animation/anm/<id> · /clip/<file>/<clip>
     const anim: AnimRef | null = b === 'anm' && c ? { kind: 'template', id: c } : b === 'clip' && c && d ? { kind: 'clip', file: c, clip: decodeURIComponent(d) } : null
     return { rail: 'library', stage: null, anim }
@@ -46,10 +55,11 @@ export interface From { shot: string; version: string; camera: string | null; re
 
 interface ClayState {
   rail: ClayRail
+  mode: ShotMode                                                 // RS4 (Q9): the open shot's mode
   view: 'page' | 'animation'                                     // the animations' tiles, or the animation bench (D182)
   animation: AnimRef | null                                      // D182 (C2b): the animation on the bench
   animSel: AnimRef | null                                        // D182: the animation a tile's right-click acts on
-  from: From | null                                              // the shot the scene was opened from (← Back to the shot)
+  from: From | null                                              // the shot open on the bench (its version and camera; RS4: the shot rail's)
   setRail: (rail: ClayRail) => void
   /** The Library: the animations' tiles. */
   openLibrary: () => void
@@ -57,9 +67,14 @@ interface ClayState {
   openAnimation: (ref: AnimRef) => Promise<void>
   closeAnimation: () => void
   selectAnimation: (ref: AnimRef | null) => void
-  /** The editor on a scene (the stage), through the shot's camera when opened from a shot; `from` left out keeps the way back it had. */
+  /** The editor on a scene: RS4 — the shot that owns it opened on the bench (`from` names it and its version; else the scene's owner); a
+   *  stage no shot owns opens by itself. */
   openScene: (stageId: string, from?: From | null, section?: 'still') => Promise<void>   // D186: `section` — the column section to land on (the Still's form)
-  backToShot: () => Promise<void>
+  /** RS4: a shot opened on the bench, in a mode (the one last used when left out), on its scene through its camera. */
+  openShot: (shotId: string, mode?: ShotMode, opts?: { version?: string; record?: boolean; section?: 'still' }) => Promise<void>
+  setMode: (mode: ShotMode) => void
+  /** The open shot again (its scene or camera changed on the server). */
+  reopenShot: () => Promise<void>
 }
 
 /** RS1: an entity's 3D is World's — the layer and the part (the dynamic import keeps World's store out of Clay's until a link needs it). */
@@ -68,13 +83,15 @@ export function openInWorld(profile: string, version: string | null, tab: 'build
 }
 
 export const useClay = create<ClayState>()((set, get) => ({
-  rail: placeOfHash(location.hash)?.rail ?? 'library', view: 'page', animation: null, animSel: null, from: null,
+  rail: placeOfHash(location.hash)?.rail ?? 'shot', mode: placeOfHash(location.hash)?.mode ?? 'scene', view: 'page', animation: null, animSel: null, from: null,
   setRail: (rail) => {
     if (rail === 'library') { get().openLibrary(); return }
     if (get().view === 'animation') get().closeAnimation()
+    const sid = get().from?.shot ?? useStory.getState().shotId
+    if (sid && useStory.getState().shots.some((x) => x.id === sid)) { void get().openShot(sid); return }
     set({ rail, view: 'page' })
     navigate({ suite: 'stage' })
-    void import('../../suites/stage/stageStore').then((m) => writeHash(`#clay/scene${m.useStage.getState().current?.id ? `/${m.useStage.getState().current!.id}` : ''}`))
+    writeHash('#clay/shot')
   },
   openLibrary: () => {
     if (get().view === 'animation') void import('../../suites/stage/animationBench').then((m) => m.closeAnimationBench())
@@ -98,20 +115,50 @@ export const useClay = create<ClayState>()((set, get) => ({
   },
   selectAnimation: (animSel) => set({ animSel }),
   openScene: async (stageId, from, section) => {
-    set({ rail: 'scenes', view: 'page', ...(from !== undefined ? { from } : {}) })
+    if (!useStory.getState().shots.length) await useStory.getState().loadShots()
+    const owner = from?.shot ?? shotsOnStage(stageId, useStory.getState().shots)[0]?.id
+    if (owner && useStory.getState().shots.some((x) => x.id === owner)) {                     // RS4: a scene is its shot's — the shot opens
+      await get().openShot(owner, 'scene', { ...(from?.version ? { version: from.version } : {}), record: !!from?.record, ...(section ? { section } : {}) })
+      return
+    }
+    set({ rail: 'shot', mode: 'scene', view: 'page', from: null })                         // a stage no shot owns (an old project's): by itself
     const m = await import('../../suites/stage/stageStore')
     const sg = m.useStage.getState()
     if (sg.current?.id !== stageId) await sg.open(stageId)
-    if (from?.camera) { m.useStage.getState().setActiveCamera(from.camera); m.useStage.getState().setView('camera') }   // 04 §3: the shot's camera by default
-    if (from?.record) m.useStage.getState().setMode('record')                                                              // C3: Record again ▸ from the shot's row
-    navigate(section ? { suite: 'stage', tab: section } : { suite: 'stage' })                                              // D186: *Start still ▸* lands on the Still section
+    navigate(section ? { suite: 'stage', tab: section } : { suite: 'stage' })
     writeHash(`#clay/scene/${stageId}`)
   },
-  backToShot: async () => {
+  openShot: async (shotId, mode, opts = {}) => {
+    const m = mode ?? get().mode
+    if (!useStory.getState().shots.some((x) => x.id === shotId)) await useStory.getState().loadShots()
+    if (useStory.getState().shotId !== shotId || (opts.version && useStory.getState().shotVersionId !== opts.version)) useStory.getState().selectShot(shotId, opts.version)
+    const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
+    if (!s || !v) return
+    if (s.owner_node && useStory.getState().nodeId !== s.owner_node) useStory.getState().selectNode(s.owner_node)
+    if (get().view === 'animation') void import('../../suites/stage/animationBench').then((x) => x.closeAnimationBench())
+    set({ rail: 'shot', mode: m, view: 'page', animation: null, from: { shot: s.id, version: v.id, camera: v.camera_id ?? null, ...(opts.record ? { record: true } : {}) } })
+    writeHash(`#clay/shot/${s.id}${m === 'scene' ? '' : `/${m}`}`)                       // the place at once, with the mode shown (the parts load after)
+    const shots = await import('../shots/shotsStore')
+    await shots.openShotStage()
+    if (m === 'scene') {
+      const { useStage } = await import('../../suites/stage/stageStore')
+      if (opts.record) useStage.getState().setMode('record')                              // C3: Record again ▸ from the shot's row
+      navigate(opts.section ? { suite: 'stage', tab: opts.section } : { suite: 'stage' })   // D186: *Start still ▸* lands on the Still section
+    } else {
+      await shots.enterPerformance()                                                       // the For chip and the recipe graph name the shot, scene or not
+      if (m === 'final' && v.stage_id) await shots.openShotFinal()
+      navigate({ suite: m === 'process' ? 'animate' : 'final', layer: 'clay' })
+    }
+  },
+  setMode: (mode) => { const sid = get().from?.shot ?? useStory.getState().shotId; if (sid) void get().openShot(sid, mode); else set({ mode }) },
+  reopenShot: async () => {
     const f = get().from
-    if (!f) return
-    const { useShots } = await import('../shots/shotsStore')
-    useShots.getState().open(f.shot)
+    if (get().rail !== 'shot' || !f || f.shot !== useStory.getState().shotId) return
+    const { useLayer } = await import('../layers')
+    if (useLayer.getState().layer === 'clay') { await get().openShot(f.shot); return }
+    const v = useStory.getState().shotVersion()                                // another layer changed it (Shots' scene menu): read again, stay there
+    if (v) set({ from: { shot: f.shot, version: v.id, camera: v.camera_id ?? null } })
+    await (await import('../shots/shotsStore')).openShotStage()
   },
 }))
 
@@ -165,10 +212,14 @@ export function startClay(): () => void {
     const from = placeOfHash(location.hash)
     void useStory.getState().loadProfiles().then(() => {
       const c = useClay.getState()
-      if (from?.rail === 'scenes') { if (from.stage) void c.openScene(from.stage); else c.setRail('scenes'); return }
+      if (from?.rail === 'shot') {                                         // RS4: the shot (or the scene's owner); else the open shot, else the rail to pick from
+      if (from.shot) { void c.openShot(from.shot, from.mode); return }
+      if (from.stage) { void c.openScene(from.stage); return }
+      c.setRail('shot'); return
+    }
       if (from?.anim) { void c.openAnimation(from.anim); return }
       if (from?.entity) { openInWorld(from.entity.profile, from.entity.version, from.entity.tab); return }   // RS1: an old Library link
-      if (c.rail === 'scenes') c.setRail('scenes'); else c.openLibrary()
+      if (c.rail === 'shot') c.setRail('shot'); else c.openLibrary()
     })
   }
   const offSession = useSession.subscribe((s, prev) => { if (s.project !== prev.project) go() })
@@ -176,17 +227,22 @@ export function startClay(): () => void {
   const onHash = () => {                                                  // a deep link followed or typed
     const at = placeOfHash(location.hash), c = useClay.getState()
     if (!at || !opened) return
-    if (at.rail === 'scenes') { if (at.stage) void c.openScene(at.stage); else if (c.rail !== 'scenes') c.setRail('scenes'); return }
+    if (at.rail === 'shot') {
+      if (at.shot) { if (at.shot !== c.from?.shot || at.mode !== c.mode || c.rail !== 'shot') void c.openShot(at.shot, at.mode) }
+      else if (at.stage) void c.openScene(at.stage)
+      else if (c.rail !== 'shot') c.setRail('shot')
+      return
+    }
     if (at.anim) { if (c.view !== 'animation' || JSON.stringify(c.animation) !== JSON.stringify(at.anim)) void c.openAnimation(at.anim); return }
     if (at.entity) { openInWorld(at.entity.profile, at.entity.version, at.entity.tab); return }                 // RS1
     if (c.rail !== 'library' || c.view !== 'page') c.openLibrary()
   }
   window.addEventListener('hashchange', onHash)
-  const offNav = onNavigate((p) => {                                       // the editor opened from anywhere shows under Scenes
+  const offNav = onNavigate((p) => {                                       // the editor, Performance or Final opened from anywhere shows under Shot
     const c = useClay.getState()
-    if (p.suite !== 'stage' || p.layer || c.view === 'animation' || c.rail === 'scenes') return   // RS1: the stage suite on another layer (World's bench) is not Clay's
-    useClay.setState({ rail: 'scenes', view: 'page' })
-    void import('../../suites/stage/stageStore').then((m) => writeHash(`#clay/scene${m.useStage.getState().current?.id ? `/${m.useStage.getState().current!.id}` : ''}`))
+    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? 'process' : p.suite === 'final' ? 'final' : null
+    if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
+    if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
   })
   return () => { offSession(); offNav(); window.removeEventListener('hashchange', onHash) }
 }

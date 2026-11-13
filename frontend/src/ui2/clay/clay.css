@@ -38,3 +38,29 @@
 /* the animation bench's header: the verbs on one line each, the row wrapping as a whole in a narrow column */
 .c-anim-head { flex-wrap: wrap; row-gap: 2px; }
 .c-anim-head .cmd-btn, .c-anim-head .c-anim-name { white-space: nowrap; }
+
+/* RS4 (D197, proto02 01 §5.1): the shot bench — the shot rail across the top (the Flow's shots as a thin graph), then the columns */
+.c-bench { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 0; width: 100%; }
+.c-shot-rail { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid var(--line); background: var(--bg1); max-height: 120px; overflow-y: auto; }
+.c-rail-graph { position: relative; flex: none; min-height: 28px; }
+.c-rail-links { position: absolute; inset: 0; pointer-events: none; }
+.c-rail-links path { fill: none; stroke: var(--line2); stroke-width: 1.5; }
+.c-rail-shot { position: absolute; height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 999px;
+  background: var(--bg2); color: var(--fg2); font-size: 11px; white-space: nowrap; overflow: hidden; text-align: left; }
+.c-rail-shot span { overflow: hidden; text-overflow: ellipsis; }
+.c-rail-shot b { color: var(--fg3); font-weight: 600; }
+.c-rail-shot.active { border-color: var(--accent); color: var(--fg); background: var(--bg3, var(--bg2)); }
+.c-rail-shot.loose { border-style: dashed; }
+.c-rail-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--fg3); }
+.c-rail-dot.scene { border-color: var(--fg2); }
+.c-rail-dot.animatic { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.c-rail-dot.processed { border-color: var(--accent); background: var(--accent); }
+.c-rail-dot.final { border-color: var(--keep); background: var(--keep); }
+.c-rail-logic { position: absolute; width: 10px; height: 10px; transform: rotate(45deg); border: 1.5px solid var(--fg3); background: var(--bg1); }
+/* the shot header: the shot, its version, length and size; the description; the modes */
+.c-shot-head { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.c-shot-len { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--fg2); }
+.c-shot-len input { width: 52px; }
+.c-shot-desc { width: 100%; }
+.c-shot-modes { display: flex; }
+.c-shot-modes button { flex: 1; }

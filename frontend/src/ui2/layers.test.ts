@@ -17,7 +17,9 @@ describe('U1: the layers', () => {
     navigate({ suite: 'stage' })
     expect(useLayer.getState().layer).toBe('clay')                                          // C0 (D181): the stage suite is Clay's
     expect(location.hash).toBe('#clay')
-    navigate({ suite: 'animate' })
+    navigate({ suite: 'animate' })                                                          // RS4 (D197): Performance is Clay's Process
+    expect(useLayer.getState().layer).toBe('clay')
+    navigate({ suite: 'story', tab: 'flow' })
     expect(useLayer.getState().layer).toBe('shots')
     expect(location.hash).toBe('#shots')
     navigate({ suite: 'story', tab: 'episode' })
@@ -30,16 +32,16 @@ describe('U1: the layers', () => {
   })
   it('K9: a layer tab moves the suite off another layer’s (its keys go quiet), back to where that layer was left', () => {
     const off = followNavigation()
-    navigate({ suite: 'animate' })                                                          // Performance on Shots
+    navigate({ suite: 'animate' })                                                          // Performance — RS4: Clay's Process
     useLayer.getState().setLayer('bin')                                                     // the Bin tab
     expect(useSession.getState().ui.suite).toBe('catalogue')                                // not Performance's: V no longer queues variations
     navigate({ suite: 'edit' })                                                             // World's Edit
     useLayer.getState().setLayer('clay')
-    expect(useSession.getState().ui.suite).toBe('stage')
+    expect(useSession.getState().ui.suite).toBe('animate')                                  // where Clay was left: the shot's Process
     useLayer.getState().setLayer('world')
     expect(useSession.getState().ui.suite).toBe('edit')                                     // where World was left
     useLayer.getState().setLayer('shots')
-    expect(useSession.getState().ui.suite).toBe('animate')
+    expect(useSession.getState().ui.suite).toBe('story')                                    // Shots is the Flow
     navigate({ suite: 'stage' })
     useLayer.getState().setLayer('clay')                                                    // already the layer's suite: kept
     expect(useSession.getState().ui.suite).toBe('stage')

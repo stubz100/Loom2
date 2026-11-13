@@ -101,10 +101,10 @@ export function FinalViewer() {
   // under its parents' transforms
   const toLayer = (p: [number, number]): [number, number] => toLayerPx(xf, p)
   if (!finalId || !final) {
-    return <div className="anim-stage final-viewer"><div className="anim-view"><div className="anim-empty"><h2>Final</h2>no final open — open one in the Shot section <Help text="Performance › Final shot makes a final: the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></div></div></div>
+    return <div className="anim-stage final-viewer"><div className="anim-view"><div className="anim-empty"><h2>Final</h2>no final for this shot yet <Help text="Process › Final shot makes it: the scene split into layers, performed, matted and assembled; then its composition, opened here." /></div></div></div>
   }
   if (!comp) {
-    return <div className="anim-stage final-viewer" data-final={final.id}><div className="anim-view"><div className="anim-empty"><h2>{final.name}</h2>no composition yet — Make the composition in the Shot section</div></div></div>
+    return <div className="anim-stage final-viewer" data-final={final.id}><div className="anim-view"><div className="anim-empty"><h2>{final.name}</h2>no composition yet — Process › Final shot makes it</div></div></div>
   }
   const n = final.frames
   const ghost = drag && (maskTool === 'rect' || maskTool === 'ellipse')

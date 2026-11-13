@@ -4,6 +4,8 @@
 // step's verb is the foot of the level it opens, so the row carries no second primary; it replaces the rig strip of D116 U7 and the passes
 // row of AN1 #16. Light: no three.js engine here (the Final level imports it).
 import { Film, Hammer, PersonStanding, Send, Users } from 'lucide-react'
+import { useContext } from 'react'
+import { OnShotBench } from './shotBench'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { markUsed, runCommand, sep, type MenuItem } from '../../frame/commands'
 import { Help } from '../../frame/Help'
@@ -119,6 +121,8 @@ export function BenchChip() {
 /** The Shot section of a level: the For chip and the Story shot's recipe, then (when the work is the stage's) the stage and its steps. */
 export function ShotHead({ stage = true }: { stage?: boolean }) {
   const forShot = useMakeFor((s) => s.animate)
+  const bench = useContext(OnShotBench)
+  if (bench) return <div className="shot-head">{stage && <ShotStepper />}</div>
   return (
     <div className="shot-head">
       <BenchChip /><ForChip maker="animate" /><ForRecipe maker="animate" />

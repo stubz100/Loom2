@@ -17363,3 +17363,25 @@ Checks: offline 907 (1 new), Vitest 830 + 3 skipped, typecheck + build, lint 63 
 agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has the new POST); e2e alone 93 / 94 three times (the
 Shots scenario, the three jumps in turn) then **94 / 94** (7.1 min) with a new scenario: an image-to-video take composed from Clay's Final,
 its composition one footage layer, its render the shot's clip. Screenshot sent.
+
+## 2026-11-13 19:22 — RS6b (D197 Q9 · Q12, proto02 01 §5.5): Process as steps — Source → Still → Generate → Takes
+
+The second part of RS6. No backend change; no GPU job.
+
+- **Clay's Process column** (`AnimateSuite.ProcessColumn`, replacing Performance's Shot · Performance · Clips on the bench): **Source** —
+  the scene's steps (passes, frame, clip, final, composition, render) and the animatic with *Record ▸* (Clay's Record mode); **Still** — the
+  clay still redrawn, with *Make it in Clay ▸* (the Scene's Still section); **Generate** — the kinds in one row: *Layered* (the Final shot
+  card), *One pass* (the stage clip), *From the still* (Image to video), and **Speaking** and **Extend** marked experimental with their caveats
+  (Q12); **Takes** — the shot's clips. The words the shot's pictures are told stay at the top (RS5).
+- **The kind is the version's method** (`processKind`, `suites/animate/processKind.ts`): Layered, One pass, From the still or Speaking; Extend
+  is a step of the moment (it continues the take; its frames read no clay) and not a method, picked for the open shot only. Speaking is its
+  own kind now — picking it no longer moves the route, which would have written *From the still* back over it (the route's follow skips a
+  Speaking version). The foot carries the kind's verb; Speaking's and Extend's are in the column (the lip-sync block, *Extend ▶*).
+- Speaking's block is the lip-sync of the shot (D88 XL) moved in from the Flow's Inspector (still there too); Extend's was a fold in a clip's
+  details. The viewer's empty hint names Process › From the still's start slot.
+- Seen, owed to RS6c / RS6d: the Generate forms are Performance's as they were (their hidden fields and prompt leads are RS6d's); a clip's
+  start is not yet checked to come from the shot's clay (G4, RS6c).
+
+Checks: Vitest 831 + 3 skipped (1 new), typecheck + build, lint 63 warnings as before, settings audit, model literals, agents and exposure
+audit unchanged (no backend change); e2e alone **94 / 94** (7.0 min) — the Performance card names in the scenarios mapped to the kinds
+(Image to video → From the still, Stage clip → One pass, Final shot → Layered). Screenshot sent.

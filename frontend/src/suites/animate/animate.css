@@ -270,3 +270,13 @@
 .win-key { position: absolute; top: 0; transform: translateX(-50%); padding: 0; border: 0; background: none; color: var(--fg2); font-size: 11px; line-height: 14px; cursor: pointer; }
 .win-key.offer { opacity: 0.55; }
 .win-key.at { color: var(--accent); }
+/* RS6b (D197): Process on Clay's bench — Source, Still, Generate, Takes */
+.process-col { display: flex; flex-direction: column; gap: 10px; }
+.proc-step { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.proc-step > h4 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg2); display: flex; align-items: center; gap: 4px; }
+.proc-still { display: flex; align-items: center; gap: 8px; }
+.proc-still img { width: 96px; border-radius: var(--radius); display: block; }
+.proc-kinds { flex-wrap: wrap; }
+.proc-kinds .badge.experimental { margin-left: 4px; font-size: 9px; }
+.proc-kind-body { display: flex; flex-direction: column; gap: 6px; }
+.proc-extend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

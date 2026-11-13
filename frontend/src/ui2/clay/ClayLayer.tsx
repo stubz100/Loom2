@@ -35,10 +35,10 @@ const ClayFoot = lazy(() => import('../../suites/stage/StageParts').then((m) => 
 const SelectionInspector = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SelectionInspector })))   // C1: one selected thing, one editor
 const AnimationsGrid = lazy(() => import('./AnimationsGrid').then((m) => ({ default: m.AnimationsGrid })))   // D182 (C2b): the author's animations as tiles
 // RS4 (D197 Q9): the shot's Process and Final — Performance's and Final's parts, mounted as they were in Shots (U6b)
-const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: () => <m.AnimateSuite.Panel tab="performance" /> })))
+const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessColumn })))   // RS6b: Source → Still → Generate → Takes
 const PerfStrip = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Strip })))
 const PerfStage = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Stage })))
-const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.PrimaryAction! })))
+const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessFoot })))
 const FinalColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: () => <m.FinalSuite.Panel tab="layers" /> })))
 const FinalStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Strip })))
 const FinalStage = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalSuite.Stage })))

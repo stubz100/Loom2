@@ -25,7 +25,9 @@ import { useSession } from '../../store/session'
 import { clipMenu, playerMenu } from './animateCommands'
 import { CAMERA_MOVES, DEFAULT_CAMERA, fmtTime, frameMin, modelRules, MOTION_CHIPS, settleModel, useAnimate, visibleClips, type AnimPanel, type CameraMove } from './animateStore'
 import { ClipFoot, StageClipCard, useStageLoad } from '../stage/StageParts'
-import { ShotHead } from '../stage/ShotStepper'
+import { ShotHead, ShotStepper } from '../stage/ShotStepper'
+import { LipsyncBlock } from '../story/LipsyncBlock'
+import { processKind, useProcessKind, type ProcessKind } from './processKind'
 import { FinalSection, FinalShotFoot } from '../stage/FinalPanel'
 import { useAnimRoute, type AnimRoute } from './routeStore'
 import { Player } from './Player'
@@ -540,7 +542,7 @@ function Stage() {
   return (
     <div className="anim-stage">
       <div className="anim-view" onContextMenu={(e) => { if (clip) showMenu(e, playerMenu()) }}>
-        {!clip ? <div className="anim-empty"><h2>{route === 'final' ? 'Final shot' : route === 'clip' ? 'Stage clip' : 'Image to video'}</h2>{running ? 'rendering the first clip — it opens here when the proxy is ready' : route === 'clip' ? 'pick a frame of the stage, then Render clip ▶ — the clip opens here' : route === 'final' ? "the final shot's steps are in the column — Play ▶ shows the assembled shot here" : <>set a start frame (a picture's Set as the start frame in the Bin, or drop it on Performance's start slot), write the motion, Animate ▶
+        {!clip ? <div className="anim-empty"><h2>{route === 'final' ? 'Final shot' : route === 'clip' ? 'Stage clip' : 'Image to video'}</h2>{running ? 'rendering the first clip — it opens here when the proxy is ready' : route === 'clip' ? 'pick a frame of the stage, then Render clip ▶ — the clip opens here' : route === 'final' ? "the final shot's steps are in the column — Play ▶ shows the assembled shot here" : <>set a start frame (a picture's Set as the start frame in the Bin, or drop it on the start slot in Process › From the still), write the motion, Animate ▶
           {!startSet && <div className="quick-cards"><CommandCard id="global.start.animate" hint="pick a still in the Bin" /></div>}</>}</div>
           : view === 'compare' ? <Compare clip={clip} /> : <Player clip={clip} frame={frame} onion={onion} />}
       </div>
@@ -635,6 +637,82 @@ function LineageTab({ clip }: { clip: Clip }) {
       <dt>asset</dt><dd className="mono">{clip.asset_id ?? '—'}</dd>
     </dl>
   )
+}
+
+
+// ------------------------------------------------------------------ RS6b (D197 Q9 · Q12, proto02 01 §5.5): Process on Clay's shot bench
+// The shot's footage as steps: Source (the scene's clay — its passes and the animatic), Still (the clay still redrawn, made in Clay's Still
+// section), Generate (the kinds — Performance's three cards, and Speaking and Extend marked experimental), then the takes. The kind picked
+// is the version's method; Extend is a step of the moment (it continues the take), not a method.
+const PROCESS_KINDS: { id: ProcessKind; label: string; title: string; exp?: 'lipsync' | 'extend' }[] = [
+  { id: 'layered', label: 'Layered', title: "The scene split into layers — the plate, each character performed by Wan Animate on its pose, the props, the shadows — matted, assembled and composed in Final" },
+  { id: 'one_pass', label: 'One pass', title: "The whole frame from the scene's passes — LTX-2.3's IC-LoRA on depth or pose, or Wan Animate with one figure" },
+  { id: 'start_still', label: 'From the still', title: "Image to video from the shot's still (the clay redrawn): the prompt says the motion" },
+  { id: 'speaking', label: 'Speaking', title: 'A talking close-up from the still and a voiced line (Wan 2.2 S2V)', exp: 'lipsync' },
+  { id: 'extend', label: 'Extend', title: "The take continued past its end — the extension's frames read no clay", exp: 'extend' },
+]
+
+function ProcessStep({ step, title, help, children }: { step: string; title: string; help: string; children: React.ReactNode }) {
+  return <section className="proc-step" data-step={step}><h4>{title} <Help text={help} /></h4>{children}</section>
+}
+
+export function ProcessColumn() {
+  useStageLoad(); useAnimateLoad()
+  const s = useStory((x) => x.shot())
+  const v = useStory((x) => x.shotVersion())
+  const extend = useProcessKind((x) => x.extend)
+  const exp = useSession((x) => x.capabilities?.experimental)
+  const clip = useAnimate((x) => x.clip())
+  useEffect(() => { useProcessKind.getState().setExtend(false) }, [s?.id, v?.id])          // Extend is picked for one shot's take, not carried to the next
+  if (!s || !v) return <span className="hint">No shot open.</span>
+  const kind = processKind(v.method, extend)
+  const open = v.state === 'open'
+  const pick = (k: ProcessKind) => {
+    if (k === 'extend') { useProcessKind.getState().setExtend(true); return }
+    useProcessKind.getState().setExtend(false)
+    void import('../../ui2/shots/shotsStore').then((m) => m.setShotMethod(k))
+  }
+  const benchScene = (section?: 'still', record?: boolean) => void import('../../ui2/clay/clayStore').then((m) => m.useClay.getState().openShot(s.id, 'scene', { ...(section ? { section } : {}), ...(record ? { record } : {}) }))
+  const anim = v.animatic
+  return (
+    <div className="process-col" data-testid="process-column" data-kind={kind}>
+      <ProcessStep step="source" title="Source" help="What the shot's footage is made from: its scene's passes (depth, pose, masks) and the animatic, recorded in Clay's Scene — every clip starts from the clay.">
+        <ShotStepper />
+        <div className="kv"><span>animatic</span><span>{anim ? `${anim.frames} frames` : 'none yet'} <button type="button" className="link" onClick={() => benchScene(undefined, true)}>{anim ? 'Record again ▸' : 'Record ▸'}</button></span></div>
+      </ProcessStep>
+      <ProcessStep step="still" title="Still" help="The clay still redrawn — the start of From the still and of Speaking; made in Clay's Still section with its model and references.">
+        <div className="proc-still">{v.frame_asset_id ? <img src={api.thumbUrl(v.frame_asset_id, 256)} alt="" /> : <span className="w-val">none yet</span>}
+          <button type="button" className="link" onClick={() => benchScene('still')}>{v.frame_asset_id ? 'Make another in Clay ▸' : 'Make it in Clay ▸'}</button></div>
+      </ProcessStep>
+      <ProcessStep step="generate" title="Generate" help="How the moving picture is made — the kind is the shot's method (kept on its version). Speaking and Extend are experimental: Speaking is English-only and short; an extension's frames read no clay.">
+        <span className="segmented perf-cards proc-kinds" role="group" aria-label="the kind">
+          {PROCESS_KINDS.map((k) => <button key={k.id} type="button" className={kind === k.id ? 'active' : ''} aria-pressed={kind === k.id} disabled={!open && k.id !== kind} title={k.title} onClick={() => pick(k.id)}>
+            {k.label}{k.exp && <span className="badge experimental" title={k.exp === 'lipsync' ? exp?.lipsync?.caveat : exp?.extend?.caveat}>exp.</span>}</button>)}
+        </span>
+        <div className="proc-kind-body" data-kind={kind}>
+          {kind === 'layered' ? <FinalSection />
+            : kind === 'one_pass' ? <StageClipCard />
+            : kind === 'start_still' ? <><InputsTab /><h4>Model</h4><ModelTab /><h4>Length &amp; size</h4><LengthTab /><h4>Presets</h4><PresetsTab /></>
+            : kind === 'speaking' ? <LipsyncBlock v={v} ownerNode={s.owner_node ?? null} />
+            : <div className="proc-extend"><span className="badge experimental">experimental</span>
+              {clip ? <><span className="w-val">continues {clip.frames} frames of {clip.model_id}</span> <CommandButton id="anim.extend" text />
+                <span className="hint">{exp?.extend?.models?.[clip.model_id] ? exp.extend.caveat : 'this model does not continue clips'}</span></>
+                : <span className="hint">no take to continue yet — pick one under Takes</span>}</div>}
+        </div>
+      </ProcessStep>
+      <ProcessStep step="takes" title="Takes" help="Every clip made for the shot; the one in use is the shot's clip. A take's details open under its row.">
+        <ClipsTab />
+      </ProcessStep>
+    </div>
+  )
+}
+
+/** The Process foot: the kind's verb — Speaking and Extend carry their own in the column. */
+export function ProcessFoot() {
+  const v = useStory((x) => x.shotVersion())
+  const extend = useProcessKind((x) => x.extend)
+  const kind = processKind(v?.method, extend)
+  return kind === 'speaking' || kind === 'extend' ? null : <PerformanceFoot />
 }
 
 export const AnimateSuite: SuiteParts = { Panel: PerformanceColumn, Strip, Stage, Inspector: () => null, PrimaryAction: PerformanceFoot }

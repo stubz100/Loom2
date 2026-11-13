@@ -149,8 +149,8 @@ test('Performance: the drawer\'s right-click fills the start and the end slots o
   const tag = Date.now().toString(36)
   const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Slots ${tag}`, scene: 'new' })
   await openShell(page, `clay/shot/${a.shot_id}/process`)                                                 // RS4 (D197): Performance is Clay's Process
-  await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
-  await expect(page.locator('.perf-cards button.active')).toHaveText('Image to video')
+  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
+  await expect(page.locator('.perf-cards button.active')).toHaveText('From the still')
   await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
   await drawerHome(page, 'world/sketches')
   await page.locator('.dock .bin-bar .segmented button', { hasText: 'pictures' }).click()
@@ -262,9 +262,9 @@ async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'p
   if (mode === 'scene') await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
 }
 /** B2a: a card of the open shot's Performance — Image to video, Stage clip or Final shot (the foot follows the card). */
-async function perfCardOf(page: import('@playwright/test').Page, card: 'Image to video' | 'Stage clip' | 'Final shot'): Promise<void> {
+async function perfCardOf(page: import('@playwright/test').Page, card: 'From the still' | 'One pass' | 'Layered'): Promise<void> {
   await toLevel(page, 'performance')
-  await section(page, 'performance')
+  await page.locator('.proc-step[data-step="generate"]').evaluate((el) => el.scrollIntoView({ block: 'start' }))   // RS6b: Process's Generate step
   await page.locator('.perf-cards button', { hasText: card }).click()
   await expect(page.locator('.perf-cards button.active')).toHaveText(card)
 }
@@ -401,7 +401,7 @@ test('the detachable loupe (D155, B2a): Detach ↗ in the Bin\'s large view open
 
 test('the camera move (D156): the camera model shows a camera control under the preset; the plain model shows none (Shots, B2a)', async ({ page }) => {
   await clayShot(page, `Camera ${Date.now().toString(36)}`)
-  await perfCardOf(page, 'Image to video')                                                               // the model cards sit in the Performance section
+  await perfCardOf(page, 'From the still')                                                               // the model cards sit in the Performance section
   const cam = page.locator('.model-card').filter({ has: page.locator('b', { hasText: /^Camera/ }) })
   await expect(cam).toBeVisible()
   await cam.click()
@@ -1101,7 +1101,7 @@ test('a clip (P13 / ST4, D81): the camera is keyed on the timeline, the depth se
   expect((Object.values((await doc()).keyframes.camera)[0])[1].pos[2]).toBe(2)
   expect(tl.locator('.key-mark')).toHaveCount(2)
   // the sequence: nine depth frames become one video asset on the album page, recorded under the camera's passes entry (D121: the Stage clip card)
-  await perfCardOf(page, 'Stage clip')
+  await perfCardOf(page, 'One pass')
   await expect(page.locator('.stage-clip .shot-thumb.start')).toHaveCount(1)                                // the start picked in Image
   await page.locator('.stage-clip button', { hasText: /^Render sequence$/ }).click()
   await expect.poll(async () => (await doc()).passes[0]?.guides?.depth?.frames ?? 0, { timeout: 60_000 }).toBe(9)
@@ -1143,7 +1143,7 @@ test("a pose-driven shot (19 / CN4, D87): the Render tab's Animate method takes 
   const rangeEnd = page.locator('.stage-timeline .range-field input').nth(1)
   await rangeEnd.fill('8'); await rangeEnd.dispatchEvent('change')                                          // 9 frames: 4n + 1 on Wan's grid
   // the method: Animate — the guide is the pose sequence (Depth is disabled), at the model's grid (D121: the Stage clip card)
-  await perfCardOf(page, 'Stage clip')
+  await perfCardOf(page, 'One pass')
   await page.locator('.stage-clip button[aria-label="clip method animate"]').click()
   await expect(page.locator('.stage-clip button[aria-label="clip method animate"]')).toHaveClass(/active/)
   await expect(page.locator('.stage-clip .segmented button', { hasText: /^Depth$/ })).toBeDisabled()
@@ -1289,7 +1289,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await libAdd(page, 'standins', 'crate')
   await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // half a second: 9 frames at F16
-  await perfCardOf(page, 'Final shot')                                                                        // D121: the layered route is Performance's
+  await perfCardOf(page, 'Layered')                                                                        // D121: the layered route is Performance's
   await expect(page.locator('.s-foot button.primary')).toHaveText(/^Make the final shot/)              // the foot: the final shot's next step
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await expect(dialog).toContainText(/4 layers/)
@@ -1819,7 +1819,7 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
     const cam = h.state().current.cameras[0]
     h.setFrame(12); h.updateCamera(cam.id, { pos: [cam.pos[0] + 3, cam.pos[1], cam.pos[2] - 1] }); h.keyCamera()
   })
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await expect(dialog).toContainText(/The plate is projected and filled .*: the camera turns \d+°/)            // D135: the camera's travel advises it
   await page.screenshot({ path: 'node_modules/.e2e/pf1-make-confirm.png' })
@@ -2371,8 +2371,8 @@ test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Sho
   await page.mouse.up()
   await expect(page.locator(`.ref-slots .ref-slot img[src*="${id2}"]`)).toHaveCount(1)
   await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
-  await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
-  await expect(page.locator('.perf-cards button.active')).toHaveText('Image to video')
+  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
+  await expect(page.locator('.perf-cards button.active')).toHaveText('From the still')
   await expect(page.locator('.dock .bin')).toBeVisible()                                                    // the drawer stays open across the layers
   await page.locator('.dock .bin-grid .w-tile').nth(1).dblclick()                                           // Performance: the start frame
   await expect(page.locator('.slots .slot').first().locator('img')).toBeVisible()
@@ -2679,7 +2679,7 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 3))
   const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
   const before = await shotJobs()
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await expect(dialog).toContainText(/the plate from the built set/)
   await dialog.locator('button.primary').click()
@@ -3013,7 +3013,7 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
   await libAdd(page, 'sets', 'room')
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // 9 frames at F16: one batch
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await dialog.locator('button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
@@ -3267,7 +3267,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
   const shotsBefore = await shotJobs()
   await api('PUT', `/story/shots/${made.shot}/versions/v1/source`, { stage_id: made.stage, camera_id: set2.plate_camera_id })   // Shots makes a final through the shot's camera: the picture's
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await expect(dialog).toContainText(/the plate from the picture set's picture/)
   await dialog.locator('button.primary').click()
@@ -4084,13 +4084,13 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText('v1')
   await expect(page.locator('[data-testid="clay-shot"] .stage-picker')).toHaveCount(0)                           // PG17: no stage picker under the header
   await expect(page.locator('[data-testid="clay-shot"] .for-chip')).toHaveCount(0)
-  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Final shot')                 // Layered, the default
-  await page.locator('.perf-cards button', { hasText: 'Image to video' }).click()
+  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Layered')                 // Layered, the default
+  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
   await page.locator('[data-testid="clay-shot-modes"] button[data-mode="scene"]').click()                       // the scene, and back
   await expect(clay).toHaveAttribute('data-mode', 'scene')
   await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
   await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()
-  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Image to video')             // the shot's method, kept
+  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('From the still')             // the shot's method, kept
   await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
     { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
   await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Final ▸' }).click()
@@ -4604,7 +4604,7 @@ test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate
   // six seconds at F16: 97 frames — anchors at 5 s and the last frame
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setLength: (n: number) => void } }).__loom2Stage.setLength(192))   // C3 (Q4, F37): the scene lengthened first (8 s), then the range
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 144))
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   const dialog = page.locator('.modal.ask')
   await expect(dialog).toContainText(/3 layers — the plate with 1 figure on it, 1 exact figure/)
@@ -4635,7 +4635,7 @@ test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate
   expect(clip.recipe.beats!.map((b) => `${b.frame}:${b.asset_id}`)).toEqual(plate.beats.map((b) => `${b.frame}:${b.asset_id}`))
   expect(clip.recipe.prompt_text).toContain('only the people the clay shows')                                    // the extra rides the plate
   // the Stage clip card: a still made at another frame of the range is an anchor
-  await perfCardOf(page, 'Stage clip')
+  await perfCardOf(page, 'One pass')
   await expect(page.locator('[data-testid="clip-anchors"]')).toContainText('none')
   await page.screenshot({ path: 'node_modules/.e2e/c5-hybrid.png' })
 })
@@ -4720,7 +4720,7 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await expect(perf).toContainText('no take yet')
   await expect(perf.locator('button', { hasText: 'Layered' })).toHaveCount(0)
   await perf.locator('button', { hasText: 'takes ▸' }).click()                                              // Clay's Process: the card is the method
-  await page.locator('.perf-cards button', { hasText: 'Stage clip' }).click()
+  await page.locator('.perf-cards button', { hasText: 'One pass' }).click()
   await expect.poll(async () => (await api<{ versions: { method: string | null }[] }>('GET', `/story/shots/${mine.id}`)).versions[0].method, { timeout: 10_000 }).toBe('one_pass')
   await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
   await expect(perf).toHaveAttribute('data-method', 'one_pass')
@@ -4835,7 +4835,7 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   expect(job.result?.compiled).toMatchObject({ model_id: dev, turbo: true, guidance: 4, steps: 8 })         // and the graph ran it at its edit settings
   // the Final shot's plate shares the Still's pick
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 8))
-  await perfCardOf(page, 'Final shot')
+  await perfCardOf(page, 'Layered')
   await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })

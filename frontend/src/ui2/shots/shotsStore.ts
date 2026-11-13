@@ -127,7 +127,7 @@ export async function setShotMethod(method: Method): Promise<void> {
   try {
     const next = await unwrap(http.PATCH('/story/shots/{sid}', { params: { path: { sid: s.id } }, body: { revision: s.revision, versions: [{ id: v.id, method }] } as never }))
     useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
-    if (clayMode() === 'process') { const { useAnimRoute } = await import('../../suites/animate/routeStore'); useAnimRoute.getState().set(CARD[method] ?? 'final') }
+    if (clayMode() === 'process' && method !== 'speaking') { const { useAnimRoute } = await import('../../suites/animate/routeStore'); useAnimRoute.getState().set(CARD[method] ?? 'final') }   // RS6b: Speaking is its own kind (the route stays)
   } catch (e) { useSession.getState().toast(`Method: ${(e as { detail?: string }).detail ?? e}`, 'error'); void useStory.getState().loadShots() }
 }
 
@@ -140,7 +140,7 @@ export async function enterPerformance(): Promise<void> {
   useMakeFor.getState().set('animate', forShot(s, v))
   useAnimRoute.getState().set(CARD[(v.method ?? 'layered') as Method] ?? 'final')
   unfollow?.()
-  unfollow = useAnimRoute.subscribe((r, prev) => { if (r.route !== prev.route && clayMode() === 'process') void keepMethod(r.route as Card) })   // RS4: Clay's Process
+  unfollow = useAnimRoute.subscribe((r, prev) => { if (r.route !== prev.route && clayMode() === 'process' && useStory.getState().shotVersion()?.method !== 'speaking') void keepMethod(r.route as Card) })   // RS4: Clay's Process; RS6b: Speaking kept
   void followOwed()
   if (v.clip_id) {                                                       // W50: the Clips card opens on this shot's clip, not the oldest final's or another shot's
     const { useAnimate } = await import('../../suites/animate/animateStore')

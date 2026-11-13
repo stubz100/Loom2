@@ -35,15 +35,18 @@ def test_templates_in_the_store(tmp_path: Path):
         st.save_shot_template(st.create_node("choice", "Pick").id, "x")
     # beside a node in a scene on a stage: it joins the scene and the place, its camera on that stage
     wide = st.create_node("shot", "Wide", 0, 0)
-    st.set_source(wide.shot_id, "v1", stg.id, cam.id, stages.get(stg.id).revision)
+    from loom2.story import copy_scene
+    own = copy_scene(ws, stg.id, "Quay · wide")                                          # RS3 (Q2): the wide shot's scene is its own
+    st.set_source(wide.shot_id, "v1", own.id, cam.id, own.revision)
     scene = st.create_scene("The quay", [wide.id])
     n = st.new_shot_from_template(t.id, near=wide.id)
     assert n.type == "shot" and n.title == "Close-up from the wide" and n.lines[0].text == "Not now." and n.lines[0].audio_asset_id is None
     assert n.scene_id == scene.id
     v = st.shot(n.shot_id).version()
-    after = stages.get(stg.id)
+    assert v.stage_id not in (stg.id, own.id) and len(stages.get(own.id).cameras) == 1       # RS3 (Q2): a copy of the scene, the wide shot's untouched
+    after = stages.get(v.stage_id)
     made = next(c for c in after.cameras if c.id == v.camera_id)
-    assert v.stage_id == stg.id and made.focal_mm == 85.0 and made.name != cam.name and after.keyframes["camera"][made.id] == [{"f": 0, "pos": [0.5, 1.6, 1.2]}]
+    assert made.focal_mm == 85.0 and made.name != cam.name and after.keyframes["camera"][made.id] == [{"f": 0, "pos": [0.5, 1.6, 1.2]}]
     assert v.recipe is not None and v.recipe.template == "stage"
     # at a point: a bare start (no scene, no stage)
     m = st.new_shot_from_template(t.id, x=900, y=40)

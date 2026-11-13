@@ -1693,6 +1693,7 @@ def _range_inside_scene(ws, sid: str, body: dict) -> None:
     patches = [p for p in (body.get("versions") or []) if isinstance(p, dict) and isinstance(p.get("range"), dict)]
     if not patches:
         return
+    raise HTTPException(422, "a shot is its scene (RS3, D197 Q2b): its frames are the scene's range — set them on Clay's timeline")
     s = StoryStore(ws).shot(sid)
     if s is None:
         return

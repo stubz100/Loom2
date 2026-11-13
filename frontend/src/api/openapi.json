@@ -22404,7 +22404,7 @@
           },
           "decimation": {
             "default": 2,
-            "maximum": 8.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Decimation",
             "type": "integer"
@@ -22426,8 +22426,8 @@
           "lens_deg": {
             "anyOf": [
               {
-                "maximum": 120.0,
-                "minimum": 10.0,
+                "maximum": 150.0,
+                "minimum": 20.0,
                 "type": "number"
               },
               {
@@ -22504,7 +22504,7 @@
           },
           "decimation": {
             "default": 2,
-            "maximum": 8.0,
+            "maximum": 4.0,
             "minimum": 1.0,
             "title": "Decimation",
             "type": "integer"
@@ -22526,8 +22526,8 @@
           "lens_deg": {
             "anyOf": [
               {
-                "maximum": 120.0,
-                "minimum": 10.0,
+                "maximum": 150.0,
+                "minimum": 20.0,
                 "type": "number"
               },
               {

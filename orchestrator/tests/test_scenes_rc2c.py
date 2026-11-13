@@ -55,10 +55,9 @@ def test_new_shot_from_this_shot(tmp_path: Path):
     assert sib.type == "shot" and sib.title == "Talk · 2" and sib.lines[0].text == "Hi." and sib.lines[0].audio_asset_id == "ast_line"
     assert sib.speaker_versions == {"prf_mara": "v2"} and sib.shot_id and sib.shot_id != src.shot_id
     v = st.shot(sib.shot_id).version()
-    assert v.stage_id == stg.id and v.camera_id not in (None, cam.id) and v.takes == [] and v.frame_asset_id is None   # the stage shared, its own camera
-    stg2 = stages.get(stg.id)
-    new_cam = next(c for c in stg2.cameras if c.id == v.camera_id)
-    assert new_cam.name == "Camera 2" and new_cam.pos == cam.pos and stg2.keyframes["camera"][new_cam.id] == stg2.keyframes["camera"][cam.id]
+    assert v.stage_id != stg.id and v.camera_id == cam.id and v.takes == [] and v.frame_asset_id is None   # RS3 (Q2): another angle — a copy of the scene, the camera with it
+    stg2 = stages.get(v.stage_id)
+    assert stg2.keyframes["camera"][cam.id] == stages.get(stg.id).keyframes["camera"][cam.id] and len(stages.get(stg.id).cameras) == 1
     assert v.stage_revision == stg2.revision
     scenes = st.scenes()                                                                     # a scene was made around the two
     assert len(scenes) == 1 and scenes[0]["name"] == "Talk" and set(scenes[0]["node_ids"]) == {src.id, sib.id}

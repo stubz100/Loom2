@@ -1208,7 +1208,7 @@ function SceneField({ n }: { n: FlowNode }) {
   return (
     <>
       <div className="kv">
-        <span>scene <Help text="A scene group frames Shots that share a set, a light and a cast — a dialogue in shot / reverse-shot is several Shots, one scene. Episode grades a scene as one." /></span>
+        <span>sequence <Help text="A sequence frames Shots in one place and time — a dialogue in shot / reverse-shot is several Shots, one sequence (RS3, D197 Q10: each Shot is its own scene; the sequence groups them, its words go into their pictures). Episode grades a sequence as one." /></span>
         <select value={n.scene_id ?? ''} aria-label="node scene" onChange={(e) => { const sid = e.target.value; if (sid) void sy().sceneMembers(sid, [n.id], []); else if (n.scene_id) void sy().sceneMembers(n.scene_id, [], [n.id]) }}>
           <option value="">(none)</option>{scenes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       </div>

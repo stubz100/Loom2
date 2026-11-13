@@ -293,7 +293,7 @@ export function ClayFoot() {
   const stale = useStage((s) => s.passesStale())
   const rendering = useStage((s) => s.rendering)
   markUsed('stage.new'); markUsed('stage.shot.passes')
-  if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New stage…</button></div>
+  if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New shot…</button></div>
   const reason = !cam ? 'no camera' : rendering ? 'rendering…' : null
   return (
     <div>
@@ -828,7 +828,7 @@ export function StageFoot() {
   const count = useStage((s) => s.shot.count)
   const cam = useStage((s) => s.activeCamera())
   markUsed('stage.new')
-  if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New stage…</button></div>
+  if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New shot…</button></div>
   const missing = pv?.missing ?? []                                                                            // ST3: the verb and its estimate
   const reason = !cam ? 'no camera' : rendering ? 'rendering the passes…' : err ? err : !pv ? 'preparing…' : missing.length ? `weights missing: ${missing.map((m) => m.model_id).join(', ')}` : pv.estimate.vram_fit === 'over' ? 'VRAM estimate exceeds the budget' : null
   return (
@@ -1340,5 +1340,5 @@ function Vec({ label, v, onChange, step = 0.05 }: { label: string; v: number[]; 
 function CameraShotVerb({ text = true }: { text?: boolean }) {
   const f = useMakeFor((s) => s.animate)
   useStory((s) => s.shots)                                            // linked meanwhile: the verb's state follows
-  return f ? <CommandButton id="stage.camera.useForShot" text={text} label={`Use this camera for ${f.name}`} /> : <CommandButton id="stage.camera.toShot" text={text} />
+  return f ? <CommandButton id="stage.camera.useForShot" text={text} label={`Use this camera for ${f.name}`} /> : null   // RS3: no shot from another shot's camera
 }

@@ -47,7 +47,8 @@ def test_the_pages_in_no_home_go_to_their_owners_once(tmp_path: Path):
     stages = StageStore(ws)
     stay = stages.create("Stay")
     st.set_source(gate.shot_id, "v1", stay.id, stay.cameras[0].id, stay.revision)
-    st.set_source(quay.shot_id, "v1", stay.id, stay.cameras[0].id, stay.revision)    # a second shot through the same stage
+    st._change_part(quay.shot_id, lambda part, r: part.model_copy(update={"versions": [v.model_copy(update={"stage_id": stay.id, "camera_id": stay.cameras[0].id})
+                                                                                         for v in part.versions]}))   # a second shot through the same stage: legacy data (RS3 refuses it now)
     page = groups.create(f"Stage · {stay.name}")                                        # the old way: on the album's root
     stages.set_passes(stay.id, {}, page.id)
     groups.move([("asset", ids[0]), ("asset", ids[1])], page.id)

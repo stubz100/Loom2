@@ -81,7 +81,7 @@ export function StagePicker() {
       </select>
       <CommandButton id="stage.new" />
       {current && <span className="hint">{current.objects.length} object{current.objects.length === 1 ? '' : 's'} · {current.cameras.length} cam{current.cameras.length === 1 ? '' : 's'}</span>}
-      {!stages.length && <button type="button" className="quiet" onClick={() => runCommand('stage.new')}>New stage…</button>}
+      {!stages.length && <button type="button" className="quiet" onClick={() => runCommand('stage.new')}>New shot…</button>}
     </div>
   )
 }

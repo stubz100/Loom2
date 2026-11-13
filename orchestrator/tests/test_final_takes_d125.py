@@ -62,7 +62,7 @@ def test_without_a_shot_the_take_follows_the_camera(tmp_path: Path):
     ws = Workspace.create(tmp_path / "p", name="P")
     st = StoryStore(ws)
     linked = st.create_shot("Wide", stage_id="stg_1", camera_id="cam_1")
-    other = st.create_shot("Close", stage_id="stg_1", camera_id="cam_2")
+    other = st.create_shot("Close", stage_id="stg_2", camera_id="cam_2")                    # RS3 (D197 Q2): a scene of its own
     q = SimpleNamespace(ws=ws, hub=_Hub())
     _final_take(q, _final(), "clp_asm", False, None)
     assert [t.id for t in st.shot(linked.id).version().takes] == ["clp_asm"] and st.shot(linked.id).version().clip_id is None

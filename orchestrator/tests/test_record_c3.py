@@ -75,10 +75,9 @@ def test_the_project_default_and_the_shots_range(tmp_path: Path):
         st = cl.get(f"/stages/{v['stage_id']}").json()
         assert st["length"] == SCENE_SECONDS_DEFAULT * 24 and st["range"] == {"start": 0, "end": SCENE_SECONDS_DEFAULT * 24 - 1}
         rev = cl.get(f"/story/shots/{sid}").json()["revision"]
-        r = cl.patch(f"/story/shots/{sid}", json={"revision": rev, "versions": [{"id": "v1", "range": {"start": 0, "end": 150}}]})
-        assert r.status_code == 422 and "lengthen the scene" in r.json()["detail"]
-        r = cl.patch(f"/story/shots/{sid}", json={"revision": rev, "versions": [{"id": "v1", "range": {"start": 10, "end": 100}}]})
-        assert r.status_code == 200 and r.json()["versions"][0]["range"] == {"start": 10, "end": 100}
+        for rng in ({"start": 0, "end": 150}, {"start": 10, "end": 100}):                    # RS3 (D197 Q2b): a shot is its scene — no range of its own
+            r = cl.patch(f"/story/shots/{sid}", json={"revision": rev, "versions": [{"id": "v1", "range": rng}]})
+            assert r.status_code == 422 and "a shot is its scene" in r.json()["detail"]
         assert cl.put("/project/defaults", json={"scene_seconds": 8}).json()["scene_seconds"] == 8
         assert cl.put("/project/defaults", json={"scene_seconds": 25}).status_code == 422
         b = cl.post("/story/flow/shots", json={"title": "Close", "scene": "new"}).json()

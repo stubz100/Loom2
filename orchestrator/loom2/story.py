@@ -518,6 +518,20 @@ def next_camera_name(name: str, names: list[str]) -> str:
     return f"{base} {max([1, *taken]) + 1}"
 
 
+def copy_scene(ws: Any, stage_id: str, name: str) -> Any:
+    """RS3 (D197 Q2): a scene copied whole for another shot — its set, props, lights, figures, cameras and keys, its blocks, its range and
+    length; not its rendered passes. RC2f's *Make its stage independent* and *Another angle* (a shot is its scene, strictly)."""
+    from .stages import StageStore
+    stages = StageStore(ws)
+    st = stages.get(stage_id)
+    if st is None:
+        raise KeyError(stage_id)
+    copy = stages.create(name, dict(st.size))
+    return stages.put(copy.id, {"revision": copy.revision, "objects": [o.model_dump() for o in st.objects], "cameras": [c.model_dump() for c in st.cameras],
+                                "active_camera": st.active_camera, "keyframes": st.keyframes, "range": st.range.model_dump(), "length": st.length, "ambient": st.ambient,
+                                "tracks": {k: [b.model_dump() for b in blocks] for k, blocks in (st.tracks or {}).items()}})
+
+
 def copy_camera(ws: Any, stage_id: str, camera_id: str) -> tuple[Any, Any]:
     """A camera of the stage copied as a new one ("Camera 1 2"), its keys with it — a shot's own camera (U2, G6: a camera serves one shot).
     (the stage as saved, the copy)."""
@@ -1310,6 +1324,8 @@ class _ShotMixin:
         takes = [ShotTake(kind="image", id=frame_asset_id)] if frame_asset_id else []
         if clip_id:
             takes.append(ShotTake(kind="clip", id=clip_id))
+        if stage_id and (other := self.scene_owner(stage_id, but=None)) is not None:   # RS3 (D197 Q2): a scene is one shot's, strictly
+            raise ValueError(f"that stage is the scene of {other} — a shot's scene is its own: another angle copies it")
         if stage_id and camera_id:
             camera_id, rev = self._own_camera(stage_id, camera_id, None)
             stage_revision = rev if rev is not None else stage_revision
@@ -1377,6 +1393,8 @@ class _ShotMixin:
                 raise KeyError(sid)
             if held.shot.version(vid).state != "open":
                 raise ValueError(f"{held.as_shot().name} {vid} is final — make a new version to change its source")
+            if stage_id and (other := self.scene_owner(stage_id, but=sid)) is not None:   # RS3 (D197 Q2): a scene is one shot's, strictly
+                raise ValueError(f"that stage is the scene of {other} — a shot's scene is its own: another angle copies it")
             if stage_id and camera_id:                                        # U2 (G6): a camera serves one shot — another's is copied for this one
                 camera_id, rev = self._own_camera(stage_id, camera_id, sid)
                 stage_revision = rev if rev is not None else stage_revision
@@ -1493,6 +1511,7 @@ class _ShotMixin:
             r = self._holder(sid)
             if r is None:
                 return False
+            scenes = {v.stage_id for v in (r.shot.versions if r.shot is not None else []) if v.stage_id}   # RS3 (D197 Q2): its scene goes with it
             if self._bare(r):                                     # type: ignore[attr-defined]
                 self.delete_node(r.id, delete_shot=True)          # type: ignore[attr-defined]
             else:
@@ -1500,7 +1519,24 @@ class _ShotMixin:
                 self._save_record(r.model_copy(update={"shot": fresh, "revision": r.revision + 1, "updated_at": utc_now()}))   # type: ignore[attr-defined]
                 self._index_set(sid, None)
                 self._index_set(fresh.id, r.id)
+            from .stages import StageStore
+            stages = StageStore(self.ws)                          # type: ignore[attr-defined]
+            for st_id in scenes:                                  # … unless another shot's version still looks at it (an old shared scene's finals)
+                if self.scene_owner(st_id, but=None) is None and not any(v.stage_id == st_id for x in self._records().values() if x.shot is not None for v in x.shot.versions):
+                    st = stages.get(st_id)
+                    if st is not None and (st.purpose or "stage") == "stage":
+                        stages.delete(st_id)
             return True
+
+    def scene_owner(self, stage_id: str, *, but: str | None) -> str | None:
+        """RS3 (D197 Q2): the name of the shot whose current version looks at this scene (`but` that shot left out), else None."""
+        for x in self._records().values():
+            if x.shot is None or x.shot.id == but:
+                continue
+            v = x.shot.version()
+            if v is not None and v.stage_id == stage_id:
+                return x.as_shot().name or x.shot.id
+        return None
 
     def record_stage_result(self, stage_id: str, camera_id: str, kind: str, ref_id: str, stage_revision: int | None,
                             run: dict[str, Any] | None = None, skip: str | None = None, use: bool | None = None) -> list[Shot]:
@@ -2012,10 +2048,7 @@ class _FlowMixin:
         st = stages.get(v.stage_id)
         if st is None:
             raise KeyError(v.stage_id)
-        copy = stages.create(f"{st.name} · {cur.name}", dict(st.size))
-        copy = stages.put(copy.id, {"revision": copy.revision, "objects": [o.model_dump() for o in st.objects], "cameras": [c.model_dump() for c in st.cameras],
-                                    "active_camera": v.camera_id, "keyframes": st.keyframes, "range": st.range.model_dump(), "length": st.length, "ambient": st.ambient,   # C3: the copy as long as its source
-                                    "tracks": {k: [b.model_dump() for b in blocks] for k, blocks in (st.tracks or {}).items()}})   # K: the figures' clip blocks too
+        copy = copy_scene(self.ws, st.id, f"{st.name} · {cur.name}")      # type: ignore[attr-defined]
         return self.set_source(sid, vid, copy.id, v.camera_id, copy.revision)   # type: ignore[attr-defined]
 
     def _prune_book(self) -> None:
@@ -2027,7 +2060,10 @@ class _FlowMixin:
             self._save_book(b.model_copy(update={"scenes": keep, "revision": b.revision + 1}))
 
     def _scene_stage(self, scene_id: str, stage_id: str | None, *, only_if_none: bool = False) -> None:
-        """U2 (G6): the scene's stage (a shot linked to a stage claims it for a scene that has none)."""
+        """U2 (G6): the scene's stage (a shot linked to a stage claims it for a scene that has none). RS3 (D197 Q10): a Flow group is a
+        *sequence* — it groups shots and owns no scene — so nothing links it to a stage any more; clearing one (the migration) still works."""
+        if stage_id is not None:
+            return
         with _LOCK:
             b = self.scene_book()
             hit = next((s for s in b.scenes if s.id == scene_id), None)
@@ -2135,13 +2171,9 @@ class _FlowMixin:
             name = r.title.strip() or VISUAL_LABEL.get(r.type, "Shot")
             scene = next((s for s in book.scenes if s.id == r.scene_id), None) if r.scene_id else None
             st = stages.get(scene.stage_id) if scene is not None and scene.stage_id else None
-            if st is not None and st.purpose == "stage":
-                n = len(st.cameras) + 1
-                taken = {c.name for c in st.cameras}
-                while f"Camera {n}" in taken:
-                    n += 1
-                cam = StageCamera(id=new_id("cam"), name=f"Camera {n}")       # at eye level, as a new stage's
-                st = quiet_camera(st, cam)
+            if st is not None and st.purpose == "stage":                      # RS3 (D197 Q2): a copy of its sequence's scene, not a camera on it
+                st = copy_scene(self.ws, st.id, f"{st.name} · {name}")      # type: ignore[attr-defined]
+                cam = next((c for c in st.cameras if c.id == st.active_camera), st.cameras[0])
             else:
                 prof = self.profile(r.place_id) if r.place_id else None       # type: ignore[attr-defined]
                 st = stages.scene_stage(scene.name if scene is not None else name, prof if prof is not None and prof.cls == "place" else None)
@@ -2189,11 +2221,12 @@ class _FlowMixin:
                 while any(abs(p.x - x) < 120 and abs(p.y - y) < 120 for p in g.nodes):
                     y += 240.0
             stages = StageStore(self.ws)                                      # type: ignore[attr-defined]
-            if scene == "same":
+            if scene == "same":                                               # RS3 (D197 Q2): another angle — a copy of the shot before's scene, its camera with it
                 pv = prev.shot.version() if prev is not None and prev.shot is not None else None
                 if pv is None or not pv.stage_id or not pv.camera_id:
                     raise ValueError("the shot before has no scene on a stage — make the shot in a new scene")
-                st, cam = copy_camera(self.ws, pv.stage_id, pv.camera_id)   # type: ignore[attr-defined]
+                st = copy_scene(self.ws, pv.stage_id, title.strip() or f"{prev.title or 'Shot'} · another angle")   # type: ignore[attr-defined, union-attr]
+                cam = next(c for c in st.cameras if c.id == pv.camera_id)
                 place, scene_id = prev.place_id, prev.scene_id               # type: ignore[union-attr]
             else:
                 place = place_id or (prev.place_id if prev is not None else None)
@@ -2249,7 +2282,12 @@ class _FlowMixin:
                     raise ValueError("the shot before has no scene on a stage")
                 if other.scene_id:                                            # type: ignore[union-attr]
                     self._join([holder.id], other.scene_id)                   # type: ignore[union-attr]
-                return self.set_source(sid, vid, ov.stage_id, ov.camera_id, ov.stage_revision)   # set_source copies a camera that is taken
+                old_stage = holder.shot.version(vid).stage_id
+                copy = copy_scene(self.ws, ov.stage_id, f"{holder.title.strip() or 'Shot'} · like {other.title or 'the shot before'}")   # RS3 (Q2): its own copy
+                out = self.set_source(sid, vid, copy.id, ov.camera_id, copy.revision)
+                if old_stage and old_stage != copy.id:
+                    self._drop_bare_stage(old_stage)
+                return out
             place = place_id or holder.place_id
             prof = self.profile(place) if place else None                    # type: ignore[attr-defined]
             if place_id and (prof is None or prof.cls != "place"):
@@ -2334,10 +2372,10 @@ class _FlowMixin:
             return True
 
     def new_shot_from(self, nid: str) -> FlowNode:
-        """RC2c / O2 (06 §3, proto01_animate 31): *New Shot from this Shot* — a sibling in the source's scene (one is made around the two when
-        it has none, named after its place, else its title). The scene's parts stay shared: the same stage (set, props, lights, figures),
-        the place, the pinned Cast versions, the board. The Shot's own are copied as starting points: its lines (with their voice), a camera
-        of its own on the stage (the source camera and its keys copied), the recipe's route; no takes."""
+        """RC2c / O2 (06 §3, proto01_animate 31): *New Shot from this Shot* — a sibling in the source's sequence (one is made around the two
+        when it has none, named after its place, else its title): the place, the pinned Cast versions, the board stay shared. RS3 (D197 Q2):
+        *another angle* — its scene is a copy of the source's (a shot is its scene, strictly; later edits of either reach not the other),
+        with the source's camera and keys. Copied as starting points: its lines (with their voice), the recipe's route; no takes."""
         from .stages import StageStore
         with _LOCK:
             src = self._record(nid)
@@ -2350,9 +2388,10 @@ class _FlowMixin:
             stage_revision = None
             if v.stage_id and v.camera_id:
                 st = StageStore(self.ws).get(v.stage_id)          # type: ignore[attr-defined]
-                if st is not None and any(c.id == v.camera_id for c in st.cameras):
-                    st, copy = copy_camera(self.ws, v.stage_id, v.camera_id)   # type: ignore[attr-defined]
-                    stage_id, camera_id, stage_revision = st.id, copy.id, st.revision
+                if st is not None and any(c.id == v.camera_id for c in st.cameras):   # RS3 (D197 Q2): another angle — a copy of the scene, its camera with it
+                    base0 = re.sub(r" · \d+$", "", src.title.strip()) or VISUAL_LABEL[src.type]
+                    st = copy_scene(self.ws, v.stage_id, f"{st.name} · {base0} (another angle)")   # type: ignore[attr-defined]
+                    stage_id, camera_id, stage_revision = st.id, v.camera_id, st.revision
             titles = {r.title for r in self._records().values()}
             base = re.sub(r" · \d+$", "", src.title.strip()) or VISUAL_LABEL[src.type]
             k = 2
@@ -2437,7 +2476,8 @@ class _FlowMixin:
 
     def new_shot_from_template(self, tid: str, near: str | None = None, x: float | None = None, y: float | None = None) -> FlowNode:
         """*New Shot from a template*: a node of the template's kind with its lines and line, its shot on the template's route; used beside a
-        node (`near`), it joins that node's scene and, when that node's shot is on a stage, gets the template's camera there (with its keys)."""
+        node (`near`), it joins that node's sequence and, when that node's shot is on a stage, gets a copy of that scene (RS3, D197 Q2: a
+        shot is its scene) with the template's camera added (its keys with it)."""
         from .stages import StageStore
         with _LOCK:
             t = next((x for x in self.shot_templates().templates if x.id == tid), None)
@@ -2453,6 +2493,7 @@ class _FlowMixin:
                 stages = StageStore(self.ws)                     # type: ignore[attr-defined]
                 st = stages.get(sv.stage_id)
                 if st is not None:
+                    st = copy_scene(self.ws, st.id, f"{st.name} · {t.name}")   # type: ignore[attr-defined]
                     names = [c.name for c in st.cameras]
                     label = t.camera.name if t.camera.name not in names else next_camera_name(t.camera.name, names)   # W32
                     cam = {"id": new_id("cam"), "name": label, "pos": t.camera.pos, "target": t.camera.target, "roll": t.camera.roll,

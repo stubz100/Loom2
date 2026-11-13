@@ -65,13 +65,13 @@ def test_a_stage_of_its_own(tmp_path: Path):
                               "keyframes": {"camera": {cam.id: [{"f": 0}]}, "objects": {}}})
     a = st.create_node("shot", "Wide")
     st.set_source(a.shot_id, "v1", stg.id, cam.id, stg.revision)
-    b = st.new_shot_from(a.id)                                                      # shares the stage, its own camera
+    b = st.new_shot_from(a.id)                                                      # RS3 (Q2): a copy of the scene already — Make it independent copies again
     s = st.own_stage(b.shot_id, "v1")
     v = s.version()
     copy = stages.get(v.stage_id)
     assert v.stage_id != stg.id and v.camera_id in [c.id for c in copy.cameras] and [o.id for o in copy.objects] == ["obj_crate"]
-    assert copy.name == "Quay · Wide · 2" and copy.keyframes["camera"][cam.id] == [{"f": 0}] and copy.passes == []
-    assert st.shot(a.shot_id).version().stage_id == stg.id                          # the other Shot keeps the shared one
+    assert copy.name.endswith("Wide · 2") and copy.keyframes["camera"][cam.id] == [{"f": 0}] and copy.passes == []
+    assert st.shot(a.shot_id).version().stage_id == stg.id                          # the other Shot keeps its own
     with pytest.raises(ValueError, match="no stage"):
         st.own_stage(st.create_node("shot", "Bare").shot_id, "v1")
 

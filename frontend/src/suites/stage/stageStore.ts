@@ -1006,7 +1006,10 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!cur) return
     if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = null }              // review K93: no save of a stage being deleted
     try {
-      await unwrap(http.DELETE('/stages/{st_id}', { params: { path: { st_id: cur.id } } }))
+      const on = useStory.getState().shots.filter((x) => x.versions.some((v) => v.stage_id === cur.id))   // RS3 (D197 Q2): a shot is its scene
+      for (const x of on) await unwrap(http.DELETE('/story/shots/{sid}', { params: { path: { sid: x.id } } }))   // its delete takes the scene with it
+      if (!on.length) await unwrap(http.DELETE('/stages/{st_id}', { params: { path: { st_id: cur.id } } }))
+      if (on.length) await useStory.getState().loadShots()
       set({ stages: get().stages.filter((s) => s.id !== cur.id) })
       await get().open(null)
     } catch (e) { useSession.getState().toast(`Delete failed: ${(e as ApiError).detail ?? e}`, 'error') }

@@ -55,10 +55,10 @@ export function ShotWords({ stageRev }: { stageRev?: number }) {
   const shown = words && words.key === key ? words.p : null
   return (
     <div className="w-field stack s-words" data-testid="shots-words">
-      <span>words <Help text="What the shot's pictures are told comes from its records: the Look, the place, the cast the camera sees, Clay's lights, the scene's words, the description and this shot's own words. Nothing is carried over from the last picture made." />
+      <span>words <Help text="What the shot's pictures are told comes from its records: the Look, the place, the cast the camera sees, Clay's lights, the sequence's words, the description and this shot's own words. Nothing is carried over from the last picture made." />
         <CommandButton id="shots.words.toggle" text label={open ? 'Hide the words' : 'Show the words ▸'} /></span>
       {open && <div className="s-words-body">
-        {scene && <label className="w-field"><span>the scene's</span><KeptText rows={1} label="the scene's words" placeholder="night, drifting fog" max={1000} value={scene.words ?? ''} save={(w) => saveSceneWords(scene.id, w)} /></label>}
+        {scene && <label className="w-field"><span>the sequence's</span><KeptText rows={1} label="the sequence's words" placeholder="night, drifting fog" max={1000} value={scene.words ?? ''} save={(w) => saveSceneWords(scene.id, w)} /></label>}
         <label className="w-field"><span>this shot only</span><KeptText rows={1} label="this shot's words" placeholder="rain on the planks" max={2000} value={v.words ?? ''} disabled={locked} save={saveShotWords} /></label>
         <div className="w-chips left" role="group" aria-label="the words for">{FOR.map((f) => (
           <button key={f.id} className={purpose === f.id ? 'active' : ''} onClick={() => useShots.getState().setWordsFor(f.id)}>{f.label}</button>))}</div>

@@ -1,4 +1,6 @@
-"""U4 (D157, proto01_UI2 06 §2.3): an older project brought into "a shot is a camera of its own on its scene's stage", once.
+"""U4 (D157, proto01_UI2 06 §2.3): an older project brought into "a shot is a camera of its own on its scene's stage", once. RS3 (D197 Q2,
+Q10): a shot is its scene — a Flow group names no stage now, so a stageless shot in a group gets a scene of its own; the header's *Same
+scene as …* makes a copy.
 
 - a Shot without a stage gets one for its scene (a scene of its own when it is in none); a Shot in a scene that has a stage gets a new
   camera on it; a final version keeps its record;
@@ -49,8 +51,8 @@ def test_stageless_shots_get_a_camera_on_their_scenes_stage(tmp_path: Path):
     assert node.scene_id and next(s for s in again.scene_book().scenes if s.id == node.scene_id).stage_id == own.id   # a scene of its own, owning it
     c = again.shot(close.shot_id).version()
     after = stages.get(quay.id)
-    assert c.stage_id == quay.id and [x.name for x in after.cameras] == ["Camera 1", "Camera 2"] and c.camera_id == after.cameras[1].id
-    assert after.revision == rev                                                     # at its revision: the wide shot's work stays current
+    assert c.stage_id not in (None, quay.id) and [x.name for x in after.cameras] == ["Camera 1"]   # RS3: its own scene; the quay untouched
+    assert after.revision == rev                                                     # the wide shot's work stays current
     assert again.shot(done.shot_id).version().stage_id is None                       # a final version is a fixed record
     assert StoryStore(ws).migrated == []                                             # once
 
@@ -102,11 +104,11 @@ def test_the_header_changes_a_shots_scene(tmp_path: Path):
     a = st.make_shot("Wide")
     b = st.create_node("shot", "Close")
     va = st.shot(a.shot_id).version()
-    same = st.rescene(b.shot_id, "v1", "same", like=a.id).version()                 # Same scene as the shot before: a copy of its camera
-    assert same.stage_id == va.stage_id and same.camera_id != va.camera_id and st.flow_node(b.id).scene_id == st.flow_node(a.id).scene_id
+    same = st.rescene(b.shot_id, "v1", "same", like=a.id).version()                 # RS3 (Q2): like the shot before — a copy of its scene, its camera
+    assert same.stage_id != va.stage_id and same.camera_id == va.camera_id and st.flow_node(b.id).scene_id == st.flow_node(a.id).scene_id
     new = st.rescene(b.shot_id, "v1", "new").version()                              # New scene…: a stage and a scene of its own
     scn = st.flow_node(b.id).scene_id
     assert stages.get(new.stage_id).name == "Close" and scn != st.flow_node(a.id).scene_id
-    assert next(s for s in st.scene_book().scenes if s.id == scn).stage_id == new.stage_id
+    assert next(s for s in st.scene_book().scenes if s.id == scn).stage_id is None            # RS3 (Q10): a sequence names no stage
     with pytest.raises(ValueError, match="shot before"):
         st.rescene(a.shot_id, "v1", "same", like=None)

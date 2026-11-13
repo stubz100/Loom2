@@ -53,7 +53,8 @@ def test_no_bare_stage_is_left_behind(tmp_path: Path):
     # a bare stage another shot looks through stays
     m = st.make_shot("Two", after=n.id)
     shared = st.shot(m.shot_id).version().stage_id
-    st.set_source(s2.id, "v1", shared, stages.get(shared).cameras[0].id, stages.get(shared).revision)
-    assert st.shot(s2.id).version().stage_id == shared                        # the first shot looks through the second's stage too
-    s3 = st.rescene(m.shot_id, "v1", "new")
-    assert s3.version().stage_id != shared and stages.get(shared) is not None   # still used: it stays
+    try:                                                                       # RS3 (D197 Q2): another shot's scene is refused
+        st.set_source(s2.id, "v1", shared, stages.get(shared).cameras[0].id, stages.get(shared).revision)
+        raise AssertionError("a second shot was let onto another's scene")
+    except ValueError as e:
+        assert "scene of Two" in str(e)

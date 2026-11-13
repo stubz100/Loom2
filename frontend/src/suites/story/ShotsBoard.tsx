@@ -116,7 +116,7 @@ function keep(f: BoardFilter, cells: Record<Step, Cell>): boolean {
 function RowFacts({ card, guide, scene }: { card?: ShotCard; guide: number; scene?: string }) {
   const len = lengthLine(card, guide)
   return <>{len && <span className={`len${len.over ? ' over' : ''}`} title={len.title} data-length> · {len.text}</span>}
-    {card && card.stale > 0 && <span className="stale" data-stale> · {card.stale} stale</span>}{scene && <span className="scene" title="its scene group"> · {scene}</span>}</>
+    {card && card.stale > 0 && <span className="stale" data-stale> · {card.stale} stale</span>}{scene && <span className="scene" title="its sequence"> · {scene}</span>}</>
 }
 
 /** The Shots panel (04 §3.1): the filters, the search and the order (RC2d), the legend, the shot verbs. */

@@ -662,7 +662,7 @@ const cmds: Command[] = [
     run: () => void sy().patchShot({ owner_node: null }) },
   { id: 'story.shot.delete', scope: 'story', label: 'Delete shot', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!shot(),
     run: () => { const s = shot(); if (!s) return
-      void askConfirm({ title: `Delete ${s.name}?`, okLabel: 'Delete', danger: true, text: 'Its versions and takes go; the frames and clips stay in the Bin. Its node keeps its lines and gets a fresh shot — a Shot node outside the routes goes with it.' }).then((ok) => { if (ok) void sy().deleteShot() }) } },
+      void askConfirm({ title: `Delete ${s.name}?`, okLabel: 'Delete', danger: true, text: 'Its versions, its takes and its scene go (RS3: a shot is its scene); the frames and clips stay in the Bin. Its node keeps its lines and gets a fresh shot — a Shot node outside the routes goes with it.' }).then((ok) => { if (ok) void sy().deleteShot() }) } },
   // SY3 · Flow
   ...(Object.keys(NODE_ICON) as (keyof typeof NODE_ICON)[]).map((t): Command => ({
     id: `story.flow.add.${t}`, scope: 'story', label: `Add ${NODE_LABEL[t]}`, icon: NODE_ICON[t], placement: ['strip', 'context'], when: () => !!useSession.getState().project?.open && !sy().play,
@@ -694,18 +694,18 @@ const cmds: Command[] = [
     hint: 'the shot leaves for a Shot node beside this one (outside the routes); this node gets a fresh shot',
     when: () => { const n = node(); const s = nodeShot(); return !!n && !!s && !bareNode(n, sy().flowGraph) && hasWork(s) && !sy().play }, run: () => { const n = node(); if (n) void sy().unbindShot(n.id) } },
   // RC2c (proto01_animate 31 §3a): scene groups — a frame around Shots; O2: New Shot from this Shot, a sibling in the scene
-  { id: 'story.scene.make', scope: 'story', label: 'Make a scene of it…', icon: Group, placement: ['inspector', 'context'],
+  { id: 'story.scene.make', scope: 'story', label: 'Make a sequence of it…', icon: Group, placement: ['inspector', 'context'],
     hint: 'a frame around this node (and the nodes selected with it — Ctrl-click or Shift-drag): a dialogue in shot / reverse-shot is several Shots, one scene; Episode grades it as one',
     when: () => !!node() && !sy().play,
     run: () => { const n = node(); if (!n) return; const ids = sceneTargets()
       const place = n.place_id ? sy().profiles.find((p) => p.id === n.place_id)?.name : undefined
       void askText({ title: ids.length > 1 ? `A scene of ${ids.length} nodes` : 'A scene', text: 'Its name, shown on its frame in the Flow.', initial: place ?? n.title })
         .then((v) => { if (v?.trim()) void sy().makeScene(v.trim(), ids) }) } },
-  { id: 'story.scene.leave', scope: 'story', label: 'Take it out of its scene', icon: Ungroup, placement: ['inspector', 'context'],
+  { id: 'story.scene.leave', scope: 'story', label: 'Take it out of its sequence', icon: Ungroup, placement: ['inspector', 'context'],
     when: () => !!sceneOf(node()) && !sy().play, run: () => { const n = node(); const s = sceneOf(n); if (n && s) void sy().sceneMembers(s.id, [], sceneTargets()) } },
-  { id: 'story.scene.rename', scope: 'story', label: 'Rename the scene…', icon: Pencil, placement: ['inspector', 'context'], when: () => !!pickedScene() && !sy().play,
+  { id: 'story.scene.rename', scope: 'story', label: 'Rename the sequence…', icon: Pencil, placement: ['inspector', 'context'], when: () => !!pickedScene() && !sy().play,
     run: () => { const s = pickedScene(); if (s) void askText({ title: 'Rename the scene', initial: s.name }).then((v) => { if (v?.trim() && v.trim() !== s.name) void sy().renameScene(s.id, v.trim()) }) } },
-  { id: 'story.scene.dissolve', scope: 'story', label: 'Dissolve the scene (its nodes stay)', icon: Ungroup, placement: ['inspector', 'context'], when: () => !!pickedScene() && !sy().play,
+  { id: 'story.scene.dissolve', scope: 'story', label: 'Dissolve the sequence (its nodes stay)', icon: Ungroup, placement: ['inspector', 'context'], when: () => !!pickedScene() && !sy().play,
     run: () => { const s = pickedScene(); if (s) void sy().dissolveScene(s.id) } },
   // RC2e (06 O2): Shot templates — saved from a Shot (K81: listed in the Flow's column), used beside a node or where the Flow was right-clicked
   { id: 'story.flow.saveTemplate', scope: 'story', label: 'Save as a template…', icon: BookPlus, placement: ['inspector', 'context'],

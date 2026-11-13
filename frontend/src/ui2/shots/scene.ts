@@ -36,10 +36,22 @@ export const liteOf = (d: Pick<StageDoc, 'id' | 'name' | 'revision' | 'size' | '
   objects: d.objects.map((o) => ({ id: o.id, kind: o.kind, name: o.name, profile_id: o.profile_id ?? null, version: (o as { version?: string | null }).version ?? null, visible: o.visible !== false })),
 })
 
-/** The shot's stage for the header: live from the stage store while it is the open stage (Clay), else read once (again when the shots move). */
+/** RS3: a scene written outside the open stage store (the header's *Extend to the lines*) — the headers showing it read it again. */
+const sceneWritten = new Set<(id: string) => void>()
+export const sceneChanged = (id: string): void => { for (const f of sceneWritten) f(id) }
+
+/** The shot's stage for the header: live from the stage store while it is the open stage (Clay), else read once (again when the shots move
+ *  or the scene is written from here). */
 export function useShotStage(stageId: string | null): StageLite | null {
   const [doc, setDoc] = useState<StageLite | null>(null)
+  const [tick, setTick] = useState(0)
   const shots = useStory((s) => s.shots)                                  // a camera copied for a shot comes back with the shots
+  useEffect(() => {
+    if (!stageId) return
+    const f = (id: string) => { if (id === stageId) setTick((t) => t + 1) }
+    sceneWritten.add(f)
+    return () => { sceneWritten.delete(f) }
+  }, [stageId])
   useEffect(() => {
     if (!stageId) return
     let live = true, off: (() => void) | undefined
@@ -49,7 +61,7 @@ export function useShotStage(stageId: string | null): StageLite | null {
       off = useStage.subscribe((x, p) => { if (x.current !== p.current) read() })
     })
     return () => { live = false; off?.() }
-  }, [stageId, shots])
+  }, [stageId, shots, tick])
   return doc && doc.id === stageId ? doc : null
 }
 
@@ -98,21 +110,26 @@ export async function rescene(scene: 'new' | 'same', opts: { like?: string | nul
 }
 
 /** C3 (Q4, F37 · F39): *Extend to the lines* — the scene lengthened first when the lines run past it (the author's explicit ask, never the
- *  range by itself; 20 s the cap), through the open stage store when the scene is open in Clay, else the record; then the shot's range. */
+ *  range by itself; 20 s the cap), through the open stage store when the scene is open in Clay, else the record. RS3 (D197 Q2b): then the
+ *  scene's range — the shot's frames — runs to the lines' end. */
 export async function extendRange(range: { start: number; end: number }, stage: StageLite | null): Promise<void> {
-  if (stage && range.end >= stage.length) {
-    const want = range.end + 1
+  if (!stage) return
+  {
+    const want = Math.max(stage.length, range.end + 1)
     if (want > SCENE_SECONDS_MAX * stage.fps) { useSession.getState().toast(`The lines run past ${SCENE_SECONDS_MAX} s — a scene is at most that long`, 'error'); return }
     try {
       const { useStage } = await import('../../suites/stage/stageStore')
-      if (useStage.getState().current?.id === stage.id) { useStage.getState().setLength(want); await useStage.getState().flush() }
-      else {
+      if (useStage.getState().current?.id === stage.id) {
+        if (want !== stage.length) useStage.getState().setLength(want)
+        useStage.getState().setRange(range.start, range.end)
+        await useStage.getState().flush()
+      } else {
         const doc = await unwrap(http.GET('/stages/{st_id}', { params: { path: { st_id: stage.id } } }))
-        await unwrap(http.PUT('/stages/{st_id}', { params: { path: { st_id: stage.id } }, body: { ...doc, length: want } as never }))
+        await unwrap(http.PUT('/stages/{st_id}', { params: { path: { st_id: stage.id } }, body: { ...doc, length: want, range: { start: range.start, end: range.end } } as never }))
       }
-    } catch (e) { useSession.getState().toast(`Scene: ${(e as { detail?: string }).detail ?? e}`, 'error'); return }
+      sceneChanged(stage.id)                                                 // the header's scene is read again (useShotStage)
+    } catch (e) { useSession.getState().toast(`Scene: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
-  await setRange(range)
 }
 
 /** The shot's range on its scene's timeline (null: the stage's whole range). */

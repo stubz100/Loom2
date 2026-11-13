@@ -1,5 +1,5 @@
-// Review K95: the shot's range fields — a blur without typing leaves a range that follows the stage alone (it pinned the stage's range on
-// the shot); typed numbers are set on blur.
+// Review K95 → RS3 (D197 Q2b): a shot is its scene — the header says the scene's frames and sets nothing (they are set on Clay's timeline);
+// a final version made before RS3 with a range of its own says that one as its own.
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,16 +12,16 @@ let host: HTMLDivElement | null = null
 let root: ReturnType<typeof createRoot> | null = null
 afterEach(() => { if (root) act(() => root!.unmount()); host?.remove(); host = null; root = null; scene.setRange.mockClear() })
 const render = (el: React.ReactElement) => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); act(() => root!.render(el)); return host }
-const type = (el: HTMLInputElement, v: string) => act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) })
-const blur = (el: HTMLElement) => act(() => { el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
 
-describe("the shot's range (K95)", () => {
-  it('a blur without typing pins nothing; a typed end is set', () => {
+describe("the shot's frames (K95 → RS3)", () => {
+  it("says the scene's frames and has nothing to type", () => {
     const h = render(<RangeField start={0} end={47} fps={24} whole />)
-    const [a, b] = [...h.querySelectorAll('input')] as HTMLInputElement[]
-    blur(a); blur(b)
+    expect(h.querySelectorAll('input')).toHaveLength(0)
+    expect(h.textContent).toBe('frames 0–47 · 2.0 s')
     expect(scene.setRange).not.toHaveBeenCalled()
-    type(b, '60'); blur(b)
-    expect(scene.setRange).toHaveBeenCalledWith({ start: 0, end: 60 })
+  })
+  it("says an old final version's own range as its own", () => {
+    const h = render(<RangeField start={24} end={71} fps={24} whole={false} />)
+    expect(h.textContent).toBe('frames 24–71 · 2.0 s · its own')
   })
 })

@@ -120,7 +120,10 @@ def test_a_coverage_shot_goes_stale_only_with_what_it_reads(tmp_path: Path):
     stg, cam2 = copy_camera(ws, stg.id, stg.cameras[0].id)
     a, b = st.create_node("shot", "Wide", 0, 0), st.create_node("shot", "Close", 300, 0)
     st.set_source(a.shot_id, "v1", stg.id, stg.cameras[0].id, stg.revision)
-    st.set_source(b.shot_id, "v1", stg.id, cam2.id, stg.revision)
+    st._change_part(b.shot_id, lambda part, r: part.model_copy(update={"versions": [v.model_copy(update={"stage_id": stg.id, "camera_id": cam2.id, "stage_revision": stg.revision})
+                                                                                      for v in part.versions]}))   # legacy coverage (RS3 refuses it now; old projects' finals keep it)
+    b = st.flow_node(b.id)
+    st._save_record(st._record(b.id))                                                                   # stamped as a save does (D178)
     va, vb = st.shot(a.shot_id).version(), st.shot(b.shot_id).version()
     assert va.stage_stamps and va.stamps_revision == stg.revision and vb.stage_stamps
     moved = stages.put(stg.id, {"revision": stg.revision, "cameras": [c.model_dump() if c.id != cam2.id else {**c.model_dump(), "pos": [3.0, 1.6, 4.0]} for c in stg.cameras]})

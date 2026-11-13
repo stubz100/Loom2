@@ -9,7 +9,7 @@ import { useStory } from '../../suites/story/storyStore'
 import { lineSpans, linesOutlast } from '../../suites/stage/tracks'
 import { useWorld } from '../world/worldStore'
 import { api } from '../../api/client'
-import { animaticState, cameraUsers, castOf, extendRange, rescene, setRange, useRouteRows, useShotStage, type CastMember } from './scene'
+import { animaticState, cameraUsers, castOf, extendRange, rescene, useRouteRows, useShotStage, type CastMember } from './scene'
 import { flushClay, METHOD_LABEL, METHODS, newestFinal, recordInClay, setShotMethod, useShots } from './shotsStore'
 import { ShotWords } from './ShotWords'
 import type { Shot, ShotVersion } from '../../api/types'
@@ -23,21 +23,12 @@ function openInWorld(m: CastMember): void {
   useWorld.getState().pick(m.profile, m.version)
 }
 
+/** RS3 (D197 Q2b): a shot is its scene — its frames are the scene's range, set on Clay's timeline; here they are said. A final version made
+ *  before RS3 with a range of its own says that one. */
 export function RangeField({ start, end, fps, whole }: { start: number; end: number; fps: number; whole: boolean }) {
-  const [a, setA] = useState<string | null>(null), [b, setB] = useState<string | null>(null)
-  const commit = () => {
-    if (a === null && b === null) return                                  // review K95: a blur without typing pinned the stage's range on the shot
-    const s = Number(a ?? start), e = Number(b ?? end)
-    setA(null); setB(null)
-    if (Number.isFinite(s) && Number.isFinite(e) && 0 <= s && s <= e && (s !== start || e !== end || whole)) void setRange({ start: Math.round(s), end: Math.round(e) })
-  }
-  const key = (ev: React.KeyboardEvent) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }
   return (
-    <span className="s-range" data-testid="shots-range">
-      <input type="number" min={0} aria-label="range start" value={a ?? start} onChange={(e) => setA(e.target.value)} onBlur={commit} onKeyDown={key} />–
-      <input type="number" min={0} aria-label="range end" value={b ?? end} onChange={(e) => setB(e.target.value)} onBlur={commit} onKeyDown={key} />
-      <span className="w-val">{((end - start) / fps).toFixed(1)} s{whole ? ' · the stage\'s range' : ''}</span>
-      {!whole && <button className="link" title="Back to the stage's whole range" onClick={() => void setRange(null)}>whole</button>}
+    <span className="s-range" data-testid="shots-range" title={whole ? "the scene's frames — set them on Clay's timeline" : 'this final version\'s own range (made before a shot was its scene)'}>
+      <span className="w-val">frames {start}–{end} · {((end - start + 1) / fps).toFixed(1)} s{whole ? '' : ' · its own'}</span>
     </span>
   )
 }
@@ -120,7 +111,7 @@ export function ShotHeader() {
   const places = profiles.filter((p) => p.cls === 'place')
   const sceneMenu = (): MenuItem[] => [
     { cmd: 'shots.scene.new' },
-    { label: before ? `Same scene as ${before.n} · ${before.label}` : 'Same scene as the shot before', disabled: !open || !before?.v.stage_id, run: () => void rescene('same', { like: before?.node?.id }).then(() => useShots.getState().reopen()) },
+    { label: before ? `Like ${before.n} · ${before.label} — a copy of its scene` : 'Like the shot before — a copy of its scene', disabled: !open || !before?.v.stage_id, run: () => void rescene('same', { like: before?.node?.id }).then(() => useShots.getState().reopen()) },
     ...(places.length ? [{ label: 'A new scene at a World place', items: places.map((p): MenuItem => ({ label: p.name, disabled: !open, run: () => void rescene('new', { place_id: p.id }).then(() => useShots.getState().reopen()) })) }] : []),
   ]
   const users = stage ? cameraUsers(stage.id, shots) : {}
@@ -145,7 +136,7 @@ export function ShotHeader() {
           <MenuButton label={cam?.name ?? 'no camera'} items={camMenu} text />
           {range && stage && <RangeField start={range.start} end={range.end} fps={stage.fps} whole={!v.range} />}
           {need !== null && range && <span className="s-outlast" data-testid="shots-outlast">the lines run {((need - range.start + 1) / fps).toFixed(1)} s, the shot {((range.end - range.start + 1) / fps).toFixed(1)} s
-            {open && <button className="link" title="The shot's range to the lines' end — the scene lengthened first when they run past it (C3)" onClick={() => void extendRange({ start: range.start, end: need }, stage)}>Extend to the lines</button>}</span>}
+            {open && <button className="link" title="The scene's range to the lines' end — the scene lengthened first when they run past it (C3; RS3: the scene's range is the shot's)" onClick={() => void extendRange({ start: range.start, end: need }, stage)}>Extend to the lines</button>}</span>}
         </span> : <span className="w-val">{scene ? `${scene.name} — no stage yet` : 'no scene yet'} <MenuButton label={scene ? 'Give it a stage' : 'Give it a scene'} items={sceneMenu} text /></span>}
       </div>
       {stage && <div className="w-field"><span>cast <Help text="What stands on the shot's stage, from World: add a figure or a prop in Clay's Scene section. A member that is not ready for Clay says what it lacks; a click opens it in World." /></span>

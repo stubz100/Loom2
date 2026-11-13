@@ -14,7 +14,7 @@ const level = (id: ShotLevel) => () => useShots.getState().setLevel(id)
 registerCommands([
   // B2a (D159, 11 §7): the Flow's two views; the shot's recipe graph over its level (Animate's Graph)
   { id: 'shots.flow.canvas', scope: 'shots', label: 'The Flow as a canvas', icon: GitBranch, placement: ['strip'], when: open, run: () => useShots.getState().setFlowView('canvas') },
-  { id: 'shots.flow.list', scope: 'shots', label: 'The Flow as a list', icon: List, placement: ['strip'], hint: "the shots in the Flow's order with their steps, by scene, searched (the Shots board)", when: open,
+  { id: 'shots.flow.list', scope: 'shots', label: 'The Flow as a list', icon: List, placement: ['strip'], hint: "the shots in the Flow's order with their steps, by sequence, searched (the Shots board)", when: open,
     run: () => useShots.getState().setFlowView('list') },
   { id: 'shots.graph', scope: 'shots', label: 'Graph', icon: Workflow, placement: ['rail'], hint: "the shot's recipe — what it is made of, what is stale; a node opens where it is made",
     when: () => !!shot() && useShots.getState().level !== 'flow', run: () => { const s = useSession.getState(); s.setUi({ graph: !s.ui.graph }) } },
@@ -40,11 +40,11 @@ registerCommands([
     run: () => useShots.getState().setPlaying(true) },
   { id: 'shots.board.stop', scope: 'shots', label: 'Stop', icon: Play, placement: ['strip'], when: () => useShots.getState().playing, run: () => useShots.getState().setPlaying(false) },
   // G12 (04 §7): a new shot after the open one
-  { id: 'shots.new.scene', scope: 'shots', label: 'New shot in a new scene', icon: SquarePlus, placement: ['strip', 'context'], when: open,
-    hint: 'a Shot node after this one, with a scene and a stage of its own — the place\'s set when the shot before has a place',
+  { id: 'shots.new.scene', scope: 'shots', label: 'New shot', icon: SquarePlus, placement: ['strip', 'context'], when: open,
+    hint: 'a Shot after this one, and its scene — the place\'s set when the shot before has a place (RS3: a shot is its scene)',
     run: () => void newShot('new') },
-  { id: 'shots.new.same', scope: 'shots', label: 'New shot in the same scene', icon: Plus, placement: ['strip', 'context'],
+  { id: 'shots.new.same', scope: 'shots', label: 'Another angle', icon: Plus, placement: ['strip', 'context'],
     when: () => { const v = useStory.getState().shotVersion(); return open() && !!v?.stage_id && !!v.camera_id },
-    hint: 'coverage: a new camera on this shot\'s stage, copied from its camera with its keys',
+    hint: 'a new shot on a copy of this shot\'s scene — its blocking and its camera; a later edit of either does not reach the other (RS3)',
     run: () => void newShot('same') },
 ])

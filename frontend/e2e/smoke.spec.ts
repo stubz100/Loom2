@@ -1643,7 +1643,7 @@ test('a character from a picture (SY1, B2a): "Make a character…" on a Bin pict
   await api('POST', '/assets/duplicate', { ids: [src] })                          // the scenarios after take "the newest image": one on no page, not locked in Mara's final set
 })
 
-test('a shot from the camera (SY2, B2a): Clay\'s New shot from this camera makes a shot through that camera; the stage\'s still made in Sketches from a stage lands as the frame of the shot open in Shots; the new shot opens there', async ({ page }) => {
+test("a shot's still (SY2, B2a → RS3): Clay's camera has no New shot from this camera (a shot is its scene); the stage's still made in Sketches from a stage lands as the frame of the shot open in Shots", async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Gate ${Date.now().toString(36)}`
   const made = await clayShot(page, `Gatehouse ${name.slice(-5)}`)
@@ -1651,15 +1651,10 @@ test('a shot from the camera (SY2, B2a): Clay\'s New shot from this camera makes
   await page.locator('.stage-empty button', { hasText: /Add set · room/ }).click()
   await addCharacter(page)                                                                       // D183: a character's figure
   await section(page, 'camera')
-  await page.locator('#anim-sec-camera button[aria-label^="New shot from this camera"]').click()        // the Camera section's verb (D32)
-  await expect(dialog).toContainText(/New shot from this camera/)
-  await dialog.locator('input').fill(name)
-  await dialog.locator('button.primary').click()
+  await expect(page.locator('#anim-sec-camera button[aria-label^="New shot from this camera"]')).toHaveCount(0)   // RS3 (D197 Q2): gone
+  void dialog; void name
   type Version = { id: string; stage_id: string | null; camera_id: string | null; frame_asset_id: string | null; takes: { kind: string; id: string }[] }
   type Shot = { id: string; name: string; versions: Version[] }
-  await expect.poll(async () => (await api<{ items: Shot[] }>('GET', '/story/shots')).items.find((x) => x.name === name)?.versions[0].camera_id ?? null, { timeout: 10_000 }).toBeTruthy()
-  const shot = (await api<{ items: Shot[] }>('GET', '/story/shots')).items.find((x) => x.name === name)!
-  expect(shot.versions[0].stage_id).toBeTruthy()
   // the stage's still (Sketches, From a stage): the passes, then Render frame (the fake engine answers) → the shot's frame, by its camera
   await fromStageIn(page)
   await page.locator('.shot-tab button', { hasText: /^Render passes$/ }).click()
@@ -1667,14 +1662,9 @@ test('a shot from the camera (SY2, B2a): Clay\'s New shot from this camera makes
   const go = page.locator('.shot-tab .still-foot button.primary', { hasText: /^Render frame/ })
   await expect(go).toBeEnabled({ timeout: 30_000 })
   await go.click()
-  const shotOf = async () => api<Shot>('GET', `/story/shots/${shot.id}`)
   const open = async () => api<Shot>('GET', `/story/shots/${made.shot}`)
   await expect.poll(async () => (await open()).versions[0].frame_asset_id, { timeout: 60_000 }).toBeTruthy()   // made for the shot open in Shots (its For)
   expect((await open()).versions[0].takes.map((t) => t.kind)).toEqual(['image'])
-  expect((await shotOf()).versions[0].frame_asset_id).toBeNull()                                         // not the other shot on the same camera
-  // the shot in Shots: its storyboard card, its header (C0: a Clay hash would open the scene in Clay's layer)
-  await openShell(page, `shots/${shot.id}/performance`)
-  await expect(page.locator('[data-testid="shots-layer"] .w-head, [data-testid="shot-header"]').first()).toContainText(name)
 })
 
 test('a flow (17 / SY3, D85; U2 G5: a Shot with lines): the Strip adds Start, Shot and Choice nodes, handle drags connect them, the Inspector edits the line and the options and spawns a shot, Validate lists the advisory problem, and Play walks both branches without queuing a job (Shots, B2a)', async ({ page }) => {
@@ -1780,7 +1770,7 @@ test('a flow (17 / SY3, D85; U2 G5: a Shot with lines): the Strip adds Start, Sh
   // RC2c: a scene of the speaking Shot from its right-click, its frame on the canvas; New Shot from this Shot puts a sibling in it
   const dlgNode = dlg
   await dlgNode.locator('.head').click({ button: 'right' })
-  await page.locator('.ctx-menu button.item', { hasText: /^Make a scene of it…$/ }).click()
+  await page.locator('.ctx-menu button.item', { hasText: /^Make a sequence of it…$/ }).click()
   await page.locator('.modal.ask input').fill('At the gate')
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.scene-frame[data-scene="At the gate"]')).toBeVisible()
@@ -2139,10 +2129,11 @@ test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on 
   test.setTimeout(120_000)
   const name = `Ida ${Date.now().toString(36)}`
   const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
-  const hero = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]            // a copy: no other scenario's image moves
+  const sent = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]            // a copy: no other scenario's image moves
   type Version = { id: string; label: string; group_id: string; hero_asset_id: string | null; outfit: string; colours: { hex: string; object: string }[] }
   type ProfileLite = { id: string; name: string; current: string; revision: number; versions: Version[] }
-  const p1 = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: hero, appearance: `${name}, a tall woman with silver hair`, outfit: 'a grey wool coat', label: 'rain gear' })
+  const p1 = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: sent, appearance: `${name}, a tall woman with silver hair`, outfit: 'a grey wool coat', label: 'rain gear' })
+  const hero = p1.versions[0].hero_asset_id!                                                                // K36: a hero with a home elsewhere is copied into the character's — v1's own is the copy (the flake of 2026-11-06…13: the test held the id it sent)
   const p2 = await api<ProfileLite>('POST', `/story/profiles/${p1.id}/versions`)                              // v2: a copy (its references duplicated), current
   await api('PATCH', `/story/profiles/${p1.id}`, { revision: p2.revision, versions: [{ id: 'v2', label: 'winter' }] })
   const [v1, v2] = p2.versions
@@ -2200,12 +2191,6 @@ test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on 
   const m2 = second.recipe.mentions!.find((m) => m.profile_id === p1.id)!
   expect(m2.version).toBe('v1')
   expect(m2.group_id).toBe(v1.group_id)
-  if (!m2.asset_ids?.includes(hero)) {                                                                      // a load-order flake (journal 2026-11-11): say what v1's page held
-    const page1 = await api<unknown>('GET', `/groups/${v1.group_id}`).catch((e) => String(e))
-    const got = await api<unknown>('GET', `/assets/${m2.asset_ids?.[0]}`).catch((e) => String(e))
-    const prof = await api<unknown>('GET', `/story/profiles/${p1.id}`).catch((e) => String(e))
-    console.log('DIAG live-sheet', JSON.stringify({ hero, src: src.id, got: m2.asset_ids, v1, v2, page1, asset: got, prof }).slice(0, 6000))
-  }
   expect(m2.asset_ids).toContain(hero)                                                                      // v1's own hero, not v2's copy
   expect(second.recipe.refs?.filter((r) => r.mention === v1.group_id).map((r) => r.asset_id)).toContain(hero)
   expect(second.recipe.refs?.some((r) => r.mention === v2.group_id)).toBe(false)
@@ -3920,26 +3905,27 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await page.locator('[data-testid="clay-scene-header"] button', { hasText: `← Quay ${tag}` }).click()       // ← Back to the shot: Shots, where it was left
   await expect(head).toContainText(`Quay ${tag}`)
   await page.locator('.s-new button', { hasText: 'New shot' }).click()
-  await page.locator('.ctx-menu button', { hasText: 'New shot in the same scene' }).click()
+  await page.locator('.ctx-menu button', { hasText: /^Another angle/ }).click()                            // RS3 (D197 Q2): a copy of the scene
   await page.locator('.modal.ask input').fill('Close on her'); await page.locator('.modal.ask button.primary').click()   // C4 (P12): a shot is named as it is made
   const shots = async () => (await api<{ items: ShotLite[] }>('GET', '/story/shots')).items
   const stage = (await shots()).find((s) => s.id === a.shot_id)!.versions[0].stage_id
-  await expect.poll(async () => (await shots()).filter((s) => s.versions[0].stage_id === stage).length, { timeout: 10_000 }).toBe(3)   // coverage: a third camera on the scene's stage
-  const cams = (await shots()).filter((s) => s.versions[0].stage_id === stage).map((s) => s.versions[0].camera_id)
-  expect(new Set(cams).size).toBe(3)                                                                        // each shot its own camera
+  const known = new Set([a.shot_id, b.shot_id])
+  await expect.poll(async () => (await shots()).filter((s) => !known.has(s.id) && s.owner_node).length, { timeout: 10_000 }).toBeGreaterThan(0)
+  const stages = new Set((await shots()).map((s) => s.versions[0].stage_id).filter(Boolean))
+  expect(stages.size).toBe((await shots()).filter((s) => s.versions[0].stage_id).length)                  // every shot its own scene
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'scenes')          // C0 (D181): a new shot opens its scene in Clay
   await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // back in Shots the new shot is the open one
   await expect(page.locator('.s-card.active')).not.toHaveAttribute('data-id', a.shot_id!)
   // U4c (04 §2.1): the header's scene menu gives the open shot a scene of its own; its range on the scene's timeline
-  const c = (await shots()).find((s) => s.versions[0].stage_id === stage && s.id !== a.shot_id && s.id !== b.shot_id)!
+  const c = (await shots()).find((s) => (s as ShotLite & { name: string }).name === 'Close on her')!
+  expect(c.versions[0].stage_id).not.toBe(stage)                                                          // another angle: its own copy
   await expect(page.locator('.s-card.active')).toHaveAttribute('data-id', c.id)
+  const was = c.versions[0].stage_id
   await page.locator('[data-testid="shots-scene"] button').first().click()
   await page.locator('.ctx-menu button', { hasText: /^New scene/ }).click()
-  await expect.poll(async () => (await shots()).find((s) => s.id === c.id)!.versions[0].stage_id, { timeout: 10_000 }).not.toBe(stage)
-  const end = page.locator('[data-testid="shots-range"] input[aria-label="range end"]')
-  await end.fill('48'); await end.press('Enter')
-  await expect.poll(async () => (await api<{ items: (ShotLite & { versions: { range: unknown }[] })[] }>('GET', '/story/shots')).items.find((s) => s.id === c.id)!.versions[0].range, { timeout: 10_000 }).toEqual({ start: 0, end: 48 })
-  await expect(page.locator('[data-testid="shots-range"]')).toContainText('2.0 s')
+  await expect.poll(async () => (await shots()).find((s) => s.id === c.id)!.versions[0].stage_id, { timeout: 10_000 }).not.toBe(was)
+  await expect(page.locator('[data-testid="shots-range"] input')).toHaveCount(0)                            // RS3 (Q2b): the scene's frames, said
+  await expect(page.locator('[data-testid="shots-range"]')).toContainText('frames 0–')
   // U4d (G13, 04 §6): this shot's own words, kept with its version, are a part of what its pictures are told — shown with their source
   await page.locator('[data-testid="shots-words"] button', { hasText: 'Show the words' }).click()
   const mine = page.locator(`textarea[aria-label="this shot's words"]`)
@@ -3955,11 +3941,15 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await api('PATCH', `/story/flow/nodes/${nodeId}`, { revision: nodeRev, lines: [{ speaker: null, text: line, audio_asset_id: null, audio_text: null }] })
   await page.evaluate(() => (window as unknown as { __loom2Story: { loadFlow: () => Promise<void> } }).__loom2Story.loadFlow())
   const outlast = page.locator('[data-testid="shots-outlast"]')
+  const sc = (await shots()).find((s) => s.id === c.id)!.versions[0].stage_id!                              // RS3 (Q2b): the scene's range is the shot's — 2 s of it
+  const sdoc = await api<Record<string, unknown>>('GET', `/stages/${sc}`)
+  await api('PUT', `/stages/${sc}`, { ...sdoc, range: { start: 0, end: 47 } })
+  await page.reload(); await expect(page.locator('[data-testid="shots-header"]')).toBeVisible()
   await expect(outlast).toContainText('the lines run')
   await expect(outlast).toContainText('the shot 2.0 s')
   await outlast.locator('button', { hasText: 'Extend to the lines' }).click()
   const words = line.split(/\s+/).length
-  await expect.poll(async () => (await api<{ items: (ShotLite & { versions: { range: { start: number; end: number } | null }[] })[] }>('GET', '/story/shots')).items.find((s) => s.id === c.id)!.versions[0].range?.end ?? 0, { timeout: 10_000 })
+  await expect.poll(async () => (await api<{ range: { end: number } }>('GET', `/stages/${sc}`)).range.end, { timeout: 10_000 })   // RS3: the scene's range runs to the line's end
     .toBe(Math.round((words / 2.6) * 24) - 1)                                                              // the unvoiced line timed by its words, from frame 0
   await expect(outlast).toHaveCount(0)
   await toLevel(page, 'clay')                                                                               // C0 (D181): the line on the scene's track, in Clay's layer
@@ -4553,15 +4543,13 @@ test('Record (D181, C3): a scene has a length and the shot\'s range lies inside 
   const doc = await api<Doc>('GET', `/stages/${stage}`)
   expect(doc.length).toBe(5 * doc.size.fps)                                                                       // Q4: the project's default
   expect(doc.range).toEqual({ start: 0, end: 5 * doc.size.fps - 1 })
-  // the shot's range inside the scene: past it refused (F37), the header says why
+  // RS3 (D197 Q2b): a shot is its scene — the header says the scene's frames (set on Clay's timeline; here through the record)
   await openShell(page, `shots/${shot}/performance`)
   await expect(page.locator('[data-testid="shots-animatic"]')).toHaveAttribute('data-state', 'none')
-  const end = page.locator('[data-testid="shots-range"] input[aria-label="range end"]')
-  await end.fill('500'); await end.press('Enter')
-  await expect(page.locator('.toast', { hasText: 'lengthen the scene' })).toBeVisible()
-  await page.reload(); await expect(page.locator('[data-testid="shots-animatic"]')).toBeVisible()                 // the refusal's toast away
-  await end.fill('11'); await end.press('Enter')
-  await expect.poll(async () => (await api<{ versions: { range: { end: number } | null }[] }>('GET', `/story/shots/${shot}`)).versions[0].range?.end).toBe(11)
+  await expect(page.locator('[data-testid="shots-range"] input')).toHaveCount(0)
+  const d0 = await api<Doc>('GET', `/stages/${stage}`)
+  await api('PUT', `/stages/${stage}`, { ...d0, range: { start: 0, end: 11 } })
+  await page.reload(); await expect(page.locator('[data-testid="shots-range"]')).toContainText('frames 0–11')
   // Record ▸ → Clay in Record mode; the scene lengthened in the Inspector (nothing selected: the scene's own facts)
   await page.locator('[data-testid="shots-animatic"] button', { hasText: 'Record ▸' }).click()
   await expect(page.locator('[data-testid="clay-layer"]')).toBeVisible()
@@ -4611,9 +4599,9 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   const first = (await api<Graph>('GET', '/story/flow')).graph
   // ＋ New shot asks the name; the first card's Flow gets a Start wired to it
   await page.locator('.s-new button', { hasText: 'New shot' }).click()
-  await page.locator('.ctx-menu button', { hasText: 'New shot in a new scene' }).click()
+  await page.locator('.ctx-menu button', { hasText: /^New shot$/ }).click()                                 // RS3: New shot (its scene with it)
   const ask = page.locator('.modal.ask')
-  await expect(ask).toContainText('New shot in a new scene')
+  await expect(ask).toContainText('New shot')
   await ask.locator('input').fill('The quay'); await ask.locator('button.primary').click()
   await expect(page.locator('[data-testid="clay-layer"]')).toBeVisible()                                     // a new shot opens its scene in Clay
   const g = (await api<Graph>('GET', '/story/flow')).graph

@@ -267,8 +267,8 @@ export async function newShot(scene: 'new' | 'same'): Promise<void> {
   const after = st.shot()?.owner_node ?? null
   const at = useShots.getState().level === 'flow' ? st.addAt : null                 // W30: the Flow canvas's right-click point — read before the await (the menu's close clears it)
   const n0 = st.shots.length + 1
-  const title = await askText({ title: scene === 'same' ? 'New shot in the same scene' : 'New shot in a new scene', placeholder: 'shot name', initial: `Shot ${n0}`,
-    text: scene === 'same' ? "Coverage: a new camera on this shot's scene, copied from its camera." : "A Shot after this one with a scene and a stage of its own — the place's set when the shot before has a place." })
+  const title = await askText({ title: scene === 'same' ? 'Another angle' : 'New shot', placeholder: 'shot name', initial: `Shot ${n0}`,
+    text: scene === 'same' ? "A new shot on a copy of this shot's scene: its blocking and its camera. A later edit of either does not reach the other." : "A Shot after this one, and its scene — the place's set when the shot before has a place." })
   if (!title?.trim()) return
   if (scene === 'same') await flushClay()
   try {

@@ -17176,3 +17176,39 @@ look of their own. *A place's set* is not repeat-safe (`--repeat-each`: its clea
 Checks: offline 903 (2 new; CA0's turn test now checks the form's seed and words run and are kept), Vitest 824 + 3 skipped (2 new), typecheck +
 build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated.
 The set forms' screenshot sent. No GPU job.
+
+## 2026-11-13 09:19 — RS3 (D197 Q2, Q2b, Q10; proto02 03): a shot is its scene
+
+Built to the plan's RS3 row; no GPU job.
+
+- **One scene per shot, strictly.** `StoryStore.set_source` and `create_shot` refuse a stage that is another shot's scene (`scene_owner`:
+  the shot whose *current* version looks at it) — "‹scene› is the scene of ‹shot› — a shot's scene is its own: another angle copies it";
+  the refusal comes after the final check (K88's order kept). Benches and line-ups stay refused as before.
+- **Another angle is a copy.** `story.copy_scene` copies a scene whole (objects, cameras, the active camera, keys, blocks, range, length,
+  ambient; not the rendered passes); `make_shot`'s *same*, the header's *Like ‹shot›*, `own_stage`, `new_shot_from`, the templates and U4's
+  scenes all go through it. *Another angle* is the command's name in Shots (no longer "same scene").
+- **A delete takes both.** Deleting a shot deletes the scenes its versions looked at that no other shot's version still uses (an old shared
+  scene's finals keep theirs); deleting a scene in Clay deletes its shot (`stage.delete` is *Delete scene*, asked with the shot's name).
+- **One *New shot*.** Clay's *New stage…* is *New shot…* (the one sheet); a camera's *New shot from this camera…* (`stage.camera.toShot`)
+  is gone — another angle copies the scene with its camera.
+- **The scene's length is the shot's (Q2b).** The shot header's range field is read-only — "frames 0–47 · 2.0 s", "· its own" for a final
+  version made before RS3 with its own range; the PATCH of a version's range is a 422 ("set them on Clay's timeline"). *Extend to the
+  lines* sets the scene's length and range (through the open stage store, else the record) and the header reads the scene again
+  (`scene.sceneChanged`: written outside the stage store, nothing else told the header — the e2e's find).
+- **Sequences (Q10).** The Flow's scene group is a *sequence* in every label (Make a sequence of it…, Take it out of its sequence, Rename /
+  Dissolve the sequence…, the board's *by sequence*, the shot words' "the sequence's"); `_scene_stage` no longer links a group to a stage
+  (clearing one still works, for the migration).
+- **The migration** (`scripts/rs3_migrate.py`, a dry run unless `--write`): shared scenes split (open versions to a copy, finals kept), a
+  shot's own range moved onto its scene (a final version's kept), empty unused scenes deleted, scenes with things on them given a shot
+  outside the route, shots without a scene given an empty one, the groups' stage links cleared. *Unlike the plan's row:* a range is not cut
+  and the keys are not shifted to 0 — the scene's range may start past 0, so nothing is re-timed. Dry run today: **stubz002** one change
+  (the group *place01* drops stg_b7ac5d21); **propo02-followed** four (*Cobbled street* stg_ce587b59, one thing on it, gets a shot; the
+  empty *Scene* stg_aca29e45 deleted; two groups drop stg_387698e9 / stg_fc61321c). No shared scene and no shot range in either. Not
+  written — the author's word first.
+- **Tests:** twelve offline files moved to one scene per shot (old shared data written through `_change_part` where a test reads it);
+  `rangeField.test.tsx` rewritten for the read-only field; the e2e's shots, camera and record scenarios set the scene's range, find the
+  angle by name and poll the scene after *Extend*; the live character sheet's flake found — the hero is copied into the character's home
+  (K36), the scenario compared the source id.
+
+Checks: offline 903, Vitest 825 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0,
+agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone **92 / 92** (7.2 min).

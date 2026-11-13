@@ -41,15 +41,20 @@ const addCmd = (kind: Kind, preset: string, label: string, icon: typeof Box): Co
 /** D125 (A3): the version Animate's For chip names (read from Story's shots), or undefined. */
 const forVersion = () => { const f = useMakeFor.getState().animate; return f ? useStory.getState().shots.find((x) => x.id === f.shot_id)?.versions.find((v) => v.id === f.version) : undefined }
 /** D125 (A3): the camera's Story verb for menus — Use it for the For chip's shot, else New shot from it. */
-const cameraShotItem = (): MenuItem => { const f = useMakeFor.getState().animate; return f ? { cmd: 'stage.camera.useForShot', label: `Use this camera for ${f.name}` } : { cmd: 'stage.camera.toShot' } }
+const cameraShotItem = (): MenuItem => { const f = useMakeFor.getState().animate; return f ? { cmd: 'stage.camera.useForShot', label: `Use this camera for ${f.name}` } : { cmd: 'stage.new' } }   // RS3: no shot from another shot's camera
 
 registerCommands([
-  { id: 'stage.new', scope: 'stage', label: 'New stage…', icon: Plus, placement: ['panel', 'context'],
-    run: () => void askText({ title: 'New stage', text: 'A blocking: a set, figures, props and cameras at the project size.', placeholder: 'stage name', initial: 'Stage' }).then((n) => { if (n?.trim()) void st().create(n.trim()) }) },
+  // RS3 (D197 Q2): a scene is made with its shot — *New shot…* makes both (the shots store's one way)
+  { id: 'stage.new', scope: 'stage', label: 'New shot…', icon: Plus, placement: ['panel', 'context'], hint: 'a Shot and its scene, after the open shot',
+    run: () => void import('../../ui2/shots/shotsStore').then((m) => m.newShot('new')) },
   { id: 'stage.rename', scope: 'stage', label: 'Rename stage…', icon: Frame, placement: ['inspector', 'context'], when: hasStage,
     run: () => void askText({ title: 'Rename stage', initial: st().current?.name ?? '', placeholder: 'stage name' }).then((n) => { if (n?.trim()) void st().rename(n.trim()) }) },
-  { id: 'stage.delete', scope: 'stage', label: 'Delete stage', icon: Trash2, placement: ['inspector', 'context'], when: hasStage,
-    run: () => void askConfirm({ title: 'Delete this stage?', text: 'The document goes; assets stay in the Bin.', okLabel: 'Delete', danger: true }).then((ok) => { if (ok) void st().destroy() }) },
+  { id: 'stage.delete', scope: 'stage', label: 'Delete scene', icon: Trash2, placement: ['inspector', 'context'], when: hasStage,
+    run: () => { const cur = st().current; if (!cur) return
+      const on = useStory.getState().shots.filter((x) => x.versions.some((v) => v.stage_id === cur.id)).map((x) => x.name || x.id)   // RS3 (Q2): its shot goes with it
+      void askConfirm({ title: on.length ? `Delete ${on.join(', ')} and its scene?` : 'Delete this scene?', okLabel: 'Delete', danger: true,
+        text: on.length ? 'A shot is its scene: the shot and the scene go together. Their frames and clips stay in the Bin.' : 'The document goes; assets stay in the Bin.' })
+        .then((ok) => { if (ok) void st().destroy() }) } },
   tool('select', 'Select', MousePointer2, 'W'), tool('move', 'Move', Move3d, 'G'), tool('rotate', 'Rotate', Rotate3d, 'R'), tool('scale', 'Scale', Scaling, 'S'),
   tool('path', 'Path (click the floor to add to the figure\'s path)', Route, 'P'),                                           // CA1
   { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length, run: () => st().clearPath(sel()!.id) },
@@ -94,11 +99,7 @@ registerCommands([
   { id: 'stage.camera.useForShot', scope: 'stage', label: 'Use this camera for the shot', icon: Clapperboard, placement: ['panel', 'inspector', 'context'], hint: "the For chip's shot version takes this camera as its source — its frames and clips come back to it",
     when: () => { const cur = st().current; const cam = st().activeCamera(); const v = forVersion(); return !!cur && !!cam && !!v && v.state === 'open' && !(v.stage_id === cur.id && v.camera_id === cam.id) },
     run: () => { const f = useMakeFor.getState().animate; const cur = st().current; const cam = st().activeCamera(); if (f && cur && cam) void st().flush().then(() => useStory.getState().linkStage(f.shot_id, f.version, cur.id, cam.id)).then((ok) => { if (ok) useSession.getState().toast(`${f.name} takes ${cur.name} · ${cam.name}`, 'success') }) } },
-  // 17 SY2 (D85): the camera becomes a Story shot's source — its ST3 frame and ST4 clip arrive on the shot as takes; D125 (A3): only without a For chip
-  { id: 'stage.camera.toShot', scope: 'stage', label: 'New shot from this camera…', icon: Clapperboard, placement: ['panel', 'inspector', 'context'], when: () => hasStage() && !!st().activeCamera() && !useMakeFor.getState().animate,
-    run: () => { const cur = st().current; const cam = st().activeCamera(); if (!cur || !cam) return
-      void askText({ title: 'New shot from this camera', text: 'A Story shot pointing at this camera: the frames and clips you generate here become its takes; the first fills the slot.', initial: `${cur.name} · ${cam.name}`, placeholder: 'shot name' })
-        .then((n) => { if (n?.trim()) void import('../story/storyStore').then((m) => m.makeShotAndOpen(n.trim(), { stage_id: cur.id, camera_id: cam.id })) }) } },
+  // RS3 (D197 Q2): *New shot from this camera…* is gone — a scene is one shot's; *Another angle* in Shots copies it
   { id: 'stage.camera.rename', scope: 'stage', label: 'Rename camera…', icon: Pencil, placement: ['panel', 'context'], when: () => !!st().activeCamera(),
     run: () => { const c = st().activeCamera()!; void askText({ title: 'Rename camera', initial: c.name }).then((n) => { if (n?.trim()) st().updateCamera(c.id, { name: n.trim() }) }) } },
   { id: 'stage.camera.delete', scope: 'stage', label: 'Delete camera', icon: Trash2, placement: ['panel', 'inspector', 'context'], when: () => (st().current?.cameras.length ?? 0) > 1, run: () => { const c = st().activeCamera(); if (c) st().removeCamera(c.id) } },

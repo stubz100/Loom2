@@ -125,7 +125,7 @@ export function cellsOf(s: Shot, v: ShotVersion, node: FlowNode | null, x: CellI
 }
 
 export type BoardSort = 'story' | 'scene' | 'name' | 'length' | 'stale'
-export const SORT_LABEL: Record<BoardSort, string> = { story: 'story order', scene: 'by scene', name: 'by name', length: 'longest first', stale: 'most stale first' }
+export const SORT_LABEL: Record<BoardSort, string> = { story: 'story order', scene: 'by sequence', name: 'by name', length: 'longest first', stale: 'most stale first' }
 
 /** RC2d (05 §5: "the Shots tab as a list of Shot nodes — search, sort, state"): the board's rows found by a word (the shot's name, its node's
  *  lines and line, its scene) and put in an order — the story's (the Flow's walk, its branches as headings), by scene (the scenes as

@@ -97,8 +97,11 @@ def test_store_create_take_copy_finalize_delete(tmp_path: Path):
     assert s4.current == "v2" and v2.derived_from == "v1" and v2.state == "open" and v2.clip_id == "clp_1" and v2.frame_asset_id == "ast_b" and v2.takes == []
     assert v2.stage_id == "stg_1" and v2.stage_revision == 4
     # the stage link: a camera's result becomes a take of every shot pointing at it (the slot filled when empty)
-    other = st.create_shot("Other", stage_id="stg_1", camera_id="cam_2")
-    done = st.create_shot("Done", stage_id="stg_1", camera_id="cam_1", clip_id="clp_9")
+    def legacy(name: str, cam: str, **kw):                                                      # RS3 (Q2) refuses a shared scene now; old projects still hold them
+        made = st.create_shot(name, **kw)
+        return st._change_part(made.id, lambda part, r: part.model_copy(update={"versions": [v.model_copy(update={"stage_id": "stg_1", "camera_id": cam}) for v in part.versions]}))
+    other = legacy("Other", "cam_2")
+    done = legacy("Done", "cam_1", clip_id="clp_9")
     hit = st.record_stage_result("stg_1", "cam_1", "clip", "clp_new", 7)
     assert sorted(x.name for x in hit) == ["Done", "Gate at dawn"]
     assert st.shot(s.id).version().clip_id == "clp_1" and [t.id for t in st.shot(s.id).version().takes] == ["clp_new"]   # v2 keeps its clip, records the take

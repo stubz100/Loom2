@@ -17468,25 +17468,25 @@ Checks: offline 911 (2 new: the delivery rate, the conform's rates named), Vites
 warnings as before, settings audit 328 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone
 **95 / 95** (7.1 min) — the take's-composition scenario sees "24 fps (RIFE from 16)", names 25 and back to the shot's; the two final-shot
 scenarios read the plate's automatic choice on the dialog's preset. Screenshot sent.
-`
-`## 2026-11-13 21:58 — RS6f (D197 G2, proto02 05 A33–A35 · B25): Final's passes say their model and take the author's words and seed
-`
-`Part of RS6's run forms. No GPU job.
-`
-`- **The record:** \`LayerPass.prompt_text\` (none: the pass's own sentence — \`PASS_PROMPT\` for Clean up and Creative, \`FACE_PROMPT\` /
-`  \`LIPSYNC_PROMPT\` for the head); the graphs use it (the head's render in a face pass; the talking head's close-up keeps its own), and a face
-`  pass's later steps carry it (they reuse the recipe whole). \`POST …/layers/{lid}/pass\` takes \`words\` (blank: the pass's) beside the \`seed\`
-`  it already took. \`/capabilities.stage.layer_passes\` names each pass's model (the route's one choice) and its sentence (T8).
-`- **The Passes section** (\`FinalEditor.PassRunFields\`): the model the pass runs on, its words (the pass's own sentence as the placeholder)
-`  and the seed (blank: the layer's), sent with *Run the pass* (\`compositionStore.passWords\` / \`passSeed\`; another pass picked starts
-`  from its own words).
-`- **The exposure audit:** \`LayerPass.model_id\`, \`.seeds\` and \`.prompt_text\` allowed with their reasons (one model per pass, said; the form's
-`  \`seed\` and \`words\` set them); A34 / A35 struck (the 512 crop and the head-size band structural, the strength unused) — 22 fields and three
-`  server-built jobs owed.
-`- **A flake found and fixed:** *shells only* fitted its character from "the newest image" of the shared project — another picture each run,
-`  so the fitted pose, and which elbow is nearer the side view, changed; a picture of its own now (4 / 4 alone).
-`
-`Checks: offline 912 (1 new: the words and the seed reach the recipe, blank runs the pass's sentence, the capabilities' defaults), Vitest 832 +
-`3 skipped, typecheck + build, lint 63 warnings as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API
-`contract regenerated; e2e alone 94 / 95 (*shells only*, above) then **95 / 95** (7.1 min) — the final-shot scenario sees the model, the pass's sentence as the
-`placeholder, and runs Clean up with its own words.
+
+## 2026-11-13 21:58 — RS6f (D197 G2, proto02 05 A33–A35 · B25): Final's passes say their model and take the author's words and seed
+
+Part of RS6's run forms. No GPU job.
+
+- **The record:** `LayerPass.prompt_text` (none: the pass's own sentence — `PASS_PROMPT` for Clean up and Creative, `FACE_PROMPT` /
+  `LIPSYNC_PROMPT` for the head); the graphs use it (the head's render in a face pass; the talking head's close-up keeps its own), and a face
+  pass's later steps carry it (they reuse the recipe whole). `POST …/layers/{lid}/pass` takes `words` (blank: the pass's) beside the `seed`
+  it already took. `/capabilities.stage.layer_passes` names each pass's model (the route's one choice) and its sentence (T8).
+- **The Passes section** (`FinalEditor.PassRunFields`): the model the pass runs on, its words (the pass's own sentence as the placeholder)
+  and the seed (blank: the layer's), sent with *Run the pass* (`compositionStore.passWords` / `passSeed`; another pass picked starts
+  from its own words).
+- **The exposure audit:** `LayerPass.model_id`, `.seeds` and `.prompt_text` allowed with their reasons (one model per pass, said; the form's
+  `seed` and `words` set them); A34 / A35 struck (the 512 crop and the head-size band structural, the strength unused) — 22 fields and three
+  server-built jobs owed.
+- **A flake found and fixed:** *shells only* fitted its character from "the newest image" of the shared project — another picture each run,
+  so the fitted pose, and which elbow is nearer the side view, changed; a picture of its own now (4 / 4 alone).
+
+Checks: offline 912 (1 new: the words and the seed reach the recipe, blank runs the pass's sentence, the capabilities' defaults), Vitest 832 +
+3 skipped, typecheck + build, lint 63 warnings as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API
+contract regenerated; e2e alone 94 / 95 (*shells only*, above) then **95 / 95** (7.1 min) — the final-shot scenario sees the model, the pass's sentence as the
+placeholder, and runs Clean up with its own words.

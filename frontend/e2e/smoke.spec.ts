@@ -4072,6 +4072,30 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
 })
 
+test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
+  test.setTimeout(90_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Forms A ${tag}`, scene: 'new' })
+  const b = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Forms B ${tag}`, after: a.id, scene: 'new' })
+  type V = { settings: { still: { prompt_text: string } | null } | null }
+  const kept = async (sid: string) => (await api<{ versions: V[] }>('GET', `/story/shots/${sid}`)).versions[0].settings?.still?.prompt_text ?? null
+  await openShell(page, `clay/shot/${a.shot_id}`)
+  await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
+  await section(page, 'still')
+  const words = page.locator('.shot-tab textarea.shot-prompt')
+  await words.fill(`a lantern by the gate ${tag}`)
+  await expect.poll(() => kept(a.shot_id), { timeout: 10_000 }).toBe(`a lantern by the gate ${tag}`)        // on the version, not the browser
+  await page.locator(`.c-rail-shot[data-id="${b.shot_id}"]`).click()
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Forms B ${tag}`)
+  await section(page, 'still')
+  await expect(words).toHaveValue('')                                                                         // the other shot: nothing kept, its words empty
+  await page.locator(`.c-rail-shot[data-id="${a.shot_id}"]`).click()
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Forms A ${tag}`)
+  await section(page, 'still')
+  await expect(words).toHaveValue(`a lantern by the gate ${tag}`)                                             // and back: its own
+  expect(await kept(b.shot_id)).toBeNull()                                                                     // opening a shot writes nothing
+})
+
 test('Episode (U7a, D157 · proto01_UI2 05 §1): the cut editor in its own layer, the route\'s finals listed beside it — a shot owes its final, a click opens it in Shots at Final', async ({ page }) => {
   test.setTimeout(60_000)
   const tag = Date.now().toString(36)

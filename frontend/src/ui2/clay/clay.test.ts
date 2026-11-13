@@ -4,6 +4,7 @@ import type { ProfileVersion } from '../../api/types'
 import { clayReadiness } from '../world/readiness'
 import { placeOfHash, shotsOnStage } from './clayStore'
 import { railLayout, railState } from './railLayout'
+import { formsOf, startingForms } from './shotSettings'
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: '', outfit: '', colours: [], marks: '', body: null, anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, body_fit_from: null, model_asset_id: null, height_m: null,
@@ -73,5 +74,26 @@ describe('RS4: the shot rail (Q4)', () => {
     expect([railState(undefined), railState({ state: 'open', stage_id: null, clip_id: null }), railState({ state: 'open', stage_id: 's', clip_id: null }),
       railState({ state: 'open', stage_id: 's', clip_id: null, animatic: { asset_id: 'x' } }), railState({ state: 'open', stage_id: 's', clip_id: 'c' }), railState({ state: 'final', stage_id: 's', clip_id: 'c' })])
       .toEqual(['none', 'none', 'scene', 'animatic', 'processed', 'final'])
+  })
+})
+
+describe("RS4c: the shot's forms (PG9)", () => {
+  const shot = { method: 'clay', model_id: 'klein_9b', prompt_text: 'a lantern', refs: [{ asset_id: 'ast_a' }], count: 2, tier: 'draft', use_as_is: true, extra: 1 }
+  const panel = { ...{ start: 'ast_s', end: null, prompt: 'she turns', negative: '', use_negative: false, model_id: 'wan', preset: 'draft', steps: null, cfg: null, shift: null, tier: 'draft',
+    orientation: 'landscape', width: 832, height: 480, frames: 81, fps: 16, seed_mode: 'random', seed: 1, count: 1, beats: [{ frame: 3, asset_id: 'ast_b', strength: 0.5 }], camera: null }, panelOnly: true }
+  it("reads the stores in the record's shape (only the record's fields; a reference's note always there)", () => {
+    const f = formsOf(shot, { clipMethod: 'animate', guideKind: 'pose', shotStart: 'ast_c' }, panel)
+    expect(f.still).toEqual({ method: 'clay', model_id: 'klein_9b', prompt_text: 'a lantern', refs: [{ asset_id: 'ast_a', note: null }], count: 2, tier: 'draft', use_as_is: true })
+    expect(f.clip).toEqual({ method: 'animate', guide: 'pose', start: 'ast_c' })
+    expect(Object.keys(f.i2v)).not.toContain('panelOnly')
+  })
+  it("a version with nothing kept clears the shot's own content and keeps the tools; a kept part is taken whole", () => {
+    const now = formsOf(shot, { clipMethod: 'animate', guideKind: 'pose', shotStart: 'ast_c' }, panel)
+    const fresh = startingForms(null, now)
+    expect([fresh.still.prompt_text, fresh.still.refs, fresh.still.use_as_is, fresh.still.model_id, fresh.still.count]).toEqual(['', [], false, 'klein_9b', 2])
+    expect([fresh.clip.method, fresh.clip.start]).toEqual(['animate', null])
+    expect([fresh.i2v.start, fresh.i2v.prompt, fresh.i2v.beats, fresh.i2v.model_id, fresh.i2v.frames]).toEqual([null, '', [], 'wan', 81])
+    const kept = startingForms({ still: { ...now.still, prompt_text: 'kept' }, clip: null, i2v: null }, now)
+    expect([kept.still.prompt_text, kept.clip.start]).toEqual(['kept', null])
   })
 })

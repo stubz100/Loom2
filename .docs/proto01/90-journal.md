@@ -17287,3 +17287,25 @@ Checks: offline 905 (2 new: a line's pace kept, grouped, stamped and stale), Vit
 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone
 91 / 92 (*places in Clay*, the flake RS2c recorded — passed alone three times) then **92 / 92** (6.9 min), the Shots scenario now picks a
 line, sets its pace, adds a line from the track and finds the shot's camera on its row. Screenshot sent.
+
+## 2026-11-13 15:37 — RS4c (D197, proto02 01 §5.4; PG9): a shot's forms kept on its version — RS4 done
+
+The last part of RS4. No GPU job.
+
+- **The record:** `ShotVersion.settings` (`ShotSettings`: `still` — Clay's Still: method, model, words, references with their notes,
+  count, tier, as-is; `clip` — the stage clip: guided · animate, depth · pose, its start frame; `i2v` — Image to video's panel field for
+  field). Every field bounded, unknown fields refused; the job's recipe still checks the values at submit. `PUT
+  /story/shots/{sid}/versions/{vid}/settings` sets them part by part (a part given replaces it, null clears it, a part left out is kept); a
+  final version keeps the forms it was made with (422); *New version* carries them.
+- **The bench** (`ui2/clay/shotSettings.ts`): a shot opened on Clay's bench puts its version's forms in the stores once its scene is open
+  (opening a stage clears the references); a change made while the bench shows the shot is written back after 0.6 s, only the parts that
+  changed, and a pending write goes first when another shot opens. A version with nothing kept starts with the shot's own content cleared
+  (the words, the references, the start and end frames, the beats, the camera move) and the tools as they were (the model, the method, the
+  size, the seeds) — the last shot's prompt no longer shows on the next one. Before: the Still's and the clip's forms were the stage store's
+  alone, lost on a reload and carried from shot to shot; Image to video's was one per project in the browser.
+- **RS4 is done** (RS4a–c): Clay is the shot bench; Shots still holds the Flow and the header's editors until RS5.
+
+Checks: offline 906 (1 new), Vitest 830 + 3 skipped (2 new), typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model
+literals 0, agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has the new PUT); e2e alone **93 / 93**
+(6.9 min) with a new scenario: the Still's words written on the version, the next shot opened empty, the first back with its own, the
+second's version untouched by opening it.

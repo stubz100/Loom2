@@ -4168,6 +4168,48 @@
         "title": "ClipRecord",
         "type": "object"
       },
+      "ClipSettings": {
+        "additionalProperties": false,
+        "description": "Process's stage clip: LTX's IC-LoRA on a pass (`guided`, depth or pose) or Wan Animate on the pose (`animate`), and its start frame.",
+        "properties": {
+          "guide": {
+            "default": "depth",
+            "enum": [
+              "depth",
+              "pose"
+            ],
+            "title": "Guide",
+            "type": "string"
+          },
+          "method": {
+            "default": "guided",
+            "enum": [
+              "guided",
+              "animate"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "method",
+          "guide",
+          "start"
+        ],
+        "title": "ClipSettings",
+        "type": "object"
+      },
       "ClipUpdated": {
         "additionalProperties": true,
         "properties": {
@@ -12124,6 +12166,56 @@
         "title": "I2V",
         "type": "object"
       },
+      "I2VBeat": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "strength": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frame",
+          "asset_id",
+          "strength"
+        ],
+        "title": "I2VBeat",
+        "type": "object"
+      },
+      "I2VCamera": {
+        "additionalProperties": false,
+        "properties": {
+          "move": {
+            "maxLength": 40,
+            "title": "Move",
+            "type": "string"
+          },
+          "speed": {
+            "default": 1.0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Speed",
+            "type": "number"
+          }
+        },
+        "required": [
+          "move",
+          "speed"
+        ],
+        "title": "I2VCamera",
+        "type": "object"
+      },
       "I2VPreview": {
         "additionalProperties": true,
         "description": "`POST /recipes/preview` for an i2v recipe: snapped size and frames, the preset that runs, missing weights, ETA.",
@@ -12227,6 +12319,216 @@
           "count"
         ],
         "title": "I2VPreview",
+        "type": "object"
+      },
+      "I2VSettings": {
+        "additionalProperties": false,
+        "description": "Process's Image to video panel, as the panel holds it (`animateStore.AnimPanel`).",
+        "properties": {
+          "beats": {
+            "items": {
+              "$ref": "#/components/schemas/I2VBeat"
+            },
+            "maxItems": 32,
+            "title": "Beats",
+            "type": "array"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/I2VCamera"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cfg": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfg"
+          },
+          "count": {
+            "default": 1,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "fps": {
+            "default": 16,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "frames": {
+            "default": 81,
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "height": {
+            "default": 480,
+            "maximum": 4096.0,
+            "minimum": 64.0,
+            "title": "Height",
+            "type": "integer"
+          },
+          "model_id": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "negative": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Negative",
+            "type": "string"
+          },
+          "orientation": {
+            "default": "landscape",
+            "enum": [
+              "landscape",
+              "portrait",
+              "square"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "preset": {
+            "default": "draft",
+            "maxLength": 40,
+            "title": "Preset",
+            "type": "string"
+          },
+          "prompt": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "seed": {
+            "default": 1,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "seed_mode": {
+            "default": "random",
+            "enum": [
+              "random",
+              "fixed",
+              "increment"
+            ],
+            "title": "Seed Mode",
+            "type": "string"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "tier": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "hd",
+              "custom"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "use_negative": {
+            "default": false,
+            "title": "Use Negative",
+            "type": "boolean"
+          },
+          "width": {
+            "default": 832,
+            "maximum": 4096.0,
+            "minimum": 64.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "prompt",
+          "negative",
+          "use_negative",
+          "model_id",
+          "preset",
+          "steps",
+          "cfg",
+          "shift",
+          "tier",
+          "orientation",
+          "width",
+          "height",
+          "frames",
+          "fps",
+          "seed_mode",
+          "seed",
+          "count",
+          "beats",
+          "camera"
+        ],
+        "title": "I2VSettings",
         "type": "object"
       },
       "I2vCaps": {
@@ -23769,6 +24071,49 @@
         "title": "ShotRecipe",
         "type": "object"
       },
+      "ShotSettings": {
+        "additionalProperties": false,
+        "description": "RS4c: a version's kept forms — none of a part: the form's defaults (nothing kept yet).",
+        "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "i2v": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/I2VSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "still": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StillSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "still",
+          "clip",
+          "i2v"
+        ],
+        "title": "ShotSettings",
+        "type": "object"
+      },
       "ShotTake": {
         "description": "Something tried for a shot version: an image (a stage-shot result, a Catalogue image) or a clip; the version picks one of each.",
         "properties": {
@@ -24016,6 +24361,16 @@
               }
             ]
           },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShotSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stage_id": {
             "anyOf": [
               {
@@ -24104,7 +24459,8 @@
           "method",
           "stage_stamps",
           "stamps_revision",
-          "animatic"
+          "animatic",
+          "settings"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -25343,6 +25699,102 @@
           "models_root"
         ],
         "title": "StatePaths",
+        "type": "object"
+      },
+      "StillRef": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "asset_id",
+          "note"
+        ],
+        "title": "StillRef",
+        "type": "object"
+      },
+      "StillSettings": {
+        "additionalProperties": false,
+        "description": "Clay's Still: the method, the model (none: the method's measured default), the words, the references, the count and the tier.",
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "method": {
+            "default": "clay",
+            "maxLength": 40,
+            "title": "Method",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "prompt_text": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/StillRef"
+            },
+            "maxItems": 16,
+            "title": "Refs",
+            "type": "array"
+          },
+          "tier": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "full"
+            ],
+            "title": "Tier",
+            "type": "string"
+          },
+          "use_as_is": {
+            "default": false,
+            "title": "Use As Is",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "model_id",
+          "prompt_text",
+          "refs",
+          "count",
+          "tier",
+          "use_as_is"
+        ],
+        "title": "StillSettings",
         "type": "object"
       },
       "StoryBeat": {
@@ -43354,6 +43806,70 @@
           }
         },
         "summary": "Shot Scene",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/settings": {
+      "put": {
+        "description": "RS4c (D197, PG9): the version's forms, part by part (`still`, `clip`, `i2v`; null clears one) — what the Still, the stage clip and\nImage to video show when the shot opens. A final version keeps its own (422).",
+        "operationId": "shot_settings_story_shots__sid__versions__vid__settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Settings",
         "tags": [
           "story"
         ]

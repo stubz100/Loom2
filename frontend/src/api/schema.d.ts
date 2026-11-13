@@ -4719,6 +4719,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shot Settings
+         * @description RS4c (D197, PG9): the version's forms, part by part (`still`, `clip`, `i2v`; null clears one) — what the Still, the stage clip and
+         *     Image to video show when the shot opens. A final version keeps its own (422).
+         */
+        put: operations["shot_settings_story_shots__sid__versions__vid__settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/source": {
         parameters: {
             query?: never;
@@ -7001,6 +7022,26 @@ export interface components {
             };
             /** W */
             w: number;
+        };
+        /**
+         * ClipSettings
+         * @description Process's stage clip: LTX's IC-LoRA on a pass (`guided`, depth or pose) or Wan Animate on the pose (`animate`), and its start frame.
+         */
+        ClipSettings: {
+            /**
+             * Guide
+             * @default depth
+             * @enum {string}
+             */
+            guide: "depth" | "pose";
+            /**
+             * Method
+             * @default guided
+             * @enum {string}
+             */
+            method: "guided" | "animate";
+            /** Start */
+            start: string | null;
         };
         /** ClipUpdated */
         ClipUpdated: {
@@ -10209,6 +10250,25 @@ export interface components {
              */
             width?: number;
         };
+        /** I2VBeat */
+        I2VBeat: {
+            /** Asset Id */
+            asset_id: string;
+            /** Frame */
+            frame: number;
+            /** Strength */
+            strength: number;
+        };
+        /** I2VCamera */
+        I2VCamera: {
+            /** Move */
+            move: string;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+        };
         /**
          * I2VPreview
          * @description `POST /recipes/preview` for an i2v recipe: snapped size and frames, the preset that runs, missing weights, ETA.
@@ -10248,6 +10308,98 @@ export interface components {
             width: number;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * I2VSettings
+         * @description Process's Image to video panel, as the panel holds it (`animateStore.AnimPanel`).
+         */
+        I2VSettings: {
+            /** Beats */
+            beats: components["schemas"]["I2VBeat"][];
+            camera: components["schemas"]["I2VCamera"] | null;
+            /** Cfg */
+            cfg: number | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** End */
+            end: string | null;
+            /**
+             * Fps
+             * @default 16
+             */
+            fps: number;
+            /**
+             * Frames
+             * @default 81
+             */
+            frames: number;
+            /**
+             * Height
+             * @default 480
+             */
+            height: number;
+            /**
+             * Model Id
+             * @default
+             */
+            model_id: string;
+            /**
+             * Negative
+             * @default
+             */
+            negative: string;
+            /**
+             * Orientation
+             * @default landscape
+             * @enum {string}
+             */
+            orientation: "landscape" | "portrait" | "square";
+            /**
+             * Preset
+             * @default draft
+             */
+            preset: string;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /**
+             * Seed
+             * @default 1
+             */
+            seed: number;
+            /**
+             * Seed Mode
+             * @default random
+             * @enum {string}
+             */
+            seed_mode: "random" | "fixed" | "increment";
+            /** Shift */
+            shift: number | null;
+            /** Start */
+            start: string | null;
+            /** Steps */
+            steps: number | null;
+            /**
+             * Tier
+             * @default draft
+             * @enum {string}
+             */
+            tier: "draft" | "hd" | "custom";
+            /**
+             * Use Negative
+             * @default false
+             */
+            use_negative: boolean;
+            /**
+             * Width
+             * @default 832
+             */
+            width: number;
         };
         /** I2vCaps */
         I2vCaps: {
@@ -14967,6 +15119,15 @@ export interface components {
             template: string | null;
         };
         /**
+         * ShotSettings
+         * @description RS4c: a version's kept forms — none of a part: the form's defaults (nothing kept yet).
+         */
+        ShotSettings: {
+            clip: components["schemas"]["ClipSettings"] | null;
+            i2v: components["schemas"]["I2VSettings"] | null;
+            still: components["schemas"]["StillSettings"] | null;
+        };
+        /**
          * ShotTake
          * @description Something tried for a shot version: an image (a stage-shot result, a Catalogue image) or a clip; the version picks one of each.
          */
@@ -15052,6 +15213,7 @@ export interface components {
                 [key: string]: number;
             } | null;
             recipe: components["schemas"]["ShotRecipe"] | null;
+            settings: components["schemas"]["ShotSettings"] | null;
             /** Stage Id */
             stage_id: string | null;
             /** Stage Revision */
@@ -15523,6 +15685,49 @@ export interface components {
             state: string;
         } & {
             [key: string]: unknown;
+        };
+        /** StillRef */
+        StillRef: {
+            /** Asset Id */
+            asset_id: string;
+            /** Note */
+            note: string | null;
+        };
+        /**
+         * StillSettings
+         * @description Clay's Still: the method, the model (none: the method's measured default), the words, the references, the count and the tier.
+         */
+        StillSettings: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Method
+             * @default clay
+             */
+            method: string;
+            /** Model Id */
+            model_id: string | null;
+            /**
+             * Prompt Text
+             * @default
+             */
+            prompt_text: string;
+            /** Refs */
+            refs: components["schemas"]["StillRef"][];
+            /**
+             * Tier
+             * @default draft
+             * @enum {string}
+             */
+            tier: "draft" | "full";
+            /**
+             * Use As Is
+             * @default false
+             */
+            use_as_is: boolean;
         };
         /**
          * StoryBeat
@@ -26248,6 +26453,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SceneBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_settings_story_shots__sid__versions__vid__settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
             };
         };
         responses: {

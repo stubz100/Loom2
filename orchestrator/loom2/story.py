@@ -438,6 +438,82 @@ class Animatic(BaseModel):
     recorded_at: str = Field(default_factory=utc_now)
 
 
+# ---- RS4c (D197, proto02 01 §5.4; PG9): the forms a shot is made with, kept on its version — the Still's (Clay), the stage clip's and Image
+# to video's (Process). They lived in the browser (the Still's and the clip's not even across a reload; Image to video's once per project).
+# Every field is a form's own; the job's recipe checks the values at submit, these only keep them. Unknown fields are refused.
+class StillRef(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    asset_id: str
+    note: str | None = Field(None, max_length=500)
+
+
+class StillSettings(BaseModel):
+    """Clay's Still: the method, the model (none: the method's measured default), the words, the references, the count and the tier."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    method: str = Field("clay", max_length=40)
+    model_id: str | None = None
+    prompt_text: str = Field("", max_length=4000)
+    refs: list[StillRef] = Field(default_factory=list, max_length=16)
+    count: int = Field(1, ge=1, le=8)
+    tier: Literal["draft", "full"] = "draft"
+    use_as_is: bool = False
+
+
+class ClipSettings(BaseModel):
+    """Process's stage clip: LTX's IC-LoRA on a pass (`guided`, depth or pose) or Wan Animate on the pose (`animate`), and its start frame."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    method: Literal["guided", "animate"] = "guided"
+    guide: Literal["depth", "pose"] = "depth"
+    start: str | None = None
+
+
+class I2VBeat(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    frame: int = Field(ge=0)
+    asset_id: str
+    strength: float = Field(ge=0, le=1)
+
+
+class I2VCamera(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    move: str = Field(max_length=40)
+    speed: float = Field(1.0, ge=0, le=4)
+
+
+class I2VSettings(BaseModel):
+    """Process's Image to video panel, as the panel holds it (`animateStore.AnimPanel`)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    start: str | None = None
+    end: str | None = None
+    prompt: str = Field("", max_length=4000)
+    negative: str = Field("", max_length=4000)
+    use_negative: bool = False
+    model_id: str = Field("", max_length=120)
+    preset: str = Field("draft", max_length=40)
+    steps: int | None = Field(None, ge=1, le=200)
+    cfg: float | None = Field(None, ge=0, le=30)
+    shift: float | None = Field(None, ge=0, le=30)
+    tier: Literal["draft", "hd", "custom"] = "draft"
+    orientation: Literal["landscape", "portrait", "square"] = "landscape"
+    width: int = Field(832, ge=64, le=4096)
+    height: int = Field(480, ge=64, le=4096)
+    frames: int = Field(81, ge=1, le=2000)
+    fps: int = Field(16, ge=1, le=120)
+    seed_mode: Literal["random", "fixed", "increment"] = "random"
+    seed: int = Field(1, ge=0)
+    count: int = Field(1, ge=1, le=16)
+    beats: list[I2VBeat] = Field(default_factory=list, max_length=32)
+    camera: I2VCamera | None = None
+
+
+class ShotSettings(BaseModel):
+    """RS4c: a version's kept forms — none of a part: the form's defaults (nothing kept yet)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    still: StillSettings | None = None
+    clip: ClipSettings | None = None
+    i2v: I2VSettings | None = None
+
+
 class ShotVersion(BaseModel):
     """One version of a shot (loom R62): where it is made (a stage camera, or nothing — a clip from Animate), the frame and the one clip it
     owns, every take tried; `final` fixes the clip the Flow and the Episode bind (one per version, loom R166). `stage_revision` is the
@@ -461,6 +537,7 @@ class ShotVersion(BaseModel):
     stage_stamps: dict[str, str] | None = None    # D178 (W56): the stage as it read it, part by part (shot_graph.stage_stamps), at `stamps_revision`
     stamps_revision: int | None = None
     animatic: Animatic | None = None              # C3 (D181, §4.6, Q6): the lit clay recorded through the camera, a clip under the shot's home
+    settings: ShotSettings | None = None          # RS4c (D197, PG9): the Still's, the stage clip's and Image to video's forms, kept on the version
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -1432,6 +1509,26 @@ class _ShotMixin:
         st, copy = copy_camera(self.ws, stage_id, camera_id)               # type: ignore[attr-defined]
         return copy.id, st.revision
 
+    def set_shot_settings(self, sid: str, vid: str, parts: dict[str, Any]) -> Shot:
+        """RS4c (PG9): the forms of an open version, part by part — a part given replaces that part (null clears it: the form's defaults again);
+        a part left out is kept. A final version keeps the forms it was made with."""
+        unknown = set(parts) - {"still", "clip", "i2v"}
+        if unknown:
+            raise ValueError(f"unknown settings part {sorted(unknown)[0]!r}")
+        checked = ShotSettings.model_validate(parts)                    # each part checked before the record is touched
+
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            v = next((x for x in part.versions if x.id == vid), None)
+            if v is None:
+                raise KeyError(f"{sid} has no version {vid}")
+            if v.state != "open":
+                raise ValueError(f"version {vid} is final — its forms are the ones it was made with; a new version takes them further")
+            cur = v.settings.model_dump() if v.settings else {}
+            merged = ShotSettings.model_validate({**cur, **{k: getattr(checked, k).model_dump() if getattr(checked, k) is not None else None for k in parts}})
+            nv = v.model_copy(update={"settings": None if merged == ShotSettings() else merged})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
+
     def new_shot_version(self, sid: str) -> Shot:
         """A copy of the current version's pointers (the source, the frame and the clip — no files, no takes), open, now the current one."""
         def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
@@ -1440,7 +1537,8 @@ class _ShotMixin:
             v = ShotVersion(id=f"v{n}", stage_id=src.stage_id, camera_id=src.camera_id, stage_revision=src.stage_revision, frame_asset_id=src.frame_asset_id,
                             clip_id=src.clip_id, derived_from=src.id, recipe=src.recipe.model_copy(deep=True) if src.recipe else None,   # RC0: the plan and its history carry over
                             range=dict(src.range) if src.range else None, words=src.words, method=src.method,   # K: the shot's own range, words and method …
-                            stage_stamps=dict(src.stage_stamps) if src.stage_stamps else None, stamps_revision=src.stamps_revision)   # … and D178's stamps (no false stale)
+                            stage_stamps=dict(src.stage_stamps) if src.stage_stamps else None, stamps_revision=src.stamps_revision,   # … and D178's stamps (no false stale)
+                            settings=src.settings.model_copy(deep=True) if src.settings else None)   # RS4c: and the forms it was made with
             return part.model_copy(update={"versions": [*part.versions, v], "current": v.id})
         return self._change_part(sid, apply)
 

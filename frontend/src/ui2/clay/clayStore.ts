@@ -140,6 +140,7 @@ export const useClay = create<ClayState>()((set, get) => ({
     writeHash(`#clay/shot/${s.id}${m === 'scene' ? '' : `/${m}`}`)                       // the place at once, with the mode shown (the parts load after)
     const shots = await import('../shots/shotsStore')
     await shots.openShotStage()
+    await (await import('./shotSettings')).applyShotSettings()                              // RS4c (PG9): the shot's own forms, after the scene opened
     if (m === 'scene') {
       const { useStage } = await import('../../suites/stage/stageStore')
       if (opts.record) useStage.getState().setMode('record')                              // C3: Record again ▸ from the shot's row
@@ -244,5 +245,7 @@ export function startClay(): () => void {
     if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
     if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
   })
-  return () => { offSession(); offNav(); window.removeEventListener('hashchange', onHash) }
+  let offForms: (() => void) | null = null, gone = false
+  void import('./shotSettings').then((m) => { if (!gone) offForms = m.startShotSettings() })   // RS4c: a form changed on the bench is the shot's
+  return () => { gone = true; offSession(); offNav(); offForms?.(); window.removeEventListener('hashchange', onHash) }
 }

@@ -1980,6 +1980,21 @@ async def shot_recipe_graph(svc: Svc, sid: str, version: str | None = None):
     return g.model_dump(by_alias=True)
 
 
+@router.put("/story/shots/{sid}/versions/{vid}/settings", response_model=Shot)
+async def shot_settings(svc: Svc, sid: str, vid: str, body: dict[str, Any]):
+    """RS4c (D197, PG9): the version's forms, part by part (`still`, `clip`, `i2v`; null clears one) — what the Still, the stage clip and
+    Image to video show when the shot opens. A final version keeps its own (422)."""
+    ws, _, _ = svc.require_project()
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).set_shot_settings, sid, vid, body)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:                                          # pydantic's ValidationError too
+        raise HTTPException(422, str(e)[:600])
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
 @router.put("/story/shots/{sid}/versions/{vid}/template", response_model=Shot)
 async def shot_template(svc: Svc, sid: str, vid: str, body: TemplateBody):
     ws, _, _ = svc.require_project()

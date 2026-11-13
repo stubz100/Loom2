@@ -318,6 +318,7 @@
  "PUT /story/profiles/{pid}/versions/{vid}/set/bake",
  "PUT /story/profiles/{pid}/versions/{vid}/set/run",
  "PUT /story/profiles/{pid}/versions/{vid}/shell",
+ "PUT /story/shots/{sid}/versions/{vid}/settings",
  "PUT /story/shots/{sid}/versions/{vid}/source",
  "PUT /story/shots/{sid}/versions/{vid}/template",
  "PUT /story/world",

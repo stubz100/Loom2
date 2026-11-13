@@ -231,6 +231,10 @@ interface CompState {
   passStrength: number
   passMouth: PassMouth                                   // AE4d (lipsync): the talking head drives the mouth, or the lip-sync model redraws it
   passScope: PassScope                                   // AE4e: this layer, or the stack from it down
+  passWords: string                                      // RS6f (B25): what the pass is told — blank: the pass's own sentence (/capabilities.stage.layer_passes)
+  passSeed: number | null                                // RS6f: the run's seed — none: the layer's
+  setPassWords: (words: string) => void
+  setPassSeed: (seed: number | null) => void
   setPass: (preset: PassPreset, strength?: number) => void
   setMouth: (mouth: PassMouth) => void
   setScope: (scope: PassScope) => void
@@ -398,7 +402,7 @@ export const useComposition = create<CompState>((set, get) => {
   }
   return {
     finalId: null, final: null, comp: null, frame: 0, playing: false, shown: null, fetching: false, filled: 0, error: null,
-    layers: [], selected: null, props: [], propsAt: null, parentXfs: [], keysOf: {}, uidOf: {}, busy: false, masks: [], maskTool: 'off', selectedMask: null, poly: [], maskView: 'lines', editorTab: 'props', passPreset: 'cleanup', passStrength: 0.1, passMouth: 'head', passScope: 'layer', effects: [], fxValues: {}, catalog: {}, before: null,
+    layers: [], selected: null, props: [], propsAt: null, parentXfs: [], keysOf: {}, uidOf: {}, busy: false, masks: [], maskTool: 'off', selectedMask: null, poly: [], maskView: 'lines', editorTab: 'props', passPreset: 'cleanup', passStrength: 0.1, passMouth: 'head', passScope: 'layer', passWords: '', passSeed: null, effects: [], fxValues: {}, catalog: {}, before: null,
     loadLayers: async () => {
       const fid = get().finalId
       if (!fid || !get().comp) { set({ layers: [] }); return }
@@ -508,7 +512,9 @@ export const useComposition = create<CompState>((set, get) => {
       return ok
     },
     // ---- D118 (AE4a): passes ----
-    setPass: (preset, strength) => set({ passPreset: preset, passStrength: strength ?? PASS_STRENGTH[preset] }),
+    setPass: (preset, strength) => set({ passPreset: preset, passStrength: strength ?? PASS_STRENGTH[preset], ...(preset !== get().passPreset ? { passWords: '' } : {}) }),   // another pass: its own words
+    setPassWords: (passWords) => set({ passWords }),
+    setPassSeed: (passSeed) => set({ passSeed }),
     setMouth: (mouth) => set({ passMouth: mouth }),
     setScope: (scope) => set({ passScope: scope }),
     pointLayerId: () => { const s = get(); const cl = s.comp?.layers.find((l) => l.layer === s.selected); return cl && cl.kind !== 'processing' ? cl.id : null },
@@ -569,7 +575,7 @@ export const useComposition = create<CompState>((set, get) => {
       const below = s.passScope === 'below'
       const lid = point ?? (below ? s.pointLayerId() : s.finalLayerId())
       if (!s.finalId || !lid) { useSession.getState().toast(below ? 'Pick the layer the processing starts from' : 'A pass runs on a character layer or the plate', 'info'); return false }
-      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: s.passScope } })
+      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: s.passScope, words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
       useSession.getState().toast(below ? `${PASS_LABEL[s.passPreset]} pass queued over the stack from the layer down — a processing layer lands above it`
         : `${PASS_LABEL[s.passPreset]} pass queued on the layer — its take lands as the layer's source`

@@ -60,6 +60,9 @@ STRUCTURAL = {
 }
 
 ALLOW: dict[str, str] = {
+    "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",
+    "LayerPass.seeds": "RS6f — the Passes form's `seed` (one run, one seed; none: the layer's) — the route's PassBody.seed sets it",
+    "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
     "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
     "T2I.size_policy": "how a size off the model's grid is snapped — the panel shows the snapped size (T8), the policy is the server's",
@@ -87,7 +90,6 @@ OWED: dict[str, str] = {
     "MatteSequence.mode": "RS6 — a character layer's matte step",
     "MatteSequence.text": "RS6 — as above (the UI sends 'person')",
     "MatteSequence.threshold": "RS6 — as above",
-    "LayerPass.model_id": "RS6 — the passes' model tiles",
     "TTS.speed": "RS4 — the Lines track's editor (the store sends 1)",
     "I2I.steps": "RS9 — Edit's AI tab",
     "I2I.loras": "RS9 — Edit's AI tab (Make has the slots)",
@@ -99,7 +101,6 @@ OWED: dict[str, str] = {
     "Segment.max_size": "RS9 — Edit's Select",
     "I2V.loras": "RS6 — Process's Generate steps",
     "StageShot.te_id": "RS6 — Process's Still (the encoder picker Make has)",
-    "LayerPass.seeds": "RS6 — the passes' run forms",
     "Inpaint.max_pixels": "RS9 — Edit's AI tab",
     "Instruct.max_pixels": "RS9 — Edit's AI tab",
     "Segment.threshold": "RS9 — Edit's Select",
@@ -111,7 +112,8 @@ ROUTES_OWED: list[str] = [
     # A31 a character layer's performance — struck by RS6d: its form (preset, pose strength, view, words, seed); the window (D163) and the
     #     77-frame batches (E23a) are structural
     "A28 / A29 the plate along the path and its keyframe Fills — RS6",
-    "A34 / A35 the face pass and lip-sync — RS6",
+    # A34 / A35 the face pass and lip-sync — struck by RS6f: the model said, the words and the seed in the Passes form; the 512 crop and the
+    #     head-size band (E45) are structural, the strength unused (the head is rendered whole)
     "A38 the stage clip (model, guide strength, seed) — RS6",
     "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults; the forms are World's, the Bin's import has no version) — RS9",
 ]

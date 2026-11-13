@@ -166,6 +166,23 @@ function ProcessingBody({ layer }: { layer: number }) {
   )
 }
 
+/** RS6f (D197 G2, A33–A35 · B25): the pass's model, its words (blank: the pass's own sentence, shown) and its seed — run with the pass. */
+function PassRunFields({ preset }: { preset: string }) {
+  const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { label: string | null; words: string }> } | undefined)?.layer_passes?.[preset])
+  const words = useComposition((s) => s.passWords)
+  const seed = useComposition((s) => s.passSeed)
+  if (!caps) return null
+  return (
+    <div className="pass-run" data-pass-run={preset}>
+      <div className="kv"><span>model</span><span className="w-val" data-pass-model>{caps.label ?? 'not in this build'}</span></div>
+      <label className="kv"><span>words <Help text="What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm face for the face pass, the line spoken for lip-sync." /></span>
+        <input type="text" aria-label="the pass's words" placeholder={caps.words} value={words} onChange={(e) => cp().setPassWords(e.target.value)} /></label>
+      <label className="kv"><span>seed</span>
+        <input type="number" aria-label="the pass's seed" min={0} placeholder="the layer's" value={seed ?? ''} onChange={(e) => cp().setPassSeed(e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} /></label>
+    </div>
+  )
+}
+
 function PassesBody() {
   const finalId = useComposition((s) => s.finalId)
   const selected = useComposition((s) => s.selected)
@@ -216,6 +233,7 @@ function PassesBody() {
         </span>
         <Help text="Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++)." />
       </div>}
+      <PassRunFields preset={preset} />
       <div className="verbs">
         {!head && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />

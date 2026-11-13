@@ -171,7 +171,21 @@ def _stage(svc: Services, variant: str) -> dict:
                    "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
         break
     return {"methods": methods, "passes": list(STAGE_PASSES), "default": "clay" if "clay" in methods else (next(iter(methods)) if methods else None), "clip": clip,
-            "animate": animate}
+            "animate": animate, "layer_passes": _layer_passes(variant, animate)}
+
+
+def _layer_passes(variant: str, animate: dict | None) -> dict:
+    """RS6f (D197 G2, A33–A35 · B25): Final's passes — the model each runs on (the route's choice: Clean up on Wan 2.2's low-noise expert,
+    Creative on LTX-2.3 with its depth IC-LoRA, Face and Lip-sync on Wan Animate) and the sentence each is told unless the author writes
+    another (T8: what the worker runs)."""
+    from .engine.graphs import FACE_PROMPT, LIPSYNC_PROMPT, PASS_PROMPT
+    out: dict[str, dict] = {}
+    for preset, graph in (("cleanup", "wan22"), ("creative", "ltx23")):
+        spec = next((s for s in registry.video_specs() if s.graph == graph and _offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)
+        out[preset] = {"model_id": spec.id if spec else None, "label": spec.label if spec else None, "words": PASS_PROMPT}
+    for preset, words in (("face", FACE_PROMPT), ("lipsync", LIPSYNC_PROMPT)):
+        out[preset] = {"model_id": animate.get("model_id") if animate else None, "label": animate.get("label") if animate else None, "words": words}
+    return out
 
 
 def _story(svc: Services, variant: str) -> dict:

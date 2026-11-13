@@ -1548,7 +1548,7 @@ def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: s
         g["1s"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": float(ep.shift)}}
         g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "wan", "device": "default"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vae}}
-        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": PASS_PROMPT, "clip": ["2", 0]}}
+        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.prompt_text or PASS_PROMPT, "clip": ["2", 0]}}   # RS6f: the author's words, else the pass's
         g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": spec.video.negative, "clip": ["2", 0]}}
         g["20"] = {"class_type": "LoadVideo", "inputs": {"file": i["video"]}}
         g["21"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["20", 0]}}
@@ -1577,7 +1577,7 @@ def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: s
         g["2"] = {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": te1, "clip_name2": te2, "type": "ltxv"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vvae}}
         g["99a"] = {"class_type": "VAELoader", "inputs": {"vae_name": avae}}
-        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": PASS_PROMPT, "clip": ["2", 0]}}
+        g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.prompt_text or PASS_PROMPT, "clip": ["2", 0]}}   # RS6f: the author's words, else the pass's
         g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": spec.video.negative, "clip": ["2", 0]}}
         g["7"] = {"class_type": "LTXVConditioning", "inputs": {"positive": ["5", 0], "negative": ["6", 0], "frame_rate": float(fps)}}
         g["30"] = {"class_type": "LoadVideo", "inputs": {"file": i["video"]}}
@@ -1603,7 +1603,7 @@ def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: s
                "width": w, "height": h, "frames": frames, "fps": fps, "pad": list(i.get("pad") or [0, 0]), "seed": int(seed), "scope": recipe.scope}
     if i.get("pid"):                                                      # AE4e: a processing layer — what went in, for the record
         summary["processing"] = {"pid": i["pid"], "below": list(i.get("below") or []), "signature": i.get("signature")}
-    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=PASS_PROMPT)
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=recipe.prompt_text or PASS_PROMPT)
 
 
 FACE_PROMPT = "the character's head and shoulders, following the motion, a calm natural face, sharp, soft light"
@@ -1661,7 +1661,7 @@ def build_face_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: st
         _, te = roster.require(roles.te.default)
         _, vae = roster.require(roles.vae)
         ep = video.presets.get("draft") or next(iter(video.presets.values()))
-        prompt = LIPSYNC_PROMPT if i.get("face") else FACE_PROMPT
+        prompt = recipe.prompt_text or (LIPSYNC_PROMPT if i.get("face") else FACE_PROMPT)   # RS6f: the author's words for the head, else the pass's
         g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}}
         g["1l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": lora, "strength_model": 1.0}}
         g["1s"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1l", 0], "shift": float(ep.shift or 8.0)}}

@@ -17433,6 +17433,18 @@
             "minimum": 0.02,
             "title": "Strength",
             "type": "number"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
           }
         },
         "title": "PassBody",

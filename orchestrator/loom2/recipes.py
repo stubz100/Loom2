@@ -608,6 +608,7 @@ class LayerPass(BaseModel):
     strength: float = Field(0.10, ge=0.02, le=0.9)
     model_id: str
     step: PassStep | None = None                  # AE4c: the face pass's chain position (required for face / lipsync)
+    prompt_text: str | None = Field(None, max_length=1000)   # RS6f (B25): the words the pass is told; none: the preset's own sentence (graphs.PASS_PROMPT / FACE_PROMPT / LIPSYNC_PROMPT)
     mouth: Literal["head", "model"] = "head"      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
     scope: Literal["layer", "below"] = "layer"    # AE4e: the layer's own frames, or the stack from this layer down flattened — a processing layer
     seeds: list[int] = Field(default_factory=lambda: [0])

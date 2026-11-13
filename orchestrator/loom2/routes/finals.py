@@ -1036,6 +1036,7 @@ class PassBody(BaseModel):
     seed: int | None = None
     mouth: Literal["head", "model"] = "head"       # AE4d (lipsync): the S2V talking head drives the mouth, or the lip-sync model redraws it
     scope: Literal["layer", "below"] = "layer"     # AE4e: this layer's frames, or the stack from this layer down (a processing layer)
+    words: str | None = Field(None, max_length=1000)   # RS6f (B25): what the pass is told; blank: the pass's own sentence (/capabilities.stage.passes)
 
 
 class SourceBody(BaseModel):
@@ -1150,6 +1151,9 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
         if spec is None:
             raise HTTPException(422, f"the {body.preset} pass's model is not in this build")
         recipe["model_id"] = spec.id
+    if body.words and body.words.strip():                              # RS6f: the author's words, carried through a face pass's steps
+        recipe["prompt_text"] = body.words.strip()
+        payload["words"] = recipe["prompt_text"]
     try:
         jobs = svc.queue.submit(recipe, origin=JobOrigin(suite="stage", surface=FINAL_LAYER_SURFACE, ref=fid, payload=payload))
     except ValueError as e:

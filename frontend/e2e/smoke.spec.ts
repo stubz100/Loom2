@@ -1501,8 +1501,12 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   // composition follows; the original shown again; the take dropped
   await editor.locator('.segmented button', { hasText: 'Passes' }).click()
   await editor.locator('.pass-tile[data-pass="cleanup"]').click()
+  await expect(editor.locator('[data-pass-model]')).not.toHaveText('not in this build')                    // RS6f (A33): the model it runs on, said
+  await expect(editor.locator(`input[aria-label="the pass's words"]`)).toHaveAttribute('placeholder', /sharp and clean/)   // its own sentence, shown
+  await editor.locator(`input[aria-label="the pass's words"]`).fill('the same street, sharp hands')
   await editor.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass').map((j) => j.status).join(','), { timeout: 90_000 }).toBe('done')
+  expect((await api<{ items: { kind: string; recipe: { prompt_text?: string } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass')!.recipe.prompt_text).toBe('the same street, sharp hands')
   await expect(editor.locator('.take-list li[data-take^="take_"]')).toHaveCount(1, { timeout: 15_000 })
   await expect(editor.locator('.take-list li[data-take^="take_"]')).toHaveClass(/shown/)
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 18/, { timeout: 15_000 })   // the composition took the layer's new source (the effect's removal was 17)
@@ -4625,7 +4629,7 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await expect.poll(async () => (await api<{ items: Anim[] }>('GET', '/stages/animations')).items.find((x) => x.name === `Bow ${tag}`)?.try_on ?? null, { timeout: 10_000 }).toBe(who.id)
   // the skeleton bench's 3D pane: the left elbow (the nearer one: the side view looks from the figure's left) dragged a little is placed by hand; Reset puts it back — on an A-pose (the bench needs
   // the picture), its body fitted by itself (D161) and its shell queued by the fit (D183) and landed on the fake engine
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture(tag)                                                                     // its own picture: the fit (and which elbow is nearer) the same every run
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   type Ver = { versions: { body_fit_from: string | null; shell_asset_id: string | null }[] }
   await expect.poll(async () => (await api<Ver>('GET', `/story/profiles/${who.id}`)).versions[0].body_fit_from, { timeout: 60_000 }).toBeTruthy()

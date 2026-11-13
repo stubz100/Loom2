@@ -12454,6 +12454,8 @@ export interface components {
              * @default 0.1
              */
             strength?: number;
+            /** Words */
+            words?: string | null;
         };
         /** PassesBody */
         PassesBody: {

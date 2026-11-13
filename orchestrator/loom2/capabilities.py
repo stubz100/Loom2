@@ -13,6 +13,7 @@ from .roster import ROSTER_BY_ID
 from .services import Services
 from . import matting, native
 from .tools import facesim
+from .finals import PerformSettings
 
 RECIPES = ["t2i", "inpaint", "i2i", "upscale", "segment", "i2v"]
 SHIFT_NODE_DEFAULTS = {"base": 0.5, "max": 1.15}                 # ModelSamplingFlux's own defaults
@@ -166,6 +167,7 @@ def _stage(svc: Services, variant: str) -> dict:
                    "missing": missing, "seconds": spec.recipes.guide_seconds, "kinds": ["pose"], "fps": spec.geometry.fps, "frame_step": spec.geometry.frame_step,
                    "size": list(spec.geometry.size or []), "frames_max": spec.geometry.frames, "figures_max": spec.recipes.guide_figures,
                    "presets": list(spec.video.presets),                                  # RS2c (G2): the turn test's form
+                   "perform": PerformSettings().model_dump(),                            # RS6d (A31, T8): a character layer's form, as the worker runs it
                    "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
         break
     return {"methods": methods, "passes": list(STAGE_PASSES), "default": "clay" if "clay" in methods else (next(iter(methods)) if methods else None), "clip": clip,

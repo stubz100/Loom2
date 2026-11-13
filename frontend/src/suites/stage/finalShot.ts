@@ -16,6 +16,8 @@ import { useStory } from '../story/storyStore'
 import { bodyHash, keyframesOf, sampleDoc, withKey, type SkeletonKey } from './anim'
 import { st, type SequenceRenderer } from './stageStore'
 import { navigate } from '../../frame/router'
+import type { components } from '../../api/schema'
+export type PerformSettings = components['schemas']['PerformSettings-Output']
 
 export type Rate = 16 | 24
 export interface PlanLayer { id: string; kind: 'plate' | 'figure' | 'prop' | 'shadows'; name: string; object_id: string | null; profile_id: string | null; version: string | null }
@@ -379,6 +381,9 @@ interface FinalsState {
   /** PF1: one step of filling the plate (the poll drives it). */
   fill: (id: string) => Promise<void>
   /** PS5c: perform a character layer (Wan Animate in chained batches); a seed given is a re-take. */
+  /** RS6d (A31): a character layer's performance form, its draft until the run sends it (keyed fid:layer). */
+  performDraft: Record<string, { settings: PerformSettings; seed: number | null }>
+  setPerformDraft: (id: string, layer: string, d: { settings: PerformSettings; seed: number | null }) => void
   perform: (id: string, layer: string, seed?: number, opts?: { fromBatch?: number; stage?: boolean }) => Promise<void>
   /** CS3 (proto01_UIcast 06 §2.10): *the skeleton changed* — the layer's guide drawn again with the stage's skeleton now, then the whole
    *  layer performed again (its seed kept). */
@@ -534,12 +539,17 @@ export const useFinals = create<FinalsState>((set, get) => ({
       else await get().perform(id, layer, l.seed, k ? { fromBatch: k } : undefined)
     } catch (e) { useSession.getState().toast(`${l.name}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
   },
+  performDraft: {},
+  setPerformDraft: (id, layer, d) => set({ performDraft: { ...get().performDraft, [`${id}:${layer}`]: d } }),
   perform: async (id, layer, seed, opts) => {
     const f = get().finals.find((x) => x.id === id)
     const l = f?.layers.find((x) => x.id === layer)
     if (!f || !l) return
+    const draft = get().performDraft[`${id}:${layer}`]                                // RS6d (A31): the form's settings, kept on the layer as it runs
     try {
-      const r = await unwrap(http.POST('/finals/{fid}/layers/{lid}/run', { params: { path: { fid: id, lid: layer } }, body: { seed: seed ?? null, from_batch: opts?.fromBatch ?? 0, stage: !!opts?.stage } }))
+      const r = await unwrap(http.POST('/finals/{fid}/layers/{lid}/run', { params: { path: { fid: id, lid: layer } },
+        body: { seed: seed ?? draft?.seed ?? null, from_batch: opts?.fromBatch ?? 0, stage: !!opts?.stage, ...(draft ? { settings: draft.settings } : {}) } }))
+      if (draft) { const { [`${id}:${layer}`]: _gone, ...rest } = get().performDraft; set({ performDraft: rest }) }
       const how = opts?.stage ? 'staged' : 'queued'
       useSession.getState().toast(opts?.fromBatch ? `${l.name}: from batch ${opts.fromBatch + 1} of ${r.batches} again with a new seed — ${how}` : performedText(l.name, r, how), 'info')
       await get().load()

@@ -67,6 +67,18 @@ def built_plate(st: Any) -> str | None:
     return o.place_set.sources[0].asset_id if o.place_set.sources else next(f.texture_asset_id for f in o.place_set.faces if f.texture_asset_id)
 
 
+class PerformSettings(BaseModel):
+    """RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the
+    guide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they
+    mostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these
+    defaults, which every performance before RS6d ran with."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    preset: str = Field("draft", max_length=40)
+    pose_strength: float = Field(1.0, ge=0.2, le=2.0)
+    reference: Literal["auto", "front", "back", "side"] = "auto"
+    tail: str = Field(CHARACTER_TAIL, max_length=600)
+
+
 class FinalLayer(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     id: str
@@ -91,6 +103,7 @@ class FinalLayer(BaseModel):
     frames_done: int = 0                           # the layer's own sequence on disk (`frames/`): the projected plate, a character's performance …
     job_ids: list[str] = Field(default_factory=list)   # the jobs that made (or make) the layer
     seed: int = 0                                  # PS5c: a character layer's performance seed (a re-take takes another)
+    perform: PerformSettings | None = None         # RS6d (A31): its performance's settings as last run (none: the defaults)
     reference_asset_id: str | None = None          # PS5c: the animation reference placed where the figure starts (E23c: no ghost)
     guide_asset_id: str | None = None              # PS5c: the pose sequence as one video; CA3: the plate's depth sequence
     batches: list[dict[str, Any]] = Field(default_factory=list)   # PS5c: [{k, job_id, clip_id}] in order
@@ -336,6 +349,24 @@ def mostly_side(kps: list) -> str | None:
     if not faced or len(sides) * 2 <= len(faced):
         return None
     return "right" if sides.count("right") > sides.count("left") else "left"
+
+
+def reference_chosen(v: Any, kps: list, choice: str) -> tuple[str | None, bool, str | None, bool]:
+    """RS6d (A31): the reference the author chose — `auto` is D158 / D175's (`reference_for`); the back or the side asked for must exist
+    (ValueError says which is missing); the side is mirrored to the way the frames face when they read as a profile."""
+    if choice == "auto":
+        return reference_for(v, kps)
+    if choice == "front":
+        return v.anim_ref_asset_id, False, None, False
+    if choice == "back":
+        if not v.anim_ref_back_asset_id:
+            raise ValueError("the character has no back view yet — make it in World, or let the frames choose (auto)")
+        return v.anim_ref_back_asset_id, True, None, False
+    side = getattr(v, "anim_ref_side_asset_id", None)
+    if not side:
+        raise ValueError("the character has no side view yet — make it in World, or let the frames choose (auto)")
+    facing = mostly_side(kps) if kps else None
+    return side, False, facing or "left", facing == "right"
 
 
 def reference_for(v: Any, kps: list) -> tuple[str | None, bool, str | None, bool]:
@@ -637,9 +668,10 @@ def character_recipe(f: "Final", layer: "FinalLayer", model_id: str, prompt: str
     """One batch of a character layer: Wan Animate Move (Draft) on the layer's pose guide, with its placed reference, at the final's size
     and rate — D163: at the window's when the layer is performed in one; a later batch continues the previous one (E23a W1)."""
     w, h = WINDOW if layer.window else (f.size["w"], f.size["h"])
+    s = layer.perform or PerformSettings()                                    # RS6d (A31): the layer's own settings
     return {"kind": "i2v", "model_id": model_id, "start_asset": layer.reference_asset_id, "prompt_text": prompt, "frames": batch["frames"], "fps": f.rate,
-            "width": w, "height": h, "preset": "draft", "seeds": [layer.seed],
-            "guide": {"asset_id": layer.guide_asset_id, "kind": "pose", "strength": 1.0},
+            "width": w, "height": h, "preset": s.preset, "seeds": [layer.seed],
+            "guide": {"asset_id": layer.guide_asset_id, "kind": "pose", "strength": s.pose_strength},
             "chain": {"clip_id": clip_id, "carry": CARRY, "offset": batch["offset"]}}
 
 

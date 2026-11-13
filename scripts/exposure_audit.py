@@ -108,7 +108,8 @@ OWED: dict[str, str] = {
 
 # jobs the server builds with fixed values (proto02 05 §A) — printed, struck as their run forms land
 ROUTES_OWED: list[str] = [
-    "A31 a character layer's performance (Wan Animate: preset, prompt tail, window, batches, pose strength, seed) — RS6",
+    # A31 a character layer's performance — struck by RS6d: its form (preset, pose strength, view, words, seed); the window (D163) and the
+    #     77-frame batches (E23a) are structural
     "A28 / A29 the plate along the path and its keyframe Fills — RS6",
     "A34 / A35 the face pass and lip-sync — RS6",
     "A38 the stage clip (model, guide strength, seed) — RS6",

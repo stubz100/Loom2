@@ -17420,3 +17420,26 @@ The second half of RS6c. No backend change; no GPU job.
 
 Checks: Vitest 831 + 3 skipped, typecheck + build, lint 63 warnings as before; e2e alone **95 / 95** (7.1 min) with a new scenario: the
 picture refused as a shot's start (G4), then the motion test from it in Sketches — the job no shot's, the clip in the Sketches. Screenshot sent.
+
+## 2026-11-13 20:26 — RS6d (D197 G2, proto02 05 A31 · B25): a character layer's performance has a run form
+
+Part of RS6's run forms; the rest is RS6e. No GPU job.
+
+- **The record:** `PerformSettings` kept on the final's layer (`FinalLayer.perform`, Q16): Wan Animate's **preset** (the spec's), the **pose
+  strength** (the guide's, 0.2–2; 1 as every performance before), the **view** it is performed from (`auto` — D158 / D175's choice by the
+  frames — or front, back, side; one the character lacks is refused, said which) and the **words after the sheet** (`CHARACTER_TAIL` the
+  default, B25's lead made editable). `character_recipe` runs them for every batch; `POST …/layers/{lid}/run` takes `settings` (kept on the
+  layer; none: what the layer keeps, else the defaults) and checks the preset against the model's. `/capabilities.stage.animate.perform` gives
+  the defaults (T8).
+- **The form** (`FinalPanel.PerformForm` on `frame/RunForm`): under a character layer's *settings ▾* — the tile, the preset, the pose, the
+  view, the words, the seed (the next one for a re-take) — *Perform with these ▶* / *Re-take with these ▶*; the draft goes with the run.
+  The run form's rows now shrink and wrap their choices in a narrow column (`runForm.css`).
+- **The exposure audit:** A31 struck from the jobs owed a form (the window, D163, and the 77-frame batches, E23a, are structural) — four left.
+- **Moved to RS6e:** the output's size and rate as the shot's (A30, A43): the render's RIFE conform is hard-wired to 24 and is generalised
+  there, with the plate's paths, the passes' forms, the presets' hidden fields and the other prompt leads.
+
+Checks: offline 909 (1 new: the defaults as before, the form's settings run and kept, a re-run without them, the refusals), Vitest 831 + 3
+skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems (four
+server-built jobs owed), the API contract regenerated; e2e alone **95 / 95** (7.1 min) — the final-shot scenario performs its character
+through the form (the pose 0.8 and the words run, kept on the layer); after the run form's CSS, the scenarios with run forms again (5 / 6:
+*a place's set*, the not-repeat-safe one RS2c recorded, passed alone twice). Screenshot sent.

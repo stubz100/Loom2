@@ -1346,14 +1346,22 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(page.locator('.final-section [data-plan] .hint')).toContainText(/owe ≈ \d+ min/)
   await expect(page.locator('.final-section [data-stage-runs]')).toBeVisible()
   // PS5c: the character layer — its reference (the anim ref; not keyable off a plain ground here, so padded), Wan Animate on the fake engine, one batch of 9
-  await page.locator('.final-section li[data-kind="figure"] button', { hasText: 'Perform' }).click()
-  type Fig = Lay & { batches: { k: number; job_id: string; clip_id: string | null }[]; guide_asset_id: string | null; reference_asset_id: string | null }
+  // RS6d (A31): its performance's form — the pose's strength and the words set, the take run with them and kept on the layer
+  await page.locator('.final-section li[data-kind="figure"] .perform-settings').click()
+  const perfForm = page.locator('.final-section [data-testid="perform-form"]')
+  await expect(perfForm).toBeVisible()
+  await perfForm.locator('[data-field="pose_strength"] input').fill('0.8'); await perfForm.locator('[data-field="pose_strength"] input').press('Enter')
+  await perfForm.locator('[data-field="tail"] input').fill('she walks to the gate, plain background, static camera.'); await perfForm.locator('[data-field="tail"] input').press('Enter')
+  await perfForm.locator('button', { hasText: 'Perform with these' }).click()
+  type Fig = Lay & { batches: { k: number; job_id: string; clip_id: string | null }[]; guide_asset_id: string | null; reference_asset_id: string | null; perform: { pose_strength: number; tail: string } | null }
   const figOf = async () => (await api<{ layers: Fig[] }>('GET', `/finals/${fin.id}`)).layers.find((l) => l.id === fin.layers[1].id)!
   await expect.poll(async () => { const p = await figOf(); return `${p.status} ${p.frames_done}` }, { timeout: 60_000 }).toBe('done 9')
   const fig = await figOf()
   expect(fig.batches).toHaveLength(1); expect(fig.batches[0].clip_id).toBeTruthy(); expect(fig.guide_asset_id).toBeTruthy()
-  const perf = (await api<{ items: { id: string; recipe: { kind: string; guide: { kind: string }; chain: { offset: number } | null; frames: number } }[] }>('GET', '/jobs')).items.find((j) => j.id === fig.batches[0].job_id)!
+  const perf = (await api<{ items: { id: string; recipe: { kind: string; guide: { kind: string; strength?: number }; chain: { offset: number } | null; frames: number } }[] }>('GET', '/jobs')).items.find((j) => j.id === fig.batches[0].job_id)!
   expect(perf.recipe.guide.kind).toBe('pose'); expect(perf.recipe.chain?.offset).toBe(0); expect(perf.recipe.frames).toBe(9)
+  expect((perf.recipe.guide as { strength: number }).strength).toBe(0.8)                                       // RS6d: the form's, run …
+  expect(fig.perform).toMatchObject({ pose_strength: 0.8, tail: 'she walks to the gate, plain background, static camera.' })   // … and kept on the layer
   await expect(page.locator('.final-section li[data-kind="figure"] button', { hasText: 'Re-take' })).toBeVisible()
   await expect(page.locator('.final-section li[data-kind="figure"] [data-batch="0"]')).toHaveClass(/b-done/, { timeout: 15_000 })   // CA4: the plan follows
   const matteJob = (await api<{ items: { id: string; kind: string; status: string }[] }>('GET', '/jobs')).items.find((j) => fig.job_ids.includes(j.id) && j.kind === 'matte_sequence')

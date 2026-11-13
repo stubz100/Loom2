@@ -250,3 +250,6 @@
 /* RS4b (D197, 01 §5.4): the shot's camera on its row; a figure with no shell yet, a ghost, with its way to World */
 .outl-row .shot-cam { color: var(--accent); white-space: nowrap; }
 .outl-row .ghost-tag { font-size: 10px; color: var(--warn); white-space: nowrap; padding: 0 4px; }
+/* RS6d (A31): a character layer's performance form, folded under its row */
+.final-section li .perform-settings.active { border-color: var(--accent); }
+.final-section li .perform-form-wrap { flex-basis: 100%; width: 100%; margin-top: 4px; }

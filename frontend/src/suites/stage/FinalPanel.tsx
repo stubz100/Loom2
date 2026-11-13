@@ -9,7 +9,8 @@ import { CommandButton } from '../../frame/CommandButton'
 import { markUsed, runCommand } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { showMenu } from '../../frame/ContextMenu'
-import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll } from './finalShot'
+import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings } from './finalShot'
+import { RunForm, type RunField } from '../../frame/RunForm'
 import { askConfirm } from '../../store/session'
 import { ModelCards } from '../../frame/ModelCards'
 import { st, useStage } from './stageStore'
@@ -94,7 +95,36 @@ function LayerIdentity({ l }: { l: FinalLayer }) {
     identity {mean.toFixed(2)}{low ? ' · low' : ''}</span>
 }
 
+/** RS6d (D197 G2, A31 · B25): a character layer's performance form — Wan Animate's tile, its preset, how hard the pose holds it, the view it
+ *  is performed from (auto: chosen by the frames) and the words after the sheet, with the seed; kept on the layer as it runs (Q16). */
+function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
+  const caps = useSession((s) => s.capabilities?.stage?.animate) as ({ model_id: string; label: string; health: string; seconds?: number | null; presets?: string[]; perform?: PerformSettings } | null | undefined)
+  const draft = useFinals((s) => s.performDraft[`${f.id}:${l.id}`])
+  if (!caps) return <span className="hint">No pose-driven model in this build.</span>
+  const base = { ...(caps.perform ?? { preset: 'draft', pose_strength: 1, reference: 'auto', tail: '' }), ...((l.perform ?? {}) as Partial<PerformSettings>) } as PerformSettings
+  const now = draft ?? { settings: base, seed: null }
+  const presets = caps.presets?.length ? caps.presets : ['draft']
+  const fields: RunField[] = [
+    { key: 'preset', label: 'preset', kind: 'choice', options: presets.map((x) => ({ value: x, label: x })), help: "Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time)." },
+    { key: 'pose_strength', label: 'pose', kind: 'number', min: 0.2, max: 2, step: 0.05, help: 'How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.' },
+    { key: 'reference', label: 'view', kind: 'choice', options: [{ value: 'auto', label: 'by the frames', hint: 'D158 / D175: the back when most frames face away, the side in profile, else the front' },
+      { value: 'front', label: 'front' }, { value: 'back', label: 'back' }, { value: 'side', label: 'side' }],
+      help: "Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front." },
+    { key: 'tail', label: 'words', kind: 'text', placeholder: caps.perform?.tail ?? '', help: "The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown." },
+    { key: 'seed', label: 'seed', kind: 'number', min: 0, max: 2147483647, step: 1, help: `The take's seed — this layer ran ${l.seed}; Re-take takes the next one unless one is set here.` },
+  ]
+  const values = { ...now.settings, seed: now.seed ?? (l.batches.length ? l.seed + 1 : l.seed) } as unknown as Record<string, number | string>
+  const set = (key: string, value: number | string) => useFinals.getState().setPerformDraft(f.id, l.id, key === 'seed' ? { ...now, seed: Number(value) }
+    : { ...now, settings: { ...now.settings, [key]: key === 'tail' && !String(value).trim() ? (caps.perform?.tail ?? '') : value } as PerformSettings })
+  return <RunForm testId="perform-form" models={[{ id: caps.model_id, label: caps.label, health: caps.health, seconds: caps.seconds ?? null, measured: true }]} model={caps.model_id} onModel={() => undefined}
+    fields={fields} values={values} onChange={set}>
+    <button type="button" className="quiet" disabled={working} onClick={() => void useFinals.getState().perform(f.id, l.id, now.seed ?? (l.batches.length ? l.seed + 1 : undefined))}>
+      {l.batches.length ? 'Re-take with these ▶' : 'Perform with these ▶'}</button>
+  </RunForm>
+}
+
 function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {
+  const [form, setForm] = useState(false)
   const projecting = useFinals((s) => s.projecting === f.id)
   const filling = useFinals((s) => (s.filling?.id === f.id ? s.filling.what : null))
   const plate = l.kind === 'plate'
@@ -157,6 +187,9 @@ function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {
       {picture && (l.status === 'passes' || l.status === 'failed') && !projecting && <button className="quiet" onClick={() => void useFinals.getState().plate(f.id)}
         title={l.method === 'set' ? "The built set's baked and filled faces along the camera path, rendered here in seconds (no Klein still, no drift: the set is the place)" : "The set's picture through its relief along the camera path, rendered here in seconds (no Klein still: the picture is the place)"}>Render the plate</button>}
       {plate && !picture && (l.status === 'passes' || l.status === 'failed') && <button className="quiet" onClick={() => void useFinals.getState().plate(f.id)} title="A Klein Stage shot of the bare set at the first frame, with the Shot tab's prompt and references (no people, no objects: they are layers)">Make the plate</button>}
+      {l.kind === 'figure' && <button className={`chip perform-settings${form ? ' active' : ''}`} aria-expanded={form} onClick={(e) => { e.stopPropagation(); setForm(!form) }}
+        title="Its performance's settings — the preset, the pose, the view, the words, the seed (RS6d)">settings ▾</button>}
+      {l.kind === 'figure' && form && <div className="perform-form-wrap" onClick={(e) => e.stopPropagation()}><PerformForm f={f} l={l} working={working} /></div>}
       {l.kind === 'figure' && !working && <button className="quiet" onClick={l.status === 'done' ? retake : () => void useFinals.getState().perform(f.id, l.id)}
         title={l.status === 'done' ? 'Perform it again with a new seed (the other layers stay)' : "The figure's character (its animation reference, placed where the figure starts) performs its pose sequence through Wan Animate, in 77-frame batches"}>
         {l.status === 'done' ? 'Re-take' : 'Perform'}</button>}

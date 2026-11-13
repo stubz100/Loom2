@@ -8796,6 +8796,16 @@
             "title": "Passes",
             "type": "object"
           },
+          "perform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformSettings-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "profile_id": {
             "anyOf": [
               {
@@ -8961,6 +8971,7 @@
           "frames_done",
           "job_ids",
           "seed",
+          "perform",
           "reference_asset_id",
           "guide_asset_id",
           "batches",
@@ -17554,6 +17565,88 @@
         "title": "PathStep",
         "type": "object"
       },
+      "PerformSettings-Input": {
+        "additionalProperties": false,
+        "description": "RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the\nguide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they\nmostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these\ndefaults, which every performance before RS6d ran with.",
+        "properties": {
+          "pose_strength": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.2,
+            "title": "Pose Strength",
+            "type": "number"
+          },
+          "preset": {
+            "default": "draft",
+            "maxLength": 40,
+            "title": "Preset",
+            "type": "string"
+          },
+          "reference": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "front",
+              "back",
+              "side"
+            ],
+            "title": "Reference",
+            "type": "string"
+          },
+          "tail": {
+            "default": "moving exactly as the pose shows. Plain studio background, static camera.",
+            "maxLength": 600,
+            "title": "Tail",
+            "type": "string"
+          }
+        },
+        "title": "PerformSettings",
+        "type": "object"
+      },
+      "PerformSettings-Output": {
+        "additionalProperties": false,
+        "description": "RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the\nguide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they\nmostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these\ndefaults, which every performance before RS6d ran with.",
+        "properties": {
+          "pose_strength": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.2,
+            "title": "Pose Strength",
+            "type": "number"
+          },
+          "preset": {
+            "default": "draft",
+            "maxLength": 40,
+            "title": "Preset",
+            "type": "string"
+          },
+          "reference": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "front",
+              "back",
+              "side"
+            ],
+            "title": "Reference",
+            "type": "string"
+          },
+          "tail": {
+            "default": "moving exactly as the pose shows. Plain studio background, static camera.",
+            "maxLength": 600,
+            "title": "Tail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "pose_strength",
+          "reference",
+          "tail"
+        ],
+        "title": "PerformSettings",
+        "type": "object"
+      },
       "PixelsPut": {
         "properties": {
           "h": {
@@ -21403,6 +21496,16 @@
               }
             ],
             "title": "Seed"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PerformSettings-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stage": {
             "default": false,

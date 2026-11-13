@@ -8887,6 +8887,7 @@ export interface components {
             passes: {
                 [key: string]: number;
             };
+            perform: components["schemas"]["PerformSettings-Output"] | null;
             /** Profile Id */
             profile_id: string | null;
             /** Prompt */
@@ -12509,6 +12510,66 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PerformSettings
+         * @description RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the
+         *     guide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they
+         *     mostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these
+         *     defaults, which every performance before RS6d ran with.
+         */
+        "PerformSettings-Input": {
+            /**
+             * Pose Strength
+             * @default 1
+             */
+            pose_strength?: number;
+            /**
+             * Preset
+             * @default draft
+             */
+            preset?: string;
+            /**
+             * Reference
+             * @default auto
+             * @enum {string}
+             */
+            reference?: "auto" | "front" | "back" | "side";
+            /**
+             * Tail
+             * @default moving exactly as the pose shows. Plain studio background, static camera.
+             */
+            tail?: string;
+        };
+        /**
+         * PerformSettings
+         * @description RS6d (D197 G2, proto02 05 A31): how a character layer is performed — Wan Animate's preset, how hard the pose sequence holds it (the
+         *     guide's strength), which of the character's views it is performed from (`auto`: D158 / D175's choice by the frames — the back when they
+         *     mostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these
+         *     defaults, which every performance before RS6d ran with.
+         */
+        "PerformSettings-Output": {
+            /**
+             * Pose Strength
+             * @default 1
+             */
+            pose_strength: number;
+            /**
+             * Preset
+             * @default draft
+             */
+            preset: string;
+            /**
+             * Reference
+             * @default auto
+             * @enum {string}
+             */
+            reference: "auto" | "front" | "back" | "side";
+            /**
+             * Tail
+             * @default moving exactly as the pose shows. Plain studio background, static camera.
+             */
+            tail: string;
+        };
         /** PixelsPut */
         PixelsPut: {
             /** H */
@@ -14013,6 +14074,7 @@ export interface components {
             from_batch?: number;
             /** Seed */
             seed?: number | null;
+            settings?: components["schemas"]["PerformSettings-Input"] | null;
             /**
              * Stage
              * @default false

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..bins import home_now
 from ..compositions import Composition, CompositionStore
 from ..effectcraft import EffectCraftError
-from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore
+from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore, PerformSettings
 from ..recipes import RenderSettings
 from ..schemas import Deleted
 from ..stages import StageStore
@@ -458,6 +458,7 @@ class RunBody(BaseModel):
     from_batch: int = Field(0, ge=0)               # CA5: re-take from this batch on (the batches before it kept; a new seed unless one is given)
     stage: bool = False                            # CA4: staged in the queue (released by Run staged — an overnight start), not queued
     then_owed: bool = False                        # D164: its face work (the face pass or lip-sync, as owed) queued after its matte
+    settings: PerformSettings | None = None        # RS6d (A31): the performance's settings — kept on the layer; none: the layer's own (else the defaults)
 
 
 class RunQueued(BaseModel):
@@ -478,7 +479,7 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     starts (E23c: no ghost), Wan Animate Move on the layer's pose sequence in 77-frame batches (E23a W1), each batch queuing the next.
     A run again is a re-take of this layer alone."""
     from ..catalogue import Catalogue  # noqa: F401  (typing)
-    from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, CHARACTER_TAIL, WINDOW, character_recipe, layer_window, place_reference, plan_batches, reference_for, to_window
+    from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, WINDOW, character_recipe, layer_window, place_reference, plan_batches, reference_chosen, to_window
     from ..origin import JobOrigin
     from ..story import StoryStore, compose_sheet
     from ..models import registry
@@ -506,14 +507,24 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     spec = next((s for s in registry.animate_specs() if registry.offered(s, svc.app.settings.variant)), None)
     if spec is None:
         raise HTTPException(422, "no pose-driven model in this build")
+    settings = body.settings or layer.perform or PerformSettings()                # RS6d (A31): what the form sent, else what the layer keeps
+    offered = list(spec.video.presets) if spec.video else ["draft"]
+    if settings.preset not in offered:
+        raise HTTPException(422, f"{spec.label} has the presets {', '.join(offered)}, not {settings.preset!r}")
+    if body.settings is not None:
+        f = await asyncio.to_thread(store.update_layer, fid, lid, perform=settings)
+        layer = next(x for x in f.layers if x.id == lid)
     # D158 (E42): a layer whose frames mostly face away is performed from the back A-pose (when the version has one) with the words for it;
     # D175 (E54): one mostly in profile from the side view, mirrored to the way it faces
     kps = await asyncio.to_thread(store.keypoints, fid, lid)
-    anim_ref, behind, facing, mirror = reference_for(v, kps)
+    try:
+        anim_ref, behind, facing, mirror = reference_chosen(v, kps, settings.reference)   # RS6d: auto, or the view the author chose
+    except ValueError as e:
+        raise HTTPException(422, f"{p.name}: {e}")
     ref = cat.get(anim_ref)
     if ref is None:
         raise HTTPException(422, "the animation reference is missing from the Catalogue")
-    prompt = f"{p.name}, {compose_sheet(v, name=p.name)}, {BACK_WORDS + '. ' if behind else ''}{CHARACTER_TAIL}"
+    prompt = f"{p.name}, {compose_sheet(v, name=p.name)}, {BACK_WORDS + '. ' if behind else ''}{settings.tail.strip()}"   # RS6d (B25): the words after the sheet, the author's
     if body.from_batch:                                                      # CA5: re-take from a batch on, the batches before it kept
         from ..boxes import sig
         if layer.window_sig and layer.window_sig != sig(layer.window or []):  # D165: the kept batches were made in the old window

@@ -17253,3 +17253,10 @@ audit 0 problems (no backend change: offline suite and API contract untouched); 
 scenario, two real races above) → **92 / 92** (6.9 min). Screenshots of Scene, Process and Final sent. Owed in RS4b: the Lines track and its
 editor in the Inspector (Q19), the camera and the cast in the outliner, the Still's and the stage clip's settings kept on the shot and the
 Image to video panel's per shot (PG9); Shots' header made read-only is RS5.
+
+## 2026-11-13 14:45 — RS3's migration written on the author's word
+
+`scripts/rs3_migrate.py --write` on both projects (no orchestrator running on them; `stages/` and `story/` copied aside first, in the
+session's scratchpad): **stubz002** — the Flow group *place01* no longer names stg_b7ac5d21; **propo02-followed** — *Cobbled street*
+(stg_ce587b59, one thing on it) got its shot outside the route (sht_2278235c, node_cf4ac87f, camera cam_acbf3549), the empty unused *Scene*
+(stg_aca29e45) deleted, the two *Cobbled street* groups no longer name stg_387698e9 / stg_fc61321c. A dry run afterwards: 0 changes on both.

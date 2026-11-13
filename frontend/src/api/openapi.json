@@ -338,6 +338,61 @@
         "title": "AnimTestQueued",
         "type": "object"
       },
+      "AnimTestSettings-Input": {
+        "description": "RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The\ndefaults are CA0's: the Draft preset, seed 0, the turn's own words.",
+        "properties": {
+          "preset": {
+            "default": "draft",
+            "title": "Preset",
+            "type": "string"
+          },
+          "prompt_text": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "title": "AnimTestSettings",
+        "type": "object"
+      },
+      "AnimTestSettings-Output": {
+        "description": "RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The\ndefaults are CA0's: the Draft preset, seed 0, the turn's own words.",
+        "properties": {
+          "preset": {
+            "default": "draft",
+            "title": "Preset",
+            "type": "string"
+          },
+          "prompt_text": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "preset",
+          "seed",
+          "prompt_text"
+        ],
+        "title": "AnimTestSettings",
+        "type": "object"
+      },
       "AnimTestUpload": {
         "description": "CA0: a turn on the spot rendered by the client from the version's body (the Stage's own pose renderer) — PNG frames put through\n`PUT /blobs/{sha}`, in order, with their COCO-18 keypoints.",
         "properties": {
@@ -365,6 +420,16 @@
             "default": "",
             "title": "Prompt Text",
             "type": "string"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnimTestSettings-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "size": {
             "additionalProperties": {
@@ -18752,6 +18817,16 @@
             ],
             "title": "Anim Ref Side Asset Id"
           },
+          "anim_test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnimTestSettings-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "anim_test_clip_id": {
             "anyOf": [
               {
@@ -19129,6 +19204,7 @@
           "body_points",
           "anim_ref_note",
           "anim_test_clip_id",
+          "anim_test",
           "set_run",
           "mesh",
           "shell_asset_id",
@@ -22384,6 +22460,26 @@
             ],
             "title": "Relief",
             "type": "string"
+          },
+          "texel_m": {
+            "anyOf": [
+              {
+                "maximum": 0.2,
+                "minimum": 0.005,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texel M"
+          },
+          "words": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "object"
           }
         },
         "title": "SetRun",
@@ -22464,6 +22560,26 @@
             ],
             "title": "Relief",
             "type": "string"
+          },
+          "texel_m": {
+            "anyOf": [
+              {
+                "maximum": 0.2,
+                "minimum": 0.005,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texel M"
+          },
+          "words": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "object"
           }
         },
         "required": [
@@ -22475,7 +22591,9 @@
           "crowd_strength",
           "loop_model_id",
           "loop_preset",
-          "clean_feather"
+          "clean_feather",
+          "texel_m",
+          "words"
         ],
         "title": "SetRun",
         "type": "object"
@@ -24310,6 +24428,14 @@
           "model_id": {
             "title": "Model Id",
             "type": "string"
+          },
+          "presets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Presets",
+            "type": "array"
           },
           "seconds": {
             "anyOf": [

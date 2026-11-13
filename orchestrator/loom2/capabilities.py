@@ -165,6 +165,7 @@ def _stage(svc: Services, variant: str) -> dict:
         animate = {"model_id": spec.id, "label": spec.label, "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"),
                    "missing": missing, "seconds": spec.recipes.guide_seconds, "kinds": ["pose"], "fps": spec.geometry.fps, "frame_step": spec.geometry.frame_step,
                    "size": list(spec.geometry.size or []), "frames_max": spec.geometry.frames, "figures_max": spec.recipes.guide_figures,
+                   "presets": list(spec.video.presets),                                  # RS2c (G2): the turn test's form
                    "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
         break
     return {"methods": methods, "passes": list(STAGE_PASSES), "default": "clay" if "clay" in methods else (next(iter(methods)) if methods else None), "clip": clip,
@@ -289,9 +290,13 @@ def _set(variant: str) -> dict:
         return {"id": s.id, "label": s.label, "short": s.short or s.label, "hint": s.hint}
     fit = registry.get(registry.default_model("set", variant)) if any(s.recipes.default_for and "set" in s.recipes.default_for for s in registry.SPECS.values()) else None
     default = registry.default_model("i2v", variant)
-    loops = sorted((s for s in registry.SPECS.values() if s.recipes.flf and _offered(s, variant)), key=lambda s: (s.id != default, s.order))
+    from .place_sets import SET_WORDS, TEXEL_BY_KIND
+    from .story import loops as can_loop
+    loops = sorted((s for s in registry.SPECS.values() if can_loop(s) and _offered(s, variant)), key=lambda s: (s.id != default, s.order))
     return {"fit_models": [card(fit)] if fit is not None else [],
-            "loop_models": [{**card(s), "presets": list(s.video.presets), "seconds": s.estimates.base_seconds} for s in loops]}
+            "loop_models": [{**card(s), "presets": list(s.video.presets), "seconds": s.estimates.base_seconds} for s in loops],
+            "words": [{"key": k, "label": label, "default": text} for k, (label, text) in SET_WORDS.items()],   # RS2c: the sentences and their defaults
+            "texel_by_kind": dict(TEXEL_BY_KIND)}
 
 
 def _mesh(svc: Services, variant: str) -> dict:

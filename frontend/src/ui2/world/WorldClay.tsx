@@ -23,6 +23,7 @@ const SkeletonParts = lazy(() => import('../../suites/stage/SkeletonBench').then
 const RigPanel = lazy(() => import('../../suites/stage/RigPanel'))
 const CastBody = lazy(() => import('../../suites/story/CastBody').then((m) => ({ default: m.CastBody })))
 const PropModel = lazy(() => import('../../suites/story/CastParts').then((m) => ({ default: m.PropModel })))
+const AnimTestForm = lazy(() => import('../../suites/story/AnimTestForm').then((m) => ({ default: m.AnimTestForm })))   // RS2c: the turn test's run form
 const MeshRunForm = lazy(() => import('../../suites/story/MeshRunForm').then((m) => ({ default: m.MeshRunForm })))   // RS2: the shell's run form
 const PlaceSetSection = lazy(() => import('../../suites/story/CastSet').then((m) => ({ default: m.PlaceSetSection })))
 
@@ -76,7 +77,7 @@ function Builder({ p, v }: { p: Profile; v: Version }) {
         <h3>Shell <Help text="The 3D model of the A-pose front, made in the background: the clay the character's figures are drawn in. The form is what runs — also when a fitted body queues the shell by itself (D183)." /></h3>
         <MeshRunForm p={p} v={v} testId="shell-run-form"><CommandButton id="cast.shell.make" text /><MakeShells /></MeshRunForm>
         <h3>Test <Help text="The turn test: the figure turning on the spot, performed from the A-pose on the shots' own guide — a GPU job; its cost is asked first." /></h3>
-        <div className="w-verbs"><CommandButton id="story.cast.testAnimRef" text /></div></section></Part>}
+        <AnimTestForm p={p} v={v}><CommandButton id="story.cast.testAnimRef" text /></AnimTestForm></section></Part>}
       {p.cls === 'prop' && <Part label="The model" quiet="line"><PropModel p={p} v={v} /></Part>}
       {p.cls === 'place' && <Part label="The set" quiet="line" fallback={<section className="place-set" />}><PlaceSetSection p={p} v={v} /></Part>}
     </div>

@@ -5455,6 +5455,50 @@ export interface components {
             model_id: string;
         };
         /**
+         * AnimTestSettings
+         * @description RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The
+         *     defaults are CA0's: the Draft preset, seed 0, the turn's own words.
+         */
+        "AnimTestSettings-Input": {
+            /**
+             * Preset
+             * @default draft
+             */
+            preset?: string;
+            /**
+             * Prompt Text
+             * @default
+             */
+            prompt_text?: string;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed?: number;
+        };
+        /**
+         * AnimTestSettings
+         * @description RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The
+         *     defaults are CA0's: the Draft preset, seed 0, the turn's own words.
+         */
+        "AnimTestSettings-Output": {
+            /**
+             * Preset
+             * @default draft
+             */
+            preset: string;
+            /**
+             * Prompt Text
+             * @default
+             */
+            prompt_text: string;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+        };
+        /**
          * AnimTestUpload
          * @description CA0: a turn on the spot rendered by the client from the version's body (the Stage's own pose renderer) — PNG frames put through
          *     `PUT /blobs/{sha}`, in order, with their COCO-18 keypoints.
@@ -5477,6 +5521,7 @@ export interface components {
              * @default
              */
             prompt_text?: string;
+            settings?: components["schemas"]["AnimTestSettings-Input"] | null;
             /** Size */
             size: {
                 [key: string]: number;
@@ -12905,6 +12950,7 @@ export interface components {
             anim_ref_note: string | null;
             /** Anim Ref Side Asset Id */
             anim_ref_side_asset_id: string | null;
+            anim_test: components["schemas"]["AnimTestSettings-Output"] | null;
             /** Anim Test Clip Id */
             anim_test_clip_id: string | null;
             /**
@@ -14384,6 +14430,12 @@ export interface components {
              * @enum {string}
              */
             relief?: "cut" | "sheet";
+            /** Texel M */
+            texel_m?: number | null;
+            /** Words */
+            words?: {
+                [key: string]: string;
+            };
         };
         /**
          * SetRun
@@ -14433,6 +14485,12 @@ export interface components {
              * @enum {string}
              */
             relief: "cut" | "sheet";
+            /** Texel M */
+            texel_m: number | null;
+            /** Words */
+            words: {
+                [key: string]: string;
+            };
         };
         /**
          * SetSource
@@ -15159,6 +15217,11 @@ export interface components {
             missing: string[];
             /** Model Id */
             model_id: string;
+            /**
+             * Presets
+             * @default []
+             */
+            presets?: string[];
             /** Seconds */
             seconds?: number | null;
             /** Size */

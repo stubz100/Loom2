@@ -23,7 +23,7 @@ from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_prompt import ShotPrompt, shot_prompt
-from ..story import FOR_SHOT, Animatic, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, loops, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -820,8 +820,8 @@ async def profile_set_run_put(svc: Svc, pid: str, vid: str, body: SetRun):
     ws, _, _ = svc.require_project()
     if body.loop_model_id:
         spec = registry.get(body.loop_model_id)
-        if spec is None or not registry.offered(spec, svc.app.settings.variant) or not spec.recipes.flf:
-            raise HTTPException(422, f"{body.loop_model_id!r} runs no first-to-last-frame loop in this build")
+        if spec is None or not registry.offered(spec, svc.app.settings.variant) or not loops(spec):
+            raise HTTPException(422, f"{body.loop_model_id!r} runs no first-to-last-frame loop of 81 frames at 16 fps in this build")
         if body.loop_preset not in spec.video.presets:
             raise HTTPException(422, f"{spec.label} has no preset {body.loop_preset!r}")
     try:
@@ -1203,6 +1203,7 @@ class AnimTestUpload(BaseModel):
     keypoints: list[Any] = []
     prompt_text: str = ""
     stage: bool = False
+    settings: AnimTestSettings | None = None      # RS2c (G2, Q16): the form's preset, seed and words — kept on the version; None = what it keeps
 
 
 class AnimTestQueued(BaseModel):
@@ -1259,9 +1260,16 @@ async def profile_anim_test(svc: Svc, pid: str, vid: str, body: AnimTestUpload):
     svc.hub.broadcast("asset.created", rec.model_dump())
     await asyncio.to_thread(groups.move, [("asset", rec.id)], gid)
     w, h = (spec.geometry.size or [int(body.size.get("w", 832)), int(body.size.get("h", 480))])[:2]
+    if body.settings is not None:                                            # RS2c (G2, Q16): the form's settings, kept on the version first
+        if body.settings.preset not in spec.video.presets:
+            raise HTTPException(422, f"{spec.label} has no preset {body.settings.preset!r}")
+        p = await asyncio.to_thread(store.set_anim_test_settings, pid, v.id, body.settings)
+        v = p.version(v.id)
+    run = v.anim_test or AnimTestSettings()
+    preset = run.preset if run.preset in spec.video.presets else "draft"
     recipe = {"kind": "i2v", "model_id": spec.id, "start_asset": v.anim_ref_asset_id, "frames": len(paths), "fps": body.fps, "width": w, "height": h,
-              "prompt_text": body.prompt_text or f"{p.name} turns slowly on the spot, a full turn, arms relaxed, plain background", "preset": "draft",
-              "guide": {"asset_id": rec.id, "kind": "pose", "strength": 1.0}, "seeds": [0]}
+              "prompt_text": body.prompt_text or run.prompt_text.strip() or f"{p.name} turns slowly on the spot, a full turn, arms relaxed, plain background", "preset": preset,
+              "guide": {"asset_id": rec.id, "kind": "pose", "strength": 1.0}, "seeds": [run.seed]}
     try:
         jobs = svc.queue.submit(recipe, stage=body.stage, origin=JobOrigin(suite="story", surface="anim_test", ref=pid, payload={"version": v.id}))
     except ValueError as e:

@@ -112,10 +112,7 @@ ROUTES_OWED: list[str] = [
     "A28 / A29 the plate along the path and its keyframe Fills — RS6",
     "A34 / A35 the face pass and lip-sync — RS6",
     "A38 the stage clip (model, guide strength, seed) — RS6",
-    "A21 / A22 the crowd's and the walkers' words, frames and seed (the loop's model, preset and the refine are shown, RS2b) — RS2c",
-    "A20 / A24 the Fills' and the clean's prompt leads (their expand and feather are shown, RS2b) — RS2c",
-    "A39 the turn test (preset, seed, frames) — RS2c",
-    "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults) — RS2c",
+    "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults; the forms are World's, the Bin's import has no version) — RS9",
 ]
 
 

@@ -148,6 +148,15 @@ def test_the_test_route(tmp_path: Path):
         assert rec["guide"]["asset_id"] == out["guide_asset_id"] and rec["guide"]["kind"] == "pose" and rec["frames"] == 9 and rec["fps"] == 16
         g = cl.get(f"/assets/{out['guide_asset_id']}").json()
         assert g["kind"] == "video" and g["params"]["pass"] == "pose-sequence" and g["frames"] == 9
+        assert (rec["preset"], rec["seeds"]) == ("draft", [0]) and "turns slowly on the spot" in rec["prompt_text"]                         # RS2c: CA0's defaults
+        r2 = cl.post(f"/story/profiles/{p['id']}/versions/v1/anim-test", json={**body, "settings": {"preset": "draft", "seed": 9, "prompt_text": "Mara turns on her heel"}})
+        assert r2.status_code == 200, r2.text
+        rec2 = next(j for j in cl.get("/jobs").json()["items"] if j["id"] == r2.json()["job_id"])["recipe"]
+        assert (rec2["seeds"], rec2["prompt_text"]) == ([9], "Mara turns on her heel")                                                   # RS2c (G2): the form's settings run …
+        assert cl.get(f"/story/profiles/{p['id']}").json()["versions"][0]["anim_test"]["seed"] == 9                                        # … and the version keeps them (Q16)
+        r3 = cl.post(f"/story/profiles/{p['id']}/versions/v1/anim-test", json=body)
+        assert next(j for j in cl.get("/jobs").json()["items"] if j["id"] == r3.json()["job_id"])["recipe"]["seeds"] == [9]                  # none sent: what is kept
+        assert cl.post(f"/story/profiles/{p['id']}/versions/v1/anim-test", json={**body, "settings": {"preset": "nope"}}).status_code == 422
         assert cl.post(f"/story/profiles/{p['id']}/versions/v1/anim-test", json={**body, "frames": shas[:3]}).status_code == 422         # too short
         assert cl.post(f"/story/profiles/{p['id']}/versions/v1/anim-test", json={**body, "frames": ["a" * 64] * 9}).status_code == 422   # not uploaded
         prop = cl.post("/story/profiles", json={"name": "Cup", "cls": "prop"}).json()

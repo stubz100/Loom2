@@ -311,6 +311,7 @@ class StageAnimateCaps(StageClipCaps):
     """CN4: Wan2.2 Animate on the pose pass — one window (`frames_max`), one figure per pass (`figures_max`)."""
     frames_max: int | None = None
     figures_max: int | None = None
+    presets: list[str] = []                        # RS2c (D197 G2): the turn test's form
 
 
 class StageCaps(Open):

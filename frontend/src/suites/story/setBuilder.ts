@@ -107,10 +107,10 @@ export const useCrowdForm = create<{ face: string | null; walkers?: boolean }>((
 
 /** D173: *Crowd ▶* — people along a face over a stretch of it (metres from the face's left end, as seen from inside): Klein puts them in,
  *  Wan 2.2 loops them; the face plays it in Clay and the plate. */
-export async function makeCrowd(face: string, fromM: number, toM: number, words: string): Promise<boolean> {
+export async function makeCrowd(face: string, fromM: number, toM: number, words: string, seed: number | null = null): Promise<boolean> {
   const c = current(); if (!c) return false
   try {
-    await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/crowd', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { face, from_m: fromM, to_m: toM, words } }))
+    await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/crowd', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { face, from_m: fromM, to_m: toM, words, ...(seed ? { seed } : {}) } }))
     toast(`A crowd along ${c.p.name}'s ${face}, ${fromM}–${toM} m: the picture, then its loop — about 4 min`, 'info')
     return true
   } catch (e) { toast(`Crowd: ${detail(e)}`); return false }
@@ -118,10 +118,10 @@ export async function makeCrowd(face: string, fromM: number, toM: number, words:
 
 /** D174: *Walkers ▶* — walkers cut out of a loop over a stretch of the face, only those walking on the ground line at its depth, laid
  *  over the face and its crowd. Each segment is its own loop. */
-export async function makeWalkers(face: string, fromM: number, toM: number, words: string): Promise<boolean> {
+export async function makeWalkers(face: string, fromM: number, toM: number, words: string, seed: number | null = null): Promise<boolean> {
   const c = current(); if (!c) return false
   try {
-    await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/walkers', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { face, from_m: fromM, to_m: toM, words } }))
+    await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/walkers', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { face, from_m: fromM, to_m: toM, words, ...(seed ? { seed } : {}) } }))
     toast(`Walkers along ${c.p.name}'s ${face}, ${fromM}–${toM} m: the picture, its loop, then the walkers cut out — about 6 min`, 'info')
     return true
   } catch (e) { toast(`Walkers: ${detail(e)}`); return false }
@@ -169,7 +169,8 @@ export async function bakeSet(): Promise<boolean> {
     await img.decode()
     const { bakeSet: bake, TEXEL_BY_KIND } = await import('../stage/setBake')
     const doc = ps as PlaceSetDoc
-    const faces = await bake(doc, img, cam, TEXEL_BY_KIND[ps.kind])
+    const texel = (c.v.set_run as { texel_m?: number | null } | null | undefined)?.texel_m || TEXEL_BY_KIND[ps.kind]   // RS2c (G2): the form's texel, else the kind's (D143)
+    const faces = await bake(doc, img, cam, texel)
     const up = async (b: Blob) => { const sha = await sha256Hex(await b.arrayBuffer()); await api.putBlob(sha, b); return sha }
     const body = { key: bakeKey(doc, cam), faces: [] as { id: string; image: string; coverage: string; texel_m: number; seen: number; bad: number }[] }
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })

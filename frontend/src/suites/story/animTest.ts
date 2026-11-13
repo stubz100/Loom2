@@ -4,7 +4,7 @@
 // sequence and the clip land on the version's candidates page and the clip is recorded on the version (anim_test_clip_id).
 import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import { askConfirm, useSession } from '../../store/session'
-import { useStory } from './storyStore'
+import { meshKey, useStory } from './storyStore'
 import { navigate } from '../../frame/router'
 
 const secs = (s: number | null | undefined) => (s == null ? 'unmeasured' : s < 90 ? `≈ ${Math.round(s)} s` : `≈ ${Math.round(s / 60)} min`)
@@ -44,7 +44,10 @@ export async function runAnimTest(pid: string, vid: string, stage = false): Prom
     await api.putBlob(sha, blob)
     shas.push(sha)
   }
-  return unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/anim-test', { params: { path: { pid, vid } }, body: { fps, size: { w, h }, frames: shas, keypoints: out.keypoints as never, stage } }))
+  const settings = useStory.getState().testDraft[meshKey(pid, vid)]            // RS2c (G2): what the form shows (none: what the version keeps)
+  const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/anim-test', { params: { path: { pid, vid } }, body: { fps, size: { w, h }, frames: shas, keypoints: out.keypoints as never, stage, ...(settings ? { settings } : {}) } }))
+  if (settings) useStory.getState().setTestDraft(pid, vid, null)
+  return r
 }
 
 /** Play the version's test clip in the Bin's large view. */

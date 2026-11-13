@@ -198,15 +198,28 @@ class SetRun(BaseModel):
     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57)."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    lens_deg: float | None = Field(None, ge=10.0, le=120.0)   # the fit: the picture's horizontal field of view; None = MoGe reads it
+    lens_deg: float | None = Field(None, ge=20.0, le=150.0)   # the fit (the recipe's range, ImageToSet): the picture's horizontal field of view; None = MoGe reads it
     relief: Literal["cut", "sheet"] = "cut"                  # the fit: the relief torn at depth edges, or one sheet
-    decimation: int = Field(2, ge=1, le=8)                   # the fit: every n-th point of the map
+    decimation: int = Field(2, ge=1, le=4)                   # the fit: every n-th point of the map (the recipe's range)
     fill_expand: int = Field(6, ge=0, le=64)                 # a Fill: the selection grown by this many px
     fill_feather: int = Field(8, ge=0, le=64)                # a Fill: its edge softened over this many px
     crowd_strength: float = Field(0.6, ge=0.05, le=1.0)      # a crowd's start: how far the refine moves the face
     loop_model_id: str | None = None                         # a crowd's or walkers' loop: a first-to-last-frame video model; None = the build's default
     loop_preset: str = "draft"                               # … and its preset
     clean_feather: int = Field(8, ge=0, le=64)               # the clean under the things: its edge
+    texel_m: float | None = Field(None, ge=0.005, le=0.2)    # RS2c — the bake: a texel's size in metres; None = by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street)
+    words: dict[str, str] = Field(default_factory=dict)      # RS2c — the jobs' sentences the author rewrote (place_sets.SET_WORDS' keys); absent = the default
+
+    @field_validator("words")
+    @classmethod
+    def _known_words(cls, v: dict[str, str]) -> dict[str, str]:
+        from .place_sets import SET_WORDS
+        bad = [k for k in v if k not in SET_WORDS]
+        if bad:
+            raise ValueError(f"no such sentence: {', '.join(bad)}")
+        if any(len(t) > 800 for t in v.values()):
+            raise ValueError("a sentence is at most 800 characters")
+        return {k: t for k, t in v.items() if t.strip()}
 
 
 def set_run(v: Any) -> "SetRun":
@@ -219,9 +232,29 @@ def loop_model(v: Any, variant: str | None) -> str:
     last frame, else the build's default image-to-video model (D173)."""
     want = set_run(v).loop_model_id
     spec = registry.get(want) if want else None
-    if spec is not None and registry.offered(spec, variant) and spec.recipes.flf:
+    if spec is not None and registry.offered(spec, variant) and loops(spec):
         return spec.id
     return registry.default_model("i2v", variant)
+
+
+LOOP_FRAMES, LOOP_FPS = 81, 16                   # D173 (E49): a crowd's loop (place_sets.CROWD_FRAMES / CROWD_FPS)
+
+
+def loops(spec: Any) -> bool:
+    """RS2c: the model can run a set's loop — from a first to a last frame, the loop's 81 frames on its frame grid, at 16 fps (a model
+    whose rate is fixed at another cannot)."""
+    g = spec.geometry
+    on_grid = g.frame_step is None or (LOOP_FRAMES - g.frame_base) % g.frame_step == 0
+    return bool(spec.recipes.flf) and on_grid and not (g.fps_fixed and g.fps != LOOP_FPS)
+
+
+class AnimTestSettings(BaseModel):
+    """RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The
+    defaults are CA0's: the Draft preset, seed 0, the turn's own words."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    preset: str = "draft"
+    seed: int = Field(0, ge=0, le=2**31 - 1)
+    prompt_text: str = Field("", max_length=400)             # blank: "‹name› turns slowly on the spot, a full turn, arms relaxed, plain background"
 
 
 def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict[str, Any]:
@@ -273,6 +306,7 @@ class ProfileVersion(BaseModel):
                                                   # the turn test's stance (S4), the skeleton bench's points (CS2)
     anim_ref_note: str | None = None              # S8: what the fit saw wrong in the reference's stance ("arms_close"); None = fine or not fitted
     anim_test_clip_id: str | None = None          # CA0: the last test animation of the reference (a turn on the spot, Wan Animate) — a clip id
+    anim_test: AnimTestSettings | None = None     # RS2c (G2, Q16): the turn test's run form; None = the defaults
     set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the crowd, the clean); None = the defaults
     mesh: MeshSettings | None = None              # RS2 (G2, Q16): the image → 3D run form's settings (the shell's, a prop's model's); None = the defaults
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
@@ -2839,6 +2873,10 @@ class StoryStore(_ShotMixin, _FlowMixin):
             if v.body is not None:
                 v.body = with_sole(v.body, v.body_points, v.body_fit_from, v.shell_from, figure_box)
         return self._change_version(pid, vid, apply)
+
+    def set_anim_test_settings(self, pid: str, vid: str, settings: "AnimTestSettings | None") -> Profile:
+        """RS2c (Q16): the version's turn-test settings, as its form sent them."""
+        return self._change_version(pid, vid, lambda v, cur: setattr(v, "anim_test", settings))
 
     def set_set_run(self, pid: str, vid: str, run: SetRun | None) -> Profile:
         """RS2b (Q16): a place version's set-run settings, as its forms sent them (None: back to the defaults)."""

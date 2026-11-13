@@ -11,7 +11,8 @@ import './runForm.css'
 export interface RunChoice { value: number | string; label: string; hint?: string }
 export interface RunField {
   key: string; label: string; help?: string
-  kind: 'choice' | 'number'
+  kind: 'choice' | 'number' | 'text'
+  placeholder?: string                                                     // a text's: what runs when it is left blank
   options?: RunChoice[]                                                    // a choice's values
   min?: number; max?: number; step?: number                                // a number's range
   fixed?: string                                                           // shown, not editable — with why (a model that takes no other value)
@@ -49,6 +50,8 @@ export function RunForm({ testId, models, model, onModel, fields, values, onChan
             ? <span className="segmented" role="group" aria-label={f.label}>{(f.options ?? []).map((o) => (
               <button key={String(o.value)} type="button" className={values[f.key] === o.value ? 'active' : ''} aria-pressed={values[f.key] === o.value} disabled={!!f.fixed} title={o.hint}
                 onClick={() => onChange(f.key, o.value)}>{o.label}</button>))}</span>
+            : f.kind === 'text' ? <input type="text" key={String(values[f.key])} aria-label={f.label} defaultValue={String(values[f.key] ?? '')} placeholder={f.placeholder} disabled={!!f.fixed}
+              onBlur={(e) => { if (e.target.value !== String(values[f.key] ?? '')) onChange(f.key, e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
             : <Num key={String(values[f.key])} f={f} value={Number(values[f.key])} onCommit={(v) => onChange(f.key, v)} />}
           {f.fixed ? <small className="run-fixed">{f.fixed}</small> : null}
         </div>

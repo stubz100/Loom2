@@ -74,3 +74,37 @@ describe('RS2 (PG22): a reference is framed in Make', () => {
     expect(frameReference('character', 'side')).toBe(false)                                            // no sentence for it in this build
   })
 })
+
+describe('RS2c: the set\'s sentences and the turn test', () => {
+  it("shows each sentence with its default; a rewritten one is kept on the version, emptied it goes back to the default", async () => {
+    const { SetWords } = await import('./SetRunForms')
+    const { SET_RUN_DEFAULTS } = await import('./storyStore')
+    useSession.setState({ capabilities: { set: { words: [{ key: 'clean', label: 'the clean', default: 'Remove {what}: only what was behind {it} remains.' }] } } as unknown as Capabilities })
+    const place = { id: 'prf_s', name: 'Pier', cls: 'place', current: 'v1', versions: [v({ set_run: { ...SET_RUN_DEFAULTS, words: {} } } as never)], voice_id: null } as unknown as Profile
+    const put = vi.fn(async () => undefined)
+    useStory.setState({ putSetRun: put } as never)
+    host = document.createElement('div'); document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => root.render(<SetWords p={place} v={place.versions[0]} />))
+    act(() => { host!.querySelector<HTMLButtonElement>('[data-testid="set-words"] button.link')!.click() })
+    const ta = host.querySelector<HTMLTextAreaElement>('[data-word="clean"] textarea')!
+    expect(ta.value).toBe('Remove {what}: only what was behind {it} remains.')
+    act(() => { ta.value = 'Take out {what}.'; ta.dispatchEvent(new FocusEvent('blur', { bubbles: true })); ta.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) })
+    expect(put).toHaveBeenCalledWith('prf_s', 'v1', expect.objectContaining({ words: { clean: 'Take out {what}.' } }))
+  })
+
+  it("the turn test's form is the version's draft and the test sends it", async () => {
+    const { AnimTestForm } = await import('./AnimTestForm')
+    useSession.setState({ capabilities: { stage: { animate: { model_id: 'wan-animate-test', label: 'Wan Animate', health: 'present', missing: [], seconds: 300, kinds: ['pose'], fps: 16, frame_step: 4, size: [832, 480], approx_gb: 1, frames_max: 77, presets: ['draft', 'motion'] } } } as unknown as Capabilities })
+    const p = prof(v({ anim_test: null } as never))
+    useStory.setState({ profiles: [p], profileId: 'prf_1', versionId: 'v1', testDraft: {} })
+    host = document.createElement('div'); document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => root.render(<AnimTestForm p={p} v={p.versions[0]} />))
+    expect(host.querySelector('.model-card.active')!.getAttribute('data-model')).toBe('wan-animate-test')
+    expect(host.querySelector('[data-field="preset"] button.active')!.textContent).toBe('draft')
+    expect(host.querySelector<HTMLInputElement>('[data-field="window"] input')!.value).toBe('77 frames · 16 fps · 832×480')
+    act(() => { [...host!.querySelectorAll<HTMLButtonElement>('[data-field="preset"] button')].find((b) => b.textContent === 'motion')!.click() })
+    expect(useStory.getState().testDraft['prf_1/v1']).toEqual({ preset: 'motion', seed: 0, prompt_text: '' })
+  })
+})

@@ -282,7 +282,7 @@ def model_failed(q: Any, job: Any) -> None:
         pass
 
 
-def clean_prompt(names: list[str]) -> str:
+def clean_prompt(names: list[str], run: Any = None) -> str:
     """E58: the clean's words are an instruction naming what goes — Klein reads a Fill's words as an edit of the picture it is shown: a
     prompt asking for "the same" place gave the ferry back untouched (three seeds of three), the clean's first prompt on one seed of
     seven; "Remove the ferry: …" took it out on all three, that seed among them."""
@@ -296,7 +296,8 @@ def clean_prompt(names: list[str]) -> str:
         words = ["things"]
     what = " and ".join(f"the {w}" for w in words) if len(words) < 3 else ", ".join(f"the {w}" for w in words[:-1]) + f" and the {words[-1]}"
     it = "it" if len(names) <= 1 and words != ["things"] else "them"
-    return f"Remove {what}: only what was behind {it} remains — the water, the ground and the background continued, the same light."
+    from .place_sets import set_words
+    return set_words(run, "clean", what=what, it=it)                         # RS2c: the author's sentence when it keeps one
 
 
 def prepare_clean(store: Any, documents: Any, catalogue: Any, pid: str, vid: str, live: Any) -> dict[str, Any]:
@@ -346,7 +347,7 @@ async def clean_job(q: Any, store: Any, documents: Any, catalogue: Any, pid: str
     prof, ps = await asyncio.to_thread(_place_set, store, pid, vid)
     from .story import set_run
     recipe = {"kind": "inpaint", "mode": "fill", "model_id": set_model(ps, q.app.settings.variant),   # D186: the set's card
-              "document_id": prep["document_id"], "prompt_text": clean_prompt(prep["names"]), "feather": set_run(prof.version(vid)).clean_feather}   # RS2b: the form's
+              "document_id": prep["document_id"], "prompt_text": clean_prompt(prep["names"], set_run(prof.version(vid))), "feather": set_run(prof.version(vid)).clean_feather}   # RS2b: the form's
     origin = JobOrigin(suite="story", surface=CLEAN_SURFACE, ref=pid, payload={"version": vid, "things": prep["things"], "picture": prep["picture"]})
     return await _staged(q, store, pid, vid, recipe, origin, lambda x, jid: setattr(x, "clean_job_id", jid)), prep
 

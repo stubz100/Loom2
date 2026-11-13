@@ -17142,3 +17142,37 @@ loop's form, the turn test's form, the bake's texel, the Bin's *Make a 3D prop�
 Checks: offline 901 (2 new, `test_rs2b_set_run.py`; the route snapshot gained the two PUTs), Vitest 822 + 3 skipped (eight fixtures gained
 `set_run`), typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the
 API contract regenerated; e2e alone 92 / 92 twice (7.0 and 7.2 min). One GPU session (the rig's two shells and the body fit).
+
+## 2026-11-13 08:15 — RS2c: the sentences the set's jobs add, the bake's texel, the crowd's seed, the turn test's form — RS2 done
+
+proto02 03's RS2, its third slice (D197 G1 / G2; proto02 05 §B22–B25), on the author's "continue".
+
+- **The sentences** (`place_sets.SET_WORDS`, `set_words`): the thirteen sentences a set's jobs add to their prompts — the four Fills' (a
+  street front, the ground outside a room, a room's face, any other), the crowd's start and its people, the walkers' people, who is painted
+  into a walker's place and how, the loops' motion and their camera, the clean's — are templates with `{what}`, `{What}`, `{people}`,
+  `{motion}`, `{who}`, `{it}`. `SetRun.words` keeps the author's rewrites (unknown keys refused, 800 characters each); a kept one runs, a
+  stray brace runs the default rather than failing the job, an unknown placeholder stays as written. With no words kept every prompt is
+  what it was (tested sentence by sentence). The form: *The words the jobs add* under the set — one disclosure, each sentence with its
+  default, *back to the default* (`SetRunForms.SetWords`); `/capabilities.set.words` serves the labels and defaults.
+- **The bake's texel** (`SetRun.texel_m`; none = by the kind, D143) in the painting's form; *Bake again ▶* uses it.
+- **The crowd's and the walkers' seed** in their face forms (blank: a new one, said on the job).
+- **The turn test's form** (`suites/story/AnimTestForm.tsx`): Wan Animate's tile, the preset, the seed, the words, its window shown fixed;
+  `ProfileVersion.anim_test` keeps them when the test runs (the route's `settings`); `/capabilities.stage.animate.presets`.
+- **The loop's models** are only those that run its 81 frames at 16 fps from a first to a last frame (`story.loops`): H3 was offered and
+  could not (its rate is fixed at 24).
+- **A fault found:** RS2b's `SetRun` let the lens go to 10° and the decimation to 8, past the recipe's 20–150° and 1–4 — a kept setting
+  would have failed the fit at submit. The ranges are the recipe's now (tested); the Fills', the crowd's and the clean's were checked inside
+  theirs.
+- **The exposure audit:** five server-built jobs left owing a form (a character layer's performance, the plate's paths, the face pass and
+  lip-sync, the stage clip — RS6; the Bin's *Make a 3D prop…* — RS9); 24 recipe fields owed.
+
+**RS2 is done** (RS2a–c): every World generation shows its parameters; the rest is RS6's and RS9's.
+
+**The e2e on 2026-11-13:** three full runs alone — 91 / 92 (*places in Clay*: no fit job and an error toast), 91 / 92 (*the drawer*: a
+reference slot's picture), then **92 / 92** (7.2 min) with the range fix built; each failing scenario passed alone and three times over.
+A different single scenario each run is load, not this wave; with the live character sheet's earlier misses the suite's flakes are worth a
+look of their own. *A place's set* is not repeat-safe (`--repeat-each`: its clean finds the previous pass's pictures) — noted, not changed.
+
+Checks: offline 903 (2 new; CA0's turn test now checks the form's seed and words run and are kept), Vitest 824 + 3 skipped (2 new), typecheck +
+build, lint 63 warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated.
+The set forms' screenshot sent. No GPU job.

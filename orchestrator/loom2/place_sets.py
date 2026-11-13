@@ -148,11 +148,50 @@ def fit_landed(q: Any, job: Any, relief_asset_id: str, glb: Path) -> None:
         q.hub.broadcast("story.changed", {"kind": "profile", "id": pid, "revision": 0, "error": f"The set: {e}"})
 
 
+# RS2c (D197 G1 / G2, proto02 05 §B22–B25): the sentences a set's jobs add to their prompts — each a template the author may rewrite
+# (`SetRun.words`), the default the measured one. `{what}` is the face's material or noun (`{What}` capitalised), `{people}` / `{motion}` /
+# `{who}` the author's words or the default below them, `{it}` "it" or "them".
+SET_WORDS: dict[str, tuple[str, str]] = {
+    "fill_facade": ("a street front's Fill (D170)", "A flat elevation of {what}, seen square on — no perspective, no vanishing point, no floor and no ceiling in view: continued "
+                    "seamlessly as the rest of it, the same materials and pattern, the same light, no people."),
+    "fill_ground": ("the ground's Fill outside a room (D172)", "A flat plan view of {what}, seen from directly above — no perspective, no walls, no ceiling, no people: continued seamlessly "
+                    "as the rest of it, the same materials and pattern, the same light."),
+    "fill_plain": ("a room's face's Fill (E38)", "{What}, seen straight on: its surface continued plain and even, nothing on it and nothing in front of it — no window, no door, no picture, no furniture, no people — the same light."),
+    "fill_rest": ("any other face's Fill", "{What}, seen straight on: continued seamlessly as the rest of it, the same materials and pattern, the same light, no people."),
+    "crowd_start": ("a crowd's start picture (E49b)", "A flat elevation of {what}, seen square on: {people}, seen from the side at eye level, even light, no perspective."),
+    "crowd_people": ("… its people, when you name none", CROWD_PEOPLE),
+    "crowd_motion": ("a crowd's loop, when you name nobody", CROWD_MOTION),
+    "walker_people": ("the walkers' start, when you name none", WALKER_PEOPLE),
+    "walker_motion": ("the walkers' loop, when you name nobody", WALKER_MOTION),
+    "walker_who": ("who is painted into each walker's place, when you name nobody (E53)", WALKER_WHO),
+    "walker_fill": ("a walker painted into its place (D174)", "{who}, walking in profile, the whole figure from head to feet, standing on the floor in front of {what}"),
+    "loop_tail": ("every loop's camera", "{motion}; a static locked-off camera."),
+    "clean": ("the clean under the things that move (E58)", "Remove {what}: only what was behind {it} remains — the water, the ground and the background continued, the same light."),
+}
+
+
+class _Kept(dict):
+    def __missing__(self, key: str) -> str:                                 # a placeholder the template names and the job has not: left as written
+        return "{" + key + "}"
+
+
+def set_words(run: Any, key: str, **vals: str) -> str:
+    """RS2c: the sentence of `key` — the author's template (`SetRun.words`) when it keeps one and it fills in, else the default."""
+    default = SET_WORDS[key][1]
+    own = ((getattr(run, "words", None) or {}).get(key) or "").strip() if run is not None else ""
+    if own:
+        try:
+            return own.format_map(_Kept(vals))
+        except (ValueError, IndexError):                                    # a stray brace: the default runs, not a failed job
+            pass
+    return default.format_map(_Kept(vals))
+
+
 def face_noun(fid: str) -> str:
     return NOUN.get(fid.split("_")[0], "the surface")
 
 
-def fill_prompt(fid: str, material: str, place: str, kind: str = "room") -> str:
+def fill_prompt(fid: str, material: str, place: str, kind: str = "room", run: Any = None) -> str:
     """D143: a face's Fill prompt. A material named (the author's words) is the whole subject — E38's clean wall named its material and
     nothing else; CW6's rig: the place's words beside it ("a farmhouse kitchen") painted a window and pots onto the kitchen's floor. Without
     one, the face's noun and the place's words. A room's faces are plain (a Fill invents windows on a wall); a corridor's, a street's and
@@ -163,19 +202,17 @@ def fill_prompt(fid: str, material: str, place: str, kind: str = "room") -> str:
     what = named or face_noun(fid)
     if fid.split("_")[0] == "facade":                                       # D170 (E46): the elevation first, or Klein paints the place's view down it
         what = what if what[1:2].isupper() else what[:1].lower() + what[1:]
-        lead = (f"A flat elevation of {what}, seen square on — no perspective, no vanishing point, no floor and no ceiling in view: continued "
-                "seamlessly as the rest of it, the same materials and pattern, the same light, no people.")
+        lead = set_words(run, "fill_facade", what=what)                       # RS2c: the author's sentence when it keeps one
         place = (place or "").strip().rstrip(".")
         return f"{lead} The place: {place}." if place and not named else lead
     if kind != "room" and fid.split("_")[0] in GROUND_FACES:              # D172 (E48): from above, the floor continued, never the place's view
         what = what if what[1:2].isupper() else what[:1].lower() + what[1:]
-        return (f"A flat plan view of {what}, seen from directly above — no perspective, no walls, no ceiling, no people: continued seamlessly "
-                "as the rest of it, the same materials and pattern, the same light.")
+        return set_words(run, "fill_ground", what=what)
     what = what[0].upper() + what[1:]
     if kind == "room" and fid.split("_")[0] in ROOM_FACES:
-        lead = f"{what}, seen straight on: its surface continued plain and even, nothing on it and nothing in front of it — no window, no door, no picture, no furniture, no people — the same light."
+        lead = set_words(run, "fill_plain", What=what, what=what[:1].lower() + what[1:])
     else:
-        lead = f"{what}, seen straight on: continued seamlessly as the rest of it, the same materials and pattern, the same light, no people."
+        lead = set_words(run, "fill_rest", What=what, what=what[:1].lower() + what[1:])
     place = (place or "").strip().rstrip(".")
     return f"{lead} The place: {place}." if place and not named else lead
 
@@ -288,9 +325,9 @@ def prepare_fill(q: Any, pid: str, vid: str, order: list[str], seed: int | None 
         od.doc.has_selection = True
         od.dirty = True
         od.save()
-        prompt = fill_prompt(fid, face.material, compose_sheet(v, name=p.name, cls=p.cls), ps.kind)
         from .story import set_run as _set_run
         run = _set_run(v)
+        prompt = fill_prompt(fid, face.material, compose_sheet(v, name=p.name, cls=p.cls), ps.kind, run)
         recipe = {"kind": "inpaint", "mode": "fill", "model_id": set_model(ps, q.app.settings.variant),   # D186: the set's card; Klein 4B under `open` (D26)
                   "document_id": od.doc.id, "prompt_text": prompt, "seeds": [face_seed(seed, fid)], "expand": run.fill_expand, "feather": run.fill_feather}   # W21; RS2b: the form's
         origin = JobOrigin(suite="story", surface=SET_FILL_SURFACE, ref=pid,
@@ -463,15 +500,15 @@ def crowd_size(width_m: float, height_m: float) -> tuple[int, int]:
     return max(128, round(a * h / 16) * 16), h
 
 
-def crowd_prompts(fid: str, material: str, words: str, walkers: bool = False) -> tuple[str, str]:
+def crowd_prompts(fid: str, material: str, words: str, walkers: bool = False, run: Any = None) -> tuple[str, str]:
     """D173: the start's words (the face as an elevation with its people, E49b) and the loop's (their motion, the camera held). D174: a
     walkers' segment asks for whole figures walking in front of it."""
     what = (material or "").strip().rstrip(".") or face_noun(fid)
     what = what if what[1:2].isupper() else what[:1].lower() + what[1:]
-    people = (words or "").strip().rstrip(".") or (WALKER_PEOPLE if walkers else CROWD_PEOPLE)
-    start = f"A flat elevation of {what}, seen square on: {people}, seen from the side at eye level, even light, no perspective."
-    motion = (words or "").strip().rstrip(".") or (WALKER_MOTION if walkers else CROWD_MOTION)
-    return start, f"{motion}; a static locked-off camera."
+    people = (words or "").strip().rstrip(".") or set_words(run, "walker_people" if walkers else "crowd_people")
+    start = set_words(run, "crowd_start", what=what, people=people)
+    motion = (words or "").strip().rstrip(".") or set_words(run, "walker_motion" if walkers else "crowd_motion")
+    return start, set_words(run, "loop_tail", motion=motion)
 
 
 class CrowdPlan(NamedTuple):
@@ -561,9 +598,9 @@ def prepare_crowd(q: Any, pid: str, vid: str, fid: str, from_m: float, to_m: flo
         od.doc.has_selection = True
         od.dirty = True
         recipe = {"kind": "inpaint", "mode": "fill", "model_id": set_model(ps, q.app.settings.variant), "document_id": od.doc.id,   # D186: the set's card
-                  "prompt_text": walker_prompt(fid, face.material, words), "prompt_mode": "prompt_first", "feather": 4, "seeds": [seed]}
+                  "prompt_text": walker_prompt(fid, face.material, words, _run_of(p.version(vid))), "prompt_mode": "prompt_first", "feather": 4, "seeds": [seed]}
     else:
-        start, _ = crowd_prompts(fid, face.material, words, walkers)
+        start, _ = crowd_prompts(fid, face.material, words, walkers, _run_of(p.version(vid)))
         recipe = {"kind": "i2i", "model_id": set_model(ps, q.app.settings.variant, "i2i"), "document_id": od.doc.id, "source": "visible",   # D186: the card when it refines
                   "prompt_text": start, "strength": _run_of(p.version(vid)).crowd_strength, "match_colour": True, "seeds": [seed]}   # E51: the face's own colours kept (ΔE 0.01); RS2b: the form's strength
     od.save()
@@ -655,7 +692,7 @@ async def queue_crowd_loop(q: Any, job: Any, start_id: str) -> None:
             raise ValueError("no video model in this build runs from a first to a last frame")
         preset = _run_of(ver).loop_preset if _run_of(ver).loop_preset in spec.video.presets else "draft"
         face = _face(StoryStore(q.ws), pid, vid, fid)
-        _, motion = crowd_prompts(fid, face.material, str(pl.get("words") or ""), layer != "crowd")
+        _, motion = crowd_prompts(fid, face.material, str(pl.get("words") or ""), layer != "crowd", _run_of(ver))
         w, h = pl.get("size") or [1088, 480]
         recipe = {"kind": "i2v", "model_id": model, "start_asset": start_id, "end_asset": start_id, "prompt_text": motion, "frames": CROWD_FRAMES,
                   "fps": CROWD_FPS, "width": int(w), "height": int(h), "preset": preset, "seeds": [int(pl.get("seed") or 0)]}
@@ -717,12 +754,12 @@ def walker_places(w: int, h: int, length_m: float, height_m: float) -> np.ndarra
     return sel
 
 
-def walker_prompt(fid: str, material: str, words: str) -> str:
+def walker_prompt(fid: str, material: str, words: str, run: Any = None) -> str:
     """D174 (E53): what the Fill paints in each place — a whole figure in profile on the floor in front of the face."""
     what = ((material or "").split(":")[0].strip().rstrip(".") or face_noun(fid))
     what = what if what[1:2].isupper() else what[:1].lower() + what[1:]
-    who = (words or "").strip().rstrip(".") or WALKER_WHO
-    return f"{who}, walking in profile, the whole figure from head to feet, standing on the floor in front of {what}"
+    who = (words or "").strip().rstrip(".") or set_words(run, "walker_who")
+    return set_words(run, "walker_fill", who=who, what=what)
 
 
 def edge_fade(w: int, length_m: float, fade_m: float = WALKER_FADE_M) -> np.ndarray:

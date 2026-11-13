@@ -68,8 +68,11 @@ export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; f
 export const MESH_DEFAULTS: MeshSettings = { model_id: null, resolution: 1024, faces: 50000, seed: 0 }
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
 /** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
-export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; crowd_strength: number; loop_model_id: string | null; loop_preset: string; clean_feather: number }
-export const SET_RUN_DEFAULTS: SetRun = { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8 }
+export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; crowd_strength: number; loop_model_id: string | null; loop_preset: string; clean_feather: number; texel_m: number | null; words: Record<string, string> }
+export const SET_RUN_DEFAULTS: SetRun = { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8, texel_m: null, words: {} }
+/** RS2c (D197 G2): a turn test's settings (the server's `AnimTestSettings`) and CA0's defaults. */
+export type AnimTestSettings = { preset: string; seed: number; prompt_text: string }
+export const ANIM_TEST_DEFAULTS: AnimTestSettings = { preset: 'draft', seed: 0, prompt_text: '' }
 
 export interface TrainOpts { model_id: string | null; steps: number; rank: number; resolution: number; name: string; setting: string; stage: boolean }
 const DEFAULT_TRAIN: TrainOpts = { model_id: null, steps: 1000, rank: 16, resolution: 512, name: '', setting: '', stage: true }
@@ -132,6 +135,9 @@ export interface StoryState {
   meshDraft: Record<string, MeshSettings>
   setMeshDraft: (pid: string, vid: string, m: MeshSettings) => void
   /** RS2b (Q16): a place version's set-run settings, and its image → 3D settings (its moving things' models), kept at once. */
+  /** RS2c: the turn test's form not run yet, per version (`meshKey`) — the next test sends it and the version keeps it. */
+  testDraft: Record<string, AnimTestSettings>
+  setTestDraft: (pid: string, vid: string, t: AnimTestSettings | null) => void
   putSetRun: (pid: string, vid: string, run: SetRun) => Promise<void>
   putMesh: (pid: string, vid: string, m: MeshSettings) => Promise<void>
   setShell: (assetId: string | null) => Promise<void>
@@ -756,6 +762,8 @@ export const useStory = create<StoryState>()((set, get) => {
     },
     setSkeleton: (on) => set({ skeleton: on }),
     meshDraft: {},
+    testDraft: {},
+    setTestDraft: (pid, vid, t) => set({ testDraft: t ? { ...get().testDraft, [meshKey(pid, vid)]: t } : Object.fromEntries(Object.entries(get().testDraft).filter(([k]) => k !== meshKey(pid, vid))) }),
     putSetRun: async (pid, vid, run) => {
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/run', { params: { path: { pid, vid } }, body: run }))) }
       catch (e) { toast(`The set's settings: ${detail(e)}`) }

@@ -15,7 +15,7 @@ import { autoBake, faceNoun, makeCrowd, makeWalkers, saveSet, setCamera, setPict
 import { onStoryItem } from './storyCommands'
 import { PlaceThingsSheet, ThingRows } from './PlaceThingsSheet'
 import { MeshRunForm } from './MeshRunForm'
-import { SetFitForm, SetLoopForm, SetPaintForm } from './SetRunForms'
+import { SetFitForm, SetLoopForm, SetPaintForm, SetWords } from './SetRunForms'
 import { ModelCards } from '../../frame/ModelCards'
 import { defaultFirstItems, imageModelItems } from '../../frame/modelCardItems'
 import { defaultModel } from '../../store/modelCaps'
@@ -103,6 +103,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
       {ps && ps.faces.some((f) => f.baked_asset_id) && <><h4 className="set-run-head">Crowd and walkers — the loop</h4><SetLoopForm p={p} v={v} /><FaceRows ps={ps} onEdit={edit} /></>}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
       {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
+      {ps && <SetWords p={p} v={v} />}{/* RS2c (G1, G2): the sentences the set's jobs add to their prompts, the author's to rewrite */}
       <PlaceThingsSheet />
     </section>
   )
@@ -198,6 +199,7 @@ function FaceCrowd({ face, w, h }: { face: PlaceSet['faces'][number]; w: number;
   const [from, setFrom] = useState(0)
   const [to, setTo] = useState(+Math.min(w, CROWD_ASPECT.usual * h).toFixed(1))
   const [words, setWords] = useState('')
+  const [seed, setSeed] = useState('')                                    // RS2c (G2): blank — a new seed each make, said on the job
   const len = to - from, max = +(CROWD_ASPECT.max * h).toFixed(1), min = +(CROWD_ASPECT.min * h).toFixed(1)
   const why = from < 0 || to > w + 0.01 ? `the face is 0–${w.toFixed(1)} m` : len > max + 0.01 ? `at most ${max} m on this face — make two` : len < Math.max(0.5, min) - 0.01 ? `at least ${Math.max(0.5, min)} m` : ''
   const state = c?.status === 'making' ? 'crowd · making…' : c?.status === 'done' ? `crowd · ${c.from_m}–${c.to_m} m` : c?.status === 'failed' ? 'crowd failed' : ''
@@ -211,8 +213,9 @@ function FaceCrowd({ face, w, h }: { face: PlaceSet['faces'][number]; w: number;
           <label title="metres from the face's left end, as seen from inside the set">from <input type="number" step={0.1} min={0} max={w} value={from} aria-label={`${face.id}: the crowd from (m)`} onChange={(e) => setFrom(+e.target.value)} /></label>
           <label>to <input type="number" step={0.1} min={0} max={w} value={to} aria-label={`${face.id}: the crowd to (m)`} onChange={(e) => setTo(+e.target.value)} /> m</label>
           <input type="text" value={words} maxLength={400} aria-label={`${face.id}: who is there`} placeholder="who is there — shoppers with baskets at the counters" onChange={(e) => setWords(e.target.value)} />
+          <label title="The seed of the start picture and its loop; blank draws a new one (shown on the job)">seed <input type="number" min={1} step={1} value={seed} placeholder="new" aria-label={`${face.id}: the crowd' seed`} onChange={(e) => setSeed(e.target.value)} /></label>
           <button className="primary" disabled={!!why} title={why || `${len.toFixed(1)} m of ${face.id}: the picture, then its loop`}
-            onClick={() => void makeCrowd(face.id, +from.toFixed(2), +to.toFixed(2), words.trim()).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 4 min</button>
+            onClick={() => void makeCrowd(face.id, +from.toFixed(2), +to.toFixed(2), words.trim(), Number(seed) > 0 ? Math.round(Number(seed)) : null).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 4 min</button>
           <button onClick={() => useCrowdForm.setState({ face: null })}>Cancel</button>
         </div>
       )}
@@ -227,6 +230,7 @@ function FaceWalkers({ face, w, h }: { face: PlaceSet['faces'][number]; w: numbe
   const [from, setFrom] = useState(0)
   const [to, setTo] = useState(+Math.min(w, CROWD_ASPECT.usual * h).toFixed(1))
   const [words, setWords] = useState('')
+  const [seed, setSeed] = useState('')                                    // RS2c (G2): blank — a new seed each make, said on the job
   const busy = face.walkers.some((x) => x.status === 'making')
   const ex = useSession((s) => s.capabilities?.experimental?.walkers)    // D174: experimental, E53's odds
   const len = to - from, max = +(CROWD_ASPECT.max * h).toFixed(1), min = +(CROWD_ASPECT.min * h).toFixed(1)
@@ -247,8 +251,9 @@ function FaceWalkers({ face, w, h }: { face: PlaceSet['faces'][number]; w: numbe
           <label title="metres from the face's left end, as seen from inside the set">from <input type="number" step={0.1} min={0} max={w} value={from} aria-label={`${face.id}: the walkers from (m)`} onChange={(e) => setFrom(+e.target.value)} /></label>
           <label>to <input type="number" step={0.1} min={0} max={w} value={to} aria-label={`${face.id}: the walkers to (m)`} onChange={(e) => setTo(+e.target.value)} /> m</label>
           <input type="text" value={words} maxLength={400} aria-label={`${face.id}: who walks there`} placeholder="who walks there — shoppers with baskets, in profile" onChange={(e) => setWords(e.target.value)} />
+          <label title="The seed of the start picture and its loop; blank draws a new one (shown on the job)">seed <input type="number" min={1} step={1} value={seed} placeholder="new" aria-label={`${face.id}: the walkers' seed`} onChange={(e) => setSeed(e.target.value)} /></label>
           <button className="primary" disabled={!!why} title={why || `${len.toFixed(1)} m of ${face.id}: the picture, its loop, the walkers cut out`}
-            onClick={() => void makeWalkers(face.id, +from.toFixed(2), +to.toFixed(2), words.trim()).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 6 min</button>
+            onClick={() => void makeWalkers(face.id, +from.toFixed(2), +to.toFixed(2), words.trim(), Number(seed) > 0 ? Math.round(Number(seed)) : null).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 6 min</button>
           <button onClick={() => useCrowdForm.setState({ face: null })}>Cancel</button>
         </div>
       )}

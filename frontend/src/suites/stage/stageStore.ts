@@ -308,6 +308,9 @@ interface StageState {
   stageSelected: boolean                                    // D119 (SC1): the stage row selected (the frame, the ambient, rename / delete)
   selectCamera: (id: string | null) => void
   selectStage: () => void
+  /** RS4b (D197 Q19): a line of the open shot selected on the Lines track — its editor in the Inspector (its index in the node's lines). */
+  selectedLine: number | null
+  selectLine: (index: number | null) => void
   moveCamera: (id: string, pos: number[]) => void           // D119 (SC1): the camera's body dragged — its target follows by the same move
   setTool: (t: Tool) => void
   setSnap: (on: boolean) => void
@@ -399,10 +402,10 @@ function save(get: () => StageState, set: (p: Partial<StageState>) => void): Pro
 /** A stage read and made the open one (null: none) — the undo history, the selection and the shot's picks start afresh. review K93: no save
  *  waits here (open() flushes first; a save's own 409 reloads through this). */
 async function openStage(get: () => StageState, set: (p: Partial<StageState>) => void, id: string | null): Promise<void> {
-  if (!id) { set({ current: null, selected: null, selectedCamera: null, stageSelected: false, undo: [], redo: [] }); return }
+  if (!id) { set({ current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, undo: [], redo: [] }); return }
   try {
     const st = await unwrap(http.GET('/stages/{st_id}', { params: { path: { st_id: id } } }))
-    set({ current: st, selected: null, selectedCamera: null, stageSelected: false, posing: false, selectedJoint: null, undo: [], redo: [], stages: get().stages.some((s) => s.id === st.id) ? get().stages.map((s) => (s.id === st.id ? st : s)) : st.purpose === 'stage' ? [st, ...get().stages] : get().stages,   // D142: a bench stays out of the picker
+    set({ current: st, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, selectedJoint: null, undo: [], redo: [], stages: get().stages.some((s) => s.id === st.id) ? get().stages.map((s) => (s.id === st.id ? st : s)) : st.purpose === 'stage' ? [st, ...get().stages] : get().stages,   // D142: a bench stays out of the picker
       shot: { ...get().shot, refs: [], use_as_is: false }, shots: [], frame: st.range?.start ?? 0, playing: false, shotStart: null })
     void get().loadShots(); void get().refreshShotPreview()
     if (st.objects.some((o) => o.profile_id)) { profilesForMentions(); get().syncBodies() }        // CA0: the bound figures' bodies
@@ -560,7 +563,7 @@ async function putPoses(poses: Record<string, PoseDef>, set: (p: Partial<StageSt
 }
 
 export const useStage = create<StageState>()((set, get) => ({
-  stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
+  stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
   frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
@@ -974,7 +977,7 @@ export const useStage = create<StageState>()((set, get) => ({
     for (const o of src) ids.set(o.id, newId(o.kind === 'mannequin' ? 'fig' : o.kind))
     const added = src.map((o, i) => ({ ...o, id: ids.get(o.id)!, parent: o.parent && ids.has(o.parent) ? ids.get(o.parent)! : null, colour_id: ((cur.objects.length + i) % 12) + 1 }))
     get().apply((d) => ({ ...d, objects: [...d.objects, ...added] }), 'template')
-    set({ selected: added[added.length - 1]?.id ?? null, selectedCamera: null, stageSelected: false })
+    set({ selected: added[added.length - 1]?.id ?? null, selectedCamera: null, stageSelected: false, selectedLine: null })
     useSession.getState().toast(`"${name}" added: ${added.length} object${added.length === 1 ? '' : 's'}`, 'success')
   },
   deleteTemplate: async (name) => {
@@ -1036,9 +1039,10 @@ export const useStage = create<StageState>()((set, get) => ({
   undoEdit: () => { const u = get().undo; const cur = get().current; if (!u.length || !cur) return; const doc = undoneTo(u[u.length - 1], cur); set({ current: doc, undo: u.slice(0, -1), redo: [...get().redo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   redoEdit: () => { const r = get().redo; const cur = get().current; if (!r.length || !cur) return; const doc = undoneTo(r[r.length - 1], cur); set({ current: doc, redo: r.slice(0, -1), undo: [...get().undo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   select: (id) => { const same = !!id && id === get().selected                       // the same figure again keeps its joint and pose mode (the author, 2026-10-22)
-    set({ selected: id, selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false }) },   // the same figure again keeps its joint (the author, 2026-10-22)
-  selectCamera: (id) => { set({ selected: null, selectedJoint: null, posing: false, selectedCamera: id, stageSelected: false }); if (id) get().setActiveCamera(id) },
-  selectStage: () => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: true }),
+    set({ selected: id, selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },   // the same figure again keeps its joint (the author, 2026-10-22)
+  selectCamera: (id) => { set({ selected: null, selectedJoint: null, posing: false, selectedCamera: id, stageSelected: false, selectedLine: null }); if (id) get().setActiveCamera(id) },
+  selectStage: () => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: true, selectedLine: null }),
+  selectLine: (index) => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: false, selectedLine: index }),
   moveCamera: (id, pos) => {
     const c = get().current?.cameras.find((x) => x.id === id)
     if (!c) return
@@ -1050,7 +1054,7 @@ export const useStage = create<StageState>()((set, get) => ({
   setView: (view) => set(get().mode === 'record' ? { view: 'camera' } : { view }),   // C1: Record stays through the camera
   setGuides: (guides) => set({ guides }),
   setPip: (pip) => set({ pip }),
-  setMode: (mode) => { if (mode === 'record') { set({ mode, view: 'camera', posing: false, selectedJoint: null, tool: 'select', selected: null, selectedCamera: null, stageSelected: false }); return } set({ mode }) },   // C1: Record is the camera's view, nothing picked
+  setMode: (mode) => { if (mode === 'record') { set({ mode, view: 'camera', posing: false, selectedJoint: null, tool: 'select', selected: null, selectedCamera: null, stageSelected: false, selectedLine: null }); return } set({ mode }) },   // C1: Record is the camera's view, nothing picked
 
   addObject: (kind, preset = null, pos, assetId = null, yaw) => {
     const cur = get().current

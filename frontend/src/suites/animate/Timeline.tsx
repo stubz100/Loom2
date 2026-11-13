@@ -15,7 +15,7 @@ export interface TLMarker { frame: number; glyph: string; title: string; classNa
 export interface TLRow {
   id: string; label: ReactNode; title?: string; selected?: boolean; className?: string; data?: Record<string, string>
   bars?: TLBar[]; keys?: TLKey[]; markers?: TLMarker[]
-  onSelect?: () => void; onMenu?: (e: ReactMouseEvent) => void
+  onSelect?: (e?: ReactMouseEvent) => void; onMenu?: (e: ReactMouseEvent) => void   // RS4b: the click, so a row can tell which bar it hit
   /** C1 (D181, P11): a key set on this row's thing at the playhead — the diamond at the label's end (ArtCraft's row-end diamond). */
   onKey?: () => void; keyTitle?: string
 }
@@ -153,7 +153,7 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
           </>
         return (
         <div key={r.id} className={`tl-row${r.selected ? ' selected' : ''}${r.className ? ` ${r.className}` : ''}`} data-row={r.id} {...dataOf(r.data)} title={r.title}
-          onClick={() => { if (moved.current) { moved.current = false; return } r.onSelect?.() }} onContextMenu={r.onMenu}>
+          onClick={(e) => { if (moved.current) { moved.current = false; return } r.onSelect?.(e) }} onContextMenu={r.onMenu}>
           <span className="tl-label">{r.label}{r.onKey && <button type="button" className="tl-keybtn" title={r.keyTitle ?? `Key it here (frame ${frame})`} aria-label={`key ${typeof r.label === 'string' ? r.label : 'this row'} at the playhead`}
             onClick={(e) => { e.stopPropagation(); r.onKey!() }} onPointerDown={(e) => e.stopPropagation()}>◆</button>}</span>
           {acceptDrop && onDrop ? <TrackDrop row={r.id} span={span} accept={acceptDrop} drop={onDrop}>{inner}</TrackDrop> : <div className="tl-track">{inner}</div>}

@@ -30,7 +30,7 @@ describe('makeTarget / forShot', () => {
 
 describe('framePrefill / clipPrefill', () => {
   const cast = [profile('prf_m', 'Mara'), profile('prf_j', 'Joe'), { ...profile('prf_h', 'Harbour'), cls: 'place' } as Profile, { ...profile('prf_k', 'Key'), cls: 'prop' } as Profile]
-  const line = (speaker: string | null, text: string) => ({ speaker, text, audio_asset_id: null, audio_text: null })
+  const line = (speaker: string | null, text: string) => ({ speaker, text, audio_asset_id: null, audio_text: null, speed: null, audio_speed: null })
   it('a Shot node gives its line (else its title); D93 (C7) a Dialogue node one linked subject per speaker, the first line as its action, its place', () => {
     expect(framePrefill(node('shot', { text: 'Mara opens the gate.', title: 'Gate' }), cast)).toEqual({ text: 'Mara opens the gate', subjects: [], place: null })
     expect(framePrefill(node('shot', { title: 'Gate' }), cast).text).toBe('Gate')
@@ -94,7 +94,7 @@ describe('U0 (F29, FE#1) Make clip ▸ starts from the shot, not from the last o
     const p = useAnimate.getState().panel
     useAnimate.setState({ panel: { ...p, model_id: 'test-camera-model', start: 'ast_departure', end: 'ast_end', prompt: 'the ferry pulls away', beats: [{ frame: 40, asset_id: 'ast_b', strength: 0.6 }],
       camera: { move: 'zoom_out', speed: 1 } as never } })
-    useStory.setState({ flowNodes: { node_7: node('shot', { id: 'node_7', lines: [{ speaker: 'prf_m', text: 'Not now.', audio_asset_id: null, audio_text: null }] }) } })
+    useStory.setState({ flowNodes: { node_7: node('shot', { id: 'node_7', lines: [{ speaker: 'prf_m', text: 'Not now.', audio_asset_id: null, audio_text: null, speed: null, audio_speed: null }] }) } })
     await makeClipFor(shot('v1', [version('v1')], 'node_7'), version('v1'), 'node_7')
     expect(useAnimate.getState().panel).toMatchObject({ start: null, end: null, prompt: '', beats: [], camera: null, model_id: 'test-camera-model' })
     useStory.setState({ flowNodes: { node_8: node('shot', { id: 'node_8', text: 'the seal breaks' }) } })

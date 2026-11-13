@@ -7,7 +7,7 @@ const node = (id: string, lines: FlowNode['lines']): FlowNode => ({
   schema_version: 1, id, type: 'shot', title: id, lines, options: [], cond: null, set: [], target: null, text: '', shot_id: null, shot_version: null, board_group_id: null, place_id: null, speaker_versions: {}, colour: null, beat_id: null, scene_id: null, own: [],
   revision: 0, created_at: '', updated_at: '',
 })
-const line = (text: string, audio: string | null) => ({ speaker: null, text, audio_asset_id: audio, audio_text: text })
+const line = (text: string, audio: string | null) => ({ speaker: null, text, audio_asset_id: audio, audio_text: text, speed: null, audio_speed: null })
 
 describe('voicedLines (D90 B6)', () => {
   const nodes = { a: node('a', [line('short', 'ast_s'), line('long', 'ast_l'), line('silent', null)]), own: node('own', [line('unknown', 'ast_u')]) }

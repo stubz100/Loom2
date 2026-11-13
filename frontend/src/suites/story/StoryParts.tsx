@@ -1007,7 +1007,7 @@ export function LinesEditor({ n }: { n: FlowNode }) {
           <button className="quiet" title="Remove the line" aria-label={`remove line ${i + 1}`} onClick={() => setLines(n.lines.filter((_, k) => k !== i))}>✕</button>
         </div>
       ))}
-      <button className="quiet" onClick={() => setLines([...n.lines, { speaker: null, text: '', audio_asset_id: null, audio_text: null }])} title="Add a line">+ line</button>
+      <button className="quiet" onClick={() => setLines([...n.lines, { speaker: null, text: '', audio_asset_id: null, audio_text: null, speed: null, audio_speed: null }])} title="Add a line">+ line</button>
       {caps?.available && n.lines.length > 0 && (
         <div className="voice-row">
           <select aria-label="fallback voice" value={voiceId ?? ''} title="The voice for lines whose speaker has none (a character's own voice is set in Cast)" onChange={(e) => sy().setVoiceId(e.target.value || null)}>
@@ -1016,6 +1016,51 @@ export function LinesEditor({ n }: { n: FlowNode }) {
           <CommandButton id="story.flow.voiceAll" text />
         </div>
       )}
+    </div>
+  )
+}
+
+/** RS4b (D197 Q19, A41): one line's editor — Clay's Inspector, the line picked on the Lines track: who says it, the words, its pace (the draft
+ *  tier's, 0.5–2; the cloning tier speaks at its own), its voice (▶, Voice again) and Remove. The whole list stays in Shots' header until RS5. */
+export function LineEditor({ n, i, onRemoved }: { n: FlowNode; i: number; onRemoved?: () => void }) {
+  const profiles = useStory((s) => s.profiles)
+  const voices = useStory((s) => s.voices)
+  const voiceId = useStory((s) => s.voiceId)
+  const caps = useSession((s) => s.capabilities?.voice) as ({ available?: boolean; speed?: { min: number; max: number; default: number } } | undefined)
+  const [pace, setPace] = useState<string | null>(null)
+  const l = n.lines[i]
+  if (!l) return <span className="hint">That line is gone.</span>
+  const setLines = (lines: FlowNode['lines']) => void sy().patchNode(n.id, { lines })
+  const patch = (x: Partial<FlowNode['lines'][number]>) => setLines(n.lines.map((y, k) => (k === i ? { ...y, ...x } : y)))
+  const who = l.speaker ? profiles.find((p) => p.id === l.speaker) : undefined
+  const voice = voices.find((v) => v.id === (who?.voice_id ?? voiceId))
+  const sp = caps?.speed ?? { min: 0.5, max: 2, default: 1 }
+  const cloning = voice?.tier === 'cloning'
+  const commitPace = () => {
+    const x = Number(pace)
+    setPace(null)
+    if (!Number.isFinite(x)) return
+    const v = Math.round(Math.min(sp.max, Math.max(sp.min, x)) * 100) / 100
+    if (v !== (l.speed ?? sp.default)) patch({ speed: v === sp.default ? null : v })
+  }
+  const state = !l.audio_asset_id ? 'not voiced yet' : lineVoiceStale(l) ? 'changed since it was voiced' : 'voiced'
+  return (
+    <div className="line-editor" data-testid="line-editor" data-line={i}>
+      <h4>Line {i + 1}</h4>
+      <div className="kv"><span>who</span>
+        <select value={l.speaker ?? ''} aria-label="the line's speaker" onChange={(e) => patch({ speaker: e.target.value || null })}>
+          <option value="">(no speaker)</option>{profiles.filter((p) => p.cls === 'character').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></div>
+      <div className="kv stack"><span>words</span>
+        <textarea rows={3} value={l.text} aria-label="the line's words" placeholder="the line" onChange={(e) => patch({ text: e.target.value })} /></div>
+      <div className="kv"><span>pace <Help text={`How fast the line is spoken, ${sp.min}–${sp.max} (1 is the voice's own). The draft tier (Kokoro) reads it; a cloned voice speaks at its own pace. Changed after the line was voiced, the line is voiced again with the others.`} /></span>
+        <span className="line-pace"><input type="number" min={sp.min} max={sp.max} step={0.05} aria-label="the line's pace" disabled={cloning}
+          title={cloning ? 'a cloned voice speaks at its own pace' : undefined} value={pace ?? String(l.speed ?? sp.default)}
+          onChange={(e) => setPace(e.target.value)} onBlur={commitPace} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />×</span></div>
+      <div className="kv"><span>voice</span>
+        <span className="line-voice-row"><span className="w-val">{voice ? voiceLabel(voice) : 'none yet'} · {state}</span>
+          <LineVoice n={n} i={i} l={l} available={!!caps?.available} /></span></div>
+      <button className="quiet danger" onClick={() => { setLines(n.lines.filter((_, k) => k !== i)); onRemoved?.() }}>Remove the line</button>
     </div>
   )
 }

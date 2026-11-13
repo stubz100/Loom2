@@ -9524,6 +9524,17 @@
             ],
             "title": "Audio Asset Id"
           },
+          "audio_speed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Speed"
+          },
           "audio_text": {
             "anyOf": [
               {
@@ -9546,6 +9557,19 @@
             ],
             "title": "Speaker"
           },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 2.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speed"
+          },
           "text": {
             "default": "",
             "title": "Text",
@@ -9556,7 +9580,9 @@
           "speaker",
           "text",
           "audio_asset_id",
-          "audio_text"
+          "audio_text",
+          "speed",
+          "audio_speed"
         ],
         "title": "FlowLine",
         "type": "object"

@@ -48,6 +48,12 @@ class ShotGraph(BaseModel):
     owed: int = 0
 
 
+def line_stale(ln: Any) -> bool:
+    """story.line_stale, duck-typed here (this module reads no store): a voiced line whose words or (RS4b) draft pace changed since."""
+    speed = getattr(ln, "audio_speed", None)
+    return bool(ln.audio_asset_id) and (ln.audio_text != ln.text.strip() or (speed is not None and (getattr(ln, "speed", None) or 1.0) != speed))
+
+
 def _fp(v: Any) -> str:
     import hashlib
     import json
@@ -138,8 +144,8 @@ def shot_graph(shot: Any, version: Any, *, rc0: dict[str, Any], node: Any | None
                       thumb=v.hero_asset_id if v else None, ref={"profile_id": place, "version": v.id if v else ""}))
     lines = [ln for ln in (node.lines if node else []) if ln.text.strip()]
     if lines:
-        voiced = [ln for ln in lines if ln.audio_asset_id and ln.audio_text == ln.text.strip()]
-        changed = [ln for ln in lines if ln.audio_asset_id and ln.audio_text != ln.text.strip()]
+        voiced = [ln for ln in lines if ln.audio_asset_id and not line_stale(ln)]
+        changed = [ln for ln in lines if ln.audio_asset_id and line_stale(ln)]           # RS4b: words or pace changed since
         state: NodeState = "done" if len(voiced) == len(lines) else "stale" if changed and len(voiced) + len(changed) == len(lines) else "owed"
         add(GraphNode(id="lines", kind="lines", label="Lines", sub=f"{len(voiced)} of {len(lines)} voiced", state=state,
                       reasons=([f"{len(changed)} changed since voiced"] if changed else []) + ([f"{len(lines) - len(voiced) - len(changed)} not voiced"] if len(voiced) + len(changed) < len(lines) else []),

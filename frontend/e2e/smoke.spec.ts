@@ -3961,6 +3961,19 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect(outlast).toHaveCount(0)
   await toLevel(page, 'clay')                                                                               // C0 (D181): the line on the scene's track, in Clay's layer
   await expect(page.locator('.tl-bar.line')).toContainText('narrator: Do you know whose seal')
+  // RS4b (D197 Q19): the line's editor in the Inspector — a click on its bar; its pace kept on the record; a line added from the track's right-click
+  await page.locator('.tl-bar.line').first().click()
+  const ed = page.locator('[data-testid="line-editor"]')
+  await expect(ed).toBeVisible()
+  await expect(ed.locator(`textarea[aria-label="the line's words"]`)).toHaveValue(line)
+  await ed.locator(`input[aria-label="the line's pace"]`).fill('1.25'); await ed.locator(`input[aria-label="the line's pace"]`).press('Enter')
+  const nodeOf = async () => (await api<{ nodes: { id: string; lines: { text: string; speed: number | null }[] }[] }>('GET', '/story/flow')).nodes.find((n) => n.id === (c as ShotLite).owner_node)!
+  await expect.poll(async () => (await nodeOf()).lines[0].speed, { timeout: 10_000 }).toBe(1.25)
+  await page.locator('.tl-row[data-row="lines"] .tl-track').click({ button: 'right', position: { x: 4, y: 6 } })
+  await page.locator('.ctx-menu button', { hasText: 'Add a line' }).click()
+  await expect.poll(async () => (await nodeOf()).lines.length, { timeout: 10_000 }).toBe(2)
+  await expect(ed).toHaveAttribute('data-line', '1')                                                          // the new line, picked
+  await expect(page.locator('.outl-row[data-row="camera"] [data-shot-camera]')).toHaveCount(1)               // the shot's camera, said on its row
 })
 
 test('the animation editor (U5c, D157 G8 G9 · proto01_UI2 04 §3.2): a clip block looped from its right-click and moved by a drag (the range as it was), saved as an animation under Mine and into the library, then baked to keys (Shots, B2a)', async ({ page }) => {

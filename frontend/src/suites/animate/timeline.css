@@ -39,7 +39,8 @@
 .tl-transport .frame-field { width: 58px; }
 .tl-transport .spacer { flex: 1; }
 .tl-transport .sep { width: 1px; height: 16px; background: var(--line2); margin: 0 2px; }
-.tl-bar.line { background: color-mix(in srgb, var(--keep, #4caf50) 18%, var(--bg3)); border-color: var(--keep, #4caf50); cursor: default; }   /* U5d: a line at its place */
+.tl-bar.line { background: color-mix(in srgb, var(--keep, #4caf50) 18%, var(--bg3)); border-color: var(--keep, #4caf50); cursor: pointer; }   /* U5d: a line at its place; RS4b: a click, its editor */
+.tl-bar.line.picked { background: color-mix(in srgb, var(--keep, #4caf50) 40%, var(--bg3)); box-shadow: 0 0 0 1px var(--keep, #4caf50); }
 .tl-bar.line.estimated { border-style: dashed; }
 .tl-bar.away { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg3) 20%, var(--bg3)) 0 6px, var(--bg3) 6px 12px); border-color: var(--fg3); cursor: default; }   /* F42 */
 .tl-bar.away.warn { border-color: var(--warn); color: var(--warn); }

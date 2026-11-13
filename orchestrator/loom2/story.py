@@ -601,6 +601,13 @@ class FlowLine(BaseModel):
     text: str = ""
     audio_asset_id: str | None = None             # CN2 (19 §3b): the spoken line — an audio asset, set by the tts job
     audio_text: str | None = None                 # the text it was spoken from (≠ text: stale — voice it again)
+    speed: float | None = Field(None, ge=0.5, le=2.0)   # RS4b (D197 Q19, A41): the line's pace on the draft tier (none: 1.0); the cloning tier speaks at its own
+    audio_speed: float | None = None              # the pace it was spoken at on the draft tier (none: not known — an older line, or the cloning tier)
+
+
+def line_stale(ln: FlowLine) -> bool:
+    """A voiced line its record no longer matches: its words changed, or (RS4b) its pace since the draft tier spoke it."""
+    return bool(ln.audio_asset_id) and (ln.audio_text != ln.text.strip() or (ln.audio_speed is not None and (ln.speed or 1.0) != ln.audio_speed))
 
 
 class FlowOption(BaseModel):
@@ -1796,7 +1803,7 @@ class _FlowMixin:
             if "lines" in data:                                         # CN2: a client that did not see the tts job's stamp keeps it on a line whose text it left alone
                 for i, ln in enumerate(r.lines):
                     if i < len(cur.lines) and ln.audio_asset_id is None and cur.lines[i].audio_asset_id and cur.lines[i].text == ln.text:
-                        ln.audio_asset_id, ln.audio_text = cur.lines[i].audio_asset_id, cur.lines[i].audio_text
+                        ln.audio_asset_id, ln.audio_text, ln.audio_speed = cur.lines[i].audio_asset_id, cur.lines[i].audio_text, cur.lines[i].audio_speed
             if r.type not in NODE_TYPES:
                 raise ValueError(f"unknown node type {r.type!r}")
             dropped = None
@@ -1818,7 +1825,7 @@ class _FlowMixin:
                 self.save_graph(g.model_copy(update={"edges": edges, "revision": g.revision + 1, "updated_at": utc_now()}))
             return self._view(r, self._scene_map())
 
-    def set_line_audio(self, nid: str, index: int, asset_id: str | None, text: str | None) -> FlowNode:
+    def set_line_audio(self, nid: str, index: int, asset_id: str | None, text: str | None, speed: float | None = None) -> FlowNode:
         """CN2: the tts job's stamp on a line (the audio asset and the text it spoke) — server-side, no revision bump: the line's words are
         the client's, the voice is the job's (patch_node keeps the stamp a client did not see)."""
         with _LOCK:
@@ -1828,7 +1835,7 @@ class _FlowMixin:
             if not 0 <= index < len(cur.lines):
                 raise KeyError(f"{nid} has no line {index}")
             lines = [ln.model_copy() for ln in cur.lines]
-            lines[index].audio_asset_id, lines[index].audio_text = asset_id, text
+            lines[index].audio_asset_id, lines[index].audio_text, lines[index].audio_speed = asset_id, text, speed   # RS4b: the pace it was spoken at (draft tier)
             return self._view(self._save_record(cur.model_copy(update={"lines": lines, "updated_at": utc_now()})), self._scene_map())
 
     def clear_voice(self, vid: str) -> list[Profile]:

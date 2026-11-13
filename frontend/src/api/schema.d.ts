@@ -9089,10 +9089,14 @@ export interface components {
         FlowLine: {
             /** Audio Asset Id */
             audio_asset_id: string | null;
+            /** Audio Speed */
+            audio_speed: number | null;
             /** Audio Text */
             audio_text: string | null;
             /** Speaker */
             speaker: string | null;
+            /** Speed */
+            speed: number | null;
             /**
              * Text
              * @default

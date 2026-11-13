@@ -64,3 +64,11 @@
 .c-shot-desc { width: 100%; }
 .c-shot-modes { display: flex; }
 .c-shot-modes button { flex: 1; }
+/* RS4b (Q19): a line's editor in the Inspector */
+.line-editor { display: flex; flex-direction: column; gap: 6px; }
+.line-editor h4 { margin: 0; }
+.line-editor .kv.stack { flex-direction: column; align-items: stretch; }
+.line-editor textarea { width: 100%; resize: vertical; }
+.line-pace input { width: 64px; }
+.line-voice-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.line-editor .danger { align-self: flex-start; }

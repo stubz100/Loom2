@@ -23,7 +23,7 @@ from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_prompt import ShotPrompt, shot_prompt
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, loops, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, loops, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -2628,12 +2628,12 @@ async def voice_delete(svc: Svc, vid: str):
 
 
 def _voice_jobs(ws, q, store: StoryStore, n: FlowNode, indexes: list[int], body: LineVoiceBody, picked: bool) -> dict:
-    """One `tts` job per voice: a line's voice is its speaker's (the profile's `voice_id`), the body's standing in where the speaker has
-    none — or, `picked` (one line, chosen by hand), the body's first; a line with neither is the sentence. The job's result lands on
-    the lines (`audio_asset_id`) as audio assets."""
+    """One `tts` job per voice and pace: a line's voice is its speaker's (the profile's `voice_id`), the body's standing in where the
+    speaker has none — or, `picked` (one line, chosen by hand), the body's first; a line with neither is the sentence. A line's pace is its
+    own (RS4b, `FlowLine.speed`), else the body's. The job's result lands on the lines (`audio_asset_id`) as audio assets."""
     voices = VoiceStore(ws)
     profiles = {p.id: p for p in store.profiles()}
-    groups: dict[str, list[dict]] = {}
+    groups: dict[tuple[str, float], list[dict]] = {}
     missing: list[int] = []
     for i in indexes:
         ln = n.lines[i]
@@ -2644,28 +2644,28 @@ def _voice_jobs(ws, q, store: StoryStore, n: FlowNode, indexes: list[int], body:
         if not vid:
             missing.append(i + 1)
             continue
-        groups.setdefault(vid, []).append({"text": ln.text.strip(), "node_id": n.id, "index": i})
+        groups.setdefault((vid, ln.speed if ln.speed is not None else body.speed), []).append({"text": ln.text.strip(), "node_id": n.id, "index": i})
     if missing:
         raise HTTPException(422, f"line{'s' if len(missing) > 1 else ''} {', '.join(map(str, missing))}: no voice — give the speaker one in Cast, or pick one here")
     if not groups:
         raise HTTPException(422, "nothing to say: the lines are empty")
     jobs = []
-    for vid, items in groups.items():
+    for (vid, speed), items in groups.items():
         rec = voices.get(vid)
         if rec is None:
             raise HTTPException(422, f"unknown voice {vid!r}")
-        recipe = {"kind": "tts", "voice_id": vid, "tier": rec.tier, "language": rec.language, "speed": body.speed, "items": items}
+        recipe = {"kind": "tts", "voice_id": vid, "tier": rec.tier, "language": rec.language, "speed": speed, "items": items}
         origin = JobOrigin(suite="story", surface="voice", ref=n.id, payload={"indexes": [it["index"] for it in items], "voice_id": vid})
         try:
             jobs.append(q.submit(recipe, stage=body.stage, origin=origin)[0])
         except ValueError as e:
             raise HTTPException(422, str(e))
-    return {"job_ids": [j.id for j in jobs], "lines": sum(len(v) for v in groups.values()), "voice_ids": list(groups), "staged": all(j.status == "staged" for j in jobs)}
+    return {"job_ids": [j.id for j in jobs], "lines": sum(len(v) for v in groups.values()), "voice_ids": sorted({v for v, _ in groups}), "staged": all(j.status == "staged" for j in jobs)}
 
 
 def lines_to_voice(n: FlowNode) -> list[int]:
     """D125 (S8): a node's lines not voiced yet, or changed since they were (the stamp is the stripped text the job spoke)."""
-    return [i for i, ln in enumerate(n.lines) if ln.text.strip() and (not ln.audio_asset_id or ln.audio_text != ln.text.strip())]
+    return [i for i, ln in enumerate(n.lines) if ln.text.strip() and (not ln.audio_asset_id or line_stale(ln))]   # RS4b: its pace too
 
 
 @router.post("/story/flow/voice", response_model=TtsQueued)

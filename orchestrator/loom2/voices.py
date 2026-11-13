@@ -301,7 +301,7 @@ async def run_tts(job: "JobRecord", recipe: TTS, q: "JobQueue") -> bool:
         q.hub.broadcast("asset.created", asset.model_dump())
         if it.node_id is not None and it.index is not None:
             try:
-                n = await asyncio.to_thread(store.set_line_audio, it.node_id, int(it.index), asset.id, it.text.strip())
+                n = await asyncio.to_thread(store.set_line_audio, it.node_id, int(it.index), asset.id, it.text.strip(), recipe.speed if recipe.tier == "draft" else None)
                 touched.add(n.id)
             except KeyError as e:                                       # the node or the line went while the job ran: the asset stays in the Catalogue
                 job.log_tail.append(f"line not stamped: {e}")

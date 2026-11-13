@@ -17260,3 +17260,30 @@ Image to video panel's per shot (PG9); Shots' header made read-only is RS5.
 session's scratchpad): **stubz002** — the Flow group *place01* no longer names stg_b7ac5d21; **propo02-followed** — *Cobbled street*
 (stg_ce587b59, one thing on it) got its shot outside the route (sht_2278235c, node_cf4ac87f, camera cam_acbf3549), the empty unused *Scene*
 (stg_aca29e45) deleted, the two *Cobbled street* groups no longer name stg_387698e9 / stg_fc61321c. A dry run afterwards: 0 changes on both.
+
+## 2026-11-13 15:19 — RS4b (D197 Q19, proto02 01 §5.4, 05 A41): the shot's lines, camera and cast in Clay
+
+The second part of RS4: what a shot is set up with, in its scene's editor. No GPU job.
+
+- **The Lines track** (Q19): Clay's Lines row is the shot's own track whenever a shot is open (no lines yet: right-click adds one) — a click
+  on a line's bar puts **its editor in the Inspector** (`StoryParts.LineEditor`: who says it, the words, its **pace**, its voice with ▶ and
+  *Voice it again*, *Remove the line*); the right-click edits, voices or removes the line under it, or adds one (picked at once). The stage
+  store has a selected line (`selectedLine`, cleared by every other selection and by Record). The timeline row now hands its click to the
+  row (`TLRow.onSelect(e)`), so a row can tell which bar it hit.
+- **A line's pace** (A41): `FlowLine.speed` (0.5–2, none: 1.0) kept on the record — the API took a speed per request and the frontend
+  always sent 1. The voice jobs are grouped by voice and pace (a line's own, else the body's); the draft tier stamps the pace it spoke at
+  (`audio_speed`) and a line whose pace changed since is owed again, as one whose words changed (`story.line_stale`, the graph's
+  duck-typed twin, `board.lineVoiceStale`); a cloned voice speaks at its own pace — the field is disabled for it and its lines are never
+  stale by pace.
+- **The camera in the outliner:** the shot's camera says so on its row (🎬 *the shot's*); *Use this camera for the shot* (the row's
+  right-click, the Inspector) acts on the shot open on the bench (`stageCommands.shotForCamera`; Animate's For chip only as the older way in)
+  and the bench follows it.
+- **The cast in the outliner:** a figure bound to a character with no shell yet says it is a ghost (D183) on its row, with *World ▸* to the
+  character's 3D in World › Clay.
+- **Owed to RS4c:** the Still's, the stage clip's and Image to video's settings kept on the shot (PG9). The full lines list stays in Shots'
+  header until RS5 makes it read-only.
+
+Checks: offline 905 (2 new: a line's pace kept, grouped, stamped and stale), Vitest 828 + 3 skipped (1 new), typecheck + build, lint 63
+warnings as before, settings audit 327 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; e2e alone
+91 / 92 (*places in Clay*, the flake RS2c recorded — passed alone three times) then **92 / 92** (6.9 min), the Shots scenario now picks a
+line, sets its pace, adds a line from the track and finds the shot's camera on its row. Screenshot sent.

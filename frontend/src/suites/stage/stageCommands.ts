@@ -12,6 +12,7 @@ import type { HandPreset } from './detailed'
 import { canHold, HAND_LABEL, holders } from './held'
 import { profilesForMentions, useStory } from '../story/storyStore'
 import { useMakeFor } from '../../store/origin'
+import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
 
 const hasStage = () => !!st().current
@@ -39,9 +40,18 @@ const addCmd = (kind: Kind, preset: string, label: string, icon: typeof Box): Co
 })
 
 /** D125 (A3): the version Animate's For chip names (read from Story's shots), or undefined. */
-const forVersion = () => { const f = useMakeFor.getState().animate; return f ? useStory.getState().shots.find((x) => x.id === f.shot_id)?.versions.find((v) => v.id === f.version) : undefined }
-/** D125 (A3): the camera's Story verb for menus — Use it for the For chip's shot, else New shot from it. */
-const cameraShotItem = (): MenuItem => { const f = useMakeFor.getState().animate; return f ? { cmd: 'stage.camera.useForShot', label: `Use this camera for ${f.name}` } : { cmd: 'stage.new' } }   // RS3: no shot from another shot's camera
+/** RS4b (D197): the shot a camera is for — the shot open on Clay's bench when this is its scene, else Animate's For chip's (an older way in). */
+export function shotForCamera(): { shot_id: string; version: string; name: string } | null {
+  const f = useClay.getState().from, cur = st().current
+  if (f && useClay.getState().rail === 'shot') {
+    const s = useStory.getState().shots.find((x) => x.id === f.shot), v = s?.versions.find((y) => y.id === f.version)
+    if (s && v && (!cur || v.stage_id === cur.id)) return { shot_id: s.id, version: v.id, name: (s.owner_node && useStory.getState().flowNodes[s.owner_node]?.title) || s.name }
+  }
+  return useMakeFor.getState().animate ?? null
+}
+const forVersion = () => { const f = shotForCamera(); return f ? useStory.getState().shots.find((x) => x.id === f.shot_id)?.versions.find((v) => v.id === f.version) : undefined }
+/** D125 (A3): the camera's Story verb for menus — Use it for the shot (RS4b: the bench's), else New shot. */
+const cameraShotItem = (): MenuItem => { const f = shotForCamera(); return f ? { cmd: 'stage.camera.useForShot', label: `Use this camera for ${f.name}` } : { cmd: 'stage.new' } }   // RS3: no shot from another shot's camera
 
 registerCommands([
   // RS3 (D197 Q2): a scene is made with its shot — *New shot…* makes both (the shots store's one way)
@@ -96,9 +106,13 @@ registerCommands([
   { id: 'stage.camera.setFromView', scope: 'stage', label: 'Set the camera from the view', icon: Video, placement: ['panel', 'inspector', 'context'], when: () => hasStage() && !!st().activeCamera() && st().view === 'free',
     run: () => { const c = st().activeCamera(); const p = viewport.freePose?.(); if (c && p) st().updateCamera(c.id, { pos: p.pos, target: p.target }) } },
   // D125 (A3): with Animate's For chip the camera becomes that shot version's source (no second shot); its stills and clips come back by it
-  { id: 'stage.camera.useForShot', scope: 'stage', label: 'Use this camera for the shot', icon: Clapperboard, placement: ['panel', 'inspector', 'context'], hint: "the For chip's shot version takes this camera as its source — its frames and clips come back to it",
+  { id: 'stage.camera.useForShot', scope: 'stage', label: 'Use this camera for the shot', icon: Clapperboard, placement: ['panel', 'inspector', 'context'], hint: "the shot looks through this camera — its renders, its stills and its clips (RS4b: the camera's row in the outliner says which is the shot's)",
     when: () => { const cur = st().current; const cam = st().activeCamera(); const v = forVersion(); return !!cur && !!cam && !!v && v.state === 'open' && !(v.stage_id === cur.id && v.camera_id === cam.id) },
-    run: () => { const f = useMakeFor.getState().animate; const cur = st().current; const cam = st().activeCamera(); if (f && cur && cam) void st().flush().then(() => useStory.getState().linkStage(f.shot_id, f.version, cur.id, cam.id)).then((ok) => { if (ok) useSession.getState().toast(`${f.name} takes ${cur.name} · ${cam.name}`, 'success') }) } },
+    run: () => { const f = shotForCamera(); const cur = st().current; const cam = st().activeCamera(); if (f && cur && cam) void st().flush().then(() => useStory.getState().linkStage(f.shot_id, f.version, cur.id, cam.id)).then((ok) => {
+      if (!ok) return
+      const from = useClay.getState().from
+      if (from?.shot === f.shot_id) useClay.setState({ from: { ...from, camera: cam.id } })
+      useSession.getState().toast(`${f.name} looks through ${cam.name}`, 'success') }) } },
   // RS3 (D197 Q2): *New shot from this camera…* is gone — a scene is one shot's; *Another angle* in Shots copies it
   { id: 'stage.camera.rename', scope: 'stage', label: 'Rename camera…', icon: Pencil, placement: ['panel', 'context'], when: () => !!st().activeCamera(),
     run: () => { const c = st().activeCamera()!; void askText({ title: 'Rename camera', initial: c.name }).then((n) => { if (n?.trim()) st().updateCamera(c.id, { name: n.trim() }) }) } },

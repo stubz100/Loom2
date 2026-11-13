@@ -89,7 +89,8 @@ export function staleFrom(cards: Record<string, Pick<ShotCard, 'version' | 'stal
 
 /** K96: a spoken line whose words changed since it was voiced — the server keeps the words it spoke trimmed (shot_graph.py), so a trailing
  *  space typed after is no change. */
-export const lineVoiceStale = (l: Pick<FlowNode['lines'][number], 'audio_asset_id' | 'audio_text' | 'text'>): boolean => !!l.audio_asset_id && l.audio_text !== l.text.trim()
+export const lineVoiceStale = (l: Pick<FlowNode['lines'][number], 'audio_asset_id' | 'audio_text' | 'text'> & { speed?: number | null; audio_speed?: number | null }): boolean =>
+  !!l.audio_asset_id && (l.audio_text !== l.text.trim() || (l.audio_speed != null && (l.speed ?? 1) !== l.audio_speed))   // RS4b: the pace too (story.line_stale)
 
 /** Every step's cell for a shot's version (04 §2.4). */
 export function cellsOf(s: Shot, v: ShotVersion, node: FlowNode | null, x: CellInput): Record<Step, Cell> {

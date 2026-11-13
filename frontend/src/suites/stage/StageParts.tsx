@@ -8,7 +8,7 @@
 import { Help } from '../../frame/Help'
 import { Aperture, Bookmark, Box, Camera, Eye, EyeOff, Frame, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
 import { useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
@@ -41,7 +41,7 @@ import { blocksReady, useBlocks, type MotionBlock } from './blocks'
 import { awayStretches, lineSpans } from './tracks'
 import { Timeline as TimelineView, TransportBar, type TLRow } from '../animate/Timeline'
 import { keyRuns, stageSpan } from '../animate/timelineMath'
-import { useClay } from '../../ui2/clay/clayStore'
+import { openInWorld, useClay } from '../../ui2/clay/clayStore'
 import { animaticPlan } from './animatic'
 import { SCENE_SECONDS_MAX, clampLength, fpsOf, sceneLength, sceneSeconds } from './sceneLength'
 import { http, unwrap } from '../../api/client'
@@ -50,7 +50,7 @@ import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
 import { StageEngine } from './engine'
 import { CHAINS } from './ik'
-import { landAt, yawAt, viewport, viewportMenu, cameraMenu } from './stageCommands'
+import { landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera } from './stageCommands'
 import { canHold, descendsFrom, HAND_LABEL, holders } from './held'
 import { meshLabel, propMeshes } from './meshes'
 import { castPoses, effectiveJoints, st, TEMPLATE_KINDS, useStage, type ShotState, imageSetBudget } from './stageStore'
@@ -96,6 +96,12 @@ export function SceneTab() {
   const meshes = useStage((s) => s.meshes)
   const templates = useStage((s) => s.templates)
   const profiles = useStory((s) => s.profiles)
+  useClay((s) => s.from)                                                      // RS4b: the shot's camera follows a link
+  useStory((s) => s.shots)
+  const forShot = shotForCamera()
+  const shotV = forShot ? useStory.getState().shots.find((x) => x.id === forShot.shot_id)?.versions.find((v) => v.id === forShot.version) : undefined
+  const shotCam = shotV && current && shotV.stage_id === current.id ? shotV.camera_id : null
+  const shotName = forShot?.name ?? 'the shot'
   if (!current) return <span className="hint">Open or make a stage in the Shot section.</span>
   // CW3 (02 §9): Cast's characters first — a click adds the character's figure (its body and shell follow Cast), then the presets
   const castFigures = profiles.filter((p) => p.cls === 'character').map((p) => { const v = p.versions.find((x) => x.id === p.current)
@@ -160,7 +166,8 @@ export function SceneTab() {
             onContextMenu={(e) => { e.preventDefault(); st().selectCamera(cam.id); showMenu(e, cameraMenu()) }}>
             <Camera size={13} /><span className="kind">camera</span>
             <span className="name" onDoubleClick={(e) => { e.stopPropagation(); renameCam(cam) }}>{cam.name}</span>
-            {current.active_camera === cam.id && <span className="meta" title="The active camera: the one the shot renders through">★</span>}
+            {current.active_camera === cam.id && <span className="meta" title="The active camera: the one the viewport and Record look through">★</span>}
+            {shotCam === cam.id && <span className="meta shot-cam" data-shot-camera title={`${shotName}'s camera — its animatic, stills and clips look through it (right-click another: Use this camera for the shot)`}>🎬 the shot's</span>}
             <span className="meta">{cam.focal_mm} mm</span>
             <button className="quiet" title={`Look through ${cam.name}`} aria-label={`look through ${cam.name}`} onClick={(e) => { e.stopPropagation(); st().selectCamera(cam.id); st().setView('camera') }}><Video size={13} /></button>{/* C1: ArtCraft's look-through on the row */}
           </div>
@@ -177,8 +184,11 @@ export function SceneTab() {
 }
 export const OutlinerTab = SceneTab                                   // the name the tests and the old Stage suite know
 
-/** An object's row: the swatch, the kind, the name (double-click renames), who it is bound to, hide and lock (C1: its editor is the Inspector's). */
+/** An object's row: the swatch, the kind, the name (double-click renames), who it is bound to, hide and lock (C1: its editor is the Inspector's).
+ *  RS4b (D197, 01 §5.4; D183): a figure bound to a character with no shell yet stands in the scene as a ghost — said on its row, with its
+ *  way to the character's 3D in World. */
 function ObjectRow({ o, selected }: { o: StageObject; selected: boolean }) {
+  const ghost = o.kind === 'mannequin' && !!o.profile_id && !o.shadow_proxy
   const rename = () => void askText({ title: 'Rename', initial: o.name, placeholder: 'name' }).then((n) => { if (n?.trim()) st().updateObject(o.id, { name: n.trim() }) })
   return (
     <div className={`outl-row${selected ? ' active' : ''}${o.visible ? '' : ' hidden'}`} data-row="object" data-kind={o.kind} data-id={o.id} onClick={() => st().select(selected ? null : o.id)}
@@ -187,6 +197,8 @@ function ObjectRow({ o, selected }: { o: StageObject; selected: boolean }) {
       <span className="kind">{o.kind}</span>
       <span className="name" onDoubleClick={(e) => { e.stopPropagation(); rename() }}>{o.name}</span>
       {(o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'set') && o.profile_id && <BoundTag o={o} />}
+      {ghost && <button className="link ghost-tag" data-ghost title="No shell yet — a ghost in the scene until it has one: open the character's 3D in World (World › Clay)"
+        onClick={(e) => { e.stopPropagation(); openInWorld(o.profile_id!, o.version ?? null, 'build') }}>ghost · World ▸</button>}
       <button className="quiet" title={o.visible ? 'Hide' : 'Show'} onClick={(e) => { e.stopPropagation(); st().updateObject(o.id, { visible: !o.visible }) }}>{o.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>
       <button className="quiet" title={o.locked ? 'Unlock' : 'Lock'} onClick={(e) => { e.stopPropagation(); st().updateObject(o.id, { locked: !o.locked }) }}>{o.locked ? <Lock size={13} /> : <LockOpen size={13} />}</button>
     </div>
@@ -218,8 +230,21 @@ export function ClayColumn({ tab }: { tab: string }) {
 
 /** C1 (D181, 26 §2 rule 3): one selected thing, one editor — the Inspector beside the viewport: the stage, a camera or an object; nothing
  *  selected: the scene's facts; in Record: what is being looked at. */
+const LineEditor = lazy(() => import('../story/StoryParts').then((m) => ({ default: m.LineEditor })))   // RS4b: the line's editor (the Story parts load with it)
+
+/** RS4b (D197 Q19): the line picked on the Lines track — the open shot's node, its editor. */
+function LineInspector({ index }: { index: number }) {
+  const current = useStage((s) => s.current)!
+  const cam = useStage((s) => s.activeCamera())
+  const shot = useLineShot(current.id, cam?.id ?? null)
+  const node = useStory((s) => (shot?.owner_node ? s.flowNodes[shot.owner_node] : undefined))
+  if (!node) return <span className="hint">No shot's lines here.</span>
+  return <div className="stage-panel" data-testid="clay-selection-line"><Suspense fallback={null}><LineEditor n={node} i={index} onRemoved={() => st().selectLine(null)} /></Suspense></div>
+}
+
 export function SelectionInspector() {
   const current = useStage((s) => s.current)
+  const selectedLine = useStage((s) => s.selectedLine)
   const selected = useStage((s) => s.selected)
   const selectedCamera = useStage((s) => s.selectedCamera)
   const stageSelected = useStage((s) => s.stageSelected)
@@ -230,6 +255,7 @@ export function SelectionInspector() {
     <span className="hint">{cam ? `${cam.name} · ${cam.focal_mm} mm` : 'no camera'} · frames {current.range.start}–{current.range.end}</span>
     <span className="hint">The scene as the shot sees it, nothing else on screen. Build to change it.</span></div>
   if (stageSelected) return <StageEditor />
+  if (selectedLine != null) return <LineInspector index={selectedLine} />
   const c = selectedCamera ? current.cameras.find((x) => x.id === selectedCamera) : undefined
   if (c) return <CameraEditor c={c} />
   const o = selected ? current.objects.find((x) => x.id === selected) : undefined
@@ -900,6 +926,7 @@ function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: numb
   const secs = useStory((s) => s.audioSecs)
   const profiles = useStory((s) => s.profiles)
   const version = useBlocks((s) => s.version)
+  const picked = useStage((s) => s.selectedLine)
   useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
   const away = useMemo(() => (cam ? current.objects.filter((o) => o.kind === 'mannequin' && o.visible).map((o) => ({ o, at: awayStretches(current, o.id, cam.id, start, end) })).filter((x) => x.at.length) : []),
     [current, cam, start, end, version])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -907,9 +934,22 @@ function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: numb
   const v = shot ? shot.versions.find((x) => x.id === shot.current) ?? shot.versions[0] : null
   const spans = node ? lineSpans(node.lines, secs, v?.range?.start ?? start, current.size.fps || 24) : []
   const who = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.name ?? 'someone' : 'narrator')
-  if (spans.length) out.push({ id: 'lines', label: 'Lines', data: { kind: 'lin' }, title: `${shot?.name}'s lines, one after another from the shot's start, each as long as its voice`,
-    bars: spans.map((l) => ({ id: `ln${l.index}`, from: l.from, to: l.to, className: `line${l.estimated ? ' estimated' : ''}`, label: `${who(l.speaker)}: ${l.text}`,
-      title: `${who(l.speaker)}: “${l.text}” — ${l.seconds.toFixed(1)} s${l.estimated ? ' (not voiced yet: timed by its words)' : ''}` })) })
+  // RS4b (D197 Q19): the Lines track — the shot's lines at their place, each as long as its voice; a click puts its editor in the Inspector, the
+  // right-click adds one or voices / removes the one under it
+  const lineAt = (e?: React.MouseEvent) => { const x = (e?.target as HTMLElement | undefined)?.closest('[data-line]')?.getAttribute('data-line'); return x == null ? null : Number(x) }
+  const addLine = () => { if (!node) return; const i = node.lines.length
+    void useStory.getState().patchNode(node.id, { lines: [...node.lines, { speaker: null, text: '', audio_asset_id: null, audio_text: null, speed: null, audio_speed: null }] }).then(() => st().selectLine(i)) }
+  if (node) out.push({ id: 'lines', label: 'Lines', data: { kind: 'lin' }, selected: picked != null,
+    title: spans.length ? `${shot?.name}'s lines, one after another from the shot's start, each as long as its voice — a click: its editor; right-click: add one` : 'no lines yet — right-click: add one',
+    onSelect: (e) => { const i = lineAt(e); if (i != null) st().selectLine(i) },
+    onMenu: (e) => { e.preventDefault(); const i = lineAt(e)
+      showMenu(e, [...(i != null ? [{ label: `Edit line ${i + 1}`, run: () => st().selectLine(i) },
+        { label: node.lines[i]?.audio_asset_id ? 'Voice it again' : 'Voice it', run: () => void import('../story/storyCommands').then((m) => m.runOnItem({ line: { node: node.id, index: i } }, 'story.flow.voiceLine')) },
+        { label: 'Remove the line', danger: true, run: () => { void useStory.getState().patchNode(node.id, { lines: node.lines.filter((_, k) => k !== i) }); st().selectLine(null) } }, sep] : []),
+        { label: 'Add a line', run: addLine }]) },
+    bars: spans.map((l) => ({ id: `ln${l.index}`, from: l.from, to: l.to, className: `line${l.estimated ? ' estimated' : ''}${picked === l.index ? ' picked' : ''}`, label: `${who(l.speaker)}: ${l.text}`,
+      data: { line: String(l.index) },
+      title: `${who(l.speaker)}: “${l.text}” — ${l.seconds.toFixed(1)} s${l.estimated ? ' (not voiced yet: timed by its words)' : ''} — a click: its editor` })) })
   for (const { o, at } of away) {
     const p = o.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
     const pv = p ? p.versions.find((x) => x.id === (o.version ?? p.current)) ?? p.versions[0] : undefined
@@ -1338,7 +1378,9 @@ function Vec({ label, v, onChange, step = 0.05 }: { label: string; v: number[]; 
 
 /** D125 (A3): the camera's Story verb — with Animate's For chip it is used for that shot (no second shot), without one a new shot is made from it. */
 function CameraShotVerb({ text = true }: { text?: boolean }) {
-  const f = useMakeFor((s) => s.animate)
+  useMakeFor((s) => s.animate)
+  useClay((s) => s.from)                                              // RS4b: the bench's shot
   useStory((s) => s.shots)                                            // linked meanwhile: the verb's state follows
+  const f = shotForCamera()
   return f ? <CommandButton id="stage.camera.useForShot" text={text} label={`Use this camera for ${f.name}`} /> : null   // RS3: no shot from another shot's camera
 }

@@ -2,6 +2,7 @@
 // Shot node per beat not yet made, laid out in a row, connected in the spine's order) and *Voice all lines (N)* (every Dialogue line not
 // voiced yet or changed since). Pure: episodeVerbs.test.ts.
 import type { FlowGraph, FlowNode, StoryBeat } from '../../api/types'
+import { lineVoiceStale } from './board'
 
 /** The beats with no node made from them (a node keeps its `beat_id`), in the spine's order. */
 export const spineTodo = (spine: StoryBeat[], nodes: FlowNode[]): StoryBeat[] => spine.filter((b) => !nodes.some((n) => n.beat_id === b.id))
@@ -33,6 +34,6 @@ export function spineEdges(spine: StoryBeat[], todo: StoryBeat[], edges: FlowGra
 }
 
 /** A line not voiced yet, or changed since (the stamp is the stripped text the job spoke). */
-export const lineOwesVoice = (l: FlowNode['lines'][number]): boolean => !!l.text.trim() && (!l.audio_asset_id || l.audio_text !== l.text.trim())
+export const lineOwesVoice = (l: FlowNode['lines'][number]): boolean => !!l.text.trim() && (!l.audio_asset_id || lineVoiceStale(l))   // RS4b: words or pace
 /** *Voice all lines (N)*: the episode's lines (its Shots', U2) that owe their voice. */
 export const linesToVoice = (nodes: FlowNode[]): number => nodes.filter((n) => n.type === 'shot').reduce((k, n) => k + n.lines.filter(lineOwesVoice).length, 0)

@@ -155,6 +155,12 @@ describe('the pure parts', () => {
     expect(lineVoiceStale({ audio_asset_id: 'ast_a', audio_text: 'Hello', text: 'Hello there' })).toBe(true)
     expect(lineVoiceStale({ audio_asset_id: null, audio_text: null, text: 'Hello' })).toBe(false)
   })
+  it("RS4b: a line's pace changed since the draft tier spoke it is stale too; an older line (no pace stamped) is not", () => {
+    const l = { audio_asset_id: 'ast_a', audio_text: 'Hello', text: 'Hello' }
+    expect(lineVoiceStale({ ...l, speed: 1.2, audio_speed: 1 })).toBe(true)
+    expect(lineVoiceStale({ ...l, speed: null, audio_speed: 1 })).toBe(false)                  // none is 1.0
+    expect(lineVoiceStale({ ...l, speed: 1.2, audio_speed: null })).toBe(false)                // the cloning tier, or a line voiced before RS4b
+  })
   it('K116: the canvas keeps its own selection of several while it holds the store\'s node; else the store\'s node alone', () => {
     const own = new Set(['a', 'b'])
     expect(['a', 'b', 'c'].map(canvasSelection(own, 'b'))).toEqual([true, true, false])     // Ctrl-click / Shift-drag

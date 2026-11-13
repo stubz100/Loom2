@@ -5,7 +5,7 @@ import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { rescene } from './scene'
-import { newShot, useShots, type ShotLevel } from './shotsStore'
+import { newShot, openOnBench, useShots, type ShotLevel } from './shotsStore'
 
 const open = () => !!useSession.getState().project?.open
 const shot = () => useStory.getState().shot()
@@ -22,7 +22,7 @@ registerCommands([
   // RS5 (D197, proto02 01 §6): Shots is the overview — the shot is made on Clay's bench; the old levels open it there in that mode
   { id: 'shots.openInClay', scope: 'shots', label: 'Open in Clay ▸', icon: Box, placement: ['panel', 'context'], when: () => !!shot(),
     hint: "the shot on Clay's bench — its scene, its process, its final (in the mode last used)",
-    run: () => { const s = shot(); if (s) void import('../clay/clayStore').then((m) => m.useClay.getState().openShot(s.id)) } },
+    run: () => { const s = shot(); if (s) openOnBench(s.id) } },
   { id: 'shots.level.clay', scope: 'shots', label: 'Clay', icon: Box, placement: ['panel'], when: () => !!shot(), run: level('clay'), hint: "the shot's scene on Clay's bench, through its camera" },
   { id: 'shots.level.performance', scope: 'shots', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => !!shot(), run: level('performance'), hint: "the shot's Process on Clay's bench" },
   { id: 'shots.level.final', scope: 'shots', label: 'Final', icon: MonitorPlay, placement: ['panel'], when: () => !!shot(), run: level('final'), hint: "the shot's Final on Clay's bench" },

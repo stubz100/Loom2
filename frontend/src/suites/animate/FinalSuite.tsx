@@ -4,7 +4,8 @@
 // rendered and from which revision. Keys: Final's reach (animateCommands.ts) — its own commands, the mode keys, the Shot head's and the one
 // transport (the composition's here); Performance's player keys stay off.
 import { useEffect, useState } from 'react'
-import { handleKeysAt, markUsed, runCommand } from '../../frame/commands'
+import { command, handleKeysAt, isEnabled, markUsed, runCommand } from '../../frame/commands'
+import { useStory } from '../story/storyStore'
 import { inField } from '../../frame/fieldKeys'
 import { Help } from '../../frame/Help'
 import type { SuiteParts } from '../../frame/suiteParts'
@@ -158,6 +159,14 @@ function FinalFoot() {
   const busy = fid ? rendering(fid) : false
   const c = polled ?? comp
   const reason = !fid ? 'no final yet — Process makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
+  useStory((s) => s.shotVersion()?.clip_id)                                             // RS6a: a take landing offers its composition
+  const take = command('anim.final.fromTake')
+  if (!fid && take && isEnabled(take)) return (
+    <div>
+      <button className="primary" data-from-take onClick={() => runCommand('anim.final.fromTake')} title={take.hint}>Compose the take ▶</button>
+      <div className="estimate"><span>the take as the composition's footage — then Render the finished shot ▶</span></div>
+    </div>
+  )
   return (
     <div>
       <button className="primary" disabled={!!reason} onClick={() => runCommand('anim.final.render')} title="effectcraft-cli renders the composition on the CPU with the Output section's settings; the clip becomes the final's and a take on its shot (Ctrl+Enter)">

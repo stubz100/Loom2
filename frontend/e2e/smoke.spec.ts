@@ -3900,7 +3900,7 @@ test('World\'s Look words and the ideas brought in (U3e, D157 · G3, G4): a Libr
 })
 
 test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7): the storyboard, the header, Clay on the shot\'s stage through its camera; the Flow\'s double-click, New shot in the same scene, the header\'s New scene, range and words', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(150_000)                                                                                 // RS4–RS5 made it longer: it walks Shots, Clay's three modes and back
   const tag = Date.now().toString(36)
   type NodeLite = { id: string; shot_id: string | null }
   type ShotLite = { id: string; owner_node: string | null; versions: { stage_id: string | null; camera_id: string | null }[] }
@@ -4098,6 +4098,33 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect(page.locator('[data-testid="clay-final"]')).toBeVisible()
   await expect(page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
   await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
+})
+
+test("a take's composition (RS6a, D197 PG12): a shot made by image to video reaches Final — Compose the take ▶ makes its final and composition from the take, and the render becomes the shot's clip", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Take ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `take ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  const take = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id!
+  await openShell(page, `clay/shot/${a.shot_id}/final`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')
+  await page.locator('[data-testid="clay-shot"] button[data-from-take]').click()
+  type Fin = { id: string; from_clip: string | null; clip_id: string | null; shot_id: string | null; layers: { kind: string }[] }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id && f.from_clip === take)
+  await expect.poll(async () => (await mine())?.layers.map((l) => l.kind) ?? null, { timeout: 15_000 }).toEqual(['footage'])
+  const fid = (await mine())!.id
+  await expect.poll(async () => (await api<{ layers: { kind: string }[] } | null>('GET', `/finals/${fid}/composition`))?.layers.map((l) => l.kind) ?? null, { timeout: 15_000 }).toEqual(['footage'])
+  await expect(page.locator('.final-viewer img.final-frame')).toBeVisible({ timeout: 20_000 })              // the take in the compositor
+  await page.locator('[data-testid="clay-shot"] .s-foot button.primary', { hasText: /^Render the finished shot/ }).click()
+  await expect.poll(async () => (await api<{ clip_id: string | null }>('GET', `/finals/${fid}/composition`)).clip_id, { timeout: 60_000 }).toBeTruthy()
+  const rendered = (await api<{ clip_id: string }>('GET', `/finals/${fid}/composition`)).clip_id
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 15_000 }).toBe(rendered)   // the finished shot replaces the take
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

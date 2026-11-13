@@ -357,6 +357,9 @@ interface FinalsState {
   load: () => Promise<void>
   /** AE1: write the composition from the layers and the assembly (again: the edits dropped, after a confirm). */
   compose: (id: string) => Promise<void>
+  /** RS6a (D197, PG12): a final made from the shot version's take (a One pass, image-to-video or Speaking clip), its composition made and
+   *  opened — every shot reaches Final, not only a Layered one. */
+  fromTake: (shotId: string, version: string) => Promise<void>
   /** AE5: the finished shot's render settings and output modules (the next render uses them). */
   setRender: (id: string, patch: Partial<RenderSettings>) => Promise<void>
   /** AP1: the composition at Animate's Final level. */
@@ -454,6 +457,16 @@ export const useFinals = create<FinalsState>((set, get) => ({
     } catch (e) { useSession.getState().toast(`Make the composition: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
   },
   openFinal: (id) => { void useComposition.getState().open(id); navigate({ suite: 'final' }) },   // D121: the Final level is a suite of its own
+  fromTake: async (shotId, version) => {
+    try {
+      const f = await unwrap(http.POST('/finals/from-take', { body: { shot_id: shotId, version } }))
+      set({ finals: [f, ...get().finals.filter((x) => x.id !== f.id)] })
+      const c = await unwrap(http.POST('/finals/{fid}/composition', { params: { path: { fid: f.id } } }))
+      set({ compositions: { ...get().compositions, [f.id]: c } })
+      await useComposition.getState().open(f.id)
+      useSession.getState().toast(`${f.name}: the take is the composition's footage`, 'success')
+    } catch (e) { useSession.getState().toast(`Compose the take: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
+  },
   render: async (id) => {
     const f = get().finals.find((x) => x.id === id)
     if (!f) return

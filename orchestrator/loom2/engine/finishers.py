@@ -1614,7 +1614,7 @@ async def run_comp_render(job: JobRecord, recipe: CompRender, q: JobQueue) -> bo
     q.hub.broadcast("clip.ready", {"clip_id": rec.id, "asset_id": asset.id, "job_id": job.id, "frames": rec.frames, "fps": rec.fps, "w": rec.w, "h": rec.h,
                                    "origin": job.origin.model_dump() if job.origin else None})
     q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
-    await asyncio.to_thread(_final_take, q, f, rec.id, None, _run(job, recipe, q))       # the finished shot: it fills an empty clip slot
+    await asyncio.to_thread(_final_take, q, f, rec.id, True if f.from_clip else None, _run(job, recipe, q))   # the finished shot: it fills an empty clip slot; RS6a: a take's composition replaces the take it was made from
     return True
 
 

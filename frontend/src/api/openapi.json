@@ -8286,6 +8286,17 @@
             "title": "Frames",
             "type": "integer"
           },
+          "from_clip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Clip"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -8405,6 +8416,7 @@
           "layers",
           "processing",
           "clip_id",
+          "from_clip",
           "assembly",
           "assembled_at",
           "render",
@@ -8712,7 +8724,8 @@
               "plate",
               "figure",
               "prop",
-              "shadows"
+              "shadows",
+              "footage"
             ],
             "title": "Kind",
             "type": "string"
@@ -8744,7 +8757,8 @@
               "move",
               "rendered",
               "drawn",
-              "stage"
+              "stage",
+              "take"
             ],
             "title": "Method",
             "type": "string"
@@ -10239,6 +10253,49 @@
           "freed"
         ],
         "title": "Freed",
+        "type": "object"
+      },
+      "FromTake": {
+        "additionalProperties": false,
+        "description": "RS6a: the shot version whose take becomes a final (its current clip unless one is named).",
+        "properties": {
+          "clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "version"
+        ],
+        "title": "FromTake",
         "type": "object"
       },
       "Gaze-Input": {
@@ -33200,6 +33257,48 @@
           }
         },
         "summary": "Final Create",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/from-take": {
+      "post": {
+        "description": "RS6a (D197, PG12): a final made from a shot version's take — a One pass, image-to-video or Speaking clip — so every shot reaches the\ncompositor (Final), not only a Layered one. The take's frames are its one footage layer; its size and rate are the take's (16 or 24 fps:\nF16 is conformed to 24 at the render); the scene and camera are the version's. The composition is made from it next\n(`POST /finals/{fid}/composition`); its render becomes the version's clip.",
+        "operationId": "final_from_take_finals_from_take_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromTake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Final"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final From Take",
         "tags": [
           "finals"
         ]

@@ -957,6 +957,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/from-take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Final From Take
+         * @description RS6a (D197, PG12): a final made from a shot version's take — a One pass, image-to-video or Speaking clip — so every shot reaches the
+         *     compositor (Final), not only a Layered one. The take's frames are its one footage layer; its size and rate are the take's (16 or 24 fps:
+         *     F16 is conformed to 24 at the render); the scene and camera are the version's. The composition is made from it next
+         *     (`POST /finals/{fid}/composition`); its render becomes the version's clip.
+         */
+        post: operations["final_from_take_finals_from_take_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}": {
         parameters: {
             query?: never;
@@ -8670,6 +8693,8 @@ export interface components {
             } | null;
             /** Frames */
             frames: number;
+            /** From Clip */
+            from_clip: string | null;
             /** Id */
             id: string;
             /** Layers */
@@ -8837,7 +8862,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "plate" | "figure" | "prop" | "shadows";
+            kind: "plate" | "figure" | "prop" | "shadows" | "footage";
             /** Matte Check */
             matte_check: {
                 [key: string]: unknown;
@@ -8851,7 +8876,7 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "projected" | "generated" | "filled" | "picture" | "set" | "move" | "rendered" | "drawn" | "stage";
+            method: "projected" | "generated" | "filled" | "picture" | "set" | "move" | "rendered" | "drawn" | "stage" | "take";
             /** Model Id */
             model_id: string | null;
             /** Name */
@@ -9402,6 +9427,20 @@ export interface components {
         Freed: {
             /** Freed */
             freed: boolean;
+        };
+        /**
+         * FromTake
+         * @description RS6a: the shot version whose take becomes a final (its current clip unless one is named).
+         */
+        FromTake: {
+            /** Clip Id */
+            clip_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Shot Id */
+            shot_id: string;
+            /** Version */
+            version: string;
         };
         /**
          * Gaze
@@ -19283,6 +19322,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FinalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Final"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_from_take_finals_from_take_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromTake"];
             };
         };
         responses: {

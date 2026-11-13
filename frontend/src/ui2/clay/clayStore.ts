@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react'
 import { http, unwrap } from '../../api/client'
 import type { StageDoc } from '../../api/types'
 import { navigate, onNavigate } from '../../frame/router'
+import { useLayer } from '../layers'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import type { AnimRef } from '../../suites/stage/animationBench'
@@ -82,6 +83,7 @@ export function openInWorld(profile: string, version: string | null, tab: 'build
   void import('../world/worldStore').then((m) => m.useWorld.getState().openClay(profile, version, tab))
 }
 
+let opening = 0                                                         // RS6a: the bench's opens in turn — a later one wins
 export const useClay = create<ClayState>()((set, get) => ({
   rail: placeOfHash(location.hash)?.rail ?? 'shot', mode: placeOfHash(location.hash)?.mode ?? 'scene', view: 'page', animation: null, animSel: null, from: null,
   setRail: (rail) => {
@@ -138,17 +140,21 @@ export const useClay = create<ClayState>()((set, get) => ({
     if (get().view === 'animation') void import('../../suites/stage/animationBench').then((x) => x.closeAnimationBench())
     set({ rail: 'shot', mode: m, view: 'page', animation: null, from: { shot: s.id, version: v.id, camera: v.camera_id ?? null, ...(opts.record ? { record: true } : {}) } })
     writeHash(`#clay/shot/${s.id}${m === 'scene' ? '' : `/${m}`}`)                       // the place at once, with the mode shown (the parts load after)
+    const seq = ++opening                                                                 // RS6a: the layer at once; after the loads only if still wanted —
+    const suite = m === 'scene' ? 'stage' as const : m === 'process' ? 'animate' as const : 'final' as const   //   a tab picked while a slow scene loaded stays picked
+    navigate(m === 'scene' && opts.section ? { suite, tab: opts.section } : { suite, layer: 'clay' })
+    const stillWanted = async () => seq === opening && (await import('../layers')).useLayer.getState().layer === 'clay'
     const shots = await import('../shots/shotsStore')
     await shots.openShotStage()
     await (await import('./shotSettings')).applyShotSettings()                              // RS4c (PG9): the shot's own forms, after the scene opened
     if (m === 'scene') {
       const { useStage } = await import('../../suites/stage/stageStore')
       if (opts.record) useStage.getState().setMode('record')                              // C3: Record again ▸ from the shot's row
-      navigate(opts.section ? { suite: 'stage', tab: opts.section } : { suite: 'stage' })   // D186: *Start still ▸* lands on the Still section
+      if (await stillWanted()) navigate(opts.section ? { suite: 'stage', tab: opts.section } : { suite: 'stage' })   // D186: *Start still ▸* lands on the Still section
     } else {
       await shots.enterPerformance()                                                       // the For chip and the recipe graph name the shot, scene or not
       if (m === 'final' && v.stage_id) await shots.openShotFinal()
-      navigate({ suite: m === 'process' ? 'animate' : 'final', layer: 'clay' })
+      if (await stillWanted()) navigate({ suite: m === 'process' ? 'animate' : 'final', layer: 'clay' })
     }
   },
   setMode: (mode) => { const sid = get().from?.shot ?? useStory.getState().shotId; if (sid) void get().openShot(sid, mode); else set({ mode }) },
@@ -212,6 +218,7 @@ export function startClay(): () => void {
     opened = path
     const from = placeOfHash(location.hash)
     void useStory.getState().loadProfiles().then(() => {
+      if (useLayer.getState().layer !== 'clay') return                    // RS6a: the author left Clay while the profiles loaded — the link's place no longer wanted
       const c = useClay.getState()
       if (from?.rail === 'shot') {                                         // RS4: the shot (or the scene's owner); else the open shot, else the rail to pick from
       if (from.shot) { void c.openShot(from.shot, from.mode); return }

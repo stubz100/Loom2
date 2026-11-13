@@ -9,6 +9,7 @@ import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import type { FinalOwed } from '../../api/types'
 import { useClay, type ShotMode } from '../clay/clayStore'
+import { layerFromHash } from '../layers'
 
 export type ShotLevel = 'flow' | 'clay' | 'performance' | 'final'
 /** U4d (G13): the picture the header's words are shown for. */
@@ -193,6 +194,12 @@ export async function flushClay(): Promise<void> {
 }
 
 let opens = 0                                                            // the shots opened: the mount's place from the hash yields to a later one
+/** RS5: the shot on Clay's bench from Shots (*Open in Clay ▸*) — a place chosen, so Shots' mount (still reading the Flow on a slow machine)
+ *  does not take the author back to the Flow when its read lands (found by the e2e under load). */
+export function openOnBench(shotId: string): void {
+  opens++
+  void useClay.getState().openShot(shotId)
+}
 
 export const useShots = create<ShotsState>()((set, get) => ({
   level: 'flow',                                                        // RS4 (D197): a shot's Clay, Performance and Final are Clay's bench; Shots is the Flow
@@ -244,6 +251,7 @@ export function startShots(): () => void {
       const sh = useShots.getState()
       if (opens !== n) return                                           // a shot opened or a level picked meanwhile (the rail's Performance while a big
                                                                         // project loaded) — the hash read at the start no longer sends it back to the Flow
+      if (layerFromHash(location.hash) !== 'shots') return               // RS5: the author left Shots meanwhile (Open in Clay ▸, another tab): its place is theirs
       const bare = location.hash.slice(1) === 'shots' || location.hash.slice(1) === 'shots/'   // the layer's tab, from another layer
       if (from?.shot && useStory.getState().shots.some((x) => x.id === from.shot)) sh.open(from.shot, from.level)
       else if (from?.level && from.level !== 'flow' && !bare && useStory.getState().shotId) sh.setLevel(from.level)   // an old #shots/<shot>/<level> link: Clay's bench

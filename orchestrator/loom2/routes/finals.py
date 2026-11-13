@@ -769,6 +769,67 @@ class FinalOwed(BaseModel):
     band: list[float]                              # D164 (E45): the head sizes the face pass is owed for — the head box's side in the frame, px
 
 
+class FromTake(BaseModel):
+    """RS6a: the shot version whose take becomes a final (its current clip unless one is named)."""
+    model_config = ConfigDict(extra="forbid")
+    shot_id: str
+    version: str
+    clip_id: str | None = None
+    name: str | None = Field(None, max_length=120)
+
+
+@router.post("/finals/from-take", response_model=Final)
+async def final_from_take(svc: Svc, body: FromTake):
+    """RS6a (D197, PG12): a final made from a shot version's take — a One pass, image-to-video or Speaking clip — so every shot reaches the
+    compositor (Final), not only a Layered one. The take's frames are its one footage layer; its size and rate are the take's (16 or 24 fps:
+    F16 is conformed to 24 at the render); the scene and camera are the version's. The composition is made from it next
+    (`POST /finals/{fid}/composition`); its render becomes the version's clip."""
+    from ..clips import ClipStore
+    from ..finals import MAX_FRAMES, TAKE_RATES
+    from ..story import StoryStore
+    ws, _, _ = svc.require_project()
+
+    def run() -> Final:
+        s = StoryStore(ws).shot(body.shot_id)
+        v = s.version(body.version) if s else None
+        if s is None or v is None:
+            raise KeyError("the shot version is gone")
+        if v.state != "open":
+            raise ValueError(f"version {v.id} is final — a new version takes it further")
+        if not v.stage_id or not v.camera_id:
+            raise ValueError("the shot has no scene yet — a take is composed on its shot's scene")
+        cid = body.clip_id or v.clip_id
+        clips = ClipStore(ws)
+        clip = clips.get(cid) if cid else None
+        if clip is None:
+            raise ValueError("the shot has no take yet — Process makes one")
+        if cid not in {t.id for t in v.takes if t.kind == "clip"} and cid != v.clip_id:
+            raise ValueError("that clip is not a take of this shot version")
+        if int(round(clip.fps)) not in TAKE_RATES:
+            raise ValueError(f"the take runs at {clip.fps:g} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
+        if not 2 <= clip.frames <= MAX_FRAMES:
+            raise ValueError(f"the take has {clip.frames} frames; a final has 2 to {MAX_FRAMES}")
+        stage = StageStore(ws).get(v.stage_id)
+        if stage is None:
+            raise ValueError("the shot's scene is gone")
+        frames = [clips.frame_path(clip.id, i) for i in range(clip.frames)]
+        missing = next((p for p in frames if not p.is_file()), None)
+        if missing is not None:
+            raise ValueError(f"the take's frames are not all on disk ({missing.name} is missing)")
+        name = body.name or f"{s.name} · the take"
+        return FinalStore(ws).create_from_clip({"name": name, "stage_id": stage.id, "camera_id": v.camera_id, "stage_revision": stage.revision,
+                                                "range": stage.range.model_dump(), "rate": int(round(clip.fps)), "size": {"w": clip.w, "h": clip.h},
+                                                "frames": clip.frames, "shot_id": s.id, "shot_version": v.id, "from_clip": clip.id}, frames)
+    try:
+        f = await asyncio.to_thread(run)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    svc.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+    return f.model_dump()
+
+
 @router.get("/finals/{fid}/owed", response_model=FinalOwed)
 async def final_owed(svc: Svc, fid: str):
     """D164 (E45): what the final still owes, in the order *Perform the owed layers ▶* queues it: its plate, the character layers not
@@ -779,6 +840,8 @@ async def final_owed(svc: Svc, fid: str):
     f = await asyncio.to_thread(FinalStore(ws).get, fid)
     if f is None:
         raise HTTPException(404, "final not found")
+    if f.from_clip:                                                   # RS6a: a take's final owes nothing — it is the take
+        return FinalOwed(final_id=fid, items=[], seconds=0.0, band=list(FACE_BAND)).model_dump()
     plan = await final_plan(svc, fid)
     items = await asyncio.to_thread(owed_work, ws, svc.queue, f, {x["id"]: x["seconds_owed"] for x in plan["layers"]})
     return FinalOwed(final_id=fid, items=items, seconds=round(sum(float(i["seconds"] or 0.0) for i in items if i["queue"]), 1), band=list(FACE_BAND)).model_dump()

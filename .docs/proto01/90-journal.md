@@ -17335,3 +17335,31 @@ Checks: Vitest 830 + 3 skipped, typecheck + build, lint 63 warnings as before, s
 audit 0 problems (offline suite and API contract untouched — no backend change); e2e alone 92 / 93 (that flake) then **93 / 93** (7.0 min);
 the Shots scenario starts the scene again from Clay's shot ▾, finds the words in Process, extends from Clay's notice; the ledger scenario sets
 the method from Process's card. Screenshots sent.
+
+## 2026-11-13 17:19 — RS6a (D197 Q9, proto02 03; PG12): Final for every method
+
+The first part of RS6. No GPU job.
+
+- **A final made from a take** (`POST /finals/from-take` {shot, version[, clip]}; `FinalStore.create_from_clip`; `Final.from_clip`): a One pass,
+  image-to-video or Speaking take of an open shot version becomes a final whose one layer is `footage` (kind and method `take`, no passes):
+  the take's frames copied in (the take may be deleted later), its size, its rate (16 or 24 — F16 is conformed to 24 at the render; another
+  rate refused, said why), the version's scene and camera; it is "assembled" as made (nothing to perform, matte or assemble) and owes nothing
+  (`/owed` empty). Refused: no take yet, a clip that is not this version's take, a final version, a shot with no scene, a take past 721
+  frames. `check()` keeps a layered final's rules and refuses a footage layer in one.
+- **Its composition** (`CompositionStore._make_from_take`): the take as one footage layer filling the frame — then the compositor's
+  passes, effects, voice and output as a layered shot has them. **Its render becomes the shot's clip** (the take's place: `_final_take` with
+  `use` for a take's final; a layered final's render still only fills an empty slot).
+- **The bench:** Clay's Final, for a shot whose version has a take and no final open, offers **Compose the take ▶** (`anim.final.fromTake`;
+  `useFinals.fromTake` makes the final, its composition and opens it). Seen: the bench's header still says the scene's 1920×1080 at 24 while
+  the take is 832×480 at 16 — the output's size and rate as the shot's are RS6d's (P16, PG28).
+- **Three late jumps found by the full e2e under load** (each a real fault, not the test's): a shot opening on the bench navigated to Clay
+  only after its scene loaded, so a tab picked meanwhile was taken back — the layer now switches at once and the late navigation happens only
+  while Clay is shown and no later open began; Shots' mount, still reading the Flow, sent the author back to the Flow after *Open in Clay ▸*
+  (which now counts as a place chosen, `openOnBench`, and the late restore happens only while Shots is shown); Clay's mount restored its
+  link's shot after the profiles loaded even when the author had left Clay — now only while Clay is shown. The Shots scenario's limit raised
+  to 150 s (it walks Shots, Clay's modes and back since RS4–RS5).
+
+Checks: offline 907 (1 new), Vitest 830 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 327 / 0, model literals 0,
+agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has the new POST); e2e alone 93 / 94 three times (the
+Shots scenario, the three jumps in turn) then **94 / 94** (7.1 min) with a new scenario: an image-to-video take composed from Clay's Final,
+its composition one footage layer, its render the shot's clip. Screenshot sent.

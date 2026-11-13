@@ -105,6 +105,11 @@ registerCommands([
   // D121: the Final level's foot — the composition rendered into the finished shot (effectcraft-cli on the CPU); finalShot loads with the stage's code
   { id: 'anim.final.render', scope: 'animate', label: 'Render the finished shot', hint: "the composition at Best and Full on the CPU; the clip becomes the final's and a take on its shot", icon: Film, keys: 'Ctrl+Enter', placement: ['panel'], when: () => atFinal() && !compRendering(),
     run: () => { const id = cp().finalId; if (id) void import('../stage/finalShot').then((m) => m.useFinals.getState().render(id)) } },
+  // RS6a (D197, PG12): a One pass, image-to-video or Speaking take into the compositor — the shot's Final with no Layered performance behind it
+  { id: 'anim.final.fromTake', scope: 'animate', label: 'Compose the take ▶', icon: Film, placement: ['panel'],
+    hint: "the shot's take becomes the composition's footage (its size and rate): the passes, the effects, the voice and the output, as a layered shot has; its render becomes the shot's clip",
+    when: () => { const v = useStory.getState().shotVersion(); return !!v && v.state === 'open' && !!v.clip_id && !!v.stage_id && !cp().finalId },
+    run: () => { const s = useStory.getState().shot(), v = useStory.getState().shotVersion(); if (s && v) void import('../stage/finalShot').then((m) => m.useFinals.getState().fromTake(s.id, v.id)) } },
   { id: 'anim.final.before', scope: 'animate', label: 'Before', hint: 'the frame with every effect off; again for after', icon: BeforeIcon, placement: ['toolbar', 'context'], when: atFinal, run: () => void cp().compareBefore(!cp().before) },
   // D121 (AW2): the one transport of Animate's three levels — each runs the transport of the level on screen (transport.ts: the stage at Clay,
   // the clip at Performance, the composition at Final); the key set of D90 / D99, the same at every level and in the Episode lane

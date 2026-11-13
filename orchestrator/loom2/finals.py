@@ -34,8 +34,8 @@ PLATE_PATH_MAX = 257                               # CA3: LTX-2.3's longest clip
 FILL_LEAD = ("Continue the surrounding surfaces seamlessly with the same materials and the same light; add nothing that is not already "
              "there. The place:")                  # PF1 (D135, E35d): a keyframe's Fill continues the place's surfaces, it does not re-describe it
 KEY_FILL_MIN = 0.002                               # PF1: a keyframe whose bad share is below this is the keyframe as projected (no Fill)
-LayerKind = Literal["plate", "figure", "prop", "shadows"]
-LayerMethod = Literal["projected", "generated", "filled", "picture", "set", "move", "rendered", "drawn", "stage"]
+LayerKind = Literal["plate", "figure", "prop", "shadows", "footage"]     # RS6a: `footage` — a final made from one take
+LayerMethod = Literal["projected", "generated", "filled", "picture", "set", "move", "rendered", "drawn", "stage", "take"]
 LayerStatus = Literal["passes", "queued", "running", "done", "failed"]
 MAX_FRAMES = 721                                   # 30 s at 24 fps (D96: ≈ 30 s a Shot, a warning beyond)
 # the passes each kind of layer brings from Stage (PS5a); a pass with one frame is a still (the plate's frame-0 render)
@@ -44,8 +44,10 @@ LAYER_PASSES: dict[str, tuple[str, ...]] = {
     "figure": ("pose", "depth"),                   # the figure alone (with the set): the pose guide, and its depth (its mask against the bare set's)
     "prop": ("beauty", "depth"),                   # the prop alone (with the set): its 3D model rendered (R1), and its depth
     "shadows": ("clay",),                          # everything, lit: the shadows over the bare set's lit clay
+    "footage": (),                                 # RS6a: a take's own frames, nothing from Stage
 }
-DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage"}
+DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage", "footage": "take"}
+TAKE_RATES = (16, 24)                              # RS6a: the rates a final is made at (F16 is conformed to 24 at the render)
 
 
 def picture_plate(st: Any) -> str | None:
@@ -141,6 +143,8 @@ class Final(BaseModel):
     layers: list[FinalLayer] = Field(default_factory=list)
     processing: list[ProcessingLayer] = Field(default_factory=list)   # D118 (AE4e): the passes over the stack below a layer
     clip_id: str | None = None                     # PS5e: the assembled shot
+    from_clip: str | None = None                   # RS6a (D197, PG12): made from one take (a One pass, image-to-video or Speaking clip) — its one
+                                                   #   `footage` layer is that clip's frames; no plate, no shadows, nothing to perform or assemble
     assembly: dict[str, Any] | None = None         # PS5e: what the assembly did (offsets, occlusions, time, the conform)
     assembled_at: str | None = None
     render: RenderSettings = Field(default_factory=RenderSettings)   # AE5: the finished shot's render settings and output modules
@@ -175,6 +179,12 @@ def check(f: Final) -> None:
     ids = [x.id for x in f.layers]
     if len(set(ids)) != len(ids):
         raise ValueError("layer ids must be unique")
+    if f.from_clip:                                                         # RS6a: one footage layer, the take's frames
+        if [(x.id, x.kind) for x in f.layers] != [("footage", "footage")]:
+            raise ValueError("a final made from a take has one layer: its footage")
+        return
+    if any(x.kind == "footage" for x in f.layers):
+        raise ValueError("a footage layer is a final made from a take's own")
     for kind in ("plate", "shadows"):
         if sum(1 for x in f.layers if x.kind == kind) != 1:
             raise ValueError(f"a final has one {kind} layer")
@@ -903,6 +913,27 @@ class FinalStore:
         for i, src in enumerate(files):
             shutil.copyfile(src, d / f"{i:04d}.png")
         return self.update_layer(fid, lid, frames_done=len(files), status=status, error=None, **({"still_asset_id": still_asset_id} if still_asset_id else {}))
+
+    def create_from_clip(self, data: dict[str, Any], frames: list[Path]) -> Final:
+        """RS6a (PG12): a final from one take — its footage layer the clip's frames (copied: the take may be deleted later), already
+        "assembled" (there is nothing to perform or matte), so the composition is made from it at once."""
+        f = Final.model_validate({**data, "id": new_id("fin"), "schema_version": FINAL_SCHEMA_VERSION, "revision": 0, "created_at": utc_now(), "updated_at": utc_now(),
+                                  "layers": [FinalLayer(id="footage", kind="footage", name=data.get("name") or "the take", method="take", status="done").model_dump()]})
+        if len(frames) != f.frames:
+            raise ValueError(f"the take has {len(frames)} frames, the final {f.frames}")
+        check(f)
+        try:
+            d = self.pass_dir(f.id, "footage", "frames")
+            d.mkdir(parents=True, exist_ok=True)
+            for i, src in enumerate(frames):
+                shutil.copyfile(src, d / f"{i:04d}.png")
+            f.layers[0].frames_done = f.frames
+            f.clip_id, f.assembly, f.assembled_at = f.from_clip, {"stack": [], "from_clip": f.from_clip}, utc_now()
+            self.save(f)
+        except Exception:
+            shutil.rmtree(self.folder(f.id), ignore_errors=True)
+            raise
+        return f
 
     @_locked
     def set_result(self, fid: str, clip_id: str, stats: dict[str, Any]) -> Final:

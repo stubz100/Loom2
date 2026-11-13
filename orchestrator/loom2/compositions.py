@@ -226,7 +226,10 @@ class CompositionStore:
     @_held
     def make(self, f: Final, ec: EffectCraft) -> Composition:
         """The composition from the final's layers through the session: the plate; Stage's shadows as a Multiply layer; each prop with its
-        alpha; each character over her matte (luma, parented to her), both moved by her contact offset; the actors in the assembly's order."""
+        alpha; each character over her matte (luma, parented to her), both moved by her contact offset; the actors in the assembly's order.
+        RS6a: a final made from a take — its footage alone, the frame filled."""
+        if f.from_clip:
+            return self._make_from_take(f, ec)
         if not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
             raise ValueError("assemble the shot first: the composition is written from the assembly's result")
         w, h, rate = f.size["w"], f.size["h"], f.rate
@@ -268,6 +271,27 @@ class CompositionStore:
             layers.append(CompositionLayer(id=x.id, kind="figure", name=x.name, layer=fig, matte=matte, offset_px=[dx, dy]))
         c = Composition(final_id=f.id, effectcraft=pinned_version(), assembled_at=f.assembled_at, final_revision=f.revision, stack=list(f.assembly["stack"]),
                         layers=layers, sources={x.id: x.source for x in f.layers})
+        self._write(f, ec, c, save_as=True)
+        self.save(c)
+        return c
+
+    def _make_from_take(self, f: Final, ec: EffectCraft) -> Composition:
+        """RS6a (PG12): the composition of a One pass, image-to-video or Speaking take — one footage layer over the whole frame, for the
+        passes, the effects, the voice and the output the layered shots have."""
+        w, h, rate = f.size["w"], f.size["h"], f.rate
+        first = FinalStore(self.ws).frames_dir(f.id, "footage") / "0000.png"
+        if not first.is_file():
+            raise ValueError("the take's frames are missing from the final")
+        ec.new_project()
+        ec.command("comp.new", {"name": COMP_NAME, "width": w, "height": h, "frameRate": rate, "duration": f.frames / rate})
+        r = ec.command("file.import", {"paths": [str(first)], "sequence": True, "frameRate": rate})
+        if r.get("errors"):
+            raise ValueError(f"import the take: {'; '.join(map(str, r['errors']))}")
+        name = f.layers[0].name if f.layers else "the take"
+        lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0})["layer"])
+        ec.command("layer.rename", {"layer": lid, "name": name})
+        c = Composition(final_id=f.id, effectcraft=pinned_version(), assembled_at=f.assembled_at, final_revision=f.revision, stack=[],
+                        layers=[CompositionLayer(id="footage", kind="footage", name=name, layer=lid)], sources={})
         self._write(f, ec, c, save_as=True)
         self.save(c)
         return c

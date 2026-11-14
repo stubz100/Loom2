@@ -10247,6 +10247,11 @@ export interface components {
              * @default null
              */
             cfg?: number | null;
+            /**
+             * Cfg Low
+             * @default null
+             */
+            cfg_low?: number | null;
             /** @default null */
             chain?: components["schemas"]["AnimateChain"] | null;
             /**
@@ -10279,6 +10284,16 @@ export interface components {
              * @constant
              */
             kind?: "i2v";
+            /**
+             * Lora High
+             * @default null
+             */
+            lora_high?: boolean | null;
+            /**
+             * Lora Low
+             * @default null
+             */
+            lora_low?: boolean | null;
             /** Loras */
             loras?: components["schemas"]["LoraRef"][];
             /**
@@ -10315,6 +10330,11 @@ export interface components {
              * @enum {string}
              */
             size_policy?: "snap_down" | "snap_up" | "error";
+            /**
+             * Split
+             * @default null
+             */
+            split?: number | null;
             /** Start Asset */
             start_asset: string;
             /**
@@ -10397,6 +10417,8 @@ export interface components {
             camera: components["schemas"]["I2VCamera"] | null;
             /** Cfg */
             cfg: number | null;
+            /** Cfg Low */
+            cfg_low: number | null;
             /**
              * Count
              * @default 1
@@ -10419,6 +10441,10 @@ export interface components {
              * @default 480
              */
             height: number;
+            /** Lora High */
+            lora_high: boolean | null;
+            /** Lora Low */
+            lora_low: boolean | null;
             /**
              * Model Id
              * @default
@@ -10458,6 +10484,8 @@ export interface components {
             seed_mode: "random" | "fixed" | "increment";
             /** Shift */
             shift: number | null;
+            /** Split */
+            split: number | null;
             /** Start */
             start: string | null;
             /** Steps */

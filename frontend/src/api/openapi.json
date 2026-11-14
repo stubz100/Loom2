@@ -12103,6 +12103,20 @@
             "default": null,
             "title": "Cfg"
           },
+          "cfg_low": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cfg Low"
+          },
           "chain": {
             "anyOf": [
               {
@@ -12175,6 +12189,30 @@
             "title": "Kind",
             "type": "string"
           },
+          "lora_high": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lora High"
+          },
+          "lora_low": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lora Low"
+          },
           "loras": {
             "items": {
               "$ref": "#/components/schemas/LoraRef"
@@ -12245,6 +12283,20 @@
             ],
             "title": "Size Policy",
             "type": "string"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "maximum": 59,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Split"
           },
           "start_asset": {
             "title": "Start Asset",
@@ -12468,6 +12520,19 @@
             ],
             "title": "Cfg"
           },
+          "cfg_low": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfg Low"
+          },
           "count": {
             "default": 1,
             "maximum": 16.0,
@@ -12506,6 +12571,28 @@
             "minimum": 64.0,
             "title": "Height",
             "type": "integer"
+          },
+          "lora_high": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lora High"
+          },
+          "lora_low": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lora Low"
           },
           "model_id": {
             "default": "",
@@ -12570,6 +12657,19 @@
             ],
             "title": "Shift"
           },
+          "split": {
+            "anyOf": [
+              {
+                "maximum": 59.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          },
           "start": {
             "anyOf": [
               {
@@ -12628,6 +12728,10 @@
           "steps",
           "cfg",
           "shift",
+          "split",
+          "cfg_low",
+          "lora_high",
+          "lora_low",
           "tier",
           "orientation",
           "width",

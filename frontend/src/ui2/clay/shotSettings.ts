@@ -17,7 +17,7 @@ type Part = 'still' | 'clip' | 'i2v'
 type Snap = Record<Part, string>
 
 const STILL_KEYS = ['method', 'model_id', 'prompt_text', 'refs', 'count', 'tier', 'use_as_is'] as const
-const I2V_KEYS = ['start', 'end', 'prompt', 'negative', 'use_negative', 'model_id', 'preset', 'steps', 'cfg', 'shift', 'tier', 'orientation', 'width', 'height', 'frames', 'fps',
+const I2V_KEYS = ['start', 'end', 'prompt', 'negative', 'use_negative', 'model_id', 'preset', 'steps', 'cfg', 'shift', 'split', 'cfg_low', 'lora_high', 'lora_low', 'tier', 'orientation', 'width', 'height', 'frames', 'fps',
   'seed_mode', 'seed', 'count', 'beats', 'camera'] as const
 
 let applying = false

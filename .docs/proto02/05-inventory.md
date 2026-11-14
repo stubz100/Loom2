@@ -104,7 +104,7 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 | B10 | **the shot recipe templates** | `O/shot_recipe.py:76–95` | `i2v`, `stage`, `clay1`, `clay2`, `dialogue` | select only | **no** | **remove** — the chain replaces them · RS7 |
 | B11 | shot templates | `O/routes/story.py:2190–2247` | nothing ships | **yes** | yes | **ok** |
 | B12 | **the performance methods / cards** | `O/story.py:367`, `shotsStore.ts:63–66, 114–115`, `AnimateSuite.tsx:285–289` | Layered, One pass, From the start still (+ Speaking) | no | no | **convert** — the chain's Generate step kinds, each with its form · RS6 |
-| B13 | the video presets in the specs | `S/wan22.toml`, `S/ltx23.toml`, `S/h3.toml` | draft / motion / quality / fast: steps, split, CFG high / low, shift, LoRA on / off | pick; steps / CFG / shift overridable | **partly** — split, low CFG, the LoRAs not settable | **expose** — a preset fills fields the author can change · RS6 |
+| B13 | the video presets in the specs | `S/wan22.toml`, `S/ltx23.toml`, `S/h3.toml` | draft / motion / quality / fast: steps, split, CFG high / low, shift, LoRA on / off | pick; steps / CFG / shift overridable | **partly** — split, low CFG, the LoRAs not settable | **expose** — a preset fills fields the author can change · RS6 — ~~done RS6i 2026-11-14~~ (Wan's split, low CFG, Lightning high / low; the preset's shown as placeholders) |
 | B14 | Image to video's saved panels | `O/library.py:243–292` | nothing ships | **yes** | yes | **ok** (Q18) |
 | B15 | Make's saved panels | `O/library.py:187–212` | nothing ships | **yes** | yes | **ok** (Q18) |
 | B16 | stage templates | `O/library.py:266–286` | nothing ships | **yes** | yes | **ok** (Q18) |

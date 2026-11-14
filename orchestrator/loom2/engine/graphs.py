@@ -148,8 +148,12 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
                 "label": p.label}
     elif spec.graph == "wan22":
         steps = recipe.steps or p.steps
-        out |= {"steps": steps, "split": max(1, min(steps - 1, round(steps * p.split / p.steps))), "cfg_high": recipe.cfg if recipe.cfg is not None else p.cfg_high,
-                "cfg_low": p.cfg_low, "shift": recipe.shift if recipe.shift is not None else p.shift, "lora_high": p.lora_high, "lora_low": p.lora_low, "label": p.label}
+        split = recipe.split if recipe.split is not None else round(steps * p.split / p.steps)   # RS6i (B13): the author's, else the preset's scaled
+        own = [k for k in ("split", "cfg_low", "lora_high", "lora_low") if getattr(recipe, k) is not None]
+        out |= {"steps": steps, "split": max(1, min(steps - 1, split)), "cfg_high": recipe.cfg if recipe.cfg is not None else p.cfg_high,
+                "cfg_low": recipe.cfg_low if recipe.cfg_low is not None else p.cfg_low, "shift": recipe.shift if recipe.shift is not None else p.shift,
+                "lora_high": recipe.lora_high if recipe.lora_high is not None else p.lora_high, "lora_low": recipe.lora_low if recipe.lora_low is not None else p.lora_low,
+                "label": p.label + (f" · {', '.join(own)} changed" if own else "")}
     elif spec.graph == "minimax_h3":                                  # D193: no shift, no CFG — the turbo LoRA as the preset says
         steps = recipe.steps or p.steps
         out |= {"steps": steps, "turbo": p.turbo, "sound": bool(spec.video and spec.video.sound),

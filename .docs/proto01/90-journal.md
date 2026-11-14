@@ -17531,3 +17531,25 @@ Checks: offline 914 (1 new: the path's and the Fill's settings run, kept, bounde
 as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has
 the new PUT); e2e alone **95 / 95** (7.4 min) — the filled plate's scenario opens the plate's settings, finds the Fill's own sentence and keeps
 its growth.
+
+## 2026-11-14 09:27 — RS6i (D197 G2, proto02 05 B13 · A37): Wan's presets fill fields the author changes — rig 14/14
+
+The author asked for B13 editable with a rig check. Wan 2.2's presets carried four values no form showed: the step the low-noise expert takes
+over at, its CFG, and whether the Lightning LoRA runs on each expert.
+
+- **The recipe:** `I2V.split` (1–59), `cfg_low` (1–12), `lora_high`, `lora_low` — none: the preset's (the split scaled with the steps, as
+  before). The wan22 plan (`graphs.i2v_params`) runs them, keeps the split inside the steps, and the label says what was changed
+  (`Draft · Lightning 2 + 2 · split, lora_high changed`). A shot keeps them with its image-to-video form (`I2VSettings`, `I2V_KEYS`).
+- **The form** (`AnimateSuite.ModelTab` › advanced, wherever the preset has a split — Wan and Fun-Camera): *split* and *low CFG* with the
+  preset's values as placeholders, *Lightning* high / low ticked as the preset, *back to the preset's*; picking a preset clears them.
+- **Rig** (`scripts/rs6i_acceptance.py`, bench 01 the character turn, 832×480 × 81, one seed, three clips in turn — rule 10): **14 / 14**.
+  The preset as shipped 217 s (the session's first job, cold); split 3 → 101 s, mean |Δ| 8.7 levels from the preset's clip, a little less
+  motion (1.50 vs 1.80 frame to frame); the mix — 6 steps, split 3, the high expert undistilled at CFG 3.5, Lightning on the low expert only —
+  190 s, 5.38 frame to frame (≈ 3× the preset's: she moves the compass and shifts; the background drifts too). The lowest free VRAM 7.3 GB
+  in all three. None of the three turns her to the camera as the prompt asks (as in M6). Sheet: `engine/spikes/out/rs6i/rs6i_compare.png`
+  (sent to the author).
+
+Checks: offline 916 (2 new: the presets' values the defaults, the author's run and bounded), Vitest 832 + 3 skipped, typecheck + build, lint 63
+warnings as before, settings audit 333 / 0, model literals 0, agents 0, exposure audit 0 problems (18 owed as before), the API contract
+regenerated; e2e alone **95 / 95** (7.2 min) — the Sketches motion-test scenario sets the split and unticks the low expert's Lightning
+and finds only those on the job.

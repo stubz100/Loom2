@@ -287,6 +287,11 @@ class I2V(BaseModel):
     steps: int | None = Field(None, ge=1, le=60)  # overrides the preset's step count
     cfg: float | None = Field(None, ge=1.0, le=12.0)          # Wan high expert CFG (motion / quality); the distilled paths ignore it
     shift: float | None = Field(None, ge=0.5, le=12.0)
+    # RS6i (D197 G2, B13): Wan 2.2's preset values the author may change — none: the preset's
+    split: int | None = Field(None, ge=1, le=59)              # the step the low-noise expert takes over at (the preset's, scaled with the steps)
+    cfg_low: float | None = Field(None, ge=1.0, le=12.0)      # the low-noise expert's CFG
+    lora_high: bool | None = None                             # the Lightning LoRA on the high-noise expert
+    lora_low: bool | None = None                              # … on the low-noise expert
     beats: list[Beat] = Field(default_factory=list)           # LTX only
     guide: Guide | None = None                                # ST4: a Stage pass sequence through the IC-LoRA (LTX only)
     extend_from: ExtendFrom | None = None                     # D88 XE (experimental): continue that clip

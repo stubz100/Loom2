@@ -24,6 +24,7 @@ export interface Beat { frame: number; asset_id: string; strength: number }
 export interface AnimPanel {
   start: string | null; end: string | null; prompt: string; negative: string; use_negative: boolean
   model_id: string; preset: AnimPreset; steps: number | null; cfg: number | null; shift: number | null
+  split: number | null; cfg_low: number | null; lora_high: boolean | null; lora_low: boolean | null   // RS6i (B13): Wan's preset values — null: the preset's
   tier: 'draft' | 'hd' | 'custom'; orientation: 'landscape' | 'portrait' | 'square'; width: number; height: number; frames: number; fps: number
   seed_mode: 'random' | 'fixed' | 'increment'; seed: number; count: number
   beats: Beat[]
@@ -46,7 +47,7 @@ export interface ModelRules {
 export const MOTION_CHIPS = ['slow push-in', 'orbit left', 'handheld camera', 'wind in hair', 'turns to camera', 'walks left to right', 'camera holds still', 'rain keeps falling', 'looks down, then back up', 'subtle breathing']
 export const DEFAULT_PANEL: AnimPanel = {
   start: null, end: null, prompt: '', negative: '', use_negative: false,
-  model_id: '', preset: 'draft', steps: null, cfg: null, shift: null,
+  model_id: '', preset: 'draft', steps: null, cfg: null, shift: null, split: null, cfg_low: null, lora_high: null, lora_low: null,
   tier: 'draft', orientation: 'landscape', width: 832, height: 480, frames: 81, fps: 16, seed_mode: 'random', seed: 1, count: 1, beats: [], camera: null,
 }
 
@@ -108,6 +109,7 @@ export function recipeFor(p: AnimPanel & { start: string }, seeds?: number[]): I
   return {
     kind: 'i2v', model_id, start_asset: p.start, end_asset: p.end || null, prompt_text: p.prompt, negative: p.use_negative && r.negative ? p.negative : null,
     frames: p.frames, fps: p.fps, width: p.width, height: p.height, preset: p.preset, steps: p.steps, cfg: p.cfg, shift: p.shift,
+    ...(p.split != null ? { split: p.split } : {}), ...(p.cfg_low != null ? { cfg_low: p.cfg_low } : {}), ...(p.lora_high != null ? { lora_high: p.lora_high } : {}), ...(p.lora_low != null ? { lora_low: p.lora_low } : {}),
     beats: r.beats ? p.beats : [], seeds: s,
     camera: r.camera ? (p.camera ?? DEFAULT_CAMERA) : null,      // D156: the camera model always runs a move (static by default); the plain one never
   }

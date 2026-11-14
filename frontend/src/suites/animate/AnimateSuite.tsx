@@ -138,7 +138,7 @@ function ModelTab() {
         {/* D193: the H3 hero card is listed by the server once Settings › Licences confirms its licence (D17, D192) */}
       </div>
       <label>preset</label>
-      <div className="segmented">{modelRules(p.model_id).presets.map((k) => <button key={k} className={p.preset === k ? 'active' : ''} onClick={() => an().set({ preset: k, steps: null, cfg: null })} title={presetLabel(k)}>{k}</button>)}</div>
+      <div className="segmented">{modelRules(p.model_id).presets.map((k) => <button key={k} className={p.preset === k ? 'active' : ''} onClick={() => an().set({ preset: k, steps: null, cfg: null, split: null, cfg_low: null, lora_high: null, lora_low: null })} title={presetLabel(k)}>{k}</button>)}</div>
       <span className="hint">{presetLabel(p.preset)}</span>
       {cur?.recipes?.camera && <>
         <label>camera</label>
@@ -157,6 +157,18 @@ function ModelTab() {
       {pp?.cfg_high != null && <>
         <label>CFG</label>
         <div className="row"><input type="number" min={1} max={12} step={0.5} placeholder={loraHigh ? `${pp.cfg_high} (distilled)` : String(pp.cfg_high)} value={p.cfg ?? ''} onChange={(e) => an().set({ cfg: e.target.value === '' ? null : Number(e.target.value) })} disabled={loraHigh} /><span className="hint" style={{ margin: 0 }}>high expert only{distilled ? `; ${cap1(distilled[0])} runs at CFG ${distilled[1].cfg_high ?? 1}` : ''}</span></div>
+      </>}
+      {pp?.split != null && <>{/* RS6i (D197 G2, B13): Wan's two experts — the step the low one takes over, its CFG, the Lightning LoRA on each; blank / unticked as the preset */}
+        <label>split <Help text="Wan 2.2 runs two experts: the high-noise one for the first steps, the low-noise one from this step on. Empty: the preset's split, scaled with the steps." /></label>
+        <div className="row"><input type="number" aria-label="the experts' split" min={1} max={59} placeholder={String(pp.split)} value={p.split ?? ''} onChange={(e) => an().set({ split: e.target.value === '' ? null : Math.max(1, Math.round(Number(e.target.value))) })} /><span className="hint" style={{ margin: 0 }}>the low expert's first step</span></div>
+        <label>low CFG</label>
+        <div className="row"><input type="number" aria-label="the low expert's CFG" min={1} max={12} step={0.5} placeholder={String(pp.cfg_low ?? 1)} value={p.cfg_low ?? ''} onChange={(e) => an().set({ cfg_low: e.target.value === '' ? null : Number(e.target.value) })} /></div>
+        <label>Lightning <Help text="The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1." /></label>
+        <div className="row">
+          <label className="chk"><input type="checkbox" aria-label="Lightning on the high expert" checked={p.lora_high ?? !!pp.lora_high} onChange={(e) => an().set({ lora_high: e.target.checked === !!pp.lora_high ? null : e.target.checked })} /> high</label>
+          <label className="chk"><input type="checkbox" aria-label="Lightning on the low expert" checked={p.lora_low ?? !!pp.lora_low} onChange={(e) => an().set({ lora_low: e.target.checked === !!pp.lora_low ? null : e.target.checked })} /> low</label>
+          {(p.split != null || p.cfg_low != null || p.lora_high != null || p.lora_low != null) && <button type="button" className="link" onClick={() => an().set({ split: null, cfg_low: null, lora_high: null, lora_low: null })}>back to the preset's</button>}
+        </div>
       </>}
       {Object.values(cur?.preset_params ?? {}).some((x) => x.shift != null) && <>{/* D193: only where the graph has a shift (Wan); LTX's scheduler and H3 take none */}
         <label>shift</label>

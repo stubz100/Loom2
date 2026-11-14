@@ -496,6 +496,10 @@ class I2VSettings(BaseModel):
     steps: int | None = Field(None, ge=1, le=200)
     cfg: float | None = Field(None, ge=0, le=30)
     shift: float | None = Field(None, ge=0, le=30)
+    split: int | None = Field(None, ge=1, le=59)    # RS6i (B13): Wan's preset values, as the panel holds them
+    cfg_low: float | None = Field(None, ge=0, le=30)
+    lora_high: bool | None = None
+    lora_low: bool | None = None
     tier: Literal["draft", "hd", "custom"] = "draft"
     orientation: Literal["landscape", "portrait", "square"] = "landscape"
     width: int = Field(832, ge=64, le=4096)

@@ -4171,13 +4171,20 @@ test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the ske
   await expect(col.locator('[data-testid="sketch-motion"]')).toBeVisible()
   await expect(col.locator('.slots .slot').first().locator('img')).toBeVisible()                            // the sketch picked is the start
   await col.locator('[data-testid="sketch-motion"] textarea').first().fill(`a slow push-in ${tag}`)
+  // RS6i (B13): Wan's experts — the preset's split shown, the author's split and Lightning off on the low expert ride the recipe
+  const motion = col.locator('[data-testid="sketch-motion"]')
+  await expect(motion.getByLabel(`the experts' split`)).toHaveAttribute('placeholder', '2')
+  await motion.getByLabel(`the experts' split`).fill('3')
+  await motion.getByLabel('Lightning on the low expert').uncheck()
+  await expect(motion.getByRole('button', { name: `back to the preset's` })).toBeVisible()
   const before = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
   await col.locator('.w-foot button.primary', { hasText: /^Animate/ }).click()
-  type JobLite = { id: string; status: string; recipe: { kind: string; start_asset?: string }; origin: { surface?: string } | null; result: { asset_ids?: string[] } | null }
+  type JobLite = { id: string; status: string; recipe: { kind: string; start_asset?: string; split?: number; lora_low?: boolean; lora_high?: boolean }; origin: { surface?: string } | null; result: { asset_ids?: string[] } | null }
   const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => !before.has(j.id) && j.recipe.kind === 'i2v')
   await expect.poll(async () => (await jobOf())?.status, { timeout: 60_000 }).toBe('done')
   const job = (await jobOf())!
   expect(job.recipe.start_asset).toBe(pic)
+  expect([job.recipe.split, job.recipe.lora_low, job.recipe.lora_high ?? null]).toEqual([3, false, null])     // RS6i: only what was changed
   expect(job.origin?.surface).not.toBe('for_shot')                                                           // no shot's take
   await expect.poll(async () => (await api<{ path: string }>('GET', `/bin/things/${job.result!.asset_ids![0]}`)).path, { timeout: 10_000 }).toBe('world/sketches')
 })

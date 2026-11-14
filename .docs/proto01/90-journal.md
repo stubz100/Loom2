@@ -17490,3 +17490,25 @@ Checks: offline 912 (1 new: the words and the seed reach the recipe, blank runs 
 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API
 contract regenerated; e2e alone 94 / 95 (*shells only*, above) then **95 / 95** (7.1 min) — the final-shot scenario sees the model, the pass's sentence as the
 placeholder, and runs Clean up with its own words.
+
+## 2026-11-14 08:35 — RS6g (D197 G2, proto02 05 A32 · A38): the stage clip's run and a character layer's matte have their forms
+
+Part of RS6's run forms. No GPU job.
+
+- **The stage clip** (A38): its form under the clip's method and guide (`StageParts.ClipRunFields`) — the model's **preset**, the **guide's
+  strength** (how hard the depth or pose sequence holds it; 1 as every clip before) and the **seed**; `stageStore.animateShot` runs them
+  (it sent `draft`, `1.0` and `0` always). They are kept on the shot with the clip's method, guide and start (`ClipSettings`: RS4c's record,
+  three fields more) and come back when the shot opens on the bench.
+- **A character layer's matte** (A32): `MatteSettings` kept on the layer (`FinalLayer.matte`) — what SAM 3 looks for (`person` by default)
+  and how sure it must be (0.4); its automatic matte after a performance and *Matte it again* run them; the route takes them (none: what
+  the layer keeps). The form sits under the performance's in the layer's *settings ▾* with *Matte it again with these ▶*. The mode is the
+  build's (SAM 3 by text under full; BiRefNet under open).
+- **A crash caught by the e2e before it shipped:** the clip form's first draft read the model's presets with a selector that built a new
+  array each time — React's update loop (error #185) took Clay down; it reads the stable object now.
+- **The exposure audit:** MatteSequence's text and threshold shown, its mode allowed (the build's); TTS.speed allowed (RS4b's line pace sets
+  it); A38 struck — 18 fields and two server-built jobs owed (the plate's path and Fills, RS6h; the Bin's 3D prop, RS9).
+
+Checks: offline 913 (1 new: the matte kept and run, the clip's settings kept; RS4c's test reads the clip's new fields), Vitest 832 + 3 skipped,
+typecheck + build, lint 63 warnings as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract
+regenerated; e2e alone **95 / 95** (7.3 min) — the clip scenario sets the guide's strength and the seed and finds them on the job; the
+final-shot scenario mattes again with its own words, kept on the layer.

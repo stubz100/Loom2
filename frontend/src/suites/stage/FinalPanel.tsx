@@ -120,7 +120,25 @@ function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: bool
     fields={fields} values={values} onChange={set}>
     <button type="button" className="quiet" disabled={working} onClick={() => void useFinals.getState().perform(f.id, l.id, now.seed ?? (l.batches.length ? l.seed + 1 : undefined))}>
       {l.batches.length ? 'Re-take with these ▶' : 'Perform with these ▶'}</button>
+    <MatteFields f={f} l={l} working={working} />
   </RunForm>
+}
+
+/** RS6g (D197 G2, A32): the layer's matte — what SAM 3 looks for and how sure it must be; kept on the layer (its matte after a performance
+ *  runs them), *Matte it again with these* re-runs it. The mode is the build's (SAM 3 by text; BiRefNet's subject matte under open). */
+function MatteFields({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
+  const kept = (l.matte ?? { text: 'person', threshold: 0.4 }) as { text: string; threshold: number }
+  const [text, setText] = useState(kept.text)
+  const [threshold, setThreshold] = useState(kept.threshold)
+  return (
+    <div className="matte-fields" data-matte-fields>
+      <label className="kv"><span>matte <Help text="What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog) — and how sure it must be (0.4: E23b's; lower takes more, higher less)." /></span>
+        <input type="text" aria-label="what the matte looks for" value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <label className="kv"><span>sure</span><input type="number" aria-label="the matte's threshold" min={0.05} max={0.95} step={0.05} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></label>
+      <button type="button" className="quiet" disabled={working || l.frames_done !== f.frames} onClick={() => void useFinals.getState().matte(f.id, l.id, { text: text.trim() || 'person', threshold: Math.min(0.95, Math.max(0.05, threshold || 0.4)) })}>
+        Matte it again with these ▶</button>
+    </div>
+  )
 }
 
 function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {

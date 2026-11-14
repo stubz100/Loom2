@@ -30,11 +30,12 @@ const stages = () => import('../../suites/stage/stageStore')
 const animates = () => import('../../suites/animate/animateStore')
 
 /** The three forms as the stores hold them now, in the record's shape. */
-export function formsOf(shot: Record<string, unknown>, clip: { clipMethod: string; guideKind: string; shotStart: string | null }, panel: Record<string, unknown>): { still: Still; clip: Clip; i2v: I2V } {
+export function formsOf(shot: Record<string, unknown>, clip: { clipMethod: string; guideKind: string; shotStart: string | null; clipPreset?: string; clipStrength?: number; clipSeed?: number }, panel: Record<string, unknown>): { still: Still; clip: Clip; i2v: I2V } {
   const pick = <K extends string>(o: Record<string, unknown>, keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, o[k]])) as Record<K, unknown>
   const still = pick(shot, STILL_KEYS) as unknown as Still
   still.refs = ((shot.refs as { asset_id: string; note?: string | null }[]) ?? []).map((r) => ({ asset_id: r.asset_id, note: r.note ?? null }))
-  return { still, clip: { method: clip.clipMethod as Clip['method'], guide: clip.guideKind as Clip['guide'], start: clip.shotStart }, i2v: pick(panel, I2V_KEYS) as unknown as I2V }
+  return { still, clip: { method: clip.clipMethod as Clip['method'], guide: clip.guideKind as Clip['guide'], start: clip.shotStart,
+    preset: clip.clipPreset ?? 'draft', strength: clip.clipStrength ?? 1, seed: clip.clipSeed ?? 0 }, i2v: pick(panel, I2V_KEYS) as unknown as I2V }
 }
 const snapOf = (f: { still: Still; clip: Clip; i2v: I2V }): Snap => ({ still: JSON.stringify(f.still), clip: JSON.stringify(f.clip), i2v: JSON.stringify(f.i2v) })
 
@@ -68,6 +69,7 @@ export async function applyShotSettings(): Promise<void> {
     useStage.getState().setClipMethod(want.clip.method)
     useStage.getState().setGuideKind(want.clip.guide)
     useStage.getState().setShotStart(want.clip.start ?? null)
+    useStage.getState().setClipRun({ clipPreset: want.clip.preset ?? 'draft', clipStrength: want.clip.strength ?? 1, clipSeed: want.clip.seed ?? 0 })   // RS6g
     useAnimate.getState().set(want.i2v as never)
   } finally { applying = false }
   at = { shot: f.shot, version: f.version }
@@ -109,7 +111,8 @@ export function startShotSettings(): () => void {
   const offs: (() => void)[] = []
   void Promise.all([stages(), animates()]).then(([{ useStage }, { useAnimate }]) => {
     if (!live) return
-    offs.push(useStage.subscribe((x, p) => { if (x.shot !== p.shot || x.clipMethod !== p.clipMethod || x.guideKind !== p.guideKind || x.shotStart !== p.shotStart) void changed() }))
+    offs.push(useStage.subscribe((x, p) => { if (x.shot !== p.shot || x.clipMethod !== p.clipMethod || x.guideKind !== p.guideKind || x.shotStart !== p.shotStart
+      || x.clipPreset !== p.clipPreset || x.clipStrength !== p.clipStrength || x.clipSeed !== p.clipSeed) void changed() }))
     offs.push(useAnimate.subscribe((x, p) => { if (x.panel !== p.panel) void changed() }))
   })
   return () => { live = false; offs.forEach((f) => f()); void flushShotSettings() }

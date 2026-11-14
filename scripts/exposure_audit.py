@@ -46,7 +46,7 @@ SURFACE: dict[str, list[str]] = {
     "TTS": ["suites/story/storyStore.ts", "suites/story/VoicesBlock.tsx"],
     "CompRender": ["suites/animate/RenderSettingsBlock.tsx", "suites/animate/FinalSuite.tsx"],
     "LayerPass": ["suites/animate/compositionStore.ts", "suites/animate/FinalEditor.tsx"],
-    "MatteSequence": ["suites/stage/finalShot.ts"],
+    "MatteSequence": ["suites/stage/finalShot.ts", "suites/stage/FinalPanel.tsx"],   # RS6g: the layer's matte fields
     "Keypoints": [],
     "AssembleFinal": [],
     "TrainLora": [],
@@ -60,6 +60,8 @@ STRUCTURAL = {
 }
 
 ALLOW: dict[str, str] = {
+    "MatteSequence.mode": "RS6g — the build's (SAM 3 by text under full; BiRefNet's subject matte under open, SAM 3's licence gated)",
+    "TTS.speed": "RS4b — each line's own pace (FlowLine.speed, the Lines track's editor) sets it; the job is grouped by voice and pace",
     "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",
     "LayerPass.seeds": "RS6f — the Passes form's `seed` (one run, one seed; none: the layer's) — the route's PassBody.seed sets it",
     "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
@@ -87,10 +89,6 @@ OWED: dict[str, str] = {
     "Keypoints.boxes": "RS9 — as above",
     "Keypoints.inset": "RS9 — as above",
     "Keypoints.matte": "RS9 — as above",
-    "MatteSequence.mode": "RS6 — a character layer's matte step",
-    "MatteSequence.text": "RS6 — as above (the UI sends 'person')",
-    "MatteSequence.threshold": "RS6 — as above",
-    "TTS.speed": "RS4 — the Lines track's editor (the store sends 1)",
     "I2I.steps": "RS9 — Edit's AI tab",
     "I2I.loras": "RS9 — Edit's AI tab (Make has the slots)",
     "I2I.te_device": "RS9 — Edit's AI tab (Make has it)",
@@ -114,7 +112,7 @@ ROUTES_OWED: list[str] = [
     "A28 / A29 the plate along the path and its keyframe Fills — RS6",
     # A34 / A35 the face pass and lip-sync — struck by RS6f: the model said, the words and the seed in the Passes form; the 512 crop and the
     #     head-size band (E45) are structural, the strength unused (the head is rendered whole)
-    "A38 the stage clip (model, guide strength, seed) — RS6",
+    # A38 the stage clip — struck by RS6g: its preset, the guide's strength and the seed in the clip's form (kept on the shot); the model is the method's one
     "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults; the forms are World's, the Bin's import has no version) — RS9",
 ]
 

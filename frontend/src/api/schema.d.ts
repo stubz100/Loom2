@@ -7063,8 +7063,23 @@ export interface components {
              * @enum {string}
              */
             method: "guided" | "animate";
+            /**
+             * Preset
+             * @default draft
+             */
+            preset: string;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
             /** Start */
             start: string | null;
+            /**
+             * Strength
+             * @default 1
+             */
+            strength: number;
         };
         /** ClipUpdated */
         ClipUpdated: {
@@ -8863,6 +8878,7 @@ export interface components {
              * @enum {string}
              */
             kind: "plate" | "figure" | "prop" | "shadows" | "footage";
+            matte: components["schemas"]["MatteSettings"] | null;
             /** Matte Check */
             matte_check: {
                 [key: string]: unknown;
@@ -11828,11 +11844,28 @@ export interface components {
         };
         /** MatteBody */
         MatteBody: {
+            /** Text */
+            text?: string | null;
+            /** Threshold */
+            threshold?: number | null;
+        };
+        /**
+         * MatteSettings
+         * @description RS6g (D197 G2, A32): a character layer's matte — what SAM 3 looks for in its frames and how sure it must be (E22 / E23b's `person`
+         *     at 0.4). The mode is the build's (SAM 3 by text under `full`, BiRefNet's subject matte under `open`). Kept on the layer: its automatic
+         *     matte after a performance and *Matte it again* run it.
+         */
+        MatteSettings: {
             /**
              * Text
              * @default person
              */
-            text?: string;
+            text: string;
+            /**
+             * Threshold
+             * @default 0.4
+             */
+            threshold: number;
         };
         /**
          * Mention

@@ -402,7 +402,7 @@ interface FinalsState {
   /** CA4: every character layer not performed yet, staged in the queue (Run staged releases them — an overnight start). */
   stagePerformances: (id: string) => Promise<void>
   /** PS5d: matte a performed character layer again (SAM 3 on its frames; it runs by itself after the last batch). */
-  matte: (id: string, layer: string) => Promise<void>
+  matte: (id: string, layer: string, settings?: { text?: string; threshold?: number }) => Promise<void>
   /** PS5e: composite the layers into the shot (a CPU job) — the clip lands on the final. */
   assemble: (id: string) => Promise<void>
   /** PS5e: the assembled shot in Animate's player. */
@@ -583,8 +583,8 @@ export const useFinals = create<FinalsState>((set, get) => ({
     for (const l of todo) await get().perform(id, l.id, undefined, { stage: true })
     if (todo.length) useSession.getState().toast(`${todo.length} performance${todo.length === 1 ? '' : 's'} staged — the queue's Run staged starts them`, 'info')
   },
-  matte: async (id, layer) => {
-    try { await unwrap(http.POST('/finals/{fid}/layers/{lid}/matte', { params: { path: { fid: id, lid: layer } }, body: { text: 'person' } })); await get().load() }
+  matte: async (id, layer, settings) => {
+    try { await unwrap(http.POST('/finals/{fid}/layers/{lid}/matte', { params: { path: { fid: id, lid: layer } }, body: settings ?? {} })); await get().load() }   // RS6g: the form's, else the layer's
     catch (e) { useSession.getState().toast(`Matte: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
   },
   assemble: async (id) => {

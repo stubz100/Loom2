@@ -1025,7 +1025,8 @@ async def final_layer_boxes(svc: Svc, fid: str, lid: str, body: BoxesBody):
 
 
 class MatteBody(BaseModel):
-    text: str = "person"                           # what SAM 3 looks for in the layer's frames
+    text: str | None = Field(None, max_length=120)  # what SAM 3 looks for in the layer's frames — none: what the layer keeps, else `person`
+    threshold: float | None = Field(None, ge=0.05, le=0.95)   # RS6g (A32): how sure it must be — none: the layer's, else 0.4
 
 
 class PassBody(BaseModel):
@@ -1094,9 +1095,14 @@ async def final_layer_matte(svc: Svc, fid: str, lid: str, body: MatteBody):
     from ..boxes import sig as boxes_sig
     if layer.window and layer.window_sig and layer.window_sig != boxes_sig(layer.window):   # K: the take was made in other windows — pasted back shifted
         raise HTTPException(409, "the layer's windows changed since it was performed — perform it again, then matte it")
+    from ..finals import MatteSettings
+    kept = layer.matte or MatteSettings()                                         # RS6g (A32): the form's, kept on the layer
+    ms = MatteSettings(text=(body.text or "").strip() or kept.text, threshold=body.threshold if body.threshold is not None else kept.threshold)
+    if ms != kept or layer.matte is None and (body.text is not None or body.threshold is not None):
+        f = await asyncio.to_thread(store.update_layer, fid, lid, matte=ms)
     try:
         from ..recipes import matte_mode
-        jobs = svc.queue.submit({"kind": "matte_sequence", "final_id": fid, "layer_id": lid, "text": body.text, "mode": matte_mode(svc.app.settings.variant)},
+        jobs = svc.queue.submit({"kind": "matte_sequence", "final_id": fid, "layer_id": lid, "text": ms.text, "threshold": ms.threshold, "mode": matte_mode(svc.app.settings.variant)},
                                 origin=JobOrigin(suite="stage", surface=FINAL_LAYER_SURFACE, ref=fid, payload={"layer": lid, "matte": True}))
     except ValueError as e:
         raise HTTPException(422, str(e))

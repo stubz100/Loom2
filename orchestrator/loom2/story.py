@@ -465,6 +465,9 @@ class ClipSettings(BaseModel):
     method: Literal["guided", "animate"] = "guided"
     guide: Literal["depth", "pose"] = "depth"
     start: str | None = None
+    preset: str = Field("draft", max_length=40)     # RS6g (A38): the model's preset, the guide's strength and the seed, as the clip runs them
+    strength: float = Field(1.0, ge=0.2, le=2.0)
+    seed: int = Field(0, ge=0)
 
 
 class I2VBeat(BaseModel):

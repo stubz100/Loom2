@@ -555,7 +555,8 @@ async def _final_layer_batch(q: JobQueue, job: JobRecord, recipe: I2V, clip_id: 
         else:
             f = await asyncio.to_thread(stitched, batches, f.frames, bool(layer.window))
             from ..recipes import matte_mode
-            mj = q.submit({"kind": "matte_sequence", "final_id": fid, "layer_id": lid, "mode": matte_mode(q.app.settings.variant)},
+            ms = layer.matte.model_dump() if getattr(layer, "matte", None) else {}           # RS6g (A32): the layer's matte settings, else E23b's
+            mj = q.submit({"kind": "matte_sequence", "final_id": fid, "layer_id": lid, "mode": matte_mode(q.app.settings.variant), **ms},
                           origin=JobOrigin(suite="stage", surface=job.origin.surface, ref=fid, payload={"layer": lid, "matte": True}))[0]
             f = await asyncio.to_thread(store.add_job, fid, lid, mj.id)
             job.log_tail.append(f"layer {lid}: {len(batches)} batch(es) stitched into {f.frames} frames; its matte queued ({mj.id})")

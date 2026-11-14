@@ -79,6 +79,15 @@ class PerformSettings(BaseModel):
     tail: str = Field(CHARACTER_TAIL, max_length=600)
 
 
+class MatteSettings(BaseModel):
+    """RS6g (D197 G2, A32): a character layer's matte — what SAM 3 looks for in its frames and how sure it must be (E22 / E23b's `person`
+    at 0.4). The mode is the build's (SAM 3 by text under `full`, BiRefNet's subject matte under `open`). Kept on the layer: its automatic
+    matte after a performance and *Matte it again* run it."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    text: str = Field("person", min_length=1, max_length=120)
+    threshold: float = Field(0.4, ge=0.05, le=0.95)
+
+
 class FinalLayer(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     id: str
@@ -104,6 +113,7 @@ class FinalLayer(BaseModel):
     job_ids: list[str] = Field(default_factory=list)   # the jobs that made (or make) the layer
     seed: int = 0                                  # PS5c: a character layer's performance seed (a re-take takes another)
     perform: PerformSettings | None = None         # RS6d (A31): its performance's settings as last run (none: the defaults)
+    matte: MatteSettings | None = None             # RS6g (A32): its matte's settings (none: E23b's `person` at 0.4)
     reference_asset_id: str | None = None          # PS5c: the animation reference placed where the figure starts (E23c: no ghost)
     guide_asset_id: str | None = None              # PS5c: the pose sequence as one video; CA3: the plate's depth sequence
     batches: list[dict[str, Any]] = Field(default_factory=list)   # PS5c: [{k, job_id, clip_id}] in order

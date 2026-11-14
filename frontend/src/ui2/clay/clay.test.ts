@@ -84,7 +84,9 @@ describe("RS4c: the shot's forms (PG9)", () => {
   it("reads the stores in the record's shape (only the record's fields; a reference's note always there)", () => {
     const f = formsOf(shot, { clipMethod: 'animate', guideKind: 'pose', shotStart: 'ast_c' }, panel)
     expect(f.still).toEqual({ method: 'clay', model_id: 'klein_9b', prompt_text: 'a lantern', refs: [{ asset_id: 'ast_a', note: null }], count: 2, tier: 'draft', use_as_is: true })
-    expect(f.clip).toEqual({ method: 'animate', guide: 'pose', start: 'ast_c' })
+    expect(f.clip).toEqual({ method: 'animate', guide: 'pose', start: 'ast_c', preset: 'draft', strength: 1, seed: 0 })   // RS6g: the clip's run, defaults when the store has none
+    expect(formsOf(shot, { clipMethod: 'guided', guideKind: 'depth', shotStart: null, clipPreset: 'motion', clipStrength: 0.7, clipSeed: 4 }, panel).clip)
+      .toMatchObject({ preset: 'motion', strength: 0.7, seed: 4 })
     expect(Object.keys(f.i2v)).not.toContain('panelOnly')
   })
   it("a version with nothing kept clears the shot's own content and keeps the tools; a kept part is taken whole", () => {

@@ -1117,8 +1117,14 @@ test('a clip (P13 / ST4, D81): the camera is keyed on the timeline, the depth se
     await expect(animate).toBeDisabled()
     return
   }
+  // RS6g (A38): the clip's run — the guide's strength and the seed set in its form reach the job
+  const clipRun = page.locator('.stage-clip [data-clip-run]')
+  await clipRun.locator('input[aria-label="clip guide strength"]').fill('0.8'); await clipRun.locator('input[aria-label="clip guide strength"]').press('Enter')
+  await clipRun.locator('input[aria-label="clip seed"]').fill('3'); await clipRun.locator('input[aria-label="clip seed"]').press('Enter')
+  const beforeClip = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
   await expect(animate).toBeEnabled()
   await animate.click()
+  await expect.poll(async () => { const j = (await api<{ items: { id: string; recipe: { kind: string; seeds?: number[]; guide?: { strength: number } } }[] }>('GET', '/jobs')).items.find((x) => !beforeClip.has(x.id) && x.recipe.kind === 'i2v'); return j ? `${j.recipe.guide?.strength} ${j.recipe.seeds?.join(',')}` : null }, { timeout: 10_000 }).toBe('0.8 3')
   await expect(page.locator('.stage-clip .clip-thumb')).toHaveCount(1, { timeout: 120_000 })
   const startId = await page.locator('.stage-clip .shot-thumb.start').getAttribute('src')
   const clips = (await api<{ items: (AssetLite & { kind: string; parents: string[]; lineage_kind: string | null; frames: number | null; origin: { suite: string; surface: string } | null; params: { recipe: { guide: { kind: string } } } })[] }>('GET', '/assets?suite=stage&sort=created_desc&limit=20')).items.filter((a) => a.kind === 'video' && a.lineage_kind === 'stage-shot')
@@ -1366,6 +1372,11 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(page.locator('.final-section li[data-kind="figure"] [data-batch="0"]')).toHaveClass(/b-done/, { timeout: 15_000 })   // CA4: the plan follows
   const matteJob = (await api<{ items: { id: string; kind: string; status: string }[] }>('GET', '/jobs')).items.find((j) => fig.job_ids.includes(j.id) && j.kind === 'matte_sequence')
   expect(matteJob?.status).toBe('done')                                                                    // PS5d: SAM 3 on the layer's frames, by itself
+  // RS6g (A32): the matte's own settings — what SAM 3 looks for and how sure, run again and kept on the layer
+  const mf = page.locator('.final-section [data-matte-fields]')
+  await mf.locator('input[aria-label="what the matte looks for"]').fill('a woman in a coat')
+  await mf.locator('button', { hasText: 'Matte it again with these' }).click()
+  await expect.poll(async () => (await api<{ layers: (Lay & { matte: { text: string } | null })[] }>('GET', `/finals/${fin.id}`)).layers.find((l) => l.id === fin.layers[1].id)!.matte?.text ?? null, { timeout: 10_000 }).toBe('a woman in a coat')
   // D125 (A1, WB1/WB2): a Story shot on the final's camera — the final was made without the For chip, so its clips follow the camera
   const linked = { id: made.shot }                                                                          // Shots makes the final for the shot itself (no link by camera, D157)
   // PS5e: the assembly — the layers composited into a clip on the final

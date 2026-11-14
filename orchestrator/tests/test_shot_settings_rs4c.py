@@ -30,7 +30,7 @@ def test_a_versions_forms_are_kept_part_by_part(tmp_path: Path):
         assert s["versions"][0]["settings"]["still"] == still and s["versions"][0]["settings"]["clip"] is None
         s = cl.put(url, json={"clip": {"method": "animate", "guide": "pose", "start": "ast_s"}}).json()      # another part: the first kept
         got = s["versions"][0]["settings"]
-        assert got["still"]["prompt_text"] == "a lantern by the gate" and got["clip"] == {"method": "animate", "guide": "pose", "start": "ast_s"}
+        assert got["still"]["prompt_text"] == "a lantern by the gate" and got["clip"] == {"method": "animate", "guide": "pose", "start": "ast_s", "preset": "draft", "strength": 1.0, "seed": 0}   # RS6g: the clip's run, defaults
         i2v = cl.put(url, json={"i2v": {"prompt": "she turns", "model_id": "wan22_i2v", "frames": 49, "beats": [{"frame": 20, "asset_id": "ast_b", "strength": 0.6}], "camera": {"move": "zoom_in", "speed": 1}}}).json()
         assert i2v["versions"][0]["settings"]["i2v"]["frames"] == 49 and i2v["versions"][0]["settings"]["i2v"]["width"] == 832   # the rest: the panel's defaults
         # checked: unknown parts and fields, values out of bounds

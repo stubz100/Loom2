@@ -275,6 +275,9 @@ interface StageState {
   removeRowKey: (row: string, frame: number) => void
   setGuideKind: (k: GuideKind) => void
   setClipMethod: (m: ClipMethod) => void
+  /** RS6g (D197 G2, A38): the stage clip's preset, the guide's strength and the seed (kept on the shot with the clip's method, RS4c). */
+  clipPreset: string; clipStrength: number; clipSeed: number
+  setClipRun: (patch: Partial<{ clipPreset: string; clipStrength: number; clipSeed: number }>) => void
   /** The chosen method's capabilities (model, size, frame step, frames_max …), or null when this build has none. */
   clipCaps: () => ClipCaps | null
   /** Frames the next sequence covers: the range on the method's frame grid, capped at its window. */
@@ -566,7 +569,7 @@ export const useStage = create<StageState>()((set, get) => ({
   stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
-  frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
+  frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', clipPreset: 'draft', clipStrength: 1, clipSeed: 0, shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
   meshes: [],
 
   // ---- P18: mesh props ----
@@ -714,6 +717,7 @@ export const useStage = create<StageState>()((set, get) => ({
     return max ? Math.min(n, Math.floor((max - 1) / step) * step + 1) : n                     // Animate: one window (E19: 77 frames)
   },
   setShotStart: (shotStart) => set({ shotStart }),
+  setClipRun: (patch) => set(patch),
   guideEntry: () => { const e = get().passesEntry() as (PassesEntry & { guides?: Record<string, GuideEntry> }) | null; return e?.guides?.[get().guideKind] ?? null },
   guideStale: () => { const g = get().guideEntry(); const cur = get().current; const r = get().clipRange(); return !g || !cur || !r || g.range.start !== r.start || g.frames !== get().guideFrames() || cur.revision > g.revision + 1 },
   guideSize: () => {
@@ -777,7 +781,7 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!cur || !cam || !g || !start || !model) { s.toast(!g ? 'Render the sequence first' : !start ? (method === 'animate' ? 'Pick the character to perform it (click one of the results)' : 'Pick a frame to start from (click one of the results)') : 'No clip model in this build', 'error'); return null }
     const beats = method === 'guided' ? get().clipAnchors() : []                             // D184 (C5): the range's other stills hold the clip at their frames (E59 e)
     const recipe = { kind: 'i2v', model_id: model, start_asset: start, prompt_text: get().shot.prompt_text.trim(), frames: g.frames, fps: g.fps, width: g.size.w, height: g.size.h,
-      preset: 'draft', guide: { asset_id: g.asset_id, kind: get().guideKind, strength: 1.0 }, seeds: [0], ...(beats.length ? { beats } : {}) }
+      preset: get().clipPreset, guide: { asset_id: g.asset_id, kind: get().guideKind, strength: get().clipStrength }, seeds: [get().clipSeed], ...(beats.length ? { beats } : {}) }   // RS6g: the form's
     try {
       const jobs = await unwrap(http.POST('/jobs', { body: { recipe: recipe as never, stage: false, origin: { suite: 'stage', surface: 'clip', ref: cur.id, payload: { camera_id: cam.id } } } }))
       s.toast(method === 'animate' ? `Queued ${cam.name} performed by the picked character: ${g.frames} frames (Animate)` : `Queued the clip of ${cam.name}: ${g.frames} frames on the ${get().guideKind} sequence`, 'success')

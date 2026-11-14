@@ -755,6 +755,25 @@ export function ShotTab() {
 
 // ST4 (16 §8): the clip — the pass sequence over the range (depth by default, pose as the weaker second, D76) rendered by the viewport,
 // the start frame picked among the shots, Animate ▶ through LTX-2.3's IC-LoRA; the stage's clips land in the card and in Animate.
+/** RS6g (D197 G2, A38): the stage clip's run — the model's preset, how hard the guide holds it, the seed (kept on the shot, RS4c). */
+function ClipRunFields({ model }: { model: string }) {
+  const preset = useStage((s) => s.clipPreset)
+  const strength = useStage((s) => s.clipStrength)
+  const seed = useStage((s) => s.clipSeed)
+  const spec = useSession((s) => (s.capabilities?.i2v?.models?.[model] as { presets?: Record<string, unknown> } | undefined)?.presets)   // the stable object: a fresh array per read loops (React #185)
+  const presets = Object.keys(spec ?? {})
+  const list = presets.length ? presets : ['draft']
+  return (
+    <div className="clip-run" data-clip-run>
+      <div className="kv"><span>preset <Help text="The model's preset — Draft is what every stage clip ran with (the guide's measured one)." /></span><span className="segmented" role="group" aria-label="clip preset">
+        {list.map((p) => <button key={p} type="button" className={preset === p ? 'active' : ''} aria-pressed={preset === p} onClick={() => st().setClipRun({ clipPreset: p })}>{p}</button>)}</span></div>
+      <div className="kv"><span>guide <Help text="How hard the depth or pose sequence holds the clip — 1 follows it as every clip so far; lower lets the model move on its own." /></span>
+        <NumField label="clip guide strength" min={0.2} max={2} step={0.05} digits={2} value={strength} onCommit={(v) => st().setClipRun({ clipStrength: Math.min(2, Math.max(0.2, v)) })} /></div>
+      <div className="kv"><span>seed</span><NumField label="clip seed" min={0} step={1} digits={0} value={seed} onCommit={(v) => st().setClipRun({ clipSeed: Math.max(0, Math.round(v)) })} /></div>
+    </div>
+  )
+}
+
 function ClipSection() {
   const kind = useStage((s) => s.guideKind)
   const g = useStage((s) => s.guideEntry())
@@ -782,6 +801,7 @@ function ClipSection() {
       <div className="verbs"><CommandButton id="stage.clip.guide" text label={rendering ? 'Rendering…' : 'Render sequence'} /></div>
       {!shotStart && <p className="disabled-why">Pick the start above.</p>}
       {method === 'guided' && <AnchorsLine />}
+      {clipCap && <ClipRunFields model={clipCap.model_id} />}
       {clipCap && <p className="hint">{clipCap.label} · ≈ {clipCap.seconds != null ? Math.round(clipCap.seconds) : '?'} s for {method === 'animate' ? '77 frames' : '121 frames'}{clipCap.health === 'missing' ? ' · weights missing — Models › Fetch' : ''}<Help text={method === 'animate' ? 'Wan Animate (E19): one figure in the camera; the picked result is the character.' : 'LTX-2.3 with its IC-LoRA (E11): the depth or pose sequence from the picked frame.'} /></p>}
     </div>
   )

@@ -4,6 +4,7 @@
 import { useEffect } from 'react'
 import { useSession } from '../store/session'
 import { AskDialog } from '../frame/AskDialog'
+import { LicencePrompt } from '../frame/LicencePrompt'
 import { Banner } from '../frame/Banner'
 import { CommandPalette } from '../frame/CommandPalette'
 import { runCommand } from '../frame/commands'
@@ -85,6 +86,7 @@ export function Shell() {
       <ModelsSheet />
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
       <AskDialog />
+      <LicencePrompt />{/* D199: asked once at startup */}
       <KeyHosts />
     </div>
   )

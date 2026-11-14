@@ -402,6 +402,14 @@ class CutCaps(Open):
     grade: dict[str, tuple[float, float]]
 
 
+class LicenceConfirmation(Open):
+    flag: str                                      # the Settings flag it sets (the roster's `confirm`)
+    model: str
+    summary: str
+    statement: str
+    help: str
+
+
 class Capabilities(Open):
     recipes: list[str]
     i2v: I2vCaps
@@ -430,6 +438,7 @@ class Capabilities(Open):
     train: TrainCaps | None = None                # 18 (D86): the LoRA trainer's bases and ranges
     voice: VoiceCaps | None = None                # 19 (D87) CN2: the TTS tiers, their voices and languages
     experimental: ExperimentalCaps | None = None  # D88: extend and lip-sync, marked experimental
+    licences: list[LicenceConfirmation] = []      # D199: the licence confirmations a model waits for (startup question, Settings › Licences)
     cut: CutCaps | None = None                    # U7c (06 §3): the cut editor's facts and ranges
 
 

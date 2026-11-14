@@ -233,6 +233,16 @@ class SampleSettings(BaseModel):
         return out
 
 
+# D199: the licence confirmations a model waits for (the roster's `confirm` flags), asked once at startup and in Settings › Licences
+LICENCE_CONFIRMATIONS: list[dict[str, str]] = [
+    {"flag": "h3_licence_confirmed", "model": "MiniMax H3",
+     "summary": "Image to video's hero model, with sound (D193)",
+     "statement": "I use H3 as an individual without income from it — MiniMax's answer (D192)",
+     "help": "H3's community licence excludes the EU; MiniMax answered that an individual without income from it needs no authorization (D192). "
+             "Ticked, the H3 card appears in Image to video's models (D193). Should you earn from it or work through an organisation, the licence is read again."},
+]
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)   # D38: present in every reply → required in the schema
     schema_version: int = APP_SCHEMA_VERSION
@@ -250,6 +260,7 @@ class Settings(BaseModel):
     thumbnail_sizes: list[int] = Field(default_factory=lambda: [256, 512, 1024])
     log_level: str = "INFO"
     reopen_last_project: bool = True
+    licences_answered: list[str] = Field(default_factory=list)   # D199: the confirmations answered at startup (ticked or not) — not asked again
     h3_licence_confirmed: bool = False      # D17 / D192: the author confirms MiniMax's answer (an individual without income needs no authorization); D193: H3 is offered and run only then (the roster's `confirm`)
     samples: SampleSettings = Field(default_factory=SampleSettings)     # D90: the scenes of the style samples and the preset swatches
     motion: MotionSettings = Field(default_factory=MotionSettings)      # CA1: the motion library's starter set and local folder

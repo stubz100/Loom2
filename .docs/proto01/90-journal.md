@@ -17607,3 +17607,31 @@ Checks: offline 919 (2 new; LT1's manifest reads as before), Vitest 832 + 3 skip
 audit 334 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; the Sketches motion-test scenario fills a
 slot on the low expert at 0.6 and finds it on the job and in the compiled graph; e2e **95 / 95** alone (7.0 min) — a first run beside the offline suite
 (my slip: two scenarios timed out under the load, both passed alone).
+
+## 2026-11-14 16:21 — D199: the licence question at startup; the video-model study (.docs/video_models, spike E68 proposed)
+
+The author asked (a) for the licence checks to pop up at startup — once, then kept — and (b) for an inventory of where loom2 uses video
+models, the other models each function could run on, and the uses beyond today's, as the start of a spike.
+
+**D199 (built):** the confirmations a model waits for are listed once (`config.LICENCE_CONFIRMATIONS` — H3's today, D192 / D193) and served in
+`/capabilities.licences`; `Settings.licences_answered` keeps which the startup question asked. `LicencePrompt` (in the shell beside
+AskDialog) lists every confirmation neither ticked nor answered: *Save* keeps the ticks and counts an unticked box as "no" (not asked again),
+*Later* closes it until the next start. Settings › Licences draws its rows from the same list. Kept in the app's settings — a confirmation is
+the author's, it holds for every project. The e2e state pre-answers it (`scripts/e2e_setup.py`) so it stays out of the scenarios; a scenario
+of its own walks Later → the next start → tick → Save → not asked again. The author's own state has it unanswered: it shows at the next start.
+
+**The study** (`.docs/video_models` 00–03, a desk study at c3d2695 and the pinned engine's nodes): 15 functions make video today (F1–F15) —
+Wan in 11, LTX-2.3 in 7, H3 in 2; Wan Animate alone in four. The pinned v0.39.0 already has native nodes for far more than loom2 uses (H3's
+reference-to-video, guides and ControlNet Union; Wan VACE, Phantom, Move, Track, Fun Control / InP, HuMo, InfiniteTalk, Animate 2, Dancer;
+Kandinsky 5; LTX-2.5's Gemma-4 encoder). Every function has a candidate; 13 new uses (U1–U13). Spike **E68** proposed in seven parts,
+cheapest first — E68a (H3 beyond FL2V) needs no download. Questions to the author in 00: the H3 tick, German speaking, the downloads, the order.
+
+Checks: offline 921 (2 new), Vitest 832 + 3 skipped, typecheck + build, lint 63 warnings as before, settings audit 335 / 0 (the `licences`
+key mapped, `licences_answered` allowed as the client's), model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated;
+e2e alone **96 / 96** (7.2 min). No GPU job.
+
+**An open flake:** *Shots in the new shell (U4a–d)* failed in two full runs that ran slow (9.1 and 9.4 min — one beside the offline suite,
+one right after a reboot), each time just after *Open in Clay* followed at once by Process: once "expected mode process, received scene",
+once the Process column's *Show the words* detached and never back. It passed 5 / 5 alone and in the 7.0- and 7.2-minute full runs. A late
+writer puts Clay back in Scene after Process was picked; not found by reading (`openShot`'s late navigates are guarded by `stillWanted`, the
+app's hash writes are `replaceState`, the stage store's `open` does not navigate) — next time it fails, read its trace before rerunning.

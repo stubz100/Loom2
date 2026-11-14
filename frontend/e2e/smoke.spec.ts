@@ -4972,3 +4972,31 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   await expect(page.locator('[data-testid="ai-refine-models"] .model-card.active')).toHaveCount(1)
   await page.screenshot({ path: 'node_modules/.e2e/d186-cards.png' })
 })
+
+test('the licence question at startup (D199): a confirmation not yet answered is asked when the app starts; Later asks again at the next start; ticked and saved it is kept and not asked again', async ({ page }) => {
+  type S = { licences_answered: string[]; h3_licence_confirmed: boolean }
+  const s0 = await api<S>('GET', '/settings')
+  try {
+    await api('PUT', '/settings', { licences_answered: [], h3_licence_confirmed: false })
+    const dlg = page.locator('[data-testid="licence-prompt"]')
+    await openShell(page, 'world/sketches')
+    await expect(dlg).toBeVisible()
+    await expect(dlg).toContainText('MiniMax H3')
+    await dlg.getByRole('button', { name: 'Later' }).click()
+    await expect(dlg).toHaveCount(0)
+    await page.reload()                                                                                        // the next start: asked again
+    await expect(page.locator('.frame.ui2')).toBeVisible()
+    await expect(dlg).toBeVisible()
+    await dlg.getByLabel('confirm MiniMax H3').check()
+    await dlg.getByRole('button', { name: 'Save' }).click()
+    await expect(dlg).toHaveCount(0)
+    await expect.poll(async () => await api<S>('GET', '/settings')).toMatchObject({ h3_licence_confirmed: true, licences_answered: ['h3_licence_confirmed'] })
+    await page.reload()
+    await expect(page.locator('[data-testid="world-sketches"]')).toBeVisible()
+    await page.waitForFunction(() => { const st = (window as unknown as { __loom2Session?: { getState: () => { settings: unknown; capabilities: unknown } } }).__loom2Session?.getState(); return !!(st?.settings && st?.capabilities) })
+    await page.waitForTimeout(300)                                                                             // a render after both arrived
+    await expect(dlg).toHaveCount(0)                                                                           // answered: not asked again
+  } finally {
+    await api('PUT', '/settings', { licences_answered: s0.licences_answered, h3_licence_confirmed: s0.h3_licence_confirmed })
+  }
+})

@@ -36,6 +36,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "train": ["recipe:TrainLora.model_id", "recipe:TrainLora.steps", "recipe:TrainLora.rank", "recipe:TrainLora.resolution", "recipe:TrainLora.lr"],   # LT2 (18 §4)
     "voice": ["recipe:TTS.voice_id", "recipe:TTS.tier", "recipe:TTS.language", "recipe:TTS.speed"],
     "experimental": ["recipe:I2V.extend_from", "recipe:I2V.audio", "recipe:I2V.preset"],   # D88: extend and lip-sync (experimental)   # CN2 (19 §3b): the tiers, their voices and languages, the pace
+    "licences": ["settings:h3_licence_confirmed"],       # D199: the confirmations a model waits for — the startup question and Settings › Licences
     "variant": ["settings:variant"],
     "vram_budget_gb": ["settings:vram_budget_gb"],
     "samplers": ["recipe:T2I.sampler"],
@@ -72,6 +73,7 @@ ALLOW: dict[str, str] = {
     "Settings.mounted_model_trees": "read by the roster when it resolves weights",
     "T2I.tier": "the panel's tier label (recorded with the recipe); width / height carry the size the engine runs",
     "RecipeEnvelope.recipe": "the union's wrapper: recipes.parse_recipe unwraps it before any job code sees the recipe",
+    "Settings.licences_answered": "D199: which licence confirmations the startup question already asked — read by the client (LicencePrompt), not by a job",
     "Settings.h3_licence_confirmed": "read by name through the roster's `confirm` (D193): registry.unconfirmed hides H3 from /capabilities and the queue refuses it until set (D17, D192)",
     "StageShot.frame": "provenance (D184, C5): the stage frame the passes were rendered at, kept with the recipe on the still's record — the Stage clip card reads it to place the still as an anchor; the job does not",
 }

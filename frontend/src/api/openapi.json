@@ -3315,6 +3315,14 @@
           "instruct": {
             "$ref": "#/components/schemas/InstructCaps"
           },
+          "licences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LicenceConfirmation"
+            },
+            "title": "Licences",
+            "type": "array"
+          },
           "mesh": {
             "$ref": "#/components/schemas/MeshCaps"
           },
@@ -14974,6 +14982,40 @@
         "title": "LibraryRemoved",
         "type": "object"
       },
+      "LicenceConfirmation": {
+        "additionalProperties": true,
+        "properties": {
+          "flag": {
+            "title": "Flag",
+            "type": "string"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag",
+          "model",
+          "summary",
+          "statement",
+          "help"
+        ],
+        "title": "LicenceConfirmation",
+        "type": "object"
+      },
       "LightSpec": {
         "description": "D110 (PS4): a light of the 3D scene — a sun from the object's position towards `target`, its strength, colour, the softness of its\nshadow's edge and whether it casts one (the first three that do). A light object without one shines as E23c's key did (2.3, white,\nhard shadows, aimed a metre above the origin), so earlier stages keep their look.",
         "properties": {
@@ -23969,6 +24011,13 @@
             "title": "Hf Home",
             "type": "string"
           },
+          "licences_answered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Licences Answered",
+            "type": "array"
+          },
           "lipsync": {
             "$ref": "#/components/schemas/LipsyncSettings"
           },
@@ -24052,6 +24101,7 @@
           "thumbnail_sizes",
           "log_level",
           "reopen_last_project",
+          "licences_answered",
           "h3_licence_confirmed",
           "samples",
           "motion",

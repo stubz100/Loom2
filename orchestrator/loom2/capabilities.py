@@ -75,7 +75,7 @@ def capabilities(svc: Services) -> dict:
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
-            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "cut": _cut(svc)}   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
+            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc)}   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
 
 
 def _sample_models(svc: Services, variant: str) -> list[dict]:
@@ -172,6 +172,12 @@ def _stage(svc: Services, variant: str) -> dict:
         break
     return {"methods": methods, "passes": list(STAGE_PASSES), "default": "clay" if "clay" in methods else (next(iter(methods)) if methods else None), "clip": clip,
             "animate": animate, "layer_passes": _layer_passes(variant, animate), "plate_run": _plate_run()}
+
+
+def licences() -> list[dict[str, str]]:
+    """D199: the licence confirmations a model waits for — the startup question and Settings › Licences show these."""
+    from .config import LICENCE_CONFIRMATIONS
+    return [dict(x) for x in LICENCE_CONFIRMATIONS]
 
 
 def _plate_run() -> dict:

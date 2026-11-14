@@ -17,6 +17,7 @@ export function SettingsModal() {
   const [edits, setDraft] = useState<Settings | null>(null)
   const draft = edits ?? (s.settings ? structuredClone(s.settings) : null)
   const [busy, setBusy] = useState(false)
+  const licences = s.capabilities?.licences ?? []                                   // D199: the confirmations a model waits for
   // review K72: the list fields' text as typed — split on blur and on Save, so a trailing `;`, space or `,` (a second tree, a flag, a
   // "Program Files" path) can be typed; re-joined per keystroke it vanished
   const [texts, setTexts] = useState<Partial<Record<ListField, string>>>({})
@@ -35,7 +36,7 @@ export function SettingsModal() {
     const d = listsInto(draft, texts)                                         // review K72: what is still being typed counts
     try {
       await s.saveSettings({ models_root: d.models_root, mounted_model_trees: d.mounted_model_trees, vram_budget_gb: d.vram_budget_gb, hf_home: d.hf_home,
-        thumbnail_sizes: d.thumbnail_sizes, log_level: d.log_level, samples: d.samples, h3_licence_confirmed: !!d.h3_licence_confirmed, motion: d.motion, audio: d.audio, vsthost: { folders: d.vsthost.folders }, engine: { flags: d.engine.flags, restart_every_jobs: d.engine.restart_every_jobs, port: d.engine.port, health_timeout_s: d.engine.health_timeout_s,
+        thumbnail_sizes: d.thumbnail_sizes, log_level: d.log_level, samples: d.samples, ...Object.fromEntries(licences.map((l) => [l.flag, !!(d as unknown as Record<string, unknown>)[l.flag]])), motion: d.motion, audio: d.audio, vsthost: { folders: d.vsthost.folders }, engine: { flags: d.engine.flags, restart_every_jobs: d.engine.restart_every_jobs, port: d.engine.port, health_timeout_s: d.engine.health_timeout_s,
           stall_timeout_s: d.engine.stall_timeout_s, reserve_vram_gb: d.engine.reserve_vram_gb, vram_headroom_gb: d.engine.vram_headroom_gb } })
       s.openSettings(false)
     } finally { setBusy(false) }
@@ -115,7 +116,10 @@ export function SettingsModal() {
           <h4 id="settings-keyboard">Keyboard</h4>
           <KeyboardSettings />
           <h4>Licences</h4>
-          <label>MiniMax H3 <Help text={"H3's community licence excludes the EU; MiniMax answered that an individual without income from it needs no authorization (D192). Ticked, the H3 card appears in Image to video's models (D193). Should you earn from it or work through an organisation, the licence is read again."} /></label><label className="chk"><input type="checkbox" checked={!!draft.h3_licence_confirmed} onChange={(e) => set({ h3_licence_confirmed: e.target.checked })} /> I use H3 as an individual without income from it — MiniMax's answer (D192)</label>
+          {licences.map((l) => <Fragment key={l.flag}>
+            <label>{l.model} <Help text={l.help} /></label>
+            <label className="chk"><input type="checkbox" aria-label={`confirm ${l.model}`} checked={!!(draft as unknown as Record<string, unknown>)[l.flag]} onChange={(e) => set({ [l.flag]: e.target.checked } as Partial<Settings>)} /> {l.statement}</label>
+          </Fragment>)}{/* D199: the confirmations the server lists — the startup question asks the same */}
           <h4>About</h4>
           <About />
         </div>

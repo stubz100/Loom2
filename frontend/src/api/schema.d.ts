@@ -6770,6 +6770,11 @@ export interface components {
             facesim: components["schemas"]["FaceSimCaps"];
             i2v: components["schemas"]["I2vCaps"];
             instruct: components["schemas"]["InstructCaps"];
+            /**
+             * Licences
+             * @default []
+             */
+            licences?: components["schemas"]["LicenceConfirmation"][];
             mesh: components["schemas"]["MeshCaps"];
             /** Models */
             models: {
@@ -11441,6 +11446,21 @@ export interface components {
             index: number;
             library: components["schemas"]["Library"];
         };
+        /** LicenceConfirmation */
+        LicenceConfirmation: {
+            /** Flag */
+            flag: string;
+            /** Help */
+            help: string;
+            /** Model */
+            model: string;
+            /** Statement */
+            statement: string;
+            /** Summary */
+            summary: string;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * LightSpec
          * @description D110 (PS4): a light of the 3D scene — a sun from the object's position towards `target`, its strength, colour, the softness of its
@@ -15117,6 +15137,8 @@ export interface components {
              * @default F:/HF_HOME
              */
             hf_home: string;
+            /** Licences Answered */
+            licences_answered: string[];
             lipsync: components["schemas"]["LipsyncSettings"];
             /**
              * Log Level

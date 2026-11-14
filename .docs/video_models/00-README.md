@@ -34,7 +34,7 @@ RX 9070 XT (house rule 1). Licences are read against EU terms (D17).
 
 1. **H3:** tick it at the next start (D199) — E68a runs on it and needs no download.
 2. **Speaking in German:** is a German line a must? S2V is English-only (E18); InfiniteTalk and HuMo claim to be language-independent —
-   E68d would test a German line first if so.
+   E68b would test a German line first if so.
 3. **Downloads:** E68b–g fetch weights (sizes confirmed before each fetch, losers deleted after, as in the E10–E14 approval). Approve the
    whole list, or part by part?
 4. **The order** in [03](03-candidates-and-spike.md) §3 — anything to move up?

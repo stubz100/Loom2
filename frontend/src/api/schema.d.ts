@@ -1682,6 +1682,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/plate/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Final Plate Run
+         * @description RS6h (D197 G2, A28 · A29): the plate's path and Fills settings, kept on the plate layer — the next generated plate and the next
+         *     keyframe Fill run them (a plate already made stays as it is).
+         */
+        put: operations["final_plate_run_finals__fid__plate_run_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/processing/{pid}": {
         parameters: {
             query?: never;
@@ -8904,6 +8925,7 @@ export interface components {
                 [key: string]: number;
             };
             perform: components["schemas"]["PerformSettings-Output"] | null;
+            plate_run: components["schemas"]["PlateRun-Output"] | null;
             /** Profile Id */
             profile_id: string | null;
             /** Prompt */
@@ -12922,6 +12944,86 @@ export interface components {
             pass_asset_id: string;
             /** Scene Plate */
             scene_plate?: string | null;
+        };
+        /**
+         * PlateRun
+         * @description RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard
+         *     the bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the
+         *     plate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how
+         *     soft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.
+         */
+        "PlateRun-Input": {
+            /**
+             * Beat Strength
+             * @default 1
+             */
+            beat_strength?: number;
+            /**
+             * Fill Expand
+             * @default 48
+             */
+            fill_expand?: number;
+            /**
+             * Fill Feather
+             * @default 32
+             */
+            fill_feather?: number;
+            /** Fill Lead */
+            fill_lead?: string | null;
+            /** Path Lead */
+            path_lead?: string | null;
+            /**
+             * Path Preset
+             * @default draft
+             */
+            path_preset?: string;
+            /**
+             * Path Strength
+             * @default 1
+             */
+            path_strength?: number;
+            /** Path Tail */
+            path_tail?: string | null;
+        };
+        /**
+         * PlateRun
+         * @description RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard
+         *     the bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the
+         *     plate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how
+         *     soft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.
+         */
+        "PlateRun-Output": {
+            /**
+             * Beat Strength
+             * @default 1
+             */
+            beat_strength: number;
+            /**
+             * Fill Expand
+             * @default 48
+             */
+            fill_expand: number;
+            /**
+             * Fill Feather
+             * @default 32
+             */
+            fill_feather: number;
+            /** Fill Lead */
+            fill_lead: string | null;
+            /** Path Lead */
+            path_lead: string | null;
+            /**
+             * Path Preset
+             * @default draft
+             */
+            path_preset: string;
+            /**
+             * Path Strength
+             * @default 1
+             */
+            path_strength: number;
+            /** Path Tail */
+            path_tail: string | null;
         };
         /** Pose */
         "Pose-Input": {
@@ -20665,6 +20767,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["KeyBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Final"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_plate_run_finals__fid__plate_run_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlateRun-Input"];
             };
         };
         responses: {

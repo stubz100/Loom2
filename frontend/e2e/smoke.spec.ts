@@ -1874,6 +1874,12 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
   await expect(page.locator('.ctx-menu button.item', { hasText: /Project and fill again$/ })).toBeVisible()        // ticked: the method it is
   await page.screenshot({ path: 'node_modules/.e2e/pf1-plate-menu.png' })
   await page.mouse.click(1100, 700)
+  // RS6h (A29 · B25): the plate's settings — the Fill's own sentence shown, its growth set and kept on the plate for the next Fill
+  await page.locator('.final-section li[data-kind="plate"] [data-plate-settings]').click()
+  const prf = page.locator('.final-section [data-testid="plate-run-form"]')
+  await expect(prf.locator('[data-field="fill_lead"] input')).toHaveAttribute('placeholder', /Continue the surrounding surfaces/)
+  await prf.locator('[data-field="fill_expand"] input').fill('64'); await prf.locator('[data-field="fill_expand"] input').press('Enter')
+  await expect.poll(async () => ((await plateOf()) as unknown as { plate_run: { fill_expand: number } | null }).plate_run?.fill_expand ?? null, { timeout: 10_000 }).toBe(64)
 })
 
 test("an episode (17 / SY4, D85): the Shots bin lists a final shot and adds it stamped; the checklist names the plain clip; Export asks, writes the FCPXML with a chapter marker and markers.txt, and the SRT carries the node's line; the old deep link redirects (Shots and Episode, B2a)", async ({ page }) => {

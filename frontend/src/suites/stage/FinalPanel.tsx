@@ -9,7 +9,7 @@ import { CommandButton } from '../../frame/CommandButton'
 import { markUsed, runCommand } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { showMenu } from '../../frame/ContextMenu'
-import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings } from './finalShot'
+import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings, type PlateRunSettings } from './finalShot'
 import { RunForm, type RunField } from '../../frame/RunForm'
 import { askConfirm } from '../../store/session'
 import { ModelCards } from '../../frame/ModelCards'
@@ -124,6 +124,29 @@ function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: bool
   </RunForm>
 }
 
+/** RS6h (D197 G2, A28 · A29 · B25): the plate's path and Fills — LTX's preset, how hard the bare set's depth and the anchor stills hold it,
+ *  the sentences before and after the place; a Fill's growth, its feather and its sentence. Kept on the plate as they change; the next
+ *  generated plate or keyframe Fill runs them. */
+function PlateRunForm({ f, l }: { f: Final; l: FinalLayer }) {
+  const caps = useSession((s) => (s.capabilities?.stage as { plate_run?: { defaults: PlateRunSettings; path_lead: string; path_tail: string; path_lead_people: string; path_tail_people: string; fill_lead: string } } | undefined)?.plate_run)
+  if (!caps) return null
+  const run = { ...caps.defaults, ...((l.plate_run ?? {}) as Partial<PlateRunSettings>) } as PlateRunSettings
+  const people = !!(l.extras as unknown[] | undefined)?.length
+  const set = (k: keyof PlateRunSettings, v: number | string) => void useFinals.getState().setPlateRun(f.id, { ...run, [k]: typeof v === 'string' ? (v.trim() || null) : v } as PlateRunSettings)
+  const fields: RunField[] = [
+    { key: 'path_strength', label: 'depth', kind: 'number', min: 0.2, max: 2, step: 0.05, help: "Along the path: how hard the bare set's depth holds LTX (1 as every generated plate)." },
+    { key: 'beat_strength', label: 'anchors', kind: 'number', min: 0, max: 1, step: 0.05, help: 'Along the path: how hard the anchor stills hold the place (D184; 1 as before).' },
+    { key: 'path_lead', label: 'before', kind: 'text', placeholder: people ? caps.path_lead_people : caps.path_lead, help: 'Along the path: the sentence before the place — blank: the plate\'s own (shown).' },
+    { key: 'path_tail', label: 'after', kind: 'text', placeholder: people ? caps.path_tail_people : caps.path_tail, help: 'Along the path: the sentence after the place — blank: the plate\'s own (shown).' },
+    { key: 'fill_expand', label: 'fill grows', kind: 'number', min: 0, max: 256, step: 1, help: "A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48)." },
+    { key: 'fill_feather', label: 'fill edge', kind: 'number', min: 0, max: 128, step: 1, help: "A keyframe Fill: how soft its edge (px; D135's 32)." },
+    { key: 'fill_lead', label: 'fill words', kind: 'text', placeholder: caps.fill_lead, help: 'A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).' },
+  ]
+  return <RunForm testId="plate-run-form" models={[]} model={null} onModel={() => undefined} fields={fields}
+    values={{ path_strength: run.path_strength, beat_strength: run.beat_strength, path_lead: run.path_lead ?? '', path_tail: run.path_tail ?? '', fill_expand: run.fill_expand, fill_feather: run.fill_feather, fill_lead: run.fill_lead ?? '' }}
+    onChange={(k, v) => set(k as keyof PlateRunSettings, v)} />
+}
+
 /** RS6g (D197 G2, A32): the layer's matte — what SAM 3 looks for and how sure it must be; kept on the layer (its matte after a performance
  *  runs them), *Matte it again with these* re-runs it. The mode is the build's (SAM 3 by text; BiRefNet's subject matte under open). */
 function MatteFields({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
@@ -208,6 +231,9 @@ function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {
       {l.kind === 'figure' && <button className={`chip perform-settings${form ? ' active' : ''}`} aria-expanded={form} onClick={(e) => { e.stopPropagation(); setForm(!form) }}
         title="Its performance's settings — the preset, the pose, the view, the words, the seed (RS6d)">settings ▾</button>}
       {l.kind === 'figure' && form && <div className="perform-form-wrap" onClick={(e) => e.stopPropagation()}><PerformForm f={f} l={l} working={working} /></div>}
+      {plate && !picture && <button className={`chip perform-settings${form ? ' active' : ''}`} aria-expanded={form} data-plate-settings onClick={(e) => { e.stopPropagation(); setForm(!form) }}
+        title="The plate's path and Fills settings — the depth's and the anchors' hold, the sentences, a Fill's growth and edge (RS6h)">settings ▾</button>}
+      {plate && !picture && form && <div className="perform-form-wrap" onClick={(e) => e.stopPropagation()}><PlateRunForm f={f} l={l} /></div>}
       {l.kind === 'figure' && !working && <button className="quiet" onClick={l.status === 'done' ? retake : () => void useFinals.getState().perform(f.id, l.id)}
         title={l.status === 'done' ? 'Perform it again with a new seed (the other layers stay)' : "The figure's character (its animation reference, placed where the figure starts) performs its pose sequence through Wan Animate, in 77-frame batches"}>
         {l.status === 'done' ? 'Re-take' : 'Perform'}</button>}

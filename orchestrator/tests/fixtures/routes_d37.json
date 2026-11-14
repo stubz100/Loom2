@@ -299,6 +299,7 @@
  "PUT /finals/{fid}/layers/{lid}/boxes",
  "PUT /finals/{fid}/layers/{lid}/frames",
  "PUT /finals/{fid}/layers/{lid}/passes",
+ "PUT /finals/{fid}/plate/run",
  "PUT /finals/{fid}/render",
  "PUT /project/animate-presets",
  "PUT /project/defaults",

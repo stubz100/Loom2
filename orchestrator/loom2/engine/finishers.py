@@ -655,7 +655,7 @@ async def queue_plate_path(q: JobQueue, fid: str, still_id: str, prompt: str) ->
                                 origin=JobOrigin(suite="stage", surface=FINAL_PLATE_PATH_SURFACE, ref=fid), params={"final_id": fid, "layer": "plate", "pass": "depth-sequence"},
                                 frames=n, fps=float(f.rate), w=w, h=h)
     g = await asyncio.to_thread(q.catalogue.make_thumbs, g, depth[0])
-    job = q.submit(plate_path_recipe(f, spec.id, still_id, g.id, prompt, (w, h), layer.seed, beats=layer.beats, people=bool(layer.extras)),   # D184 (C5): the anchors, the people
+    job = q.submit(plate_path_recipe(f, spec.id, still_id, g.id, prompt, (w, h), layer.seed, beats=layer.beats, people=bool(layer.extras), run=layer.plate_run),   # D184 (C5): the anchors, the people; RS6h: the plate's settings
                    origin=JobOrigin(suite="stage", surface=FINAL_PLATE_PATH_SURFACE, ref=fid, payload={"layer": "plate"}))[0]
     f = await asyncio.to_thread(store.add_job, fid, "plate", job.id, status="queued", error=None, still_asset_id=still_id, guide_asset_id=g.id, clip_id=None,
                                 frames_done=0)

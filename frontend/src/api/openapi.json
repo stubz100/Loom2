@@ -8838,6 +8838,16 @@
               }
             ]
           },
+          "plate_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlateRun-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "profile_id": {
             "anyOf": [
               {
@@ -9005,6 +9015,7 @@
           "seed",
           "perform",
           "matte",
+          "plate_run",
           "reference_asset_id",
           "guide_asset_id",
           "batches",
@@ -18572,6 +18583,172 @@
           "pass_asset_id"
         ],
         "title": "PlateQueued",
+        "type": "object"
+      },
+      "PlateRun-Input": {
+        "additionalProperties": false,
+        "description": "RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard\nthe bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the\nplate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how\nsoft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.",
+        "properties": {
+          "beat_strength": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Beat Strength",
+            "type": "number"
+          },
+          "fill_expand": {
+            "default": 48,
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Fill Expand",
+            "type": "integer"
+          },
+          "fill_feather": {
+            "default": 32,
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Fill Feather",
+            "type": "integer"
+          },
+          "fill_lead": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Lead"
+          },
+          "path_lead": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Lead"
+          },
+          "path_preset": {
+            "default": "draft",
+            "maxLength": 40,
+            "title": "Path Preset",
+            "type": "string"
+          },
+          "path_strength": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.2,
+            "title": "Path Strength",
+            "type": "number"
+          },
+          "path_tail": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Tail"
+          }
+        },
+        "title": "PlateRun",
+        "type": "object"
+      },
+      "PlateRun-Output": {
+        "additionalProperties": false,
+        "description": "RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard\nthe bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the\nplate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how\nsoft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.",
+        "properties": {
+          "beat_strength": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Beat Strength",
+            "type": "number"
+          },
+          "fill_expand": {
+            "default": 48,
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Fill Expand",
+            "type": "integer"
+          },
+          "fill_feather": {
+            "default": 32,
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Fill Feather",
+            "type": "integer"
+          },
+          "fill_lead": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fill Lead"
+          },
+          "path_lead": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Lead"
+          },
+          "path_preset": {
+            "default": "draft",
+            "maxLength": 40,
+            "title": "Path Preset",
+            "type": "string"
+          },
+          "path_strength": {
+            "default": 1.0,
+            "maximum": 2.0,
+            "minimum": 0.2,
+            "title": "Path Strength",
+            "type": "number"
+          },
+          "path_tail": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path Tail"
+          }
+        },
+        "required": [
+          "path_preset",
+          "path_strength",
+          "beat_strength",
+          "path_lead",
+          "path_tail",
+          "fill_expand",
+          "fill_feather",
+          "fill_lead"
+        ],
+        "title": "PlateRun",
         "type": "object"
       },
       "Pose-Input": {
@@ -35434,6 +35611,59 @@
           }
         },
         "summary": "Final Plate Key",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/plate/run": {
+      "put": {
+        "description": "RS6h (D197 G2, A28 · A29): the plate's path and Fills settings, kept on the plate layer — the next generated plate and the next\nkeyframe Fill run them (a plate already made stays as it is).",
+        "operationId": "final_plate_run_finals__fid__plate_run_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlateRun-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Final"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final Plate Run",
         "tags": [
           "finals"
         ]

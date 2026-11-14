@@ -18,6 +18,7 @@ import { st, type SequenceRenderer } from './stageStore'
 import { navigate } from '../../frame/router'
 import type { components } from '../../api/schema'
 export type PerformSettings = components['schemas']['PerformSettings-Output']
+export type PlateRunSettings = components['schemas']['PlateRun-Output']
 
 export type Rate = 16 | 24
 export interface PlanLayer { id: string; kind: 'plate' | 'figure' | 'prop' | 'shadows'; name: string; object_id: string | null; profile_id: string | null; version: string | null }
@@ -362,6 +363,8 @@ interface FinalsState {
   /** RS6a (D197, PG12): a final made from the shot version's take (a One pass, image-to-video or Speaking clip), its composition made and
    *  opened — every shot reaches Final, not only a Layered one. */
   fromTake: (shotId: string, version: string) => Promise<void>
+  /** RS6h (A28 · A29): the plate's path and Fills settings, kept on the plate layer (the next generated plate and Fill run them). */
+  setPlateRun: (id: string, run: PlateRunSettings) => Promise<void>
   /** AE5: the finished shot's render settings and output modules (the next render uses them). */
   setRender: (id: string, patch: Partial<RenderSettings>) => Promise<void>
   /** AP1: the composition at Animate's Final level. */
@@ -462,6 +465,10 @@ export const useFinals = create<FinalsState>((set, get) => ({
     } catch (e) { useSession.getState().toast(`Make the composition: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
   },
   openFinal: (id) => { void useComposition.getState().open(id); navigate({ suite: 'final' }) },   // D121: the Final level is a suite of its own
+  setPlateRun: async (id, run) => {
+    try { const f = await unwrap(http.PUT('/finals/{fid}/plate/run', { params: { path: { fid: id } }, body: run })); set({ finals: replace(get().finals, f) }) }
+    catch (e) { useSession.getState().toast(`The plate's settings: ${(e as ApiError).detail ?? e}`, 'error') }
+  },
   fromTake: async (shotId, version) => {
     try {
       const f = await unwrap(http.POST('/finals/from-take', { body: { shot_id: shotId, version } }))

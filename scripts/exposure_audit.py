@@ -109,7 +109,8 @@ OWED: dict[str, str] = {
 ROUTES_OWED: list[str] = [
     # A31 a character layer's performance — struck by RS6d: its form (preset, pose strength, view, words, seed); the window (D163) and the
     #     77-frame batches (E23a) are structural
-    "A28 / A29 the plate along the path and its keyframe Fills — RS6",
+    # A28 / A29 the plate along the path and its keyframe Fills — struck by RS6h: the depth's and the anchors' hold, the sentences, a Fill's growth,
+    #     edge and sentence in the plate's form (kept on the plate); LTX's preset is the guide's measured Draft (D130)
     # A34 / A35 the face pass and lip-sync — struck by RS6f: the model said, the words and the seed in the Passes form; the 512 crop and the
     #     head-size band (E45) are structural, the strength unused (the head is rendered whole)
     # A38 the stage clip — struck by RS6g: its preset, the guide's strength and the seed in the clip's form (kept on the shot); the model is the method's one

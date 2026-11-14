@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..bins import home_now
 from ..compositions import Composition, CompositionStore
 from ..effectcraft import EffectCraftError
-from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore, PerformSettings
+from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore, PerformSettings, PlateRun
 from ..recipes import RenderSettings
 from ..schemas import Deleted
 from ..stages import StageStore
@@ -404,11 +404,12 @@ async def final_plate_key(svc: Svc, fid: str, body: KeyBody):
             return od
         od = await asyncio.to_thread(document)
         seed = plate.seed or secrets.randbelow(2**31 - 2) + 1
+        pr = plate.plate_run or PlateRun()                                     # RS6h (A29): the Fills' settings kept on the plate
         pm = registry.get(plate.model_id or "")                                 # D186: the plate's model fills its keyframes when it fills; else the Fill default (Klein 4B under `open`, D26)
         fill_model = pm.id if pm is not None and "fill" in pm.recipes.inpaint and registry.offered(pm, svc.app.settings.variant) else registry.default_model("inpaint", svc.app.settings.variant)
         try:
             job = q.submit({"kind": "inpaint", "mode": "fill", "model_id": fill_model,
-                            "document_id": od.doc.id, "prompt_text": plate_fill_prompt(plate.prompt), "seeds": [seed], "expand": 48, "feather": 32},
+                            "document_id": od.doc.id, "prompt_text": plate_fill_prompt(plate.prompt, pr.fill_lead), "seeds": [seed], "expand": pr.fill_expand, "feather": pr.fill_feather},   # RS6h: the plate's
                            origin=JobOrigin(suite="stage", surface=FINAL_PLATE_KEY_SURFACE, ref=fid, payload={"frame": body.frame, "document_id": od.doc.id}))[0]
         except ValueError as e:
             await asyncio.to_thread(docs.delete, od.doc.id)            # review K89: the keyframe and its document made for the refused fill
@@ -1075,6 +1076,20 @@ class AudioBody(BaseModel):
 
 class JobQueued(BaseModel):
     job_id: str
+
+
+@router.put("/finals/{fid}/plate/run", response_model=Final)
+async def final_plate_run(svc: Svc, fid: str, body: PlateRun):
+    """RS6h (D197 G2, A28 · A29): the plate's path and Fills settings, kept on the plate layer — the next generated plate and the next
+    keyframe Fill run them (a plate already made stays as it is)."""
+    ws, _, _ = svc.require_project()
+    store = FinalStore(ws)
+    f = await asyncio.to_thread(store.get, fid)
+    if f is None or not any(x.id == "plate" for x in f.layers):
+        raise HTTPException(404, "final or plate not found")
+    f = await asyncio.to_thread(store.update_layer, fid, "plate", plate_run=body)
+    svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
+    return f.model_dump()
 
 
 @router.post("/finals/{fid}/layers/{lid}/matte", response_model=JobQueued)

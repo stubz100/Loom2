@@ -79,6 +79,22 @@ class PerformSettings(BaseModel):
     tail: str = Field(CHARACTER_TAIL, max_length=600)
 
 
+class PlateRun(BaseModel):
+    """RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard
+    the bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the
+    plate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how
+    soft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    path_preset: str = Field("draft", max_length=40)
+    path_strength: float = Field(1.0, ge=0.2, le=2.0)
+    beat_strength: float = Field(1.0, ge=0.0, le=1.0)
+    path_lead: str | None = Field(None, max_length=600)
+    path_tail: str | None = Field(None, max_length=600)
+    fill_expand: int = Field(48, ge=0, le=256)
+    fill_feather: int = Field(32, ge=0, le=128)
+    fill_lead: str | None = Field(None, max_length=600)
+
+
 class MatteSettings(BaseModel):
     """RS6g (D197 G2, A32): a character layer's matte — what SAM 3 looks for in its frames and how sure it must be (E22 / E23b's `person`
     at 0.4). The mode is the build's (SAM 3 by text under `full`, BiRefNet's subject matte under `open`). Kept on the layer: its automatic
@@ -114,6 +130,7 @@ class FinalLayer(BaseModel):
     seed: int = 0                                  # PS5c: a character layer's performance seed (a re-take takes another)
     perform: PerformSettings | None = None         # RS6d (A31): its performance's settings as last run (none: the defaults)
     matte: MatteSettings | None = None             # RS6g (A32): its matte's settings (none: E23b's `person` at 0.4)
+    plate_run: PlateRun | None = None              # RS6h (A28 · A29): the plate's path and Fills (none: the defaults every plate ran with)
     reference_asset_id: str | None = None          # PS5c: the animation reference placed where the figure starts (E23c: no ghost)
     guide_asset_id: str | None = None              # PS5c: the pose sequence as one video; CA3: the plate's depth sequence
     batches: list[dict[str, Any]] = Field(default_factory=list)   # PS5c: [{k, job_id, clip_id}] in order
@@ -594,9 +611,10 @@ def matte_check(store: "FinalStore", f: "Final", lid: str, name: str = "matte") 
     return {"frames": seen, "strays": strays, "cover_min": round(min(covers), 2), "ratio_max": round(max(ratios), 1)}
 
 
-def plate_fill_prompt(place: str | None) -> str:
-    """PF1 (D135): a keyframe Fill's prompt — the lead (continue the surfaces, add nothing), then the place as the author wrote it."""
-    return f"{FILL_LEAD} {(place or '').strip()}".strip()
+def plate_fill_prompt(place: str | None, lead: str | None = None) -> str:
+    """PF1 (D135): a keyframe Fill's prompt — the lead (continue the surfaces, add nothing; RS6h: the author's when written), then the place
+    as the author wrote it."""
+    return f"{(lead or '').strip() or FILL_LEAD} {(place or '').strip()}".strip()
 
 
 def plate_path_frames(n: int) -> int:
@@ -636,21 +654,23 @@ def plate_path_guide(depth: list[Path], w: int, h: int, n: int, out: Path, fps: 
 
 
 def plate_path_recipe(f: "Final", model_id: str, still_id: str, guide_id: str, prompt: str, size: tuple[int, int], seed: int,
-                      beats: list[dict[str, Any]] | None = None, people: bool = False) -> dict[str, Any]:
+                      beats: list[dict[str, Any]] | None = None, people: bool = False, run: "PlateRun | None" = None) -> dict[str, Any]:
     """CA3 (D130, E34): the plate generated along the path — LTX-2.3 from the plate's still, the bare set's depth through the IC-LoRA from
     frame 0 (Stage's guided method), at the final's rate, Draft. D184 (C5): with the extras on it the lead and the tail say so, and the
     anchor stills landed at the beats hold the place (and them) along the way — LTX keyframe beats at the clip's frame for each (E59 e)."""
     place = prompt.strip().rstrip(".")
     n = plate_path_frames(f.frames)
+    pr = run or PlateRun()                                                     # RS6h: the plate's own settings
     lead, tail = (PLATE_LEAD_PEOPLE, PLATE_PATH_TAIL_PEOPLE) if people else (PLATE_LEAD, PLATE_PATH_TAIL)
+    lead, tail = (pr.path_lead or "").strip() or lead, (pr.path_tail or "").strip() or tail
     r: dict[str, Any] = {"kind": "i2v", "model_id": model_id, "start_asset": still_id, "prompt_text": f"{lead} {place + '. ' if place else ''}{tail}",
-                         "frames": n, "fps": f.rate, "width": size[0], "height": size[1], "preset": "draft", "seeds": [seed],
-                         "guide": {"asset_id": guide_id, "kind": "depth", "strength": 1.0}}
+                         "frames": n, "fps": f.rate, "width": size[0], "height": size[1], "preset": pr.path_preset, "seeds": [seed],
+                         "guide": {"asset_id": guide_id, "kind": "depth", "strength": pr.path_strength}}
     landed = [b for b in (beats or []) if b.get("asset_id") and 0 < int(b.get("frame", 0)) < f.frames]
     if landed:
         # K: the clip is trimmed to the final's first frames (the guide holds its last) — clip frame i is final frame i; scaled, an anchor
         # landed up to 7 frames late against a later view (F 82: the beat for 80 at 87)
-        r["beats"] = [{"frame": min(n - 1, int(b["frame"])), "asset_id": b["asset_id"], "strength": 1.0} for b in landed]
+        r["beats"] = [{"frame": min(n - 1, int(b["frame"])), "asset_id": b["asset_id"], "strength": pr.beat_strength} for b in landed]
     return r
 
 

@@ -171,7 +171,15 @@ def _stage(svc: Services, variant: str) -> dict:
                    "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
         break
     return {"methods": methods, "passes": list(STAGE_PASSES), "default": "clay" if "clay" in methods else (next(iter(methods)) if methods else None), "clip": clip,
-            "animate": animate, "layer_passes": _layer_passes(variant, animate)}
+            "animate": animate, "layer_passes": _layer_passes(variant, animate), "plate_run": _plate_run()}
+
+
+def _plate_run() -> dict:
+    """RS6h (T8): the plate's path and Fills settings as they run when none are kept, and the sentences they are told (with the people the
+    clay shows on the plate, the path's own pair)."""
+    from .finals import FILL_LEAD, PLATE_LEAD, PLATE_LEAD_PEOPLE, PLATE_PATH_TAIL, PLATE_PATH_TAIL_PEOPLE, PlateRun
+    return {"defaults": PlateRun().model_dump(), "path_lead": PLATE_LEAD, "path_tail": PLATE_PATH_TAIL, "path_lead_people": PLATE_LEAD_PEOPLE,
+            "path_tail_people": PLATE_PATH_TAIL_PEOPLE, "fill_lead": FILL_LEAD}
 
 
 def _layer_passes(variant: str, animate: dict | None) -> dict:

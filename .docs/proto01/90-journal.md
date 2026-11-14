@@ -17512,3 +17512,22 @@ Checks: offline 913 (1 new: the matte kept and run, the clip's settings kept; RS
 typecheck + build, lint 63 warnings as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract
 regenerated; e2e alone **95 / 95** (7.3 min) — the clip scenario sets the guide's strength and the seed and finds them on the job; the
 final-shot scenario mattes again with its own words, kept on the layer.
+
+## 2026-11-14 08:53 — RS6h (D197 G2, proto02 05 A28 · A29 · B25): the plate's path and Fills have their form
+
+Part of RS6's run forms; the Still's encoder, image to video's LoRAs and the presets' hidden fields (B13) are what is left of RS6. No GPU job.
+
+- **The record:** `PlateRun` kept on the plate layer (`FinalLayer.plate_run`; `PUT /finals/{fid}/plate/run`): along the path — LTX's preset,
+  how hard the bare set's depth holds it (1.0), how hard the anchor stills hold it (D184, 1.0), the sentence before the place and the one
+  after it (none: the plate's own pair, with or without the people the clay shows); a keyframe Fill — how far it grows past what the still
+  never saw (48 px) and how soft its edge (32 px), and its sentence (none: `FILL_LEAD`). `plate_path_recipe` and the keyframe Fill run them;
+  `/capabilities.stage.plate_run` gives the defaults and the sentences (T8).
+- **The form** (`FinalPanel.PlateRunForm`): the plate row's *settings ▾* — the depth's and the anchors' hold, *before* / *after*, *fill grows*,
+  *fill edge*, *fill words*, each blank sentence showing the plate's own; saved as it changes, run by the next generated plate or Fill (a plate
+  already made stays as it is). LTX's preset stays the guide's measured Draft (D130), kept on the record.
+- **The exposure audit:** A28 / A29 struck — one server-built job owed (the Bin's *Make a 3D prop…*, RS9).
+
+Checks: offline 914 (1 new: the path's and the Fill's settings run, kept, bounded), Vitest 832 + 3 skipped, typecheck + build, lint 63 warnings
+as before, settings audit 329 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated (the route snapshot has
+the new PUT); e2e alone **95 / 95** (7.4 min) — the filled plate's scenario opens the plate's settings, finds the Fill's own sentence and keeps
+its growth.

@@ -38,3 +38,10 @@ RX 9070 XT (house rule 1). Licences are read against EU terms (D17).
 3. **Downloads:** E68b–g fetch weights (sizes confirmed before each fetch, losers deleted after, as in the E10–E14 approval). Approve the
    whole list, or part by part?
 4. **The order** in [03](03-candidates-and-spike.md) §3 — anything to move up?
+
+## Answers (the author, 2026-11-14)
+
+1. **H3:** consider it ticked — set in the app's settings (`h3_licence_confirmed`, answered) without a start.
+2. **German:** optional — E68b measures English first; a German line is an extra, not a gate.
+3. **Downloads:** approved all at once (licences read before each fetch, losers deleted after).
+4. **The order:** explained (the parts can run in any order; cheapest first was the proposal) — answer owed.

@@ -452,6 +452,7 @@ class StillSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     method: str = Field("clay", max_length=40)
     model_id: str | None = None
+    te_id: str | None = Field(None, max_length=120)   # RS6j (D31): the model's encoder (none: its preset's)
     prompt_text: str = Field("", max_length=4000)
     refs: list[StillRef] = Field(default_factory=list, max_length=16)
     count: int = Field(1, ge=1, le=8)

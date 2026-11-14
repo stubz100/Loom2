@@ -14,7 +14,7 @@ import type { Keypoint } from './passes'
 import { forLabel, useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
 import { bodyHash, keyframesOf, sampleDoc, withKey, type SkeletonKey } from './anim'
-import { st, type SequenceRenderer } from './stageStore'
+import { st, stillTe, type SequenceRenderer } from './stageStore'
 import { navigate } from '../../frame/router'
 import type { components } from '../../api/schema'
 export type PerformSettings = components['schemas']['PerformSettings-Output']
@@ -273,7 +273,7 @@ export function keysFrom(doc: StageDoc, objectId: string, old: StageObject['body
 export async function makePlate(f: Final): Promise<{ scene_plate?: string | null }> {
   const shot = st().shot
   return unwrap(http.POST('/finals/{fid}/plate', { params: { path: { fid: f.id } }, body: { prompt_text: shot.prompt_text, refs: shot.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })) as never, seed: 0,
-    model_id: shot.model_id } }))   // D186: the Still's card — the plate is a still of the scene
+    model_id: shot.model_id, te_id: stillTe(shot, st().stillModel()) ?? null } }))   // D186: the Still's card — the plate is a still of the scene; RS6j its encoder
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {

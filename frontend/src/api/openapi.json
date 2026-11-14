@@ -18632,6 +18632,18 @@
             "default": 0,
             "title": "Seed",
             "type": "integer"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Te Id"
           }
         },
         "title": "PlateBody",
@@ -26315,6 +26327,18 @@
             "title": "Refs",
             "type": "array"
           },
+          "te_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Te Id"
+          },
           "tier": {
             "default": "draft",
             "enum": [
@@ -26333,6 +26357,7 @@
         "required": [
           "method",
           "model_id",
+          "te_id",
           "prompt_text",
           "refs",
           "count",

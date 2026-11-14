@@ -989,14 +989,14 @@ test("the pose editor (AP1b, D141): a crouch stands on the character's feet, the
   const at = async (what: string) => (await page.evaluate((w) => (window as unknown as { __loom2Stage: { screenOf: (at: string) => { x: number; y: number } | null } }).__loom2Stage.screenOf(w), what))!
   const foot = await at('r_leg'), hip0 = (await figure())!.joints.r_hip
   // the hips turned by number: the pinned legs bend to keep the feet where they were
-  await page.locator('.stage-panel select').last().selectOption('root')
+  await page.locator('.stage-panel select:has(option[value="root"])').last().selectOption('root')
   const y = page.locator('#anim-sec-motion .stage-panel .vec input').nth(1)
   await y.fill('30'); await y.dispatchEvent('change')
   await expect.poll(async () => (await figure())?.joints.root?.[1], { timeout: 10_000 }).toBe(30)
   expect((await figure())!.joints.r_hip).not.toEqual(hip0)
   await expect.poll(async () => { const now = await at('r_leg'); return Math.hypot(now.x - foot.x, now.y - foot.y) }, { timeout: 5_000 }).toBeLessThan(3)
   // a look: the figure framed from its right-click, the joint let go (the gizmo away), the rings at the pinned feet
-  await page.locator('.stage-panel select').last().selectOption('')
+  await page.locator('.stage-panel select:has(option[value="root"])').last().selectOption('')
   await page.locator('.outl-row[data-row="object"]').filter({ has: page.locator('.name', { hasText: name }) }).click({ button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: 'Frame the selection' }).click()
   await page.waitForTimeout(600)
@@ -4904,14 +4904,24 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   await page.locator('.stage-empty button', { hasText: /Add set · room/ }).click()
   await addCharacter(page)
   await fromStageIn(page)
-  const caps = await api<{ models: Record<string, { label: string; recipes: { inpaint_hero?: boolean } }>; stage: { methods: Record<string, { model_id: string; models: { id: string; label: string; measured: boolean }[] }> }; defaults: { inpaint: string } }>('GET', '/capabilities')
+  const caps = await api<{ models: Record<string, { label: string; recipes: { inpaint_hero?: boolean }; te_options?: { id: string; default?: boolean }[] }>; stage: { methods: Record<string, { model_id: string; models: { id: string; label: string; measured: boolean }[] }> }; defaults: { inpaint: string } }>('GET', '/capabilities')
   const clay = caps.stage.methods.clay
   const dev = Object.entries(caps.models).find(([, m]) => m.recipes.inpaint_hero)![0]                     // the hero model (dev), by its recipes — no model id in the test (D65)
   expect(clay.models[0].id).toBe(clay.model_id); expect(clay.models[0].measured).toBe(true)                 // the measured default first
   const cards = page.locator('[data-testid="still-models"] .model-card')
   await expect(cards).toHaveCount(clay.models.length)
   await expect(cards.first()).toHaveClass(/active/)
+  // RS6j (D31): the Still's encoder — Klein's alternate rides the still's recipe; another model clears it
+  const enc = page.locator('[data-testid="still-encoder"]')
+  const kleinTe = caps.models[clay.model_id].te_options ?? []
+  expect(kleinTe.length).toBeGreaterThan(1)
+  const alt = kleinTe.find((o) => !o.default)!.id
+  const sent = page.waitForRequest((r) => r.url().includes('/recipes/preview') && (r.postData() ?? '').includes(`"te_id":"${alt}"`))
+  await enc.selectOption(alt)
+  await sent
   await page.locator(`[data-testid="still-models"] .model-card[data-model="${dev}"]`).click()
+  if ((caps.models[dev].te_options ?? []).length > 1) await expect(enc).toHaveValue('')
+  else await expect(enc).toHaveCount(0)
   await expect(page.locator(`[data-testid="still-models"] .model-card[data-model="${dev}"]`)).toHaveClass(/active/)
   await expect(page.locator('[data-testid="still-foot"] .estimate')).toContainText(new RegExp(caps.models[dev].label.split(' · ')[0]), { timeout: 15_000 })   // the preview names the pick (T8)
   await page.locator('.shot-tab button', { hasText: /^Render passes$/ }).click()

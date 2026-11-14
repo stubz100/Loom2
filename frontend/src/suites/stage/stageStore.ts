@@ -114,11 +114,16 @@ const newDetail = (objects: StageObject[]): 'male' | 'female' => { const f = obj
 export interface PoseDef { preset?: string | null; joints: Record<string, number[]> }
 // ---- ST3 (16 §3e / §7): the Shot tab ----
 export interface ShotRef { asset_id: string; note?: string | null }
-export interface ShotState { method: string; model_id: string | null; prompt_text: string; refs: ShotRef[]; count: number; tier: 'draft' | 'full'; use_as_is: boolean }   // D186: model_id — the Still's card (null: the method's measured default)
+export interface ShotState { method: string; model_id: string | null; te_id?: string | null; prompt_text: string; refs: ShotRef[]; count: number; tier: 'draft' | 'full'; use_as_is: boolean }   // D186: model_id — the Still's card (null: the method's measured default)
 export interface RenderedPasses { size: { w: number; h: number }; blobs: Record<string, Blob>; keypoints: number[][][]; legend: Record<string, string> }
 /** The document's record of a camera's rendered passes (stages/<id>.json `passes[]`). */
 export interface PassesEntry { camera_id: string; revision: number; size: { w: number; h: number }; assets: Record<string, string>; keypoints: unknown[]; legend: Record<string, unknown>; rendered_at?: string }
-export const DEFAULT_SHOT: ShotState = { method: 'clay', model_id: null, prompt_text: '', refs: [], count: 1, tier: 'draft', use_as_is: false }
+/** RS6j (D31): the Still's encoder when the model it runs pairs with it (none: the model's preset's). */
+export function stillTe(sh: ShotState, modelId: string | null | undefined): string | undefined {
+  const opts = modelId ? useSession.getState().capabilities?.models[modelId]?.te_options : undefined
+  return sh.te_id && opts?.some((o) => o.id === sh.te_id) ? sh.te_id : undefined
+}
+export const DEFAULT_SHOT: ShotState = { method: 'clay', model_id: null, te_id: null, prompt_text: '', refs: [], count: 1, tier: 'draft', use_as_is: false }
 const snap16 = (v: number) => Math.max(16, Math.round(v / 16) * 16)
 const snapTo = (v: number, m: number) => Math.max(m, Math.round(v / m) * m)
 // ---- ST4 (16 §8): keyframes and the clip ----
@@ -212,6 +217,8 @@ interface StageState {
   shots: Asset[]                                            // this stage's stage-shot results, newest first
   passRenderer: ((cam: StageCamera, w: number, h: number) => Promise<RenderedPasses>) | null   // the mounted viewport registers it
   setShot: (patch: Partial<ShotState>) => void
+  /** RS6j: the model the Still runs — the card's, else the method's measured default. */
+  stillModel: () => string | null
   addShotRef: (assetId: string) => void
   removeShotRef: (assetId: string) => void
   refreshShotPreview: () => Promise<void>
@@ -790,7 +797,12 @@ export const useStage = create<StageState>()((set, get) => ({
   },
 
   // ---- ST3: the Shot tab ----
-  setShot: (patch) => { set({ shot: { ...get().shot, ...patch } }); void get().refreshShotPreview() },
+  stillModel: () => {
+    const sh = get().shot
+    const caps = useSession.getState().capabilities?.stage as { methods?: Record<string, { model_id?: string }> } | undefined
+    return sh.model_id ?? caps?.methods?.[sh.method]?.model_id ?? null
+  },
+  setShot: (patch) => { set({ shot: { ...get().shot, ...(('method' in patch || 'model_id' in patch) && !('te_id' in patch) ? { te_id: null } : {}), ...patch } }); void get().refreshShotPreview() },   // RS6j: another model, its own encoder
   addShotRef: (assetId) => { const refs = get().shot.refs; if (refs.some((r) => r.asset_id === assetId)) return; get().setShot({ refs: [...refs, { asset_id: assetId, note: null }] }) },
   removeShotRef: (assetId) => get().setShot({ refs: get().shot.refs.filter((r) => r.asset_id !== assetId) }),
   passesEntry: () => { const cur = get().current; const cam = get().activeCamera(); if (!cur || !cam) return null; return ((cur.passes as unknown as PassesEntry[]).find((p) => p.camera_id === cam.id)) ?? null },
@@ -808,7 +820,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const sh = get().shot
     const entry = get().passesEntry()
     const [width, height] = get().shotSize()
-    const recipe = { kind: 'stage_shot', frame: Math.round(get().frame), stage_id: cur.id, camera_id: cam.id, passes: entry?.assets ?? { clay: 'pending', pose: 'pending' }, method: sh.method, model_id: sh.model_id,
+    const recipe = { kind: 'stage_shot', frame: Math.round(get().frame), stage_id: cur.id, camera_id: cam.id, passes: entry?.assets ?? { clay: 'pending', pose: 'pending' }, method: sh.method, model_id: sh.model_id, te_id: stillTe(sh, get().stillModel()),
       prompt_text: sh.prompt_text.trim(), refs: sh.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), mentions: get().figureMentions(), seeds: [0], width, height }   // D93 (C8): the bound figures; D186: the card's model
     try {
       const pv = await unwrap(http.POST('/recipes/preview', { body: { recipe: recipe as never } }))
@@ -859,7 +871,7 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!entry) return null
     const sh = get().shot
     const [width, height] = get().shotSize()
-    const recipe = { kind: 'stage_shot', frame: Math.round(get().frame), stage_id: cur.id, camera_id: cam.id, passes: entry.assets, method: sh.method, model_id: sh.model_id, prompt_text: sh.prompt_text.trim(),
+    const recipe = { kind: 'stage_shot', frame: Math.round(get().frame), stage_id: cur.id, camera_id: cam.id, passes: entry.assets, method: sh.method, model_id: sh.model_id, te_id: stillTe(sh, get().stillModel()), prompt_text: sh.prompt_text.trim(),
       refs: sh.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), mentions: get().figureMentions(), seeds: Array.from({ length: Math.max(1, Math.min(4, sh.count)) }, () => 0), width, height }   // D93 (C8); D186: the card's model
     try {
       const jobs = await unwrap(http.POST('/jobs', { body: { recipe: recipe as never, stage: false, origin: { suite: 'stage', surface: 'shot', ref: cur.id, payload: { camera_id: cam.id } } } }))

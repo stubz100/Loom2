@@ -98,7 +98,6 @@ OWED: dict[str, str] = {
     "Upscale.te_device": "RS9 — Edit's Upscale",
     "Segment.max_size": "RS9 — Edit's Select",
     "I2V.loras": "RS6 — Process's Generate steps",
-    "StageShot.te_id": "RS6 — Process's Still (the encoder picker Make has)",
     "Inpaint.max_pixels": "RS9 — Edit's AI tab",
     "Instruct.max_pixels": "RS9 — Edit's AI tab",
     "Segment.threshold": "RS9 — Edit's Select",

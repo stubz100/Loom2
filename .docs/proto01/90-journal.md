@@ -17553,3 +17553,22 @@ Checks: offline 916 (2 new: the presets' values the defaults, the author's run a
 warnings as before, settings audit 333 / 0, model literals 0, agents 0, exposure audit 0 problems (18 owed as before), the API contract
 regenerated; e2e alone **95 / 95** (7.2 min) — the Sketches motion-test scenario sets the split and unticks the low expert's Lightning
 and finds only those on the job.
+
+## 2026-11-14 09:58 — RS6j (D197 G2, D31): the Still's encoder is the author's
+
+Part of RS6's run forms; image to video's LoRAs (I2V.loras) is what is left of RS6. No GPU job: the encoder path is D31's, measured on Make.
+
+- **The form:** Clay › Scene › Still has *encoder* under the model cards wherever the model the Still runs has an alternate (Klein 9B: the
+  Qwen3-8B Q4_K_M GGUF as the preset's, the fp8 the alternate) — *preset · …* first, the alternates after, a missing one marked. Another
+  method or model clears it (`setShot`); it is sent only when it pairs with the model (`stillTe`, as Edit's AI recipes do).
+- **Where it goes:** the Still's preview and render (`StageShot.te_id`, which the server already ran), the shot's kept Still form
+  (`StillSettings.te_id`, `STILL_KEYS`), the final shot's plate (`PlateBody.te_id` → its stage_shot and the payload its anchor stills are made
+  from, so the anchors read the words with the same weights).
+- **The exposure audit:** StageShot.te_id struck — 17 fields owed (I2V.loras the last of RS6's).
+- **A test that read the panel by position:** the pose editor's scenario picked `.stage-panel select` `.last()`; the encoder's select is now
+  the last one in the panel — the scenario picks the joint select by its `root` option.
+
+Checks: offline 917 (1 new: kept, reaches the plate and its anchors, none = the preset's; RS4c's test reads the new field), Vitest 832 + 3
+skipped, typecheck + build, lint 63 warnings as before, settings audit 333 / 0, model literals 0, agents 0, exposure audit 0 problems, the API
+contract regenerated; the model-card scenario picks Klein's alternate (the still's preview carries it) and a FLUX.2 dev pick clears it; e2e
+alone 94 / 95 at first (the pose editor, above), fixed, then **95 / 95** (7.0 min).

@@ -182,6 +182,7 @@ class PlateBody(BaseModel):
     seed: int = 0
     beats: bool = True                             # D184 (C5): a generated plate anchors a still every BEAT_SECONDS and at its last frame
     model_id: str | None = None                    # D186: the Still's model card (one of the clay method's models); None = the measured default
+    te_id: str | None = Field(None, max_length=120)  # RS6j (D31): the Still's encoder (none: the model's preset's)
 
 
 class PlateQueued(BaseModel):
@@ -264,9 +265,9 @@ async def final_plate(svc: Svc, fid: str, body: PlateBody):
     text = plate_still_text(words, extra, people)
     mentions = [{"profile_id": x.get("profile_id"), "version": x.get("version"), "figure": x.get("object_id")} for x in plate.extras if x.get("profile_id")]
     recipe = {"kind": "stage_shot", "stage_id": f.stage_id, "camera_id": f.camera_id, "passes": {"clay": rec.id}, "method": "clay", "empty": not people,
-              "prompt_text": text, "refs": refs, "mentions": mentions, "seeds": [body.seed], "width": w, "height": h, "model_id": body.model_id}   # D186: the Still's card
+              "prompt_text": text, "refs": refs, "mentions": mentions, "seeds": [body.seed], "width": w, "height": h, "model_id": body.model_id, "te_id": body.te_id}   # D186: the Still's card; RS6j its encoder
     wanted = plate_beats_wanted(f) if plate.method == "generated" and body.beats else []
-    payload = {"prompt": extra, "text": text, "refs": refs, "mentions": mentions, "seed": body.seed, "size": [w, h], "people": people, "model_id": body.model_id}
+    payload = {"prompt": extra, "text": text, "refs": refs, "mentions": mentions, "seed": body.seed, "size": [w, h], "people": people, "model_id": body.model_id, "te_id": body.te_id}
     try:
         jobs = svc.queue.submit(recipe, origin=JobOrigin(suite="stage", surface=FINAL_PLATE_SURFACE, ref=fid, payload=payload))
     except ValueError as e:

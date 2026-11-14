@@ -645,6 +645,19 @@ function Step({ id, title, state, verb, children }: { id: string; title: string;
   )
 }
 
+/** RS6j (D197 G2, D31): the Still's encoder — the model's alternates where it has one (Klein 9B: the Qwen3-8B GGUF by default, the fp8 the
+ *  alternate); none: the model's preset's. Cleared when the method or the model changes. */
+function StillEncoder() {
+  const sh = useStage((s) => s.shot)
+  const model = st().stillModel()
+  const opts = useSession((s) => (model ? s.capabilities?.models[model]?.te_options : undefined))
+  if (!opts || opts.length < 2) return null
+  return <div className="kv"><span>encoder <Help text="Which weights read the words (D31). The preset's is the measured one; an alternate loads instead the first time a still runs on it." /></span>
+    <select aria-label="the Still's encoder" data-testid="still-encoder" value={sh.te_id ?? ''} onChange={(e) => st().setShot({ te_id: e.target.value || null })}>
+      {opts.map((o) => <option key={o.id} value={o.default ? '' : o.id}>{o.default ? `preset · ${o.label}` : o.label}{o.health === 'missing' ? ' (not fetched)' : ''}</option>)}
+    </select></div>
+}
+
 export function ShotTab() {
   const current = useStage((s) => s.current)
   const cam = useStage((s) => s.activeCamera())
@@ -695,6 +708,7 @@ export function ShotTab() {
           <ModelCards label="still model" testId="still-models" time
             items={(method?.models ?? []).map((m) => ({ id: m.id, label: m.label, hint: m.hint, license: m.license, health: m.health, seconds: m.seconds, measured: m.measured }))}
             value={sh.model_id ?? method?.model_id} onPick={(id) => st().setShot({ model_id: id === method?.model_id ? null : id })} /></div>{/* D186: the one card */}
+        <StillEncoder />
         <div className="kv tall"><span>image 1 <Help text={`The ${image1} pass of this camera is the shot's first image: the method reads the scene from it.`} /></span>
           <div className="pass-row">
             <div className="ref-slot source locked" title={passId ? `the ${image1} pass, rendered at revision ${entry?.revision}` : 'render the passes first'}>

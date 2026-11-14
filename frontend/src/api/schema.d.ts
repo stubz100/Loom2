@@ -12950,6 +12950,8 @@ export interface components {
              * @default 0
              */
             seed?: number;
+            /** Te Id */
+            te_id?: string | null;
         };
         /** PlateMethodBody */
         PlateMethodBody: {
@@ -15985,6 +15987,8 @@ export interface components {
             prompt_text: string;
             /** Refs */
             refs: components["schemas"]["StillRef"][];
+            /** Te Id */
+            te_id: string | null;
             /**
              * Tier
              * @default draft

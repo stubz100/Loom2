@@ -27,7 +27,7 @@ def test_a_versions_forms_are_kept_part_by_part(tmp_path: Path):
         assert cl.get(f"/story/shots/{sid}").json()["versions"][0]["settings"] is None                       # nothing kept: the forms' defaults
         still = {"method": "clay", "model_id": "klein_9b", "prompt_text": "a lantern by the gate", "refs": [{"asset_id": "ast_a", "note": "her coat"}], "count": 2, "tier": "draft", "use_as_is": False}
         s = cl.put(url, json={"still": still}).json()
-        assert s["versions"][0]["settings"]["still"] == still and s["versions"][0]["settings"]["clip"] is None
+        assert s["versions"][0]["settings"]["still"] == {**still, "te_id": None} and s["versions"][0]["settings"]["clip"] is None   # RS6j: the encoder, none given
         s = cl.put(url, json={"clip": {"method": "animate", "guide": "pose", "start": "ast_s"}}).json()      # another part: the first kept
         got = s["versions"][0]["settings"]
         assert got["still"]["prompt_text"] == "a lantern by the gate" and got["clip"] == {"method": "animate", "guide": "pose", "start": "ast_s", "preset": "draft", "strength": 1.0, "seed": 0}   # RS6g: the clip's run, defaults

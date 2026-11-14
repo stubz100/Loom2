@@ -5,6 +5,7 @@
 // Selection), the player, and the foot that follows the Performance card (Image to video · Stage clip · Final shot). Clay is the stage
 // suite (StageParts.ClayColumn), Final the final suite (FinalSuite.tsx).
 import { Help } from '../../frame/Help'
+import { VideoLoraSlots } from './VideoLoraSlots'
 import { useStageActive } from '../../frame/stageKeep'
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -170,6 +171,7 @@ function ModelTab() {
           {(p.split != null || p.cfg_low != null || p.lora_high != null || p.lora_low != null) && <button type="button" className="link" onClick={() => an().set({ split: null, cfg_low: null, lora_high: null, lora_low: null })}>back to the preset's</button>}
         </div>
       </>}
+      {cur?.lora_slots && <VideoLoraSlots modelId={p.model_id} />}
       {Object.values(cur?.preset_params ?? {}).some((x) => x.shift != null) && <>{/* D193: only where the graph has a shift (Wan); LTX's scheduler and H3 take none */}
         <label>shift</label>
         <div className="row"><input type="number" min={0.5} max={12} step={0.5} placeholder={pp?.shift != null ? String(pp.shift) : 'scheduler'} value={p.shift ?? ''} onChange={(e) => an().set({ shift: e.target.value === '' ? null : Number(e.target.value) })} /></div>

@@ -97,7 +97,6 @@ OWED: dict[str, str] = {
     "Upscale.steps": "RS9 — Edit's Upscale (the refine pass)",
     "Upscale.te_device": "RS9 — Edit's Upscale",
     "Segment.max_size": "RS9 — Edit's Select",
-    "I2V.loras": "RS6 — Process's Generate steps",
     "Inpaint.max_pixels": "RS9 — Edit's AI tab",
     "Instruct.max_pixels": "RS9 — Edit's AI tab",
     "Segment.threshold": "RS9 — Edit's Select",

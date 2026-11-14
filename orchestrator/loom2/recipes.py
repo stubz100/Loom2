@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .models import registry
 
@@ -40,6 +40,14 @@ TE_DEVICES = ["default", "cpu"]                                                 
 class LoraRef(BaseModel):
     model_id: str                                 # a roster id, `file:<path under a loras folder>` or a trained LoRA's id (LT1 / LT2, 18 §3b)
     strength: float = Field(1.0, ge=0.0, le=2.0)
+    expert: Literal["high", "low", "both"] | None = None   # D198: Wan 2.2's expert the slot joins (none: both); one-model jobs take none
+
+    @model_serializer(mode="wrap")
+    def _no_expert_unset(self, handler):                    # D198: a slot without an expert dumps as before (records, hashes, manifests unchanged)
+        d = handler(self)
+        if isinstance(d, dict) and d.get("expert") is None:
+            d.pop("expert", None)
+        return d
 
 
 class RefImage(BaseModel):

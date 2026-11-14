@@ -10445,6 +10445,8 @@ export interface components {
             lora_high: boolean | null;
             /** Lora Low */
             lora_low: boolean | null;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
             /**
              * Model Id
              * @default
@@ -10565,6 +10567,11 @@ export interface components {
             label: string;
             /** License */
             license: string;
+            /**
+             * Lora Slots
+             * @default false
+             */
+            lora_slots?: boolean;
             /** Missing */
             missing: string[];
             /** Order */
@@ -11786,6 +11793,8 @@ export interface components {
         };
         /** LoraRef */
         LoraRef: {
+            /** Expert */
+            expert?: ("high" | "low" | "both") | null;
             /** Model Id */
             model_id: string;
             /**

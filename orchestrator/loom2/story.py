@@ -32,6 +32,7 @@ from .fsio import StateError, atomic_move, atomic_write_json, new_id, plain_name
 from .models import registry
 from .body import Body
 from .origin import JobOrigin
+from .recipes import LoraRef
 from .stages import PlaceSet, Pose
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
 
@@ -512,6 +513,7 @@ class I2VSettings(BaseModel):
     count: int = Field(1, ge=1, le=16)
     beats: list[I2VBeat] = Field(default_factory=list, max_length=32)
     camera: I2VCamera | None = None
+    loras: list[LoraRef] = Field(default_factory=list, max_length=4)   # D198: Wan's slots, each on its expert
 
 
 class ShotSettings(BaseModel):

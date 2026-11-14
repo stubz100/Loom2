@@ -159,6 +159,7 @@ class I2vModelCaps(Open):
     flf: bool
     sound: bool = False                            # D193: the model makes the clip's sound with the picture (H3)
     takes_negative: bool = True                    # D193: False — no negative in the graph (H3); the panel hides the field
+    lora_slots: bool = False                       # D198: the graph takes the LoRA slots (Wan 2.2's image to video, per expert)
     vram_gb: float | None = None
     license: str
     approx_gb: float

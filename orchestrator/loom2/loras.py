@@ -236,7 +236,9 @@ def check_recipe_loras(roster: Roster, recipe: Any, variant: str | None = "full"
     if not loras:
         return
     from .engine.graphs import inpaint_model_id                           # graphs imports this module's lora_name lazily; no cycle
-    from .recipes import Inpaint
+    from .recipes import I2V, Inpaint
+    if not isinstance(recipe, I2V) and any(x.expert for x in loras):     # D198: an expert is Wan 2.2's; this job runs one model
+        raise ValueError("a LoRA slot's expert is Wan 2.2's two experts (D198) — this job runs one model; leave it out")
     ran = inpaint_model_id(recipe, variant) if isinstance(recipe, Inpaint) else recipe.model_id
     try:
         check_loras(roster, loras, ran, variant)

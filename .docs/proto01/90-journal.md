@@ -17572,3 +17572,38 @@ Checks: offline 917 (1 new: kept, reaches the plate and its anchors, none = the 
 skipped, typecheck + build, lint 63 warnings as before, settings audit 333 / 0, model literals 0, agents 0, exposure audit 0 problems, the API
 contract regenerated; the model-card scenario picks Klein's alternate (the still's preview carries it) and a FLUX.2 dev pick clears it; e2e
 alone 94 / 95 at first (the pose editor, above), fixed, then **95 / 95** (7.0 min).
+
+## 2026-11-14 10:32 — RS6k → D198: image to video's LoRA slots on Wan 2.2, each on its expert — rig 8/8; RS6 done
+
+RS6's last item: `I2V.loras` was in the recipe but no video graph read it — a LoRA there was silently ignored (T8). Asked the author
+(allow with a reason / build Wan LoRA slots / remove the field); the author picked the slots → **D198** recorded first.
+
+- **The recipe:** `LoraRef.expert` (`high` · `low` · `both`; none = both — dumped only when set, so every record, manifest and hash of a
+  one-model job stays as it was). The Wan 2.2 graph chains the slots after the preset's Lightning LoRA on the expert each names (B13's
+  switches still own Lightning); the summary records each slot with its expert and the label says `· N LoRA`. LTX-2.3, H3, Wan Animate and
+  S2V refuse a slot at submission ("takes no LoRA slot — only Wan 2.2's image to video does"); an expert on a one-model job is refused too.
+  `/capabilities.i2v.models[id].lora_slots` says which take them; a shot keeps them with its image-to-video form (`I2VSettings.loras`).
+- **The form** (`VideoLoraSlots`, in the image-to-video form wherever the model takes slots — Clay's Process and Sketches' motion test):
+  Make's four slots (GET /loras: what fits first, the rest listed with the reason), a strength, and *Both · High · Low* — guessed from the
+  file's name when it says high or low. Changing the model keeps the slots only where the new one takes them; *Try the other model* the same.
+- **Found on the way:** `setModel` and `otherRecipe` kept B13's split / low CFG / Lightning switches across a model change (Wan → LTX
+  would send a split LTX never reads) — both now reset them to the new model's preset.
+- **The LoRA for the check:** PhysAlign (yrlyrl/wan2.2-i2v-a14b-physalign-lora, Apache-2.0 — D17 and even D26's open variant; rank 32, a
+  high / low pair, a physics-of-motion fine-tune). Saved by diffusers / PEFT (`blocks.N.attn1.to_q.lora_A`), which the pinned ComfyUI
+  (v0.39.0) maps nothing of for Wan — every key would be "not loaded". `scripts/wan_lora_convert.py` renames to ComfyUI's Wan keys
+  (`diffusion_model.blocks.N.self_attn.q…`, `ffn.0` / `ffn.2`; the PEFT alpha carried when it is not the rank) and casts to bf16:
+  `F:/loom2-models/loras/d198/physalign-{high,low}-comfy.safetensors`, 293 MiB each; the fp32 originals deleted.
+- **Rig** (`scripts/d198_acceptance.py`, bench 02 the walk through the market, 832×480 × 81, one seed, two clips in turn — rule 10): **8 / 8**.
+  GET /loras offers the pair for Wan; LTX refuses a slot (422, no job); without 187 s (the session's first job, cold), with the pair 99 s
+  at 7.3 GB free at the lowest; each file ran on its expert; **0 "lora key not loaded"** in the engine's log while the pair ran (two
+  prompts executed in that log); the clip differs (mean |Δ| 17.6 levels) — without, she rushes into the lens and fills the frame by frame
+  54; with the pair she takes a few steps and stays a believable distance in the crowd (frame-to-frame motion 1.64 vs 2.63). The script
+  first read the wrong log (the state folder's old `comfy-v0.39.0.log`, last written 2026-10-06 — its check passed on nothing); the run's
+  own `state/logs/engine-*.log` was read by hand (above) and the script fixed to read it. Sheet `engine/spikes/out/d198/d198_compare.png`
+  (sent to the author).
+- **The exposure audit:** I2V.loras struck — 16 fields owed (Edit's and RS9's).
+
+Checks: offline 919 (2 new; LT1's manifest reads as before), Vitest 832 + 3 skipped, typecheck + build, lint 63 warnings as before, settings
+audit 334 / 0, model literals 0, agents 0, exposure audit 0 problems, the API contract regenerated; the Sketches motion-test scenario fills a
+slot on the low expert at 0.6 and finds it on the job and in the compiled graph; e2e **95 / 95** alone (7.0 min) — a first run beside the offline suite
+(my slip: two scenarios timed out under the load, both passed alone).

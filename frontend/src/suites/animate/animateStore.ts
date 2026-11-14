@@ -21,6 +21,8 @@ export const CAMERA_MOVES: [CameraMove, string][] = [['static', 'Static (held)']
   ['zoom_in', 'Zoom in'], ['zoom_out', 'Zoom out'], ['roll_cw', 'Roll clockwise'], ['roll_ccw', 'Roll counter-clockwise']]
 export const DEFAULT_CAMERA: CameraMoveSpec = { move: 'static', speed: 1 }
 export interface Beat { frame: number; asset_id: string; strength: number }
+/** D198: a LoRA slot of Wan 2.2's image to video — the file, its strength and the expert it joins (both, high, low). */
+export interface VideoLora { model_id: string; strength: number; expert: 'both' | 'high' | 'low' }
 export interface AnimPanel {
   start: string | null; end: string | null; prompt: string; negative: string; use_negative: boolean
   model_id: string; preset: AnimPreset; steps: number | null; cfg: number | null; shift: number | null
@@ -29,6 +31,7 @@ export interface AnimPanel {
   seed_mode: 'random' | 'fixed' | 'increment'; seed: number; count: number
   beats: Beat[]
   camera: CameraMoveSpec | null                      // D156: the camera model's move; null = the panel never set one (static on that model)
+  loras?: VideoLora[]                                // D198: the slots (Wan 2.2 only); absent in a panel saved before them
 }
 export type AnimPreview = I2VPreview                       // D38: the server's i2v preview reply
 export interface AnimPresetSaved { name: string; panel: AnimPanel; saved_at: string }
@@ -41,6 +44,7 @@ export interface ModelRules {
   fpsFixed: boolean                // D193: the clip runs at `fps` whatever the panel says (H3 makes its sound at 24)
   maxPx: number | null             // D193: no larger size runs (H3: 1024×576)
   sound: boolean                   // D193: the model makes the clip's sound
+  loras: boolean                   // D198: the graph takes LoRA slots (Wan 2.2's image to video)
   negative: boolean                // D193: the graph takes a negative (H3 none)
   presets: AnimPreset[]            // D193: the presets this model has (H3: Draft only)
 }
@@ -48,12 +52,12 @@ export const MOTION_CHIPS = ['slow push-in', 'orbit left', 'handheld camera', 'w
 export const DEFAULT_PANEL: AnimPanel = {
   start: null, end: null, prompt: '', negative: '', use_negative: false,
   model_id: '', preset: 'draft', steps: null, cfg: null, shift: null, split: null, cfg_low: null, lora_high: null, lora_low: null,
-  tier: 'draft', orientation: 'landscape', width: 832, height: 480, frames: 81, fps: 16, seed_mode: 'random', seed: 1, count: 1, beats: [], camera: null,
+  tier: 'draft', orientation: 'landscape', width: 832, height: 480, frames: 81, fps: 16, seed_mode: 'random', seed: 1, count: 1, beats: [], camera: null, loras: [],
 }
 
 /** Before the capabilities arrive: the panel's own defaults, no beats (the server snaps and checks anyway). */
 const NEUTRAL: ModelRules = { fps: 16, frames: 81, step: 4, mult: 16, draft: [832, 480], hd: [1280, 720], portrait: [480, 832], square: [640, 640], short: '', beats: false, camera: false,
-  base: 1, fpsFixed: false, maxPx: null, sound: false, negative: true, presets: ['draft', 'motion', 'quality'] }
+  base: 1, fpsFixed: false, maxPx: null, sound: false, loras: false, negative: true, presets: ['draft', 'motion', 'quality'] }
 const PRESET_ORDER: AnimPreset[] = ['draft', 'motion', 'quality']
 /** The model's presets: the named order first, then (review K85) any other key its spec has, in the spec's order. */
 const presetsOf = (spec: Record<string, unknown> | undefined): AnimPreset[] => {
@@ -72,7 +76,7 @@ export function modelRules(id: string): ModelRules {
   const presets = presetsOf(m.presets)
   return { fps: m.fps, frames: m.frames, step: m.frame_step, mult: m.size_mult, short: m.short, beats: !!(m.recipes?.beats ?? m.beats), camera: !!m.recipes?.camera, draft,
     hd: pair(t.hd ?? caps?.tiers.hd?.[m.family], draft), portrait: pair(t.portrait ?? caps?.portrait?.[m.family], [draft[1], draft[0]]), square: pair(t.square ?? caps?.square?.[m.family], NEUTRAL.square),
-    base: m.geometry?.frame_base ?? 1, fpsFixed: !!m.geometry?.fps_fixed, maxPx: m.geometry?.max_px ?? null, sound: !!m.sound, negative: m.takes_negative !== false,
+    base: m.geometry?.frame_base ?? 1, fpsFixed: !!m.geometry?.fps_fixed, maxPx: m.geometry?.max_px ?? null, sound: !!m.sound, loras: !!m.lora_slots, negative: m.takes_negative !== false,
     presets: presets.length ? presets : NEUTRAL.presets }
 }
 
@@ -112,6 +116,7 @@ export function recipeFor(p: AnimPanel & { start: string }, seeds?: number[]): I
     ...(p.split != null ? { split: p.split } : {}), ...(p.cfg_low != null ? { cfg_low: p.cfg_low } : {}), ...(p.lora_high != null ? { lora_high: p.lora_high } : {}), ...(p.lora_low != null ? { lora_low: p.lora_low } : {}),
     beats: r.beats ? p.beats : [], seeds: s,
     camera: r.camera ? (p.camera ?? DEFAULT_CAMERA) : null,      // D156: the camera model always runs a move (static by default); the plain one never
+    ...(r.loras && p.loras?.length ? { loras: p.loras } : {}),   // D198: Wan's slots, each on its expert
   }
 }
 
@@ -122,6 +127,7 @@ export function otherRecipe(base: Record<string, unknown>, other: string): Recor
   const r = modelRules(other)
   const preset = r.presets.includes(base.preset as AnimPreset) ? base.preset : r.presets[0]
   return { ...base, model_id: other, fps: r.fps, frames: r.frames, width: r.draft[0], height: r.draft[1], beats: [], seeds: [0], preset, steps: null, cfg: null, shift: null,
+    split: null, cfg_low: null, lora_high: null, lora_low: null, loras: r.loras ? (base.loras ?? []) : [],   // B13 / D198: the preset's own; slots only where the graph takes them
     negative: r.negative ? (base.negative ?? null) : null, camera: r.camera ? (base.camera ?? DEFAULT_CAMERA) : null }
 }
 
@@ -238,7 +244,8 @@ export const useAnimate = create<AnimateState>()(
         const r = modelRules(model_id)
         const [width, height] = sizeFor(model_id, p.tier, p.orientation, [p.width, p.height])
         const preset = r.presets.includes(p.preset) ? p.preset : r.presets[0]          // D193: H3 has Draft only
-        get().set({ model_id, preset, fps: r.fps, frames: r.frames, width, height, steps: null, cfg: null, shift: null })
+        get().set({ model_id, preset, fps: r.fps, frames: r.frames, width, height, steps: null, cfg: null, shift: null, split: null, cfg_low: null, lora_high: null, lora_low: null,
+          loras: r.loras ? (p.loras ?? []) : [] })                                   // B13: the new model's preset values; D198: slots only where it takes them
       },
       setTier: (tier, orientation) => {
         const p = get().panel

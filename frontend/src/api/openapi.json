@@ -12594,6 +12594,14 @@
             ],
             "title": "Lora Low"
           },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "maxItems": 4,
+            "title": "Loras",
+            "type": "array"
+          },
           "model_id": {
             "default": "",
             "maxLength": 120,
@@ -12742,7 +12750,8 @@
           "seed",
           "count",
           "beats",
-          "camera"
+          "camera",
+          "loras"
         ],
         "title": "I2VSettings",
         "type": "object"
@@ -12880,6 +12889,11 @@
           "license": {
             "title": "License",
             "type": "string"
+          },
+          "lora_slots": {
+            "default": false,
+            "title": "Lora Slots",
+            "type": "boolean"
           },
           "missing": {
             "items": {
@@ -15840,6 +15854,22 @@
       },
       "LoraRef": {
         "properties": {
+          "expert": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "low",
+                  "both"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expert"
+          },
           "model_id": {
             "title": "Model Id",
             "type": "string"

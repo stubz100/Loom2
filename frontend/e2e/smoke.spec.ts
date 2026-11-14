@@ -4177,14 +4177,24 @@ test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the ske
   await motion.getByLabel(`the experts' split`).fill('3')
   await motion.getByLabel('Lightning on the low expert').uncheck()
   await expect(motion.getByRole('button', { name: `back to the preset's` })).toBeVisible()
+  // D198: a LoRA slot on Wan, on the low expert
+  const slot1 = motion.getByLabel('video LoRA slot 1')
+  const loraId = await slot1.locator('option:not([value=""]):not([disabled])').first().getAttribute('value')
+  expect(loraId).toBeTruthy()
+  await slot1.selectOption(loraId!)
+  await motion.getByLabel('video LoRA strength 1').fill('0.6')
+  await motion.getByRole('group', { name: 'video LoRA expert 1' }).getByRole('button', { name: 'low' }).click()
+  await expect(motion.getByLabel('video LoRA slot 2')).toBeVisible()                                         // the next free slot
   const before = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
   await col.locator('.w-foot button.primary', { hasText: /^Animate/ }).click()
-  type JobLite = { id: string; status: string; recipe: { kind: string; start_asset?: string; split?: number; lora_low?: boolean; lora_high?: boolean }; origin: { surface?: string } | null; result: { asset_ids?: string[] } | null }
+  type JobLite = { id: string; status: string; recipe: { kind: string; start_asset?: string; split?: number; lora_low?: boolean; lora_high?: boolean; loras?: { model_id: string; strength: number; expert: string | null }[] }; origin: { surface?: string } | null; result: { asset_ids?: string[]; compiled?: { loras?: { expert: string }[] } } | null }
   const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => !before.has(j.id) && j.recipe.kind === 'i2v')
   await expect.poll(async () => (await jobOf())?.status, { timeout: 60_000 }).toBe('done')
   const job = (await jobOf())!
   expect(job.recipe.start_asset).toBe(pic)
   expect([job.recipe.split, job.recipe.lora_low, job.recipe.lora_high ?? null]).toEqual([3, false, null])     // RS6i: only what was changed
+  expect(job.recipe.loras).toEqual([{ model_id: loraId, strength: 0.6, expert: 'low' }])                     // D198: the slot on its expert …
+  expect(job.result?.compiled?.loras?.map((l) => l.expert)).toEqual(['low'])                                 // … and the graph ran it there
   expect(job.origin?.surface).not.toBe('for_shot')                                                           // no shot's take
   await expect.poll(async () => (await api<{ path: string }>('GET', `/bin/things/${job.result!.asset_ids![0]}`)).path, { timeout: 10_000 }).toBe('world/sketches')
 })

@@ -140,6 +140,8 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
     out: dict[str, Any] = {"family": fam, "width": w, "height": h, "frames": frames, "fps": fps, "preset": recipe.preset,
                            "flf": bool(recipe.end_asset), "beats": len(recipe.beats)}
     p = presets[recipe.preset]
+    if recipe.loras and spec.graph != "wan22":                         # D198 (T8): a slot no graph reads is refused, never ignored
+        raise CompileError(f"{spec.short or spec.label} takes no LoRA slot — only Wan 2.2's image to video does (D198)")
     if spec.graph in ("wan_animate", "wan_s2v"):                      # CN4 / D88 XL: one window (77 frames)
         if geo.frames and frames > geo.frames:
             raise FieldError("frames", recipe.frames, [geo.frames], f"{spec.label} makes one window of up to {geo.frames} frames (E19); shorten the range")
@@ -153,7 +155,7 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
         out |= {"steps": steps, "split": max(1, min(steps - 1, split)), "cfg_high": recipe.cfg if recipe.cfg is not None else p.cfg_high,
                 "cfg_low": recipe.cfg_low if recipe.cfg_low is not None else p.cfg_low, "shift": recipe.shift if recipe.shift is not None else p.shift,
                 "lora_high": recipe.lora_high if recipe.lora_high is not None else p.lora_high, "lora_low": recipe.lora_low if recipe.lora_low is not None else p.lora_low,
-                "label": p.label + (f" · {', '.join(own)} changed" if own else "")}
+                "label": p.label + (f" · {', '.join(own)} changed" if own else "") + (f" · {len(recipe.loras)} LoRA" if recipe.loras else "")}
     elif spec.graph == "minimax_h3":                                  # D193: no shift, no CFG — the turbo LoRA as the preset says
         steps = recipe.steps or p.steps
         out |= {"steps": steps, "turbo": p.turbo, "sound": bool(spec.video and spec.video.sound),
@@ -323,6 +325,9 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
             _, ll = roster.require(roles.extra["lightning_low"])
             g["4l"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ml, "lora_name": ll, "strength_model": 1.0}}
             ml = ["4l", 0]
+        if recipe.loras:                                               # D198: the slots after Lightning, each on the expert it names (none: both)
+            mh, _ = _lora_chain(g, mh, [ref for ref in recipe.loras if ref.expert in (None, "both", "high")], roster, 500)
+            ml, _ = _lora_chain(g, ml, [ref for ref in recipe.loras if ref.expert in (None, "both", "low")], roster, 520)
         g["8h"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": mh, "shift": ep["shift"]}}
         g["8l"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": ml, "shift": ep["shift"]}}
         g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.prompt_text, "clip": ["2", 0]}}
@@ -419,7 +424,8 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
     summary = {"model_id": recipe.model_id, **{k: v for k, v in ep.items() if k != "label"}, "label": ep["label"],
                **({"guide": recipe.guide.kind, "guide_strength": recipe.guide.strength} if recipe.guide else {}),
                **({"extend_from": recipe.extend_from.clip_id, "lead": recipe.extend_from.lead} if recipe.extend_from else {}),
-               **({"audio": recipe.audio.asset_id} if recipe.audio else {}), **({"experimental": True} if recipe.extend_from or recipe.audio else {})}
+               **({"audio": recipe.audio.asset_id} if recipe.audio else {}), **({"experimental": True} if recipe.extend_from or recipe.audio else {}),
+               **({"loras": [{**x, "expert": ref.expert or "both"} for x, ref in zip(loras_summary(recipe.loras, roster), recipe.loras)]} if recipe.loras else {})}   # D198
     return Compiled(graph=g, output_node=out_node, summary=summary, serialized_prompt=recipe.prompt_text)
 
 
@@ -717,7 +723,7 @@ def loras_summary(loras: list[LoraRef], roster: Roster | None) -> list[dict[str,
             name = lora_name(roster, l.model_id) if roster is not None else None
         except (FileNotFoundError, KeyError):
             name = None
-        out.append({**l.model_dump(), "lora_name": name})
+        out.append({**l.model_dump(), "lora_name": name})                         # D198: the expert only where one was named (LoraRef's dump)
     return out
 
 

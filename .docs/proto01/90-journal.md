@@ -17758,3 +17758,21 @@ shots (a flower market, the close-up in it); **one pass with each still at its c
 `.docs/video_models/04-e68-results.md` (E68h); **D200** recorded (the author's opt-in: multishot finishes an episode, each shot's still at
 its cut, the pass cut back into a take per shot; D197 holds) with **Q33** (the source of each piece, windows, where, the words) before any
 build. Weights kept: LTX-2.5 (U12, D200), the conv VAE, the duration head, the temporal upscaler (DFR), E2B (until the enhancer is decided).
+
+## 2026-11-17 21:07 — E68h DFR at 1080p stopped: too slow for this card; the enhancer's fault traced to DynamicVRAM's per-token path
+
+The author got access to DFR's pixel IC-LoRA (`fetch_weights.py --only e68h2`, 0.30 GiB, 25 s) and answered **Q33 (c)**: multishot lives in
+Episode as a finishing pass over shots that already have their takes (one shot stays one scene, D197). `e68h_ltx25_more.py --cases dfr`
+(Comfy-Org's DFR I2V, bench 01, 1920×1088, 121 → 241 f at 48 fps) started 20:00: stage 1 (960×544, 8 steps) 72 s; **stage 2 (1920×1088 with
+the IC-LoRA and the stage-1 latent as a guide, 3 steps) 72 min** — 1447 s a step, against 557 s for E68e's whole 1080p two-stage — then stage 3
+(the temporal ×2 on twice the frames) began at 20:56. Stopped at 21:06 by hand (spike killed, `engine-stop.ps1`, nothing on the card); no GPU
+error. Read as the guide latent doubling the tokens at 1080p and the job spilling past 16 GB: **DFR at FHD is not usable here**; the size loom2
+would use is Draft (stage 2 at 1024×576).
+
+The 15:22 fault, from `engine/spikes/out/e68h/engine.log`: the decode loop (`llama.generate` → `embed_tokens`) cast Gemma's weights per token
+through comfy-aimdo's DynamicVRAM (`ops.cast_modules_with_vbar` → `cast_to_gathered` on an offload stream) and the model compiler's malloc
+graph; the launch failed there and `malloc_graph.abort` raised "aimdo memory compile error". loom2's engine runs with DynamicVRAM and the
+compiler on. `engine/spikes/e68h_enhance_cpu.py --device gpu` now starts a second engine on the plain eager path (`--disable-dynamic-vram
+--disable-comfy-compiler --disable-cuda-graphs --disable-async-offload --highvram`, the 9.6 GB model resident), refuses to send anything if
+DynamicVRAM came up or loom2's engine is on 8188, and stops on the first error or after `--max-s`. A new case `takes` in
+`e68h_ltx25_more.py` guides the one-pass render by the takes' own frames (ms_sep0–2) and scores each piece against its take. Neither run yet.

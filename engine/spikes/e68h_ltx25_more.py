@@ -110,9 +110,14 @@ def draft25(roster: Roster, prompt: str, start: str, prefix: str, n: int = 121, 
 
 def with_cut_guides(g: dict, stills: list[str]) -> dict:
     """Each later shot's still placed at its cut (LTXVAddGuide, strength 1); Crop Guides already follows the sampler."""
+    return with_guides(g, list(zip(stills, CUTS)))
+
+
+def with_guides(g: dict, guides: list[tuple[str, int]]) -> dict:
+    """Single frames placed at their pass frame (LTXVAddGuide, strength 1; a single frame takes any frame_idx)."""
     g = copy.deepcopy(g)
     prev = "8"
-    for k, (still, frame) in enumerate(zip(stills, CUTS)):
+    for k, (still, frame) in enumerate(guides):
         b = 30 + 5 * k
         g[str(b)] = {"class_type": "LoadImage", "inputs": {"image": still}}
         g[str(b + 1)] = {"class_type": "ImageScale", "inputs": {"image": [str(b), 0], "upscale_method": "lanczos", "width": 1024, "height": 576, "crop": "center"}}
@@ -379,6 +384,52 @@ def main() -> int:
                     row.update(find_cuts(fr)); row.update(shot_scores(fr, [(0, 80), (80, 160), (160, len(fr))]))
                     rows.append((f"ms_guided_enh · each still at its cut, the enhanced screenplay · {info['exec_s']} s · cuts at {row['cuts_at']} · per shot {row['facesim_own_still']}", pick(fr, 6)))
                 _write(row); log(f"  ms_guided_enh: {row}")
+        if "takes" in cases:
+            # D200 as Episode's finishing pass (the author, 2026-11-17 20:00): the takes exist and are approved, so the pass is guided by the takes'
+            # own frames rather than the stills; each piece is scored against its take (drift in grey levels, FaceSim at the same frame) and
+            # across the cuts (FaceSim to the close-up still). The takes are ms_sep0–2 (81 f each, LTX-2.5 Draft, journal 18:35).
+            takes = [[Image.open(p).convert("RGB") for p in sorted((OUT / f"ms_sep{s}").glob("*.png"))] for s in range(3)]
+            if any(len(t) < 81 for t in takes):
+                log("  takes skipped: ms_sep0–2 frames missing"); _write({"case": "takes", "skipped": "ms_sep frames missing"})
+            else:
+                def take_up(s: int, j: int) -> str:
+                    p = OUT / "inputs" / f"take{s}-{j}-{tag}.png"; p.parent.mkdir(parents=True, exist_ok=True)
+                    takes[s][j].save(p)
+                    return e.upload(p)
+
+                def fidelity(frames: list[Image.Image]) -> dict:
+                    drift, face = [], []
+                    for s in range(3):
+                        d, f = [], []
+                        for j in range(4, 80, 8):
+                            if 80 * s + j >= len(frames):
+                                break
+                            d.append(float(np.abs(grey_small(frames[80 * s + j]) - grey_small(takes[s][j])).mean()))
+                            a, b = emb(takes[s][j], f"t{s}-{j}"), emb(frames[80 * s + j], f"p{s}-{j}")
+                            if a is not None and b is not None:
+                                f.append(fs.similarity(a, b))
+                        drift.append(round(float(np.mean(d)), 1) if d else None)
+                        face.append(round(float(np.mean(f)), 3) if f else None)
+                    return {"drift_to_take": drift, "facesim_to_take": face}
+
+                base = sorted((OUT / "ms_guided").glob("*.png"))
+                if base:                                  # the stills-guided pass (journal 18:35) scored the same way, no GPU
+                    bf = [Image.open(p).convert("RGB") for p in base]
+                    row = {"case": "takes", "name": "ms_guided (stills, 18:35)", **fidelity(bf), **shot_scores(bf, [(0, 80), (80, 160), (160, len(bf))])}
+                    _write(row); log(f"  baseline: {row}")
+                start = take_up(0, 0)
+                variants = {"tk_ends": [(take_up(1, 0), 80), (take_up(2, 0), 160), (take_up(0, 72), 72), (take_up(1, 72), 152), (take_up(2, 72), 232)],
+                            "tk_dense": [(take_up(1, 0), 80), (take_up(2, 0), 160)] + [(take_up(s, j), 80 * s + j) for s in range(3) for j in (24, 48, 72)]}
+                for name, guides in variants.items():
+                    g, node = draft25(roster, MS_PROMPT, start, f"e68h/{name}", n=241)
+                    g = with_guides(g, guides)
+                    fr, info = gen(name, g, node)
+                    row = {"case": "takes", "name": name, "guides": len(guides), **info}
+                    if fr:
+                        row.update(find_cuts(fr)); row.update(fidelity(fr)); row.update(shot_scores(fr, [(0, 80), (80, 160), (160, len(fr))]))
+                        rows.append((f"{name} · one pass guided by the takes' frames ({len(guides)}) · {info['exec_s']} s · cuts at {row['cuts_at']} · drift to take "
+                                     f"{row['drift_to_take']} · face to take {row['facesim_to_take']} · to the close-up {row['facesim_to_closeup']}", pick(fr, 6)))
+                    _write(row); log(f"  {name}: {row}")
         if "dfr" in cases:
             if not (MODELS / "loras" / IC_LORA).exists():
                 log("  dfr skipped: the pixel IC-LoRA is not on disk (gated repository — the author's access owed)")

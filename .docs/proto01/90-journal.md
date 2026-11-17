@@ -17688,3 +17688,12 @@ the camera tracking with her — a product form wants still points beside moving
 The LTX-2.5 fetch was refused: Lightricks' repository is gated (licence accepted and access asked by the account owner). Not taken from the
 ungated mirror — the acceptance is the author's. Owed: the author's request at huggingface.co/Lightricks/LTX-2.5. E68f started meanwhile
 (Wan 2.2 Fun VACE and Fun Inpaint A14B fp8 pairs, Apache-2.0, ≈ 59 GB).
+
+## 2026-11-17 12:11 — E68f: VACE repairs and widens a take; Fun Inpaint out
+
+`engine/spikes/e68f_repair.py` (11:59–12:11); Wan 2.2 Fun VACE and Fun Inpaint A14B fp8 pairs fetched (`--only e68f`, 59 GB) and the Wan 2.2 T2V
+Lightning pair (`--only e68f2`, 2.3 GB — Fun VACE is built on T2V). On RS6i's bench-01 take: VACE painted the shop sign out (outside the mask
+3.6 levels from the take, inside 13.6; 199 s) and widened the take to 1120 px (its centre 4.9 levels; 220 s). Bench 03 first + last frame: the
+product's Wan FLF rose gradually and reached the end (5.8) in 119 s; Fun Inpaint landed on the end exactly (1.0) but rose at once and then held
+still — out, 26.6 GB deleted. VACE proposed for U5 / U6. Results in `.docs/video_models/04-e68-results.md`; sheet sent. Next: E68g
+(Kandinsky 5).

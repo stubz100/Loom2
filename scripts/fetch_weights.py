@@ -186,10 +186,14 @@ MANIFEST = [
     dict(spike="e68e", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-audio-vae-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
     # (E68e: Lightricks/LTX-2.5 is gated — the author asks access with their account; not fetched from a mirror, 2026-11-17.)
     # E68f (.docs/video_models 03): repair inside a take — Wan 2.2 Fun VACE A14B (mask, outpaint) and Wan 2.2 Fun Inpaint A14B (first + last frame).
+    #      Fun Inpaint lost E68f (rises at once then holds; Wan's FLF did not morph): deleted 2026-11-17 — the entries kept as the record.
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_inpaint_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-InP)"),
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_inpaint_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-InP)"),
+    # Fun VACE is built on Wan 2.2 T2V: its 4-step Lightning pair (the I2V pair on disk does not fit it).
+    dict(spike="e68f2", repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors", dest="loras", license="apache-2.0 (lightx2v)"),
+    dict(spike="e68f2", repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors", dest="loras", license="apache-2.0 (lightx2v)"),
 ]
 
 

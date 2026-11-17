@@ -91,3 +91,19 @@ round the licence acceptance, which is the author's to give: not done. No fp8 is
 CUDA's) — the plan is the distilled transformer in bf16 (39 GB) cast to fp8 at load and streamed as LTX-2.3's was, the Gemma-4 12B encoder
 in bf16 (24.5 GB), both VAEs and the ×2 spatial upscaler for the template's two-stage 1080p. **Owed:** the author's access request at
 https://huggingface.co/Lightricks/LTX-2.5; E68e runs after it.
+
+## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
+
+`engine/spikes/e68f_repair.py`; Wan 2.2 Fun VACE A14B fp8 pair (32.3 GB) with the Wan 2.2 T2V Lightning pair (2.3 GB), Wan 2.2 Fun Inpaint A14B
+fp8 pair (26.6 GB) with the I2V Lightning pair; 2 + 2 steps, CFG 1, shift 8. The take is RS6i's bench-01 Wan Draft clip (832×480, 81 f @ 16).
+
+| Case | Method | Time · VRAM peak | Score | Reading |
+| --- | --- | --- | --- | --- |
+| **repair** (U5) — the shop sign painted out of the take (a still mask, grey in the control video) | **VACE** | 199 s · 7.8 GB | outside the mask **3.6** levels from the take, inside 13.6 | the sign is gone, the wall continues; the rest of the take plays as before — **works** |
+| **widen** (U6) — 832 → 1120 px, 144 px each side | **VACE** | 220 s · 8.3 GB | the take's own 832 px changed by **4.9** levels | brick wall and crates on the sides, the centre kept — **works** |
+| **first + last frame** (F2) — bench 03 crouch → stand | Wan 2.2 I2V FLF (the product's graph) | 119 s · 9.4 GB | last frame to the end image 5.8; largest jump 5.5 (median 2.5) | rises gradually to the end pose; no morph on this 81-frame gap |
+| | Wan 2.2 Fun Inpaint | 108 s · 8.8 GB | 1.0; largest jump 0.8 (median 0.4) | lands exactly on the end image — but rises almost at once and then stands still |
+
+**E68f verdicts proposed:** **VACE** is the candidate for repairing a take (U5: a painted mask in Final, beside the layer passes) and for
+widening one (U6: Episode / Final's output) — 200–220 s at Draft, the rest of the take kept. **Fun Inpaint** is out: on this task Wan's own
+first + last frame moved better and did not morph; its weights deleted (26.6 GB). The VACE and T2V Lightning weights stay.

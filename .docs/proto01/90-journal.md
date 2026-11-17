@@ -17635,3 +17635,22 @@ one right after a reboot), each time just after *Open in Clay* followed at once 
 once the Process column's *Show the words* detached and never back. It passed 5 / 5 alone and in the 7.0- and 7.2-minute full runs. A late
 writer puts Clay back in Scene after Process was picked; not found by reading (`openShot`'s late navigates are guarded by `stillWanted`, the
 app's hash writes are `replaceState`, the stage store's `open` does not navigate) — next time it fails, read its trace before rerunning.
+
+## 2026-11-17 07:31 — E68a: MiniMax H3 beyond first + last frame (run 2026-11-14 17:29–17:46)
+
+The author kept the proposed order (2026-11-14); downloads for E68 approved all at once. E68a fetched H3's Ref2VA transformer (pruned fp8
+scaled, 19.5 GB) and its 4-step turbo (1.8 GB) — `scripts/fetch_weights.py --only e68a` (needs `PYTHONIOENCODING=utf-8` when its output is
+redirected: it prints a "→"). `engine/spikes/e68a_h3.py`, six H3 jobs one after another at 864×480 @ 24, the engine started and stopped by the
+script. The session that ran it ended before the report; the results were read back from `out/e68a/results.jsonl` on 2026-11-17.
+
+- **ref (U1)** — Ref2VA from two pictures of the bench's red-haired woman, no start still: 140 s, 8.4 GB; recognisably her in a new place,
+  but she walks away from the camera, so FaceSim reads 0.23 (Wan from a still of her 0.38) on profiles and backs. Promising, not proven.
+- **beat (F3)** — the standing frame anchored at frame 62 by `MiniMaxH3AddGuide`: closest to it at frame 63 (2.7) against 20.7 at 62
+  without the anchor. Works.
+- **voice (F6)** — a voiced line as an audio guide: English sync r 0.59 in 138 s (S2V: 0.635 in 282 s at Fast), FaceSim 0.73; German 0.46
+  (S2V 0.32–0.37). Works in English.
+- **long (U8)** — 10 s in one generation: 352 s, 9.5 GB; the face drifts after ~5 s (FaceSim to the start → −0.01) and the market's sign
+  melts. Not taken.
+
+Results in `.docs/video_models/04-e68-results.md`; sheet `engine/spikes/out/e68a/sheet.jpg` (sent to the author). Next: E68b (speaking —
+InfiniteTalk and HuMo against S2V and now H3).

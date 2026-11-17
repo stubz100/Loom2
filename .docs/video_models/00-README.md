@@ -29,6 +29,7 @@ RX 9070 XT (house rule 1). Licences are read against EU terms (D17).
 | [01-current-functions.md](01-current-functions.md) | the 15 functions that make video today (F1–F15): where, which model, what was measured; then the other models each could run on |
 | [02-new-uses.md](02-new-uses.md) | uses beyond today's (U1–U13): what the author would get, which models, which loom2 surface |
 | [03-candidates-and-spike.md](03-candidates-and-spike.md) | the candidate models (licence, engine support, 16 GB fit) and spike E68's parts, order, measures and downloads |
+| [04-e68-results.md](04-e68-results.md) | spike E68's results, part by part (E68a measured 2026-11-14) |
 
 ## Questions for the author
 

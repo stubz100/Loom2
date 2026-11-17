@@ -155,6 +155,12 @@ MANIFEST = [
     dict(spike="e64", repo="Comfy-Org/MiniMax-H3", file="vae/minimax_h3_audio_vae_fp32.safetensors", dest="vae", license="minimax-h3-community (D192)"),
     dict(spike="e64", repo="Comfy-Org/MiniMax-H3", file="loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", dest="loras",
          license="minimax-h3-community (a LoRA on H3, D192)"),
+    # E68a (.docs/video_models 03): H3's reference-to-video — its own transformer (the same pruned fp8 scaled precision) and its 4-step turbo;
+    #      the encoder and both VAEs are E64's.
+    dict(spike="e68a", repo="Comfy-Org/MiniMax-H3", file="diffusion_models/minimax_h3_ref2va_pruned_fp8_scaled.safetensors", dest="diffusion_models",
+         license="minimax-h3-community (D192)"),
+    dict(spike="e68a", repo="Comfy-Org/MiniMax-H3", file="loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", dest="loras",
+         license="minimax-h3-community (a LoRA on H3, D192)"),
 ]
 
 

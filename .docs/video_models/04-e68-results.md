@@ -10,7 +10,7 @@ Each part as it is measured; the verdicts become decisions only after the author
 | E68b Speaking | **InfiniteTalk** (sync 0.62 en / 0.47 de, any length, the still kept) | S2V (0.56 / 0.30); H3 the quick one for ≤ 5 s | Wan 2.1 I2V fp8, the patch, wav2vec2 (20.3 GB) — HuMo deleted |
 | E68c Clay's passes | **Wan 2.2 Fun Control** (pose PCK 1.0 in 118 s; depth ρ 0.51) | Wan Animate (F8), LTX's plate (F13), the guided stage clip (F7) | the Fun Control pair (26.6 GB) — H3's ControlNet deleted |
 | E68d motion drawn | **Wan Move** (5–25 px off a drawn path vs 35–80 with words) | Fun-Camera's list of moves (F4); new U2 | Wan Move fp8 (15.3 GB) |
-| E68e LTX-2.5 | — **waits** on the author's access request (gated repository) | LTX-2.3 | — |
+| E68e LTX-2.5 | **1080p from the model** (U12: 1920×1088 two-stage in 557 s, 9.6 GB, FaceSim 0.77); **not** at Draft — identity equal to 2.3, twice as slow | LTX-2.3 stays for F1–F3, F5, F7, F12, F13 | the 2.5 transformer bf16, Gemma-4 12B, both VAEs, the ×2 upscaler (66 GB) |
 | E68f repair | **VACE** repairs a masked part (3.6 levels outside) and widens a take | new U5 / U6 | the Fun VACE pair + T2V Lightning (34.6 GB) — Fun Inpaint deleted |
 | E68g Kandinsky 5 | — **not run**: its VAE is HunyuanVideo's (licence excludes the EU, D17) | — | — |
 
@@ -98,14 +98,31 @@ VRAM 7.0–9.0 GB peak.
 at Fun-Camera's time (150–166 s vs 105–168 s). For the form: a drawn path may be honoured by moving the camera instead of the thing — the
 author should be able to pin points that must stay (a still track) as well as draw the ones that move. The weights stay.
 
-## E68e — LTX-2.5 (waiting on access, 2026-11-17)
+## E68e — LTX-2.5 (run 2026-11-17 14:29–14:59)
 
-`Lightricks/LTX-2.5` is **gated**: its licence has to be accepted and access asked for on Hugging Face by the account this machine's token
-belongs to — the fetch was refused ("not in the authorized list"). A mirror carries the same files ungated, but taking them from it would step
-round the licence acceptance, which is the author's to give: not done. No fp8 is published (int8 convrot gives NaN on gfx1201, D30; NVFP4 is
-CUDA's) — the plan is the distilled transformer in bf16 (39 GB) cast to fp8 at load and streamed as LTX-2.3's was, the Gemma-4 12B encoder
-in bf16 (24.5 GB), both VAEs and the ×2 spatial upscaler for the template's two-stage 1080p. **Owed:** the author's access request at
-https://huggingface.co/Lightricks/LTX-2.5; E68e runs after it.
+Access granted 2026-11-17; fetched from `Lightricks/LTX-2.5` itself (no mirror): the distilled transformer in bf16 (39.1 GB) cast to fp8 at
+load (`weight_dtype fp8_e4m3fn`, streamed as LTX-2.3's is), the Gemma-4 12B encoder with its projection in bf16 (24.5 GB), the video and audio
+VAEs, the ×2 latent spatial upscaler (one new engine path, `latent_upscale_models`). The Draft graph is loom2's own `build_i2v` for
+`ltx23-distilled-fp8` with LTX-2.5's parts swapped in (euler_ancestral, the 2.5 template's 8 sigmas); 1024×576, 121 f at 24 fps, the same seed.
+The 1080p graph is the template's two stages: 960×544, the latent ×2 by the upscaler, the start image placed again at 1920×1088, 3 refine
+steps. The two models alternated, so every run loads its weights cold — as the product does after another model's job. Script
+`engine/spikes/e68e_ltx25.py`; sheet `engine/spikes/out/e68e/sheet.jpg`.
+
+| Case | Model | Time (sampling) · VRAM peak | FaceSim to the start | Reading |
+| --- | --- | --- | --- | --- |
+| bench 01 (her in the alley, Draft) | LTX-2.3 (the product) | 195 s (8 × 6.2 s) · 9.2 GB | **0.64** | she turns and looks down by the end — the face lost in the last second |
+| | LTX-2.5 | 418 s (8 × 7.9 s) · 10.4 GB | 0.62 | she keeps facing the camera as it pushes in — but a red neon doorway and a purple sign appear that the still never had |
+| bench 03 (the crouch → stand, Draft) | LTX-2.3 | 184 s (8 × 6.5 s) · 9.1 GB | 0.35 | rises slowly; last frame to the end image 3.0 |
+| | LTX-2.5 | 387 s (8 × 8.3 s) · 10.3 GB | 0.34 | stands within a second, then holds; last frame to the end image **2.2** |
+| bench 01 at **1920×1088** | LTX-2.5 two-stage | **557 s** (8 × 7.1 s + 3 × 135 s) · **9.6 GB** | **0.77** | sharp, her face held throughout; the same invented pink sign on the right |
+
+**Reading.** At Draft LTX-2.5 gives nothing measurable over 2.3 — identity equal (0.62 vs 0.64, 0.34 vs 0.35), the end pose reached a little
+closer — at twice the time: sampling is ~25 % slower a step, and the rest is loading the 24.5 GB Gemma-4 encoder and casting the 39 GB
+transformer, every cold job. It also adds light sources to the scene unasked. **Not proposed** for F1–F3, F5, F7, F12 or F13: LTX-2.3 stays.
+What 2.5 adds is **U12, 1080p made by the model**: 1920×1088 × 121 f in 9.3 minutes, under 10 GB on the 16 GB card, the face held (0.77) —
+the only native 1080p clip measured on this rig (the clip upscaler took 18 min and was not offered, D153). **Proposed** for U12 as a hero
+tier on the image-to-video form (*1080p* beside Draft / Fast), with LTX-2.3 kept as the default. A warm run (the same model twice) was not
+measured; the cold numbers are what a storyboard session meets. The weights (66 GB) stay as the U12 candidate; they go if U12 is not adopted.
 
 ## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
 

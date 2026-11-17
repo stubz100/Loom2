@@ -17704,3 +17704,14 @@ Kandinsky 5 (MIT) decodes through the HunyuanVideo VAE (Tencent Hunyuan Communit
 in `.docs/video_models/04-e68-results.md`: proposed — H3 beats and audio-guided speaking (E68a), InfiniteTalk for Speaking (E68b), Wan 2.2
 Fun Control for poses and plates (E68c), Wan Move for drawn motion (E68d), VACE for repairing and widening a take (E68f); E68e (LTX-2.5) waits
 on the author's access request; 56 GB of losers deleted, ≈ 118 GB of candidates kept. Nothing built yet — each proposal a decision first.
+
+## 2026-11-17 15:00 — E68e: LTX-2.5 measured — 1080p from the model, not a Draft replacement
+
+The author's access to `Lightricks/LTX-2.5` granted; fetched from the repository itself (`--only e68e`, 66 GB: the distilled transformer bf16,
+Gemma-4 12B encoder bf16, both VAEs, the ×2 latent upscaler — one new engine path `latent_upscale_models`). `engine/spikes/e68e_ltx25.py`
+(14:29–14:59), the models alternated (every run cold). Draft 1024×576 × 121 f: bench 01 LTX-2.3 195 s / FaceSim 0.64 vs LTX-2.5 418 s / 0.62;
+bench 03 184 s / 0.35 (end 3.0) vs 387 s / 0.34 (end 2.2); sampling 6.2–6.5 vs 7.9–8.3 s a step, the rest the encoder and the fp8 cast; 2.5
+adds lights the still never had. 1920×1088 two-stage on bench 01: 557 s (3 refine steps at 135 s), VRAM peak 9.6 GB, FaceSim 0.77 — fits the
+16 GB card. Reading: LTX-2.3 stays for every current LTX function; LTX-2.5 proposed for U12 (a 1080p tier on the image-to-video form) and its
+weights kept as that candidate (deleted if U12 is not adopted). E68 complete; results and summary in `.docs/video_models/04-e68-results.md`;
+sheet sent. F: 167 GB free.

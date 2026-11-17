@@ -184,7 +184,10 @@ MANIFEST = [
     dict(spike="e68e", repo="Lightricks/LTX-2.5", file="text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", dest="text_encoders", license="ltx-2.x-community (Gemma 4 terms)"),
     dict(spike="e68e", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-video-vae-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
     dict(spike="e68e", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-audio-vae-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
-    # (E68e: Lightricks/LTX-2.5 is gated — the author asks access with their account; not fetched from a mirror, 2026-11-17.)
+    dict(spike="e68e", repo="Lightricks/LTX-2.5", file="latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", dest="latent_upscale_models",
+         license="ltx-2.x-community"),
+    # (E68e: Lightricks/LTX-2.5 is gated — the author asked access with their account, granted 2026-11-17; not fetched from a mirror. Run 2026-11-17:
+    #  kept as the U12 (1080p) candidate, LTX-2.3 stays the Draft model.)
     # E68f (.docs/video_models 03): repair inside a take — Wan 2.2 Fun VACE A14B (mask, outpaint) and Wan 2.2 Fun Inpaint A14B (first + last frame).
     #      Fun Inpaint lost E68f (rises at once then holds; Wan's FLF did not morph): deleted 2026-11-17 — the entries kept as the record.
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),

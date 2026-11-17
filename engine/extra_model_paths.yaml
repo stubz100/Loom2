@@ -22,6 +22,7 @@ loom2_models:
   background_removal: background_removal
   model_patches: model_patches                # D74 / E10: core ModelPatchLoader (Fun ControlNet patches)
   geometry_estimation: geometry_estimation    # D74 / E10: Depth Anything 3 (scoring)
+  latent_upscale_models: latent_upscale_models   # E68e: LTX-2.5's latent ×2 spatial upscaler (core LatentUpscaleModelLoader)
   # sam3.pt lives in sam3/; core ComfyUI loads it with CheckpointLoaderSimple, so that folder is also a checkpoints path
   checkpoints: |
     checkpoints

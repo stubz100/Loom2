@@ -2,6 +2,21 @@
 
 Each part as it is measured; the verdicts become decisions only after the author's look. Sheets in `engine/spikes/out/e68*/` (not in git).
 
+## Summary (2026-11-17)
+
+| Part | Proposed | Instead of / beside | Kept on disk |
+| --- | --- | --- | --- |
+| E68a H3 beyond FL2V | **beats** by `MiniMaxH3AddGuide` (land on their frame); **speaking** by an audio guide (English sync 0.59 in 138 s); Ref2VA promising (a face-on run owed); 10 s in one go drifts | LTX's anchors (F3); S2V (F6) | Ref2VA fp8 + its turbo (21.3 GB) |
+| E68b Speaking | **InfiniteTalk** (sync 0.62 en / 0.47 de, any length, the still kept) | S2V (0.56 / 0.30); H3 the quick one for ≤ 5 s | Wan 2.1 I2V fp8, the patch, wav2vec2 (20.3 GB) — HuMo deleted |
+| E68c Clay's passes | **Wan 2.2 Fun Control** (pose PCK 1.0 in 118 s; depth ρ 0.51) | Wan Animate (F8), LTX's plate (F13), the guided stage clip (F7) | the Fun Control pair (26.6 GB) — H3's ControlNet deleted |
+| E68d motion drawn | **Wan Move** (5–25 px off a drawn path vs 35–80 with words) | Fun-Camera's list of moves (F4); new U2 | Wan Move fp8 (15.3 GB) |
+| E68e LTX-2.5 | — **waits** on the author's access request (gated repository) | LTX-2.3 | — |
+| E68f repair | **VACE** repairs a masked part (3.6 levels outside) and widens a take | new U5 / U6 | the Fun VACE pair + T2V Lightning (34.6 GB) — Fun Inpaint deleted |
+| E68g Kandinsky 5 | — **not run**: its VAE is HunyuanVideo's (licence excludes the EU, D17) | — | — |
+
+Losers deleted: HuMo 17B / 1.7B + Whisper (22 GB), H3's ControlNet (7.8 GB), Fun Inpaint (26.6 GB). None of the proposals is built yet —
+each becomes a decision (a D-number) when the author takes it, then a wave with its rig acceptance.
+
 ## E68a — MiniMax H3 beyond first + last frame (run 2026-11-14 17:29–17:46)
 
 `engine/spikes/e68a_h3.py`; pinned engine v0.39.0, H3's own nodes; 864×480 at 24 fps, one seed, six jobs one after another. Weights: E64's
@@ -107,3 +122,9 @@ fp8 pair (26.6 GB) with the I2V Lightning pair; 2 + 2 steps, CFG 1, shift 8. The
 **E68f verdicts proposed:** **VACE** is the candidate for repairing a take (U5: a painted mask in Final, beside the layer passes) and for
 widening one (U6: Episode / Final's output) — 200–220 s at Draft, the rest of the take kept. **Fun Inpaint** is out: on this task Wan's own
 first + last frame moved better and did not morph; its weights deleted (26.6 GB). The VACE and T2V Lightning weights stay.
+
+## E68g — Kandinsky 5 (not run: licence, 2026-11-17)
+
+Kandinsky 5's own weights are MIT, but its repository ships only the transformer: the video it makes is decoded by the **HunyuanVideo VAE**
+(ComfyUI's template: Kijai/HunyuanVideo_comfy, Tencent Hunyuan Community licence), whose terms exclude the EU — D17, as Hunyuan3D and
+HunyuanVideo 1.5. Not fetched. It would come back only with a VAE under terms that hold in the EU.

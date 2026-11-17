@@ -17697,3 +17697,10 @@ Lightning pair (`--only e68f2`, 2.3 GB — Fun VACE is built on T2V). On RS6i's 
 product's Wan FLF rose gradually and reached the end (5.8) in 119 s; Fun Inpaint landed on the end exactly (1.0) but rose at once and then held
 still — out, 26.6 GB deleted. VACE proposed for U5 / U6. Results in `.docs/video_models/04-e68-results.md`; sheet sent. Next: E68g
 (Kandinsky 5).
+
+## 2026-11-17 12:12 — E68g not run (licence); spike E68 summed up
+
+Kandinsky 5 (MIT) decodes through the HunyuanVideo VAE (Tencent Hunyuan Community licence — excludes the EU, D17): not fetched. E68's summary
+in `.docs/video_models/04-e68-results.md`: proposed — H3 beats and audio-guided speaking (E68a), InfiniteTalk for Speaking (E68b), Wan 2.2
+Fun Control for poses and plates (E68c), Wan Move for drawn motion (E68d), VACE for repairing and widening a take (E68f); E68e (LTX-2.5) waits
+on the author's access request; 56 GB of losers deleted, ≈ 118 GB of candidates kept. Nothing built yet — each proposal a decision first.

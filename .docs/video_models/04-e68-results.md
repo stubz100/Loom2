@@ -42,3 +42,24 @@ rows are E68a's (5.2 s at 24 fps).
 S2V's time per second of clip (≈ 53 vs 86 s), any length by its windows (11.9 s held), the still kept exactly. **H3** stays the quick
 alternative for a line of ≤ 5 s (half InfiniteTalk's time, E68a). **HuMo** is out — it does not keep the shot's picture (a subject-reference
 model, against G4) and its sync is under the bar: its weights deleted (22 GB). S2V would be replaced when InfiniteTalk is built.
+
+## E68c — Clay's passes driving other models (run 2026-11-17 09:57–10:10)
+
+`engine/spikes/e68c_control.py`; the passes of Followed's market walk (final `fin_3dfcdecf`), the first 5 s. Weights fetched: Wan 2.2 Fun Control
+A14B fp8 pair (26.6 GB), H3's Fun ControlNet Union 2.0 bf16 (7.8 GB). The baselines are the product's own takes of that final (2026-11-04).
+
+| Case | Method | Time · VRAM peak | Score | Reading |
+| --- | --- | --- | --- | --- |
+| **C1** a character's performance in its window (480×848: the placed reference + the window's pose) | Wan Animate (the product's take) | E19: 264–297 s a window | PCK **1.0** · FaceSim 0.14 | the bar |
+| | **Wan 2.2 Fun Control** (reference as its image, the pose as control; Lightning 2 + 2) | **118 s** · 8.8 GB | PCK **1.0** · FaceSim 0.21 | the same figure on the same plain backdrop, the pose exactly — **equal to Animate at under half its time** |
+| | H3 Ref2VA + ControlNet (reference as `<Picture 1>`) | 172 s · 8.5 GB | PCK 0.995 · FaceSim 0.07 | follows the pose but re-draws her (hair loose, another face) and invents a street behind her (the prompt named a market — partly the test's doing); a layer that brings its own background is wrong for Layered |
+| **C2** the plate along the path (the scene's camera: the plate's still + the bare set's depth) | LTX-2.3 (the product's plate) | E5b: ≈ 141 s / 121 f | depth ρ 0.48 | the bar (the metric's ceiling from the still: 0.19 — the still and the pass line up loosely; the clips' scores are comparable among themselves) |
+| | **Wan 2.2 Fun Control** on the depth | 188 s · 8.8 GB | depth ρ **0.51** | holds the street steadiest, the couple walk in it — **at least LTX's** |
+| | H3 Ref2VA + ControlNet on the depth | 181 s · 8.4 GB | depth ρ 0.28 | pushes in until the couple fill the frame — the depth not followed |
+
+FaceSim is blind on these small faces (D164); the sheet is the look (`engine/spikes/out/e68c/sheet.jpg`).
+
+**E68c verdicts proposed:** **Wan 2.2 Fun Control** is the control candidate — as an alternate engine for a character's performance (F8,
+beside Wan Animate: the same adherence in under half the time), for the plate along the path (F13, beside LTX) and the stage clip's guided
+method (F7, Wan's look on Clay's blocking). H3's ControlNet is out for now (it re-draws the figure and does not hold the depth): its weights
+deleted (7.8 GB).

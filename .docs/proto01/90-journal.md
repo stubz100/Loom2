@@ -17664,3 +17664,13 @@ held (FaceSim 0.80–0.82), 312–324 s per 6.1 s, 775 s per 11.9 s. S2V at Fast
 1.7B re-draw the person from the reference (hood down, hair loose, a hand added) and stay under the bar (0.25–0.40) — out; their weights and
 Whisper deleted (22 GB). H3 (E68a): 0.59 / 0.46 in 120–138 s per 5.2 s. Results in `.docs/video_models/04-e68-results.md`; sheet
 `engine/spikes/out/e68b/sheet.jpg` (sent). Next: E68c (control on Clay's passes).
+
+## 2026-11-17 10:10 — E68c: Clay's passes driving other models — Wan 2.2 Fun Control the candidate, H3's ControlNet out
+
+`engine/spikes/e68c_control.py` (09:57–10:10) on Followed's market walk (final fin_3dfcdecf, first 5 s); weights fetched (`--only e68c`, 34.4 GB).
+C1 a character in its window: the product's Wan Animate take PCK 1.0; Wan 2.2 Fun Control PCK 1.0 in 118 s (Animate 264–297 s, E19), the same
+figure on the same plain backdrop; H3 Ref2VA + ControlNet Union 2.0 PCK 0.995 in 172 s but re-draws her and adds a street (the prompt's
+market partly to blame). C2 the plate on the bare set's depth: the product's LTX plate ρ 0.48; Fun Control ρ 0.51 in 188 s, the street held;
+H3 ρ 0.28, pushes in on the couple. Fun Control proposed for F8 / F13 / F7 beside Animate and LTX; H3's ControlNet deleted (7.8 GB). The
+SDPose and DA3 scorers reused from E10 (PCK on the layer's keypoints moved into its window by `finals.to_window`). Results in
+`.docs/video_models/04-e68-results.md`; sheet sent. Next: E68d (motion drawn as a path, Wan Move).

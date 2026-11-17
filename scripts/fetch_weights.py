@@ -170,6 +170,12 @@ MANIFEST = [
     dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/diffusion_models/humo_17B_fp8_e4m3fn.safetensors", dest="diffusion_models", license="apache-2.0 (bytedance-research/HuMo)"),
     dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/diffusion_models/humo_1.7B_fp16.safetensors", dest="diffusion_models", license="apache-2.0 (bytedance-research/HuMo)"),
     dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/audio_encoders/whisper_large_v3_fp16.safetensors", dest="audio_encoders", license="apache-2.0 (openai/whisper-large-v3)"),
+    # E68c (.docs/video_models 03): control on Clay's passes — Wan 2.2 Fun Control A14B (the fp8 scaled pair) and H3's Fun ControlNet Union 2.0
+    #      (bf16: the int8 convrot repacks give NaN / black on gfx1201, D30). The H3 ControlNet lost E68c (re-draws the figure, ignores the depth):
+    #      deleted 2026-11-17 — the entry kept as the record.
+    dict(spike="e68c", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-Control)"),
+    dict(spike="e68c", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-Control)"),
+    dict(spike="e68c", repo="Comfy-Org/MiniMax-H3", file="model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_bf16.safetensors", dest="model_patches", license="minimax-h3-community (D192; alibaba-pai's ControlNet Union 2.0 under the same agreement)"),
 ]
 
 

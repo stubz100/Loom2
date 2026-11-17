@@ -1028,6 +1028,7 @@ class Cancelled(Out):
 
 class QueueState(Open):
     paused: bool
+    halted: str | None = None            # 2026-11-17: why the queue stopped itself (a GPU fault, a stalled engine)
     running: str | None = None
     counts: dict[str, int]
     last_warm_group: str | None = None

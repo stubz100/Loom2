@@ -130,3 +130,18 @@ describe('onEvents', () => {
     expect(got).toEqual(['queue.state', 'project.closed'])
   })
 })
+
+describe('banners', () => {
+  it('a halted queue (a GPU fault) says why and offers Resume; a plain pause says only that', () => {
+    route(frame('queue.state', { paused: true, halted: 'GPU fault — the engine was stopped', counts: {} }))
+    const halted = useSession.getState().banners().find((b) => b.id === 'halted')
+    expect(halted?.kind).toBe('error')
+    expect(halted?.text).toContain('GPU fault')
+    expect(halted?.action?.label).toBe('Resume')
+    expect(useSession.getState().banners().some((b) => b.id === 'paused')).toBe(false)
+    route(frame('queue.state', { paused: true, halted: null, counts: {} }))
+    const ids = useSession.getState().banners().map((b) => b.id)
+    expect(ids).toContain('paused')
+    expect(ids).not.toContain('halted')
+  })
+})

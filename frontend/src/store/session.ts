@@ -252,7 +252,9 @@ export const useSession = create<SessionState>()(
         const out: Banner[] = []
         if (s.backendError) out.push({ id: 'backend', kind: 'error', text: `Orchestrator unavailable: ${s.backendError}`, action: { label: 'Retry', run: () => void s.init() } })
         for (const [i, note] of (s.queue?.recovery ?? []).entries()) out.push({ id: `recovery-${i}`, kind: 'error', text: note })
-        if (s.queue?.paused && s.queue.resumed_unclean) out.push({ id: 'resumed', kind: 'warn', text: 'Queue paused — resumed from last session with the interrupted job re-queued.', action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
+        // 2026-11-17: a GPU fault or a stalled engine stopped the engine and paused the queue — the author resumes once the card is checked
+        if (s.queue?.paused && s.queue.halted) out.push({ id: 'halted', kind: 'error', text: `${s.queue.halted}. Queue paused — resume once the card is checked.`, action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
+        else if (s.queue?.paused && s.queue.resumed_unclean) out.push({ id: 'resumed', kind: 'warn', text: 'Queue paused — resumed from last session with the interrupted job re-queued.', action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
         else if (s.queue?.paused) out.push({ id: 'paused', text: 'Queue paused.', action: { label: 'Resume', run: () => void s.pauseQueue(false) } })
         if (s.engine && !s.engine.running && s.engine.last_error) out.push({ id: 'engine', kind: 'error', text: `Engine down: ${s.engine.last_error}`, action: { label: 'Restart', run: () => void s.engineAction('restart') } })
         const missing = s.models.filter((m) => m.health === 'missing' && !m.retired)

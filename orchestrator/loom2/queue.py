@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .catalogue import Catalogue
 from .config import AppState
 from .engine.client import EngineError
-from .engine.follow import EngineFollower
+from .engine.follow import EngineFollower, gpu_fault
 from .engine.finishers import finisher_for, run_cpu
 from .engine.graphs import CompileError, estimate_vram_gb, recipe_te_id, recipe_weights, ref_load
 from .models import registry
@@ -115,7 +115,8 @@ class JobQueue:
         self._last_group: str | None = None
         self._object_info: dict | None = None
         self._object_info_at: float | None = None
-        self.follower = EngineFollower(engine, hub, lambda: self.app.settings, self.pause)    # D64: engine/follow.py
+        self.halted: str | None = None           # 2026-11-17: why the queue stopped itself (a GPU fault, a stall) — cleared by Resume
+        self.follower = EngineFollower(engine, hub, lambda: self.app.settings, self.halt)     # D64: engine/follow.py
         self._cancel_requested: set[str] = set()
         self._usage_cache: tuple[float, int] | None = None   # V20: the project's asset bytes, as of (monotonic, bytes)
         self._t0 = time.time()
@@ -146,6 +147,7 @@ class JobQueue:
             self.paused = True
             data = dict(empty)
         self.paused = bool(data.get("paused")) or bool(self.recovery)          # a quarantined queue file starts paused
+        self.halted = data.get("halted") if self.paused else None               # a GPU fault's pause outlives a restart of loom2 (and of the machine)
         for j in data.get("jobs", []):
             try:
                 rec = JobRecord.model_validate(j)
@@ -170,7 +172,7 @@ class JobQueue:
         the newest snapshot in a thread (`fsio.replace` may retry for ~0.6 s under antivirus locks). Without a running loop, and for the
         shutdown mark and `sync` (the load at start, before any writer exists), the write is synchronous. `await flush()` where the state
         must be on disk before going on."""
-        snap = {"schema_version": QUEUE_SCHEMA_VERSION, "paused": self.paused, "clean_shutdown": clean_shutdown, "saved_at": utc_now(),
+        snap = {"schema_version": QUEUE_SCHEMA_VERSION, "paused": self.paused, "halted": self.halted, "clean_shutdown": clean_shutdown, "saved_at": utc_now(),
                 "jobs": [j.model_dump() for j in self.jobs.values()]}
         try:
             loop = asyncio.get_running_loop()
@@ -513,8 +515,14 @@ class JobQueue:
         self.persist()
         self.hub.broadcast("queue.state", self.state())
 
+    def halt(self, reason: str) -> None:
+        """The queue stops itself: a GPU fault or a stalled engine (the engine already stopped). Nothing more runs until the author resumes."""
+        self.paused, self.halted = True, reason
+        self.persist()
+        self.hub.broadcast("queue.state", self.state())
+
     def unpause(self) -> None:
-        self.paused = False
+        self.paused, self.halted = False, None
         self.persist()
         self.hub.broadcast("queue.state", self.state())
         self._wake.set()
@@ -533,7 +541,7 @@ class JobQueue:
         return c
 
     def state(self) -> dict:
-        return {"paused": self.paused, "running": self._running_id, "counts": self.counts(), "last_warm_group": self._last_group,
+        return {"paused": self.paused, "halted": self.halted, "running": self._running_id, "counts": self.counts(), "last_warm_group": self._last_group,
                 "resumed_unclean": self.resumed_unclean, "recovery": list(self.recovery) + list(getattr(self.catalogue, "recovery", []) or [])}
 
     def _check_extend(self, recipe: Any, spec: Any) -> None:
@@ -776,6 +784,15 @@ class JobQueue:
         except OSError as e:  # noqa: BLE001
             log.debug("cleanup after %s: %s", job.id, e)
 
+    async def _gpu_fault(self, job: JobRecord) -> None:
+        """2026-11-17: the GPU faulted under this job (or the engine died under it). Nothing more may be sent to that engine — the next job
+        took the machine down — so it is stopped (never restarted here), this job fails and the queue halts until the author resumes."""
+        what = "the engine died" if (job.error or "").startswith("engine process died") else "GPU fault"
+        log.error("job %s: %s (%s) — stopping the engine and halting the queue", job.id, what, job.error)
+        done = await self.follower.stop_engine()
+        self._fail(job, f"{what}: {job.error} — {done}; queue paused")
+        self.halt(f"{what[0].upper()}{what[1:]} — {done.split(' — ')[0]}")
+
     def _engine_unavailable(self, job: JobRecord, why: str) -> None:
         """C2: the engine failed to launch — that is the engine's problem, not this job's. The job goes back to queued, the queue
         pauses and the banners say why, instead of every queued job failing in turn, a health timeout each."""
@@ -938,6 +955,9 @@ class JobQueue:
                 self._finish_cancelled(job)
                 return
             if not ok:
+                if self.halted is None and ((job.error or "").startswith("engine process died") or gpu_fault(" ".join([job.error or ""] + job.log_tail[-8:]))):
+                    await self._gpu_fault(job)
+                    return
                 self._fail(job, job.error or "engine reported an error")
                 return
             await self.irreversible(job)                     # C8: the engine's work is done; what follows must never run twice

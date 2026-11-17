@@ -160,9 +160,56 @@ async def test_stall_watchdog_fails_job_restarts_engine_and_pauses(tmp_path: Pat
         assert j.status == "failed" and "stalled" in (j.error or "")
         assert rig.queue.paused and rig.queue.state()["running"] is None
         assert rig.fake.interrupts >= 1
-        assert rig.engine.restarts == 0 and "adopted" in j.error and "could not be restarted" in j.error   # V19: the fake is adopted, not loom2's to restart
+        assert rig.engine.restarts == 0 and "adopted" in j.error and "cannot be stopped" in j.error   # V19: the fake is adopted, not loom2's to stop
+        assert rig.queue.state()["halted"] and "stalled" in rig.queue.state()["halted"]                  # 2026-11-17: the banner says why
     finally:
         await rig.close()
+
+
+# ---- 2026-11-17: a GPU fault halts the queue -----------------------------------------------------------------
+async def test_gpu_fault_halts_the_queue_and_sends_nothing_more(tmp_path: Path, object_info):
+    """The machine went down when the next job was sent to a faulted GPU: the faulted job fails, the queue halts with the reason, the job
+    after it stays queued and never reaches the engine; Resume clears the reason."""
+    rig = Rig(tmp_path, object_info, behaviour="fault")
+    try:
+        rig.queue.load()
+        await rig.queue.start()
+        a, b = (rig.queue.submit({"kind": "t2i", "prompt_text": f"a cat {k}", "seeds": [1], "width": 64, "height": 64})[0] for k in (1, 2))
+        j = await rig.wait(a.id)
+        assert j.status == "failed" and j.error.startswith("GPU fault") and "queue paused" in j.error, j.error
+        await asyncio.sleep(0.5)
+        st = rig.queue.state()
+        assert st["paused"] and st["halted"].startswith("GPU fault"), st
+        assert rig.queue.get(b.id).status == "queued" and len(rig.fake.prompts) == 1, "a job was sent to the faulted engine"
+        on_disk = json.loads(rig.ws.queue_path.read_text(encoding="utf-8"))
+        assert on_disk["halted"].startswith("GPU fault")                                    # survives a restart of loom2
+        q2 = JobQueue(rig.ws, rig.app, rig.engine, rig.roster, rig.catalogue, rig.hub)
+        q2.load()
+        assert q2.paused and q2.state()["halted"].startswith("GPU fault")
+        rig.queue.unpause()
+        assert rig.queue.state()["halted"] is None
+    finally:
+        await rig.close()
+
+
+async def test_an_ordinary_engine_error_does_not_halt_the_queue(tmp_path: Path, object_info):
+    rig = Rig(tmp_path, object_info, behaviour="error")
+    try:
+        rig.queue.load()
+        await rig.queue.start()
+        a, b = (rig.queue.submit({"kind": "t2i", "prompt_text": f"a cat {k}", "seeds": [1], "width": 64, "height": 64})[0] for k in (1, 2))
+        assert (await rig.wait(a.id)).status == "failed" and (await rig.wait(b.id)).status == "failed"
+        assert not rig.queue.paused and rig.queue.state()["halted"] is None and len(rig.fake.prompts) == 2
+    finally:
+        await rig.close()
+
+
+def test_gpu_fault_words():
+    from loom2.engine.follow import gpu_fault
+    assert gpu_fault("TextGenerateLTX2Prompt: aimdo memory compile error")
+    assert gpu_fault("torch.AcceleratorError: CUDA error: unspecified launch failure")
+    assert not gpu_fault("KSampler: fake failure")
+    assert not gpu_fault("torch.OutOfMemoryError: HIP error: out of memory")     # OOM fails the job only
 
 
 async def test_hung_history_poll_does_not_crash_the_job(tmp_path: Path, object_info):

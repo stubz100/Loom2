@@ -17715,3 +17715,31 @@ adds lights the still never had. 1920×1088 two-stage on bench 01: 557 s (3 refi
 16 GB card. Reading: LTX-2.3 stays for every current LTX function; LTX-2.5 proposed for U12 (a 1080p tier on the image-to-video form) and its
 weights kept as that candidate (deleted if U12 is not adopted). E68 complete; results and summary in `.docs/video_models/04-e68-results.md`;
 sheet sent. F: 167 GB free.
+
+## 2026-11-17 15:39 — E68h stopped: the GPU faulted in the prompt enhancer, the next job crashed the machine
+
+`engine/spikes/e68h_ltx25_more.py` started 15:22 (fetch `--only e68h`: the conv VAE, the duration head, the temporal ×2 upscaler, Gemma-4
+E2B-it bf16; the DFR pixel IC-LoRA is gated — `e68h2`, the author's access owed). Its first job, LTX's prompt enhancer
+(`TextGenerateLTX2Prompt` on Gemma-4 E2B, 9.7 GB staged), generated 84 tokens at ≈ 50 tok/s and then the GPU stopped answering — ROCm
+`hipErrorLaunchFailure` ("unspecified launch failure"), the job hung 10 min and failed 15:33:25 ("aimdo memory compile error"). The script
+sent the next job to the faulted device and the machine hard-reset (Kernel-Power 41, bugcheck 0, no WHEA error, no dump); back up 15:34.
+A light, bursty load an hour after 30 min of LTX-2.5 sampling ran clean — read as a driver fault in the text-generation path, not heat
+(no temperature is logged; not ruled out). The 2026-11-14 15:58 reset was out of sleep with no GPU job. Changes: the enhancer is not run on
+the GPU (default cases drop it; on the CPU would be a decision of its own); the spike stops on the first fault, error or timeout — no job is
+ever sent after one — and stops the engine. The rest of E68h (duration, Draft, multishot) waits for the author's go-ahead.
+
+## 2026-11-17 16:09 — the queue halts on a GPU fault (the crash's lesson in the product)
+
+The author asked whether loom2's own queue does what the spike did. It did: an engine error ended the job and the queue sent the next job to
+the same engine — on a faulted GPU, the 15:33 crash. Only a silent stall paused the queue, and that path restarted the engine at once (a new
+process initialising the hung card). Now (`engine/follow.py`, `queue.py`): `gpu_fault()` reads the engine's error and traceback for ROCm's
+and torch's words for a faulted device (`unspecified launch failure`, `hipError…`, `AcceleratorError`, `CUDA error` / `HIP error`,
+`illegal memory access`, `aimdo memory compile error`; out-of-memory is not one — it fails the job only); a fault, or the engine dying under a
+job, fails that job, **stops** the engine (never restarted there; an adopted engine is sent nothing more and the job says to stop it by hand)
+and halts the queue with the reason (`JobQueue.halt`, `QueueState.halted`, kept in queue.json so it outlives a restart of loom2 or the
+machine). The stall watchdog stops the engine instead of restarting it. The banner: "GPU fault — the engine was stopped. Queue paused —
+resume once the card is checked." with Resume, which clears the reason; the next job starts a fresh engine. The fake engine's `fault`
+behaviour sends the 15:33 words; tests: the faulted job fails, the next stays queued and never reaches the engine, the reason survives a
+reload; an ordinary error does not halt; the fault words (OOM excluded); the stall test now expects a stop. Offline 924 passed; Vitest 833
++ 3 skipped (the banner); build; lint 63 (baseline); settings audit 335/0; exposure audit 16 owed; e2e 96/96 alone. Vitest run beside the
+offline suite fails whole files ("failed to find the runner") — run it alone.

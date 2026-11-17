@@ -4,7 +4,8 @@ drives (`/system_stats`, `/object_info`, `/upload/image`, `/prompt`, `/history/{
 already listens on the configured port.
 
 Behaviours: "success" (writes a PNG under `<output_dir>/loom2/` and streams executing → progress → execution_success),
-"silent" (accepts the prompt and never speaks again: the stall watchdog's case), "error" (execution_error).
+"silent" (accepts the prompt and never speaks again: the stall watchdog's case), "error" (execution_error), "fault" (execution_error with
+ROCm's words for a faulted GPU — the queue must halt).
 The output image takes the size of the last uploaded `image.png` so inpaint paste-back gets the engine size it asked for.
 """
 from __future__ import annotations
@@ -157,9 +158,13 @@ class FakeComfy:
         await self._send({"type": "executing", "data": {"prompt_id": pid, "node": "1"}})
         if self.behaviour == "silent":
             return
-        if self.behaviour == "error":
+        if self.behaviour in ("error", "fault"):            # fault: what ROCm reported on 2026-11-17 when the GPU itself faulted
+            msg = "fake failure" if self.behaviour == "error" else "aimdo memory compile error"
+            tb = ["boom"] if self.behaviour == "error" else ["torch.AcceleratorError: CUDA error: unspecified launch failure",
+                                                              "Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/"]
             self.histories[pid] = {"outputs": {}, "status": {"completed": True, "status_str": "error"}}
-            await self._send({"type": "execution_error", "data": {"prompt_id": pid, "node_type": "KSampler", "exception_message": "fake failure", "traceback": ["boom"]}})
+            await self._send({"type": "execution_error", "data": {"prompt_id": pid, "node_type": "TextGenerateLTX2Prompt" if self.behaviour == "fault" else "KSampler",
+                                                                  "exception_message": msg, "traceback": tb}})
             return
         for v in (1, 2):
             await self._send({"type": "progress", "data": {"prompt_id": pid, "value": v, "max": 2, "node": "1"}})

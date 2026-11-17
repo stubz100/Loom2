@@ -13701,6 +13701,8 @@ export interface components {
             counts: {
                 [key: string]: number;
             };
+            /** Halted */
+            halted?: string | null;
             /** Last Warm Group */
             last_warm_group?: string | null;
             /** Paused */

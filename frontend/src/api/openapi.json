@@ -20648,6 +20648,17 @@
             "title": "Counts",
             "type": "object"
           },
+          "halted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halted"
+          },
           "last_warm_group": {
             "anyOf": [
               {

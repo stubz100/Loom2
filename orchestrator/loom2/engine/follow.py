@@ -18,9 +18,20 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("loom2.queue")
 
+# What the engine says once the GPU itself has faulted (ROCm / torch): the device is gone for that process, and a further job sent to it took
+# the machine down on 2026-11-17 (journal 15:39). An out-of-memory error is not one of these: it fails the job and the queue goes on.
+GPU_FAULT_MARKERS = ("unspecified launch failure", "hiperror", "acceleratorerror", "cuda error", "hip error", "device-side assert",
+                     "aimdo memory compile error", "illegal memory access", "device lost")
+
+
+def gpu_fault(text: str | None) -> bool:
+    """The engine's error reads as a faulted GPU (not an ordinary node error)."""
+    t = (text or "").lower()
+    return any(m in t for m in GPU_FAULT_MARKERS) and "out of memory" not in t
+
 
 class EngineFollower:
-    def __init__(self, engine: Any, hub: Any, settings: Callable[[], Any], on_stall: Callable[[], None]) -> None:
+    def __init__(self, engine: Any, hub: Any, settings: Callable[[], Any], on_stall: Callable[[str], None]) -> None:
         self.engine, self.hub, self.settings, self.on_stall = engine, hub, settings, on_stall
         self.events: asyncio.Queue[EngineEvent] = asyncio.Queue()
         self._ws_task: asyncio.Task | None = None
@@ -55,22 +66,30 @@ class EngineFollower:
                 return
             await asyncio.sleep(1.0)
 
+    async def stop_engine(self) -> str:
+        """A hung or faulted GPU: our engine is stopped, never restarted here — a new process initialising the same card is the next job's
+        risk, and the author decides when to resume (2026-11-17). An engine started outside loom2 (V19) cannot be stopped from here; it is sent
+        nothing more. Returns what was done, for the job."""
+        if getattr(self.engine, "adopted", False) and getattr(self.engine, "proc", None) is None:
+            return "the engine was started outside loom2 (adopted) and cannot be stopped from here — stop it with scripts/engine-stop.ps1"
+        try:
+            await asyncio.wait_for(self.engine.stop(), 60.0)
+            return "the engine was stopped"
+        except Exception as e:  # noqa: BLE001
+            return f"the engine could not be stopped ({e})"
+
     async def recover(self, job: JobRecord, why: str) -> None:
-        """A stalled job means a hung GPU context (the 2026-10-05 TDR): interrupt, restart the engine, pause the queue
-        so the next job does not walk into the same wall (06 §10)."""
-        log.error("job %s: %s — restarting the engine and pausing the queue", job.id, why)
+        """A stalled job means a hung GPU context (the 2026-10-05 TDR): interrupt, stop the engine, pause the queue so the next job does not
+        walk into the same wall (06 §10). The engine is not restarted until the queue is resumed (2026-11-17)."""
+        log.error("job %s: %s — stopping the engine and pausing the queue", job.id, why)
         job.log_tail.append(why)
         try:
             await asyncio.wait_for(self.engine.client.interrupt(), 5.0)
         except Exception:
             pass
-        try:
-            await asyncio.wait_for(self.engine.restart(), 90.0)
-            job.error = f"{why} — engine restarted, queue paused"
-        except Exception as e:  # noqa: BLE001
-            job.log_tail.append(f"engine restart failed: {e}")                 # V19: an adopted engine is not ours to restart — the job says so
-            job.error = f"{why} — the engine could not be restarted ({e}); queue paused"
-        self.on_stall()
+        done = await self.stop_engine()
+        job.error = f"{why} — {done}; queue paused"
+        self.on_stall("The engine stalled (a GPU hang?) — " + done.split(" — ")[0])
 
     async def alive(self) -> bool:
         """Supervised: the process is alive. Adopted: it answers within 10 s (a slow answer counts as alive —

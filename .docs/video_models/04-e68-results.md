@@ -63,3 +63,22 @@ FaceSim is blind on these small faces (D164); the sheet is the look (`engine/spi
 beside Wan Animate: the same adherence in under half the time), for the plate along the path (F13, beside LTX) and the stage clip's guided
 method (F7, Wan's look on Clay's blocking). H3's ControlNet is out for now (it re-draws the figure and does not hold the depth): its weights
 deleted (7.8 GB).
+
+## E68d — motion drawn as a path (run 2026-11-17 10:29–10:45)
+
+`engine/spikes/e68d_move.py`; Wan-Move 14B 480P (on Wan 2.1 I2V; Kijai's fp8 repack, Apache-2.0, 15.3 GB fetched) on ComfyUI's template (lightx2v,
+6 steps, CFG 1, er_sde), 832×480, 81 f at 16 fps. Each path with it (strength 1) and without (strength 0: the same model, words and seed).
+Score: a 32-px patch at the path's start tracked frame to frame (NCC) — its distance to where the path puts it (checked on a synthetic slide:
+0.5 px when followed, 20 px when static).
+
+| Path | With the path | Words only | Reading |
+| --- | --- | --- | --- |
+| hand — the compass raised toward her face (130 px) | **25 px** off on average (74 px at the end) · 166 s | 80 px (167 px at the end) · 151 s | the compass rises to her face as drawn; with words her arm swings the other way |
+| walk — her body left across the alley (175 px) | **13 px** (36 px at the end) · 159 s | 55 px (56 px) · 151 s | the point travels along the line — partly by the camera tracking with her rather than by her steps; with words she turns her back |
+| camera — three background points left 0.08 (67 px) | **5 px** (4.5 px at the end) · 155 s | 35 px (74 px) — the background moved 2 px | **a pan as drawn**; words alone never move Wan's camera (E4b) |
+
+VRAM 7.0–9.0 GB peak.
+
+**E68d verdict proposed:** **Wan Move** is the motion-path candidate (U2, and F4 beside Fun-Camera: any move drawn, not only a listed one),
+at Fun-Camera's time (150–166 s vs 105–168 s). For the form: a drawn path may be honoured by moving the camera instead of the thing — the
+author should be able to pin points that must stay (a still track) as well as draw the ones that move. The weights stay.

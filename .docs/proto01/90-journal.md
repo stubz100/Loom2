@@ -17674,3 +17674,11 @@ market partly to blame). C2 the plate on the bare set's depth: the product's LTX
 H3 ρ 0.28, pushes in on the couple. Fun Control proposed for F8 / F13 / F7 beside Animate and LTX; H3's ControlNet deleted (7.8 GB). The
 SDPose and DA3 scorers reused from E10 (PCK on the layer's keypoints moved into its window by `finals.to_window`). Results in
 `.docs/video_models/04-e68-results.md`; sheet sent. Next: E68d (motion drawn as a path, Wan Move).
+
+## 2026-11-17 10:45 — E68d: motion drawn as a path — Wan Move works
+
+`engine/spikes/e68d_move.py` (10:29–10:45); Wan-Move 14B 480P fetched (`--only e68d`, 15.3 GB, Apache-2.0). Three paths with and without
+(strength 0, same words and seed), a tracked patch's distance to the path: the compass raised 25 px off (words only 80), a walk 13 px (55),
+a camera pan 5 px (35 — words alone moved the background 2 px, as E4b). 150–166 s per 5 s at 7–9 GB. The walk's point is partly carried by
+the camera tracking with her — a product form wants still points beside moving ones. Proposed for U2 / F4. Results in
+`.docs/video_models/04-e68-results.md`; sheet sent. Next: E68e (LTX-2.5).

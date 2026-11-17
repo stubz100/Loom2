@@ -176,6 +176,8 @@ MANIFEST = [
     dict(spike="e68c", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-Control)"),
     dict(spike="e68c", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-Control)"),
     dict(spike="e68c", repo="Comfy-Org/MiniMax-H3", file="model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_bf16.safetensors", dest="model_patches", license="minimax-h3-community (D192; alibaba-pai's ControlNet Union 2.0 under the same agreement)"),
+    # E68d (.docs/video_models 03): motion drawn as a path — Wan-Move 14B 480P (Wan 2.1 I2V based) in Kijai's fp8 scaled repack (ComfyUI's template).
+    dict(spike="e68d", repo="Kijai/WanVideo_comfy_fp8_scaled", file="WanMove/Wan21-WanMove_fp8_scaled_e4m3fn_KJ.safetensors", dest="diffusion_models", license="apache-2.0 (Ruihang/Wan-Move-14B-480P)"),
 ]
 
 

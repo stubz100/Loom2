@@ -11,6 +11,7 @@ Each part as it is measured; the verdicts become decisions only after the author
 | E68c Clay's passes | **Wan 2.2 Fun Control** (pose PCK 1.0 in 118 s; depth ρ 0.51) | Wan Animate (F8), LTX's plate (F13), the guided stage clip (F7) | the Fun Control pair (26.6 GB) — H3's ControlNet deleted |
 | E68d motion drawn | **Wan Move** (5–25 px off a drawn path vs 35–80 with words) | Fun-Camera's list of moves (F4); new U2 | Wan Move fp8 (15.3 GB) |
 | E68e LTX-2.5 | **1080p from the model** (U12: 1920×1088 two-stage in 557 s, 9.6 GB, FaceSim 0.77); **not** at Draft — identity equal to 2.3, twice as slow | LTX-2.3 stays for F1–F3, F5, F7, F12, F13 | the 2.5 transformer bf16, Gemma-4 12B, both VAEs, the ×2 upscaler (66 GB) |
+| E68h LTX-2.5's other improvements | **native multishot, each shot's still at its cut** (hard cuts on the frame, the face held across the cuts: the market shot 0.51 to the close-up vs 0.14 as separate clips; 261 s for 10 s vs 301 s); warm Draft 124–126 s (≈ 2.3's); the enhancer on the CPU only (16–24 min a prompt; the face 0.81 vs 0.75, no invented lights) | separate clips per shot (F1) | the conv VAE, the duration head, the temporal ×2 upscaler, Gemma-4 E2B (11.5 GB) — DFR owed (its IC-LoRA gated) |
 | E68f repair | **VACE** repairs a masked part (3.6 levels outside) and widens a take | new U5 / U6 | the Fun VACE pair + T2V Lightning (34.6 GB) — Fun Inpaint deleted |
 | E68g Kandinsky 5 | — **not run**: its VAE is HunyuanVideo's (licence excludes the EU, D17) | — | — |
 
@@ -123,6 +124,45 @@ What 2.5 adds is **U12, 1080p made by the model**: 1920×1088 × 121 f in 9.3 mi
 the only native 1080p clip measured on this rig (the clip upscaler took 18 min and was not offered, D153). **Proposed** for U12 as a hero
 tier on the image-to-video form (*1080p* beside Draft / Fast), with LTX-2.3 kept as the default. A warm run (the same model twice) was not
 measured; the cold numbers are what a storyboard session meets. The weights (66 GB) stay as the U12 candidate; they go if U12 is not adopted.
+
+## E68h — LTX-2.5's other improvements (run 2026-11-17 15:22, crash; CPU 16:12–17:55; GPU 17:56–18:33)
+
+The model card's list, the author's ask; native multishot measured as a way to finish an episode (the author opted in). Fetched (`--only e68h`):
+the conv VAE, the duration head, the temporal ×2 upscaler, Gemma-4 E2B-it bf16 (Comfy-Org, Apache-2.0); DFR's pixel IC-LoRA is in its own
+gated repository (`e68h2`, the author's access owed — DFR not run). Scripts `engine/spikes/e68h_ltx25_more.py` (GPU) and
+`e68h_enhance_cpu.py` (the enhancer); sheet `engine/spikes/out/e68h/sheet.jpg`.
+
+**The prompt enhancer faulted the GPU.** Its first job (`TextGenerateLTX2Prompt` on E2B, 9.7 GB) generated 84 tokens at ≈ 50 tok/s, then ROCm
+reported `hipErrorLaunchFailure`; the job hung 10 min, the spike sent the next job and the machine hard-reset (journal 15:39). Since then
+every spike stops on the first fault and the product's queue halts on one (journal 16:09). **On the CPU** — a second engine with `--cpu`, the
+GPU hidden from the process, checked in `/system_stats` before anything is sent — it is safe but slow: fp16 24 s a token, fp32 22 s, fp32 on
+4 threads 21 s, bf16 or 16 torch threads slower still, **fp32 on one thread 2.3 s** (the ROCm wheel's threaded CPU path, as with Kokoro). At
+temperature 0.01 E2B wrote its paragraph twice and ran to the 600-token limit: 1454 / 975 / 1081 s for bench 01, bench 05 and the multishot
+screenplay (half that with a stop or a shorter limit). The text describes the still well (her braids, the hood, the neon, the compass),
+adds a soundscape, keeps the camera as asked; on bench 05 it calls the hood a sweatshirt and adds a piano; in the screenplay "Cut to" became
+"A moment later, a medium shot".
+
+| Part | What ran | Time · VRAM peak | Measured | Reading |
+| --- | --- | --- | --- | --- |
+| duration | `LTXVDurationPredictor` on bench 01–05 and the screenplay | 51 s · 9.4 GB | 4.0 · 5.3 · 3.8 · 5.8 · 4.6 s; the three-shot screenplay 7.2 s | sensible lengths; under D197 a shot's length is its scene's — a suggestion at most |
+| Draft, warm | LTX-2.5 bench 01, the model loaded by the duration job | 217 s (part load) · 10.4 GB; bench 05 **126 s** · 9.3 GB | FaceSim 0.63 / 0.75 | **warm LTX-2.5 ≈ 125 s** — LTX-2.3's warm Draft is 141 s (E5b): E68e's "twice as slow" is the cold load only |
+| conv VAE | bench 01, the conv VAE for encode and decode | 138 s (its load included) · **8.7 GB** | FaceSim 0.65, edges 470 vs 380 | looks the same as the diffusion decoder; 1.7 GB less at the peak; its speed gain not shown |
+| enhanced | bench 01 / 05 with E2B's text | 124 s / 124 s · 9.0 / 9.4 GB | FaceSim 0.64 (plain 0.63) / **0.81** (plain 0.75) | bench 01 keeps the alley — the plain prompt's run invented a red neon door; bench 05 holds the face better |
+| multishot: separate | the three shots as three clips (today's way), 81 f each | 3 × 100 s = 301 s · 9.4 GB | each shot to its still 0.57 · 0.05 · 0.74; to the close-up's face 0.34 · **0.14** · 0.74; cuts at 81, 162 | the bar |
+| multishot: prompt | one pass, the first still + the screenplay, 241 f | 565 s · 9.3 GB | soft cuts (2.7 / 1.7 × the median change) at 91, 181; 0.63 · 0.00 · 0.32 | **invents its own shots**: a lantern-lit flower market, the close-up in that market — the second and third stills never reached |
+| **multishot: guided** | one pass, each shot's still placed at its cut (`LTXVAddGuide` at 80 and 160) + the screenplay | **261 s · 7.9 GB** | **hard cuts at 79, 162** (21.5 / 33.1 ×); to its still 0.54 · 0.01 · **0.77**; to the close-up **0.33 · 0.51 · 0.77** | each shot starts on its still and the face holds across the cuts — the market shot's face is the close-up's (0.51 vs 0.14); the close-up's light warms to match; faster than three clips |
+| multishot: guided + enhanced | as guided, E2B's screenplay | 264 s · 9.4 GB | cuts at 80, 162; 0.47 · 0.06 · 0.81; to the close-up 0.25 · 0.20 · 0.81 | no gain over the plain screenplay |
+
+FaceSim is weak on the market shot's small face (as noted for clips before) — read its 0.51 against 0.14 with the sheet beside it.
+
+**Reading.** (1) **Native multishot works for finishing an episode when every shot's still is placed at its cut**: the cuts land on the
+frame, each shot starts on its own picture, the character's face and the light carry across the cuts, and three shots take 261 s against 301 s
+as separate clips. From the first still and words alone it is no use to a storyboard — it writes its own shots. Measured: three shots, 10 s,
+Draft 1024×576; longer runs, more shots, a shot's end picture, and Clay's takes as the source are not. → **D200**. (2) **Warm LTX-2.5 is as
+fast as LTX-2.3**; the cold load (≈ 4 min of the 24.5 GB encoder and the fp8 cast) is what E68e saw. (3) **The conv VAE** costs nothing
+visible and peaks 1.7 GB lower — the one to use if 2.5 is built. (4) **The enhancer** helps (bench 05's face, bench 01's alley kept) but
+only runs safely on the CPU here, 10–24 min a prompt — not proposed as a button; a decision of its own if wanted (a shorter limit and a stop
+on repetition would halve it). (5) The duration head works but D197 fixes a shot's length. (6) DFR waits on the IC-LoRA's access.
 
 ## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
 

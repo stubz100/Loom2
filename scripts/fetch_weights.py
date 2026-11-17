@@ -188,6 +188,15 @@ MANIFEST = [
          license="ltx-2.x-community"),
     # (E68e: Lightricks/LTX-2.5 is gated — the author asked access with their account, granted 2026-11-17; not fetched from a mirror. Run 2026-11-17:
     #  kept as the U12 (1080p) candidate, LTX-2.3 stays the Draft model.)
+    # E68h (.docs/video_models 04): LTX-2.5's other improvements — DFR's detailing IC-LoRA (own gated repository) and the temporal ×2 upscaler, the conv
+    #      VAE (the lighter decoder), the duration head, and the Gemma-4 E2B instruct model the prompt enhancer runs on (Comfy-Org repack, Apache-2.0).
+    dict(spike="e68h2", repo="Lightricks/LTX-2.5-22b-IC-LoRA-Pixel-Spatial-Upscaler", file="ltx-2.5-22b-ic-lora-pixel-spatial-upscaler-x2-1.0.safetensors", dest="loras",
+         license="ltx-2.x-community"),
+    dict(spike="e68h", repo="Lightricks/LTX-2.5", file="latent_upscale_models/ltx-2.5-latent-temporal-upscaler-x2-bf16-1.0.safetensors", dest="latent_upscale_models",
+         license="ltx-2.x-community"),
+    dict(spike="e68h", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-video-vae-conv-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
+    dict(spike="e68h", repo="Lightricks/LTX-2.5", file="model_patches/ltx-2.5-duration-head-bf16.safetensors", dest="model_patches", license="ltx-2.x-community"),
+    dict(spike="e68h", repo="Comfy-Org/gemma-4", file="text_encoders/gemma4_e2b_it_bf16.safetensors", dest="text_encoders", license="apache-2.0"),
     # E68f (.docs/video_models 03): repair inside a take — Wan 2.2 Fun VACE A14B (mask, outpaint) and Wan 2.2 Fun Inpaint A14B (first + last frame).
     #      Fun Inpaint lost E68f (rises at once then holds; Wan's FLF did not morph): deleted 2026-11-17 — the entries kept as the record.
     dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),

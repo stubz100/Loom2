@@ -17743,3 +17743,18 @@ behaviour sends the 15:33 words; tests: the faulted job fails, the next stays qu
 reload; an ordinary error does not halt; the fault words (OOM excluded); the stall test now expects a stop. Offline 924 passed; Vitest 833
 + 3 skipped (the banner); build; lint 63 (baseline); settings audit 335/0; exposure audit 16 owed; e2e 96/96 alone. Vitest run beside the
 offline suite fails whole files ("failed to find the runner") — run it alone.
+
+## 2026-11-17 18:35 — E68h: native multishot holds the face across cuts when each shot's still is placed at its cut → D200; the enhancer only on the CPU
+
+After the crash (15:39) and the queue fix (16:09). **Enhancer on the CPU** (`engine/spikes/e68h_enhance_cpu.py`: a second engine with
+`--cpu`, the GPU hidden, `/system_stats` checked first): fp16 24 s a token, fp32 22 s, fp32 on 4 threads 21 s, **fp32 on one thread 2.3 s**;
+E2B repeated its paragraph to the 600-token limit — bench 01 1454 s, bench 05 975 s, the screenplay 1081 s. **GPU part** (17:56–18:33, the
+fault guard on; no fault): duration head 51 s → 4.0 / 5.3 / 3.8 / 5.8 / 4.6 s, the screenplay 7.2 s; **warm LTX-2.5 Draft 124–126 s** (E68e's
+387–418 s was the cold load; LTX-2.3 warm 141 s, E5b); conv VAE 138 s, 8.7 GB vs 10.4, no visible loss; enhanced prompts: bench 05 FaceSim
+0.81 vs 0.75, bench 01 keeps the alley (the plain run invented a red neon door). **Multishot**, the alley → market → close-up, 10 s: three
+separate clips 301 s (to the close-up's face 0.34 · 0.14 · 0.74); one pass from the first still + a screenplay 565 s, soft cuts, its own
+shots (a flower market, the close-up in it); **one pass with each still at its cut 261 s, 7.9 GB, hard cuts at 79 / 162, to the close-up
+0.33 · 0.51 · 0.77**; with the enhanced screenplay no better. DFR not run (its IC-LoRA gated, `e68h2`). Results in
+`.docs/video_models/04-e68-results.md` (E68h); **D200** recorded (the author's opt-in: multishot finishes an episode, each shot's still at
+its cut, the pass cut back into a take per shot; D197 holds) with **Q33** (the source of each piece, windows, where, the words) before any
+build. Weights kept: LTX-2.5 (U12, D200), the conv VAE, the duration head, the temporal upscaler (DFR), E2B (until the enhancer is decided).

@@ -178,6 +178,18 @@ MANIFEST = [
     dict(spike="e68c", repo="Comfy-Org/MiniMax-H3", file="model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_bf16.safetensors", dest="model_patches", license="minimax-h3-community (D192; alibaba-pai's ControlNet Union 2.0 under the same agreement)"),
     # E68d (.docs/video_models 03): motion drawn as a path — Wan-Move 14B 480P (Wan 2.1 I2V based) in Kijai's fp8 scaled repack (ComfyUI's template).
     dict(spike="e68d", repo="Kijai/WanVideo_comfy_fp8_scaled", file="WanMove/Wan21-WanMove_fp8_scaled_e4m3fn_KJ.safetensors", dest="diffusion_models", license="apache-2.0 (Ruihang/Wan-Move-14B-480P)"),
+    # E68e (.docs/video_models 03): LTX-2.5 against LTX-2.3 — no fp8 is published (the int8 convrot repacks give NaN / black on gfx1201, D30; NVFP4 is
+    #      CUDA's): the distilled transformer in bf16, cast to fp8 at load and streamed from RAM as 2.3's was; the Gemma-4 12B encoder in bf16; both VAEs.
+    dict(spike="e68e", repo="Lightricks/LTX-2.5", file="diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors", dest="diffusion_models", license="ltx-2.x-community (as LTX-2.3)"),
+    dict(spike="e68e", repo="Lightricks/LTX-2.5", file="text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", dest="text_encoders", license="ltx-2.x-community (Gemma 4 terms)"),
+    dict(spike="e68e", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-video-vae-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
+    dict(spike="e68e", repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-audio-vae-bf16.safetensors", dest="vae", license="ltx-2.x-community"),
+    # (E68e: Lightricks/LTX-2.5 is gated — the author asks access with their account; not fetched from a mirror, 2026-11-17.)
+    # E68f (.docs/video_models 03): repair inside a take — Wan 2.2 Fun VACE A14B (mask, outpaint) and Wan 2.2 Fun Inpaint A14B (first + last frame).
+    dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),
+    dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-VACE-Fun-A14B)"),
+    dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_inpaint_high_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-InP)"),
+    dict(spike="e68f", repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_inpaint_low_noise_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0 (alibaba-pai/Wan2.2-Fun-A14B-InP)"),
 ]
 
 

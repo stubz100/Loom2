@@ -82,3 +82,12 @@ VRAM 7.0–9.0 GB peak.
 **E68d verdict proposed:** **Wan Move** is the motion-path candidate (U2, and F4 beside Fun-Camera: any move drawn, not only a listed one),
 at Fun-Camera's time (150–166 s vs 105–168 s). For the form: a drawn path may be honoured by moving the camera instead of the thing — the
 author should be able to pin points that must stay (a still track) as well as draw the ones that move. The weights stay.
+
+## E68e — LTX-2.5 (waiting on access, 2026-11-17)
+
+`Lightricks/LTX-2.5` is **gated**: its licence has to be accepted and access asked for on Hugging Face by the account this machine's token
+belongs to — the fetch was refused ("not in the authorized list"). A mirror carries the same files ungated, but taking them from it would step
+round the licence acceptance, which is the author's to give: not done. No fp8 is published (int8 convrot gives NaN on gfx1201, D30; NVFP4 is
+CUDA's) — the plan is the distilled transformer in bf16 (39 GB) cast to fp8 at load and streamed as LTX-2.3's was, the Gemma-4 12B encoder
+in bf16 (24.5 GB), both VAEs and the ×2 spatial upscaler for the template's two-stage 1080p. **Owed:** the author's access request at
+https://huggingface.co/Lightricks/LTX-2.5; E68e runs after it.

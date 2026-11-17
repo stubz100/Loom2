@@ -17682,3 +17682,9 @@ SDPose and DA3 scorers reused from E10 (PCK on the layer's keypoints moved into 
 a camera pan 5 px (35 — words alone moved the background 2 px, as E4b). 150–166 s per 5 s at 7–9 GB. The walk's point is partly carried by
 the camera tracking with her — a product form wants still points beside moving ones. Proposed for U2 / F4. Results in
 `.docs/video_models/04-e68-results.md`; sheet sent. Next: E68e (LTX-2.5).
+
+## 2026-11-17 10:47 — E68e waits on LTX-2.5's gate; E68f fetching
+
+The LTX-2.5 fetch was refused: Lightricks' repository is gated (licence accepted and access asked by the account owner). Not taken from the
+ungated mirror — the acceptance is the author's. Owed: the author's request at huggingface.co/Lightricks/LTX-2.5. E68f started meanwhile
+(Wan 2.2 Fun VACE and Fun Inpaint A14B fp8 pairs, Apache-2.0, ≈ 59 GB).

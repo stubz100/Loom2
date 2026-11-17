@@ -17,3 +17,28 @@ for this part.
 
 **E68a verdicts proposed:** H3 beats (F3) and H3 speaking (F6, English) are adoption candidates; Ref2VA (U1) wants a second run framed on
 the face before a verdict; 10 s in one go (U8) is not taken. The Ref2VA weights stay until that second run.
+
+## E68b — Speaking (run 2026-11-17 08:22–09:13)
+
+`engine/spikes/e68b_speaking.py`; the portrait (bench portrait-grief) and E20's lines — en1 (4.6 s, English), de1 (5.4 s, German), and a long
+line (en1 + en2, 9.9 s); E18's scores (sync r bar 0.5, FaceSim to the portrait). Weights fetched for this part: Wan 2.1 I2V 14B fp8 (15.3 GB),
+the InfiniteTalk single-speaker patch (4.8 GB), the Chinese wav2vec2 base (0.2 GB), HuMo 17B fp8 and 1.7B, Whisper large v3 (22 GB). H3's
+rows are E68a's (5.2 s at 24 fps).
+
+| Method | Line | Clip | Time · VRAM peak | sync r | FaceSim | Reading |
+| --- | --- | --- | --- | --- | --- | --- |
+| **InfiniteTalk** (Wan 2.1 I2V + patch, 6 steps, 25 fps, 81-frame windows) | en1 | 6.1 s | 324 s (the session's first, cold) · 9.4 GB | **0.62** | 0.82 | keeps the still exactly; natural delivery |
+| | de1 | 6.1 s | 312 s · 7.2 GB | 0.47 | 0.80 | German nearly at the bar |
+| | long | **11.9 s** (4 windows) | 775 s · 7.4 GB | **0.64** | 0.81 | the face holds across the windows — long dialogue works |
+| **H3** (E68a) | en1 | 5.2 s | **138 s** · 9.5 GB | 0.59 | 0.73 | the fastest; one window (≤ ~5 s before drift, E68a) |
+| | de1 | 5.2 s | 120 s · 8.4 GB | 0.46 | 0.69 | |
+| HuMo 17B fp8 (6 steps + lightx2v) | en1 | 3.9 s | 213 s · 8.1 GB | 0.32 | 0.67 | **re-draws the person** from the reference — hood down, hair loose, new framing |
+| | de1 | 3.9 s | 207 s · 5.9 GB | 0.25 | 0.64 | |
+| HuMo 1.7B (30 steps, CFG 5) | en1 | 3.9 s | 374 s · 8.0 GB | 0.40 | 0.77 | re-draws; adds a hand |
+| **S2V** at Fast (today's Speaking) | en1 | 4.8 s | 415 s · 7.7 GB | 0.56 | 0.80 | the same-day baseline; brightens frame 0 |
+| | de1 | 4.8 s | 406 s · 7.6 GB | 0.30 | 0.75 | |
+
+**E68b verdicts proposed:** **InfiniteTalk** is the Speaking candidate — over S2V in sync (English 0.62 vs 0.56, German 0.47 vs 0.30), about
+S2V's time per second of clip (≈ 53 vs 86 s), any length by its windows (11.9 s held), the still kept exactly. **H3** stays the quick
+alternative for a line of ≤ 5 s (half InfiniteTalk's time, E68a). **HuMo** is out — it does not keep the shot's picture (a subject-reference
+model, against G4) and its sync is under the bar: its weights deleted (22 GB). S2V would be replaced when InfiniteTalk is built.

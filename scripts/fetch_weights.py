@@ -161,6 +161,15 @@ MANIFEST = [
          license="minimax-h3-community (D192)"),
     dict(spike="e68a", repo="Comfy-Org/MiniMax-H3", file="loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", dest="loras",
          license="minimax-h3-community (a LoRA on H3, D192)"),
+    # E68b (.docs/video_models 03): speaking — InfiniteTalk on Wan 2.1 I2V 14B (ComfyUI's template: the single-speaker patch, the Chinese
+    #      wav2vec2 base, the lightx2v I2V LoRA already on disk) and HuMo (17B fp8 and the 1.7B, Whisper large v3). HuMo lost E68b (it re-draws
+    #      the person from the reference, sync r 0.25–0.40): its three files deleted 2026-11-17 — the entries kept as the record.
+    dict(spike="e68b", repo="Comfy-Org/Wan-2.1", file="split_files/diffusion_models/wan2.1_i2v_480p_14B_fp8_scaled.safetensors", dest="diffusion_models", license="apache-2.0"),
+    dict(spike="e68b", repo="Comfy-Org/Wan-2.1", file="split_files/model_patches/wan2.1_infiniteTalk_single_fp16.safetensors", dest="model_patches", license="apache-2.0 (MeiGen-AI/InfiniteTalk)"),
+    dict(spike="e68b", repo="Kijai/wav2vec2_safetensors", file="wav2vec2-chinese-base_fp16.safetensors", dest="audio_encoders", license="mit (TencentGameMate/chinese-wav2vec2-base)"),
+    dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/diffusion_models/humo_17B_fp8_e4m3fn.safetensors", dest="diffusion_models", license="apache-2.0 (bytedance-research/HuMo)"),
+    dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/diffusion_models/humo_1.7B_fp16.safetensors", dest="diffusion_models", license="apache-2.0 (bytedance-research/HuMo)"),
+    dict(spike="e68b", repo="Comfy-Org/HuMo", file="split_files/audio_encoders/whisper_large_v3_fp16.safetensors", dest="audio_encoders", license="apache-2.0 (openai/whisper-large-v3)"),
 ]
 
 

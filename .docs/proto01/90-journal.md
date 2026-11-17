@@ -17654,3 +17654,13 @@ script. The session that ran it ended before the report; the results were read b
 
 Results in `.docs/video_models/04-e68-results.md`; sheet `engine/spikes/out/e68a/sheet.jpg` (sent to the author). Next: E68b (speaking —
 InfiniteTalk and HuMo against S2V and now H3).
+
+## 2026-11-17 09:25 — E68b: Speaking — InfiniteTalk the candidate, HuMo out
+
+`engine/spikes/e68b_speaking.py` (2026-11-17 08:22–09:13), eight jobs one after another on the portrait with E20's lines; weights fetched
+(`fetch_weights.py --only e68b`, 42 GB in 48 min). InfiniteTalk (Wan 2.1 I2V 14B fp8 + the single-speaker patch, Chinese wav2vec2, lightx2v,
+81-frame windows chained in one graph): English sync r 0.62, German 0.47, a 9.9 s line as an 11.9 s clip in four windows at 0.64 with the face
+held (FaceSim 0.80–0.82), 312–324 s per 6.1 s, 775 s per 11.9 s. S2V at Fast the same day: 0.56 / 0.30 in 406–415 s per 4.8 s. HuMo 17B and
+1.7B re-draw the person from the reference (hood down, hair loose, a hand added) and stay under the bar (0.25–0.40) — out; their weights and
+Whisper deleted (22 GB). H3 (E68a): 0.59 / 0.46 in 120–138 s per 5.2 s. Results in `.docs/video_models/04-e68-results.md`; sheet
+`engine/spikes/out/e68b/sheet.jpg` (sent). Next: E68c (control on Clay's passes).

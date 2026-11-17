@@ -17655,7 +17655,7 @@ script. The session that ran it ended before the report; the results were read b
 Results in `.docs/video_models/04-e68-results.md`; sheet `engine/spikes/out/e68a/sheet.jpg` (sent to the author). Next: E68b (speaking —
 InfiniteTalk and HuMo against S2V and now H3).
 
-## 2026-11-17 09:25 — E68b: Speaking — InfiniteTalk the candidate, HuMo out
+## 2026-11-17 09:13 — E68b: Speaking — InfiniteTalk the candidate, HuMo out
 
 `engine/spikes/e68b_speaking.py` (2026-11-17 08:22–09:13), eight jobs one after another on the portrait with E20's lines; weights fetched
 (`fetch_weights.py --only e68b`, 42 GB in 48 min). InfiniteTalk (Wan 2.1 I2V 14B fp8 + the single-speaker patch, Chinese wav2vec2, lightx2v,

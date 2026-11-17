@@ -11,7 +11,7 @@ Each part as it is measured; the verdicts become decisions only after the author
 | E68c Clay's passes | **Wan 2.2 Fun Control** (pose PCK 1.0 in 118 s; depth ρ 0.51) | Wan Animate (F8), LTX's plate (F13), the guided stage clip (F7) | the Fun Control pair (26.6 GB) — H3's ControlNet deleted |
 | E68d motion drawn | **Wan Move** (5–25 px off a drawn path vs 35–80 with words) | Fun-Camera's list of moves (F4); new U2 | Wan Move fp8 (15.3 GB) |
 | E68e LTX-2.5 | **1080p from the model** (U12: 1920×1088 two-stage in 557 s, 9.6 GB, FaceSim 0.77); **not** at Draft — identity equal to 2.3, twice as slow | LTX-2.3 stays for F1–F3, F5, F7, F12, F13 | the 2.5 transformer bf16, Gemma-4 12B, both VAEs, the ×2 upscaler (66 GB) |
-| E68h LTX-2.5's other improvements | **native multishot, each shot's still at its cut** (hard cuts on the frame, the face held across the cuts: the market shot 0.51 to the close-up vs 0.14 as separate clips; 261 s for 10 s vs 301 s); warm Draft 124–126 s (≈ 2.3's); the enhancer on the CPU only (16–24 min a prompt; the face 0.81 vs 0.75, no invented lights) | separate clips per shot (F1) | the conv VAE, the duration head, the temporal ×2 upscaler, Gemma-4 E2B (11.5 GB) — DFR owed (its IC-LoRA gated) |
+| E68h LTX-2.5's other improvements | **native multishot, each shot's still at its cut** (hard cuts on the frame, the face held across the cuts: the market shot 0.51 to the close-up vs 0.14 as separate clips; 261 s for 10 s vs 301 s); warm Draft 124–126 s (≈ 2.3's); the enhancer on the CPU only (16–24 min a prompt; the face 0.81 vs 0.75, no invented lights) | separate clips per shot (F1) | the conv VAE, the duration head, Gemma-4 E2B — DFR out (72 min for its second stage at FHD, no gain at Draft; its IC-LoRA and the temporal upscaler deleted); the enhancer 4 s a prompt on the GPU's plain path (second run 20:00–21:27) |
 | E68f repair | **VACE** repairs a masked part (3.6 levels outside) and widens a take | new U5 / U6 | the Fun VACE pair + T2V Lightning (34.6 GB) — Fun Inpaint deleted |
 | E68g Kandinsky 5 | — **not run**: its VAE is HunyuanVideo's (licence excludes the EU, D17) | — | — |
 
@@ -163,6 +163,27 @@ fast as LTX-2.3**; the cold load (≈ 4 min of the 24.5 GB encoder and the fp8 c
 visible and peaks 1.7 GB lower — the one to use if 2.5 is built. (4) **The enhancer** helps (bench 05's face, bench 01's alley kept) but
 only runs safely on the CPU here, 10–24 min a prompt — not proposed as a button; a decision of its own if wanted (a shorter limit and a stop
 on repetition would halve it). (5) The duration head works but D197 fixes a shot's length. (6) DFR waits on the IC-LoRA's access.
+
+### E68h, second run (2026-11-17 20:00–21:27): DFR, the enhancer on the GPU, multishot from the takes
+
+The author got DFR's IC-LoRA (`--only e68h2`) and set multishot's place: Episode, a finishing pass over shots that already have their takes
+(Q33 c). Sheet `engine/spikes/out/e68h/sheet.jpg` (the first run's kept as `sheet_main_1835.jpg`).
+
+| Part | What ran | Time · VRAM peak | Measured | Reading |
+| --- | --- | --- | --- | --- |
+| DFR, FHD | Comfy-Org's DFR I2V, bench 01, 1920×1088, 121 → 241 f @ 48 | stage 1 72 s; **stage 2 72 min for 3 steps**; stopped by hand in stage 3 | — (no GPU error) | the stage-1 latent as a guide doubles the tokens at 1080p and the job spills past 16 GB — **not usable here** |
+| DFR, Draft | the same at 1024×576 (stage 1 512×288) | 253 s · 9.7 GB | FaceSim 0.52 (plain Draft 0.63), edges 172 (380) | coherent, but it re-imagines the shot (dollies in, the harbour gone, more neon) and adds no detail at this size — **out**; the IC-LoRA and the temporal ×2 upscaler deleted (0.56 GB) |
+| **enhancer on the GPU** | E2B on a second engine on the plain eager path (`--disable-dynamic-vram --disable-comfy-compiler --disable-cuda-graphs --disable-async-offload --highvram`) | **20 s with the load, then 4 s a prompt** (≈ 50 tok/s) | the same text as on the CPU, stopping on its own (182–278 words; the CPU's fp32 repeated to the limit) | **no fault** — the 15:22 fault was DynamicVRAM's per-token weight cast (comfy-aimdo's malloc graph, `cast_modules_with_vbar`), not text generation on ROCm as such |
+| multishot: stills (18:35, rescored) | each shot's still at its cut | 261 s · 7.9 GB | drift to the take 12.8 · 25.9 · 49.2 levels; face to the take 0.62 · 0.15 · 0.66; to the close-up 0.33 · **0.51** · 0.77 | unifies the face, re-performs the takes |
+| multishot: takes' ends | each take's first frame at its cut + its frame 72 (5 guides) | 361 s · 9.4 GB | drift 10.6 · 13.3 · 24.5; face to the take 0.78 · 0.24 · 0.80; to the close-up 0.28 · 0.22 · 0.77; cuts at 76, 159 | closer to the takes, the face across the cut lost again |
+| multishot: takes dense | first frames at the cuts + frames 24, 48, 72 of each take (11 guides) | 382 s · 8.3 GB | drift **3.6 · 9.6 · 5.9**; face to the take 0.79 · 0.54 · 0.93; to the close-up 0.28 · 0.04 · 0.73; softer cuts (5.8 / 10.9 ×) | re-renders the takes — and their mismatch |
+
+**Reading.** (1) **The more the pass follows the takes, the more it keeps their mismatch**: what multishot gives (one face across the cuts)
+comes from letting the model re-perform each shot from its opening picture. As a finishing pass it therefore makes *new* takes, not a polish
+of the old ones — offered beside them, the author keeping per shot whichever reads better (D197: each shot keeps its own versions). The pass
+guided by each shot's opening frame (the 18:35 form) is the one worth building; dense guides cost 382 s for nothing. (2) **DFR is out** on
+16 GB. (3) **The enhancer runs on this GPU in 4 s a prompt** on the plain path, in its own short-lived engine — never inside loom2's engine,
+whose DynamicVRAM path faulted; three prompts are a small sample, a longer soak belongs to any build's acceptance.
 
 ## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
 

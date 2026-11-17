@@ -17776,3 +17776,17 @@ compiler on. `engine/spikes/e68h_enhance_cpu.py --device gpu` now starts a secon
 --disable-comfy-compiler --disable-cuda-graphs --disable-async-offload --highvram`, the 9.6 GB model resident), refuses to send anything if
 DynamicVRAM came up or loom2's engine is on 8188, and stops on the first error or after `--max-s`. A new case `takes` in
 `e68h_ltx25_more.py` guides the one-pass render by the takes' own frames (ms_sep0–2) and scores each piece against its take. Neither run yet.
+
+## 2026-11-17 21:28 — E68h second run: DFR out, the enhancer runs on the GPU's plain path, multishot from the takes
+
+`e68h_ltx25_more.py --cases takes,dfr_draft` 21:08–21:25 and `e68h_enhance_cpu.py --device gpu --max-s 180` 21:26, one after the other,
+nothing else on the card, no GPU error. **The enhancer on the GPU**: a second engine on the plain eager path (no DynamicVRAM, no compiler,
+no CUDA/HIP graphs, no async offload, E2B resident; the engine's log confirmed "Dynamic vram disabled") — 20 s for the first prompt with the
+load, 4 s for each of the next two, ≈ 50 tok/s, the same text as on the CPU and stopping on its own; engine stopped after. The 15:22 fault
+was loom2-engine's DynamicVRAM per-token cast, not ROCm text generation. **DFR at Draft** (1024×576, 241 f @ 48) 253 s, 9.7 GB, FaceSim 0.52
+(plain Draft 0.63), edges 172 (380): it re-imagines the shot and adds no detail — DFR out; its IC-LoRA and the temporal ×2 upscaler deleted
+(0.56 GB). **Multishot from the takes** (ms_sep0–2 as the takes): the 18:35 stills pass drifts 12.8 · 25.9 · 49.2 levels from the takes but
+holds the face across the cuts (0.33 · 0.51 · 0.77 to the close-up); guided by each take's ends (5 guides, 361 s) drift 10.6 · 13.3 · 24.5,
+the market's face to the close-up 0.22; dense (11 guides, 382 s) drift 3.6 · 9.6 · 5.9, 0.04 — the closer to the takes, the more of their
+mismatch kept. As a finishing pass multishot makes new takes from each shot's opening picture, offered beside the old ones. Results in
+`.docs/video_models/04-e68-results.md` (E68h, second run).

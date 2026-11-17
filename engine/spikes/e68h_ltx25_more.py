@@ -251,11 +251,11 @@ def main() -> int:
             Image.open(p).convert("RGB").save(dst)
             return e.upload(dst)
 
-        def job(name: str, g: dict) -> tuple[dict | None, dict]:
+        def job(name: str, g: dict, limit: float = 7200) -> tuple[dict | None, dict]:
             log(f"== {name}")
             watch = VramWatch(e); watch.start()
             try:
-                h, wall, exec_s = e.run(g, timeout=7200)
+                h, wall, exec_s = e.run(g, timeout=limit)
             except Exception as ex:  # noqa: BLE001
                 watch.stop.set(); log(f"  FAILED {name}: {type(ex).__name__}: {str(ex)[:600]}")
                 # a timeout, a dead engine or a reported fault: never send another job to this GPU
@@ -272,8 +272,8 @@ def main() -> int:
                 return None, {"error": msg}
             return h, {"exec_s": round(exec_s, 1), "vram_peak_gb": watch.peak_gb()}
 
-        def gen(name: str, g: dict, node: str, fps: int = 24) -> tuple[list[Image.Image] | None, dict]:
-            h, info = job(name, g)
+        def gen(name: str, g: dict, node: str, fps: int = 24, limit: float = 7200) -> tuple[list[Image.Image] | None, dict]:
+            h, info = job(name, g, limit)
             if h is None:
                 return None, info
             fr = [Image.open(p).convert("RGB") for p in download_frames(e, h, node, OUT / name)]
@@ -430,6 +430,18 @@ def main() -> int:
                         rows.append((f"{name} · one pass guided by the takes' frames ({len(guides)}) · {info['exec_s']} s · cuts at {row['cuts_at']} · drift to take "
                                      f"{row['drift_to_take']} · face to take {row['facesim_to_take']} · to the close-up {row['facesim_to_closeup']}", pick(fr, 6)))
                     _write(row); log(f"  {name}: {row}")
+        if "dfr_draft" in cases:
+            # 21:07: at 1920×1088 stage 2 took 72 min for 3 steps — the size loom2 would use is Draft (stage 2 at 1024×576), with a hard limit
+            src = FRAMES / SHOTS[0][0]
+            start = up(src, "dfrd01")
+            g, node = dfr_graph(tasks["01"]["prompt"], start, "e68h/dfrd01", w=1024, h=576)
+            fr, info = gen("dfrd01", g, node, fps=48, limit=1800)
+            row = {"case": "dfr_draft", "name": "dfrd01", **info}
+            if fr:
+                row["facesim"] = faces(fr, src, every=24)
+                row["sharpness_mid"] = sharpness(fr[len(fr) // 2])
+                rows.append((f"dfrd01 · DFR at Draft 1024×576 @ 48 fps · {info['exec_s']} s · VRAM {info['vram_peak_gb']} GB · FaceSim {row['facesim']} · edges {row['sharpness_mid']}", pick(fr, 6)))
+            _write(row); log(f"  dfrd01: {row}")
         if "dfr" in cases:
             if not (MODELS / "loras" / IC_LORA).exists():
                 log("  dfr skipped: the pixel IC-LoRA is not on disk (gated repository — the author's access owed)")

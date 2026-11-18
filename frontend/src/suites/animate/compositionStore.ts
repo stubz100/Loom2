@@ -243,6 +243,8 @@ interface CompState {
   processingStale: (layer: number) => boolean
   runProcessingAgain: () => Promise<boolean>
   removeProcessing: (pid: string) => Promise<boolean>
+  /** PO1a (D204): the shot's new take brought in as the draft — in place: the edits and the layers above kept, the steps on the old frames stale. */
+  redraft: (clipId?: string | null) => Promise<boolean>
   /** The final's layer behind the selected composition layer (null for a matte or the shadows). */
   finalLayerId: () => string | null
   /** A pass queued on the selected layer's final layer (a GPU job); its take lands as the layer's source and the composition syncs. */
@@ -543,6 +545,20 @@ export const useComposition = create<CompState>((set, get) => {
         const r = await http.DELETE('/finals/{fid}/processing/{pid}', { params: { path: { fid: s.finalId, pid } } })
         if (r.error) { useSession.getState().toast(`Processing layer: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
         await edited()
+        return true
+      } finally { set({ busy: false }) }
+    },
+    redraft: async (clipId) => {
+      const s = get()
+      if (!s.finalId) return false
+      set({ busy: true })
+      try {
+        const r = await http.POST('/finals/{fid}/draft', { params: { path: { fid: s.finalId } }, body: clipId ? { clip_id: clipId } : {} })
+        if (r.error) { useSession.getState().toast(`The new draft: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
+        set({ frame: Math.min(get().frame, Math.max(0, (r.data?.final.frames ?? 1) - 1)) })
+        await edited()
+        void import('../stage/finalShot').then((m) => m.useFinals.getState().load())
+        useSession.getState().toast('The new take is the draft — the edits and the layers above it kept', 'success')
         return true
       } finally { set({ busy: false }) }
     },

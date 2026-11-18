@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import secrets
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -89,11 +90,27 @@ def _reconcile(svc, store: FinalStore, f: Final) -> Final:
     return f
 
 
+def _made(ws: Any, st: Any, body: FinalCreate) -> tuple[dict[str, Any], dict[str, dict[str, list[Path]]], dict[str, Any], dict[str, Any]]:
+    """A final's record and its frames from Stage's renders (POST /finals, PO1b's rebuild): each layer's passes as blob files, its keypoints,
+    the plate's method (a picture or built set's first, the client's otherwise), and what it read of the stage part by part (RC1)."""
+    from ..finals import DEFAULT_METHOD, built_plate, picture_plate
+    from ..shot_graph import stage_stamps
+    passes = {x.id: {name: [_blob(ws, sha) for sha in shas] for name, shas in x.passes.items()} for x in body.layers}
+    keypoints = {x.id: x.keypoints for x in body.layers if x.keypoints is not None}
+    wholebody = {x.id: x.wholebody for x in body.layers if x.wholebody is not None}
+    method = DEFAULT_METHOD | ({"plate": "picture"} if picture_plate(st) else {"plate": "set"} if built_plate(st) else {})   # CW7: a built set's plate is the set
+    pick = {x.id: ("generated" if x.kind == "plate" and x.method == "generated" and x.extras                        # D184 (C5): figures on the plate — generated, built set or not
+                   else method[x.kind] if x.kind == "plate" and method["plate"] in ("picture", "set") else x.method or method[x.kind]) for x in body.layers}   # CA3: the client's plate method, a picture or built set's first
+    data = body.model_dump(exclude={"layers"}) | {"layers": [FinalLayer(id=x.id, kind=x.kind, name=x.name, object_id=x.object_id, method=pick[x.id],  # type: ignore[arg-type]
+                                                                        profile_id=x.profile_id, version=x.version, body=x.body, body_hashes=x.body_hashes, extras=x.extras).model_dump() for x in body.layers]}
+    data["stamps"] = stage_stamps(st, body.camera_id)                        # RC1: an edit marks only the layers it touches
+    return data, passes, keypoints, wholebody
+
+
 @router.post("/finals", response_model=Final)
 async def final_create(svc: Svc, body: FinalCreate):
     """PS5a: a final from the scene's layers — the record and each layer's passes (Stage's renders at the shot's rate) on disk. SC3e: on a
     stage with a picture set the plate is that picture (method `picture`: Stage renders it through the relief), not a Klein still."""
-    from ..finals import DEFAULT_METHOD, built_plate, picture_plate
     ws, _, _ = svc.require_project()
     st = await asyncio.to_thread(StageStore(ws).get, body.stage_id)
     if st is None:
@@ -114,16 +131,7 @@ async def final_create(svc: Svc, body: FinalCreate):
         if v.state != "open":
             raise HTTPException(422, f"{shot.name} {v.id} is final — make a new version for another take")
         body = body.model_copy(update={"shot_version": v.id})
-    passes = {x.id: {name: [_blob(ws, sha) for sha in shas] for name, shas in x.passes.items()} for x in body.layers}
-    keypoints = {x.id: x.keypoints for x in body.layers if x.keypoints is not None}
-    wholebody = {x.id: x.wholebody for x in body.layers if x.wholebody is not None}
-    method = DEFAULT_METHOD | ({"plate": "picture"} if picture_plate(st) else {"plate": "set"} if built_plate(st) else {})   # CW7: a built set's plate is the set
-    pick = {x.id: ("generated" if x.kind == "plate" and x.method == "generated" and x.extras                        # D184 (C5): figures on the plate — generated, built set or not
-                   else method[x.kind] if x.kind == "plate" and method["plate"] in ("picture", "set") else x.method or method[x.kind]) for x in body.layers}   # CA3: the client's plate method, a picture or built set's first
-    data = body.model_dump(exclude={"layers"}) | {"layers": [FinalLayer(id=x.id, kind=x.kind, name=x.name, object_id=x.object_id, method=pick[x.id],  # type: ignore[arg-type]
-                                                                        profile_id=x.profile_id, version=x.version, body=x.body, body_hashes=x.body_hashes, extras=x.extras).model_dump() for x in body.layers]}
-    from ..shot_graph import stage_stamps
-    data["stamps"] = stage_stamps(st, body.camera_id)                        # RC1: an edit marks only the layers it touches
+    data, passes, keypoints, wholebody = _made(ws, st, body)
     try:
         f = await asyncio.to_thread(FinalStore(ws).create, data, passes, keypoints, wholebody)
     except ValueError as e:
@@ -791,44 +799,88 @@ class FromTake(BaseModel):
     name: str | None = Field(None, max_length=120)
 
 
+class Rebuilt(BaseModel):
+    final: Final
+    redo: list[str]                                # the layers made again (their part of the scene changed); the rest kept as made
+
+
+@router.post("/finals/{fid}/rebuild", response_model=Rebuilt)
+async def final_rebuild(svc: Svc, fid: str, body: FinalCreate):
+    """PO1b (D204, proto02 08 §7.2): the shot's layered build made again from the scene in place — the same final (one Post per shot):
+    the layers whose part of the scene kept its stamp keep their performance, the others take their new passes and owe their making again,
+    the assembly is owed; the composition keeps every edit and brings the new build in once it is assembled (POST …/draft)."""
+    ws, _, _ = svc.require_project()
+    f0 = await asyncio.to_thread(FinalStore(ws).get, fid)
+    if f0 is None:
+        raise HTTPException(404, f"final {fid} not found")
+    if body.stage_id != f0.stage_id:
+        raise HTTPException(422, "a rebuild reads the final's own scene")
+    st = await asyncio.to_thread(StageStore(ws).get, body.stage_id)
+    if st is None:
+        raise HTTPException(404, "stage not found")
+    if body.camera_id not in [c.id for c in st.cameras]:
+        raise HTTPException(422, f"camera {body.camera_id} is not in the stage")
+    for x in body.layers:
+        if x.kind not in LAYER_PASSES:
+            raise HTTPException(422, f"layer {x.id}: a layer is a plate, a figure, a prop or the shadows")
+    data, passes, keypoints, wholebody = _made(ws, st, body)
+    try:
+        f, redo = await asyncio.to_thread(FinalStore(ws).rebuild, fid, data, passes, keypoints, wholebody)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    svc.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+    return {"final": f.model_dump(), "redo": redo}
+
+
+def _take_of(ws: Any, shot_id: str, version: str, clip_id: str | None) -> tuple[Any, Any, Any, list[Path], Any]:
+    """RS6a → PO1a: a shot version's take checked for a final — the version open and on a scene, the clip one of its takes (its current clip
+    unless one is named), at a final's rate and length, every frame on disk. Returns the shot, the version, the clip, its frames, the scene."""
+    from ..clips import ClipStore
+    from ..finals import MAX_FRAMES, TAKE_RATES
+    from ..story import StoryStore
+    s = StoryStore(ws).shot(shot_id)
+    v = s.version(version) if s else None
+    if s is None or v is None:
+        raise KeyError("the shot version is gone")
+    if v.state != "open":
+        raise ValueError(f"version {v.id} is final — a new version takes it further")
+    if not v.stage_id or not v.camera_id:
+        raise ValueError("the shot has no scene yet — a take is composed on its shot's scene")
+    cid = clip_id or v.clip_id
+    clips = ClipStore(ws)
+    clip = clips.get(cid) if cid else None
+    if clip is None:
+        raise ValueError("the shot has no take yet — Process makes one")
+    if cid not in {t.id for t in v.takes if t.kind == "clip"} and cid != v.clip_id:
+        raise ValueError("that clip is not a take of this shot version")
+    if clip.model_id == "composition":
+        raise ValueError("that clip is a render of the shot's Post, not a take — Clay › Process makes the draft")
+    if int(round(clip.fps)) not in TAKE_RATES:
+        raise ValueError(f"the take runs at {clip.fps:g} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
+    if not 2 <= clip.frames <= MAX_FRAMES:
+        raise ValueError(f"the take has {clip.frames} frames; a final has 2 to {MAX_FRAMES}")
+    stage = StageStore(ws).get(v.stage_id)
+    if stage is None:
+        raise ValueError("the shot's scene is gone")
+    frames = [clips.frame_path(clip.id, i) for i in range(clip.frames)]
+    missing = next((p for p in frames if not p.is_file()), None)
+    if missing is not None:
+        raise ValueError(f"the take's frames are not all on disk ({missing.name} is missing)")
+    return s, v, clip, frames, stage
+
+
 @router.post("/finals/from-take", response_model=Final)
 async def final_from_take(svc: Svc, body: FromTake):
     """RS6a (D197, PG12): a final made from a shot version's take — a One pass, image-to-video or Speaking clip — so every shot reaches the
     compositor (Final), not only a Layered one. The take's frames are its one footage layer; its size and rate are the take's (16 or 24 fps:
     F16 is conformed to 24 at the render); the scene and camera are the version's. The composition is made from it next
     (`POST /finals/{fid}/composition`); its render becomes the version's clip."""
-    from ..clips import ClipStore
-    from ..finals import MAX_FRAMES, TAKE_RATES
-    from ..story import StoryStore
     ws, _, _ = svc.require_project()
 
     def run() -> Final:
-        s = StoryStore(ws).shot(body.shot_id)
-        v = s.version(body.version) if s else None
-        if s is None or v is None:
-            raise KeyError("the shot version is gone")
-        if v.state != "open":
-            raise ValueError(f"version {v.id} is final — a new version takes it further")
-        if not v.stage_id or not v.camera_id:
-            raise ValueError("the shot has no scene yet — a take is composed on its shot's scene")
-        cid = body.clip_id or v.clip_id
-        clips = ClipStore(ws)
-        clip = clips.get(cid) if cid else None
-        if clip is None:
-            raise ValueError("the shot has no take yet — Process makes one")
-        if cid not in {t.id for t in v.takes if t.kind == "clip"} and cid != v.clip_id:
-            raise ValueError("that clip is not a take of this shot version")
-        if int(round(clip.fps)) not in TAKE_RATES:
-            raise ValueError(f"the take runs at {clip.fps:g} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
-        if not 2 <= clip.frames <= MAX_FRAMES:
-            raise ValueError(f"the take has {clip.frames} frames; a final has 2 to {MAX_FRAMES}")
-        stage = StageStore(ws).get(v.stage_id)
-        if stage is None:
-            raise ValueError("the shot's scene is gone")
-        frames = [clips.frame_path(clip.id, i) for i in range(clip.frames)]
-        missing = next((p for p in frames if not p.is_file()), None)
-        if missing is not None:
-            raise ValueError(f"the take's frames are not all on disk ({missing.name} is missing)")
+        s, v, clip, frames, stage = _take_of(ws, body.shot_id, body.version, body.clip_id)
         name = body.name or f"{s.name} · the take"
         return FinalStore(ws).create_from_clip({"name": name, "stage_id": stage.id, "camera_id": v.camera_id, "stage_revision": stage.revision,
                                                 "range": stage.range.model_dump(), "rate": int(round(clip.fps)), "size": {"w": clip.w, "h": clip.h},
@@ -1201,6 +1253,54 @@ async def final_processing_remove(svc: Svc, fid: str, pid: str):
     if c is not None:
         try:
             c = await asyncio.to_thread(cs.sync_sources, f, svc.effectcraft)
+        except EffectCraftError as e:
+            raise _ec_error(e)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(422, str(e))
+    return {"final": f.model_dump(), "composition": c.model_dump() if c else None}
+
+
+class Redraft(BaseModel):
+    """PO1a: the take to bring in (the shot version's current clip unless one is named)."""
+    model_config = ConfigDict(extra="forbid")
+    clip_id: str | None = None
+
+
+@router.post("/finals/{fid}/draft", response_model=FinalAndComposition)
+async def final_redraft(svc: Svc, fid: str, body: Redraft):
+    """PO1a (D204): Post's draft brought up to the shot's new take in place — the final made from a take takes the new take's frames (its
+    size, rate and length), its composition keeps every edit and every layer above the footage; the takes made on the old frames are
+    retired (kept, marked) and the processing layers read stale. Never a new final: one Post per shot. PO1b: a layered final's composition
+    takes its rebuilt, re-assembled layers the same way (CompositionStore.relayer)."""
+    ws, _, _ = svc.require_project()
+    store = FinalStore(ws)
+
+    def run() -> tuple[Final, str | None]:
+        f = store.get(fid)
+        if f is None:
+            raise KeyError(f"final {fid} not found")
+        if not f.from_clip:                                                # PO1b: a layered build is brought in as it was assembled
+            if not f.assembled_at:
+                raise ValueError("the layered build is not assembled yet — Clay › Process assembles it")
+            return f, None
+        if not f.shot_id or not f.shot_version:
+            raise ValueError("only a shot's Post made from a take takes a new take in place")
+        _, _, clip, frames, _ = _take_of(ws, f.shot_id, f.shot_version, body.clip_id)
+        if clip.id == f.from_clip:
+            raise ValueError("that take is the draft already")
+        return store.redraft(fid, clip.id, frames, {"w": clip.w, "h": clip.h}, int(round(clip.fps)))
+    try:
+        f, _ = await asyncio.to_thread(run)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
+    cs = CompositionStore(ws)
+    c = await asyncio.to_thread(cs.get, f)
+    if c is not None:
+        try:
+            c = await asyncio.to_thread(cs.redraft if f.from_clip else cs.relayer, f, svc.effectcraft)
         except EffectCraftError as e:
             raise _ec_error(e)
         except (KeyError, ValueError) as e:

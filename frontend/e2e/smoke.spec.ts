@@ -1283,7 +1283,7 @@ test('a prop (D110 PS1–PS2, D125): Cast\'s props class lists the props (the ol
 })
 
 test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into its layers — the plate, a character, a prop, the shadows — and their passes land in a final record at F16; the plate is a Stage shot of the bare set, projected by Stage into its frames; the character layer is performed by Wan Animate and matted by SAM 3; the assembly makes the clip (Shots, B2a)', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const made = await clayShot(page, 'Final scene')
   const dialog = page.locator('.modal.ask')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
@@ -1370,8 +1370,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   expect(fig.perform).toMatchObject({ pose_strength: 0.8, tail: 'she walks to the gate, plain background, static camera.' })   // … and kept on the layer
   await expect(page.locator('.final-section li[data-kind="figure"] button', { hasText: 'Re-take' })).toBeVisible()
   await expect(page.locator('.final-section li[data-kind="figure"] [data-batch="0"]')).toHaveClass(/b-done/, { timeout: 15_000 })   // CA4: the plan follows
-  const matteJob = (await api<{ items: { id: string; kind: string; status: string }[] }>('GET', '/jobs')).items.find((j) => fig.job_ids.includes(j.id) && j.kind === 'matte_sequence')
-  expect(matteJob?.status).toBe('done')                                                                    // PS5d: SAM 3 on the layer's frames, by itself
+  const matteJob = async () => (await api<{ items: { id: string; kind: string; status: string }[] }>('GET', '/jobs')).items.find((j) => fig.job_ids.includes(j.id) && j.kind === 'matte_sequence')
+  await expect.poll(async () => (await matteJob())?.status, { timeout: 15_000 }).toBe('done')               // PS5d: SAM 3 on the layer's frames, by itself (it lands after the batch)
   // RS6g (A32): the matte's own settings — what SAM 3 looks for and how sure, run again and kept on the layer
   const mf = page.locator('.final-section [data-matte-fields]')
   await mf.locator('input[aria-label="what the matte looks for"]').fill('a woman in a coat')
@@ -1584,6 +1584,27 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   const finished = await api<Done>('GET', `/finals/${fin.id}`)
   expect(finished.clip_id).toBe((await api<Comp>('GET', `/finals/${fin.id}/composition`)).clip_id)                // the finished shot is the final's clip
   await expect(page.locator('#anim-sec-output [data-render-state]')).toHaveText(/rendered at revision \d+/, { timeout: 15_000 })   // the revision the render saw (the edits above moved it)
+  // PO1b (D204): the layers made again in place from Clay — nothing moved in the scene, so the plate and Mara keep what they were made with;
+  // assembled again, Post brings the new build in, the composition's edits kept — the same final all along
+  const before = (await api<Comp>('GET', `/finals/${fin.id}/composition`)).revision
+  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
+  await page.locator('.final-section summary button', { hasText: 'Make the layers again…' }).click()
+  await dialog.locator('button.primary', { hasText: 'Make them again in place' }).click()
+  await expect.poll(async () => (await api<{ draft_rev: number }>('GET', `/finals/${fin.id}`)).draft_rev, { timeout: 60_000 }).toBe(1)
+  const rebuilt = await api<{ assembled_at: string | null; layers: { id: string; kind: string; status: string }[] }>('GET', `/finals/${fin.id}`)
+  expect(rebuilt.assembled_at).toBeNull()
+  expect(rebuilt.layers.filter((l) => l.kind === 'figure' || l.kind === 'plate').map((l) => l.status)).not.toContain('passes')   // kept as made
+  expect((await api<{ items: { id: string; shot_id: string | null }[] }>('GET', '/finals')).items.filter((x) => x.shot_id === linked.id)).toHaveLength(1)
+  await expect(page.locator('.s-foot button.primary')).toHaveText(/^Assemble/)                          // the next step: the assembly is owed
+  await page.locator('.s-foot button.primary', { hasText: /^Assemble/ }).click()
+  await expect.poll(async () => (await api<{ assembled_at: string | null }>('GET', `/finals/${fin.id}`)).assembled_at, { timeout: 60_000 }).toBeTruthy()
+  await page.locator('.final-section [data-open-final]').click()
+  await expect(page.locator('[data-testid="post-draft"]')).toHaveAttribute('data-newer', 'true', { timeout: 15_000 })
+  await page.locator('[data-testid="post-draft"] button[data-redraft]').click()
+  await expect.poll(async () => (await api<Comp>('GET', `/finals/${fin.id}/composition`)).revision, { timeout: 15_000 }).toBeGreaterThan(before)
+  await expect(page.locator('[data-testid="post-draft"]')).not.toHaveAttribute('data-newer', 'true')
+  expect((await api<{ stale: boolean }>('GET', `/finals/${fin.id}/composition`)).stale).toBe(false)
 })
 
 test('a world\'s look (SY0, B2a): the Look adds a style written in its Inspector; Make a sample image gives it its face; Sketches\' Style picker appends the fragment, which the job records', async ({ page }) => {
@@ -4238,6 +4259,21 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect.poll(async () => (await api<{ clip_id: string | null }>('GET', `/finals/${fid}/composition`)).clip_id, { timeout: 60_000 }).toBeTruthy()
   const rendered = (await api<{ clip_id: string }>('GET', `/finals/${fid}/composition`)).clip_id
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 15_000 }).toBe(rendered)   // the finished shot replaces the take
+  // PO1a (D204): the render is no draft (nothing offered); a new take used in Clay is — Bring the new take in ▶ keeps the same Post
+  await expect(page.locator('[data-testid="post-draft"]')).not.toHaveAttribute('data-newer', 'true')
+  const job2 = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 13, fps: 16, prompt_text: `take two ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1', use: true } } })).jobs[0]
+  await expect.poll(async () => (await api<{ items: { id: string; status: string }[] }>('GET', '/jobs')).items.find((j) => j.id === job2.id)?.status, { timeout: 60_000 }).toBe('done')
+  const take2 = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id!
+  expect(take2).not.toBe(rendered)
+  await openShell(page, `post/${a.shot_id}`)
+  await expect(page.locator('[data-testid="post-draft"]')).toHaveAttribute('data-newer', 'true', { timeout: 15_000 })
+  await page.locator('[data-testid="post-draft"] button[data-redraft]').click()
+  await expect.poll(async () => (await api<{ from_clip: string | null; frames: number }>('GET', `/finals/${fid}`)).from_clip, { timeout: 15_000 }).toBe(take2)
+  expect((await api<{ frames: number }>('GET', `/finals/${fid}`)).frames).toBe(13)
+  expect((await api<{ items: Fin[] }>('GET', '/finals')).items.filter((f) => f.shot_id === a.shot_id)).toHaveLength(1)      // one Post per shot
+  await expect(page.locator('[data-testid="post-draft"]')).not.toHaveAttribute('data-newer', 'true')
+  await expect(page.locator('.final-viewer .counter')).toHaveText(/\/ 12/)                                            // the viewer at the new length
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

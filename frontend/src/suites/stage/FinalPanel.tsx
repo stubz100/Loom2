@@ -316,7 +316,7 @@ export function FinalSection() {
     <details className="step final-section" data-step="final" open>
       <summary><span className="tw" aria-hidden="true">▸</span><b>Final shot</b><Help text="The finished scene split into layers — the plate, each character, each prop, the shadows — performed, matted, assembled, then finished by hand at the Final level." />
         <span className="state hint">{mine.length ? `${mine.length} final${mine.length === 1 ? '' : 's'}` : 'none yet'}</span>
-        <span className="verb" onClick={(e) => e.preventDefault()}><CommandButton id="stage.final.make" text label={making ? 'Splitting…' : 'Make the final shot…'} /></span></summary>
+        <span className="verb" onClick={(e) => e.preventDefault()}><CommandButton id="stage.final.make" text label={making ? 'Splitting…' : mine.some((f) => !f.from_clip) ? 'Make the layers again…' : 'Make the final shot…'} />{/* PO1b (D204): in place */}</span></summary>
       <div className="step-body">
         {making && <div className="final-progress"><progress max={making.total} value={making.done} /><span className="hint">{making.what} · {making.done} / {making.total}</span></div>}
         {mine.map((f) => <FinalRow key={f.id} f={f} />)}

@@ -188,6 +188,7 @@ class Final(BaseModel):
     assembly: dict[str, Any] | None = None         # PS5e: what the assembly did (offsets, occlusions, time, the conform)
     assembled_at: str | None = None
     render: RenderSettings = Field(default_factory=RenderSettings)   # AE5: the finished shot's render settings and output modules
+    draft_rev: int = 0                             # PO1a (D204): how many times the draft was brought in again (a take's final: its footage replaced in place)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
     updated_at: str = Field(default_factory=utc_now)
@@ -893,6 +894,89 @@ class FinalStore:
             raise
         return f
 
+    @staticmethod
+    def kept_layers(old: Final, new: Final) -> set[str]:
+        """PO1b (D204): which of `old`'s layers a rebuild to `new` keeps as made — none when the frames themselves moved (the range, the rate,
+        the size, the camera); else a figure or a prop whose own object kept its stamp, the plate when the set and its figures on the plate
+        did. The shadows are drawn again every time (a clay render, no GPU)."""
+        if (old.range, old.rate, old.size, old.frames, old.camera_id, old.depth) != (new.range, new.rate, new.size, new.frames, new.camera_id, new.depth):
+            return set()
+        if not old.stamps or old.stamps.get("camera") != new.stamps.get("camera"):
+            return set()
+        same = lambda k: old.stamps.get(k) is not None and old.stamps.get(k) == new.stamps.get(k)   # noqa: E731
+        keep: set[str] = set()
+        by_id = {x.id: x for x in new.layers}
+        for x in old.layers:
+            y = by_id.get(x.id)
+            if y is None or y.kind != x.kind:
+                continue
+            if x.kind in ("figure", "prop") and x.object_id and same(f"object:{x.object_id}"):
+                keep.add(x.id)
+            elif x.kind == "plate" and same("set") and x.method == y.method and [e.get("object_id") for e in x.extras] == [e.get("object_id") for e in y.extras]                     and all(same(f"object:{e.get('object_id')}") for e in x.extras):
+                keep.add(x.id)
+        return keep
+
+    @_locked
+    def rebuild(self, fid: str, data: dict[str, Any], passes: dict[str, dict[str, list[Path]]], keypoints: dict[str, Any], wholebody: dict[str, Any] | None = None) -> tuple[Final, list[str]]:
+        """PO1b (D204, proto02 08 §7.2): the shot's one layered build made again in place — never a new final. The record takes the new
+        scene's reading (range, size, camera, stamps …); a layer whose part of the scene kept its stamp keeps everything it was made with
+        (its performance, its matte, its takes); the others take their new passes and owe their making again (their earlier takes kept,
+        retired as D164 does); layers gone from the scene go; the assembly is owed. Its id, name, shot, processing layers and render settings
+        stay, so the shot's Post is the same. Returns the record and the layers made again."""
+        old = self.get(fid)
+        if old is None:
+            raise KeyError(fid)
+        if old.from_clip:
+            raise ValueError("a final made from a take is not rebuilt from the scene — its Post takes a new take")
+        wholebody = wholebody or {}
+        new = Final.model_validate({**old.model_dump(), **{k: v for k, v in data.items() if k not in ("id", "name", "shot_id", "shot_version")},
+                                    "processing": [p.model_dump() for p in old.processing]})
+        for x in new.layers:
+            x.passes = {name: len(files) for name, files in passes.get(x.id, {}).items()}
+            x.keypoints = x.id in keypoints
+            if x.kind == "figure":
+                x.window = layer_window(keypoints.get(x.id), new.frames)
+        keep = self.kept_layers(old, new)
+        olds = {x.id: x for x in old.layers}
+        layers: list[FinalLayer] = []
+        for x in new.layers:
+            prev = olds.get(x.id)
+            if x.id in keep and prev is not None:
+                layers.append(prev.model_copy(update={"name": x.name}))
+                continue
+            if prev is not None:                                              # made again: its earlier takes kept, retired; its own work dropped
+                x.takes = [{**t, "stale": True} for t in prev.takes]
+                for k in ("perform", "matte", "plate_run", "window_keys", "head_keys", "seed", "prompt", "model_id", "heal"):
+                    setattr(x, k, getattr(prev, k))
+            layers.append(x)
+        new.layers = layers
+        check(new)
+        redo = [x.id for x in new.layers if x.id not in keep]
+        for x in new.layers:
+            if x.id in keep:
+                continue
+            for sub in ("frames", "window", "matte", "matte_comp", "guide"):
+                shutil.rmtree(self.pass_dir(fid, x.id, sub), ignore_errors=True)
+            for name, files in passes.get(x.id, {}).items():
+                d = self.pass_dir(fid, x.id, name)
+                nd = d.with_name(name + ".new")
+                shutil.rmtree(nd, ignore_errors=True)
+                nd.mkdir(parents=True)
+                for i, src in enumerate(files):
+                    shutil.copyfile(src, nd / f"{i:04d}.png")
+                shutil.rmtree(d, ignore_errors=True)
+                nd.rename(d)
+            if x.id in keypoints:
+                atomic_write_json(self.folder(fid) / x.id / "keypoints.json", {"schema_version": 1, "frames": keypoints[x.id], "wholebody": wholebody.get(x.id) or []})
+        for gone in set(olds) - {x.id for x in new.layers}:
+            shutil.rmtree(self.folder(fid) / plain_name(gone), ignore_errors=True)
+        new.assembled_at = None                                               # the assembly is owed (its last result stays until then)
+        new.draft_rev = old.draft_rev + 1
+        new.revision = old.revision + 1
+        new.updated_at = utc_now()
+        self.save(new)
+        return new, redo
+
     @_locked
     def set_passes(self, fid: str, lid: str, passes: dict[str, list[Path]], keypoints: list[Any] | None, body: dict[str, Any] | None,
                    body_hashes: list[str], wholebody: list[Any] | None = None) -> Final:
@@ -996,6 +1080,44 @@ class FinalStore:
             shutil.rmtree(self.folder(f.id), ignore_errors=True)
             raise
         return f
+
+    @_locked
+    def redraft(self, fid: str, clip_id: str, frames: list[Path], size: dict[str, int], rate: int) -> tuple[Final, str | None]:
+        """PO1a (D204): a take's final brought up to the shot's new take in place — the footage layer's frames replaced (written beside, then
+        swapped), its size, rate and length the new take's; the takes made on the old frames retired as D164 retires a re-performed layer's
+        (kept, `stale`, the layer showing its own frames again); `draft_rev` moves, so the processing layers over it read stale."""
+        f = self.get(fid)
+        if f is None:
+            raise KeyError(fid)
+        if not f.from_clip:
+            raise ValueError("only a final made from a take takes a new take in place")
+        d = self.pass_dir(fid, "footage", "frames")
+        new = d.with_name("frames.new")
+        shutil.rmtree(new, ignore_errors=True)
+        new.mkdir(parents=True)
+        for i, src in enumerate(frames):
+            shutil.copyfile(src, new / f"{i:04d}.png")
+        was_rate, was_size, was_frames = f.rate, dict(f.size), f.frames
+        f.rate, f.size, f.frames = rate, dict(size), len(frames)            # type: ignore[assignment]
+        try:
+            check(f)
+        except ValueError:
+            shutil.rmtree(new, ignore_errors=True)
+            f.rate, f.size, f.frames = was_rate, was_size, was_frames
+            raise
+        shutil.rmtree(d, ignore_errors=True)
+        new.rename(d)
+        layer = f.layers[0]
+        was = layer.source
+        layer.takes = [{**t, "stale": True} for t in layer.takes]
+        layer.source, layer.frames_done = None, len(frames)
+        f.from_clip = f.clip_id = clip_id
+        f.assembly, f.assembled_at = {"stack": [], "from_clip": clip_id}, utc_now()
+        f.draft_rev += 1
+        f.revision += 1
+        f.updated_at = utc_now()
+        self.save(f)
+        return f, was
 
     @_locked
     def set_result(self, fid: str, clip_id: str, stats: dict[str, Any]) -> Final:

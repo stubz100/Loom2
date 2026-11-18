@@ -132,6 +132,13 @@ class Fake:
             self.p["items"][str(i)] = {"id": i, "name": self.p["comps"][str(i)]["name"], "type": "Composition"}
             self.p["active"] = i
             return {"comp": i}
+        if cid == "comp.settings":                                     # PO1a: the size, rate and length changed (the frame resized about its centre)
+            self.edit()
+            c = self.comp(p.get("comp"))
+            for k, cast in (("width", int), ("height", int), ("frameRate", float), ("duration", float)):
+                if k in p:
+                    c[k] = cast(p[k])
+            return None
         if cid == "comp.open":
             self.p["active"] = self.comp(p.get("comp"))["id"]
             return {}

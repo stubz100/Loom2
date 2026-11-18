@@ -122,7 +122,9 @@ function passesOf(l: PlanLayer): { name: string; kind: 'depth' | 'clay' | 'pose'
   return [{ name: 'beauty', kind: 'beauty', keep: 'self' }, { name: 'depth', kind: 'depth', keep: 'self' }]
 }
 
-export interface MakeOptions { rate: Rate; name: string; shotId?: string | null; shotVersion?: string | null; size?: [number, number]; plate?: PlateMethod | null; onProgress?: (done: number, total: number, what: string) => void }
+export interface MakeOptions { rate: Rate; name: string; shotId?: string | null; shotVersion?: string | null; size?: [number, number]; plate?: PlateMethod | null; onProgress?: (done: number, total: number, what: string) => void
+  /** PO1b (D204): the shot's layered build to make again in place (POST …/rebuild) — never a second final. */
+  into?: string | null }
 
 /** Render every layer's passes and make the final (no confirm: the command asks; the dev hook and the rig call this). */
 export async function makeFinal(opts: MakeOptions): Promise<Final> {
@@ -160,13 +162,15 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
     if (l.kind === 'figure' && p.kind === 'pose' && neverSeen(out.keypoints as Keypoint[][])) unseen.add(l.id)
   }
   if (unseen.size) useSession.getState().toast(`${plan.layers.filter((l) => unseen.has(l.id)).map((l) => l.name).join(', ')}: never in the frame — no layer`, 'info')
-  return unwrap(http.POST('/finals', { body: {
+  const made = {
     name: opts.name, stage_id: doc.id, camera_id: cam.id, stage_revision: doc.revision, range, rate: opts.rate, depth,
     size: { w, h }, frames: plan.times.length, shot_id: opts.shotId ?? null, shot_version: opts.shotId ? opts.shotVersion ?? null : null,
     layers: plan.layers.filter((l) => !unseen.has(l.id)).map((l) => ({ id: l.id, kind: l.kind, name: l.name, object_id: l.object_id, profile_id: l.profile_id, version: l.version, method: l.kind === 'plate' ? plate : null,
       passes: layers[l.id].passes, keypoints: (layers[l.id].keypoints ?? null) as never, wholebody: (layers[l.id].wholebody ?? null) as never,
       ...(l.kind === 'plate' ? { extras: plan.extras.map((x) => ({ object_id: x.object_id, profile_id: x.profile_id, version: x.version, name: x.name })) } : {}),   // D184 (C5)
-      ...(l.kind === 'figure' ? bodyStamp(doc, l.object_id!, plan.times) : {}) })) } }))
+      ...(l.kind === 'figure' ? bodyStamp(doc, l.object_id!, plan.times) : {}) })) }
+  if (opts.into) return (await unwrap(http.POST('/finals/{fid}/rebuild', { params: { path: { fid: opts.into } }, body: made }))).final
+  return unwrap(http.POST('/finals', { body: made }))
 }
 
 /** W54: a figure's pose keypoints show it on no frame (no point in front of the camera and inside the frame). */
@@ -694,6 +698,8 @@ export const useFinals = create<FinalsState>((set, get) => ({
     const doc = st().current
     if (!doc || get().making) return null
     const forShot = useMakeFor.getState().animate           // D125 (A1, WB1): made for the For chip's shot version, its takes land there
+    const mine = forShot ? get().finals.filter((f) => f.shot_id === forShot.shot_id && (!f.shot_version || f.shot_version === forShot.version) && !f.from_clip)
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0] : undefined     // PO1b (D204): the shot's one layered build — made again in place
     const range = shotRange(doc, forShot)                    // W40: the shot's own frames
     const plan = planFinal(doc, rate, range)
     const figures = plan.layers.filter((l) => l.kind === 'figure').length, props = plan.layers.filter((l) => l.kind === 'prop').length
@@ -709,16 +715,18 @@ export const useFinals = create<FinalsState>((set, get) => ({
       { value: 'filled', label: `projected and filled${auto.method === 'filled' ? ` · chosen: ${auto.why}` : ''}`, hint: 'D135: projected, and what it never saw filled by Klein at keyframes Stage places — it stays on the set (a few minutes on the GPU)' },
       ...(clipOk && plan.times.length <= PLATE_PATH_MAX ? [{ value: 'generated', label: 'generated along the path', hint: 'CA3: LTX-2.3 from the still on the bare set\'s depth — draws what comes into view, but drifts against the set' }] : []),
     ] : []
-    const picks = await askConfirmChoose({ title: 'Make the final shot?', okLabel: 'Split into layers',
+    const picks = await askConfirmChoose({ title: mine ? `Make ${mine.name}'s layers again?` : 'Make the final shot?', okLabel: mine ? 'Make them again in place' : 'Split into layers',
       choices: [
         { key: 'rate', label: 'made at', value: String(rate), options: [{ value: '16', label: 'F16', hint: "Wan Animate's own rate — RIFE conforms the finished shot to the shot's rate (D102)" },
           { value: '24', label: 'F24', hint: 'Every frame at 24 — no conform; the performances take half as long again' }] },
-        ...(ways.length ? [{ key: 'plate', label: 'the plate', value: auto!.method, options: ways }] : []),
+        ...(ways.length ? [{ key: 'plate', label: 'the plate', options: ways,
+          value: ways.some((w) => w.value === mine?.layers.find((l) => l.id === 'plate')?.method) ? mine!.layers.find((l) => l.id === 'plate')!.method : auto!.method }] : []),   // PO1b: the plate as it was made
       ],
       text: `The scene through ${st().activeCamera()?.name ?? 'the camera'}, frames ${range.start}–${range.end}: ${plan.times.length} frames (at F16) at ${w}×${h}. ` +
         `${plan.layers.length} layers — the plate${plan.extras.length ? ` with ${plan.extras.length} figure${plan.extras.length === 1 ? '' : 's'} on it` : ''}, ${figures} exact figure${figures === 1 ? '' : 's'}, ${props} prop${props === 1 ? '' : 's'} and the shadows. Stage renders their passes here (a minute or two)` +
         (extras ? ', and the plate generated along the path from the clay with the figures on it — Klein stills at every five seconds and the last frame as its anchors, LTX on the depth; the other layers are made next.' : picture ? ', and the plate from the picture set\'s picture; the other layers are made next.' : built ? ', and the plate from the built set (its baked and filled faces, no drift on any move); the other layers are made next.' : '; the layers are made from them next.') +
-        (forShot ? ` The finished shot becomes a take of ${forLabel(forShot)}.` : ' Its clips become takes of the shots that use this camera.') })
+        (forShot ? ` The finished shot becomes a take of ${forLabel(forShot)}.` : ' Its clips become takes of the shots that use this camera.') +
+        (mine ? ` In place: the layers whose part of the scene did not change keep what they were made with; the others are made again. Post keeps its edits and brings the new build in once it is assembled.` : '') })
     if (!picks) return null
     const madeAt = (Number(picks.rate) === 24 ? 24 : 16) as Rate
     const plate = auto ? (picks.plate ? { method: picks.plate as PlateMethod, why: auto.why } : auto) : null
@@ -726,9 +734,16 @@ export const useFinals = create<FinalsState>((set, get) => ({
     set({ making: { done: 0, total: 1, what: 'starting' } })
     try {
       const n = get().finals.filter((f) => f.stage_id === doc.id).length + 1
-      let f = await makeFinal({ rate: madeAt, name: `Final ${n}`, shotId: forShot?.shot_id ?? null, shotVersion: forShot?.version ?? null, plate: plate?.method ?? null,
+      const into = mine ? mine.id : null
+      let f = await makeFinal({ rate: madeAt, name: mine?.name ?? `Final ${n}`, shotId: forShot?.shot_id ?? null, shotVersion: forShot?.version ?? null, into,
+        plate: plate?.method ?? (mine?.layers.find((l) => l.id === 'plate')?.method as PlateMethod | undefined) ?? null,
         onProgress: (done, total, what) => set({ making: { done, total, what } }) })
-      set({ finals: [f, ...get().finals] })
+      set({ finals: into ? replace(get().finals, f) : [f, ...get().finals] })
+      if (into) {
+        const redo = f.layers.filter((l) => l.status === 'passes')
+        s.toast(`${f.name}: made again in place — ${redo.length ? `${redo.map((l) => l.name).join(', ')} to make again` : 'every layer kept'}, then Assemble; Post brings it in with its edits`, 'success')
+        if (!picturePlated(f) || !redo.some((l) => l.id === 'plate')) return f
+      }
       if (picturePlated(f)) {                                                  // SC3e: the plate is the picture — rendered now, no job to wait for
         set({ making: { done: 0, total: f.frames, what: 'the plate from the picture' } })
         try { f = await picturePlate(f, (done, total) => set({ making: { done, total, what: 'the plate from the picture' } })); set({ finals: replace(get().finals, f) }) }

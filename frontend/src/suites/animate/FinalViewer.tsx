@@ -131,7 +131,7 @@ export function FinalViewer() {
       </div>
       <TransportBar className="final-transport" frame={frame} last={n - 1} playing={playing} onFrame={(f) => useComposition.getState().setFrame(f)} counter={`frame ${frame} / ${n - 1} · ${fmtTime(frame, final.rate)}`}>
         <CommandButton id="anim.final.before" active={!!before} />
-        <span className="hint" data-comp-state>composition · revision {comp.revision}{comp.stale ? ' · stale: the final changed, make it again' : ''}{comp.clip_id ? ` · rendered at revision ${comp.rendered_revision}` : ''}</span>
+        <span className="hint" data-comp-state>composition · revision {comp.revision}{comp.stale ? ' · the draft changed: Draft › Bring it in' : ''}{comp.clip_id ? ` · rendered at revision ${comp.rendered_revision}` : ''}</span>
       </TransportBar>
       <FinalLanes rate={final.rate} frames={n} />
     </div>

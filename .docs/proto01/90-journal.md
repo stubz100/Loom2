@@ -17903,3 +17903,23 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
 - Checks: typecheck clean, lint 56 (was 63), Vitest 839 + 3 skipped (a new post.test.ts; router, modes and graph tests moved to the new
   names), e2e 96/96 alone (five scenarios ported to Post), agents_check clean. Screenshots on the walk copy of *Followed*
   (`.docs/proto02/08-shots/po0-*.jpg`). Next: PO1 (one Post per shot from the draft, refreshed in place, stale steps).
+
+## 2026-11-18 19:30 — PO1a–b (D204): one Post per shot, the draft brought in place
+
+- **PO1a:** `FinalStore.redraft` + `CompositionStore.redraft` + `POST /finals/{fid}/draft` — a take's Post takes the shot's new take in
+  place (frames swapped, size / rate / length followed with EffectCraft's `comp.settings`, the footage item re-pointed, the session reopened);
+  the pass takes on the old frames retired (D164's way), processing layers stale through `draft_rev` in their signature (0: unchanged).
+  `_take_of` shared with *Compose the take*; a render of the Post (`model_id` composition) is refused as a draft. Post › Draft names the
+  draft, offers *Bring the new take in ▶* when Clay's take in use is newer, counts the steps made on an earlier draft.
+- **PO1b:** `FinalStore.rebuild` / `kept_layers` + `POST /finals/{fid}/rebuild` — *Make the layers again…* (the card's label when the shot
+  has a build; the dialog presets the plate's own method) rebuilds the same final: kept by their RC1 stamps (none when range, rate, size,
+  camera or depth moved; a figure / prop by its object; the plate by the set and its figures on the plate), the rest take new passes and owe
+  their making, gone layers go, the assembly is owed. `CompositionStore.relayer` brings the assembled build in: footage re-pointed, a figure
+  nudged by her offset's change, new figures added over their mattes in the assembly's order, gone layers taken out — edits kept.
+- EffectCraft 0.12 checked for the commands (`comp.settings` width / height / frameRate / duration, anchor centre; `replaceFootage` probes the
+  sequence); the fake engine learned `comp.settings`.
+- An e2e flake fixed on the way: the layered scenario read the matte job once right after the batch landed — now a poll.
+- Checks: offline 937 (+4: test_post_redraft_po1a, test_post_rebuild_po1b), the route snapshot +2 routes; Vitest 839 + 3 skipped; lint 56;
+  audits clean; e2e — the take scenario brings a second take in place (13 frames, one final), the layered scenario makes the layers again
+  in place (plate and figure kept, same final) and brings the new build in (composition revision moved, not stale). Owed: PO1c (the shot's
+  takes list, versions retired).

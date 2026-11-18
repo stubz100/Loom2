@@ -8312,6 +8312,11 @@
             ],
             "title": "Depth"
           },
+          "draft_rev": {
+            "default": 0,
+            "title": "Draft Rev",
+            "type": "integer"
+          },
           "frames": {
             "title": "Frames",
             "type": "integer"
@@ -8450,6 +8455,7 @@
           "assembly",
           "assembled_at",
           "render",
+          "draft_rev",
           "revision",
           "created_at",
           "updated_at"
@@ -21014,6 +21020,26 @@
         "title": "RebuildReply",
         "type": "object"
       },
+      "Rebuilt": {
+        "properties": {
+          "final": {
+            "$ref": "#/components/schemas/Final"
+          },
+          "redo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Redo",
+            "type": "array"
+          }
+        },
+        "required": [
+          "final",
+          "redo"
+        ],
+        "title": "Rebuilt",
+        "type": "object"
+      },
       "Recents": {
         "properties": {
           "last": {
@@ -21629,6 +21655,25 @@
           }
         },
         "title": "Recipes",
+        "type": "object"
+      },
+      "Redraft": {
+        "additionalProperties": false,
+        "description": "PO1a: the take to bring in (the shot version's current clip unless one is named).",
+        "properties": {
+          "clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          }
+        },
+        "title": "Redraft",
         "type": "object"
       },
       "RefImage": {
@@ -34907,6 +34952,59 @@
         ]
       }
     },
+    "/finals/{fid}/draft": {
+      "post": {
+        "description": "PO1a (D204): Post's draft brought up to the shot's new take in place — the final made from a take takes the new take's frames (its\nsize, rate and length), its composition keeps every edit and every layer above the footage; the takes made on the old frames are\nretired (kept, marked) and the processing layers read stale. Never a new final: one Post per shot. PO1b: a layered final's composition\ntakes its rebuilt, re-assembled layers the same way (CompositionStore.relayer).",
+        "operationId": "final_redraft_finals__fid__draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Redraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalAndComposition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final Redraft",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
     "/finals/{fid}/layers/plate/heal": {
       "put": {
         "description": "PF1 (Q29): the filled plate's in-between heal on or off — kept on the layer; Stage heals the frames between keyframes when it is on\n(the next time it fills the plate: *Project and fill* again).",
@@ -35952,6 +36050,59 @@
           }
         },
         "summary": "Final Processing Remove",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/rebuild": {
+      "post": {
+        "description": "PO1b (D204, proto02 08 §7.2): the shot's layered build made again from the scene in place — the same final (one Post per shot):\nthe layers whose part of the scene kept its stamp keep their performance, the others take their new passes and owe their making again,\nthe assembly is owed; the composition keeps every edit and brings the new build in once it is assembled (POST …/draft).",
+        "operationId": "final_rebuild_finals__fid__rebuild_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rebuilt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final Rebuild",
         "tags": [
           "finals"
         ]

@@ -1335,6 +1335,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Final Redraft
+         * @description PO1a (D204): Post's draft brought up to the shot's new take in place — the final made from a take takes the new take's frames (its
+         *     size, rate and length), its composition keeps every edit and every layer above the footage; the takes made on the old frames are
+         *     retired (kept, marked) and the processing layers read stale. Never a new final: one Post per shot. PO1b: a layered final's composition
+         *     takes its rebuilt, re-assembled layers the same way (CompositionStore.relayer).
+         */
+        post: operations["final_redraft_finals__fid__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/layers/plate/heal": {
         parameters: {
             query?: never;
@@ -1718,6 +1741,28 @@ export interface paths {
          * @description D118 (AE4e): a processing layer dropped from the final (its frames too); the composition takes its layer out.
          */
         delete: operations["final_processing_remove_finals__fid__processing__pid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finals/{fid}/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Final Rebuild
+         * @description PO1b (D204, proto02 08 §7.2): the shot's layered build made again from the scene in place — the same final (one Post per shot):
+         *     the layers whose part of the scene kept its stamp keep their performance, the others take their new passes and owe their making again,
+         *     the assembly is owed; the composition keeps every edit and brings the new build in once it is assembled (POST …/draft).
+         */
+        post: operations["final_rebuild_finals__fid__rebuild_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8732,6 +8777,11 @@ export interface components {
             depth: {
                 [key: string]: number;
             } | null;
+            /**
+             * Draft Rev
+             * @default 0
+             */
+            draft_rev: number;
             /** Frames */
             frames: number;
             /** From Clip */
@@ -13870,6 +13920,12 @@ export interface components {
             /** Indexed */
             indexed: number;
         };
+        /** Rebuilt */
+        Rebuilt: {
+            final: components["schemas"]["Final"];
+            /** Redo */
+            redo: string[];
+        };
         /** Recents */
         Recents: {
             /** Last */
@@ -14107,6 +14163,14 @@ export interface components {
             train?: components["schemas"]["Train"] | null;
             /** Upscale Factor */
             upscale_factor?: number | null;
+        };
+        /**
+         * Redraft
+         * @description PO1a: the take to bring in (the shot version's current clip unless one is named).
+         */
+        Redraft: {
+            /** Clip Id */
+            clip_id?: string | null;
         };
         /** RefImage */
         RefImage: {
@@ -20279,6 +20343,41 @@ export interface operations {
             };
         };
     };
+    final_redraft_finals__fid__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Redraft"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalAndComposition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     final_plate_heal_finals__fid__layers_plate_heal_put: {
         parameters: {
             query?: never;
@@ -20916,6 +21015,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinalAndComposition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_rebuild_finals__fid__rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rebuilt"];
                 };
             };
             /** @description Validation Error */

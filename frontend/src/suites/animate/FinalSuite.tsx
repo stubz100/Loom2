@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { command, handleKeysAt, isEnabled, markUsed, runCommand } from '../../frame/commands'
 import { useStory } from '../story/storyStore'
+import { http, unwrap } from '../../api/client'
 import { inField } from '../../frame/fieldKeys'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
@@ -21,6 +22,45 @@ import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 
 const FINAL_SECTIONS = ['shot', 'voice', 'output'] as const
+
+/** PO1a (D204, proto02 08 §7.3): the draft the Post is built on — a take of the shot, or its layered build — and, when Clay has a newer
+ *  take in use, *Bring the new take in ▶*: the same Post, the footage replaced in place, every edit and layer above kept; the steps made on
+ *  the old frames (a pass's takes, a processing layer) marked stale, never deleted or run by themselves. */
+function DraftLine() {
+  const final = useComposition((s) => s.final)
+  const comp = useComposition((s) => s.comp)
+  const busy = useComposition((s) => s.busy)
+  const take = useStory((s) => s.shotVersion()?.clip_id ?? null)
+  const [kind, setKind] = useState<{ id: string; model: string } | null>(null)
+  useEffect(() => {
+    if (!take) return
+    let live = true
+    void unwrap(http.GET('/clips/{clip_id}', { params: { path: { clip_id: take } } })).then((c) => { if (live) setKind({ id: take, model: c.model_id }) }).catch(() => undefined)
+    return () => { live = false }
+  }, [take])
+  if (!final || !comp) return null
+  const from = (final as { from_clip?: string | null }).from_clip ?? null
+  const newer = !!from && !!take && take !== from && kind?.id === take && kind.model !== 'composition'   // a render of this Post is no draft
+  const assembled = (final as { assembled_at?: string | null }).assembled_at ?? null
+  const rebuilt = !from && !!assembled && assembled !== comp.assembled_at                           // PO1b: the layered build assembled again
+  const owing = !from && !assembled && (final as { draft_rev?: number }).draft_rev                  // … being made again in Clay
+  const stale = (final.layers.flatMap((l) => (l as { takes?: { stale?: boolean }[] }).takes ?? []).filter((t) => t.stale).length)
+    + Object.values(comp.processing_stale ?? {}).filter(Boolean).length
+  return (
+    <div className="final-draft" data-testid="post-draft" data-newer={newer || rebuilt ? 'true' : undefined}>
+      <div className="kv"><span>draft</span><span>{from ? 'the take' : 'the layered build'} · {final.frames} f @ {final.rate} · {final.size.w}×{final.size.h}
+        <Help text="What Clay made for the shot — its take in use, or the layered build (plate, figures, shadows) — the bottom of the Post's stack. Post never changes Clay; a newer draft is brought in here, in place." /></span></div>
+      {newer && <div className="kv final-draft-newer"><span>Clay</span><span>a newer take is in use
+        <button type="button" className="primary" data-redraft disabled={busy} title="The shot's take in use as the draft — in place: the edits on the footage and every layer above it kept; the steps made on the old frames marked stale"
+          onClick={() => void useComposition.getState().redraft(take)}>Bring the new take in ▶</button></span></div>}
+      {rebuilt && <div className="kv final-draft-newer"><span>Clay</span><span>the layers were made again
+        <button type="button" className="primary" data-redraft disabled={busy} title="The rebuilt layers into this Post — in place: each layer's footage replaced (its edits kept), a new figure added over her matte, a layer gone taken out; the steps made on the old frames marked stale"
+          onClick={() => void useComposition.getState().redraft()}>Bring the new build in ▶</button></span></div>}
+      {!!owing && <div className="kv"><span>Clay</span><span className="hint" data-owing>the layers are being made again — Assemble in Clay › Process</span></div>}
+      {stale > 0 && <div className="kv"><span>stale</span><span className="stale" data-stale-steps={stale}>{stale} step{stale === 1 ? '' : 's'} made on an earlier draft</span></div>}
+    </div>
+  )
+}
 
 /** The shot's finals, one to open (Clay › Process makes them; PO1 leaves one per shot). */
 function FinalPicker() {
@@ -116,7 +156,7 @@ export function PostColumn({ tab }: { tab: string }) {
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
   return (
     <AnimColumn suite="final" sections={FINAL_SECTIONS} tab={tab}>
-      <Sec id="shot" title="Draft"><FinalPicker /></Sec>
+      <Sec id="shot" title="Draft"><DraftLine /><FinalPicker /></Sec>
       <Sec id="voice" title="Voice and lip-sync"><VoiceSection /></Sec>
       <Sec id="output" title="Output"><OutputSection /></Sec>
     </AnimColumn>

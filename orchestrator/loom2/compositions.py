@@ -172,8 +172,9 @@ class CompositionStore:
         return []
 
     @staticmethod
-    def _layer_signature(pj: dict, layers: list[dict], ids: list[int]) -> str:
-        """What the layers `ids` look like, as one hash: each record without its volatile fields, plus its footage item's path."""
+    def _layer_signature(pj: dict, layers: list[dict], ids: list[int], draft: int = 0) -> str:
+        """What the layers `ids` look like, as one hash: each record without its volatile fields, plus its footage item's path; PO1a: and
+        the draft they show (a take's frames replaced in place keep their path) — left out at 0, so the signatures made before stay."""
         import hashlib
         by_id = {int(l["id"]): l for l in layers if l.get("id") is not None}
         items = pj.get("items") or {}
@@ -188,6 +189,8 @@ class CompositionStore:
             it = items.get(str(src)) if src is not None else None
             rec["_path"] = (it.get("path") or (it.get("kind") or {}).get("path")) if isinstance(it, dict) else None
             rows.append(rec)
+        if draft:
+            rows.append({"draft": int(draft)})
         return hashlib.sha256(json.dumps(rows, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
 
     def below_copy(self, f: Final, point: int, out: Path) -> tuple[list[int], str]:
@@ -204,13 +207,13 @@ class CompositionStore:
             sw["video"] = False
         below = [int(l["id"]) for l in layers[pos:]]
         atomic_write_text(out, json.dumps(pj, indent=1))
-        return below, self._layer_signature(pj, layers, below)
+        return below, self._layer_signature(pj, layers, below, f.draft_rev)
 
     def below_signatures(self, f: Final, wanted: list[tuple[str, list[int]]]) -> dict[str, str]:
         """The signature of each processing layer's stack as the project file is now (compared with the record's: stale when they differ)."""
         pj = read_json(self.ecproj(f.id))
         layers = self._comp_layers(pj)
-        return {pid: self._layer_signature(pj, layers, ids) for pid, ids in wanted}
+        return {pid: self._layer_signature(pj, layers, ids, f.draft_rev) for pid, ids in wanted}
 
     def set_render(self, fid: str, clip_id: str, revision: int, job_id: str) -> Composition:
         """The finished shot rendered from the composition at `revision` (the `comp_render` job)."""
@@ -372,6 +375,129 @@ class CompositionStore:
         c.final_revision = f.revision                                 # the swap is the final's own change: not stale
         c.stale = False
         self.save(c)
+        return c
+
+    # ---- PO1a (D204): the draft brought in again ---------------------------------------------------
+    @_held
+    def redraft(self, f: Final, ec: EffectCraft) -> Composition:
+        """A take's composition after its final took the shot's new take (FinalStore.redraft): the composition's size, rate and length the
+        new take's (`comp.settings`: the frame resized about its centre), the footage item pointed at the replaced frames (`replaceFootage`
+        keeps the layer's transforms, masks, effects and keys), the footage layer stretched over the new length; everything above it stays.
+        The session reopens the project, so no frame of the old take is served from its cache."""
+        c = self._open(f, ec)
+        cl = next((x for x in c.layers if x.id == "footage"), None)
+        item = self.item_of(f, c, "footage")
+        if cl is None or item is None:
+            raise KeyError("the composition has no footage layer")
+        dur = f.frames / float(f.rate)
+        ec.command("comp.settings", {"width": int(f.size["w"]), "height": int(f.size["h"]), "frameRate": float(f.rate), "duration": dur})
+        first = FinalStore(self.ws).pass_dir(f.id, "footage", "frames") / "0000.png"
+        ec.command("file.replaceFootage", {"item": item, "path": str(first), "sequence": True})
+        ec.command("file.interpretFootage", {"items": [item], "frameRate": float(f.rate)})
+        ec.command("layer.timing", {"layers": [cl.layer], "start": 0.0, "in": 0.0, "out": dur})
+        c.sources["footage"] = None
+        c = self._edited(f, ec, c)
+        c.final_revision = f.revision
+        c.stale = False
+        c.assembled_at = f.assembled_at
+        self.save(c)
+        ec.project = None                                                 # read the project afresh: the old take's frames shared its path
+        ec.open(self.ecproj(f.id))
+        return c
+
+    @_held
+    def relayer(self, f: Final, ec: EffectCraft) -> Composition:
+        """PO1b (D204): a layered composition after its build was made again and assembled — every layer's footage pointed at its new
+        frames (the plate, the shadows, each prop, each character and her matte; `replaceFootage` keeps the edits on them), a character moved
+        by the change of her contact offset (the author's own move kept), a layer of the scene that is new added in the assembly's order, a
+        layer gone taken out; the processing layers and the lines stay. The size, rate and length follow the build."""
+        if not f.assembled_at or not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
+            raise ValueError("assemble the shot first: the new build comes in from the assembly's result")
+        c = self._open(f, ec)
+        store = FinalStore(self.ws)
+        w, h, rate = f.size["w"], f.size["h"], f.rate
+        dur = f.frames / float(rate)
+        ec.command("comp.settings", {"width": int(w), "height": int(h), "frameRate": float(rate), "duration": dur})
+        by_id = {x.id: x for x in f.layers}
+        offsets = {k: (float(v[0]), float(v[1])) for k, v in (f.assembly.get("offsets_px") or {}).items()}
+
+        def point(item: int | None, first: Path) -> None:
+            if item is None or not first.is_file():
+                return
+            ec.command("file.replaceFootage", {"item": item, "path": str(first), "sequence": True})
+            ec.command("file.interpretFootage", {"items": [item], "frameRate": float(rate)})
+
+        def gone(*layers: int | None) -> None:
+            ids = [x for x in layers if x is not None]
+            if ids:
+                ec.command("layer.select", {"layers": ids})
+                ec.command("edit.clear", {})
+
+        kept: list[CompositionLayer] = []
+        for cl in c.layers:
+            if cl.kind == "processing":
+                kept.append(cl)
+                continue
+            x = by_id.get(cl.id)
+            if x is None:                                                     # gone from the scene: its layer (and her matte) goes
+                gone(cl.layer, cl.matte)
+                continue
+            if cl.kind == "plate":
+                point(self.item_of(f, c, cl.id), store.frames_dir(f.id, "plate") / "0000.png")
+            elif cl.kind == "shadows":
+                point(self.item_of(f, c, cl.id), self.footage(f.id) / "shadow" / "0000.png")
+            elif cl.kind == "prop":
+                point(self.item_of(f, c, cl.id), self.footage(f.id) / cl.id / "0000.png")
+            elif cl.kind == "figure":
+                point(self.item_of(f, c, cl.id), store.frames_dir(f.id, cl.id) / "0000.png")
+                point(self.item_of(f, c, cl.id, matte=True), self.matte_footage(f, cl.id, x.source) / "0000.png")
+                nx, ny = offsets.get(cl.id, (0.0, 0.0))
+                dx, dy = nx - cl.offset_px[0], ny - cl.offset_px[1]
+                if dx or dy:                                                   # her matte is parented to her: it follows
+                    ec.command("layer.nudge", {"layers": [cl.layer], "x": dx, "y": dy})
+                cl = cl.model_copy(update={"offset_px": [nx, ny], "name": x.name})
+            ec.command("layer.timing", {"layers": [cl.layer] + ([cl.matte] if cl.matte is not None else []), "start": 0.0, "in": 0.0, "out": dur})
+            c.sources[cl.id] = x.source
+            kept.append(cl)
+        have = {cl.id for cl in kept}
+        engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        stack = list(f.assembly["stack"])
+
+        def imported(first: Path) -> int:
+            r = ec.command("file.import", {"paths": [str(first)], "sequence": True, "frameRate": rate})
+            if r.get("errors"):
+                raise ValueError(f"import {first.name}: {'; '.join(map(str, r['errors']))}")
+            return int(r["items"][0])
+
+        def added(item: int, name: str, above: int | None) -> int:
+            index = engine.get(above, {}).get("index") if above is not None else None
+            lid = int(ec.command("layer.addItem", {"item": item, "time": 0, **({"index": int(index)} if index else {})})["layer"])
+            ec.command("layer.rename", {"layer": lid, "name": name})
+            return lid
+        for k, lid in enumerate(stack):                                       # far to near: a new actor goes right above the nearest one below it
+            if lid in have:
+                continue
+            x = by_id[lid]
+            below = next((cl for j in range(k - 1, -1, -1) for cl in kept if cl.id == stack[j]), None) or next((cl for cl in kept if cl.kind == "shadows"), None)
+            above = below.layer if below else None
+            if x.kind == "prop":
+                kept.append(CompositionLayer(id=x.id, kind="prop", name=x.name, layer=added(imported(self.footage(f.id) / x.id / "0000.png"), x.name, above)))
+                continue
+            dx, dy = offsets.get(x.id, (0.0, 0.0))
+            matte = added(imported(self.matte_footage(f, x.id, x.source) / "0000.png"), f"{x.name} · matte", above)
+            fig = added(imported(store.frames_dir(f.id, x.id) / "0000.png"), x.name, above)
+            ec.command("layer.setTrackMatte", {"layer": fig, "matte": matte, "kind": "luma"})
+            for lyr in (fig, matte):
+                ec.tool("set_property", {"layer": lyr, "path": "transform/position", "value": [w / 2 + dx, h / 2 + dy]})
+            ec.command("layer.setParent", {"layers": [matte], "parent": fig})
+            kept.append(CompositionLayer(id=x.id, kind="figure", name=x.name, layer=fig, matte=matte, offset_px=[dx, dy]))
+            c.sources[x.id] = x.source
+        c.layers, c.stack = kept, stack
+        c = self._edited(f, ec, c)
+        c.final_revision, c.stale, c.assembled_at = f.revision, False, f.assembled_at
+        self.save(c)
+        ec.project = None                                                 # read afresh: the new frames share the old ones' paths
+        ec.open(self.ecproj(f.id))
         return c
 
     # ---- D118 (AE4b): the line as an audio layer -------------------------------------------------

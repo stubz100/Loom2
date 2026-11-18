@@ -198,7 +198,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | Wave | What | Fixes |
 | --- | --- | --- |
 | **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
-| **PO1** | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
+| **PO1** a–b ✓ 19:30 (c owed) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
@@ -212,3 +212,20 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | Post on *Followed*'s shot 2: the column (Draft — its finals —, Voice, Output, Render), the composition's verbs over the viewer, the timeline as the stack (switches on each lane), the Inspector on *Nora · matte* | Clay keeps Scene · Process, *Post ▸* beside them and in the foot |
 
 Still as before (PO1's work): the shot's three finals listed under Draft, *Make the composition again*, the passes as source swaps.
+
+### 7.6 PO1a–b built (2026-11-18 19:30)
+
+- **PO1a — a take's Post takes the shot's new take in place.** When Clay's take in use is newer than the Post's draft (and is no render of
+  the Post), Post › Draft says so with *Bring the new take in ▶* (`POST /finals/{fid}/draft`): the same final, its footage frames replaced
+  (written beside, swapped), its size, rate and length the new take's; the composition's `comp.settings` follow (the frame resized about its
+  centre), the footage item re-pointed (`replaceFootage` keeps its masks, effects, keys), the layer stretched over the new length, the
+  session reopened (the frames share their path). The pass takes made on the old frames are retired as D164 does (kept, *stale*, the layer
+  showing its own frames); a processing layer over it reads stale (its signature now counts `draft_rev`; at 0 the old signatures stand).
+- **PO1b — the layered build is made again in place.** *Make the layers again…* (Clay › Process, the Final shot card) renders the passes
+  and posts them to `POST /finals/{fid}/rebuild`: the same final; a layer whose part of the scene kept its RC1 stamp keeps everything it
+  was made with (a figure's performance and matte, the plate's frames); a changed figure takes its new passes and owes its performance (its
+  takes retired); a layer gone from the scene goes; a new one comes; the shadows are drawn again; the assembly is owed. Once assembled, Post ›
+  Draft offers *Bring the new build in ▶*: each layer's footage re-pointed (its edits kept), a moved figure nudged by the change of her
+  contact offset (the author's own move kept), a new figure added over her matte in the assembly's order, a gone layer taken out.
+- **Owed (PO1c):** the shot's own takes list in Process (F6), the shot versions retired (D203), and the shot's older finals (a shot that
+  collected several before PO1 keeps them listed under Draft).

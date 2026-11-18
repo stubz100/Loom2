@@ -17853,3 +17853,13 @@ the shot's post-processing evaluated first — "a very important part of the pro
   difference, no upscale or restoration, no repair, no shot-level colour, H3's sound lost. The pass takes are the one revert system that works —
   the proposal makes Final every shot's finishing bench with that pattern for every step. **DFR as a post step must run on the take (stages
   2–3, the IC-LoRA's own v2v use)**, not from the start picture (that re-performs the shot): spike E70 proposed. Five questions to the author.
+
+## 2026-11-18 14:12 — the author's answers to proto02 07 → D203; E70: DFR on an existing take works
+
+- **D203** recorded before any work: Clay makes the shot's first video draft; Final is a separate post-processing suite (EffectCraft-like, with
+  Clay references) where every post step is a new layer that can be hidden so the layers below render (the revert); shots are not versioned
+  (copying a shot's content is enough). Evaluate the suite first (proto02 08), then the list.
+- **E70** (`engine/spikes/e70_dfr_v2v.py`, 14:03–14:11, one job at a time, no fault): DFR's detail stage on the take itself (the take as the
+  pixel IC-LoRA's half-size reference, ×2, 3 steps at 0.5) — LTX-2.3 close-up 116 s, drift 4.6 levels, FaceSim 0.83, edges 91 → 105; Wan Draft
+  64 s, drift 5.9, edges 370 → 606 (it invents a collar trim); Wan Animate walk 53 s, drift 4.1, 212 → 281; the temporal ×2 adds drift (7.1) for
+  little. A real post step, generative — a layer to compare and hide. Results in `.docs/video_models/04-e68-results.md` (E70).

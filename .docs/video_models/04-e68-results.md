@@ -208,6 +208,25 @@ image of the E68 runs at 1280×704 and 48 fps. **Proposed:** DFR as the *finishi
 720p @ 48 fps, ≈ 6 min), the plain two-stage kept for U12 when 1080p is needed; one bench is one bench — the build's acceptance runs the five.
 The IC-LoRA and the temporal upscaler stay on disk.
 
+## E70 — DFR on an existing take (run 2026-11-18 14:03–14:11; D202)
+
+DFR as tested in E68h generates the motion anew; as a post step it runs only its later stages on the take: the take at half the output size
+encoded by LTX-2.5's VAE as the pixel IC-LoRA's reference (its own v2v use), ×2 by the spatial upscaler, the first frame in place, 3 steps with
+the IC-LoRA at 0.5; optionally the temporal ×2. `engine/spikes/e70_dfr_v2v.py` (graphs contract-checked against the pin first); sheet and
+100 % crops `engine/spikes/out/e70/`.
+
+| Take → output | Time · VRAM | Drift to the take (grey levels, mean / max) | FaceSim to the take | Edges: take upscaled → DFR | Reading |
+| --- | --- | --- | --- | --- | --- |
+| LTX-2.3 Draft close-up 1024×576 × 121 @ 24 → 1280×704 | **116 s** · 8.3 GB | 4.6 / 5.0 | **0.83** | 91 → 105 | finer lashes, skin, teeth; the take's motion kept |
+| the same + temporal ×2 → 241 @ 48 | 255 s · 7.8 GB | 7.1 / 9.0 | 0.73 | 91 → 99 | drifts more — the 48 fps stage is not worth it here |
+| Wan 2.2 Draft 832×480 × 81 @ 16 → 1216×704 | **64 s** · 9.1 GB | 5.9 / 7.3 | 0.73 | 370 → **606** | clearly sharper (braids, freckles, the compass, the rigging) — **but invents small details** (a red trim on the collar, another neckline) |
+| Wan Animate performance 832×480 × 73 @ 16 → 1216×704 | **53 s** · 9.6 GB | 4.1 / 4.3 | 0.47 (small face) | 212 → 281 | cleaner folds and shoes, a crisper face; the same walk |
+
+**Reading.** DFR's detail stage is a real post step: it keeps the take's motion (4–6 grey levels from it) and adds detail in about a minute for
+a Draft take, under 10 GB. It is generative — it can change small design details (a collar), so it belongs as a layer the author compares and
+hides (D203), not as a silent upscale. The temporal stage is not worth it as a post step. Measured on three takes; a long take (20 s), a take
+with several people and the frame-to-frame flicker of the added detail not measured.
+
 ## E69 — a clay shot from a few key poses (run 2026-11-18 13:23–13:40)
 
 The author's idea: pose the clay at a few moments only, a still of each, and let a video model fill the motion between them, steered by the

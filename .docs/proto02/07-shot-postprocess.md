@@ -104,3 +104,13 @@ closely the motion follows the take (frame difference to the take upscaled), Fac
    whole-shot snapshot ("the shot as it was yesterday")?
 4. Which finishing steps matter most to you first: detail (DFR), repair (VACE), face / lip-sync on any shot, colour, or the take list and compare?
 5. Run E70 (DFR on existing takes) before anything of D202 is built?
+
+## 8. The author's answers (2026-11-18 14:01) → D203
+
+1. **Clay assembles the first video draft; Final post-processes it** — "it should look like a separate suit (effectscraft) but with clay
+   references perhaps — the connection of the final / postproc flows with clay should be investigated".
+2. **Shots are not versioned** ("closely coupled with the shot in the graph and clay scene … a way to copy the content from one shot to the
+   other … should be sufficient") — §4's versions and *New version* to unlock are dropped.
+3. **Revert = a layer**: every step creates a new layer in the EffectCraft-like suite; made invisible, the layers below render.
+4. **Evaluate the post-processing suite first, then make the list** → proto02 08.
+5. **E70 yes** (DFR on existing takes).

@@ -17863,3 +17863,15 @@ the shot's post-processing evaluated first — "a very important part of the pro
   pixel IC-LoRA's half-size reference, ×2, 3 steps at 0.5) — LTX-2.3 close-up 116 s, drift 4.6 levels, FaceSim 0.83, edges 91 → 105; Wan Draft
   64 s, drift 5.9, edges 370 → 606 (it invents a collar trim); Wan Animate walk 53 s, drift 4.1, 212 → 281; the temporal ×2 adds drift (7.1) for
   little. A real post step, generative — a layer to compare and hide. Results in `.docs/video_models/04-e68-results.md` (E70).
+
+## 2026-11-18 14:15 — proto02 08: the post-processing suite (Final) evaluated, the list of post steps
+
+Two read-throughs of the code (Clay → Final data flow, the EffectCraft composition, earlier plans; claims checked by hand) and a walk through
+Clay's Process and Final on a copy of *Followed* (`F:\loom2-projects\_final-walk`, its own app state, nothing run; screenshots in
+`.docs/proto02/08-shots/`). Final is a Clay mode with a whole compositor in one ≈ 370 px column; a final is a frozen copy of the scene's renders,
+the scene referenced by fingerprints; changes of length or a figure added go unnoticed, a camera change means a new final (edits left behind —
+Followed's shot collected three); the processing layer already is D203's hideable step, but one per point, overwritten when run again, not
+chainable; passes on a layer are source swaps; no add-layer verbs; two truths (final.json, comp.ecproj). Proposal: **Post** as its own suite
+(compositor layout, the Clay draft as the bottom layers refreshed in place, every step a layer, compare, one truth, no versions), built inside
+loom2 over EffectCraft (or EffectCraft's own window — Q24's option a, never built). The list of post steps with what is measured (Detail/DFR
+E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, Upscale, Sound, Titles). Five questions to the author.

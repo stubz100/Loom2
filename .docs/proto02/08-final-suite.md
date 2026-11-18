@@ -140,3 +140,67 @@ stays the engine underneath.
 4. **Which steps first** from §4 — my order would be: the layout and steps-as-layers, then Detail (DFR), Repair, Face / Lip-sync on any take,
    Colour.
 5. The Layered making (plate, performances, mattes, owed) stays in Clay › Process — agreed?
+
+## 6. The author's answers (2026-11-18 16:31) → D204
+
+1. **Post as its own suite** on the top rail — yes.
+2. **Inside loom2** (a) — EffectCraft stays the engine underneath.
+3. **One-way:** *"post should not make changes to clay - but clay changes should be update in post"* — Post never writes into the scene; a
+   change in Clay reaches Post (§7.3).
+4. **The order** — the layout and steps-as-layers, then Detail (DFR), Repair (VACE), Face / Lip-sync on any take, Colour.
+5. Asked to be explained → §7.
+
+## 7. Where Clay ends and Post begins (Q5 expanded)
+
+**The line:** Clay owns everything that **reads the scene** — the camera, the set, the figures and their animation, the timing — and ends with
+the shot's **draft**. Post owns everything that works on the **draft's pixels** (with Clay's references — depth, pose, mattes, head boxes — read,
+never written). With D204's one-way flow that line is also the direction: Clay → Post, never back.
+
+### 7.1 What stays in Clay › Process (making the draft)
+
+| Today in Process | Why it is Clay's |
+| --- | --- |
+| **The route** — From the still · One pass · Speaking · Layered | how the scene becomes video |
+| **The still** (the start picture) and **Generate** (the takes) | made from the scene's camera and figures |
+| **The shot's take** — *Use as the shot's clip* (the Takes list made the shot's own, F6) | picking the take *is* picking the draft |
+| **Layered:** splitting the scene into layers and rendering their passes (depth, pose, beauty, shadows) | the scene rendered |
+| **The plate** (picture, set, generated, projected, …) | the set and the camera |
+| **Each figure performed** (Wan Animate in its window), a re-take, FaceSim | the figure's animation |
+| **The skeleton changed** — *Re-render with the new skeleton*, *Apply from the playhead* | a scene change, made in the scene |
+| **Mattes, windows, head boxes** | where the figures are in the frame — the references Post reads |
+| **The assembly** (plate + figures over their mattes + shadows + props → one clip) | the author's "Clay should be the place to assemble the first video draft" — the Layered draft |
+
+### 7.2 What moves to Post
+
+| Today | In Post |
+| --- | --- |
+| Clay › Final, the whole composition (layers, properties, masks, effects, the four passes, voice lines, Output, Render) | the suite itself |
+| **Face pass and lip-sync** — today *owed* after a performance (D164) in Process's list | Post steps on **any** draft (F5); when a Layered draft arrives with faces owed, Post adds them as steps waiting to run — D164's convenience kept |
+| *Make the composition (again)* | gone — Post builds its bottom layers from the draft itself and refreshes them (§7.3) |
+| *Mark the shot final ✓* | Post's: the shot's rendered clip is the shot's clip (F3, F4) |
+
+**Gone:** *Make the final shot…* making a new final every time the camera changes (C3) — the shot has **one** layered build, rebuilt in place;
+the header's **Version ▾** (D203); Final as a third Clay mode.
+
+### 7.3 A Clay change reaching Post
+
+- **The draft is the bottom of Post's stack:** for a take, one footage layer; for a Layered shot, the plate, each figure over its matte, the
+  shadows, the props (so a step can work on one figure) — each with its Clay references.
+- **When the draft changes** (a new take used, a figure re-performed, the plate made again, the length, a figure added, the camera), Post
+  **replaces the bottom layers in place**: the composition's edits on them (transforms, masks, effects) and every step above stay.
+- **Steps made on the old draft are marked _stale_** (their pixels came from the old frames) — kept, shown or hidden as they were, with
+  *Run again ▶* each and *Run the stale steps ▶* through the queue; never deleted, never re-run on their own (they cost GPU minutes).
+- **A step's range follows the draft:** a longer draft leaves the new frames uncovered by the old steps until they run again (shown on the
+  timeline).
+
+### 7.4 The build, proposed (waves PO0–PO6)
+
+| Wave | What | Fixes |
+| --- | --- | --- |
+| **PO0** | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
+| **PO1** | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
+| **PO2** | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
+| **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
+| **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
+| **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
+| **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |

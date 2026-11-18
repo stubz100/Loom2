@@ -17875,3 +17875,14 @@ chainable; passes on a layer are source swaps; no add-layer verbs; two truths (f
 (compositor layout, the Clay draft as the bottom layers refreshed in place, every step a layer, compare, one truth, no versions), built inside
 loom2 over EffectCraft (or EffectCraft's own window — Q24's option a, never built). The list of post steps with what is measured (Detail/DFR
 E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, Upscale, Sound, Titles). Five questions to the author.
+
+## 2026-11-18 16:31 — the author's answers to proto02 08 → D204; the Clay / Post line drawn
+
+- **D204** recorded before any work: Post is its own suite on the top rail, built inside loom2 over EffectCraft; one-way — Post never changes
+  the Clay scene, a change in Clay reaches Post (the bottom layers refreshed in place, the steps above kept); the order: layout and
+  steps-as-layers, Detail (DFR), Repair (VACE), Face / Lip-sync on any take, Colour.
+- **Q5 expanded** in `.docs/proto02/08-final-suite.md` §7: Clay owns what reads the scene and ends with the draft (route, still, takes, the
+  shot's take, the Layered passes, plate, performances, skeleton changes, mattes / windows / head boxes, the assembly); Post owns the
+  composition, the passes, face and lip-sync (D164's owed steps arrive as waiting steps), voice, render, Mark final; *Make the final shot…* per
+  camera change, Version ▾ and Clay's Final mode go. Steps made on an old draft are marked stale, never deleted or re-run on their own.
+  Build proposed as waves PO0–PO6; the author's go on §7 owed.

@@ -17821,3 +17821,16 @@ first); DFR explained (out: FHD does not fit, Draft re-imagines the shot).
 - Checks: offline 933, Vitest 836 + 3 skipped (rs1.test.ts's 10 unhandled URL rejections are on the committed tree too), lint 63, settings
   339/0, exposure 0 problems (16 owed), literals 0, agents 0, build ok. Vitest runs only from an upper-case drive path (`F:\…`): from Git
   Bash's `/f/…` every suite fails "reading 'config'" (vitest loaded twice).
+
+## 2026-11-18 10:11 — E68h third run: DFR works on 16 GB once its settings are right
+
+The author asked for DFR's settings to be researched ("most of the time … it was down to incorrect settings"). Against Comfy-Org's template and
+Lightricks' cards: the template's size is 0.87 MP (≈ 1280×704; 1080p is Lightricks' large-card example — here the guide and keyframe tokens
+spilled past 16 GB under DynamicVRAM, 24 min a step), Lightricks' DFR pipeline runs the detailing IC-LoRA at 0.5 (the template 1.0), the template
+feeds the start picture at a quarter of the output size to every stage. IC-LoRA and temporal upscaler fetched again (0.56 GB). Bench 01, one job
+at a time, no GPU error: plain two-stage 1280×704 236 s, FaceSim 0.69, edges 251 (holds the handheld framing); DFR as the template at 0.5 / 1.0
+349 / 277 s, 9.5 / 8.6 GB, 0.58 / 0.54 — runs, but stage 1 pushes in to a close-up where the words ask a handheld hold; **DFR at 0.5 with the
+start picture at stage 1's own size (640×352): 338 s, 9.5 GB, FaceSim 0.72, edges 439 — holds the shot, the most detail of every E68 run** (hair
+strands, freckles, the hood's weave, the rigging; 100 % crop sent). Proposed: DFR as a take's finishing render on LTX-2.5 (720p @ 48 fps,
+≈ 6 min); the build waits on the author. `engine/spikes/e68h_ltx25_more.py --cases dfr2 [--only …]`; results in
+`.docs/video_models/04-e68-results.md` (E68h, third run).

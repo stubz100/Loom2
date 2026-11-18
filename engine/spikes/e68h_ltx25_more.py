@@ -132,7 +132,7 @@ def with_guides(g: dict, guides: list[tuple[str, int]]) -> dict:
     return g
 
 
-def dfr_graph(prompt: str, start: str, prefix: str, w: int = 1920, h: int = 1088, n: int = 121) -> tuple[dict, str]:
+def dfr_graph(prompt: str, start: str, prefix: str, w: int = 1920, h: int = 1088, n: int = 121, lora: float = 1.0, img_div: int = 4) -> tuple[dict, str]:
     """Comfy-Org's video_ltx2_5_dfr_i2v with its switches resolved (I2V, no enhancer, stage 3 on, tiled decode); the transformer bf16 cast to fp8."""
     def N(cls: str, **inp) -> dict:
         return {"class_type": cls, "inputs": inp}
@@ -141,9 +141,9 @@ def dfr_graph(prompt: str, start: str, prefix: str, w: int = 1920, h: int = 1088
         "te": N("CLIPLoader", clip_name=LTX25["te"], type="ltxv", device="default"),
         "vae": N("VAELoader", vae_name=LTX25["vae"]), "avae": N("VAELoader", vae_name=LTX25["avae"]),
         "ups": N("LatentUpscaleModelLoader", model_name=LTX25["up"]), "upt": N("LatentUpscaleModelLoader", model_name=TEMPORAL),
-        "lora": N("LoraLoaderModelOnly", model=["unet", 0], lora_name=IC_LORA, strength_model=1.0),
+        "lora": N("LoraLoaderModelOnly", model=["unet", 0], lora_name=IC_LORA, strength_model=lora),   # template 1.0; Lightricks' DFR pipeline fixes 0.5
         "img": N("LoadImage", image=start),
-        "imgq": N("ImageScale", image=["img", 0], upscale_method="area", width=w // 4, height=h // 4, crop="center"),
+        "imgq": N("ImageScale", image=["img", 0], upscale_method="area", width=w // img_div, height=h // img_div, crop="center"),   # template: a quarter
         "pre": N("LTXVPreprocess", image=["imgq", 0], img_compression=18),
         "pos": N("CLIPTextEncode", text=prompt, clip=["te", 0]), "neg": N("CLIPTextEncode", text="", clip=["te", 0]),
         "cond": N("LTXVConditioning", positive=["pos", 0], negative=["neg", 0], frame_rate=24.0),
@@ -219,6 +219,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     # enhance is not run by default: Gemma-4 E2B's text generation faulted the GPU on 2026-11-17 15:22–15:33 and the next job crashed the machine
     ap.add_argument("--cases", default="duration,draft,multishot,dfr")
+    ap.add_argument("--only", default="", help="dfr2: run only these names")
     a = ap.parse_args()
     if engine_up():
         print("an engine is already listening on 8188 — stop it first"); return 2
@@ -430,6 +431,30 @@ def main() -> int:
                         rows.append((f"{name} · one pass guided by the takes' frames ({len(guides)}) · {info['exec_s']} s · cuts at {row['cuts_at']} · drift to take "
                                      f"{row['drift_to_take']} · face to take {row['facesim_to_take']} · to the close-up {row['facesim_to_closeup']}", pick(fr, 6)))
                     _write(row); log(f"  {name}: {row}")
+        if "dfr2" in cases:
+            # 2026-11-18, the settings researched: the ComfyUI template's own size (0.87 MP ≈ 1280×704, not 1080p — at 1080p the guide and
+            # keyframe tokens spilled past 16 GB: 24 min a step) and Lightricks' DFR pipeline strength for the detailing IC-LoRA (0.5; the
+            # template 1.0); against the plain two-stage at the same size (E68e's route). A job past 30 min is stopped.
+            from e68e_ltx25 import hd_graph
+            src = FRAMES / SHOTS[0][0]
+            start = up(src, "dfr2")
+            g_half, _ = draft25(roster, tasks["01"]["prompt"], start, "e68h/hd720_half", n=121, w=640, h=352)
+            runs = [("hd720_plain", hd_graph(g_half, start, "e68h/hd720_plain"), 24)]
+            runs += [(f"dfr720_l{int(s * 10):02d}", dfr_graph(tasks["01"]["prompt"], start, f"e68h/dfr720_l{int(s * 10):02d}", w=1280, h=704, lora=s), 48) for s in (0.5, 1.0)]
+            if a.only:                                    # 10:04: both strengths dolly in where the words ask a handheld hold — stage 1's picture
+                keep = set(a.only.split(","))             # at the template's quarter size (320×176) suspected: half (stage 1's own size) tried
+                runs = [r for r in runs if r[0] in keep]
+            runs.append(("dfr720_l05_img2", dfr_graph(tasks["01"]["prompt"], start, "e68h/dfr720_l05_img2", w=1280, h=704, lora=0.5, img_div=2), 48))
+            if a.only:
+                runs = [r for r in runs if r[0] in keep]
+            for name, (g, node), fps in runs:
+                fr, info = gen(name, g, node, fps=fps, limit=1800)
+                row = {"case": "dfr2", "name": name, **info}
+                if fr:
+                    row["facesim"] = faces(fr, src, every=24 if fps == 48 else 12)
+                    row["sharpness_mid"] = sharpness(fr[len(fr) // 2])
+                    rows.append((f"{name} · {fr[0].size[0]}×{fr[0].size[1]} @ {fps} fps · {info['exec_s']} s · VRAM {info['vram_peak_gb']} GB · FaceSim {row['facesim']} · edges {row['sharpness_mid']}", pick(fr, 6)))
+                _write(row); log(f"  {name}: {row}")
         if "dfr_draft" in cases:
             # 21:07: at 1920×1088 stage 2 took 72 min for 3 steps — the size loom2 would use is Draft (stage 2 at 1024×576), with a hard limit
             src = FRAMES / SHOTS[0][0]

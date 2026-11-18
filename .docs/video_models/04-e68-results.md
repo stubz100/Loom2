@@ -11,7 +11,7 @@ Each part as it is measured; the verdicts become decisions only after the author
 | E68c Clay's passes | **Wan 2.2 Fun Control** (pose PCK 1.0 in 118 s; depth ρ 0.51) | Wan Animate (F8), LTX's plate (F13), the guided stage clip (F7) | the Fun Control pair (26.6 GB) — H3's ControlNet deleted |
 | E68d motion drawn | **Wan Move** (5–25 px off a drawn path vs 35–80 with words) | Fun-Camera's list of moves (F4); new U2 | Wan Move fp8 (15.3 GB) |
 | E68e LTX-2.5 | **1080p from the model** (U12: 1920×1088 two-stage in 557 s, 9.6 GB, FaceSim 0.77); **not** at Draft — identity equal to 2.3, twice as slow | LTX-2.3 stays for F1–F3, F5, F7, F12, F13 | the 2.5 transformer bf16, Gemma-4 12B, both VAEs, the ×2 upscaler (66 GB) |
-| E68h LTX-2.5's other improvements | **native multishot, each shot's still at its cut** (hard cuts on the frame, the face held across the cuts: the market shot 0.51 to the close-up vs 0.14 as separate clips; 261 s for 10 s vs 301 s); warm Draft 124–126 s (≈ 2.3's); the enhancer on the CPU only (16–24 min a prompt; the face 0.81 vs 0.75, no invented lights) | separate clips per shot (F1) | the conv VAE, the duration head, Gemma-4 E2B — DFR out (72 min for its second stage at FHD, no gain at Draft; its IC-LoRA and the temporal upscaler deleted); the enhancer 4 s a prompt on the GPU's plain path (second run 20:00–21:27) |
+| E68h LTX-2.5's other improvements | **native multishot, each shot's still at its cut** (hard cuts on the frame, the face held across the cuts: the market shot 0.51 to the close-up vs 0.14 as separate clips; 261 s for 10 s vs 301 s); warm Draft 124–126 s (≈ 2.3's); the enhancer on the CPU only (16–24 min a prompt; the face 0.81 vs 0.75, no invented lights) | separate clips per shot (F1) | the conv VAE, the duration head, Gemma-4 E2B — DFR **works with the right settings** (third run 2026-11-18: 1280×704, IC-LoRA 0.5, the start picture at stage 1's size — 338 s, 9.5 GB, FaceSim 0.72, the most detail; FHD spills); the enhancer 4 s a prompt on the GPU's plain path (second run 20:00–21:27) |
 | E68f repair | **VACE** repairs a masked part (3.6 levels outside) and widens a take | new U5 / U6 | the Fun VACE pair + T2V Lightning (34.6 GB) — Fun Inpaint deleted |
 | E68g Kandinsky 5 | — **not run**: its VAE is HunyuanVideo's (licence excludes the EU, D17) | — | — |
 
@@ -184,6 +184,29 @@ of the old ones — offered beside them, the author keeping per shot whichever r
 guided by each shot's opening frame (the 18:35 form) is the one worth building; dense guides cost 382 s for nothing. (2) **DFR is out** on
 16 GB. (3) **The enhancer runs on this GPU in 4 s a prompt** on the plain path, in its own short-lived engine — never inside loom2's engine,
 whose DynamicVRAM path faulted; three prompts are a small sample, a longer soak belongs to any build's acceptance.
+
+### E68h, third run (2026-11-18 09:49–10:10): DFR with its settings researched — it works on 16 GB
+
+The author: "most of the time … it was down to incorrect settings". Read against Comfy-Org's template (kept in the session's scratchpad) and
+Lightricks' cards: (1) the template's size is **0.87 MP (≈ 1280×704)**, not 1080p — Lightricks' 1080p example is for a large card; at 1080p the
+stage-1 latent as a guide plus a keyframe per second take the tokens past what fits and DynamicVRAM spills them (never refused), 24 min a step;
+(2) Lightricks' DFR pipeline fixes the detailing IC-LoRA at **0.5** (the template 1.0); (3) the template feeds the start picture to every stage at
+a **quarter** of the output size (320×176 for 1280×704); (4) the template's transformer is a ComfyUI int8 file (comfy-kitchen kernels — eager only
+on this card), ours the bf16 cast to fp8 at load. Bench 01 (words: "… subtle handheld camera"), seed fixed, the IC-LoRA and the temporal
+upscaler fetched again. `e68h_ltx25_more.py --cases dfr2`.
+
+| Run | Time · VRAM peak | FaceSim · edges | Reading |
+| --- | --- | --- | --- |
+| plain two-stage 1280×704 @ 24 (E68e's route) | 236 s (cold) · 9.4 GB | 0.69 · 251 | holds the handheld framing; smooth, painted detail |
+| DFR as the template, IC-LoRA 0.5, 241 f @ 48 | 349 s · 9.5 GB | 0.58 · 133 | **fits and runs** — but pushes in to a close-up, the hood slips back |
+| DFR as the template, IC-LoRA 1.0 | 277 s · 8.6 GB | 0.54 · 129 | the same push-in: stage 1's doing, not the LoRA's |
+| **DFR, IC-LoRA 0.5, the start picture at stage 1's size (640×352)** | **338 s · 9.5 GB** | **0.72 · 439** | **holds the shot as asked; real detail** — hair strands, freckles, the hood's weave with rain on it, the cranes' rigging (100 % crop, `dfr_crop_compare.png`) |
+
+**Reading.** DFR's failures were settings: the size (FHD spills on 16 GB; 1280×704 runs in under 6 min at 9.5 GB) and the start picture fed at
+a quarter size, which lets stage 1 wander from the first frame. With the picture at stage 1's own size and the IC-LoRA at 0.5 it is the best
+image of the E68 runs at 1280×704 and 48 fps. **Proposed:** DFR as the *finishing* render of a take on LTX-2.5 (a take's "Final quality ▸",
+720p @ 48 fps, ≈ 6 min), the plain two-stage kept for U12 when 1080p is needed; one bench is one bench — the build's acceptance runs the five.
+The IC-LoRA and the temporal upscaler stay on disk.
 
 ## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
 

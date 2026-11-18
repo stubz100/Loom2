@@ -17834,3 +17834,22 @@ start picture at stage 1's own size (640×352): 338 s, 9.5 GB, FaceSim 0.72, edg
 strands, freckles, the hood's weave, the rigging; 100 % crop sent). Proposed: DFR as a take's finishing render on LTX-2.5 (720p @ 48 fps,
 ≈ 6 min); the build waits on the author. `engine/spikes/e68h_ltx25_more.py --cases dfr2 [--only …]`; results in
 `.docs/video_models/04-e68-results.md` (E68h, third run).
+
+## 2026-11-18 13:40 — E69 run (a clay shot from key poses) and the post-processing evaluation (proto02 07); D202 recorded
+
+The author's answers: (1) run the clay-keys spike; (2) DFR as an optional post-process step, the original kept and revertable (→ **D202**), and
+the shot's post-processing evaluated first — "a very important part of the process, which is currently overlooked"; (3) bridge clips parked
+(Q33): the shot / Clay section comes before Episode.
+
+- **E69** (`engine/spikes/e69_clay_keys.py`, 13:23–13:40, one job at a time, no fault): keys crouch → stand → point (the third an edit by
+  instruction, 46 s); LTX-2.3 beats with words 181 s, bare words 157 s, LTX-2.5 guides 328 s (cold), the Wan chain 158 s. Every route hits
+  every key (PCK 1.0) with one figure between; **the words make the motion** — bare words snap to the next key at frame 5 (×187); **LTX-2.5
+  guides move best** (a natural rise over 1.5 s), LTX-2.3 beats read but rise abruptly, Wan's chain wanders in scale. Proposed: a Process kind
+  *From keys*. Results in `.docs/video_models/04-e68-results.md` (E69).
+- **Post-processing evaluated** — `.docs/proto02/07-shot-postprocess.md` from a read of the code (the central claims checked by hand): no place
+  of its own (Process › Takes, Process › Layered, Final's composition); built around Layered shots; findings F1–F17 — a re-performance deletes
+  the last one, *Make the composition again* drops the edits, Mark final locks nothing and Episode can lay another clip, a render does not become
+  the clip, non-layered shots get no face / lip-sync / matte and Creative fails on them, the Takes list is the project's, no video wipe or
+  difference, no upscale or restoration, no repair, no shot-level colour, H3's sound lost. The pass takes are the one revert system that works —
+  the proposal makes Final every shot's finishing bench with that pattern for every step. **DFR as a post step must run on the take (stages
+  2–3, the IC-LoRA's own v2v use)**, not from the start picture (that re-performs the shot): spike E70 proposed. Five questions to the author.

@@ -208,6 +208,29 @@ image of the E68 runs at 1280×704 and 48 fps. **Proposed:** DFR as the *finishi
 720p @ 48 fps, ≈ 6 min), the plain two-stage kept for U12 when 1080p is needed; one bench is one bench — the build's acceptance runs the five.
 The IC-LoRA and the temporal upscaler stay on disk.
 
+## E69 — a clay shot from a few key poses (run 2026-11-18 13:23–13:40)
+
+The author's idea: pose the clay at a few moments only, a still of each, and let a video model fill the motion between them, steered by the
+words — instead of animating every movement by hand. `engine/spikes/e69_clay_keys.py`; sheet `engine/spikes/out/e69/sheet.jpg`, the
+crouch → stand stretch frame by frame `inbetween_k0_k1.jpg`. Keys (one woman, the bench's rooftop): K0 crouching (bench 03's start), K1 standing
+(bench 03's end), K2 turned to point across the city — an edit by instruction of K1 (Qwen-Image-Edit 2509, the product's Instruct, 46 s); in the
+build the keys would be Clay's stills of the posed clay. 5 s: K0 at 0, K1 at 2.3 s, K2 at 5 s.
+
+| Run | Time · VRAM | Pose at the keys (PCK) | Between the keys | Reading |
+| --- | --- | --- | --- | --- |
+| LTX-2.3 Draft, K1 / K2 as beats (the product's builder), words describing the movement | 181 s · 9.5 GB | 1.0 · 1.0 · 1.0 | one figure 15/15; jumps ×4.7 | stays crouched a second, then rises in a third of a second with a cloak flourish; turns and points — reads, but abrupt |
+| the same, bare words ("a woman on a rooftop at night, the wind in her cloak") | 157 s · 9.6 GB | 1.0 · 1.0 · 1.0 | 15/15; **jump ×187 at frame 5** | **snaps** to standing at frame 5 — without words for the movement the model jumps to the next key |
+| **LTX-2.5 Draft, K1 / K2 as guides**, the same words | 328 s (cold load) · 10.4 GB | 1.0 · 1.0 · 1.0 | 14/15; jump ×16.8 at 55 | **the most natural in-between**: weight shifts, she steps up and rises over a second and a half; a small settle into the exact key pose |
+| Wan 2.2 first + last frame, K0→K1 then K1→K2 (41 f each at 16 fps), words per segment | 158 s · 9.3 GB | 1.0 · 1.0 · 1.0 | 10/10; ×3.2 | rises gradually, but the figure grows towards the camera and back between the keys; 832×480 at 16 fps |
+
+**Reading.** (1) **It works**: every route hits every pose it is given and keeps one figure between them — the keys pin the poses, the model
+performs the way between. (2) **The words make the motion**: they must describe what happens between the keys, in order; bare words make the
+model cut to the next key. (3) **LTX-2.5 with guides moves best**; LTX-2.3 with beats is the product's today and reads; Wan's chain wanders in
+scale. (4) Measured on one shot with three keys over 5 s; larger moves, walking across the frame, two characters and keys from real clay are
+not measured. **Proposed:** a Process kind *From keys* — the clay posed at a few moments (Clay's keyframes), a still of each made and refined
+by the Still's model, the clip by LTX with the keys as guides at their frames and the shot's words describing the movement between them (the
+enhancer could write those words from the keys, D201).
+
 ## E68f — repairing inside a take, widening it, and first + last frame (run 2026-11-17 11:59–12:11)
 
 `engine/spikes/e68f_repair.py`; Wan 2.2 Fun VACE A14B fp8 pair (32.3 GB) with the Wan 2.2 T2V Lightning pair (2.3 GB), Wan 2.2 Fun Inpaint A14B

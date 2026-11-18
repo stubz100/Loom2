@@ -8,6 +8,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { api } from '../../api/client'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { showMenu } from '../../frame/ContextMenu'
+import { LaneSwitches } from './FinalEditor'
+import { layerMenu } from './layerMenu'
 import { useSession } from '../../store/session'
 import { fmtTime } from './animateStore'
 import { chainXf, chipText, deltaToLayer, layerXf, maskPathD, snapTime, toLayerPx, useComposition, xfAttr, xfScale, type Xf } from './compositionStore'
@@ -211,17 +214,23 @@ export function FinalLanes({ rate, frames }: { rate: number; frames: number }) {
   const keysOf = useComposition((s) => s.keysOf)
   const busy = useComposition((s) => s.busy)
   const audioOf = useComposition((s) => s.audioOf)
+  const processingStale = useComposition((s) => s.processingStale)
+  const processingOf = useComposition((s) => s.processingOf)
+  const stale = new Set(layers.filter((l) => processingStale(l.id)).map((l) => l.id))
   const step = 1 / rate
   const duration = frames / rate
   const keyFrames = selected === null ? [] : [...new Set(Object.values(keysOf).flat().map((k) => Math.round(k.time * rate)))]
   const rows: TLRow[] = layers.map((l) => {
     const sel = selected === l.id
     const audio = audioOf(l.id)                                            // D118 (AE4b): a line's bar shows its waveform
-    return { id: String(l.id), className: `lane${audio ? ' audio' : ''}`, selected: sel, data: { lane: String(l.id) }, title: audio ? `${l.name} · ${audio.text}` : l.name,
+    return { id: String(l.id), className: `lane${audio ? ' audio' : ''}`, selected: sel, data: { lane: String(l.id), ...(processingOf(l.id) ? { processing: 'true' } : {}) }, title: audio ? `${l.name} · ${audio.text}` : l.name,
       // review K116: a click on the lane (a key diamond, the bar) selects the layer — the toggle took the layer away from under its own keys;
       // the name still folds it, as its row in Layers does
-      label: <span className="lane-name" title={sel ? 'Click to deselect' : undefined} onClick={(e) => { e.stopPropagation(); useComposition.getState().select(sel ? null : l.id) }}>{audio ? '🔊 ' : ''}{l.name}</span>,
+      // PO0 (D204): the lane's head is the layer's row in the stack — its switches, its name (a processing layer's stale mark), its menu
+      label: <><LaneSwitches l={l} /><span className="lane-name" title={sel ? 'Click to deselect' : `${l.name} — click to open it in the Inspector`} onClick={(e) => { e.stopPropagation(); useComposition.getState().select(sel ? null : l.id) }}>{l.name}</span>
+        {stale.has(l.id) && <strong className="stale" title="A layer below changed since this processing layer was rendered: run it again (Passes)">stale</strong>}</>,
       onSelect: () => { if (!sel) useComposition.getState().select(l.id) },
+      onMenu: (e) => { e.preventDefault(); e.stopPropagation(); useComposition.getState().select(l.id); showMenu(e, layerMenu(l)) },
       bars: [{ id: 'bar', from: Math.round(l.in * rate), to: Math.round(l.out * rate), drag: !busy, style: audio ? { backgroundImage: `url(${api.thumbUrl(audio.asset_id, 256)})` } : undefined,
         title: `${l.name}: ${l.in.toFixed(2)}–${l.out.toFixed(2)} s · drag to move, the ends to trim, Alt-drag to slip` }],
       keys: sel ? keyFrames.map((f) => ({ frame: f, title: `key at ${(f / rate).toFixed(2)} s` })) : [] }

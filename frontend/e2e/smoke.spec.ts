@@ -28,7 +28,7 @@ test('open the project: the Bin shows tiles and their thumbnails load; the Proje
   await projectTab.click()
   await expect(page.locator('.menu.project-menu')).toHaveCount(0)
   // D157: the layers in the work's order; Models & engine is a sheet in ☰
-  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Shots/, /^Episode/, /^Bin/])
+  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Shots/, /^Episode/, /^Bin/])
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
   await page.locator('button[aria-label="app menu"]').click()
   await page.locator('.menu button', { hasText: 'Models & engine' }).click()
@@ -1400,7 +1400,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   expect(comp.layers.map((l) => l.id)).toEqual(['plate', 'shadows', ...comp.stack])
   await page.screenshot({ path: 'node_modules/.e2e/d121-performance-final-shot.png' })                  // D121: a look for the author — Performance's Final shot card
   await page.locator('.final-section [data-open-final]').click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')               // RS4 (D197): the shot's Final on Clay's bench
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()                                     // PO0 (D204): the composition opens in Post
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${linked.id}`)
   await expect(page.locator('#anim-sec-shot .final-pick.active')).toContainText(fin.name)                  // D121: the Final level's own column — the final open
   await expect(page.locator('#anim-sec-performance')).toHaveCount(0)                                        // and nothing of the other levels
   await expect(page.locator('.final-viewer img.final-frame')).toBeVisible()
@@ -1410,14 +1411,14 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect.poll(async () => page.locator('.final-viewer img.final-frame').getAttribute('data-side'), { timeout: 10_000 }).toBe('full')   // at rest: the full frame
   await page.screenshot({ path: 'node_modules/.e2e/d121-final.png' })                                     // D121: the Final level with its composition open
   // AE2: the editor — Layers and Properties in the column; each edit one engine command, the viewer following the new revision
-  await expect(page.locator('#anim-sec-layers .comp-layer-list li')).toHaveCount(5)                       // the character, her matte, the prop, the shadows, the plate
-  const row = (name: RegExp) => page.locator('#anim-sec-layers .comp-layer-list li').filter({ has: page.locator('.name', { hasText: name }) })   // by the name, not the selects' options
+  await expect(page.locator('[data-testid="post-viewer"] .final-lanes .tl-row.lane')).toHaveCount(5)                       // the character, her matte, the prop, the shadows, the plate
+  const row = (name: RegExp) => page.locator('[data-testid="post-viewer"] .final-lanes .tl-row.lane').filter({ has: page.locator('.lane-name', { hasText: name }) })   // by the name, not the selects' options
   await row(/^Shadows$/).locator('button.sw[title^="Video"]').click()
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 1/)
   const figName = fin.layers[1].name                                                                        // the figure's layer carries the Stage figure's name (her matte is "… · matte")
-  await row(new RegExp(`^${figName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)).locator('.name').click()   // its name: the column is narrower in Shots
-  const editor = page.locator('#anim-sec-layers li.selected .layer-editor')                                 // UX9 U1: the editor under the selected row
-  await expect(page.locator('#anim-sec-layers li.selected .name')).toHaveText(figName)
+  await row(new RegExp(`^${figName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)).locator('.lane-name').click()   // its name on its lane (PO0: the stack is the timeline)
+  const editor = page.locator('[data-testid="post-inspector"] .layer-editor')                                 // UX9 U1: the editor under the selected row
+  await expect(page.locator('[data-testid="post-viewer"] .final-lanes .tl-row.lane.selected .lane-name')).toHaveText(figName)
   await expect(editor.locator('.segmented button[aria-pressed="true"]')).toHaveText('Properties')
   const opacity = editor.locator('.prop-row[data-path="transform/opacity"] input')
   await expect(opacity).toHaveValue('100')
@@ -1427,10 +1428,10 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await editor.locator('.prop-row[data-path="transform/opacity"] button.key').click()                     // a keyframe at the playhead (frame 4)
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 3/)
   await expect(editor.locator('.prop-row[data-path="transform/opacity"] ul.keys li')).toHaveCount(1)
-  await page.locator('#anim-sec-layers .verbs button[title^="Undo"]').click()
+  await page.locator('[data-testid="post-strip"] .verbs button[title^="Undo"]').click()
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 4/)
   await expect(editor.locator('.prop-row[data-path="transform/opacity"] ul.keys li')).toHaveCount(0)
-  await page.locator('#anim-sec-layers .verbs button[title^="Undo"]').click()
+  await page.locator('[data-testid="post-strip"] .verbs button[title^="Undo"]').click()
   await expect(opacity).toHaveValue('100')
   // AE2c: a rectangle mask drawn on the frame with the tool, its outline over the frame (UX9 U3); AE2d: the layer's out trimmed to the playhead, the lanes
   await editor.locator('.segmented button', { hasText: 'Masks' }).click()
@@ -1486,7 +1487,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await editor.locator('.comp-mask-list li').nth(1).locator('button[title^="Remove"]').click()
   await expect(editor.locator('.comp-mask-list li')).toHaveCount(1)
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 13/)
-  await page.locator('#anim-sec-layers .verbs button[title^="Trim out to the playhead"]').click()   // at frame 4: out = 5 / 16 s
+  await page.locator('[data-testid="post-strip"] .verbs button[title^="Trim out to the playhead"]').click()   // at frame 4: out = 5 / 16 s
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 14/)
   type CompLayer = { id: number; name: string; out: number }
   const trimmed = (await api<{ items: CompLayer[] }>('GET', `/finals/${fin.id}/composition/layers`)).items.find((l) => l.name === figName)!
@@ -1547,9 +1548,9 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(page.locator('.final-viewer [data-comp-state]')).toHaveText(/revision 21/)
   await settled()
   // D118 (AE4b): the line picker — this shot has no voiced line, so the menu says so
-  await page.locator('#anim-sec-layers button[data-attach-line]').click()
+  await page.locator('[data-testid="post-strip"] button[data-attach-line]').click()
   await expect(page.locator('.ctx-menu')).toContainText('No voiced line in this shot')
-  await page.locator('#anim-sec-layers button[data-attach-line]').click()                // a second press on the opener closes it
+  await page.locator('[data-testid="post-strip"] button[data-attach-line]').click()                // a second press on the opener closes it
   await expect(page.locator('.ctx-menu')).toHaveCount(0)
   // D118 (AE4e): a processing layer — Clean up over the stack from Mara's layer down (the fake CLI renders it apart, the fake engine
   // answers the pass), brought in above her on sync; its row reads the record in Passes; removed
@@ -1560,14 +1561,14 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await editor.locator('.pass-tile[data-pass="cleanup"]').click()
   await editor.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { scope?: string } }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass' && j.recipe.scope === 'below').map((j) => j.status).join(','), { timeout: 90_000 }).toBe('done')
-  await expect(page.locator('#anim-sec-layers li[data-processing="true"]')).toHaveCount(1, { timeout: 15_000 })
-  await expect(page.locator('#anim-sec-layers li[data-processing="true"] .name')).toContainText('Processed · Clean up')
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toHaveCount(1, { timeout: 15_000 })
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toContainText('Processed · Clean up')
   await settled()
-  await page.locator('#anim-sec-layers li[data-processing="true"]').click()
+  await page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').click()
   await expect(editor.locator('.comp-processing')).toBeVisible()
   await expect(editor.locator('.comp-processing')).not.toHaveAttribute('data-stale', 'true')
   await editor.locator('.verbs button[title^="Remove the processing layer"]').click()
-  await expect(page.locator('#anim-sec-layers li[data-processing="true"]')).toHaveCount(0, { timeout: 15_000 })
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toHaveCount(0, { timeout: 15_000 })
   await settled()
   // AE5: the render settings and output modules in the Output section — half the size, a ProRes 4444 beside the master
   const out = page.locator('#anim-sec-output [data-render-settings]')
@@ -4141,11 +4142,18 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('From the still')             // the shot's method, kept
   await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
     { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
-  await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Final ▸' }).click()
-  await expect(clay).toHaveAttribute('data-mode', 'final')
-  await expect(page.locator('[data-testid="clay-final"]')).toBeVisible()
-  await expect(page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
-  await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                         // PO0 (D204): Scene · Process — Final is Post
+  await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Post ▸' }).click()
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveAttribute('data-layer', 'post')
+  await expect(page.locator('[data-testid="post-header"]')).toContainText(`Lantern ${tag}`)
+  await expect(page.locator('[data-testid="post-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
+  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()                     // and back to the shot's Process
+  await expect(clay).toHaveAttribute('data-mode', 'process')
+  await openShell(page, `clay/shot/${a.shot_id}/final`)                                                        // an old link to Clay's Final lands in Post
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
@@ -4210,9 +4218,9 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   type V = { versions: { clip_id: string | null }[] }
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
   const take = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id!
-  await openShell(page, `clay/shot/${a.shot_id}/final`)
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')
-  await page.locator('[data-testid="clay-shot"] button[data-from-take]').click()
+  await openShell(page, `post/${a.shot_id}`)                                                                   // PO0 (D204): the shot's Post
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
   type Fin = { id: string; from_clip: string | null; clip_id: string | null; shot_id: string | null; layers: { kind: string }[] }
   const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id && f.from_clip === take)
   await expect.poll(async () => (await mine())?.layers.map((l) => l.kind) ?? null, { timeout: 15_000 }).toEqual(['footage'])
@@ -4226,7 +4234,7 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect(page.locator('[data-delivery]')).toContainText('25 fps (RIFE from 16)')
   await page.locator('select[aria-label="render rate"]').selectOption('')
   await expect.poll(async () => (await api<{ render: { rate: number | null } }>('GET', `/finals/${fid}`)).render.rate, { timeout: 10_000 }).toBeNull()
-  await page.locator('[data-testid="clay-shot"] .s-foot button.primary', { hasText: /^Render the finished shot/ }).click()
+  await page.locator('[data-testid="post-shot"] .s-foot button.primary', { hasText: /^Render the finished shot/ }).click()
   await expect.poll(async () => (await api<{ clip_id: string | null }>('GET', `/finals/${fid}/composition`)).clip_id, { timeout: 60_000 }).toBeTruthy()
   const rendered = (await api<{ clip_id: string }>('GET', `/finals/${fid}/composition`)).clip_id
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 15_000 }).toBe(rendered)   // the finished shot replaces the take
@@ -4271,8 +4279,8 @@ test('Episode (U7a, D157 · proto01_UI2 05 §1): the cut editor in its own layer
   expect(cut.x).toBeGreaterThanOrEqual(stage.x - 1)                                                // not over the left column
   expect(cut.width).toBeLessThanOrEqual(stage.width + 1)
   await row.locator('button').click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')              // RS4: the shot's Final on Clay's bench
-  await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${a.shot_id}/final`)
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()                                     // PO0 (D204): the shot in Post
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
 })
 
 test('Assemble in Episode (U7b, D157 · proto01_UI2 05 §1, F33, F40): each shot of the route at its final, a shot without one left out and counted; Assemble again keeps the author\'s edit and places only the new final; the clips named after their shots', async ({ page }) => {
@@ -4831,8 +4839,8 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await expect(fin).toHaveAttribute('data-state', 'none')
   await expect(fin).toContainText('no final yet')
   await fin.locator('button', { hasText: 'Final ▸' }).click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'final')              // RS4: the shot's Final on Clay's bench
-  await expect(page.locator('[data-testid="clay-final-strip"]')).toBeVisible()
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()                                     // PO0 (D204): the shot's Post
+  await expect(page.locator('[data-testid="post-strip"]')).toBeVisible()
   await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
   // Play: the cards' current pictures in order over the centre — this shot has nothing yet, the player says so; Stop
   await page.locator('.s-new button', { hasText: 'Play' }).click()

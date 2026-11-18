@@ -22,7 +22,7 @@ describe('D121: a level is a mode', () => {
   it('gives each level its own column sections', () => {
     expect(DEFAULT_RAIL.stage.map((t) => t.id)).toEqual(['scene', 'motion', 'camera', 'still'])                       // C1 (D181): the scene and its shot are Clay's header
     expect(DEFAULT_RAIL.animate.map((t) => t.id)).toEqual(['shot', 'performance', 'clips'])                 // AW3: a clip's details under its row
-    expect(DEFAULT_RAIL.final.map((t) => t.id)).toEqual(['shot', 'layers', 'output'])
+    expect(DEFAULT_RAIL.final.map((t) => t.id)).toEqual(['shot', 'voice', 'output'])
   })
 })
 
@@ -92,7 +92,7 @@ describe("D121: the Final shot card's next step", () => {
     set(fin('f1', 'stg_1', [lay('plate', 'plate', 'done', 9), lay('fig_1', 'figure', 'done', 9)], { assembled_at: '2026-10-22T21:00:00Z' }))
     expect(step().label).toBe('Make the composition ▶')
     set(fin('f1', 'stg_1', [lay('plate', 'plate', 'done', 9), lay('fig_1', 'figure', 'done', 9)], { assembled_at: '2026-10-22T21:00:00Z' }), { f1: { revision: 0 } as unknown as Composition })
-    expect(step().label).toBe('Open in Final ▸')
+    expect(step().label).toBe('Open in Post ▸')
   })
   it('does not assemble while a layer is short of frames, and says so', () => {
     set(fin('f1', 'stg_1', [lay('plate', 'plate', 'done', 9), lay('fig_1', 'figure', 'done', 5)]))

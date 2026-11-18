@@ -16,11 +16,14 @@ const STATE_WORD = { none: 'no scene yet', scene: 'a scene', animatic: 'an anima
 
 const MENU = (): MenuItem[] => [{ cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true }, { cmd: 'story.shot.delete' }]
 
-export function ShotRail() {
+/** PO0 (D204): Post shows the same rail — `open` and `onPick` are its shot and its opener (Clay's bench by default). */
+export function ShotRail({ open: shown, onPick, testId = 'clay-shot-rail' }: { open?: string | null; onPick?: (shotId: string) => void; testId?: string } = {}) {
   const flowGraph = useStory((s) => s.flowGraph)
   const flowNodes = useStory((s) => s.flowNodes)
   const shots = useStory((s) => s.shots)
-  const open = useClay((s) => (s.rail === 'shot' ? s.from?.shot ?? null : null))
+  const onBench = useClay((s) => (s.rail === 'shot' ? s.from?.shot ?? null : null))
+  const open = shown !== undefined ? shown : onBench
+  const go = (id: string) => (onPick ? Promise.resolve(onPick(id)) : useClay.getState().openShot(id))
   const route = useRouteRows()
   useEffect(() => { const st = useStory.getState(); if (!st.flowGraph) void st.loadFlow(); if (!st.shotsLoaded) void st.loadShots() }, [])
   const lay = railLayout(flowGraph, flowNodes, shots)
@@ -30,9 +33,9 @@ export function ShotRail() {
   const width = lay.cols ? colX[lay.cols - 1] + colW[lay.cols - 1] : 0
   const at = new Map(lay.items.map((x) => [x.id, x]))
   const box = (x: RailItem) => ({ x: colX[x.col], y: x.row * ROW_H, w: x.kind === 'shot' ? SHOT_W : LOGIC_W })
-  const pick = (x: RailItem) => { if (x.shot) void useClay.getState().openShot(x.shot.id) }
+  const pick = (x: RailItem) => { if (x.shot) void go(x.shot.id) }
   return (
-    <div className="c-shot-rail" data-testid="clay-shot-rail" onContextMenu={(e) => { if (e.target === e.currentTarget) showMenu(e, MENU()) }}>
+    <div className="c-shot-rail" data-testid={testId} onContextMenu={(e) => { if (e.target === e.currentTarget) showMenu(e, MENU()) }}>
       <div className="c-rail-graph" style={{ width, height: lay.rows * ROW_H }}>
         <svg className="c-rail-links" width={width} height={lay.rows * ROW_H} aria-hidden="true">
           {lay.links.map((l) => {
@@ -55,7 +58,7 @@ export function ShotRail() {
           return (
             <button key={x.id} type="button" className={`c-rail-shot${open === s.id ? ' active' : ''}${x.loose ? ' loose' : ''}`} style={{ left: b.x, top: b.y + 2, width: SHOT_W }}
               data-id={s.id} data-state={state} title={`${r ? `${r.n} · ` : ''}${label} — ${STATE_WORD[state]}${x.loose ? ' · not on a route' : ''}`}
-              onClick={() => pick(x)} onContextMenu={(e) => { e.stopPropagation(); void useClay.getState().openShot(s.id).then(() => undefined); showMenu(e, MENU()) }}>
+              onClick={() => pick(x)} onContextMenu={(e) => { e.stopPropagation(); void go(s.id).then(() => undefined); showMenu(e, MENU()) }}>
               <i className={`c-rail-dot ${state}`} aria-hidden="true" /><b>{r ? r.n : '·'}</b> <span>{label}</span>
             </button>
           )

@@ -4,9 +4,9 @@
 // (ui2/world/worldStore.ts); a link to the old pages (#clay/library/figure|prop|set/<profile>/<version>[/bench|/skeleton]) lands there.
 // The place is kept in the hash: #clay/library, #clay/library/animation/anm/<id> and #clay/scene/<stage>. The scene is the stage store's
 // open stage (loaded on demand: three.js stays out of the layer until the editor shows). RS4 (D197, proto02 01 §5): Clay is the shot bench —
-// the rail is Shot · Animations; Shot is the open shot (the Story store's selection) in one of three modes, Scene (the editor on its scene,
-// through its camera), Process (Performance's parts) and Final (the compositor); #clay/shot/<shot>[/process|/final]; a scene's link
-// (#clay/scene/<stage>) opens the shot that owns it.
+// the rail is Shot · Animations; Shot is the open shot (the Story store's selection) in one of two modes, Scene (the editor on its scene,
+// through its camera) and Process (Performance's parts); #clay/shot/<shot>[/process]; a scene's link (#clay/scene/<stage>) opens the shot
+// that owns it. PO0 (D204): the third mode, Final (the compositor), is the Post layer — an old #clay/shot/<shot>/final opens it there.
 import { create } from 'zustand'
 import { useEffect, useState } from 'react'
 import { http, unwrap } from '../../api/client'
@@ -18,14 +18,16 @@ import { useStory } from '../../suites/story/storyStore'
 import type { AnimRef } from '../../suites/stage/animationBench'
 
 export type ClayRail = 'library' | 'shot'
-/** RS4 (Q9): the open shot's three modes. */
-export type ShotMode = 'scene' | 'process' | 'final'
-export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }, { id: 'final', label: 'Final' }]
-const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process' || x === 'final'
+/** RS4 (Q9): the open shot's modes. PO0 (D204): Scene and Process — the compositor (once the third mode, Final) is the Post layer. */
+export type ShotMode = 'scene' | 'process'
+export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }]
+const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process'
 /** RS1: the class of an old Library kind (a link from before the move). */
 const OLD_KIND: Record<string, 'build'> = { figure: 'build', prop: 'build', set: 'build' }
 
 export interface ClayPlace { rail: ClayRail; stage: string | null; anim: AnimRef | null; shot?: string | null; mode?: ShotMode
+  /** PO0 (D204): an old link to the shot's Final mode (#clay/shot/<shot>/final) — opened in Post. */
+  post?: boolean
   /** RS1: an old Library link's entity — opened in World's Clay (on its bench or its skeleton when the link said so). */
   entity?: { profile: string; version: string | null; tab: 'build' | 'bench' | 'skeleton' } }
 /** The hash's Clay place: #clay/library[/animation/anm/<id> | /animation/clip/<file>/<clip>], #clay/shot/<shot>[/<mode>], #clay/scene/<stage>
@@ -34,7 +36,7 @@ export function placeOfHash(hash: string): ClayPlace | null {
   const [layer, rail, a, b, c, d] = hash.replace(/^#/, '').split('/')
   if (layer !== 'clay') return null
   if (rail === 'scene') return { rail: 'shot', stage: a || null, anim: null }                 // RS4: an old scene link — the shot that owns it
-  if (rail === 'shot') return { rail: 'shot', stage: null, anim: null, shot: a || null, mode: isMode(b) ? b : 'scene' }
+  if (rail === 'shot') return { rail: 'shot', stage: null, anim: null, shot: a || null, mode: isMode(b) ? b : 'scene', ...(b === 'final' ? { post: true } : {}) }
   if (a === 'animation') {                                                          // D182 (C2b): #clay/library/animation/anm/<id> · /clip/<file>/<clip>
     const anim: AnimRef | null = b === 'anm' && c ? { kind: 'template', id: c } : b === 'clip' && c && d ? { kind: 'clip', file: c, clip: decodeURIComponent(d) } : null
     return { rail: 'library', stage: null, anim }
@@ -141,7 +143,7 @@ export const useClay = create<ClayState>()((set, get) => ({
     set({ rail: 'shot', mode: m, view: 'page', animation: null, from: { shot: s.id, version: v.id, camera: v.camera_id ?? null, ...(opts.record ? { record: true } : {}) } })
     writeHash(`#clay/shot/${s.id}${m === 'scene' ? '' : `/${m}`}`)                       // the place at once, with the mode shown (the parts load after)
     const seq = ++opening                                                                 // RS6a: the layer at once; after the loads only if still wanted —
-    const suite = m === 'scene' ? 'stage' as const : m === 'process' ? 'animate' as const : 'final' as const   //   a tab picked while a slow scene loaded stays picked
+    const suite = m === 'scene' ? 'stage' as const : 'animate' as const                 //   a tab picked while a slow scene loaded stays picked
     navigate(m === 'scene' && opts.section ? { suite, tab: opts.section } : { suite, layer: 'clay' })
     const stillWanted = async () => seq === opening && (await import('../layers')).useLayer.getState().layer === 'clay'
     const shots = await import('../shots/shotsStore')
@@ -153,8 +155,7 @@ export const useClay = create<ClayState>()((set, get) => ({
       if (await stillWanted()) navigate(opts.section ? { suite: 'stage', tab: opts.section } : { suite: 'stage' })   // D186: *Start still ▸* lands on the Still section
     } else {
       await shots.enterPerformance()                                                       // the For chip and the recipe graph name the shot, scene or not
-      if (m === 'final' && v.stage_id) await shots.openShotFinal()
-      if (await stillWanted()) navigate({ suite: m === 'process' ? 'animate' : 'final', layer: 'clay' })
+      if (await stillWanted()) navigate({ suite: 'animate', layer: 'clay' })
     }
   },
   setMode: (mode) => { const sid = get().from?.shot ?? useStory.getState().shotId; if (sid) void get().openShot(sid, mode); else set({ mode }) },
@@ -221,6 +222,7 @@ export function startClay(): () => void {
       if (useLayer.getState().layer !== 'clay') return                    // RS6a: the author left Clay while the profiles loaded — the link's place no longer wanted
       const c = useClay.getState()
       if (from?.rail === 'shot') {                                         // RS4: the shot (or the scene's owner); else the open shot, else the rail to pick from
+      if (from.shot && from.post) { void import('../post/postStore').then((m) => m.openPost(from.shot!)); return }   // PO0: the old Final mode's link
       if (from.shot) { void c.openShot(from.shot, from.mode); return }
       if (from.stage) { void c.openScene(from.stage); return }
       c.setRail('shot'); return
@@ -236,6 +238,7 @@ export function startClay(): () => void {
     const at = placeOfHash(location.hash), c = useClay.getState()
     if (!at || !opened) return
     if (at.rail === 'shot') {
+      if (at.shot && at.post) { void import('../post/postStore').then((m) => m.openPost(at.shot!)); return }   // PO0: the old Final mode's link
       if (at.shot) { if (at.shot !== c.from?.shot || at.mode !== c.mode || c.rail !== 'shot') void c.openShot(at.shot, at.mode) }
       else if (at.stage) void c.openScene(at.stage)
       else if (c.rail !== 'shot') c.setRail('shot')
@@ -248,7 +251,7 @@ export function startClay(): () => void {
   window.addEventListener('hashchange', onHash)
   const offNav = onNavigate((p) => {                                       // the editor, Performance or Final opened from anywhere shows under Shot
     const c = useClay.getState()
-    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? 'process' : p.suite === 'final' ? 'final' : null
+    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? 'process' : null   // PO0: the final suite is Post's
     if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
     if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
   })

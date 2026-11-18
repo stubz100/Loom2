@@ -1,13 +1,14 @@
-// AE2 (proto01_animate 20 §2, D114): the editor's Layers section at the Final level — the composition's layers top to bottom (visible, solo,
-// lock, blend mode, track matte, parent, the order) and, **under the selected layer's row** (UX9 U1: so it is plain which layer is being
-// changed), its editor with three parts: Properties (transform and opacity, a keyframe at the playhead, each key's ease / hold), Masks
+// AE2 (proto01_animate 20 §2, D114) → PO0 (D204, proto02 08 §3.1): the compositor's layer parts in Post — the switches at the head of each
+// lane (the stack is the timeline), the verbs over the viewer, and the **Inspector** of the picked layer (blend mode, track matte, parent,
+// then its editor) — once a Layers section with the editor under the selected row (UX9 U1). The editor has these parts: Properties (transform and opacity, a keyframe at the playhead, each key's ease / hold), Masks
 // (drawn on the frame: rectangle, ellipse, the pen, from the layer's content, EffectCraft's object matte; mode, inverted, feather, opacity,
 // expansion; tracked) and Effects (Effects.tsx). Every action is one engine command on the composition (a mouse home here, the toolbar's
 // commands and the row's right-click menu too, D32); the viewer follows the new revision. Help hides behind ? (D116).
-import { useState } from 'react'
+import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
-import { sep, type MenuItem } from '../../frame/commands'
+import type { MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
+import { layerMenu } from './layerMenu'
 import { Help } from '../../frame/Help'
 import { fmtTime } from './animateStore'
 import { EffectsBody } from './Effects'
@@ -281,85 +282,75 @@ async function pickLine(at: { clientX: number; clientY: number }): Promise<void>
   showMenu(at, items)
 }
 
-/** D118 (AE4b): an audio layer's row — the line, where it plays, remove; no blend, matte or parent. */
-function AudioRow({ l, a }: { l: CompLayer; a: NonNullable<ReturnType<typeof cp>['comp']>['audio'][number] }) {
-  const selected = useComposition((s) => s.selected === l.id)
-  const busy = useComposition((s) => s.busy)
-  const menu = (): MenuItem[] => [{ cmd: 'anim.final.trimIn' }, { cmd: 'anim.final.trimOut' }, sep, { label: 'Remove the line', danger: true, run: () => { void cp().removeAudio(l.id) } }]
-  return (
-    <li className={`audio${selected ? ' selected' : ''}`} data-layer={l.id} data-audio={a.asset_id} data-index={l.index} onClick={() => cp().select(selected ? null : l.id)}
-      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); cp().select(l.id); showMenu(e, menu()) }}>
-      <span className="sw on" title="A spoken line: it plays where its bar sits on the lanes">🔊</span>
-      <span className="name" title={`${a.text || l.name} · plays ${l.in.toFixed(2)}–${l.out.toFixed(2)} s`}>{l.name}</span>
-      <span className="hint">{l.in.toFixed(2)}–{l.out.toFixed(2)} s</span>
-      <button type="button" className="quiet danger" title="Remove the line from the composition" disabled={busy} onClick={(e) => { e.stopPropagation(); void cp().removeAudio(l.id) }}>×</button>
-    </li>
-  )
-}
-
-function LayerRow({ l }: { l: CompLayer }) {
-  const selected = useComposition((s) => s.selected === l.id)
-  const layers = useComposition((s) => s.layers)
+/** PO0 (D204, proto02 08 §3.1): the layer's switches at the head of its lane — shown, solo, locked (a spoken line: 🔊, it plays where its bar
+ *  sits). The stack is the timeline: top to bottom as composited. */
+export function LaneSwitches({ l }: { l: CompLayer }) {
   const busy = useComposition((s) => s.busy)
   const audio = useComposition((s) => s.audioOf(l.id))
-  const proc = useComposition((s) => s.processingOf(l.id))
-  const stale = useComposition((s) => s.processingStale(l.id))
-  if (audio) return <AudioRow l={l} a={audio} />
-  const sw = l.switches
-  const on = (k: string) => !!sw[k]
-  const others = layers.filter((o) => o.id !== l.id)
-  const menu = (): MenuItem[] => [                                        // the registry's commands act on the selected layer (the row selects itself first)
-    { cmd: 'anim.final.layer.hide', label: on('video') ? 'Hide the layer' : 'Show the layer' }, { cmd: 'anim.final.layer.solo', label: on('solo') ? 'Solo off' : 'Solo' },
-    { cmd: 'anim.final.layer.lock', label: on('locked') ? 'Unlock' : 'Lock' }, sep,
-    { cmd: 'anim.final.layer.up' }, { cmd: 'anim.final.layer.down' },
-    { label: 'To the front', run: () => { void cp().arrange(l.id, 'front') }, disabled: l.index === 1 },
-    { label: 'To the back', run: () => { void cp().arrange(l.id, 'back') }, disabled: l.index === layers.length }, sep,
-    { cmd: 'anim.final.key.position' }, { cmd: 'anim.final.key.opacity' }, sep,
-    { cmd: 'anim.final.mask.rect' }, { cmd: 'anim.final.mask.ellipse' }, { cmd: 'anim.final.mask.poly' }, { cmd: 'anim.final.mask.layer' }, { cmd: 'anim.final.mask.object' },
-    { cmd: 'anim.final.mask.track' }, { cmd: 'anim.final.mask.view' }, sep,
-    { cmd: 'anim.final.trimIn' }, { cmd: 'anim.final.trimOut' }, { cmd: 'anim.final.before' }, { cmd: 'anim.final.pass.run' }, { cmd: 'anim.final.proc.again' }, { cmd: 'anim.final.proc.remove' }, sep,
-    { cmd: 'anim.final.undo' }, { cmd: 'anim.final.redo' },
-  ]
+  if (audio) return <span className="sw on" title="A spoken line: it plays where its bar sits on the lanes">🔊</span>
+  const on = (k: string) => !!l.switches[k]
+  const flip = (k: 'video' | 'solo' | 'lock', key: string) => (e: ReactMouseEvent) => { e.stopPropagation(); void cp().layerSwitch(l.id, k, !on(key)) }
+  const stop = (e: ReactPointerEvent) => e.stopPropagation()
+  return <span className="lane-sw">
+    <button type="button" className={`sw ${on('video') ? 'on' : ''}`} title="Video: the layer is shown" disabled={busy} aria-pressed={on('video')} onPointerDown={stop} onClick={flip('video', 'video')}>◉</button>
+    <button type="button" className={`sw ${on('solo') ? 'on' : ''}`} title="Solo: only the soloed layers are shown" disabled={busy} aria-pressed={on('solo')} onPointerDown={stop} onClick={flip('solo', 'solo')}>S</button>
+    <button type="button" className={`sw ${on('locked') ? 'on' : ''}`} title="Lock: the layer cannot be changed" disabled={busy} aria-pressed={on('locked')} onPointerDown={stop} onClick={flip('lock', 'locked')}>🔒</button>
+  </span>
+}
+
+/** PO0 (D204): the composition's verbs over the viewer — undo, the order, the switches and the trims of the selected layer, a line attached. */
+export function LayerVerbs() {
+  const comp = useComposition((s) => s.comp)
+  if (!comp) return null
   return (
-    <li className={selected ? 'selected' : ''} data-layer={l.id} data-index={l.index} data-processing={proc ? 'true' : undefined} data-stale={stale ? 'true' : undefined}
-      onClick={() => cp().select(selected ? null : l.id)} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); cp().select(l.id); showMenu(e, menu()) }}>
-      <button type="button" className={`sw ${on('video') ? 'on' : ''}`} title="Video: the layer is shown" disabled={busy} aria-pressed={on('video')}
-        onClick={(e) => { e.stopPropagation(); void cp().layerSwitch(l.id, 'video', !on('video')) }}>◉</button>
-      <button type="button" className={`sw ${on('solo') ? 'on' : ''}`} title="Solo: only the soloed layers are shown" disabled={busy} aria-pressed={on('solo')}
-        onClick={(e) => { e.stopPropagation(); void cp().layerSwitch(l.id, 'solo', !on('solo')) }}>S</button>
-      <button type="button" className={`sw ${on('locked') ? 'on' : ''}`} title="Lock: the layer cannot be changed" disabled={busy} aria-pressed={on('locked')}
-        onClick={(e) => { e.stopPropagation(); void cp().layerSwitch(l.id, 'lock', !on('locked')) }}>🔒</button>
-      <span className="name" title={`${l.name} · ${l.type ?? 'layer'} · in ${l.in.toFixed(2)} s, out ${l.out.toFixed(2)} s`}>{l.name}{stale && <strong className="stale" title="A layer below changed since this processing layer was rendered: run it again (Passes)"> · stale</strong>}</span>
-      <select className="blend" value={l.blendMode} title="Blend mode" disabled={busy} onClick={(e) => e.stopPropagation()}
-        onChange={(e) => void cp().setBlend(l.id, e.target.value)}>
-        {(BLEND_MODES.includes(l.blendMode) ? BLEND_MODES : [l.blendMode, ...BLEND_MODES]).map((m) => <option key={m} value={m}>{m}</option>)}
-      </select>
-      <select className="matte" value={l.trackMatte ? String(l.trackMatte.layer) : ''} title="Track matte: the layer whose luma or alpha cuts this one" disabled={busy} onClick={(e) => e.stopPropagation()}
-        onChange={(e) => void cp().setMatte(l.id, e.target.value ? Number(e.target.value) : null, l.trackMatte ? matteKind(l.trackMatte.kind) : 'luma')}>
-        <option value="">no matte</option>{others.map((o) => <option key={o.id} value={o.id}>matte: {o.name}</option>)}
-      </select>
-      {l.trackMatte && <select className="matte-kind" value={matteKind(l.trackMatte.kind)} title="Matte kind" disabled={busy} onClick={(e) => e.stopPropagation()}
-        onChange={(e) => void cp().setMatte(l.id, l.trackMatte!.layer, e.target.value)}>{MATTE_KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}
-      <select className="parent" value={l.parent === null ? '' : String(l.parent)} title="Parent: this layer moves with it" disabled={busy} onClick={(e) => e.stopPropagation()}
-        onChange={(e) => void cp().setParent(l.id, e.target.value ? Number(e.target.value) : null)}>
-        <option value="">no parent</option>{others.map((o) => <option key={o.id} value={o.id}>parent: {o.name}</option>)}
-      </select>
-      {selected && <LayerEditor l={l} />}
-    </li>
+    <div className="verbs comp-verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut']} />
+      <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"
+        onClick={(e) => { const at = { clientX: e.clientX, clientY: e.clientY }; void pickLine(at) }}>Attach a line…</button>
+      <Help text="The timeline under the viewer is the layer stack, top to bottom as composited: a lane's switches show, solo or lock it; a click picks it for the Inspector (Layer · Properties · Masks · Effects · Passes); its right-click orders it. A line attached here is an audio layer: it plays where its bar sits, and the lip-sync pass reads it." /></div>
   )
 }
 
-export function LayersSection() {
-  const comp = useComposition((s) => s.comp)
+/** PO0 (D204): the blend mode, the track matte and the parent of a picture layer — the Inspector's head. */
+function LayerSettings({ l }: { l: CompLayer }) {
   const layers = useComposition((s) => s.layers)
-  if (!comp) return <span className="hint">No composition open. <Help text="The shot's final opens here once Process has made it (Process › Final shot › Make the final shot, then its composition): its layers show here, each one's editor under its row — properties, masks, effects, passes." /></span>
+  const busy = useComposition((s) => s.busy)
+  const others = layers.filter((o) => o.id !== l.id)
   return (
-    <div className="comp-layers">
-      <div className="verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut']} />
-        <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"
-          onClick={(e) => { const at = { clientX: e.clientX, clientY: e.clientY }; void pickLine(at) }}>Attach a line…</button>
-        <Help text="Top to bottom as composited. Click a row to open its editor under it (Properties · Masks · Effects · Passes); click again to fold it. A row's right-click menu orders it. A line attached here is an audio layer: it plays where its bar sits on the lanes, and the lip-sync pass reads it." /></div>
-      <ul className="comp-layer-list">{layers.map((l) => <LayerRow key={l.id} l={l} />)}</ul>
+    <div className="p-layer-settings">
+      <label className="kv"><span>blend</span><select className="blend" value={l.blendMode} title="Blend mode" disabled={busy} onChange={(e) => void cp().setBlend(l.id, e.target.value)}>
+        {(BLEND_MODES.includes(l.blendMode) ? BLEND_MODES : [l.blendMode, ...BLEND_MODES]).map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
+      <label className="kv"><span>matte</span><span className="p-matte"><select className="matte" value={l.trackMatte ? String(l.trackMatte.layer) : ''} title="Track matte: the layer whose luma or alpha cuts this one" disabled={busy}
+        onChange={(e) => void cp().setMatte(l.id, e.target.value ? Number(e.target.value) : null, l.trackMatte ? matteKind(l.trackMatte.kind) : 'luma')}>
+        <option value="">no matte</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+        {l.trackMatte && <select className="matte-kind" value={matteKind(l.trackMatte.kind)} title="Matte kind" disabled={busy}
+          onChange={(e) => void cp().setMatte(l.id, l.trackMatte!.layer, e.target.value)}>{MATTE_KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>}</span></label>
+      <label className="kv"><span>parent</span><select className="parent" value={l.parent === null ? '' : String(l.parent)} title="Parent: this layer moves with it" disabled={busy}
+        onChange={(e) => void cp().setParent(l.id, e.target.value ? Number(e.target.value) : null)}>
+        <option value="">no parent</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+    </div>
+  )
+}
+
+/** PO0 (D204, proto02 08 §3.1): the Inspector — the layer picked on the timeline: its name, its blend / matte / parent, and its editor
+ *  (Properties · Masks · Effects · Passes); a spoken line: where it plays, Remove. */
+export function LayerInspector() {
+  const comp = useComposition((s) => s.comp)
+  const l = useComposition((s) => s.layers.find((x) => x.id === s.selected))
+  const audio = useComposition((s) => (s.selected === null ? undefined : s.audioOf(s.selected)))
+  const stale = useComposition((s) => (s.selected === null ? false : s.processingStale(s.selected)))
+  const busy = useComposition((s) => s.busy)
+  if (!comp) return <span className="hint">No composition open</span>
+  if (!l) return <span className="hint" data-testid="post-pick">Pick a layer on the timeline <Help text="A lane's name or bar picks the layer: its blend, matte and parent, its properties and keys, masks, effects and passes show here." /></span>
+  return (
+    <div className="p-layer-insp" data-layer={l.id} data-audio={audio ? audio.asset_id : undefined}>
+      <h4 className="p-insp-head" onContextMenu={(e) => { e.preventDefault(); showMenu(e, layerMenu(l)) }}>
+        <span className="name" title={`${l.name} · ${l.type ?? 'layer'}`}>{l.name}</span>
+        {stale && <strong className="stale" title="A layer below changed since this processing layer was rendered: run it again (Passes)"> · stale</strong>}
+        <span className="spacer" /><span className="hint">{l.in.toFixed(2)}–{l.out.toFixed(2)} s</span></h4>
+      {audio ? <>
+        <span className="w-val">{audio.text || l.name}</span>
+        <div className="verbs"><button type="button" className="quiet danger" title="Remove the line from the composition" disabled={busy} onClick={() => void cp().removeAudio(l.id)}>Remove the line</button></div>
+      </> : <><LayerSettings l={l} /><LayerEditor l={l} /></>}
     </div>
   )
 }

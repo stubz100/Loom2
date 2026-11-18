@@ -62,7 +62,7 @@
 .c-shot-len { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--fg2); }
 .c-shot-len input { width: 52px; }
 .c-shot-desc { width: 100%; }
-.c-shot-modes { display: flex; }
+.c-shot-modes { display: flex; flex: 1; }   /* PO0: Scene · Process, then Post ▸ beside them */
 .c-shot-modes button { flex: 1; }
 /* RS4b (Q19): a line's editor in the Inspector */
 .line-editor { display: flex; flex-direction: column; gap: 6px; }

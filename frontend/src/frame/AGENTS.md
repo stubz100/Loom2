@@ -10,16 +10,16 @@ router, the drag manager and the loupe.
 
 ## The layers place the suites' parts
 
-The shell's five layers (World · Clay · Shots · Episode · Bin, `ui2/layers.ts`; C0 of D181 added Clay) place the parts a suite's code
-exports — `SuiteParts {Panel, Strip, Stage, Inspector, PrimaryAction?}` (`suiteParts.ts`): Shots' Performance and Final are `AnimateSuite` and
-`FinalSuite`, World's Edit is `EditSuite`, Clay's editor (its Scenes, the animation bench, and World's bench) is `StageParts`, the Flow and Episode are
+The shell's six layers (World · Clay · Post · Shots · Episode · Bin, `ui2/layers.ts`; C0 of D181 added Clay, PO0 of D204 Post) place the parts a suite's code
+exports — `SuiteParts {Panel, Strip, Stage, Inspector, PrimaryAction?}` (`suiteParts.ts`): Clay's Process is `AnimateSuite`, Post is
+`FinalSuite`'s parts (PostColumn, PostStrip, FinalViewer, LayerInspector, FinalFoot), World's Edit is `EditSuite`, Clay's editor (its Scenes, the animation bench, and World's bench) is `StageParts`, the Flow and Episode are
 `StoryParts`. World is Make | Edit | Clay (RS1, D197): its Clay mode (`ui2/world/WorldClay.tsx`) holds the entity's 3D — `CastBody`, `CastParts.PropModel`,
 `CastSet.PlaceSetSection`, the skeleton bench, the poses and the bench — on the entity version the Story store selects; Clay's Library
 (`ui2/clay/ClayLayer.tsx`) keeps the animations. A layer loads them lazily (`React.lazy` in the layer) and unmounts
 what it does not show; `useStageActive()` (`stageKeep.ts`) is true unless a host says otherwise.
 
 - **Places.** The hash names a layer's place (`#world/<class>/<profile>/<version>`, `#world/<class>/<profile>/<version>/clay[/skeleton|poses|bench]`, `#clay/library[/animation/anm/<id>]`,
-  `#clay/scene/<stage>`, `#shots/<shot>/<level>`, `#episode`, `#bin`). A suite and
+  `#clay/scene/<stage>`, `#clay/shot/<shot>[/process]`, `#post/<shot>` (PO0: the compositor, `ui2/post/PostLayer.tsx` — Clay's old Final mode; `#clay/shot/<shot>/final` lands there), `#shots/<shot>/<level>`, `#episode`, `#bin`). A suite and
   its rail tab still name a place inside the code (`navigate({ suite, tab })`); the shell maps it onto its layer (`layerOf`), and a
   `?suite=` deep link or the dev start suite (`scripts/dev.ps1 -Suite`) lands there unless the hash names a place. `?suite=edit&doc=<id>`
   opens World's Edit on the document; `?suite=edit&tool=…&ai=…&asset=…` is `ui2/deepLinks.ts`. The rail tabs in `railTabs.tsx` are the

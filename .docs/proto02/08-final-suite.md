@@ -197,10 +197,18 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 
 | Wave | What | Fixes |
 | --- | --- | --- |
-| **PO0** | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
+| **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
 | **PO1** | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
 | **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
+
+### 7.5 PO0 built (2026-11-18 18:42)
+
+| ![Post](08-shots/po0-02-layer.jpg) | ![Clay › Process](08-shots/po0-04-clay-process.jpg) |
+| --- | --- |
+| Post on *Followed*'s shot 2: the column (Draft — its finals —, Voice, Output, Render), the composition's verbs over the viewer, the timeline as the stack (switches on each lane), the Inspector on *Nora · matte* | Clay keeps Scene · Process, *Post ▸* beside them and in the foot |
+
+Still as before (PO1's work): the shot's three finals listed under Draft, *Make the composition again*, the passes as source swaps.

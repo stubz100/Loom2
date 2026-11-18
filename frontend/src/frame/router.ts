@@ -12,7 +12,7 @@ import { DEFAULT_RAIL } from './railTabs'
 export interface Place { suite: Suite; tab?: string; layer?: Layer }
 
 /** D157 (02 §1): the new shell's four layers; C0 (D181): Clay, between World and Shots. */
-export type Layer = 'world' | 'clay' | 'shots' | 'episode' | 'bin'
+export type Layer = 'world' | 'clay' | 'post' | 'shots' | 'episode' | 'bin'   // PO0 (D204): Post between Clay and Shots
 
 interface RailState { active: Record<string, string>; setActive: (suite: string, tab: string) => void }
 /** The rail tab each suite opens on (a session's memory, not persisted). */
@@ -65,7 +65,8 @@ export function layerOf(p: Place): Layer {
   if (p.layer) return p.layer
   switch (p.suite) {
     case 'stage': return 'clay'
-    case 'animate': case 'final': return 'clay'                         // RS4 (D197): Performance and Final are Clay's Process and Final
+    case 'animate': return 'clay'                                       // RS4 (D197): Performance is Clay's Process
+    case 'final': return 'post'                                         // PO0 (D204): the compositor is Post, a suite of its own
     case 'catalogue': return 'bin'
     case 'story': return p.tab === 'flow' || p.tab === 'shots' ? 'shots' : p.tab === 'episode' ? 'episode' : 'world'
     default: return 'world'

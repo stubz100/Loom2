@@ -22,7 +22,7 @@ describe('U1: the router', () => {
   })
   it("maps the old places onto D157's layers", () => {
     expect([layerOf({ suite: 'generate' }), layerOf({ suite: 'edit' }), layerOf({ suite: 'story', tab: 'world' }), layerOf({ suite: 'story', tab: 'cast' })]).toEqual(['world', 'world', 'world', 'world'])
-    expect([layerOf({ suite: 'stage' }), layerOf({ suite: 'animate' }), layerOf({ suite: 'final' }), layerOf({ suite: 'story', tab: 'flow' }), layerOf({ suite: 'story', tab: 'shots' })]).toEqual(['clay', 'clay', 'clay', 'shots', 'shots'])   // C0 (D181): the stage suite is Clay's; RS4 (D197): Performance and Final are Clay's Process and Final
+    expect([layerOf({ suite: 'stage' }), layerOf({ suite: 'animate' }), layerOf({ suite: 'final' }), layerOf({ suite: 'story', tab: 'flow' }), layerOf({ suite: 'story', tab: 'shots' })]).toEqual(['clay', 'clay', 'post', 'shots', 'shots'])   // C0 (D181): the stage suite is Clay's; RS4 (D197): Performance is Clay's Process; PO0 (D204): the final suite is Post's
     expect(layerOf({ suite: 'story', tab: 'cast', layer: 'clay' })).toBe('clay')
     expect([layerOf({ suite: 'story', tab: 'episode' }), layerOf({ suite: 'catalogue' })]).toEqual(['episode', 'bin'])
   })

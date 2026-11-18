@@ -21,8 +21,10 @@ registerCommands([
     hint: "the shot's scene through its camera: Build arranges it, Record writes the animatic, a still and the passes", run: () => c().setMode('scene') },
   { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
     hint: "the shot's footage, made from its clay — layered, one pass or from a still; the takes", run: () => c().setMode('process') },
-  { id: 'clay.mode.final', scope: 'clay', label: 'Final', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
-    hint: "the composition of the shot's layers — passes, effects, the voice, the output; Render the finished shot ▶", run: () => c().setMode('final') },
+  // PO0 (D204): the compositor is the Post layer — the shot opened there (Clay keeps Scene · Process)
+  { id: 'clay.toPost', scope: 'global', label: 'Post', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
+    hint: "the shot's post-processing: its draft as layers — passes, effects, the voice, the output; Render the finished shot ▶",
+    run: () => { const sid = useStory.getState().shotId; if (sid) void import('../post/postStore').then((m) => m.openPost(sid)) } },
   { id: 'clay.shot.new', scope: 'clay', label: 'New shot…', icon: SquarePlus, placement: ['strip', 'context'], when: open,
     hint: "a shot after the open one, with its scene — empty, or the place's set when the shot before has a place (RS3: a shot is its scene)",
     run: () => void import('../shots/shotsStore').then((m) => m.newShot('new')) },

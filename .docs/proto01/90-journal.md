@@ -17886,3 +17886,20 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
   composition, the passes, face and lip-sync (D164's owed steps arrive as waiting steps), voice, render, Mark final; *Make the final shot…* per
   camera change, Version ▾ and Clay's Final mode go. Steps made on an old draft are marked stale, never deleted or re-run on their own.
   Build proposed as waves PO0–PO6; the author's go on §7 owed.
+
+## 2026-11-18 18:42 — PO0 (D204): Post on the top rail
+
+- **Post is a layer** (`frontend/src/ui2/post/`: PostLayer, postStore, postCommands): World · Clay · **Post** · Shots · Episode · Bin, Ctrl+1–6
+  in that order (Shots, Episode, Bin moved to Ctrl+4–6); the final suite's home (`layerOf`), its place `#post/<shot>`.
+- **The compositor's layout:** the shot rail on top (Clay's, `ShotRail` given `open` / `onPick`), the column (Draft — the shot's finals only —,
+  Voice and lip-sync, Output; Render and *Mark the shot final ✓* in the foot), the composition's verbs over the viewer (`LayerVerbs`), the
+  timeline under it **as the layer stack** (each lane's head: show / solo / lock, the name, a processing layer's stale mark and `data-processing`,
+  the layer's right-click menu — `layerMenu.ts`), the **Inspector** of the picked layer (blend, track matte, parent, then Properties · Masks ·
+  Effects · Passes; a line: Remove). The old Layers section and its rows are gone.
+- **Clay** keeps Scene · Process (`SHOT_MODES`), *Post ▸* beside the modes and in Process's foot; Post has *◂ Clay*. An old
+  `#clay/shot/<id>/final` lands in Post; *Open in Post ▸* (was *Open in Final*) opens Post on the final's own shot; Shots' ledger, Episode's
+  finals list and the recipe graph's composition node open Post.
+- One fault found by the e2e and fixed: Post read the shots before the project (and the API's address) was there — guarded.
+- Checks: typecheck clean, lint 56 (was 63), Vitest 839 + 3 skipped (a new post.test.ts; router, modes and graph tests moved to the new
+  names), e2e 96/96 alone (five scenarios ported to Post), agents_check clean. Screenshots on the walk copy of *Followed*
+  (`.docs/proto02/08-shots/po0-*.jpg`). Next: PO1 (one Post per shot from the draft, refreshed in place, stale steps).

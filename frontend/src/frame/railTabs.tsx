@@ -1,6 +1,6 @@
 // Rail tab definitions per suite (07 §2): the sections of each suite's column, which its parts and the router read (B2, D159: the old
 // frame's rail is gone). A leaf module: it imports no suite.
-import { Aperture, Boxes, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Layers, MonitorPlay, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2 } from 'lucide-react'
+import { Aperture, Boxes, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Mic, MonitorPlay, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export interface RailTab { id: string; label: string; key?: string; icon: ReactNode }
@@ -13,7 +13,7 @@ const CLAY_RAIL: RailTab[] = [{ id: 'scene', label: 'Scene', icon: <Shapes size=
   { id: 'still', label: 'Still', icon: <Aperture size={18} /> }]   // D186: the stage still is Clay's — its form and its model card, Render frame ▶ in the foot
 const PERFORMANCE_RAIL: RailTab[] = [shot, { id: 'performance', label: 'Performance', icon: <Aperture size={18} /> },
   { id: 'clips', label: 'Clips', icon: <Film size={18} /> }]   // AW3: a clip's details under its row, as a layer's at Final and a thing's at Clay
-const FINAL_RAIL: RailTab[] = [shot, { id: 'layers', label: 'Layers', icon: <Layers size={18} /> },   // AE2–3: the selected layer's editor under its row (UX9 U1)
+const FINAL_RAIL: RailTab[] = [shot, { id: 'voice', label: 'Voice', icon: <Mic size={18} /> },   // PO0 (D204): Post's column — the layers are its timeline, the editor its Inspector
   { id: 'output', label: 'Output', icon: <MonitorPlay size={18} /> }]
 
 export const DEFAULT_RAIL: Record<string, RailTab[]> = {

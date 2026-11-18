@@ -19,7 +19,7 @@ describe('the recipe graph (RC1)', () => {
     expect(targetOf(node('character:m', 'character', { profile_id: 'prf_m', version: 'v1' }), clay)).toEqual({ kind: 'cast', profileId: 'prf_m', version: 'v1' })
     expect(targetOf(node('motion:fig_m', 'motion', { object_id: 'fig_m' }), clay)).toEqual({ kind: 'clay', section: 'motion', objectId: 'fig_m' })
     expect(targetOf(node('layer:fig_m', 'layer'), clay)).toEqual({ kind: 'performance', card: 'final' })
-    expect(targetOf(node('finish', 'finish'), clay)).toEqual({ kind: 'final', section: 'layers' })
+    expect(targetOf(node('finish', 'finish'), clay)).toEqual({ kind: 'final', section: 'shot' })   // PO0 (D204): Post's column
     expect(targetOf(node('take', 'take'), clay)).toEqual({ kind: 'final', section: 'output' })
     expect(targetOf(node('take', 'take'), { route: 'i2v', final_id: null })).toEqual({ kind: 'shots' })
     expect(targetOf(node('step:clip', 'clip'), { route: 'stage', final_id: null })).toEqual({ kind: 'performance', card: 'clip' })

@@ -32,7 +32,7 @@ export type Target =
   | { kind: 'shots' }
   | { kind: 'clay'; section: 'scene' | 'motion' | 'camera'; stageId?: string; objectId?: string; cameraId?: string }
   | { kind: 'performance'; card: 'i2v' | 'clip' | 'final' }
-  | { kind: 'final'; section: 'layers' | 'output' }
+  | { kind: 'final'; section: 'shot' | 'output' }   // PO0 (D204): Post's column; the layers are its timeline
   | { kind: 'image' }
 
 export function targetOf(n: Pick<GraphNode, 'kind' | 'ref'>, g: Pick<ShotGraph, 'route' | 'final_id'>): Target {
@@ -46,7 +46,7 @@ export function targetOf(n: Pick<GraphNode, 'kind' | 'ref'>, g: Pick<ShotGraph, 
     case 'frame': return { kind: 'image' }
     case 'clip': return { kind: 'performance', card: g.final_id || g.route.startsWith('clay') ? 'final' : g.route === 'stage' ? 'clip' : 'i2v' }   // W39: a final shot's clip is the Final shot card's
     case 'plate': case 'layer': return { kind: 'performance', card: 'final' }
-    case 'composition': case 'finish': return { kind: 'final', section: 'layers' }
+    case 'composition': case 'finish': return { kind: 'final', section: 'shot' }
     case 'take': return g.final_id ? { kind: 'final', section: 'output' } : { kind: 'shots' }
     default: return { kind: 'shots' }
   }

@@ -1,39 +1,40 @@
-// D121 (proto01_animate 26 §5.4): Animate's Final level as a mode of its own — its column (Shot · Layers · Output), its strip, the viewer
-// (FinalViewer: the composition's frames, its transport and lanes) and its foot (Render the finished shot ▶). ArtCraft's Record mode is the
-// model: the picture, the lanes and one verb. The Shot section opens a final of the stage; Layers is AE2–AE4's editor; Output says what was
-// rendered and from which revision. Keys: Final's reach (animateCommands.ts) — its own commands, the mode keys, the Shot head's and the one
-// transport (the composition's here); Performance's player keys stay off.
+// D121 (proto01_animate 26 §5.4) → PO0 (D204, proto02 08 §3): the compositor's parts, placed by the Post layer (ui2/post/PostLayer.tsx) —
+// the column (Shot · Voice and lip-sync · Output), the strip (the composition's verbs), the viewer (FinalViewer: the composition's frames,
+// its transport and the timeline whose lanes are the layer stack), the Inspector (the picked layer, FinalEditor.LayerInspector) and the foot
+// (Render the finished shot ▶). The Shot section opens a final of the shot; Output says what was rendered and from which revision. Keys:
+// Final's reach (animateCommands.ts) — its own commands and the one transport (the composition's here).
 import { useEffect, useState } from 'react'
 import { command, handleKeysAt, isEnabled, markUsed, runCommand } from '../../frame/commands'
 import { useStory } from '../story/storyStore'
 import { inField } from '../../frame/fieldKeys'
 import { Help } from '../../frame/Help'
-import type { SuiteParts } from '../../frame/suiteParts'
 import { useSession } from '../../store/session'
 import { deliveryRate, rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
 import { RenderSettingsBlock } from './RenderSettingsBlock'
-import { ShotHead } from '../stage/ShotStepper'
-import { st, useStage } from '../stage/stageStore'
+import { useStage } from '../stage/stageStore'
 import { AnimColumn, Sec } from './column'
 import { useComposition } from './compositionStore'
-import { LayersSection } from './FinalEditor'
-import { FinalViewer } from './FinalViewer'
+import { LayerVerbs } from './FinalEditor'
+export { FinalViewer } from './FinalViewer'
+export { LayerInspector } from './FinalEditor'
 import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 
-const FINAL_SECTIONS = ['shot', 'layers', 'voice', 'output'] as const
+const FINAL_SECTIONS = ['shot', 'voice', 'output'] as const
 
-/** The stage's finals, one to open — under the Shot head's stage and steps (Performance › Final shot makes them). */
+/** The shot's finals, one to open (Clay › Process makes them; PO1 leaves one per shot). */
 function FinalPicker() {
   const current = useStage((s) => s.current)
   const finals = useFinals((s) => s.finals)
   const comps = useFinals((s) => s.compositions)
   const open = useComposition((s) => s.finalId)
-  useFinalsPoll(current?.id)                                                       // a render's clip lands (one poll for every view of the finals)
+  const shot = useStory((s) => s.shotId)
+  useFinalsPoll(current?.id)
+  const mine = finals.filter((f) => !shot || !f.shot_id || f.shot_id === shot)                 // PO0: the shot's, not every final of its scene                                                       // a render's clip lands (one poll for every view of the finals)
   return (
     <div className="final-picker">
-      {current && !finals.length && <span className="hint">No final shot on this stage. <Help text="Performance › Final shot makes one: the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></span>}
-      {finals.map((f) => {
+      {current && !mine.length && <span className="hint">No draft here yet <Help text="Clay › Process makes the shot's draft: a take (then Compose the take ▶ below), or the Layered final — the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></span>}
+      {mine.map((f) => {
         const c = comps[f.id] ?? null
         const on = open === f.id
         return (
@@ -109,14 +110,13 @@ function OutputSection() {
   )
 }
 
-function FinalColumn({ tab }: { tab: string }) {
+/** PO0 (D204): Post's column — the shot's finals, its voice, its output. */
+export function PostColumn({ tab }: { tab: string }) {
   const project = useSession((s) => s.project)
-  useEffect(() => { if (project?.open) void st().load() }, [project?.open, project?.path])   // the stages for the Shot head's picker
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
   return (
     <AnimColumn suite="final" sections={FINAL_SECTIONS} tab={tab}>
-      <Sec id="shot" title="Shot"><ShotHead /><FinalPicker /></Sec>
-      <Sec id="layers" title="Layers"><LayersSection /></Sec>
+      <Sec id="shot" title="Draft"><FinalPicker /></Sec>
       <Sec id="voice" title="Voice and lip-sync"><VoiceSection /></Sec>
       <Sec id="output" title="Output"><OutputSection /></Sec>
     </AnimColumn>
@@ -141,11 +141,12 @@ function useFinalKeys(): void {
 // U1 (D157): the keys are the shell's (frame/keyHosts.tsx), not the Strip's
 registerKeyHost('final', function FinalKeys() { useFinalKeys(); return null })
 
-function FinalStrip() {
+/** PO0 (D204): the strip over the viewer — the composition's verbs, the final's size and rate. */
+export function PostStrip() {
   const final = useComposition((s) => s.final)
   return (
     <>
-      
+      <LayerVerbs />
       <span className="spacer" />
       {final && <span className="hint" data-final-name>{final.name} · {final.size.w}×{final.size.h} @ {final.rate} fps</span>}
     </>
@@ -153,7 +154,7 @@ function FinalStrip() {
 }
 
 /** The foot: Render the finished shot ▶ (Ctrl+Enter), with why it cannot run. */
-function FinalFoot() {
+export function FinalFoot() {
   const fid = useComposition((s) => s.finalId)
   const comp = useComposition((s) => s.comp)
   const polled = useFinals((s) => (fid ? s.compositions[fid] ?? null : null))
@@ -161,7 +162,7 @@ function FinalFoot() {
   markUsed('anim.final.render')
   const busy = fid ? rendering(fid) : false
   const c = polled ?? comp
-  const reason = !fid ? 'no final yet — Process makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
+  const reason = !fid ? 'no draft yet — Clay › Process makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
   useStory((s) => s.shotVersion()?.clip_id)                                             // RS6a: a take landing offers its composition
   const take = command('anim.final.fromTake')
   if (!fid && take && isEnabled(take)) return (
@@ -179,4 +180,3 @@ function FinalFoot() {
   )
 }
 
-export const FinalSuite: SuiteParts = { Panel: FinalColumn, Strip: FinalStrip, Stage: FinalViewer, Inspector: () => null, PrimaryAction: FinalFoot }

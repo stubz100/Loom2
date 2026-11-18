@@ -207,7 +207,8 @@ export const useShots = create<ShotsState>()((set, get) => ({
   setFlowView: (flowView) => set({ flowView }),
   setLevel: (level) => {
     opens++                                                             // e2e 2026-11-08: a level picked counts as a place chosen, as an open does
-    if (level !== 'flow') { void openInClay(level === 'performance' ? 'process' : level === 'final' ? 'final' : 'scene'); return }   // RS4: Clay's bench, in its mode
+    if (level === 'final') { const sid = useStory.getState().shotId; if (sid) void import('../post/postStore').then((m) => m.openPost(sid)); return }   // PO0 (D204): the shot's Post
+    if (level !== 'flow') { void openInClay(level === 'performance' ? 'process' : 'scene'); return }   // RS4: Clay's bench, in its mode
     set({ level })
     navigate(suiteOf(level))
     writeHash(useStory.getState().shotId, level)

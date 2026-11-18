@@ -1,0 +1,81 @@
+// PO0 (D204, proto02 08 §3): Post — the shot's post-processing, a suite of its own on the top rail (World · Clay · Post · Shots · Episode ·
+// Bin). Laid out as a compositor: the shot rail on top (the same as Clay's), the column on the left (the shot, its draft — the finals —,
+// its voice, its output; the foot renders), the viewer in the centre with the composition's verbs over it and the timeline under it — whose
+// lanes are the layer stack, each with its switches — and the Inspector of the picked layer on the right (blend, matte, parent, then
+// Properties · Masks · Effects · Passes). Once Clay's third mode, Final (RS4); Clay keeps Scene · Process. One-way (D204): Post reads the
+// Clay draft and never writes the scene.
+import { lazy, Suspense, useEffect } from 'react'
+import { CommandButton, MenuButton } from '../../frame/CommandButton'
+import type { MenuItem } from '../../frame/commands'
+import { useRailState } from '../../frame/router'
+import { useSession } from '../../store/session'
+import { useStory } from '../../suites/story/storyStore'
+import { NoProject } from '../NoProject'
+import { Part } from '../Part'
+import { ShotRail } from '../clay/ShotRail'
+import { useRouteRows } from '../shots/scene'
+import { openPost, startPost } from './postStore'
+import './postCommands'
+import '../shots/shots.css'
+import '../world/world.css'
+import '../clay/clay.css'
+import './post.css'
+
+// the compositor's parts load with the layer (FinalSuite registers Final's keys when it loads)
+const PostColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: ({ tab }: { tab: string }) => <m.PostColumn tab={tab} /> })))
+const PostStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.PostStrip })))
+const PostViewer = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalViewer })))
+const PostFoot = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalFoot })))
+const PostInspector = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.LayerInspector })))
+const AnimateGraph = lazy(() => import('../../suites/story/recipe/AnimateGraph'))   // the shot's recipe graph over the viewer (as it was over Final)
+
+/** The shot in Post: its name (▾ the route's shots, opened here), the recipe graph's toggle, and the way back to Clay. */
+function PostHeader() {
+  const s = useStory((st) => st.shot())
+  const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
+  const route = useRouteRows()
+  if (!s) return <div className="w-head" data-testid="post-header"><span className="w-empty">Pick a shot on the rail</span></div>
+  const r = route.find((x) => x.shot.id === s.id)
+  const shots = (): MenuItem[] => route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => void openPost(x.shot.id) }))
+  return (
+    <div className="w-head" data-testid="post-header">
+      <div className="w-head-row">
+        <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shots} text />
+        <span className="spacer" />
+        <CommandButton id="shots.graph" />
+        <CommandButton id="post.toClay" text label="◂ Clay" />
+      </div>
+    </div>
+  )
+}
+
+export function PostLayer() {
+  const project = useSession((s) => s.project)
+  const shot = useStory((s) => s.shotId)
+  const graph = useSession((s) => !!s.ui.graph)
+  const tab = useRailState((r) => r.active.final) ?? 'shot'
+  useEffect(() => startPost(), [])
+  useEffect(() => { if (project?.open) { void useStory.getState().loadShots(); void useStory.getState().loadFlow() } }, [project?.open, project?.path])   // the rail's shots and their nodes, once the project (and the API's address) is there
+  if (!project?.open) return <div className="w-layer"><section className="w-centre wide"><NoProject /></section></div>
+  return (
+    <div className="s-layer p-layer" data-testid="post-layer">
+      <ShotRail open={shot} onPick={(id) => void openPost(id)} testId="post-shot-rail" />
+      <div className="p-body">
+        <section className="w-left p-left" data-testid="post-shot">
+          <PostHeader />
+          <div className="w-panel">{shot ? <Suspense fallback={null}><PostColumn tab={tab} /></Suspense> : null}</div>
+          {shot && <div className="s-foot"><Suspense fallback={null}><PostFoot /></Suspense><CommandButton id="story.shot.finalize" text label="Mark the shot final ✓" /></div>}
+        </section>
+        <section className="w-centre p-centre">
+          {shot ? <Suspense fallback={<div className="w-empty">Loading Post…</div>}>
+            <div className="strip p-strip" data-testid="post-strip"><PostStrip /></div>
+            <div className="p-viewer" data-testid="post-viewer"><PostViewer />{graph && <AnimateGraph />}</div>
+          </Suspense> : <div className="w-empty">No shot open</div>}
+        </section>
+        <Part label="The layer" quiet="hide" fallback={<aside className="w-insp p-insp" />}>
+          <aside className="w-insp p-insp" data-testid="post-inspector">{shot ? <Suspense fallback={null}><PostInspector /></Suspense> : null}</aside>
+        </Part>
+      </div>
+    </div>
+  )
+}

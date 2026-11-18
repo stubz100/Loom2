@@ -460,11 +460,15 @@ export const useFinals = create<FinalsState>((set, get) => ({
       set({ compositions: { ...get().compositions, [id]: c } })
       const inFinal = useSession.getState().ui.suite === 'final'                       // W48: in Final it opens there; elsewhere the toast leads to it
       if (inFinal || useComposition.getState().finalId === id) void (useComposition.getState().finalId === id ? useComposition.getState().reload() : useComposition.getState().open(id))
-      useSession.getState().toast(`${f.name}: the composition is ready (${c.layers.length} layers)${inFinal ? '' : ' — Open in Final to scrub it'}`, 'success',
-        inFinal ? undefined : { label: 'Open in Final ▸', run: () => get().openFinal(id) })
+      useSession.getState().toast(`${f.name}: the composition is ready (${c.layers.length} layers)${inFinal ? '' : ' — Open in Post to finish it'}`, 'success',
+        inFinal ? undefined : { label: 'Open in Post ▸', run: () => get().openFinal(id) })
     } catch (e) { useSession.getState().toast(`Make the composition: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }
   },
-  openFinal: (id) => { void useComposition.getState().open(id); navigate({ suite: 'final' }) },   // D121: the Final level is a suite of its own
+  openFinal: (id) => {                                                       // D121 → PO0 (D204): the final suite is the Post layer, on the final's shot
+    void useComposition.getState().open(id)
+    const shot = get().finals.find((f) => f.id === id)?.shot_id
+    if (shot) void import('../../ui2/post/postStore').then((m) => m.openPost(shot)); else navigate({ suite: 'final' })
+  },
   setPlateRun: async (id, run) => {
     try { const f = await unwrap(http.PUT('/finals/{fid}/plate/run', { params: { path: { fid: id } }, body: run })); set({ finals: replace(get().finals, f) }) }
     catch (e) { useSession.getState().toast(`The plate's settings: ${(e as ApiError).detail ?? e}`, 'error') }
@@ -763,7 +767,7 @@ export function nextFinalStep(stageId: string | null): FinalStep {
   if (assembling(f.id)) return { label: 'Assembling…', run: null, why: `${f.name}: the layers into the shot` }
   if (!f.assembled_at) return readyToAssemble(f) ? { label: 'Assemble ▶', run: () => void fs.assemble(f.id) } : { label: 'Assemble ▶', run: null, why: 'a layer is not made yet' }
   if (!fs.compositions[f.id]) return { label: 'Make the composition ▶', run: () => void fs.compose(f.id) }
-  return { label: 'Open in Final ▸', run: () => fs.openFinal(f.id) }
+  return { label: 'Open in Post ▸', run: () => fs.openFinal(f.id) }
 }
 
 // ---- D121 (AW3): one poll for every mounted view of the finals -------------------------------------------------------------------------

@@ -198,7 +198,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | Wave | What | Fixes |
 | --- | --- | --- |
 | **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
-| **PO1** a–b ✓ 19:30 (c owed) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
+| **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
@@ -229,3 +229,17 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
   contact offset (the author's own move kept), a new figure added over her matte in the assembly's order, a gone layer taken out.
 - **Owed (PO1c):** the shot's own takes list in Process (F6), the shot versions retired (D203), and the shot's older finals (a shot that
   collected several before PO1 keeps them listed under Draft).
+
+### 7.7 PO1c built (2026-11-18 21:59, D205)
+
+- **The shot's takes (F6).** Clay › Process › Takes lists the shot's own takes — the clips its version recorded (and the clip in use, should
+  an old record lack it), newest first, a render of the Post named as one — not every clip of the project. The one in use is marked *in use*;
+  *Use* on another makes it the shot's clip, and Post › Draft offers to bring it in. A row plays the take with its details under it; its
+  right-click has the clip verbs (*Show in the Bin* among them).
+- **Versions retired (D205).** No version picker in Clay's shot header, no *New version* anywhere (the command is gone; the Shots board's menu,
+  the legacy Story panel); the shot shows *final* when it is marked (in Post). Shots' ledger header drops the version id; its final row opens
+  the shot in Post; the Flow inspector's *current* / *versions* go (its heading *The shot · open*). The records keep their `versions`; a shot with older ones keeps them, their takes in the Bin.
+- **Older finals.** Post › Draft shows the shot's Post — the newest final for the version in use with a composition (else the newest) — and,
+  folded, *older finals (n)*: those made before PO1 or for a retired version, each openable and removable (asks first; the folder goes, a
+  clip it rendered stays). Followed's shot 2 shows its Post and two older finals.
+- Screenshots on the walk copy: `08-shots/po1c-01-clay-takes.jpg`, `po1c-02-post-older.jpg`, `po1c-03-shots-header.jpg`.

@@ -5,6 +5,9 @@ import { layerOf } from '../../frame/router'
 import { placeOfHash, SHOT_MODES } from '../clay/clayStore'
 import { LAYERS, layerFromHash } from '../layers'
 import { shotOfHash } from './postStore'
+import { postOf } from '../../suites/stage/finalShot'
+import { shotTakes } from '../../suites/animate/animateStore'
+import type { Clip } from '../../api/types'
 
 describe('PO0: the Post layer', () => {
   it('sits after Clay on the top rail, keyed in order', () => {
@@ -20,5 +23,24 @@ describe('PO0: the Post layer', () => {
     expect(placeOfHash('#clay/shot/sht_1/final')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'scene', post: true })
     expect(placeOfHash('#clay/shot/sht_1/process')).toMatchObject({ shot: 'sht_1', mode: 'process' })
     expect(placeOfHash('#clay/shot/sht_1/process')?.post).toBeUndefined()
+  })
+})
+
+describe("PO1c (D205): the shot's Post and its own takes", () => {
+  const f = (id: string, created_at: string, shot_id: string | null, shot_version: string | null = null) => ({ id, created_at, shot_id, shot_version })
+  it('the Post is the newest final for the version in use with a composition; every other final of the shot is older', () => {
+    const finals = [f('a', '1', 's1'), f('b', '2', 's1', 'v1'), f('c', '3', 's1'), f('d', '4', 's1', 'v2'), f('x', '5', 's2')]
+    const { post, older } = postOf(finals, { a: {}, b: {} }, 's1', 'v1')
+    expect(post?.id).toBe('b')                                                         // c is newer but has no composition; d is v2's
+    expect(older.map((x) => x.id)).toEqual(['d', 'c', 'a'])
+    expect(postOf(finals, {}, 's1', 'v1').post?.id).toBe('c')                          // none composed: the newest of the version's
+    expect(postOf(finals, {}, 's3', 'v1')).toEqual({ post: null, older: [] })
+  })
+  it("Process › Takes lists the version's clip takes and the clip in use, newest first, trashed ones hidden", () => {
+    const clip = (id: string, asset_id: string | null = `ast_${id}`) => ({ id, asset_id }) as unknown as Clip
+    const clips = [clip('c1'), clip('c2'), clip('c3'), clip('other'), clip('old')]
+    const v = { clip_id: 'old', takes: [{ kind: 'clip', id: 'c1', at: '2026-01-01' }, { kind: 'clip', id: 'c3', at: '2026-01-03' }, { kind: 'image', id: 'c2', at: '2026-01-02' }, { kind: 'clip', id: 'c2', at: '2026-01-02' }] }
+    expect(shotTakes(clips, v, null).map((c) => c.id)).toEqual(['c3', 'c2', 'c1', 'old'])
+    expect(shotTakes(clips, v, { ast_c1: true, ast_c3: true }).map((c) => c.id)).toEqual(['c3', 'c1', 'old'])   // c2 trashed; the clip in use stays
   })
 })

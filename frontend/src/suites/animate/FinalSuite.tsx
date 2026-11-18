@@ -9,8 +9,9 @@ import { useStory } from '../story/storyStore'
 import { http, unwrap } from '../../api/client'
 import { inField } from '../../frame/fieldKeys'
 import { Help } from '../../frame/Help'
-import { useSession } from '../../store/session'
-import { deliveryRate, rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
+import { askConfirm, useSession } from '../../store/session'
+import { deliveryRate, postOf, rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
+import type { Final } from '../../api/types'
 import { RenderSettingsBlock } from './RenderSettingsBlock'
 import { useStage } from '../stage/stageStore'
 import { AnimColumn, Sec } from './column'
@@ -62,30 +63,42 @@ function DraftLine() {
   )
 }
 
-/** The shot's finals, one to open (Clay › Process makes them; PO1 leaves one per shot). */
+/** The shot's Post (PO1: one per shot) and, folded, its older finals (PO1c, D205: made before PO1 or for a retired version) — each
+ *  openable, an older one removable. */
 function FinalPicker() {
   const current = useStage((s) => s.current)
   const finals = useFinals((s) => s.finals)
   const comps = useFinals((s) => s.compositions)
   const open = useComposition((s) => s.finalId)
   const shot = useStory((s) => s.shotId)
-  useFinalsPoll(current?.id)
-  const mine = finals.filter((f) => !shot || !f.shot_id || f.shot_id === shot)                 // PO0: the shot's, not every final of its scene                                                       // a render's clip lands (one poll for every view of the finals)
+  const version = useStory((s) => s.shotVersion()?.id ?? null)
+  useFinalsPoll(current?.id)                                                                   // a render's clip lands (one poll for every view of the finals)
+  if (!shot) return <span className="hint">No shot open.</span>
+  const { post, older } = postOf(finals, comps, shot, version)
+  const remove = (f: Final) => void askConfirm({ title: `Remove ${f.name}?`, okLabel: 'Remove', danger: true,
+    text: "This older final's folder goes — its layers, their takes and its composition. The shot's Post is not touched; a clip it rendered stays in the Bin." })
+    .then((ok) => { if (ok) void useFinals.getState().remove(f.id) })
+  const row = (f: Final, old: boolean) => {
+    const c = comps[f.id] ?? null
+    const on = open === f.id
+    return (
+      <div key={f.id} className={`final-pick${on ? ' active' : ''}`} data-pick={f.id} data-older={old ? 'true' : undefined}>
+        <span className="name">{f.name}</span>
+        <span className="meta">{f.frames} f @ {f.rate} · {c ? `revision ${c.revision}${c.stale ? ' · stale' : ''}` : f.assembled_at || f.from_clip ? 'no composition yet' : 'not assembled'}</span>
+        {c ? <button type="button" className={on ? 'quiet' : ''} disabled={on} onClick={() => useFinals.getState().openFinal(f.id)} title={on ? 'Open here' : `${f.name}'s composition in the viewer`}>{on ? 'open' : 'Open'}</button>
+          : f.assembled_at ? <button type="button" onClick={() => void useFinals.getState().compose(f.id)} title="An EffectCraft composition beside the final: the shot to finish here">Make the composition</button> : null}
+        {old && <button type="button" className="quiet danger" data-remove disabled={on} title={on ? 'Open in the viewer — open the Post first' : 'Remove this older final (asks first)'} onClick={() => remove(f)}>Remove…</button>}
+      </div>
+    )
+  }
   return (
     <div className="final-picker">
-      {current && !mine.length && <span className="hint">No draft here yet <Help text="Clay › Process makes the shot's draft: a take (then Compose the take ▶ below), or the Layered final — the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></span>}
-      {mine.map((f) => {
-        const c = comps[f.id] ?? null
-        const on = open === f.id
-        return (
-          <div key={f.id} className={`final-pick${on ? ' active' : ''}`} data-pick={f.id}>
-            <span className="name">{f.name}</span>
-            <span className="meta">{f.frames} f @ {f.rate} · {c ? `revision ${c.revision}${c.stale ? ' · stale' : ''}` : f.assembled_at ? 'no composition yet' : 'not assembled'}</span>
-            {c ? <button type="button" className={on ? 'quiet' : ''} disabled={on} onClick={() => useFinals.getState().openFinal(f.id)} title={on ? 'Open here' : `${f.name}'s composition in the viewer`}>{on ? 'open' : 'Open'}</button>
-              : f.assembled_at ? <button type="button" onClick={() => void useFinals.getState().compose(f.id)} title="An EffectCraft composition beside the final: the shot to finish here">Make the composition</button> : null}
-          </div>
-        )
-      })}
+      {current && !post && !older.length && <span className="hint">No draft here yet <Help text="Clay › Process makes the shot's draft: a take (then Compose the take ▶ below), or the Layered final — the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></span>}
+      {post && row(post, false)}
+      {older.length > 0 && <details className="final-older" data-testid="post-older" open={older.some((f) => f.id === open) || undefined}>
+        <summary>older finals ({older.length}) <Help text="Finals the shot collected before it had one Post (PO1), or made for a version no longer in use. Open one to look or copy from it; Remove takes it away. The Post above is the shot's." /></summary>
+        {older.map((f) => row(f, true))}
+      </details>}
     </div>
   )
 }

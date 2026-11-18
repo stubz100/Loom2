@@ -119,7 +119,8 @@ function Library() {
   </>
 }
 
-/** RS4 (D197, proto02 01 §5): the shot header — the shot (▾ the route's shots), its version (▾ with *New version* and *Mark final*), its length,
+/** RS4 (D197, proto02 01 §5): the shot header — the shot (▾ the route's shots; PO1c, D205: no versions — the one in use is the shot; Mark
+ *  final is Post's), *final* when it is marked, its length,
  *  size and rate (the scene's: every render of the shot reads them), the description, and the modes Scene · Process (PO0: then Post ▸). */
 function ShotBenchHeader() {
   const s = useStory((st) => st.shot())
@@ -147,8 +148,6 @@ function ShotBenchHeader() {
       run: () => void rescene('same', { like: before?.node?.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() }) }] })
   const shotMenu = (): MenuItem[] => [...route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => void useClay.getState().openShot(x.shot.id) })),
     { sep: true }, { cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true }, again()]
-  const versions = (): MenuItem[] => [...s.versions.map((x) => ({ label: `${x.id}${x.state === 'final' ? ' · final' : ''}`, checked: x.id === v.id, run: () => void useClay.getState().openShot(s.id, undefined, { version: x.id }) })),
-    { sep: true }, { cmd: 'story.shot.newVersion' }, { cmd: 'story.shot.finalize' }]
   const fmt = (project as { format?: { width: number; height: number; fps: number } } | null)?.format
   const sizeMenu = (): MenuItem[] => {
     if (!mine) return []
@@ -174,7 +173,7 @@ function ShotBenchHeader() {
     <div className="w-head c-shot-head" data-testid="clay-shot-header">
       <div className="w-head-row">
         <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
-        <MenuButton label={`${v.id}${v.state === 'final' ? ' · final' : ''}`} items={versions} text />
+        {v.state === 'final' && <span className="badge" data-testid="clay-shot-final" title="The shot is marked final in Post">final</span>}
       </div>
       <div className="w-head-row">
         {mine && <span className="c-shot-len" data-testid="clay-shot-length" title="The shot's length — its scene's timeline (20 s at most); every render of the shot reads it">

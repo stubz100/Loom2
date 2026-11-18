@@ -163,7 +163,7 @@ registerCommands([
   { id: 'anim.tryOther', scope: 'animate', label: 'Try the other model', icon: Shuffle, placement: ['inspector', 'context'], when: modelClip, run: () => void an().tryOther() },
   { id: 'anim.identity', scope: 'animate', label: 'Measure identity (FaceSim)', icon: Eye, placement: ['inspector', 'context'], when: () => hasClip() && !!useSession.getState().capabilities?.facesim?.available, run: () => void an().measureIdentity() },
   // D125 (A4): with the For chip the clip becomes that shot version's clip where it is played (no second shot)
-  { id: 'anim.useClip', scope: 'animate', label: "Use as the shot's clip", icon: Clapperboard, placement: ['inspector', 'context', 'toolbar'], hint: "Animate is making for a shot (the For chip): this clip becomes that version's clip",
+  { id: 'anim.useClip', scope: 'animate', label: "Use as the shot's clip", icon: Clapperboard, placement: ['inspector', 'context', 'toolbar'], hint: "Animate is making for a shot (the For chip): this clip becomes that shot's clip",
     when: () => { const c = an().clip(); const v = forVersion(); return !!c && !!v && v.state === 'open' && v.clip_id !== c.id },
     run: () => { const f = useMakeFor.getState().animate; const c = an().clip(); if (f && c) void useStory.getState().takeFor(f, 'clip', c.id) } },
   // 17 SY2 (D85): the clip becomes a Story shot's clip (version 1); D125 (A4): only without a For chip

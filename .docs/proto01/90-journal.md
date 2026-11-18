@@ -17923,3 +17923,18 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
   audits clean; e2e — the take scenario brings a second take in place (13 frames, one final), the layered scenario makes the layers again
   in place (plate and figure kept, same final) and brings the new build in (composition revision moved, not stale). Owed: PO1c (the shot's
   takes list, versions retired).
+
+## 2026-11-18 21:59 — D205 + PO1c: shot versions retired, the shot's own takes, older finals folded
+
+- **D205** (the author: "I agree with keeping the shot version the way you recommended"): the version in use is the shot; no picker, no *New
+  version*; older versions stay records, their takes in the Bin; *Mark final* is Post's.
+- **Process › Takes** (`ShotTakes`, `shotTakes()` in animateStore): the version's clip takes and the clip in use, newest first, trashed ones
+  hidden (the one in use kept); *in use* marked, *Use* → `takeFor` (the toast without the version). F6 closed.
+- **Versions gone from the UI:** Clay's header (the version ▾ with *New version* / *Mark final*) → a *final* badge when marked; Shots' header
+  the same, its final row *open in Post ▸*; the Flow inspector's *current* select, *versions* count and *from* row gone; `story.shot.newVersion` and `newShotVersion` removed (Shots board menu, StoryParts).
+- **Post › Draft:** `postOf()` (finalShot.ts) picks the shot's Post (newest for the version in use with a composition, else newest);
+  `openShotFinal` uses it; the rest folded as *older finals (n)*, each Open / Remove… (askConfirm, `useFinals.remove`).
+- Checks: typecheck clean; lint 56; Vitest 841 + 3 skipped (+2: postOf, shotTakes; the rs1 URL noise as before); e2e 96/96 alone (the take
+  scenario: three takes listed, the render among them, *Use* on the first makes it the clip and Post offers it; the header has the shot ▾
+  only; two scenarios brought along: Clay's header asserted the shot ▾ alone, the Extend scenario records its clip as the
+  shot's take before opening it). No backend change. Screenshots on the walk copy of Followed (`.docs/proto02/08-shots/po1c-*.jpg`).

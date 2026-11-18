@@ -12,7 +12,7 @@ import { useStageActive } from '../../frame/stageKeep'
 import { X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
-import type { Clip } from '../../api/types'
+import type { Clip, Shot, ShotVersion } from '../../api/types'
 import { CommandButton, CommandCard, CommandRow } from '../../frame/CommandButton'
 import { useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
@@ -26,7 +26,7 @@ import type { SuiteParts } from '../../frame/suiteParts'
 import { byOrder, shortName } from '../../store/modelCaps'
 import { useSession } from '../../store/session'
 import { clipMenu, playerMenu } from './animateCommands'
-import { CAMERA_MOVES, DEFAULT_CAMERA, fmtTime, frameMin, modelRules, MOTION_CHIPS, settleModel, useAnimate, visibleClips, type AnimPanel, type CameraMove } from './animateStore'
+import { CAMERA_MOVES, DEFAULT_CAMERA, fmtTime, frameMin, modelRules, MOTION_CHIPS, settleModel, shotTakes, useAnimate, visibleClips, type AnimPanel, type CameraMove } from './animateStore'
 import { ClipFoot, StageClipCard, useStageLoad } from '../stage/StageParts'
 import { ShotHead, ShotStepper } from '../stage/ShotStepper'
 import { LipsyncBlock } from '../story/LipsyncBlock'
@@ -672,6 +672,40 @@ const PROCESS_KINDS: { id: ProcessKind; label: string; title: string; exp?: 'lip
   { id: 'extend', label: 'Extend', title: "The take continued past its end — the extension's frames read no clay", exp: 'extend' },
 ]
 
+/** PO1c (D205, proto02 07 F6): Process › Takes — the shot's own takes (not every clip of the project), the one in use marked, *Use* on the
+ *  others; a row's click plays it with its details under it, its right-click has the clip verbs (as in Clips). */
+function ShotTakes({ s, v }: { s: Shot; v: ShotVersion }) {
+  const caps = useSession((x) => x.capabilities)
+  const clips = useAnimate((x) => x.clips)
+  const current = useAnimate((x) => x.current)
+  const live = useAnimate((x) => x.clipLive)
+  useEffect(() => { void an().loadClipStates() }, [])
+  const takes = useMemo(() => shotTakes(clips, v, live), [clips, v, live])
+  const [folded, setFolded] = useState<string | null>(null)
+  const open = v.state === 'open'
+  return (
+    <div className="clip-list shot-takes" data-testid="shot-takes">
+      {takes.map((c) => {
+        const on = c.id === current
+        const used = c.id === v.clip_id
+        return <div key={c.id} className={`clip-item${on ? ' active' : ''}`} data-take={c.id} data-in-use={used ? 'true' : undefined}>
+          <div className="take-line">
+            <button className={`clip-row${on ? ' active' : ''}`} data-id={c.id} aria-expanded={on ? folded !== c.id : undefined} onContextMenu={(e) => showMenu(e, clipMenu(c.id))}
+              onClick={() => { if (on) setFolded(folded === c.id ? null : c.id); else { setFolded(null); an().select(c.id) } }} title={`${c.prompt} — click: in the player, its details under it (again: folded); right-click: its verbs`}>
+              {c.asset_id ? <img src={api.thumbUrl(c.asset_id, 256)} alt="" /> : <span />}
+              <span>{c.model_id === 'composition' ? 'rendered in Post' : c.prompt || '(no prompt)'}<small>{c.model_id === 'composition' ? 'the composition' : shortName(c.model_id, caps)} · {c.frames} f @ {c.fps}{c.model_id === 'composition' ? '' : ` · seed ${c.seed}`}{c.sound_path ? ' · ♪' : ''}</small></span>
+            </button>
+            {used ? <span className="badge in-use" title="The shot's clip — the draft Post is built on, and what Episode lays">in use</span>
+              : open ? <button type="button" className="quiet" data-use title="This take as the shot's clip — Post offers to bring it in as the draft" onClick={() => void useStory.getState().takeFor({ shot_id: s.id, version: v.id, name: s.name }, 'clip', c.id)}>Use</button> : null}
+          </div>
+          {on && folded !== c.id && <div className="row-editor clip-editor"><ClipSelection /></div>}
+        </div>
+      })}
+      {!takes.length && <span className="hint">No take yet <Help text="Generate makes the shot's takes; every clip of the project is in the Bin." /></span>}
+    </div>
+  )
+}
+
 function ProcessStep({ step, title, help, children }: { step: string; title: string; help: string; children: React.ReactNode }) {
   return <section className="proc-step" data-step={step}><h4>{title} <Help text={help} /></h4>{children}</section>
 }
@@ -720,8 +754,8 @@ export function ProcessColumn() {
                 : <span className="hint">no take to continue yet — pick one under Takes</span>}</div>}
         </div>
       </ProcessStep>
-      <ProcessStep step="takes" title="Takes" help="Every clip made for the shot; the one in use is the shot's clip. A take's details open under its row.">
-        <ClipsTab />
+      <ProcessStep step="takes" title="Takes" help="The clips made for this shot, newest first; the one in use is the shot's clip — the draft Post is built on. Use makes another the draft (Post offers to bring it in). A take's details open under its row; every clip of the project is in the Bin.">
+        <ShotTakes s={s} v={v} />
       </ProcessStep>
     </div>
   )

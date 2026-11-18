@@ -155,7 +155,17 @@ export function visibleClips(clips: Clip[], live: Record<string, true> | null, f
   })
 }
 
-export const fmtTime = (frame: number, fps: number): string => { const s = frame / Math.max(1, fps); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(2).padStart(5, '0')}` }
+/** PO1c (D205, proto02 07 F6): the shot's own takes — the clips its version recorded as takes (and the clip in use, should an old record
+ *  lack its take), newest first; trashed ones hidden once the live set is known. Every other clip is the Bin's. */
+export function shotTakes(clips: Clip[], v: { clip_id?: string | null; takes?: { kind: string; id: string; at: string }[] }, live: Record<string, true> | null): Clip[] {
+  const at = new Map<string, string>()
+  for (const t of v.takes ?? []) if (t.kind === 'clip') at.set(t.id, t.at)
+  if (v.clip_id && !at.has(v.clip_id)) at.set(v.clip_id, '')
+  return clips.filter((c) => at.has(c.id) && (!live || !c.asset_id || live[c.asset_id] || c.id === v.clip_id))
+    .sort((a, b) => ((at.get(a.id) ?? '') < (at.get(b.id) ?? '') ? 1 : (at.get(a.id) ?? '') > (at.get(b.id) ?? '') ? -1 : 0))
+}
+
+export const fmtTime =(frame: number, fps: number): string => { const s = frame / Math.max(1, fps); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(2).padStart(5, '0')}` }
 
 interface AnimateState {
   panel: AnimPanel; presets: AnimPresetSaved[]; lastPreset: string | null

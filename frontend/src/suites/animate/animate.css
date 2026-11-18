@@ -155,6 +155,8 @@
 .clip-row img { width: 56px; height: 32px; object-fit: cover; border-radius: 3px; background: var(--media-bg); }
 .clip-row.active { border-color: var(--accent); }
 .clip-row small { color: var(--fg3); display: block; }
+.shot-takes .take-line { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }   /* PO1c: the take and its Use / in use */
+.shot-takes .badge.in-use { background: var(--keep-bg); color: var(--keep); }
 
 .insp-thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
 .insp-thumbs img { width: 72px; height: 44px; object-fit: cover; border-radius: 4px; background: var(--media-bg); cursor: pointer; }
@@ -237,6 +239,8 @@
 .final-pick.active { border-color: var(--accent); }
 .final-pick .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .final-pick .meta { color: var(--fg3); font-size: 11px; }
+.final-older { margin-top: 4px; } .final-older > summary { cursor: pointer; color: var(--fg2); font-size: 12px; padding: 2px 0; }   /* PO1c (D205): the shot's older finals */
+.final-older .final-pick { grid-template-columns: 1fr auto auto; margin-top: 4px; } .final-older .final-pick .meta { grid-column: 1 / -1; grid-row: 2; }
 .final-output .verbs { display: flex; gap: 6px; margin-top: 6px; }
 .final-output .render-settings h4 { margin: 10px 0 4px; }
 .final-output .render-settings .chk { display: flex; align-items: center; gap: 6px; margin: 3px 0; }

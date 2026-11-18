@@ -66,8 +66,8 @@ function PerformanceRow({ v }: { v: ShotVersion }) {
   )
 }
 
-/** C4 (04 §4.4): the ledger's *final* row — the newest final made for the version (its layers, its assembly), the render as the shot's clip,
- *  marked or not; Render ▶ and open the composition ▸ at the Final level, Mark final ✓. */
+/** C4 (04 §4.4): the ledger's *final* row — the shot's newest final (its layers, its assembly), the render as the shot's clip, marked or
+ *  not; open in Post ▸ (PO0, D204). */
 function FinalRow({ s, v }: { s: Shot; v: ShotVersion }) {
   const finals = useStory((st) => st.boardFinals)
   const clip = useStory((st) => (v.clip_id ? st.clipsById[v.clip_id] : undefined))
@@ -78,7 +78,7 @@ function FinalRow({ s, v }: { s: Shot; v: ShotVersion }) {
   return (
     <span className="s-ledger" data-testid="shots-row-final" data-state={marked ? 'marked' : rendered ? 'rendered' : f ? 'made' : 'none'}>
       <span className="w-val">{fact} · {marked ? 'marked final ✓' : 'not marked'}</span>
-      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "Clay's Final: the composition's layers, blends and mattes; Render the finished shot ▶, Mark final" : "Clay's Final — Process makes the final shot first"}>{f ? 'open the composition ▸' : 'Final ▸'}</button>
+      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "The shot's Post: the composition's layers, blends and mattes; Render the finished shot ▶, Mark final" : "Post — Clay's Process makes the shot's draft first"}>{f ? 'open in Post ▸' : 'Post ▸'}</button>
     </span>
   )
 }
@@ -105,7 +105,7 @@ export function ShotHeader() {
   return (
     <div className="w-head s-ledger-head" data-testid="shots-header">
       <div className="w-head-row"><MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
-        <span className="w-val" title="the version the shot shows — its versions are Clay's">{v.id}{v.state === 'final' ? ' · final' : ''}</span>
+        {v.state === 'final' && <span className="badge" title="The shot is marked final in Post">final</span>}
         <span className="spacer" /><CommandButton id="shots.openInClay" text label="Open in Clay ▸" className="primary" /></div>
       <div className="w-field"><span>description</span><span className="w-val s-desc" data-testid="shots-description">{node?.text?.trim() || 'none yet'}</span></div>
       <div className="w-field"><span>lines</span>
@@ -128,7 +128,7 @@ export function ShotHeader() {
       </div>}
       {v.stage_id && <div className="w-field"><span>performance <Help text="How the moving picture is made — the method, the take in use and what the final still owes. Clay's Process sets and makes them." /></span>
         <PerformanceRow v={v} /></div>}
-      {v.stage_id && <div className="w-field"><span>final <Help text="The newest final made for this version and whether the shot is marked final (the Flow and the Episode bind its clip). Clay's Final makes and marks it." /></span>
+      {v.stage_id && <div className="w-field"><span>final <Help text="The shot's Post — its layers, its assembly, its render — and whether the shot is marked final (the Flow and the Episode bind its clip). Post marks it." /></span>
         <FinalRow s={s} v={v} /></div>}
       {v.stage_id && <div className="w-field"><span>animatic <Help text="The scene's lit clay through the shot's camera, recorded in Clay's Record mode. Stale: the scene changed since it was recorded." /></span>
         <AnimaticRow a={v.animatic ?? null} stage={stage ? { id: stage.id, revision: stage.revision } : null} open={v.state === 'open'} /></div>}

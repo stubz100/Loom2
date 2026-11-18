@@ -76,7 +76,7 @@ function devHook(): Record<string, unknown> {
     // SY2
     loadShots: () => sy().loadShots(), selectShot: (id: string | null, v?: string | null) => sy().selectShot(id, v), shots: () => ({ shots: sy().shots, shotId: sy().shotId, shotVersionId: sy().shotVersionId }),
     createShot: (name: string, src?: { stage_id?: string; camera_id?: string; clip_id?: string; frame_asset_id?: string }) => sy().createShot(name, src), useTake: (kind: 'image' | 'clip', id: string) => sy().useTake(kind, id),
-    finalizeShot: () => sy().finalizeShot(), newShotVersion: () => sy().newShotVersion(),
+    finalizeShot: () => sy().finalizeShot(),
     // SY3
     loadFlow: () => sy().loadFlow(), flow: () => ({ nodes: sy().flowNodes, graph: sy().flowGraph, nodeId: sy().nodeId, problems: sy().problems, play: sy().play }),
     addNode: (t: FlowNode['type'], title?: string, at?: { x: number; y: number }) => sy().addNode(t, title, at), connect: (a: string, port: string, b: string) => sy().connect(a, port, b),
@@ -343,7 +343,7 @@ export function Strip() {
   const play = useStory((s) => s.play)
   const problems = useStory((s) => s.problems)
   for (const id of ['story.shot.makeFrame', 'story.shot.makeFrameStage', 'story.shot.makeClip', 'story.shot.makeClipStage']) markUsed(id)   // in the Make ▸ menus
-  markUsed('story.cast.lock'); markUsed('story.cast.newVersion'); markUsed('story.shot.finalize'); markUsed('story.shot.newVersion'); markUsed('story.shot.openStage'); markUsed('story.shot.openAnimate')
+  markUsed('story.cast.lock'); markUsed('story.cast.newVersion'); markUsed('story.shot.finalize'); markUsed('story.shot.openStage'); markUsed('story.shot.openAnimate')
   if (tab === 'episode') {
     return <div className="story-strip"><span>Episode</span><span className="spacer" /><Help text={"The hand-built render list: shots from the Shots bin, clips from the Clips bin; every join a cut or a dissolve."} /></div>
   }
@@ -372,7 +372,6 @@ export function Strip() {
         <select aria-label="shot version" value={v?.id ?? s.current} onChange={(e) => sy().selectShot(s.id, e.target.value)} title="The version shown (the Flow pins one; the current one by default)">
           {s.versions.map((x) => <option key={x.id} value={x.id}>{x.id}{x.id === s.current ? ' · current' : ''}{x.state === 'final' ? ' · final' : ''}</option>)}
         </select>
-        <CommandButton id="story.shot.newVersion" />
         {v?.state === 'final' ? <span className="lock-badge" title={`marked final ${v.finalized_at ?? ''}`}><Lock size={12} /> final</span> : <CommandButton id="story.shot.finalize" />}
         {stale && <span className="stale-badge" title="The stage moved after this version's frame / clip was taken — still usable (advisory)">stale</span>}
         <span className="spacer" />
@@ -919,9 +918,6 @@ function ShotFields({ s, n }: { s: Shot; n?: FlowNode }) {
       <div className="kv">
         {!n && <><span>name</span><input type="text" value={s.name} aria-label="shot name" onChange={(e) => sy().renameShot(e.target.value)} /></>}{/* RC2a: with its node, the node's title is the name */}
         {!n && <><span>node</span><span>{s.owner_node ? nodeName(flowNodes, s.owner_node) : '—'}</span></>}
-        <span>current</span>
-        <select value={s.current} aria-label="current shot version" title="The version the node shows — Play and the cut use it" onChange={(e) => void sy().patchShot({ current: e.target.value })}>{s.versions.map((x) => <option key={x.id} value={x.id}>{x.id}{x.state === 'final' ? ' · final' : ''}</option>)}</select>
-        <span>versions</span><span>{s.versions.length}</span>
         {n && <MadeElsewhere n={n} />}
       </div>
       {v && <ShotVersionFields v={v} clip={clip} stage={stage} />}
@@ -971,18 +967,17 @@ function StageShared({ v }: { v: ShotVersion }) {
 function ShotVersionFields({ v, clip, stage }: { v: ShotVersion; clip?: { frames: number; fps: number; w: number; h: number }; stage?: { name: string; revision: number } }) {
   return (
     <>
-      <h4>Version {v.id} · {v.state}{sy().shotStale(v) ? ' · stale' : ''}</h4>
+      <h4>The shot · {v.state === 'final' ? 'marked final' : 'open'}{sy().shotStale(v) ? ' · stale' : ''}</h4>{/* PO1c (D205): no versions — the one in use is the shot */}
       <div className="kv">
         <span>source</span><span>{v.stage_id ? `${stage?.name ?? v.stage_id} · camera ${v.camera_id}${v.stage_revision !== null && v.stage_revision !== undefined ? ` · rev ${v.stage_revision}` : ''}` : 'none (a clip or takes)'}</span>
         {v.stage_id && <StageShared v={v} />}
         <span>frame</span><span>{v.frame_asset_id ? <img className="insp-thumb small" src={api.thumbUrl(v.frame_asset_id, 256)} alt="" /> : '—'}</span>
         <span>clip</span><span>{clip ? `${clip.frames} f @ ${clip.fps} · ${clip.w}×${clip.h}` : v.clip_id ?? '—'}</span>
         <span>takes</span><span>{v.takes.length}</span>
-        <span>from</span><span>{v.derived_from ?? '—'}</span>
         <span>created</span><span>{localTime(v.created_at)}</span>
         {v.finalized_at && <><span>marked final</span><span>{localTime(v.finalized_at)}</span></>}
       </div>
-      <div className="verbs"><CommandButton id="story.shot.finalize" text /><CommandButton id="story.shot.newVersion" text /></div>
+      <div className="verbs"><CommandButton id="story.shot.finalize" text /></div>
       <div className="verbs"><MakeMenus /></div>
       <div className="verbs"><CommandButton id="story.shot.openStage" text /><CommandButton id="story.shot.openAnimate" text /></div>
     </>

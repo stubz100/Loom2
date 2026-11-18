@@ -298,7 +298,6 @@ export interface StoryState {
   patchShot: (patch: { name?: string; current?: string; owner_node?: string | null }) => Promise<void>
   /** D90 (B14): the name as typed — shown at once, saved after a pause. */
   renameShot: (name: string) => void
-  newShotVersion: () => Promise<void>
   finalizeShot: () => Promise<boolean>
   useTake: (kind: 'image' | 'clip', id: string) => Promise<void>
   /** D125 (I2, A4): a result made in Image or Animate for a shot (the For chip) becomes that version's frame / clip where it is picked. */
@@ -1121,11 +1120,6 @@ export const useStory = create<StoryState>()((set, get) => {
       if (shotTimer) window.clearTimeout(shotTimer)
       shotTimer = window.setTimeout(() => { shotTimer = null; if (shotPending) void patchShotWith({}, shotPending.sid) }, 400)
     },
-    newShotVersion: async () => {
-      const s = get().shot(); if (!s) return
-      try { const next = await unwrap(http.POST('/story/shots/{sid}/versions', { params: { path: { sid: s.id } } })); set({ shots: get().shots.map((x) => (x.id === next.id ? next : x)) }); get().selectShot(next.id, next.current) }
-      catch (e) { toast(`New version: ${detail(e)}`) }
-    },
     finalizeShot: async () => {
       const s = get().shot(); const v = get().shotVersion(); if (!s || !v) return false
       try {
@@ -1148,7 +1142,7 @@ export const useStory = create<StoryState>()((set, get) => {
         const next = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/take', { params: { path: { sid: f.shot_id, vid: f.version } }, body: { kind, id, use: true } }))
         set({ shots: get().shots.some((x) => x.id === next.id) ? get().shots.map((x) => (x.id === next.id ? next : x)) : [...get().shots, next] })
         if (get().shotId === next.id) void get().loadShotDetails()
-        useSession.getState().toast(`${f.name} ${f.version}: this ${kind === 'image' ? 'image is its frame' : 'clip is its clip'} now`, 'success')
+        useSession.getState().toast(`${f.name}: this ${kind === 'image' ? 'image is its frame' : 'clip is its clip'} now`, 'success')
         return true
       } catch (e) { toast(`Use for ${f.name}: ${detail(e)}`); return false }
     },

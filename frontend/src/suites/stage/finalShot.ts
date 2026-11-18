@@ -433,6 +433,15 @@ export function newestFinal(finals: Final[], stageId: string | null | undefined,
   for (const f of finals) if (f.stage_id === stageId && ofShot(f, shotId) && (!best || f.created_at > best.created_at)) best = f
   return best
 }
+/** PO1c (D205): the shot's Post and its older finals — the Post is the newest final made for the version in use (or for none) that has a
+ *  composition, else the newest such final; every other final of the shot (made before PO1 kept one per shot, or for a retired version)
+ *  is *older*, newest first. */
+export function postOf<F extends Pick<Final, 'id' | 'shot_id' | 'shot_version' | 'created_at'>>(finals: F[], compositions: Record<string, unknown>, shotId: string, versionId: string | null | undefined): { post: F | null; older: F[] } {
+  const mine = finals.filter((f) => f.shot_id === shotId).sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
+  const here = mine.filter((f) => !f.shot_version || f.shot_version === versionId)
+  const post = here.find((f) => !!compositions[f.id]) ?? here[0] ?? null
+  return { post, older: mine.filter((f) => f !== post) }
+}
 /** W53: a final of the open shot — in a shared scene (coverage) a stage holds every shot's finals; one made for no shot counts for each. */
 export const ofShot = (f: Pick<Final, 'shot_id'>, shotId?: string | null): boolean => !shotId || !f.shot_id || f.shot_id === shotId
 /** W53: the shot Shots has open (Performance and Final work for it), else null. */

@@ -2027,7 +2027,8 @@ test("experimental extension and lip-sync (D88): Animate's Extend ▶ continues 
   await jobDone(job.id)
   const parent = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result!.clip_id!
   // Extend ▶ in the Animate Inspector: the dialog says experimental and the caveat; the continuation records its parent and overlap
-  await clayShot(page, `Extend ${Date.now().toString(36)}`)
+  const ext = await clayShot(page, `Extend ${Date.now().toString(36)}`)
+  await api('POST', `/story/shots/${ext.shot}/versions/v1/take`, { kind: 'clip', id: parent, use: true })   // PO1c (D205): Process › Takes lists the shot's own takes
   await toLevel(page, 'performance')                                                                     // Performance: Animate's clips and their Selection
   type AnimateHook = { getState: () => { loadClips: () => Promise<void>; select: (id: string) => void } }
   await page.evaluate(async (id) => { const an = (window as unknown as { __loom2Animate: AnimateHook }).__loom2Animate.getState(); await an.loadClips(); an.select(id) }, parent)
@@ -4150,8 +4151,8 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
   const clay = page.locator('[data-testid="clay-layer"]')
   await expect(clay).toHaveAttribute('data-mode', 'process')
-  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Lantern ${tag}`)                 // the header names the shot and its version
-  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText('v1')
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Lantern ${tag}`)                 // the header names the shot
+  await expect(page.locator('[data-testid="clay-shot-header"] .w-head-row').first().locator('button')).toHaveCount(1)   // PO1c (D205): the shot ▾, no version picker
   await expect(page.locator('[data-testid="clay-shot"] .stage-picker')).toHaveCount(0)                           // PG17: no stage picker under the header
   await expect(page.locator('[data-testid="clay-shot"] .for-chip')).toHaveCount(0)
   await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Layered')                 // Layered, the default
@@ -4274,6 +4275,20 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   expect((await api<{ items: Fin[] }>('GET', '/finals')).items.filter((f) => f.shot_id === a.shot_id)).toHaveLength(1)      // one Post per shot
   await expect(page.locator('[data-testid="post-draft"]')).not.toHaveAttribute('data-newer', 'true')
   await expect(page.locator('.final-viewer .counter')).toHaveText(/\/ 12/)                                            // the viewer at the new length
+  // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
+  // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
+  await openShell(page, `clay/shot/${a.shot_id}/process`)
+  const takes = page.locator('[data-testid="shot-takes"]')
+  await expect(takes.locator('.clip-item')).toHaveCount(3, { timeout: 15_000 })
+  await expect(takes.locator('.clip-item[data-in-use="true"]')).toHaveAttribute('data-take', take2)
+  await expect(takes.locator('.clip-item').first()).toHaveAttribute('data-take', take2)                               // newest first
+  await expect(page.locator('[data-testid="clay-shot-header"] .w-head-row').first().locator('button')).toHaveCount(1)  // the shot ▾ only
+  await takes.locator(`.clip-item[data-take="${take}"] button[data-use]`).click()
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 10_000 }).toBe(take)
+  await expect(takes.locator('.clip-item[data-in-use="true"]')).toHaveAttribute('data-take', take)
+  await openShell(page, `post/${a.shot_id}`)
+  await expect(page.locator('[data-testid="post-draft"]')).toHaveAttribute('data-newer', 'true', { timeout: 15_000 })
+  await expect(page.locator('[data-testid="post-older"]')).toHaveCount(0)                                              // one final: nothing older
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
@@ -4874,7 +4889,7 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   const fin = page.locator('[data-testid="shots-row-final"]')
   await expect(fin).toHaveAttribute('data-state', 'none')
   await expect(fin).toContainText('no final yet')
-  await fin.locator('button', { hasText: 'Final ▸' }).click()
+  await fin.locator('button', { hasText: 'Post ▸' }).click()
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()                                     // PO0 (D204): the shot's Post
   await expect(page.locator('[data-testid="post-strip"]')).toBeVisible()
   await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()

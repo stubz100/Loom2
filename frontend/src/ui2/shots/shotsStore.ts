@@ -155,10 +155,11 @@ let unfollow: (() => void) | null = null
 export async function openShotFinal(): Promise<void> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return
-  const [{ useFinals }, { useComposition }] = await Promise.all([import('../../suites/stage/finalShot'), import('../../suites/animate/compositionStore')])
+  const [{ useFinals, postOf }, { useComposition }] = await Promise.all([import('../../suites/stage/finalShot'), import('../../suites/animate/compositionStore')])
   await useFinals.getState().load()
   const { finals, compositions } = useFinals.getState()
-  const mine = finals.filter((f) => f.shot_id === s.id && (!f.shot_version || f.shot_version === v.id) && compositions[f.id]).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
+  const { post } = postOf(finals, compositions, s.id, v.id)                             // PO1c (D205): the shot's one Post
+  const mine = post && compositions[post.id] ? post : undefined
   if (!mine && useComposition.getState().finalId) useComposition.getState().close()   // C4 (P23): not the last shot's composition under this shot's name
   if (mine && useComposition.getState().finalId !== mine.id) await useComposition.getState().open(mine.id)
   if (mine && !(useComposition.getState().comp?.audio ?? []).length) await useComposition.getState().layLines()   // U6c: the shot's lines on their lanes by themselves

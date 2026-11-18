@@ -12,7 +12,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender,I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender,I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from ..models import registry
@@ -1512,6 +1512,33 @@ def build_keypoints(recipe: Keypoints, roster: Roster, image_name: str, read_nam
     return Compiled(graph=g, output_node="6", summary=summary)
 
 
+# D201 (E68h): the enhancer's sampling as measured — near-greedy so the same words and picture give the same text; the node's own LTX system prompt
+ENHANCE_SAMPLING = {"temperature": 0.01, "top_k": 0, "top_p": 1.0, "min_p": 0.0, "repetition_penalty": 1.15, "seed": 0, "presence_penalty": 0.0}
+ENHANCE_IMAGE = (256, 144)                       # E68h: the start picture as the node reads it (it describes the subject, the place, the light)
+
+
+def build_enhance_words(recipe: EnhanceWords, roster: Roster, image_name: str | None) -> Compiled:
+    """D201: LTX's prompt enhancer — the instruct model loaded as an LTX text encoder, `TextGenerateLTX2Prompt` with its default (LTX) template
+    on the words and, when given, the start picture; PreviewAny returns the text. Runs only on the enhancer's own plain-path engine
+    (`loom2/enhance.py`), never in loom2's engine."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.enhance:
+        raise CompileError(f"{recipe.model_id!r} does not enhance words (D201)")
+    _, name = roster.require(spec.id)
+    gen: dict[str, Any] = {"clip": ["1", 0], "prompt": recipe.words, "max_length": recipe.max_tokens, "sampling_mode": "on",
+                           **{f"sampling_mode.{k}": v for k, v in ENHANCE_SAMPLING.items()}, "thinking": False, "use_default_template": True, "mtp": "auto"}
+    g: dict[str, Any] = {"1": {"class_type": "CLIPLoader", "inputs": {"clip_name": name, "type": "ltxv", "device": "default"}}}
+    if image_name:
+        w, h = ENHANCE_IMAGE
+        g["2"] = {"class_type": "LoadImage", "inputs": {"image": image_name}}
+        g["3"] = {"class_type": "ImageScale", "inputs": {"image": ["2", 0], "upscale_method": "area", "width": w, "height": h, "crop": "center"}}
+        gen["image"] = ["3", 0]
+    g["4"] = {"class_type": "TextGenerateLTX2Prompt", "inputs": gen}
+    g["5"] = {"class_type": "PreviewAny", "inputs": {"source": ["4", 0]}}
+    return Compiled(graph=g, output_node="5", summary={"model_id": spec.id, "asset_id": recipe.asset_id, "max_tokens": recipe.max_tokens,
+                                                       "words_in": len(recipe.words.split())})
+
+
 def build_matte_sequence(recipe: MatteSequence, roster: Roster, video_name: str, out_prefix: str) -> Compiled:
     """D111 (PS5d): SAM 3 by text on every frame of a character layer (E22's per-frame detection follows a walking figure), the masks
     saved as images, one per frame."""
@@ -1795,6 +1822,8 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
             if "video" not in i or "first" not in i:
                 raise CompileError("layer_pass needs the uploaded frames (pipeline.prepare_layer_pass)")
             c = build_layer_pass(recipe, roster, seed, out_prefix, i)
+    elif isinstance(recipe, EnhanceWords):                               # D201: on the enhancer's own engine (loom2/enhance.py)
+        c = build_enhance_words(recipe, roster, (inputs or {}).get("image"))
     else:
         raise NotImplementedError(f"recipe kind '{recipe.kind}' has no compiler")
     c.notes = resolve_names(object_info, c.graph)

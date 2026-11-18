@@ -5,6 +5,8 @@
 // Selection), the player, and the foot that follows the Performance card (Image to video · Stage clip · Final shot). Clay is the stage
 // suite (StageParts.ClayColumn), Final the final suite (FinalSuite.tsx).
 import { Help } from '../../frame/Help'
+import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
+import type { WordsTarget } from '../../frame/enhanceWords'
 import { VideoLoraSlots } from './VideoLoraSlots'
 import { useStageActive } from '../../frame/stageKeep'
 import { X } from 'lucide-react'
@@ -67,6 +69,10 @@ function Slot({ which }: { which: 'start' | 'end' }) {
   )
 }
 
+/** D201: the image-to-video prompt as the enhancer's field (Process › From the still, World › Sketches). */
+const I2V_WORDS: WordsTarget = { key: 'i2v.prompt', suite: 'animate', words: () => an().panel.prompt, set: (text) => an().set({ prompt: text }),
+  start: () => an().panel.start, modelId: () => an().panel.model_id }
+
 function InputsTab() {
   const p = useAnimate((s) => s.panel)
   const assets = useAnimate((s) => s.assets)
@@ -80,7 +86,7 @@ function InputsTab() {
     <div className="anim-form">
       <div className="slots full"><Slot which="start" /><span className="slot-swap"><CommandButton id="anim.swap" /></span><Slot which="end" /></div>
       {p.end && cur && !beats && !cur.recipes.flf_holds && <span className="hint full">may morph mid-clip <Help text={`First/last-frame on ${cur.short}: a large pose or composition gap morphs mid-clip — try ${beatModel ? `${beatModel.short} beats` : 'a different end frame'} or a shorter clip when it does (11 §3a).`} /></span>}{/* review K95: rule 11 */}
-      <label>prompt</label>
+      <label>prompt <EnhanceWordsButtons target={I2V_WORDS} /></label>{/* D201: LTX's enhancer where the model names one */}
       <div>
         <textarea value={p.prompt} onChange={(e) => an().set({ prompt: e.target.value })} placeholder="motion, camera, mood — e.g. she turns toward the window, soft push-in" />
         <div className="chip-row">{MOTION_CHIPS.map((c) => <button key={c} onClick={() => an().set({ prompt: (p.prompt ? p.prompt.replace(/[\s,]*$/, '') + ', ' : '') + c })} title="append to the prompt">{c}</button>)}</div>

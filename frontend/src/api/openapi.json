@@ -21369,6 +21369,22 @@
             "title": "Default For",
             "type": "array"
           },
+          "enhance": {
+            "default": false,
+            "title": "Enhance",
+            "type": "boolean"
+          },
+          "enhancer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enhancer"
+          },
           "extend_lead": {
             "anyOf": [
               {

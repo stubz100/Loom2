@@ -1,0 +1,6 @@
+/* D201: Enhance words — two small buttons beside a run form's words field */
+.enhance-words { display: inline-flex; gap: 2px; align-items: center; vertical-align: top; }
+.enhance-words .cmd-btn { min-height: 22px; padding: 0 4px; }
+.enhance-spin { animation: enhance-spin 0.9s linear infinite; }
+@keyframes enhance-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .enhance-spin { animation: none; } }

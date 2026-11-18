@@ -30,7 +30,7 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
@@ -1464,6 +1464,9 @@ async def run_cpu(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> bool:
     if isinstance(recipe, LayerPass):                                 # AE4d: the face pass's mouth step — the lip-sync model in its venv, the engine stopped
         from ..lipsync import run_mouth
         return await run_mouth(job, recipe, q)
+    if isinstance(recipe, EnhanceWords):                              # D201: its own engine on the plain path, loom2's engine stopped by the queue
+        from ..enhance import run_enhance
+        return await run_enhance(job, recipe, q)
     if isinstance(recipe, Inpaint):
         return await run_quick_remove(job, recipe, q)
     raise ValueError(f"no CPU path for recipe kind {recipe.kind!r}")

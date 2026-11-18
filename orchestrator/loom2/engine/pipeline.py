@@ -25,7 +25,7 @@ from PIL import Image
 from .. import native
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import I2I, I2V, T2I, TTS, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
@@ -65,12 +65,14 @@ class Plan:
 def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = None) -> Plan:
     """Raises CompileError for parameters no graph accepts (an unsupported size, a beat past the clip)."""
     mouth = isinstance(recipe, LayerPass) and recipe.step is not None and recipe.step.stage == "mouth"   # AE4d: the lip-sync model in its venv
-    quick = (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, TrainLora, TTS, AssembleFinal, CompRender)) or mouth
+    quick = (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, TrainLora, TTS, AssembleFinal, CompRender, EnhanceWords)) or mouth   # D201: the enhancer's own engine
     needs: list[str] = []
     if isinstance(recipe, TrainLora):
         needs.append("reference set")
     if isinstance(recipe, TTS):
         needs.append("voice")
+    if isinstance(recipe, EnhanceWords):
+        needs += ["words", "source"]
     if getattr(recipe, "refs", None):
         needs.append("refs")
     if isinstance(recipe, Render):
@@ -107,6 +109,13 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         params = {"tier": recipe.tier, "voice_id": recipe.voice_id, "language": recipe.language, "speed": recipe.speed, "lines": len(recipe.items),
                   "words": sum(len(it.text.split()) for it in recipe.items), "vram_gb": TTS_RATES[recipe.tier]["vram_gb"]}
         est = {"seconds": tts_seconds(recipe), "source": "E20 2026-10-14: the tier's real-time factor on this machine, plus the model's load"}
+    elif isinstance(recipe, EnhanceWords):                            # D201 (E68h): its own engine started for it — the load, then a few seconds
+        spec = registry.get(recipe.model_id)
+        if spec is None or not spec.recipes.enhance:
+            raise CompileError(f"{recipe.model_id!r} does not enhance words (D201)")
+        params = {"model_id": spec.id, "label": spec.label, "asset_id": recipe.asset_id, "max_tokens": recipe.max_tokens, "words": len(recipe.words.split())}
+        est = {"seconds": (spec.estimates.cold_seconds or 25.0) + 15.0,
+               "source": "E68h 2026-11-17: 20 s for the first prompt with the model's load, 4 s after; plus the enhancer engine's start"}
     elif isinstance(recipe, MatteSequence):                           # D111 (PS5d): SAM 3 over a layer's frames (E23b: ≈ 56 s for 161 frames)
         spec = registry.get(recipe.model_id)
         params = {"model_id": recipe.model_id, "label": spec.label if spec else recipe.model_id, "final_id": recipe.final_id, "layer_id": recipe.layer_id, "text": recipe.text,
@@ -209,7 +218,7 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
     return Plan(kind=recipe.kind, model_id=None if quick else str(params["model_id"]) if resolved else getattr(recipe, "model_id", None), engine=not quick,
                 warm_group=warm_group(recipe, variant), vram_gb=estimate_vram_gb(recipe, variant), estimate=est, params=params, needs=needs,
                 weights=recipe_weights(recipe, variant), count=len(getattr(recipe, "seeds", None) or [0]),
-                gpu=isinstance(recipe, TrainLora) or (isinstance(recipe, TTS) and recipe.tier == "cloning") or mouth)   # CN2: the cloning tier takes the card (2.6 GB, the engine stopped); AE4d: the mouth step too
+                gpu=isinstance(recipe, (TrainLora, EnhanceWords)) or (isinstance(recipe, TTS) and recipe.tier == "cloning") or mouth)   # CN2: the cloning tier takes the card (2.6 GB, the engine stopped); AE4d: the mouth step too
 
 
 def _placeholder_image(object_info: dict) -> str:

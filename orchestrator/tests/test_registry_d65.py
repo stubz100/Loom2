@@ -20,7 +20,7 @@ from loom2.config import AppState
 from loom2.engine import graphs
 from loom2.engine.graphs import compile_recipe, estimate_i2v_seconds, estimate_seconds
 from loom2.models import registry
-from loom2.recipes import I2I, I2V, Beat, Inpaint, Segment, T2I, Upscale
+from loom2.recipes import I2I, I2V, Beat, EnhanceWords, Inpaint, Segment, T2I, Upscale
 from loom2.roster import ROSTER, ROSTER_BY_ID
 from test_graph_parity_d64 import _pin_review
 
@@ -139,6 +139,8 @@ def test_sweep_every_spec_compiles(tmp_path: Path, object_info: dict):
             ok(Upscale(document_id="d", model_id=spec.id, source="visible"), img)
         for mode in spec.recipes.segment:
             ok(Segment(document_id="d", model_id=spec.id, mode=mode, text="a woman"), {**img, "points": [{"x": 10, "y": 10, "label": 1}], "box": [1, 1, 50, 50]})
+        if spec.recipes.enhance:                                                   # D201: the words and the start picture
+            ok(EnhanceWords(model_id=spec.id, words="a woman turns to the camera", asset_id="a"), {"image": img["image"]})
     for spec in registry.video_specs():
         assert spec.video is not None
         for preset in spec.video.presets:

@@ -637,9 +637,21 @@ class LayerPass(BaseModel):
         return self
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass],
+class EnhanceWords(BaseModel):
+    """D201 (E68h): LTX's prompt enhancer — the shot's words rewritten from its start picture by a small instruct model (Gemma-4 E2B,
+    `TextGenerateLTX2Prompt` with the node's own LTX system prompt), the result text on the job (`result.text`) for the run form to show and
+    edit (G2). Never in loom2's engine (its DynamicVRAM per-token path faulted the GPU, journal 2026-11-17 15:39): the queue stops that engine
+    and the job runs on a short-lived second engine on the plain eager path (`loom2/enhance.py`)."""
+    kind: Literal["enhance_words"] = "enhance_words"
+    model_id: str = _default("enhance_words")
+    words: str = Field(min_length=1, max_length=4000)
+    asset_id: str                                 # the start picture the words are read against — required: without it the model invents the subject's look (2026-11-18)
+    max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
+
+
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords
 
 
 class RecipeEnvelope(BaseModel):
@@ -689,4 +701,6 @@ def warm_group(recipe: AnyRecipe, variant: str = "full") -> str:
         return "trainer"                           # LT2: the engine is stopped for it; no weights of the engine's stay warm
     if isinstance(recipe, TTS):
         return "voices"                            # CN2: the runner in its own venv; the cloning tier stops the engine
+    if isinstance(recipe, EnhanceWords):
+        return "enhancer"                          # D201: its own engine on the plain path; loom2's engine is stopped for it
     return recipe.model_id

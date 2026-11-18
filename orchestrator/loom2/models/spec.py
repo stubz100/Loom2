@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
-                "wan22", "wan_animate", "wan_s2v", "ltx23", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
+                "wan22", "wan_animate", "wan_s2v", "ltx23", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
 
 
 class Strict(BaseModel):
@@ -99,6 +99,8 @@ class Recipes(Strict):
     keypoints: bool = False                        # CA1b (D104): body keypoints of an image (SDPose wholebody)
     train: Train | None = None                     # LT2 (D86): a LoRA base ai-toolkit trains on this card
     sample: bool = False                           # D91: may render the style samples and the preset swatches (Settings › Samples › Sample model)
+    enhance: bool = False                          # D201: an instruct model that rewrites a video shot's words from its start picture (LTX's enhancer)
+    enhancer: str | None = None                    # D201: on a video model — the enhancer spec whose words suit it (the run forms' Enhance words)
 
 
 class RefsSuggest(Strict):

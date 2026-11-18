@@ -6,6 +6,8 @@
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
 import { Help } from '../../frame/Help'
+import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
+import type { WordsTarget } from '../../frame/enhanceWords'
 import { Aperture, Bookmark, Box, Camera, Eye, EyeOff, Frame, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -830,6 +832,10 @@ function AnchorsLine() {
 
 /** D121 (26 §5.3): Performance's Stage clip card — the stage's start frame (picked among its stills, made in Image › From a stage), what the
  *  scene is (the prompt the clip shares with the frame), the clip's method and guide, and the stage's clips. Render clip ▶ is the foot's. */
+/** D201: the stage clip's prompt as the enhancer's field — offered when the clip's method runs a model with an enhancer (the guided LTX clip). */
+const CLIP_WORDS: WordsTarget = { key: 'stage.clip.prompt', suite: 'stage', words: () => st().shot.prompt_text, set: (text) => st().setShot({ prompt_text: text }),
+  start: () => st().shotStart, modelId: () => st().clipCaps()?.model_id }
+
 export function StageClipCard() {
   const current = useStage((s) => s.current)
   const shots = useStage((s) => s.shots)
@@ -846,7 +852,7 @@ export function StageClipCard() {
           {!stills.length && <span className="hint">No still of this stage yet.</span>}
           <div className="verbs"><CommandButton id="stage.frame.make" text label="Make a still ▸" /></div>
         </div></div>
-      <div className="kv tall"><span>prompt</span><textarea className="shot-prompt" rows={2} value={prompt} placeholder="what the scene is (the frame's prompt)" onChange={(e) => st().setShot({ prompt_text: e.target.value })} /></div>
+      <div className="kv tall"><span>prompt <EnhanceWordsButtons target={CLIP_WORDS} /></span><textarea className="shot-prompt" rows={2} value={prompt} placeholder="what the scene is (the frame's prompt)" onChange={(e) => st().setShot({ prompt_text: e.target.value })} /></div>
       <ClipSection />
       {clips.length > 0 && <><h4>Clips · {clips.length}</h4>
         <div className="clip-results">{clips.slice(0, 9).map((a) => <span key={a.id} className="clip-thumb"><img className="shot-thumb" src={api.thumbUrl(a.id, 256)} alt="" title={`${a.frames ?? '?'} frames · ${a.model_id ?? ''}`} /><span className="n">{a.frames ?? '?'} f</span></span>)}</div></>}

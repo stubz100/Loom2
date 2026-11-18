@@ -17790,3 +17790,34 @@ holds the face across the cuts (0.33 · 0.51 · 0.77 to the close-up); guided by
 the market's face to the close-up 0.22; dense (11 guides, 382 s) drift 3.6 · 9.6 · 5.9, 0.04 — the closer to the takes, the more of their
 mismatch kept. As a finishing pass multishot makes new takes from each shot's opening picture, offered beside the old ones. Results in
 `.docs/video_models/04-e68-results.md` (E68h, second run).
+
+## 2026-11-18 08:53 — D201 Enhance words built: LTX's prompt enhancer on its own plain-path engine, a start picture required; rig 22/22
+
+The author's answers (2026-11-18): build the enhancer as an optional step on every LTX form (→ D201); multishot was meant for *fusing finished
+shots* in Episode — multishot generates anew, so D200 as a finishing pass is reopened under Q33 with a bridge clip proposed instead (a spike
+first); DFR explained (out: FHD does not fit, Draft re-imagines the shot).
+
+- **Orchestrator.** Recipe `EnhanceWords` (`enhance_words`: model, words, the start picture, a token cap); spec `gemma4-e2b-it` in
+  `tools.toml` (`recipes.enhance`, its weight entry, Apache-2.0) and `recipes.enhancer` on LTX-2.3's spec (the registry checks it names an
+  enhancer); `graphs.build_enhance_words` (CLIPLoader ltxv → TextGenerateLTX2Prompt with its own template, E68h's near-greedy sampling, the
+  picture at 256×144 → PreviewAny), contract-checked; `plan()`: off loom2's engine, `gpu` (the engine is stopped, as for training);
+  `loom2/enhance.py`: `EnhancerEngine` (loom2's launch on port + 1, its own folders, the plain flags, refused if DynamicVRAM comes up or no GPU
+  is seen) and `run_enhance` (upload, compile against that engine's /object_info, poll /history ≤ 300 s, the text on `result.text`, the engine
+  stopped in every case); a fault in the history or the engine's log, a dead engine or a hang → `GpuFault` → the queue fails the job and halts.
+  `/capabilities.tools` lists the enhancer with its health. Fixture: TextGenerateLTX2Prompt added, the E2B file on CLIPLoader's list.
+- **Frontend.** `frame/enhanceWords.ts` (the field target, the job and its wait, Undo; commands `words.enhance` / `words.enhanceUndo`, panel)
+  and `frame/EnhanceButtons.tsx` (✦ and ↶ beside the words, shown where the model names an installed enhancer): Image to video's prompt
+  (Process › From the still, World › Sketches' motion test) and the stage clip's prompt (One pass, LTX's guided method).
+- **A start picture is required.** The first UI run sent the words alone and the enhancer described another person (light brown hair, a white
+  t-shirt); with the picture it described her (red hair, the green hood). So the recipe requires `asset_id`, the button says "pick the start
+  picture first", and the creative layer pass (no picture) has no button; the crowd / walkers fragments, the plate's path sentences and Extend's
+  dialog were left out (fragments the server completes; a dialog).
+- **Rig** (`scripts/d201_acceptance.py`, a dev orchestrator on 8766, nothing else on the card): **22/22** — bench 01–05 enhanced twice, ten jobs
+  in 211 s (the first 36 s with the cold read, then 18–21 s a job: ≈ 5 s the engine's start and stop, 13–16 s generating), 14–21 words → 146–177,
+  the same text both rounds, no paragraph twice, no fault, the queue never halted; then LTX-2.3 Draft bench 05 — plain words 181 s, FaceSim
+  0.752; enhanced 131 s, 0.681: with the enhanced words she acts the whole beat (looks right down into the hood, then up), FaceSim lower while
+  the face is hidden — the last frame is hers. The enhancer reads her hood as a sweatshirt (as in E68h). Sheet and screenshots
+  `engine/spikes/out/d201/` (sent).
+- Checks: offline 933, Vitest 836 + 3 skipped (rs1.test.ts's 10 unhandled URL rejections are on the committed tree too), lint 63, settings
+  339/0, exposure 0 problems (16 owed), literals 0, agents 0, build ok. Vitest runs only from an upper-case drive path (`F:\…`): from Git
+  Bash's `/f/…` every suite fails "reading 'config'" (vitest loaded twice).

@@ -24,6 +24,8 @@ CLASSES = [
     # M5 slice 2: AI Select and the tiled refine
     # CA1b (D104): body keypoints
     "RTDETR_detect", "SDPoseKeypointExtractor", "PreviewAny",
+    # D201: LTX's prompt enhancer (run on its own plain-path engine, loom2/enhance.py)
+    "TextGenerateLTX2Prompt",
     "CheckpointLoaderSimple", "SAM3_Detect", "CreateBoundingBoxes", "LoadBackgroundRemovalModel", "RemoveBackground", "MaskToImage", "ImageToMask",
     "SolidMask", "FeatherMask", "GrowMask", "InvertMask", "ThresholdMask", "PrimitiveString",
     # D111 (PS5c): a character layer's carried frames, batched for continue_motion (deprecated in 0.39, as E23a used it)

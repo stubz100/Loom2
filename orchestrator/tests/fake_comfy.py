@@ -162,9 +162,9 @@ class FakeComfy:
             msg = "fake failure" if self.behaviour == "error" else "aimdo memory compile error"
             tb = ["boom"] if self.behaviour == "error" else ["torch.AcceleratorError: CUDA error: unspecified launch failure",
                                                               "Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/"]
-            self.histories[pid] = {"outputs": {}, "status": {"completed": True, "status_str": "error"}}
-            await self._send({"type": "execution_error", "data": {"prompt_id": pid, "node_type": "TextGenerateLTX2Prompt" if self.behaviour == "fault" else "KSampler",
-                                                                  "exception_message": msg, "traceback": tb}})
+            err = {"prompt_id": pid, "node_type": "TextGenerateLTX2Prompt" if self.behaviour == "fault" else "KSampler", "exception_message": msg, "traceback": tb}
+            self.histories[pid] = {"outputs": {}, "status": {"completed": True, "status_str": "error", "messages": [["execution_error", err]]}}   # as ComfyUI keeps them
+            await self._send({"type": "execution_error", "data": err})
             return
         for v in (1, 2):
             await self._send({"type": "progress", "data": {"prompt_id": pid, "value": v, "max": 2, "node": "1"}})
@@ -219,6 +219,10 @@ class FakeComfy:
             sf.write(str(adir / aname), np.stack([0.1 * np.sin(2 * np.pi * 220 * t), 0.1 * np.sin(2 * np.pi * 330 * t)], axis=1).astype(np.float32), sr)
             outputs[save_audio] = {"audio": [{"filename": aname, "subfolder": asub, "type": "output"}]}
         preview = next((k for k, n in graph.items() if n.get("class_type") == "PreviewAny"), None)
+        gen = next((n for n in graph.values() if n.get("class_type") == "TextGenerateLTX2Prompt"), None)
+        if preview and gen:                                                                    # D201: the enhancer answers with text only
+            words = gen["inputs"].get("prompt", "")
+            outputs = {preview: {"text": [getattr(self, "enhanced", None) or f"A medium shot: {words}, rain on the cobbles, a steady camera."]}}
         if preview and any(n.get("class_type") == "SDPoseKeypointExtractor" for n in graph.values()):
             people = getattr(self, "people", None) or [fake_person()]                       # CA1b: the keypoints graph answers with text only
             outputs = {preview: {"text": [json.dumps([{"people": people, "canvas_width": 832, "canvas_height": 480}])]},

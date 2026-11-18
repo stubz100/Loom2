@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .catalogue import Catalogue
 from .config import AppState
 from .engine.client import EngineError
-from .engine.follow import EngineFollower, gpu_fault
+from .engine.follow import EngineFollower, GpuFault, gpu_fault
 from .engine.finishers import finisher_for, run_cpu
 from .engine.graphs import CompileError, estimate_vram_gb, recipe_te_id, recipe_weights, ref_load
 from .models import registry
@@ -974,6 +974,9 @@ class JobQueue:
             self._complete(job)
         except JobCancelled:
             self._finish_cancelled(job)
+        except GpuFault as e:                                # D201: the enhancer's own engine faulted, died or hung — nothing more goes to the card
+            self._fail(job, f"GPU fault: {e} — queue paused")
+            self.halt(f"GPU fault — {e}")
         except NotImplementedError as e:
             self._fail(job, str(e))
         except (EngineError, FileNotFoundError, ValueError) as e:

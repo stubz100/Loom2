@@ -429,10 +429,11 @@ def _i2v_models(svc: Services, variant: str) -> dict:
 
 
 def _tools(svc: Services, variant: str) -> dict:
-    """D65: the Edit tools (upscalers, AI Select) with their health — the panels list these instead of naming ids."""
+    """D65: the Edit tools (upscalers, AI Select) with their health — the panels list these instead of naming ids; D201: the words enhancer a
+    video model names in `recipes.enhancer` (the run forms find it there and show Enhance words while its weight is present)."""
     out = {}
     for spec in registry.SPECS.values():
-        if not (spec.recipes.upscale_factor or spec.recipes.segment) or not _offered(spec, variant):
+        if not (spec.recipes.upscale_factor or spec.recipes.segment or spec.recipes.enhance) or not _offered(spec, variant):
             continue
         out[spec.id] = {"family": spec.family, "label": spec.label, "graph": spec.graph, "health": svc.roster.resolve(spec.id).health,
                         "vram_gb": spec.estimates.vram_gb, "license": ROSTER_BY_ID[spec.id].license, **_blocks(spec)}

@@ -13990,6 +13990,13 @@ export interface components {
              * @default []
              */
             default_for?: string[];
+            /**
+             * Enhance
+             * @default false
+             */
+            enhance?: boolean;
+            /** Enhancer */
+            enhancer?: string | null;
             /** Extend Lead */
             extend_lead?: number | null;
             /**

@@ -47,6 +47,7 @@ SURFACE: dict[str, list[str]] = {
     "CompRender": ["suites/animate/RenderSettingsBlock.tsx", "suites/animate/FinalSuite.tsx"],
     "LayerPass": ["suites/animate/compositionStore.ts", "suites/animate/FinalEditor.tsx"],
     "MatteSequence": ["suites/stage/finalShot.ts", "suites/stage/FinalPanel.tsx"],   # RS6g: the layer's matte fields
+    "EnhanceWords": ["frame/enhanceWords.ts"],                                    # D201: the words field's Enhance words button
     "Keypoints": [],
     "AssembleFinal": [],
     "TrainLora": [],
@@ -60,6 +61,8 @@ STRUCTURAL = {
 }
 
 ALLOW: dict[str, str] = {
+    "EnhanceWords.model_id": "D201 — the video model's spec names its enhancer (recipes.enhancer); the result is shown in the words field before anything runs",
+    "EnhanceWords.max_tokens": "D201 — a safety cap; the node stops on its own (E68h: 160–280 words came back)",
     "MatteSequence.mode": "RS6g — the build's (SAM 3 by text under full; BiRefNet's subject matte under open, SAM 3's licence gated)",
     "TTS.speed": "RS4b — each line's own pace (FlowLine.speed, the Lines track's editor) sets it; the job is grouped by voice and pace",
     "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",

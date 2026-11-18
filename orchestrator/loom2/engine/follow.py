@@ -24,6 +24,10 @@ GPU_FAULT_MARKERS = ("unspecified launch failure", "hiperror", "acceleratorerror
                      "aimdo memory compile error", "illegal memory access", "device lost")
 
 
+class GpuFault(RuntimeError):
+    """D201: a job outside loom2's engine (the enhancer's own engine) saw the GPU fault, die or hang — the queue fails it and halts."""
+
+
 def gpu_fault(text: str | None) -> bool:
     """The engine's error reads as a faulted GPU (not an ordinary node error)."""
     t = (text or "").lower()

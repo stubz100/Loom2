@@ -68,3 +68,19 @@ order = 61
 graph = "image_to_set"
 recipes = { set = true, default_for = ["set"] }
 estimates = { vram_gb = 2.0, base_seconds = 1.0, cold_seconds = 5.0 }
+
+# D201 (E68h, 2026-11-17): LTX's prompt enhancer — Gemma-4 E2B-it (Apache-2.0) through the core's TextGenerateLTX2Prompt with the node's own LTX
+# system prompt: the shot's words rewritten from its start picture (bench 05's face 0.81 vs 0.75 with the plain words; bench 01's alley kept). Never
+# in loom2's engine (DynamicVRAM's per-token cast faulted the GPU, journal 15:39): a second engine on the plain eager path, 20 s with the load,
+# 4 s a prompt after (the second run, 21:26); 9.6 GB resident.
+[[model]]
+id = "gemma4-e2b-it"
+family = "tools"
+label = "Enhance words · Gemma-4 E2B"
+short = "Enhance"
+hint = "rewrites a shot's words from its start picture in the way LTX reads them best — the result is shown in the form before anything runs"
+order = 95
+graph = "enhance_words"
+recipes = { enhance = true, default_for = ["enhance_words"] }
+estimates = { vram_gb = 10.0, doc_seconds = 5.0, cold_seconds = 25.0 }
+weight = { name = "gemma4_e2b_it_bf16.safetensors", folder = "text_encoders", role = "text_encoder", repo = "Comfy-Org/gemma-4", file = "text_encoders/gemma4_e2b_it_bf16.safetensors", license = "apache-2.0", approx_gb = 9.6, variants = ["full", "open"] }

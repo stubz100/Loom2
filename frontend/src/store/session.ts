@@ -289,6 +289,7 @@ const SURFACE_LABEL: Record<string, string> = {
   body_fit: 'The body fit', anim_ref: 'A reference make', character_shell: 'The shell', prop_model: 'The 3D model', set_fit: 'The set fit',
   set_fill: 'A set fill', set_crowd_start: "The crowd's start", set_crowd: 'The crowd', set_walkers_matte: "The walkers' matte",
   final_plate: 'The plate', final_layer: "A layer's performance",
+  enhance_words: 'The enhanced words',                                  // D201
 }
 export const jobLabel = (job: { id: string; origin?: { surface?: string | null } | null }): string =>
   SURFACE_LABEL[job.origin?.surface ?? ''] ?? `Job ${job.id.slice(4)}`

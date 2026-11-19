@@ -1212,6 +1212,29 @@ class MatteFinisher:
         return True
 
 
+def repair_composite(made: list[Path], below: list[Path], area: list[float], size: tuple[int, int], out: Path) -> list[Path]:
+    """D207 (PO4a): Repair's frames at the Post's size — the picture below as it was, the area (feathered over a few pixels each way) from
+    VACE's frames brought up to the Post's size. Only the area changes (E68f: the rest within 3.6 levels — here exactly)."""
+    from PIL import ImageDraw, ImageFilter
+    if len(below) < len(made):
+        raise ValueError(f"the stack below has {len(below)} frames for {len(made)} repaired ones")
+    w, h = size
+    x, y, aw, ah = area
+    feather = max(3, round(min(w, h) * 0.008))
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rectangle((round(x), round(y), round(x + aw) - 1, round(y + ah) - 1), fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(feather))
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for i, (a, b) in enumerate(zip(made, below)):
+        with Image.open(b) as base, Image.open(a) as rep:
+            frame = Image.composite(rep.convert("RGB").resize((w, h), Image.LANCZOS), base.convert("RGB"), m)
+        p = out / f"{i:04d}.png"
+        frame.save(p)
+        paths.append(p)
+    return paths
+
+
 class LayerPassFinisher:
     """D118 (AE4a): the pass's frames become a take of the layer (`passes/<take>/`, cropped back from the model's padding, at the final's
     size), and the layer takes it as its source; the composition follows when the Final level syncs (routes: …/composition/sync)."""
@@ -1234,6 +1257,14 @@ class LayerPassFinisher:
             summ = sub.compiled.summary or {}
             paths = paths[: int(summ.get("keep") or f.frames)]
             w, h = int(summ.get("width") or w), int(summ.get("height") or h)
+        if recipe.preset == "repair":                                    # D207 (PO4a): the area back over the stack below, feathered
+            summ = sub.compiled.summary or {}
+            paths = paths[: int(summ.get("keep") or f.frames)]
+            proc0 = summ.get("processing") or {}
+            below_dir = store.processing_dir(f.id, proc0.get("pid") or "") / "in"
+            w, h = (int(v) for v in (summ.get("post") or [w, h]))
+            paths = await asyncio.to_thread(repair_composite, paths, sorted(below_dir.glob("*.png")), [float(v) for v in summ.get("area") or [0, 0, w, h]],
+                                            (w, h), q.ws.temp_dir / "passes" / f"{f.id}-repaired-{job.id}")
         if len(paths) != f.frames:
             raise ValueError(f"the pass returned {len(paths)} frames for {f.frames}")
         take_id = new_id("take")

@@ -174,6 +174,20 @@ ROSTER: list[RosterEntry] = [
                 repo="Kijai/LTX2.3_comfy", file="vae/LTX23_audio_vae_bf16.safetensors", license="ltx-2.x community", approx_gb=0.34, note="core 0.38 needs it on LTXVEmptyLatentAudio"),
     RosterEntry(id="ltx23-upscaler-x2", name="ltx-2.3-spatial-upscaler-x2-1.1.safetensors", folder="upscale_models", family="ltx23", role="upscaler",
                 repo="Lightricks/LTX-2.3", file="ltx-2.3-spatial-upscaler-x2-1.1.safetensors", license="ltx-2.x community", approx_gb=0.93),
+    # ---- Wan 2.2 Fun VACE A14B for Post's Repair (D207, PO4a; E68f): the two experts in fp8 (Comfy-Org's repack), on Wan 2.2 T2V's 4-step
+    #      Lightning pair (Fun VACE is built on T2V — the I2V pair does not fit it). Apache-2.0 ----
+    RosterEntry(id="wan22-fun-vace-high-fp8", name="wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", folder="diffusion_models", family="wan22", role="transformer",
+                repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_fp8_scaled.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=16.5, note="E68f: a still area painted out of a take (199 s / 81 f at 832×480, 7.8 GB), the rest within 3.6 levels"),
+    RosterEntry(id="wan22-fun-vace-low-fp8", name="wan2.2_fun_vace_low_noise_14B_fp8_scaled.safetensors", folder="diffusion_models", family="wan22", role="transformer",
+                repo="Comfy-Org/Wan-2.2", file="split_files/diffusion_models/wan2.2_fun_vace_low_noise_14B_fp8_scaled.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=16.5, note="Wan 2.2 Fun VACE low-noise expert"),
+    RosterEntry(id="wan22-t2v-lightning-high", name="wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors", folder="loras", family="wan22", role="lora",
+                repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=1.2, base="wan22-t2v", preset="lightning"),
+    RosterEntry(id="wan22-t2v-lightning-low", name="wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors", folder="loras", family="wan22", role="lora",
+                repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors", license="apache-2.0",
+                variants=["full", "open"], approx_gb=1.2, base="wan22-t2v", preset="lightning"),
     # ---- LTX-2.5 distilled for Post's Detail (D206, PO3; E68e, E68h, E70): DFR's detail stage on the draft — the bf16 transformer streamed
     #      by Dynamic VRAM, the Gemma-4 12B encoder with its projection, the video and audio VAEs, the latent ×2 spatial upscaler and the pixel
     #      IC-LoRA at 0.5. Gated repositories: the author's access (E68e). The community licence as LTX-2.3's: `full` only ----

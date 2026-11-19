@@ -1086,7 +1086,8 @@ class MatteBody(BaseModel):
 class PassBody(BaseModel):
     """D118 (AE4a): a pass on the layer — the preset and its strength; a seed given is a re-run with another. AE4c: `face` and `lipsync`
     (the strength unused)."""
-    preset: Literal["cleanup", "creative", "face", "lipsync", "detail"] = "cleanup"   # D206 (PO3): detail — DFR over everything below
+    preset: Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"] = "cleanup"   # D206 (PO3): detail; D207 (PO4a): repair
+    area: list[float] | None = Field(None, min_length=4, max_length=4)   # D207: Repair's box [x, y, w, h] in the Post's pixels
     strength: float = Field(0.10, ge=0.02, le=0.9)
     seed: int | None = None
     mouth: Literal["head", "model"] = "head"       # AE4d (lipsync): the S2V talking head drives the mouth, or the lip-sync model redraws it
@@ -1204,8 +1205,8 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
         if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
-    elif body.preset == "detail":
-        raise HTTPException(422, "Detail runs over everything below: pick a layer and run it from there")
+    elif body.preset in ("detail", "repair"):
+        raise HTTPException(422, f"{body.preset.title()} runs over everything below: pick a layer and run it from there")
     elif layer is None:
         raise HTTPException(404, "final or layer not found")
     elif layer.kind not in ("figure", "plate"):
@@ -1244,6 +1245,21 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
             raise _ec_error(e)
         recipe["model_id"] = spec.id
         recipe["strength"] = payload["strength"] = float(spec.recipes.detail_strength or 0.5)   # the IC-LoRA's (the step's record and label say it)
+    elif body.preset == "repair":                                        # D207 (PO4a): VACE paints the area out of everything below
+        spec = next((s for s in registry.SPECS.values() if s.recipes.repair and registry.offered(s, variant)), None)
+        if spec is None:
+            raise HTTPException(422, "Repair's model (Wan 2.2 Fun VACE) is not in this build")
+        cs = CompositionStore(ws)
+        c0 = await asyncio.to_thread(cs.get, f)
+        assert c0 is not None
+        W, H = cs.post_size(f, c0)
+        x, y, aw, ah = body.area or (0.0, 0.0, 0.0, 0.0)
+        x, y = max(0.0, x), max(0.0, y)
+        aw, ah = min(aw, W - x), min(ah, H - y)
+        if aw < 8 or ah < 8:
+            raise HTTPException(422, "draw the area to repair on the frame first (at least 8 px a side, inside the picture)")
+        recipe |= {"model_id": spec.id, "area": [x, y, aw, ah]}                # strength unused: VACE paints the area whole
+        payload["area"] = recipe["area"]
     else:
         graph = "wan22" if body.preset == "cleanup" else "ltx23"
         spec = next((s for s in registry.video_specs() if s.graph == graph and registry.offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)

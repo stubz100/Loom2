@@ -17813,6 +17813,22 @@
       "PassBody": {
         "description": "D118 (AE4a): a pass on the layer — the preset and its strength; a seed given is a re-run with another. AE4c: `face` and `lipsync`\n(the strength unused).",
         "properties": {
+          "area": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area"
+          },
           "mouth": {
             "default": "head",
             "enum": [
@@ -17829,7 +17845,8 @@
               "creative",
               "face",
               "lipsync",
-              "detail"
+              "detail",
+              "repair"
             ],
             "title": "Preset",
             "type": "string"
@@ -21763,6 +21780,55 @@
             },
             "title": "Reangle Moves",
             "type": "array"
+          },
+          "repair": {
+            "default": false,
+            "title": "Repair",
+            "type": "boolean"
+          },
+          "repair_lead": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Lead"
+          },
+          "repair_piece": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Piece"
+          },
+          "repair_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Px"
+          },
+          "repair_seconds_per_frame": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Seconds Per Frame"
           },
           "sample": {
             "default": false,

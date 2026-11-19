@@ -4252,7 +4252,7 @@ test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the ske
 })
 
 test("a take's composition (RS6a, D197 PG12): a shot made by image to video reaches Final — Compose the take ▶ makes its final and composition from the take, and the render becomes the shot's clip", async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const tag = Date.now().toString(36)
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Take ${tag}`, scene: 'new' })
   await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
@@ -4349,6 +4349,23 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toContainText('Detail', { timeout: 15_000 })
   await expect(page.locator('[data-post-size]')).toContainText('1216×704')
   await expect(snaps.filter({ hasText: 'before the Post grew to 1216×704 for Detail' })).toHaveCount(1)
+  // PO4a (D207): Repair over everything below — the area drawn on the frame (a box shown over it), the words, run; the step lands on top
+  await lanes.last().locator('.lane-name').click()
+  if (!(await insp.locator('.layer-editor').count())) await lanes.last().locator('.lane-name').click()   // a picked lane's name unpicks it
+  await insp.locator('.layer-editor .segmented button', { hasText: 'Passes' }).click()
+  await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
+  await insp.locator('.pass-tile[data-pass="repair"]').click()
+  await expect(insp.locator('.repair-line')).toContainText('none yet')
+  await insp.locator('.repair-line button[data-draw-area]').click()
+  const fb = (await page.locator('.final-viewer img.final-frame').boundingBox())!
+  await page.mouse.move(fb.x + fb.width / 2 - 60, fb.y + fb.height / 2 - 40); await page.mouse.down()
+  await page.mouse.move(fb.x + fb.width / 2 + 60, fb.y + fb.height / 2 + 40, { steps: 6 }); await page.mouse.up()
+  await expect(insp.locator('.repair-line')).toHaveAttribute('data-repair-area', /^\d+,\d+,\d+,\d+$/)
+  await expect(page.locator('.final-viewer svg[data-repair-box] rect')).toHaveCount(1)
+  await insp.locator(`input[aria-label="the pass's words"]`).fill('a plain cobbled street')
+  await insp.locator('.verbs button[title^="Run the pass"]').click()
+  await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { preset?: string; area?: number[] } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'repair')?.status, { timeout: 90_000 }).toBe('done')
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Repair', { timeout: 15_000 })
   // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
   // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
   await openShell(page, `clay/shot/${a.shot_id}/process`)

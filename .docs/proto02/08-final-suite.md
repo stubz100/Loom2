@@ -201,7 +201,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** ✓ (a–b 05:48, c–d 06:13) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** ✓ 13:23 | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
-| **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
+| **PO4** a ✓ 14:39 (b: widen, waits) | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
 | **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
 
@@ -300,3 +300,25 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
   IC-LoRA's 0.5.
 - Screenshots: `08-shots/po3-01-detail-wipe.jpg` (Detail #2 left, the grown draft right), `po3-02-detail-crops.jpg` (100 % crops: without /
   with), `po3-03-detail-side.jpg`, `po3-04-detail-form.jpg`.
+
+### 7.11 PO4a built — Repair (D207, 2026-11-19 14:39)
+
+- **What it is.** *Repair* in Passes › Everything below: draw the area on the frame (*Draw the area*, a dashed box over the picture), say
+  what is there instead, run. Wan 2.2 Fun VACE (E68f) paints the area over the picture from the picked layer down: the stack below scaled to
+  ≈ 0.4 MP, the area grey in the control video and masked, the T2V Lightning pair at 2 + 2. A long shot runs in pieces of 81 frames inside one
+  graph, each led in by the last 9 repaired frames of the one before (VACE keeps unmasked control frames), joined without the overlap. The
+  finisher puts only the area — feathered — back over the stack below at the Post's size: everything outside it is the picture as it was.
+- **Rig (the walk copy of Followed, shot 2: 161 frames at 1216×704 → 3 pieces at 832×480; the shop signs top right, "plain walls, no
+  signs").** Cold 494 s (the engine started, the two 16.5 GB experts loaded), VRAM peak 9.1 GB, no fault. Outside the area: **0.0 levels**
+  at every frame measured (exactly the picture below); inside 26–55. The big lettered sign at 4.5 s and the awning's lettering at 9.5 s are
+  gone (an awning, a plain fascia); at the very start some lettering stays, garbled. The pieces join without a visible seam.
+- **A still box.** The area does not follow the picture: on a moving camera (Followed's shot dollies far) it covers different things over the
+  shot, and Repair repaints whatever passes through it. Right for a locked or slow shot (E68f's case); a moving area would follow a tracked
+  mask (EffectCraft's tracker, D116) — not built.
+- **Fixed on the way.** Steps of another kind at the same point no longer count as earlier attempts: a Repair started where Detail steps sit
+  lands on top of them all and leaves their switches as they were (PO2a counted any step there and switched them off); the form's hint names
+  only the same step's attempt.
+- **Owed: PO4b (widen, U6).** E68f widened a take 832 → 1120 px; in Post that changes the shot's frame (its format against the movie's) — the
+  author's call: to the project's format, by how much, which sides.
+- Screenshots: `08-shots/po4-01-repair-wipe.jpg`, `po4-02-repair-crops.jpg` (the corner at 0 / 4.5 / 9.5 s, without · with),
+  `po4-03-repair-form.jpg`.

@@ -137,7 +137,7 @@ class FakeComfy:
 
     def _loaded_video(self, graph: dict) -> tuple[int, int, int] | None:
         """D118: a graph that VAE-encodes a LoadVideo (the layer passes) — the uploaded video's size and frame count, else None."""
-        if not any(n.get("class_type") == "VAEEncode" for n in graph.values()):
+        if not any(n.get("class_type") in ("VAEEncode", "WanVaceToVideo") for n in graph.values()):   # D207: VACE encodes its control video itself
             return None
         lv = next((n for n in graph.values() if n.get("class_type") == "LoadVideo"), None)
         data = self.uploaded(lv["inputs"].get("file", "")) if lv else []

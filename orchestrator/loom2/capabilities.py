@@ -192,7 +192,7 @@ def _layer_passes(variant: str, animate: dict | None) -> dict:
     """RS6f (D197 G2, A33–A35 · B25): Final's passes — the model each runs on (the route's choice: Clean up on Wan 2.2's low-noise expert,
     Creative on LTX-2.3 with its depth IC-LoRA, Face and Lip-sync on Wan Animate) and the sentence each is told unless the author writes
     another (T8: what the worker runs)."""
-    from .engine.graphs import DETAIL_PROMPT, FACE_PROMPT, LIPSYNC_PROMPT, PASS_PROMPT
+    from .engine.graphs import DETAIL_PROMPT, FACE_PROMPT, LIPSYNC_PROMPT, PASS_PROMPT, REPAIR_PROMPT
     out: dict[str, dict] = {}
     for preset, graph in (("cleanup", "wan22"), ("creative", "ltx23")):
         spec = next((s for s in registry.video_specs() if s.graph == graph and _offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)
@@ -203,6 +203,10 @@ def _layer_passes(variant: str, animate: dict | None) -> dict:
     out["detail"] = {"model_id": spec.id if spec else None, "label": spec.label if spec else None, "words": DETAIL_PROMPT,
                      "px": spec.recipes.detail_px if spec else None, "frames": spec.recipes.detail_frames if spec else None,
                      "seconds_per_frame": spec.recipes.detail_seconds_per_frame if spec else None}
+    spec = next((s for s in registry.SPECS.values() if s.recipes.repair and _offered(s, variant)), None)        # D207 (PO4a): Repair on VACE
+    out["repair"] = {"model_id": spec.id if spec else None, "label": spec.label if spec else None, "words": REPAIR_PROMPT,
+                     "px": spec.recipes.repair_px if spec else None, "piece": spec.recipes.repair_piece if spec else None,
+                     "seconds_per_frame": spec.recipes.repair_seconds_per_frame if spec else None}
     return out
 
 

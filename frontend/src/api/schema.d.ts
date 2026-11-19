@@ -12721,6 +12721,8 @@ export interface components {
          *     (the strength unused).
          */
         PassBody: {
+            /** Area */
+            area?: number[] | null;
             /**
              * Mouth
              * @default head
@@ -12732,7 +12734,7 @@ export interface components {
              * @default cleanup
              * @enum {string}
              */
-            preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail";
+            preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail" | "repair";
             /**
              * Scope
              * @default layer
@@ -14270,6 +14272,19 @@ export interface components {
              * @default []
              */
             reangle_moves?: string[];
+            /**
+             * Repair
+             * @default false
+             */
+            repair?: boolean;
+            /** Repair Lead */
+            repair_lead?: number | null;
+            /** Repair Piece */
+            repair_piece?: number | null;
+            /** Repair Px */
+            repair_px?: number | null;
+            /** Repair Seconds Per Frame */
+            repair_seconds_per_frame?: number | null;
             /**
              * Sample
              * @default false

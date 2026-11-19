@@ -651,6 +651,8 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
         raise ValueError(f"the layer {name} has {len(frames)} frames, the final {f.frames} — make it first")
     if recipe.preset == "detail":                                      # D206 (PO3): DFR over the Post's picture at its (grown) size
         return await _prepare_detail(job, recipe, q, f, frames, extra)
+    if recipe.preset == "repair":                                      # D207 (PO4a): VACE paints the area out at the work size
+        return await _prepare_repair(job, recipe, q, f, frames, extra)
     spec = registry.get(recipe.model_id)
     mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
     w, h = f.size["w"], f.size["h"]
@@ -706,6 +708,58 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
     job.log_tail.append(f"{len(frames)} frames of {'the stack from ' + name + ' down' if recipe.scope == 'below' else name} uploaded for the {recipe.preset} pass at {recipe.strength:g}"
                         + (f" (padded {px}×{py})" if px or py else ""))
     return inputs
+
+
+def repair_work_size(w: int, h: int, px: int) -> tuple[int, int]:
+    """D207: the size VACE works at — the Post's frame scaled to about `px` pixels (never up), each side a multiple of 16."""
+    import math
+    k = min(1.0, math.sqrt(px / float(w * h)))
+    return max(16, round(w * k / 16) * 16), max(16, round(h * k / 16) * 16)
+
+
+async def _prepare_repair(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any, frames: list[Path], extra: dict[str, Any]) -> dict[str, Any]:
+    """D207 (PO4a): the stack below at the work size as VACE's control video, the area grey in every frame (E68f), its mask and a blank one
+    (the led-in frames of a next piece are kept), the pieces; padded with the last frame to the last piece's end."""
+    from ..stages import encode_guide
+    from .graphs import repair_pieces
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.repair:
+        raise ValueError(f"{recipe.model_id} does not repair")
+    with Image.open(frames[0]) as im:
+        W, H = im.size
+    ww, wh = repair_work_size(W, H, int(spec.recipes.repair_px or 399360))
+    x, y, aw, ah = (float(v) for v in (recipe.area or [0, 0, 0, 0]))
+    sx, sy = ww / W, wh / H
+    box = (int(x * sx), int(y * sy), int(round((x + aw) * sx)), int(round((y + ah) * sy)))
+    pieces = repair_pieces(len(frames), int(spec.recipes.repair_piece or 81), int(spec.recipes.repair_lead or 9))
+    total = max(s + n for s, n in pieces)
+    tmp = q.ws.temp_dir / "passes" / f"{recipe.final_id}-repair-{job.id}"
+    (tmp / "ctl").mkdir(parents=True, exist_ok=True)
+
+    def write() -> list[Path]:
+        from PIL import ImageDraw
+        out = []
+        for i in range(total):
+            with Image.open(frames[min(i, len(frames) - 1)]) as im:
+                c = im.convert("RGB").resize((ww, wh), Image.LANCZOS)
+            ImageDraw.Draw(c).rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=(127, 127, 127))
+            p_ = tmp / "ctl" / f"{i:04d}.png"
+            c.save(p_)
+            out.append(p_)
+        m = Image.new("RGB", (ww, wh), (0, 0, 0))
+        ImageDraw.Draw(m).rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=(255, 255, 255))
+        m.save(tmp / "mask.png")
+        Image.new("RGB", (ww, wh), (0, 0, 0)).save(tmp / "zero.png")
+        return out
+    ctl = await asyncio.to_thread(write)
+    await asyncio.to_thread(encode_guide, ctl, tmp / "ctl.mp4", f.rate)
+    video = await q.engine.client.upload_image(tmp / "ctl.mp4")
+    mask = await q.engine.client.upload_image(tmp / "mask.png")
+    zero = await q.engine.client.upload_image(tmp / "zero.png")
+    job.log_tail.append(f"{len(frames)} frames of the stack from {recipe.layer_id} down at {W}×{H} → {ww}×{wh} for Repair, the area {box}, "
+                        f"{len(pieces)} piece{'s' if len(pieces) != 1 else ''}")
+    return {"video": video, "mask": mask, "zero": zero, "w": ww, "h": wh, "frames": len(frames), "fps": f.rate, "keep": len(frames),
+            "pieces": [list(x) for x in pieces], "post_w": W, "post_h": H, **extra}
 
 
 async def _prepare_detail(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any, frames: list[Path], extra: dict[str, Any]) -> dict[str, Any]:

@@ -1565,6 +1565,96 @@ DETAIL_PROMPT = "the same shot in fine detail: sharp faces, eyes and hands, cris
 DETAIL_SIGMAS = "0.909375, 0.725, 0.421875, 0.0"            # E70: DFR's detail stage — the distilled schedule's last three steps
 
 
+REPAIR_PROMPT = "the same shot, the area filled with what belongs there, nothing new added"   # D207 (PO4a): the author names what is there instead
+
+
+def repair_pieces(n: int, piece: int = 81, lead: int = 9) -> list[tuple[int, int]]:
+    """D207 (PO4a): the (start, length) of each VACE piece over `n` frames — 81 frames (4k + 1) each, every next one starting `lead` frames
+    before the last ended (those led in from the repaired ones); the last padded up to 4k + 1 (the control video repeats its last frame)."""
+    def up4(x: int) -> int:
+        return x + (-(x - 1)) % 4
+    if n <= piece:
+        return [(0, up4(max(n, 5)))]
+    out, start = [], 0
+    while True:
+        if n - start <= piece:
+            out.append((start, up4(max(n - start, lead + 4))))
+            return out
+        out.append((start, piece))
+        start += piece - lead
+
+
+def build_repair(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any]) -> Compiled:
+    """D207 (PO4a, from E68f): Wan 2.2 Fun VACE paints a still area out of the picture below — the control video (the stack below at the
+    work size, the area grey) and the area's mask, the T2V Lightning pair at 2 + 2 steps, CFG 1, shift 8. Over several pieces in one graph:
+    each next piece's control video starts with the last `lead` repaired frames of the one before, unmasked (VACE keeps them), so the area
+    continues across; the pieces' frames joined without the overlap. The finisher puts the area back over the stack at the Post's size."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or spec.graph != "wan22_vace" or not spec.recipes.repair:
+        raise CompileError(f"Repair runs on Wan 2.2 Fun VACE; {recipe.model_id!r} is not it")
+    roles, w, h = spec.roles, int(i["w"]), int(i["h"])
+    pieces: list[tuple[int, int]] = [(int(x[0]), int(x[1])) for x in i["pieces"]]
+    lead = int(spec.recipes.repair_lead or 9)
+    _, hi = roster.require(spec.id)
+    _, lo = roster.require(roles.extra["low_expert"])
+    _, lh = roster.require(roles.extra["lightning_high"])
+    _, ll = roster.require(roles.extra["lightning_low"])
+    _, te = roster.require(roles.te.default)
+    _, vae = roster.require(roles.vae)
+    neg = next((s.video.negative for s in registry.video_specs() if s.graph == "wan22" and s.video), "")
+
+    def n(cls: str, **inputs: Any) -> dict[str, Any]:
+        return {"class_type": cls, "inputs": inputs}
+    g: dict[str, Any] = {
+        "1": n("UNETLoader", unet_name=hi, weight_dtype="default"), "2": n("UNETLoader", unet_name=lo, weight_dtype="default"),
+        "3": n("LoraLoaderModelOnly", model=["1", 0], lora_name=lh, strength_model=1.0), "4": n("LoraLoaderModelOnly", model=["2", 0], lora_name=ll, strength_model=1.0),
+        "5": n("ModelSamplingSD3", model=["3", 0], shift=8.0), "6": n("ModelSamplingSD3", model=["4", 0], shift=8.0),
+        "7": n("CLIPLoader", clip_name=te, type="wan", device="default"), "10": n("VAELoader", vae_name=vae),
+        "8": n("CLIPTextEncode", text=recipe.prompt_text or REPAIR_PROMPT, clip=["7", 0]), "9": n("CLIPTextEncode", text=neg, clip=["7", 0]),
+        "11": n("LoadVideo", file=i["video"]), "12": n("GetVideoComponents", video=["11", 0]),
+        "20": n("LoadImageMask", image=i["mask"], channel="red"), "21": n("MaskToImage", mask=["20", 0]),
+        "22": n("LoadImageMask", image=i["zero"], channel="red"), "23": n("MaskToImage", mask=["22", 0]),
+    }
+    joined: list[Any] | None = None
+    prev: tuple[str, int] | None = None
+    for k, (start, length) in enumerate(pieces):
+        p = f"p{k}_"
+        if prev is None:
+            g[p + "ctl"] = n("ImageFromBatch", image=["12", 0], batch_index=start, length=length)
+            g[p + "mrep"] = n("RepeatImageBatch", image=["21", 0], amount=length)
+        else:
+            g[p + "led"] = n("ImageFromBatch", image=[prev[0], 0], batch_index=prev[1] - lead, length=lead)
+            g[p + "rest"] = n("ImageFromBatch", image=["12", 0], batch_index=start + lead, length=length - lead)
+            g[p + "ctl"] = n("ImageBatch", image1=[p + "led", 0], image2=[p + "rest", 0])
+            g[p + "zrep"] = n("RepeatImageBatch", image=["23", 0], amount=lead)
+            g[p + "arep"] = n("RepeatImageBatch", image=["21", 0], amount=length - lead)
+            g[p + "mrep"] = n("ImageBatch", image1=[p + "zrep", 0], image2=[p + "arep", 0])
+        g[p + "mask"] = n("ImageToMask", image=[p + "mrep", 0], channel="red")
+        g[p + "vace"] = n("WanVaceToVideo", positive=["8", 0], negative=["9", 0], vae=["10", 0], width=w, height=h, length=length, batch_size=1, strength=1.0,
+                          control_video=[p + "ctl", 0], control_masks=[p + "mask", 0])
+        g[p + "hi"] = n("KSamplerAdvanced", model=["5", 0], add_noise="enable", noise_seed=int(seed), steps=4, cfg=1.0, sampler_name="euler", scheduler="simple",
+                        positive=[p + "vace", 0], negative=[p + "vace", 1], latent_image=[p + "vace", 2], start_at_step=0, end_at_step=2, return_with_leftover_noise="enable")
+        g[p + "lo"] = n("KSamplerAdvanced", model=["6", 0], add_noise="disable", noise_seed=0, steps=4, cfg=1.0, sampler_name="euler", scheduler="simple",
+                        positive=[p + "vace", 0], negative=[p + "vace", 1], latent_image=[p + "hi", 0], start_at_step=2, end_at_step=10000, return_with_leftover_noise="disable")
+        g[p + "trim"] = n("TrimVideoLatent", samples=[p + "lo", 0], trim_amount=[p + "vace", 3])
+        g[p + "dec"] = n("VAEDecode", samples=[p + "trim", 0], vae=["10", 0])
+        if joined is None:
+            joined = [p + "dec", 0]
+        else:
+            g[p + "new"] = n("ImageFromBatch", image=[p + "dec", 0], batch_index=lead, length=length - lead)
+            g[p + "join"] = n("ImageBatch", image1=joined, image2=[p + "new", 0])
+            joined = [p + "join", 0]
+        prev = (p + "dec", length)
+    g["99"] = n("SaveImage", images=joined, filename_prefix=out_prefix)
+    summary = {"model_id": spec.id, "label": spec.label, "preset": "repair", "strength": 1.0, "final_id": recipe.final_id, "layer_id": recipe.layer_id,
+               "width": w, "height": h, "frames": int(i["frames"]), "fps": int(i["fps"]), "pad": [0, 0], "seed": int(seed), "scope": recipe.scope,
+               "keep": int(i.get("keep") or i["frames"]), "pieces": [list(x) for x in pieces], "area": list(recipe.area or []),
+               "post": [int(i["post_w"]), int(i["post_h"])]}
+    if i.get("pid"):
+        summary["processing"] = {"pid": i["pid"], "below": list(i.get("below") or []), "signature": i.get("signature")}
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=recipe.prompt_text or REPAIR_PROMPT)
+
+
 def build_detail(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any]) -> Compiled:
     """D206 (PO3, from E70): DFR's detail stage on the Post's picture — the stack below (`i["video"]`, at the Post's size) scaled to half
     and VAE-encoded as the pixel IC-LoRA's in-context reference (its own v2v use: "carries over composition, motion and subject
@@ -1629,6 +1719,8 @@ def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: s
     build_detail."""
     if recipe.preset == "detail":
         return build_detail(recipe, roster, seed, out_prefix, i)
+    if recipe.preset == "repair":
+        return build_repair(recipe, roster, seed, out_prefix, i)
     spec = registry.get(recipe.model_id)
     if spec is None or spec.video is None:
         raise CompileError(f"{recipe.model_id!r} is not a video model of this build")
@@ -1880,7 +1972,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
                 raise CompileError("the face pass needs its step's uploads (pipeline.prepare_face_pass)")
             c = build_face_pass(recipe, roster, seed, out_prefix, i, variant)
         else:
-            if "video" not in i or ("first" not in i and recipe.preset != "detail"):      # D206: Detail takes its first frame from the video
+            if "video" not in i or ("first" not in i and recipe.preset not in ("detail", "repair")):      # D206 / D207: their first frame is in the video
                 raise CompileError("layer_pass needs the uploaded frames (pipeline.prepare_layer_pass)")
             c = build_layer_pass(recipe, roster, seed, out_prefix, i)
     elif isinstance(recipe, EnhanceWords):                               # D201: on the enhancer's own engine (loom2/enhance.py)

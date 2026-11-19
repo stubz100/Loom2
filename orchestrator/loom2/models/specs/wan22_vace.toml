@@ -1,0 +1,17 @@
+# Wan 2.2 Fun VACE A14B (D207, PO4a; E68f): Post's Repair — a still area painted out over everything below: the stack scaled to ≈ 0.4 MP, the
+# area grey in the control video and masked, the T2V Lightning pair at 2 + 2 steps, CFG 1, shift 8; pieces of 81 frames, each led in by the
+# last 9 repaired frames of the one before. Not an image-to-video model of the panels. Apache-2.0.
+[[model]]
+id = "wan22-fun-vace-high-fp8"
+family = "wan22"
+label = "Wan 2.2 Fun VACE · repair"
+short = "VACE"
+hint = "paints a still area out of the picture — the rest of the shot kept as it is"
+order = 31
+graph = "wan22_vace"
+roles.te = { default = "umt5-xxl-fp8" }
+roles.vae = "wan21-vae"
+roles.extra = { low_expert = "wan22-fun-vace-low-fp8", lightning_high = "wan22-t2v-lightning-high", lightning_low = "wan22-t2v-lightning-low" }
+recipes = { repair = true, repair_px = 399360, repair_piece = 81, repair_lead = 9, repair_seconds_per_frame = 2.5 }   # E68f: 199 s for 81 f at 832×480; rig 2026-11-19 (Followed shot 2, 161 f in 3 pieces): cold 494 s, 9.1 GB
+geometry = { size_mult = 16, frame_step = 4, fps = 16, frames = 81, size = [832, 480] }
+estimates = { vram_gb = 9.0 }   # E68f: 7.8 GB peak

@@ -812,7 +812,7 @@ class CompositionStore:
     def _sync_processing(self, f: Final, ec: EffectCraft, c: Composition) -> Composition:
         from .recipes import LayerPassPreset  # noqa: F401  (the labels below name the presets)
         store = FinalStore(self.ws)
-        labels = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail"}   # D206: Detail
+        labels = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair"}   # D206: Detail
         changed = False
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
         for rec in sorted(f.processing, key=lambda p: p.made_at):            # PO2a: the earlier attempts first, the newest lands on top
@@ -829,8 +829,10 @@ class CompositionStore:
                     raise ValueError(f"import {first.parent.name}: {'; '.join(map(str, r.get('errors') or ['no item']))}")
                 # PO2a (D204, R1): the earlier attempts on the same point stay — the new one goes above them all, they are switched off
                 # (one click shows an earlier one again: the revert is a layer's eye)
-                earlier = [c.processing[p.id] for p in f.processing if p.above == rec.above and p.id != rec.id and c.processing.get(p.id) in engine]
-                index = min((int(engine[x]["index"]) for x in [point.layer, *earlier] if engine[x].get("index")), default=None)
+                earlier = [c.processing[p.id] for p in f.processing if p.above == rec.above and p.preset == rec.preset and p.id != rec.id   # the same step's attempts
+                           and c.processing.get(p.id) in engine]
+                others = [c.processing[p.id] for p in f.processing if p.above == rec.above and p.id != rec.id and c.processing.get(p.id) in engine]
+                index = min((int(engine[x]["index"]) for x in [point.layer, *others] if engine[x].get("index")), default=None)   # on top of every step there
                 lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0, **({"index": index} if index else {})})["layer"])
                 pname = point.name.removeprefix("Processed · ").split(" (")[0] if point.kind == "processing" else point.name
                 name = f"Processed · {labels.get(rec.preset, rec.preset)}{f' #{len(earlier) + 1}' if earlier else ''} ({pname} down)"

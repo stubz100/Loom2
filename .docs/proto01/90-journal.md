@@ -18019,3 +18019,18 @@ The author asked to journal, commit and push. 51 local commits from RS2c (2026-1
 restructure's RS2c–RS6, the video-model study and E68a–h, D199–D206, E69–E70, proto02 07–08 and the Post suite (PO0–PO3: Post on the top
 rail, one Post per shot, versions retired, steps as layers, layers by hand, compare, snapshots, Detail), and the Bin brought to D204 / D205.
 Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO4 — Repair (VACE, E68f).
+
+## 2026-11-19 14:39 — PO4a (D207): Repair — a still area painted out with VACE; rig
+
+- **D207** recorded before the work. **Model:** `specs/wan22_vace.toml` (graph `wan22_vace`, `recipes.repair`, ≈ 0.4 MP, pieces of 81 led
+  by 9), four roster entries (the VACE experts, the T2V Lightning pair; Apache-2.0, `full` and `open`).
+- **Graph:** `graphs.build_repair` + `repair_pieces` (one graph: per piece the control frames — the led-in repaired ones first — the masks,
+  `WanVaceToVideo`, the two experts at 2 + 2, `TrimVideoLatent`, decode; joined by `ImageBatch`); contract-checked (`RepeatImageBatch`,
+  `WanVaceToVideo` and the VACE files added to the capture). **Job:** `LayerPass.area`, `_prepare_repair` (the control video at the work size
+  with the area grey, the area's mask and a blank one), `repair_composite` in the finisher (only the area, feathered, over the stack below
+  at the Post's size). **UI:** the *Repair* tile, *Draw the area* (the viewer's `area` tool), the dashed box on the frame, the pieces and the time.
+- **Rig:** Followed shot 2, 161 f → 3 pieces, the corner of shop signs: cold 494 s, 9.1 GB, no fault; outside the area 0.0 levels at 0 / 4.5 /
+  9.5 s, inside 26–55; the signs gone (some garbled lettering at the very start); no seam between pieces. A still box on a moving camera
+  repaints what passes through it (proto02 08 §7.11).
+- **Fixed:** only the same step's attempts stack and switch off (a Repair at Detail's point had switched both Details off); the hint the same.
+- Owed: PO4b (widen) — the author's call on the frame. Checks: offline 949 + the stacking test (test_post_repair_po4 +4, AE4e +1); Vitest 842 + 3 skipped; lint 56; settings / exposure / model-literal audits clean; e2e 96/96 alone (the take scenario draws the area, runs Repair, the step lands).

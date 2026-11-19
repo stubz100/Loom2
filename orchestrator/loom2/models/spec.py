@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
-                "wan22", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
+                "wan22", "wan22_vace", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
 
 
 class Strict(BaseModel):
@@ -106,6 +106,11 @@ class Recipes(Strict):
     detail_px: int | None = None                   # … the pixels the Post grows to (E70: ≈ 0.9 MP — 1280×704, 1216×704)
     detail_frames: int | None = None               # … the longest draft it runs on (LTX's 257)
     detail_seconds_per_frame: float | None = None  # … E70's measured seconds per output frame (53–116 s for 73–121 frames, warm)
+    repair: bool = False                           # D207 (PO4a): Post's Repair — a still area painted out over everything below (Wan 2.2 Fun VACE)
+    repair_px: int | None = None                   # … the pixels it works at (the stack below scaled; E68f: 832×480)
+    repair_piece: int | None = None                # … the frames of one piece (81), each continued from the last `repair_lead` of the one before
+    repair_lead: int | None = None
+    repair_seconds_per_frame: float | None = None  # … E68f's seconds per frame (199 s / 81 f)
 
 
 class RefsSuggest(Strict):

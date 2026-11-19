@@ -594,7 +594,7 @@ class CompRender(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
-LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail"]   # D206 (PO3): Detail — DFR over everything below
+LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"]   # D206 (PO3): Detail; D207 (PO4a): Repair
 
 
 class PassStep(BaseModel):
@@ -624,6 +624,7 @@ class LayerPass(BaseModel):
     prompt_text: str | None = Field(None, max_length=1000)   # RS6f (B25): the words the pass is told; none: the preset's own sentence (graphs.PASS_PROMPT / FACE_PROMPT / LIPSYNC_PROMPT)
     mouth: Literal["head", "model"] = "head"      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
     scope: Literal["layer", "below"] = "layer"    # AE4e: the layer's own frames, or the stack from this layer down flattened — a processing layer
+    area: list[float] | None = Field(None, min_length=4, max_length=4)   # D207 (PO4a): Repair's still area [x, y, w, h] in the Post's pixels
     seeds: list[int] = Field(default_factory=lambda: [0])
 
     @model_validator(mode="after")
@@ -636,6 +637,13 @@ class LayerPass(BaseModel):
             raise ValueError("the face pass runs on a character layer, not over the stack below")
         if self.preset == "detail" and self.scope != "below":                # D206 (PO3): Detail is a step over the whole picture
             raise ValueError("Detail runs over everything below: a step of the Post, not a layer's take")
+        if self.preset == "repair":                                            # D207 (PO4a): Repair paints an area out of the whole picture
+            if self.scope != "below":
+                raise ValueError("Repair runs over everything below: a step of the Post, not a layer's take")
+            if not self.area or self.area[2] < 8 or self.area[3] < 8:
+                raise ValueError("Repair needs its area: a box on the frame at least 8 px a side")
+        elif self.area is not None:
+            raise ValueError(f"the {self.preset} pass takes no area")
         return self
 
 

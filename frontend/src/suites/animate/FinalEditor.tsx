@@ -26,6 +26,7 @@ const PASSES: { id: PassPreset; label: string; hint: string; strength: number; h
   { id: 'creative', label: 'Creative', hint: "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", strength: 0.35 },
   { id: 'face', label: 'Face', hint: "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches", strength: 0.5, head: true },
   { id: 'detail', label: 'Detail', hint: "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about 0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute for a Draft shot", strength: 0.5, step: true },
+  { id: 'repair', label: 'Repair', hint: "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames", strength: 0.1, step: true },
   { id: 'lipsync', label: 'Lip-sync', hint: "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", strength: 0.5, head: true },
 ]
 const PASSES_HELP = "A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, "
@@ -169,6 +170,28 @@ function ProcessingBody({ layer }: { layer: number }) {
   )
 }
 
+/** D207 (PO4a): Repair's area — drawn on the frame (the tool), shown as a box there, its size; the pieces and the time. */
+function RepairLine() {
+  const final = useComposition((s) => s.final)
+  const area = useComposition((s) => s.repairArea)
+  const tool = useComposition((s) => s.maskTool)
+  const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { piece?: number | null; seconds_per_frame?: number | null }> } | undefined)?.layer_passes?.repair)
+  if (!final) return null
+  const piece = caps?.piece ?? 81
+  const pieces = final.frames <= piece ? 1 : 1 + Math.ceil((final.frames - piece) / (piece - 9))
+  return (
+    <div className="kv repair-line" data-repair-area={area ? area.map(Math.round).join(',') : undefined}>
+      <span>area</span>
+      <span>{area ? `${Math.round(area[2])}×${Math.round(area[3])} at ${Math.round(area[0])}, ${Math.round(area[1])}` : 'none yet'}
+        <button type="button" className={`quiet${tool === 'area' ? ' active' : ''}`} data-draw-area aria-pressed={tool === 'area'} title="Drag a box on the frame around what should go"
+          onClick={() => cp().setMaskTool(tool === 'area' ? 'off' : 'area')}>{area ? 'Draw again' : 'Draw the area'}</button>
+        {area && <button type="button" className="quiet" title="Forget the area" onClick={() => cp().setRepairArea(null)}>Clear</button>}
+        {caps?.seconds_per_frame ? <span className="hint"> · {pieces} piece{pieces === 1 ? '' : 's'} · about {Math.round(pieces * piece * caps.seconds_per_frame)} s</span> : null}
+        <Help text="The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it was. A long shot runs in pieces of 81 frames, each one continued from the end of the last." /></span>
+    </div>
+  )
+}
+
 /** D206 (PO3): what Detail does to the Post — the size it runs at (the Post grows to it the first time), its frames, its estimate. */
 function DetailLine() {
   const final = useComposition((s) => s.final)
@@ -215,7 +238,7 @@ function PassesBody() {
   const scope = useComposition((s) => s.passScope)
   const layer = useComposition((s) => s.final?.layers.find((x) => x.id === s.finalLayerId()))
   const pointLayer = useComposition((s) => s.final?.layers.find((x) => x.id === s.pointLayerId()))
-  const existing = useComposition((s) => (s.final?.processing ?? []).find((p) => p.above === s.pointLayerId()))
+  const existing = useComposition((s) => (s.final?.processing ?? []).find((p) => p.above === s.pointLayerId() && p.preset === s.passPreset))   // the same step's attempt (PO4a)
   const preset = useComposition((s) => s.passPreset)
   const strength = useComposition((s) => s.passStrength)
   const busy = useComposition((s) => s.busy)
@@ -258,8 +281,9 @@ function PassesBody() {
       </div>}
       <PassRunFields preset={preset} />
       {below && preset === 'detail' && <DetailLine />}
+      {below && preset === 'repair' && <RepairLine />}
       <div className="verbs">
-        {!head && preset !== 'detail' && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
+        {!head && preset !== 'detail' && preset !== 'repair' && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
         <Help text={PASSES_HELP} />

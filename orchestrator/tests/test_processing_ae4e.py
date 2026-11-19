@@ -159,3 +159,40 @@ def test_processing_routes(tmp_path: Path):
         assert r.status_code == 422 and "composition" in r.json()["detail"]                  # the step's layer is not in the composition yet
         r = cl.delete(f"/finals/{f.id}/processing/proc_box", headers=H)
         assert r.status_code == 200 and r.json()["final"]["processing"] == [] and r.json()["composition"]["processing"] == {}
+
+
+async def test_another_step_at_the_same_point_leaves_the_first_on(tmp_path: Path, object_info: dict):
+    """PO4a (rig 2026-11-19): only the same step's attempts stack and switch off — a Repair started where a Detail was leaves the Detail on
+    (and lands on top of both)."""
+    import test_lifecycle
+    from loom2.compositions import CompositionStore
+    from loom2.effectcraft import EffectCraft
+    from loom2.finals import FinalStore, ProcessingLayer
+    from loom2.stages import StageStore
+    rig = test_lifecycle.Rig(tmp_path, object_info)
+    try:
+        rig.app.update_settings({"effectcraft": {"cli": str(FAKE)}})
+        st = StageStore(rig.ws).create("Room")
+        f, _ = _final_assembled(rig.ws, st.id, st.cameras[0].id, tmp_path / "src")
+        ec, cs, store = EffectCraft(rig.app), CompositionStore(rig.ws), FinalStore(rig.ws)
+        cs.make(f, ec)
+        for pid, preset, when in (("proc_a", "detail", "2026-11-19T10:00:00+00:00"), ("proc_b", "repair", "2026-11-19T10:05:00+00:00")):
+            d = store.processing_dir(f.id, pid) / "frames"
+            d.mkdir(parents=True)
+            for i in range(N):
+                Image.new("RGB", (S, S), (10 * i, 0, 0)).save(d / f"{i:04d}.png")
+            store.set_processing(f.id, ProcessingLayer(id=pid, above="fig", preset=preset, strength=0.5, model_id="m", job_id=f"job_{pid}", frames=N,
+                                                       made_at=when, signature="s", below=[]))
+        c = cs.sync_sources(store.get(f.id), ec)
+        pj = json.loads(cs.ecproj(f.id).read_text(encoding="utf-8"))
+        layers = cs._comp_layers(pj)
+        by = {int(l["id"]): l for l in layers}
+        order = [int(l["id"]) for l in layers]
+        a, b = c.processing["proc_a"], c.processing["proc_b"]
+        assert by[a]["switches"]["video"] is True and by[b]["switches"]["video"] is True
+        assert order.index(b) < order.index(a)                                              # the newer step on top
+        names = {cl.id: cl.name for cl in c.layers}
+        assert names["proc_b"] == "Processed · Repair (Mara down)" and "#" not in names["proc_b"]
+        ec.stop()
+    finally:
+        await rig.close()

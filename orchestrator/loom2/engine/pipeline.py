@@ -638,15 +638,17 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
     if f is None:
         raise ValueError(f"the final {recipe.final_id} is not in the project")
     layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
-    if layer is None:
+    step = next((p for p in f.processing if p.id == recipe.layer_id), None) if recipe.scope == "below" else None   # PO2a (R3): from a step
+    if layer is None and step is None:
         raise ValueError(f"the final has no layer {recipe.layer_id}")
+    name = layer.name if layer is not None else f"the step {recipe.layer_id}"
     extra: dict[str, Any] = {}
     if recipe.scope == "below":                                        # AE4e: the stack from this layer down, rendered apart, is the input
         frames, extra = await render_below(job, recipe, q, store, f)
     else:
         frames = sorted(store.frames_dir(recipe.final_id, recipe.layer_id).glob("*.png"))
     if len(frames) != f.frames:
-        raise ValueError(f"the layer {layer.name} has {len(frames)} frames, the final {f.frames} — make it first")
+        raise ValueError(f"the layer {name} has {len(frames)} frames, the final {f.frames} — make it first")
     spec = registry.get(recipe.model_id)
     mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
     w, h = f.size["w"], f.size["h"]
@@ -699,7 +701,7 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
         depth = await asyncio.to_thread(padded, depth, "depth")
         await asyncio.to_thread(encode_guide, depth, tmp / "depth.mp4", f.rate)
         inputs["depth"] = await q.engine.client.upload_image(tmp / "depth.mp4")
-    job.log_tail.append(f"{len(frames)} frames of {'the stack from ' + layer.name + ' down' if recipe.scope == 'below' else layer.name} uploaded for the {recipe.preset} pass at {recipe.strength:g}"
+    job.log_tail.append(f"{len(frames)} frames of {'the stack from ' + name + ' down' if recipe.scope == 'below' else name} uploaded for the {recipe.preset} pass at {recipe.strength:g}"
                         + (f" (padded {px}×{py})" if px or py else ""))
     return inputs
 
@@ -716,10 +718,10 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     c = cs.get(f)
     if c is None:
         raise ValueError("the final has no composition yet — make it first (Open in Final)")
-    point = next((cl for cl in c.layers if cl.id == recipe.layer_id and cl.kind != "processing"), None)
+    point = next((cl for cl in c.layers if cl.id == recipe.layer_id), None)          # PO2a (D204): a step may start from another step
     if point is None:
         raise ValueError(f"the composition has no layer for {recipe.layer_id}")
-    pid = f"proc_{recipe.layer_id}"
+    pid = store.next_processing_id(f, recipe.layer_id)                                # PO2a: every run a layer of its own (R1)
     pdir = store.processing_dir(f.id, pid)
     in_dir = pdir / "in"
     shutil.rmtree(in_dir, ignore_errors=True)

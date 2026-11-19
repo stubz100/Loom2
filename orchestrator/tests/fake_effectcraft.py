@@ -184,11 +184,47 @@ class Fake:
             item = self.p["items"][str(p["item"])]
             i = self.nid()
             t = float(p.get("time", 0.0))                                   # D118 (AE4b): `time` is the layer's In point (an audio line placed on the lanes)
-            c["layers"].insert(0, {"id": i, "name": item["name"], "item": item["id"], "type": "AV", "label": "Lavender", "blendMode": "Normal", "trackMatte": None,
+            at = int(p["index"]) - 1 if p.get("index") else 0              # PO2a: 1-based, the new layer above the one there (the engine's index_p)
+            c["layers"].insert(max(0, min(at, len(c["layers"]))), {"id": i, "name": item["name"], "item": item["id"], "type": "AV", "label": "Lavender", "blendMode": "Normal", "trackMatte": None,
                                    "parent": None, "in": t, "out": c["duration"], "start": t, "stretch": 100.0,
                                    "anchor": [c["width"] / 2, c["height"] / 2, 0.0], "position": [c["width"] / 2, c["height"] / 2, 0.0], "scale": [100.0, 100.0, 100.0],
                                    "rotation": 0.0, "opacity": 100.0, "switches": dict(SWITCHES), "masks": [], "effects": [], "keys": {}})
             return {"layer": i}
+        if cid in ("layer.newSolid", "layer.newAdjustment"):             # PO2b: a solid item and its layer, above the selected layer (else on top)
+            self.edit()
+            c = self.comp(p.get("comp"))
+            adj = cid == "layer.newAdjustment"
+            sid = self.nid()
+            name = p.get("name") or ("Adjustment Layer 1" if adj else "Solid 1")
+            self.p["items"][str(sid)] = {"id": sid, "name": name, "type": "Solid", "color": p.get("color", "#ffffff" if adj else "#d93333"),
+                                         "width": int(p.get("width", c["width"])), "height": int(p.get("height", c["height"]))}
+            i = self.nid()
+            sel = getattr(self, "sel_layers", [])
+            at = next((k for k, l in enumerate(c["layers"]) if sel and l["id"] == sel[0]), 0)
+            sw = dict(SWITCHES)
+            sw["adjustment"] = adj
+            c["layers"].insert(at, {"id": i, "name": name, "item": sid, "type": "AV", "label": "Purple" if adj else "Red", "blendMode": "Normal", "trackMatte": None,
+                                    "parent": None, "in": 0.0, "out": c["duration"], "start": 0.0, "stretch": 100.0,
+                                    "anchor": [c["width"] / 2, c["height"] / 2, 0.0], "position": [c["width"] / 2, c["height"] / 2, 0.0], "scale": [100.0, 100.0, 100.0],
+                                    "rotation": 0.0, "opacity": 100.0, "switches": sw, "masks": [], "effects": [], "keys": {}})
+            self.sel_layers = [i]
+            return {"layer": i}
+        if cid == "edit.duplicate":                                     # PO2b: each layer copied right above itself, a name of its own
+            self.edit()
+            c = self.comp(p.get("comp"))
+            made = []
+            for l in self.layers_of(p) if (p.get("layers") or "layer" in p) else [x for x in c["layers"] if x["id"] in getattr(self, "sel_layers", [])]:
+                dup = json.loads(json.dumps(l))
+                dup["id"] = self.nid()
+                names = {x["name"] for x in c["layers"]}
+                n = 2
+                while f"{l['name']} {n}" in names:
+                    n += 1
+                dup["name"] = f"{l['name']} {n}"
+                c["layers"].insert(c["layers"].index(l), dup)
+                made.append(dup["id"])
+            self.sel_layers = made
+            return made                                                   # the engine's: the new ids
         if cid == "layer.arrange":                                      # what dragging Timeline rows does
             self.edit()
             c = self.comp(p.get("comp"))

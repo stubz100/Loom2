@@ -1283,7 +1283,7 @@ test('a prop (D110 PS1–PS2, D125): Cast\'s props class lists the props (the ol
 })
 
 test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into its layers — the plate, a character, a prop, the shadows — and their passes land in a final record at F16; the plate is a Stage shot of the bare set, projected by Stage into its frames; the character layer is performed by Wan Animate and matted by SAM 3; the assembly makes the clip (Shots, B2a)', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   const made = await clayShot(page, 'Final scene')
   const dialog = page.locator('.modal.ask')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
@@ -1564,12 +1564,34 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toHaveCount(1, { timeout: 15_000 })
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toContainText('Processed · Clean up')
   await settled()
-  await page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').click()
+  const procLanes = page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"]')
+  const belowDone = async () => (await api<{ items: { kind: string; status: string; recipe: { scope?: string } }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass' && j.recipe.scope === 'below' && j.status === 'done').length
+  await procLanes.locator('.lane-name').click()
   await expect(editor.locator('.comp-processing')).toBeVisible()
   await expect(editor.locator('.comp-processing')).not.toHaveAttribute('data-stale', 'true')
-  await editor.locator('.verbs button[title^="Remove the processing layer"]').click()
-  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toHaveCount(0, { timeout: 15_000 })
+  // PO2a (D204, R1): Run again is a second attempt above the first — the first kept, its eye off
+  await editor.locator('.comp-processing .verbs button[title^="Run again"]').click()
+  await expect.poll(belowDone, { timeout: 90_000 }).toBe(2)
+  await expect(procLanes).toHaveCount(2, { timeout: 15_000 })
+  await expect(procLanes.first().locator('.lane-name')).toContainText('Clean up #2')
+  await expect(procLanes.nth(1).locator('.lane-sw button.sw').first()).toHaveAttribute('aria-pressed', 'false')
   await settled()
+  // R3: a next step from the newest — over it and everything below, a third layer on top
+  await procLanes.first().locator('.lane-name').click()
+  const next = editor.locator('.comp-passes[data-next-step="true"]')
+  await expect(next).toHaveAttribute('data-scope', 'below')
+  await next.locator('.pass-tile[data-pass="cleanup"]').click()
+  await next.locator('.verbs button[title^="Run the pass"]').click()
+  await expect.poll(belowDone, { timeout: 90_000 }).toBe(3)
+  await expect(procLanes).toHaveCount(3, { timeout: 15_000 })
+  await expect(procLanes.first().locator('.lane-name')).toContainText('(Clean up #2 down)')
+  await settled()
+  for (let n = 3; n > 0; n--) {                                                                                // each step removed, the layers below as they were
+    await procLanes.first().locator('.lane-name').click()
+    await editor.locator('.verbs button[title^="Remove the processing layer"]').click()
+    await expect(procLanes).toHaveCount(n - 1, { timeout: 15_000 })
+    await settled()
+  }
   // AE5: the render settings and output modules in the Output section — half the size, a ProRes 4444 beside the master
   const out = page.locator('#anim-sec-output [data-render-settings]')
   await out.getByLabel('render resolution').selectOption('half')
@@ -4275,6 +4297,19 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   expect((await api<{ items: Fin[] }>('GET', '/finals')).items.filter((f) => f.shot_id === a.shot_id)).toHaveLength(1)      // one Post per shot
   await expect(page.locator('[data-testid="post-draft"]')).not.toHaveAttribute('data-newer', 'true')
   await expect(page.locator('.final-viewer .counter')).toHaveText(/\/ 12/)                                            // the viewer at the new length
+  // PO2b (D204, S2): layers by hand — an adjustment layer above the picked one, then a black solid above that (the new one is picked)
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  const n0 = await lanes.count()
+  await page.locator('[data-testid="post-strip"] button[data-add-layer]').click()
+  await page.locator('.ctx-menu button', { hasText: /^Adjustment layer/ }).click()
+  await expect(lanes).toHaveCount(n0 + 1, { timeout: 15_000 })
+  await expect(lanes.first().locator('.lane-name')).toHaveText('Adjustment Layer 1')
+  await page.locator('[data-testid="post-strip"] button[data-add-layer]').click()
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Solid' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /^Black$/ }).click()
+  await expect(lanes).toHaveCount(n0 + 2, { timeout: 15_000 })
+  await expect(lanes.first().locator('.lane-name')).toHaveText('Black solid')
+  await expect(page.locator('[data-testid="post-inspector"]')).toContainText('Black solid')                       // picked once made
   // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
   // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
   await openShell(page, `clay/shot/${a.shot_id}/process`)

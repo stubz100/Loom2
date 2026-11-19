@@ -8,7 +8,7 @@ import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as Reac
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
-import { layerMenu } from './layerMenu'
+import { addLayerMenu, layerMenu } from './layerMenu'
 import { Help } from '../../frame/Help'
 import { fmtTime } from './animateStore'
 import { EffectsBody } from './Effects'
@@ -149,7 +149,8 @@ function MasksBody() {
 // ------------------------------------------------------------------ Passes (D118, AE4a)
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
-/** AE4e: the Passes part on a processing layer — what it is, whether the layers below changed since, run again or drop it. */
+/** AE4e: the Passes part on a processing layer — what it is, whether the layers below changed since, run again (PO2a: a new attempt
+ *  beside it) or drop it; the pass form under it starts the next step from this one. */
 function ProcessingBody({ layer }: { layer: number }) {
   const r = useComposition((s) => s.processingOf(layer))
   const stale = useComposition((s) => s.processingStale(layer))
@@ -161,7 +162,7 @@ function ProcessingBody({ layer }: { layer: number }) {
         {stale && <strong className="stale" title="A layer below changed since this was rendered: run the pass again to catch up"> · stale</strong>}</span>
       <div className="verbs">
         <CommandRow ids={['anim.final.proc.again', 'anim.final.proc.remove']} />
-        <Help text="A processing layer is a pass over the picture as composited from its layer down, frozen as footage above that layer. The layers below stay editable; when one changes, this reads stale until you run it again (the same pass and strength). It takes the same passes as a layer: Clean up, Creative." />
+        <Help text="A step is a pass over the picture as composited from its layer down, frozen as footage above that layer. The layers below stay editable; when one changes, this reads stale. Run again makes a new attempt above this one and switches this one off — its eye in the timeline brings it back. A next step can start from this one (the form below): it reads this step and everything under it." />
       </div>
     </div>
   )
@@ -197,28 +198,28 @@ function PassesBody() {
   const preset = useComposition((s) => s.passPreset)
   const strength = useComposition((s) => s.passStrength)
   const busy = useComposition((s) => s.busy)
-  const target = scope === 'below' ? point : lid
+  const target = scope === 'below' || proc ? point : lid
   const running = useSession((s) => Object.values(s.jobs).find((j) => j.kind === 'layer_pass' && j.origin?.ref === finalId && (j.origin?.payload as { layer?: string } | undefined)?.layer === target && (j.status === 'queued' || j.status === 'running')))
   const hasLine = useComposition((s) => !!s.comp?.audio.some((a) => a.final_layer === s.finalLayerId()))
   const mouth = useComposition((s) => s.passMouth)
   const mm = useSession((s) => (s.capabilities?.experimental as { mouth_model?: { available: boolean; why: string | null; seconds_per_77: number; licence: string } } | undefined)?.mouth_model)
-  if (proc && selected !== null) return <ProcessingBody layer={selected} />
   if (!point) return <span className="hint">Not on this layer. <Help text="A pass runs on a character layer or the plate, or over the stack from any layer down (a processing layer) — a matte is made with its character, the shadows come from the Stage." /></span>
-  const below = scope === 'below'
+  const below = scope === 'below' || !!proc                          // PO2a (R3): from a step, the next step is over everything below
   const takes = (!below && layer ? (layer.takes ?? []) : []) as unknown as Take[]
   const source = (!below && layer ? layer.source : null) ?? null
   const isFigure = !below && layer?.kind === 'figure'
   const off = (p: typeof PASSES[number]) => below ? !!p.head : (!lid || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))
   const head = !below && PASSES.find((p) => p.id === preset)?.head
   return (
-    <div className="comp-passes" data-layer={target ?? point} data-scope={scope}>
-      <div className="pass-scope">
+    <>{proc && selected !== null && <ProcessingBody layer={selected} />}
+    <div className="comp-passes" data-layer={below ? point : target ?? point} data-scope={below ? 'below' : scope} data-next-step={proc ? 'true' : undefined}>
+      {proc ? <h4 className="next-step">A next step from here <Help text="Clean up or Creative over this step and everything under it, as a new layer above — a chain of steps, each one hideable." /></h4> : <div className="pass-scope">
         <span className="segmented" role="group" aria-label="what the pass runs over" data-scope={scope}>
           <button type="button" className={!below ? 'active' : ''} aria-pressed={!below} title="The pass over this layer's own frames; its take becomes the layer's source" onClick={() => cp().setScope('layer')}>this layer</button>
           <button type="button" className={below ? 'active' : ''} aria-pressed={below} title={`The pass over the picture as composited from ${pointLayer?.name ?? 'this layer'} down, frozen as a processing layer above it (stale when a layer below changes)`} onClick={() => cp().setScope('below')}>everything below</button>
         </span>
-        <Help text="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a processing layer — the layers below stay editable, the processing layer reads stale when one of them changes (run it again). Clean up and Creative run both ways; Face and Lip-sync need a character layer." />
-      </div>
+        <Help text="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up and Creative run both ways; Face and Lip-sync need a character layer." />
+      </div>}
       <div className="pass-tiles" role="radiogroup" aria-label="the pass">
         {PASSES.map((p) => <button key={p.id} type="button" className={`pass-tile${preset === p.id ? ' active' : ''}`} role="radio" aria-checked={preset === p.id} disabled={off(p)} data-pass={p.id}
           title={off(p) ? (below || (p.head && !isFigure) ? 'The face pass renders a character\'s head: a character layer, not the stack below' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
@@ -241,7 +242,7 @@ function PassesBody() {
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
         <Help text={PASSES_HELP} />
       </div>
-      {below && existing && <span className="hint" data-existing-processing={existing.id}>A processing layer from here down exists ({PASS_LABEL[existing.preset as PassPreset] ?? existing.preset} · {existing.strength}); running again replaces it.</span>}
+      {below && existing && <span className="hint" data-existing-processing={existing.id}>A step from here exists ({PASS_LABEL[existing.preset as PassPreset] ?? existing.preset} · {existing.strength}); this run adds another above it.</span>}
       {!below && <ul className="take-list">
         <li className={`take${source === null ? ' shown' : ''}`} data-take="original">
           <span className="name">Original <span className="hint">· as performed</span></span>
@@ -255,7 +256,7 @@ function PassesBody() {
             <button type="button" className="quiet danger" title="Drop this take (its frames too)" disabled={busy} onClick={() => void cp().dropTake(t.id)}>×</button>
           </li>))}
       </ul>}
-    </div>
+    </div></>
   )
 }
 
@@ -304,6 +305,8 @@ export function LayerVerbs() {
   if (!comp) return null
   return (
     <div className="verbs comp-verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut']} />
+      <button type="button" className="quiet" data-add-layer title="Add a layer right above the picked one (the top when none): an adjustment layer, a solid, a still or a clip of the Bin, a duplicate — not a part of the draft"
+        onClick={(e) => showMenu({ clientX: e.clientX, clientY: e.clientY }, addLayerMenu())}>Add layer ▾</button>
       <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"
         onClick={(e) => { const at = { clientX: e.clientX, clientY: e.clientY }; void pickLine(at) }}>Attach a line…</button>
       <Help text="The timeline under the viewer is the layer stack, top to bottom as composited: a lane's switches show, solo or lock it; a click picks it for the Inspector (Layer · Properties · Masks · Effects · Passes); its right-click orders it. A line attached here is an audio layer: it plays where its bar sits, and the lip-sync pass reads it." /></div>

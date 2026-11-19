@@ -38,6 +38,9 @@ export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'
 export type ProcessingRec = NonNullable<Final['processing']>[number]
+/** PO2b (D204, S2): what a layer by hand is. */
+export type LayerByHandKind = 'adjustment' | 'solid' | 'still' | 'clip' | 'duplicate'
+export interface BinPick { id: string; kind: 'image' | 'video'; label: string }
 export interface Take { id: string; preset: string; strength: number; model_id?: string; job_id?: string; frames?: number; seed?: number; made_at?: string; head?: boolean; mouth?: PassMouth; stale?: boolean; lines?: { layer: number | null; text: string | null; f0: number; f1: number }[] }
 /** D118 (AE4b): a voiced line of the shot, as GET /finals/{fid}/lines reports it. */
 export interface FinalLine { node_id: string; index: number; speaker: string | null; speaker_name: string | null; text: string; audio_asset_id: string; duration_s: number | null; layer_id: string | null }
@@ -196,6 +199,12 @@ interface CompState {
   setMatte: (id: number, matte: number | null, kind: string) => Promise<boolean>
   setParent: (id: number, parent: number | null) => Promise<boolean>
   arrange: (id: number, to: Arrange) => Promise<boolean>
+  /** PO2b (D204, S2): a layer by hand right above the selected one (the top when none) — an adjustment layer, a solid, a still or a clip
+   *  of the Bin, a duplicate of the selected layer; selected once made. */
+  addLayer: (kind: LayerByHandKind, opts?: { color?: string; asset_id?: string; name?: string }) => Promise<boolean>
+  /** PO2b: the Bin's newest pictures and clips, for *Add layer ▸ From the Bin* (read when the menu opens; the next open shows what came). */
+  binRecent: BinPick[]
+  loadBinRecent: () => Promise<void>
   /** A keyframe on the selected layer's property at the playhead — added, or the one there removed. */
   keyToggle: (path: string) => Promise<boolean>
   keyEase: (path: string, time: number, how: 'ease' | 'hold' | 'linear') => Promise<boolean>
@@ -405,6 +414,30 @@ export const useComposition = create<CompState>((set, get) => {
   return {
     finalId: null, final: null, comp: null, frame: 0, playing: false, shown: null, fetching: false, filled: 0, error: null,
     layers: [], selected: null, props: [], propsAt: null, parentXfs: [], keysOf: {}, uidOf: {}, busy: false, masks: [], maskTool: 'off', selectedMask: null, poly: [], maskView: 'lines', editorTab: 'props', passPreset: 'cleanup', passStrength: 0.1, passMouth: 'head', passScope: 'layer', passWords: '', passSeed: null, effects: [], fxValues: {}, catalog: {}, before: null,
+    binRecent: [],
+    loadBinRecent: async () => {
+      try {
+        const [img, vid] = await Promise.all((['image', 'video'] as const).map((kind) => unwrap(http.GET('/assets', { params: { query: { folder: 'all', kind, sort: 'created_desc', limit: 10 } } }))))
+        const pick = (items: unknown[], kind: 'image' | 'video'): BinPick[] => (items as { id: string; prompt_text?: string | null; name?: string | null }[])
+          .map((a) => ({ id: a.id, kind, label: (a.prompt_text || a.name || a.id).slice(0, 48) }))
+        set({ binRecent: [...pick(img.items, 'image'), ...pick(vid.items, 'video')] })
+      } catch { /* the menu shows what it had */ }
+    },
+    addLayer: async (kind, opts = {}) => {
+      const s = get()
+      if (!s.finalId) return false
+      set({ busy: true })
+      try {
+        const above = kind === 'duplicate' ? undefined : (s.selected ?? undefined)
+        const r = await http.POST('/finals/{fid}/composition/layer', { params: { path: { fid: s.finalId } },
+          body: { kind, ...(above !== undefined ? { above } : {}), ...(kind === 'duplicate' ? { layer: s.selected ?? undefined } : {}), ...opts } })
+        if (r.error) { useSession.getState().toast(`Add layer: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
+        await edited()
+        const lid = Number(r.data?.result)
+        if (Number.isFinite(lid)) get().select(lid)
+        return true
+      } finally { set({ busy: false }) }
+    },
     loadLayers: async () => {
       const fid = get().finalId
       if (!fid || !get().comp) { set({ layers: [] }); return }
@@ -519,7 +552,7 @@ export const useComposition = create<CompState>((set, get) => {
     setPassSeed: (passSeed) => set({ passSeed }),
     setMouth: (mouth) => set({ passMouth: mouth }),
     setScope: (scope) => set({ passScope: scope }),
-    pointLayerId: () => { const s = get(); const cl = s.comp?.layers.find((l) => l.layer === s.selected); return cl && cl.kind !== 'processing' ? cl.id : null },
+    pointLayerId: () => { const s = get(); const cl = s.comp?.layers.find((l) => l.layer === s.selected); return cl ? cl.id : null },   // PO2a (R3): a step is a point too
     processingOf: (layer) => {
       const s = get()
       const pid = Object.entries(s.comp?.processing ?? {}).find(([, eid]) => eid === layer)?.[0]
@@ -588,12 +621,12 @@ export const useComposition = create<CompState>((set, get) => {
     },
     runPass: async (point) => {
       const s = get()
-      const below = s.passScope === 'below'
+      const below = s.passScope === 'below' || (point === undefined && s.selected !== null && !!s.processingOf(s.selected))   // PO2a: from a step, over everything below
       const lid = point ?? (below ? s.pointLayerId() : s.finalLayerId())
       if (!s.finalId || !lid) { useSession.getState().toast(below ? 'Pick the layer the processing starts from' : 'A pass runs on a character layer or the plate', 'info'); return false }
-      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: s.passScope, words: s.passWords.trim() || null, seed: s.passSeed } })
+      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: below ? 'below' : s.passScope, words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
-      useSession.getState().toast(below ? `${PASS_LABEL[s.passPreset]} pass queued over the stack from the layer down — a processing layer lands above it`
+      useSession.getState().toast(below ? `${PASS_LABEL[s.passPreset]} pass queued over the stack from the layer down — a new step lands above it`
         : `${PASS_LABEL[s.passPreset]} pass queued on the layer — its take lands as the layer's source`
         + (s.passPreset === 'face' || s.passPreset === 'lipsync' ? ' (several jobs: the head in batches, then the paste)' : ''), 'success')
       void get().reload()

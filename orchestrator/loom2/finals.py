@@ -9,6 +9,7 @@ from __future__ import annotations
 import functools
 import shutil
 import threading
+import uuid
 from pathlib import Path
 from typing import Any, Literal
 
@@ -152,7 +153,7 @@ class ProcessingLayer(BaseModel):
     it, the pass's frames frozen as footage the composition shows right above that layer (`processing/<id>/frames/`). The composition
     says it is stale when the layers below changed since (their signature)."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    id: str                                        # proc_<above>
+    id: str                                        # proc_<above> (the first step on a layer), else proc_<hex> (PO2a: every run its own)
     above: str                                     # the final layer it sits above: that layer and everything below went into it
     preset: str
     strength: float
@@ -748,6 +749,19 @@ class FinalStore:
     def processing_dir(self, fid: str, pid: str) -> Path:
         """D118 (AE4e): a processing layer's folder — `in/` (the stack below, rendered) and `frames/` (the pass's result)."""
         return self.folder(fid) / "processing" / plain_name(pid)       # review K89
+
+    def next_processing_id(self, f: Final, above: str) -> str:
+        """PO2a (D204, proto02 08 R1): a new processing layer's id — every run of a step is a layer of its own beside the earlier attempts
+        (never written over them). The first step on a final layer keeps AE4e's `proc_<layer>`; any other (a second attempt, a step started
+        from another step) a fresh one. A folder already there (a job before this one, still running) counts as taken."""
+        taken = {p.id for p in f.processing} | {d.name for d in (self.folder(f.id) / "processing").glob("*") if d.is_dir()}
+        first = f"proc_{above}"
+        if not above.startswith("proc_") and first not in taken and plain_name(first) not in taken:
+            return first
+        while True:
+            pid = f"proc_{uuid.uuid4().hex[:8]}"
+            if pid not in taken:
+                return pid
 
     @_locked
     def set_processing(self, fid: str, rec: ProcessingLayer) -> Final:

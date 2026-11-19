@@ -1190,6 +1190,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/composition/layer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Composition Layer Add
+         * @description PO2b (D204, proto02 08 S2 · R4): a layer by hand on the Post — an adjustment layer, a solid, a still or a clip from the Bin, a
+         *     duplicate — right above the picked layer; `result` is its engine layer. Not the draft's: a new draft never touches it.
+         */
+        post: operations["composition_layer_add_finals__fid__composition_layer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/composition/layers": {
         parameters: {
             query?: never;
@@ -11410,6 +11431,27 @@ export interface components {
             status: string;
             window: components["schemas"]["BoxTrack"];
         };
+        /**
+         * LayerByHand
+         * @description PO2b (D204, S2): a layer added by hand — its kind, where (above that engine layer; the top when none) and what it needs.
+         */
+        LayerByHand: {
+            /** Above */
+            above?: number | null;
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Color */
+            color?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "adjustment" | "solid" | "still" | "clip" | "duplicate";
+            /** Layer */
+            layer?: number | null;
+            /** Name */
+            name?: string | null;
+        };
         /** LayoutReply */
         LayoutReply: {
             /** Revision */
@@ -20093,6 +20135,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_layer_add_finals__fid__composition_layer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayerByHand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompositionResult"];
                 };
             };
             /** @description Validation Error */

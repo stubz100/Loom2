@@ -17938,3 +17938,18 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
   scenario: three takes listed, the render among them, *Use* on the first makes it the clip and Post offers it; the header has the shot ▾
   only; two scenarios brought along: Clay's header asserted the shot ▾ alone, the Extend scenario records its clip as the
   shot's take before opening it). No backend change. Screenshots on the walk copy of Followed (`.docs/proto02/08-shots/po1c-*.jpg`).
+
+## 2026-11-19 05:48 — PO2a–b (D204): every step a layer, steps chained, layers by hand
+
+- **PO2a (R1, R3):** `FinalStore.next_processing_id` (the first step on a layer keeps `proc_<layer>`, the rest a fresh `proc_<hex>`; a folder
+  already there counts as taken); `render_below` and the pass route take any composition layer as the point, a step included (`layer_pass`
+  with a step's id: no layer job list, seed 0 unless given); `_sync_processing` adds the new attempt above the earlier ones at its point (by
+  `index`), names it *#n*, switches the earlier ones off; a step on a step is named for the step under it. Inspector: a step's panel and
+  *A next step from here* under it; *Run again* = a new attempt. AE4e's test now asserts two attempts and a chained third.
+- **PO2b (S2, R4):** `CompositionStore.add_layer` + `POST /finals/{fid}/composition/layer` (adjustment · solid #hex · still · clip ·
+  duplicate, above an engine layer or the top; Bin files copied under `added/`); *Add layer ▾* on the strip, *Add above ▸* on a lane's menu,
+  `anim.final.layer.adjustment` / `.duplicate`, a Bin drop on the viewer. Hand layers survive a new draft (offline test).
+- R2 kept as takes (a figure's pass must stay under her matte) — recorded in proto02 08 §7.8.
+- Checks: offline 937 + the new test_post_layers_po2 and the extended AE4e (pass), the route snapshot +1; Vitest 841 + 3 skipped; lint 56;
+  e2e — the D111 scenario runs a step again (two lanes, the first's eye off), chains a third from it, removes all three; the take scenario
+  adds an adjustment layer and a black solid (picked once made). Next: PO2c compare, PO2d snapshots.

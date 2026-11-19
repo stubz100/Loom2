@@ -1195,20 +1195,23 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     store = FinalStore(ws)
     f = await asyncio.to_thread(store.get, fid)
     layer = next((x for x in f.layers if x.id == lid), None) if f else None
-    if f is None or layer is None:
+    step = next((p for p in f.processing if p.id == lid), None) if f and body.scope == "below" else None   # PO2a (R3): a step on a step
+    if f is None or (layer is None and step is None):
         raise HTTPException(404, "final or layer not found")
     if body.scope == "below":                                         # AE4e: the stack from this layer down — any layer the composition has
         if body.preset in ("face", "lipsync"):
             raise HTTPException(422, "the face pass runs on a character layer, not over the stack below")
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
-        if c0 is None or not any(cl.id == lid and cl.kind != "processing" for cl in c0.layers):
+        if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
+    elif layer is None:
+        raise HTTPException(404, "final or layer not found")
     elif layer.kind not in ("figure", "plate"):
         raise HTTPException(422, "a pass runs on a character layer or the plate for now")
     elif layer.frames_done != f.frames:
         raise HTTPException(422, f"{layer.name} has no frames yet — make the layer first")
     variant = svc.app.settings.variant
-    seed = layer.seed if body.seed is None else body.seed
+    seed = (layer.seed if layer is not None else 0) if body.seed is None else body.seed
     recipe: dict[str, Any] = {"kind": "layer_pass", "final_id": fid, "layer_id": lid, "preset": body.preset, "strength": body.strength, "seeds": [seed], "scope": body.scope}
     payload: dict[str, Any] = {"layer": lid, "pass": body.preset, "strength": body.strength, "scope": body.scope}
     if body.preset in ("face", "lipsync"):                                # AE4c (E29b): the head as its own layer, in steps (D164: owed.py's, shared)
@@ -1233,7 +1236,8 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     except ValueError as e:
         raise HTTPException(422, str(e))
     await svc.queue.flush()
-    f = await asyncio.to_thread(store.add_job, fid, lid, jobs[0].id)
+    if layer is not None:                                             # PO2a: a step on a step rides on the final (its origin), no layer's list
+        f = await asyncio.to_thread(store.add_job, fid, lid, jobs[0].id)
     svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
     return {"job_id": jobs[0].id}
 
@@ -1473,6 +1477,42 @@ async def composition_command(svc: Svc, fid: str, body: CompositionCommand):
     except EffectCraftError as e:
         raise _ec_error(e)
     return {"result": result, "composition": c.model_dump()}
+
+
+class LayerByHand(BaseModel):
+    """PO2b (D204, S2): a layer added by hand — its kind, where (above that engine layer; the top when none) and what it needs."""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["adjustment", "solid", "still", "clip", "duplicate"]
+    above: int | None = None                       # the engine layer it goes right above
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")   # a solid's
+    name: str | None = Field(default=None, max_length=120)
+    asset_id: str | None = None                    # a still or a clip: the Bin's picture or video
+    layer: int | None = None                       # a duplicate: the engine layer copied
+
+
+@router.post("/finals/{fid}/composition/layer", response_model=CompositionResult)
+async def composition_layer_add(svc: Svc, fid: str, body: LayerByHand):
+    """PO2b (D204, proto02 08 S2 · R4): a layer by hand on the Post — an adjustment layer, a solid, a still or a clip from the Bin, a
+    duplicate — right above the picked layer; `result` is its engine layer. Not the draft's: a new draft never touches it."""
+    cs, f = await _final_for_composition(svc, fid)
+    src, name = None, body.name
+    if body.kind in ("still", "clip"):
+        _, cat, _ = svc.require_project()
+        a = await asyncio.to_thread(cat.get, body.asset_id) if body.asset_id else None
+        if a is None or a.kind != ("image" if body.kind == "still" else "video"):
+            raise HTTPException(422, f"a {body.kind} is {'a picture' if body.kind == 'still' else 'a video'} of the Bin")
+        src = cat.abs_path(a)
+        name = name or (a.prompt_text or "")[:40] or ("Still" if body.kind == "still" else "Clip")
+    try:
+        lid, c = await asyncio.to_thread(cs.add_layer, f, svc.effectcraft, body.kind, body.above, color=body.color, name=name, src=src,
+                                         asset_id=body.asset_id, layer=body.layer)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except EffectCraftError as e:
+        raise _ec_error(e)
+    return {"result": lid, "composition": c.model_dump()}
 
 
 @router.post("/finals/{fid}/composition/property", response_model=CompositionResult)

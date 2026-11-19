@@ -14757,6 +14757,85 @@
         "title": "LayerBoxes",
         "type": "object"
       },
+      "LayerByHand": {
+        "additionalProperties": false,
+        "description": "PO2b (D204, S2): a layer added by hand — its kind, where (above that engine layer; the top when none) and what it needs.",
+        "properties": {
+          "above": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Above"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "kind": {
+            "enum": [
+              "adjustment",
+              "solid",
+              "still",
+              "clip",
+              "duplicate"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "LayerByHand",
+        "type": "object"
+      },
       "LayoutReply": {
         "properties": {
           "revision": {
@@ -34560,6 +34639,59 @@
           }
         },
         "summary": "Composition Frame",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/composition/layer": {
+      "post": {
+        "description": "PO2b (D204, proto02 08 S2 · R4): a layer by hand on the Post — an adjustment layer, a solid, a still or a clip from the Bin, a\nduplicate — right above the picked layer; `result` is its engine layer. Not the draft's: a new draft never touches it.",
+        "operationId": "composition_layer_add_finals__fid__composition_layer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayerByHand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Layer Add",
         "tags": [
           "finals"
         ]

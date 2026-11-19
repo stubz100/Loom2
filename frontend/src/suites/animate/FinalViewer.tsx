@@ -11,6 +11,7 @@ import { Help } from '../../frame/Help'
 import { showMenu } from '../../frame/ContextMenu'
 import { LaneSwitches } from './FinalEditor'
 import { layerMenu } from './layerMenu'
+import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { useSession } from '../../store/session'
 import { fmtTime } from './animateStore'
 import { chainXf, chipText, deltaToLayer, layerXf, maskPathD, snapTime, toLayerPx, useComposition, xfAttr, xfScale, type Xf } from './compositionStore'
@@ -44,6 +45,10 @@ export function FinalViewer() {
   const [drag, setDrag] = useState<Drag | null>(null)
   const [settling, setSettling] = useState<{ dx: number; dy: number } | null>(null)   // viewport check: a move shown where it was dropped until it is applied
   useEffect(() => { const t = window.setInterval(() => void useComposition.getState().tick(), 250); return () => window.clearInterval(t) }, [])
+  // PO2b (D204, S2): a picture or a clip of the Bin dropped on the viewer — a layer of its own right above the picked layer (the top when none)
+  const { ref: dropRef, over: dropOver } = useDropTarget((p) => !!useComposition.getState().comp && onlyAssets(p) && p.items.length === 1 && p.items[0].media !== 'mesh',
+    (p) => { const it = p.items[0]; void useComposition.getState().addLayer(it.media === 'video' ? 'clip' : 'still', { asset_id: it.id }) },
+    (p) => (onlyAssets(p) && p.items.length === 1 && p.items[0].media !== 'mesh' ? { ok: true, label: `A layer above ${selName ?? 'the stack'}` } : { ok: false, reason: 'One picture or clip of the Bin makes a layer' }))
   useEffect(() => () => useComposition.getState().togglePlay(false), [])
   useEffect(() => {                                                       // Esc drops the points tool's shape
     if (maskTool !== 'poly') return
@@ -114,7 +119,7 @@ export function FinalViewer() {
     ? { left: Math.min(drag.x0, drag.x0 + drag.dx) - drag.vbox.left, top: Math.min(drag.y0, drag.y0 + drag.dy) - drag.vbox.top, width: Math.abs(drag.dx), height: Math.abs(drag.dy) } : null
   const side = shown?.side ?? 'half'
   return (
-    <div className="anim-stage final-viewer" data-final={final.id} data-editing={editing ? 'true' : undefined}>
+    <div ref={dropRef} className={`anim-stage final-viewer${dropOver ? ' drop-over' : ''}`} data-final={final.id} data-editing={editing ? 'true' : undefined}>
       <div ref={view} className={`anim-view final-view${maskTool !== 'off' ? ' masking' : ''}`}>
         {shown ? <div className="frame-box">
           <img ref={img} className={`final-frame ${selected !== null ? 'movable' : ''}`} src={before ?? shown.url} alt="" draggable={false} data-side={shown.side} data-before={before ? 'true' : undefined}

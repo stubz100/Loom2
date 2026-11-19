@@ -74,7 +74,8 @@ async def test_processing_layer(tmp_path: Path, object_info: dict):
         paths = [str(it.get("path") or (it.get("kind") or {}).get("path") or "").replace("\\", "/") for it in pj["items"].values()]
         assert any("processing/proc_fig/frames/0000.png" in p for p in paths)
         assert cs.sync_sources(f2, ec).revision == c.revision                            # nothing moved: no save
-        # a change below (the plate moved) makes it stale; run again replaces the footage and clears it
+        # a change below (the plate moved) makes it stale; PO2a (R1): running it again adds a second attempt beside it — on top, the first
+        # kept but switched off (its eye brings it back), not stale itself any more than it was
         plate = next(cl for cl in c.layers if cl.id == "plate")
         cs.command(f2, ec, "layer.timing", {"layers": [plate.layer], "delta": 0.0625})
         c = cs.get(f2)
@@ -84,14 +85,38 @@ async def test_processing_layer(tmp_path: Path, object_info: dict):
         j2 = await rig.wait(job.id, timeout=120)
         assert j2.status == "done", (j2.error, j2.log_tail[-5:])
         f3 = store.get(f.id)
-        rec = next(p for p in f3.processing if p.id == "proc_fig")
-        assert rec.job_id == j2.id and rec.strength == 0.2 and rec.signature != sig and len(f3.processing) == 1
+        assert len(f3.processing) == 2 and next(p for p in f3.processing if p.id == "proc_fig").job_id == j.id     # the first attempt as it was
+        rec2 = next(p for p in f3.processing if p.id != "proc_fig")
+        assert rec2.id.startswith("proc_") and rec2.above == "fig" and rec2.job_id == j2.id and rec2.strength == 0.2 and rec2.signature != sig
         ec = EffectCraft(rig.app)
         c = cs.sync_sources(f3, ec)
-        assert c.processing["proc_fig"] == pl.layer and c.processing_jobs["proc_fig"] == j2.id and c.processing_stale == {"proc_fig": False}
-        assert sum(1 for l in cs.layers(f3, ec) if l["name"].startswith("Processed")) == 1
-        # dropped on the final: the layer goes on sync
+        assert c.processing["proc_fig"] == pl.layer and c.processing_jobs[rec2.id] == j2.id and c.processing_stale == {"proc_fig": True, rec2.id: False}
+        stack = cs.layers(f3, ec)
+        order = [l["id"] for l in stack]
+        assert order.index(c.processing[rec2.id]) < order.index(pl.layer) < order.index(fig.layer)                  # the new on top of the first, both over Mara
+        by = {l["id"]: l for l in stack}
+        assert by[c.processing[rec2.id]]["name"] == "Processed · Clean up #2 (Mara down)"
+        sw = lambda lid: json.loads(cs.ecproj(f.id).read_text(encoding="utf-8"))   # noqa: E731
+        engine = {int(l["id"]): l for l in cs._comp_layers(sw(0))}
+        assert engine[pl.layer]["switches"]["video"] is False and engine[c.processing[rec2.id]]["switches"]["video"] is True
+        # PO2a (R3): a step started from that step — the stack from it down rendered (the step itself and what is below it), its layer on top
+        ec.stop()
+        job = rig.queue.submit({**data, "layer_id": rec2.id}, origin=JobOrigin(suite="stage", surface="final_layer", ref=f.id, payload={"layer": rec2.id, "pass": "cleanup", "scope": "below"}))[0]
+        j3 = await rig.wait(job.id, timeout=120)
+        assert j3.status == "done", (j3.error, j3.log_tail[-5:])
+        f5 = store.get(f.id)
+        rec3 = next(p for p in f5.processing if p.job_id == j3.id)
+        assert rec3.above == rec2.id and rec3.below[0] == c.processing[rec2.id] and fig.layer in rec3.below
+        ec = EffectCraft(rig.app)
+        c = cs.sync_sources(f5, ec)
+        order = [l["id"] for l in cs.layers(f5, ec)]
+        assert order.index(c.processing[rec3.id]) < order.index(c.processing[rec2.id])
+        assert next(cl for cl in c.layers if cl.id == rec3.id).name == "Processed · Clean up (Clean up #2 down)"
+        assert c.processing_stale[rec3.id] is False
+        # dropped on the final: the layers go on sync
+        f4 = store.remove_processing(f.id, rec3.id)
         f4 = store.remove_processing(f.id, "proc_fig")
+        f4 = store.remove_processing(f.id, rec2.id)
         assert f4.processing == [] and not d.exists()
         c = cs.sync_sources(f4, ec)
         assert c.processing == {} and not any(cl.kind == "processing" for cl in c.layers) and not any(l["name"].startswith("Processed") for l in cs.layers(f4, ec))
@@ -127,5 +152,10 @@ def test_processing_routes(tmp_path: Path):
         assert cl.delete(f"/finals/{f.id}/processing/proc_nope", headers=H).status_code == 404
         fs = FinalStore(svc.ws)
         fs.set_processing(f.id, ProcessingLayer(id="proc_box", above="box", preset="creative", strength=0.3, model_id="m", job_id="job_x", frames=N, made_at="now", signature="s", below=[]))
+        # PO2a (R3): a step started from a step — the route takes the step's id as the point (over the stack below only)
+        fs.set_processing(f.id, ProcessingLayer(id="proc_box", above="box", preset="creative", strength=0.3, model_id="m", job_id="job_y", frames=N, made_at="now", signature="s", below=[]))
+        assert cl.post(f"/finals/{f.id}/layers/proc_box/pass", json={"preset": "cleanup", "scope": "layer"}, headers=H).status_code == 404
+        r = cl.post(f"/finals/{f.id}/layers/proc_box/pass", json={"preset": "cleanup", "strength": 0.2, "scope": "below"}, headers=H)
+        assert r.status_code == 422 and "composition" in r.json()["detail"]                  # the step's layer is not in the composition yet
         r = cl.delete(f"/finals/{f.id}/processing/proc_box", headers=H)
         assert r.status_code == 200 and r.json()["final"]["processing"] == [] and r.json()["composition"]["processing"] == {}

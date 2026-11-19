@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .config import REPO_ROOT
 from .effectcraft import EffectCraft
 from .finals import Final, FinalStore
-from .fsio import atomic_write_json, atomic_write_text, read_json, utc_now
+from .fsio import atomic_write_json, atomic_write_text, plain_name, read_json, utc_now
 from .tools.outline import outline, resample
 from .workspace import Workspace
 
@@ -520,6 +520,53 @@ class CompositionStore:
         return self._edited(f, ec, c)
 
     @_held
+    def add_layer(self, f: Final, ec: EffectCraft, kind: str, above: int | None = None, *, color: str | None = None, name: str | None = None,
+                  src: Path | None = None, asset_id: str | None = None, layer: int | None = None) -> tuple[int, Composition]:
+        """PO2b (D204, proto02 08 S2 · R4): a layer added by hand — an adjustment layer (its effects colour everything below it), a solid, a
+        still or a clip from the Bin (copied under the final's `added/`, so the project moves as one), or a duplicate of a layer — placed
+        right above `above` (the top of the stack when none). Not a part of the draft: refreshing the draft never touches it; its own
+        layer to hide, mask, key, grade. One save."""
+        c = self._open(f, ec)
+        engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        if above is not None and above not in engine:
+            raise KeyError(f"the composition has no layer {above}")
+        if above is None and engine:
+            above = min(engine, key=lambda x: int(engine[x].get("index") or 0))
+        if kind in ("adjustment", "solid"):
+            if above is not None:
+                ec.command("layer.select", {"layers": [above]})              # the engine inserts a new solid above the selected layer
+            params: dict[str, Any] = {"name": name} if name else {}
+            if kind == "solid":
+                params["color"] = color or "#000000"
+            lid = int(ec.command("layer.newAdjustment" if kind == "adjustment" else "layer.newSolid", params)["layer"])
+        elif kind == "duplicate":
+            if layer is None or layer not in engine:
+                raise KeyError(f"the composition has no layer {layer}")
+            made = ec.command("edit.duplicate", {"layers": [layer]})
+            ids = made if isinstance(made, list) else (made or {}).get("layers") or []
+            if not ids:
+                raise ValueError("the layer was not duplicated")
+            lid = int(ids[0])
+        elif kind in ("still", "clip"):
+            if src is None or not src.is_file():
+                raise ValueError("the picture's file is not there")
+            d = self.folder(f.id) / "added"
+            d.mkdir(parents=True, exist_ok=True)
+            dst = d / f"{plain_name(asset_id or src.stem)}{src.suffix.lower()}"
+            if not dst.is_file():
+                shutil.copyfile(src, dst)
+            r = ec.command("file.import", {"paths": [str(dst)], "sequence": False})
+            if r.get("errors") or not r.get("items"):
+                raise ValueError(f"import {dst.name}: {'; '.join(map(str, r.get('errors') or ['no item']))}")
+            index = engine[above].get("index") if above is not None else None
+            lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0, **({"index": int(index)} if index else {})})["layer"])
+            if name:
+                ec.command("layer.rename", {"layer": lid, "name": name})
+        else:
+            raise ValueError("a layer by hand is an adjustment layer, a solid, a still, a clip or a duplicate")
+        return lid, self._edited(f, ec, c)
+
+    @_held
     def remove_audio(self, f: Final, ec: EffectCraft, layer: int) -> Composition:
         """The audio layer taken out of the composition (selected, cleared) and off the record; the WAV stays for another attach."""
         c = self._open(f, ec)
@@ -575,22 +622,29 @@ class CompositionStore:
         labels = {"cleanup": "Clean up", "creative": "Creative"}
         changed = False
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
-        for rec in f.processing:
+        for rec in sorted(f.processing, key=lambda p: p.made_at):            # PO2a: the earlier attempts first, the newest lands on top
             first = store.processing_dir(f.id, rec.id) / "frames" / "0000.png"
             if not first.is_file():
                 continue
             eid = c.processing.get(rec.id)
-            point = next((cl for cl in c.layers if cl.id == rec.above and cl.kind != "processing"), None)
+            point = next((cl for cl in c.layers if cl.id == rec.above), None)   # PO2a (R3): a step may sit on another step
             if eid is None or eid not in engine:
                 if point is None or point.layer not in engine:
                     continue
                 r = ec.command("file.import", {"paths": [str(first)], "sequence": True, "frameRate": f.rate})
                 if r.get("errors") or not r.get("items"):
                     raise ValueError(f"import {first.parent.name}: {'; '.join(map(str, r.get('errors') or ['no item']))}")
-                index = engine[point.layer].get("index")
-                lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0, **({"index": int(index)} if index else {})})["layer"])
-                name = f"Processed · {labels.get(rec.preset, rec.preset)} ({point.name} down)"
+                # PO2a (D204, R1): the earlier attempts on the same point stay — the new one goes above them all, they are switched off
+                # (one click shows an earlier one again: the revert is a layer's eye)
+                earlier = [c.processing[p.id] for p in f.processing if p.above == rec.above and p.id != rec.id and c.processing.get(p.id) in engine]
+                index = min((int(engine[x]["index"]) for x in [point.layer, *earlier] if engine[x].get("index")), default=None)
+                lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0, **({"index": index} if index else {})})["layer"])
+                pname = point.name.removeprefix("Processed · ").split(" (")[0] if point.kind == "processing" else point.name
+                name = f"Processed · {labels.get(rec.preset, rec.preset)}{f' #{len(earlier) + 1}' if earlier else ''} ({pname} down)"
                 ec.command("layer.rename", {"layer": lid, "name": name})
+                if earlier:
+                    ec.command("layer.setSwitch", {"layers": earlier, "switch": "video", "value": False})
+                engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}   # the indexes moved
                 c.processing[rec.id] = lid
                 c.processing_jobs[rec.id] = rec.job_id
                 c.layers = [cl for cl in c.layers if cl.id != rec.id] + [CompositionLayer(id=rec.id, kind="processing", name=name, layer=lid)]

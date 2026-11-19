@@ -199,7 +199,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | --- | --- | --- |
 | **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
 | **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
-| **PO2** | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
+| **PO2** a–b ✓ 05:48 (c–d next) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
@@ -243,3 +243,20 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
   folded, *older finals (n)*: those made before PO1 or for a retired version, each openable and removable (asks first; the folder goes, a
   clip it rendered stays). Followed's shot 2 shows its Post and two older finals.
 - Screenshots on the walk copy: `08-shots/po1c-01-clay-takes.jpg`, `po1c-02-post-older.jpg`, `po1c-03-shots-header.jpg`.
+
+### 7.8 PO2a–b built (2026-11-19 05:48)
+
+- **PO2a — every step a layer of its own (R1, R3).** A pass over everything below writes a new step each run (`FinalStore.next_processing_id`:
+  the first on a layer keeps `proc_<layer>`, every other a fresh id) — never over an earlier one. The new step lands above the earlier
+  attempts at the same point, named *#2*, *#3*; the earlier ones are kept and switched off (their eye brings them back — the revert is a
+  layer's eye). A step can start from another step: pick a step's lane, the Inspector shows the step and, under it, *A next step from here*
+  (over that step and everything below it, a new layer above). *Run again* is a new attempt. Removing a step leaves the others.
+- **R2 stays a take, by design.** A pass on one layer's own frames (Face, Lip-sync, Clean up on a figure or the plate) remains a take beside
+  the layer's *Original* — several attempts side by side, the original one click away — because a figure's take must stay under her matte
+  and her parent. Steps over the whole picture are layers.
+- **PO2b — layers by hand (S2, R4).** *Add layer ▾* on the strip (and *Add above ▸* on a lane's menu): an adjustment layer, a solid (five
+  colours or #rrggbb), a still or a clip of the Bin (the newest ten of each, by name — or dragged from the Bin onto the viewer), a duplicate
+  of the picked layer; right above the picked layer (the top when none), picked once made. Bin files are copied under the final's `added/`
+  (the project moves as one). Not the draft's: bringing a new draft in leaves them where they are (tested).
+- EffectCraft 0.12 checked: `layer.newAdjustment`, `layer.newSolid` (`#hex`), `edit.duplicate` (a list of ids, each copy above its
+  original), `layer.addItem`'s `index` (1-based, above the layer there); the fake engine learned them.

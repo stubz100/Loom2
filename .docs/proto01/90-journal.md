@@ -18062,3 +18062,25 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - **Fixed on the way:** the finisher's frame list skipped text outputs (a read's keypoints have no file); `rs1.test.ts` (World) raised ten
   unhandled fetch errors under jsdom (picking an entity loads its group and bin) — the client pointed at a stub there.
 - Checks: offline 957, Vitest 842 + 3 skipped (no unhandled errors), lint 56, e2e 96/96 alone (95 in the full run; the D111 scenario again after its check moved to D208).
+
+## 2026-11-19 20:03 — E73: Followed shot 2's plate changes three times — keys from the first vs projected and filled
+
+- **Why.** The author saw the street (and the two passers-by) change three times in PO5b's video. Cause: the Layered build's plate
+  (2026-11-04, D184's hybrid) is one LTX-2.3 clip through three key pictures (frames 0, 80, 160), each a stage shot generated on its own
+  from that frame's clay with no picture in common — three inventions of the street, morphed one into the next. The Face step is not
+  involved (0 levels outside the head).
+- **E73** (`engine/spikes/e73_plate_keys.py`, on a copy of the walk project, one GPU job at a time, no fault):
+  - **K, keys from the first:** the stage shots at 80 / 160 again (the same clay, words, seeds) with frame 0's picture as image 2 ("the same
+    street"), then the same LTX clip — 65 + 16 s at ≤ 8.1 GB, the clip 268 s at 8.0 GB. One street throughout, but the reference wins over
+    the clay: the keys repeat frame 0's framing and people (side by side, where the clay at 160 has them far apart), so the clip barely
+    moves (frame-to-frame median 1.85 against the original's 9.75) and a stray walker appears.
+  - **P, projected and filled (PF1):** frame 0's picture cast along the path by Stage, 38 keyframes each filled by Klein (8–11 % of the
+    pixels) — 1724 s of Fills (≈ 45 s each) + the projection, ≤ 6.9 GB. The camera moves as the clay does (median 4.8), but the set is a
+    clay box and the camera travels far: by frame 80 the side walls are stretched streaks of the one picture and the passers-by are flat
+    paint shrinking into the distance. The Fills only cover what was never seen; stretched pixels are not counted as bad.
+  - Sheet `engine/spikes/out/e73/sheet.jpg`, video `e73_plates.mp4` (O | K | P), `keys_vs_clay.jpg`.
+- **Reading.** Neither fixes the plate as it is: K keeps the place but loses the move and the blocking; P keeps the move but needs real
+  geometry (a built set, CW7) or a short travel to project onto. Next is the author's call (proposals in the reply: a K with a bare-street
+  reference and softer beats; PF1 on the built set; one still along the path with no beats).
+- Fixed on the way (spike only): PF1's browser driver opened the old shell's `?suite=stage` — the new shell loads Stage with Clay
+  (`engine/spikes/e73_pf1_browser.cjs`); `scripts/pf1_browser.cjs` is owed the same port.

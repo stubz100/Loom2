@@ -49,6 +49,18 @@
 .final-viewer .final-chip[data-side="full"] { color: var(--fg); }
 .final-viewer .final-chip[data-busy] { border: 1px solid var(--accent); }
 .final-viewer .frame-box { position: absolute; inset: 0; line-height: 0; }   /* the image and the mask overlay fill the view; both centre the picture (object-fit contain / viewBox meet), so they coincide */
+/* PO2c (D204, S4): the compare — the picture without the picked layer over it (a wipe, the difference) or beside it */
+.final-viewer img.compare-b { position: absolute; inset: 0; pointer-events: none; }
+.final-viewer img.compare-b.diff { mix-blend-mode: difference; }
+.final-viewer .wipe-handle { position: absolute; top: 0; bottom: 0; width: 14px; margin-left: -7px; cursor: ew-resize; touch-action: none; }
+.final-viewer .wipe-handle::after { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+.final-viewer .compare-side { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--media-bg); line-height: normal; }
+.final-viewer .compare-side figure { margin: 0; position: relative; min-width: 0; }
+.final-viewer .compare-side img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.final-viewer .compare-side figcaption, .final-viewer .compare-tags span { position: absolute; top: 8px; background: var(--overlay); color: var(--fg2); padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 1.5; }
+.final-viewer .compare-side figcaption { left: 8px; }
+.final-viewer .compare-tags { pointer-events: none; line-height: normal; }
+.final-viewer .compare-tags span:first-child { left: 12px; } .final-viewer .compare-tags span:last-child { right: 72px; }
 .final-viewer .mask-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .final-viewer .mask-overlay .mask path { fill: rgba(120, 150, 255, .08); stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 3; opacity: .6; pointer-events: none; }   /* review K116: an outline is picked by its .hit stroke; a press inside reaches the frame (the layer moves) */
 .final-viewer .mask-overlay .mask path { animation: ants .8s linear infinite; }   /* D116: the boundary moves, so it reads against any picture */
@@ -241,6 +253,9 @@
 .final-pick .meta { color: var(--fg3); font-size: 11px; }
 .final-older { margin-top: 4px; } .final-older > summary { cursor: pointer; color: var(--fg2); font-size: 12px; padding: 2px 0; }   /* PO1c (D205): the shot's older finals */
 .final-older .final-pick { grid-template-columns: 1fr auto auto; margin-top: 4px; } .final-older .final-pick .meta { grid-column: 1 / -1; grid-row: 2; }
+.final-history .snap-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }   /* PO2d: the composition's snapshots */
+.final-history .snap-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); }
+.final-history .snap-list small { display: block; color: var(--fg3); font-size: 11px; }
 .final-output .verbs { display: flex; gap: 6px; margin-top: 6px; }
 .final-output .render-settings h4 { margin: 10px 0 4px; }
 .final-output .render-settings .chk { display: flex; align-items: center; gap: 6px; margin: 3px 0; }

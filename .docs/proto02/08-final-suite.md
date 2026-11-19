@@ -199,7 +199,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | --- | --- | --- |
 | **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
 | **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
-| **PO2** a–b ✓ 05:48 (c–d next) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
+| **PO2** ✓ (a–b 05:48, c–d 06:13) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
@@ -260,3 +260,18 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
   (the project moves as one). Not the draft's: bringing a new draft in leaves them where they are (tested).
 - EffectCraft 0.12 checked: `layer.newAdjustment`, `layer.newSolid` (`#hex`), `edit.duplicate` (a list of ids, each copy above its
   original), `layer.addItem`'s `index` (1-based, above the layer there); the fake engine learned them.
+
+### 7.9 PO2c–d built (2026-11-19 06:13)
+
+- **PO2c — compare (S4).** Beside *Before* in the transport: *Wipe*, *Side by side*, *Difference* — the picture against the same frame
+  without the picked layer (`GET …/composition/frame?without=<layer>`: its video off for that frame only, undone; nothing saved). The wipe's
+  line is dragged (with the layer left, without right); side by side shows both; the difference is black where the layer changes nothing.
+  The other picture follows the playhead at rest, the picked layer and each edit. Again: off.
+- **PO2d — snapshots (S5).** The composition (its project and record) is kept under `snapshots/<id>/` before every rebuild — a new draft
+  brought in, the layered build brought in, the composition made again, a restore — and by hand (*Keep a snapshot*); the last 20. Post's
+  column has a *Snapshots* section: each with why, when, its revision and its layer count, *Restore…* (asks; the one there now kept first, so a
+  restore is undone by restoring that one; the revision moves on; steps made or dropped since come back in line with the final's record).
+  A snapshot keeps the edits, not the frames: the footage stays as it is now.
+- Screenshots on the walk copy (Followed, shot 2, Nora picked): `08-shots/po2-01-wipe.jpg`, `po2-02-side.jpg`, `po2-03-diff.jpg`,
+  `po2-04-add-layer.jpg`, `po2-05-snapshots.jpg` (an adjustment layer added and a snapshot kept on the copy). No GPU job was run: the steps
+  over the stack (PO2a) are checked in the e2e.

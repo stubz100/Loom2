@@ -1,6 +1,6 @@
 // Animate commands (11 §9, 07 §3c, D32): one definition each for the transport buttons, the strip, the inspector verbs,
 // the right-click menus and the keys. Keys are accelerators for buttons that exist anyway.
-import { Workflow, ArrowLeftRight, Copy, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
+import { Workflow, ArrowLeftRight, Copy, Diff, SeparatorVertical, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, setReach, type Command, type MenuItem } from '../../frame/commands'
 import { http, unwrap, type ApiError } from '../../api/client'
 import { askText, useSession } from '../../store/session'
@@ -113,6 +113,10 @@ registerCommands([
     hint: "the shot's take becomes the composition's footage (its size and rate): the passes, the effects, the voice and the output, as a layered shot has; its render becomes the shot's clip",
     when: () => { const v = useStory.getState().shotVersion(); return !!v && v.state === 'open' && !!v.clip_id && !!v.stage_id && !cp().finalId },
     run: () => { const s = useStory.getState().shot(), v = useStory.getState().shotVersion(); if (s && v) void import('../stage/finalShot').then((m) => m.useFinals.getState().fromTake(s.id, v.id)) } },
+  // PO2c (D204, S4): the picture against the same frame without the picked layer — a wipe, side by side, the difference (again: off)
+  { id: 'anim.final.compare.wipe', scope: 'animate', label: 'Wipe', hint: 'the picture with the picked layer left of the line, without it right — drag the line', icon: SeparatorVertical, placement: ['toolbar', 'context'], when: () => atFinal() && cp().selected !== null, run: () => cp().setCompare('wipe') },
+  { id: 'anim.final.compare.side', scope: 'animate', label: 'Side by side', hint: 'the picture with the picked layer and without it, side by side', icon: Columns2, placement: ['toolbar', 'context'], when: () => atFinal() && cp().selected !== null, run: () => cp().setCompare('side') },
+  { id: 'anim.final.compare.diff', scope: 'animate', label: 'Difference', hint: 'what the picked layer changes: the difference of the picture with it and without it (black: nothing changed)', icon: Diff, placement: ['toolbar', 'context'], when: () => atFinal() && cp().selected !== null, run: () => cp().setCompare('diff') },
   { id: 'anim.final.before', scope: 'animate', label: 'Before', hint: 'the frame with every effect off; again for after', icon: BeforeIcon, placement: ['toolbar', 'context'], when: atFinal, run: () => void cp().compareBefore(!cp().before) },
   // D121 (AW2): the one transport of Animate's three levels — each runs the transport of the level on screen (transport.ts: the stage at Clay,
   // the clip at Performance, the composition at Final); the key set of D90 / D99, the same at every level and in the Episode lane

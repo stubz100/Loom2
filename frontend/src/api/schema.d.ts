@@ -1179,7 +1179,7 @@ export interface paths {
         /**
          * Composition Frame
          * @description A frame of the composition at `t` seconds as PNG, its longest side `side` (0: full size) — the viewer's preview (AP1 thin);
-         *     `before` (AE3): the same frame with every effect off, nothing saved.
+         *     `before` (AE3): the same frame with every effect off; PO2c (S4): `without` those layers (the compare) — nothing saved.
          */
         get: operations["composition_frame_finals__fid__composition_frame_get"];
         put?: never;
@@ -1329,6 +1329,50 @@ export interface paths {
          *     take on its Story shot.
          */
         post: operations["composition_render_finals__fid__composition_render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finals/{fid}/composition/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Composition Snapshots
+         * @description PO2d (D204, S5): the composition's snapshots, newest first — each kept before a rebuild (or when asked).
+         */
+        get: operations["composition_snapshots_finals__fid__composition_snapshots_get"];
+        put?: never;
+        /**
+         * Composition Snapshot Keep
+         * @description PO2d: the composition as it is now kept as a snapshot.
+         */
+        post: operations["composition_snapshot_keep_finals__fid__composition_snapshots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finals/{fid}/composition/snapshots/{sid}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Composition Snapshot Restore
+         * @description PO2d: the composition as the snapshot kept it — the one there now kept first (restore that one to undo); the footage stays as it is.
+         */
+        post: operations["composition_snapshot_restore_finals__fid__composition_snapshots__sid__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7396,6 +7440,41 @@ export interface components {
             composition: components["schemas"]["Composition"];
             /** Result */
             result: unknown;
+        };
+        /**
+         * CompositionSnapshot
+         * @description PO2d (D204, proto02 08 S5): the composition kept aside — before a rebuild writes over it (a new draft brought in, the layers made
+         *     again, the composition made again, a restore) or when the author asks. `snapshots/<id>/` holds `comp.ecproj`, `comp.json` and this.
+         */
+        CompositionSnapshot: {
+            /**
+             * Draft Rev
+             * @default 0
+             */
+            draft_rev: number;
+            /**
+             * Final Revision
+             * @default 0
+             */
+            final_revision: number;
+            /** Id */
+            id: string;
+            /**
+             * Layers
+             * @default 0
+             */
+            layers: number;
+            /** Made At */
+            made_at: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Why */
+            why: string;
         };
         /**
          * Contact
@@ -15659,6 +15738,11 @@ export interface components {
             /** Shutting Down */
             shutting_down: boolean;
         };
+        /** SnapshotList */
+        SnapshotList: {
+            /** Items */
+            items: components["schemas"]["CompositionSnapshot"][];
+        };
         /** SourceCamera */
         "SourceCamera-Input": {
             /**
@@ -20119,6 +20203,7 @@ export interface operations {
                 t?: number;
                 side?: number;
                 before?: boolean;
+                without?: number[] | null;
             };
             header?: never;
             path: {
@@ -20376,6 +20461,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_snapshots_finals__fid__composition_snapshots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_snapshot_keep_finals__fid__composition_snapshots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompositionSnapshot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_snapshot_restore_finals__fid__composition_snapshots__sid__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Composition"];
                 };
             };
             /** @description Validation Error */

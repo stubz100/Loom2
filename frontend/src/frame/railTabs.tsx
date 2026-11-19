@@ -1,6 +1,6 @@
 // Rail tab definitions per suite (07 §2): the sections of each suite's column, which its parts and the router read (B2, D159: the old
 // frame's rail is gone). A leaf module: it imports no suite.
-import { Aperture, Boxes, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Mic, MonitorPlay, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2 } from 'lucide-react'
+import { Aperture, Boxes, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Mic, MonitorPlay, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2, History } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export interface RailTab { id: string; label: string; key?: string; icon: ReactNode }
@@ -14,7 +14,7 @@ const CLAY_RAIL: RailTab[] = [{ id: 'scene', label: 'Scene', icon: <Shapes size=
 const PERFORMANCE_RAIL: RailTab[] = [shot, { id: 'performance', label: 'Performance', icon: <Aperture size={18} /> },
   { id: 'clips', label: 'Clips', icon: <Film size={18} /> }]   // AW3: a clip's details under its row, as a layer's at Final and a thing's at Clay
 const FINAL_RAIL: RailTab[] = [shot, { id: 'voice', label: 'Voice', icon: <Mic size={18} /> },   // PO0 (D204): Post's column — the layers are its timeline, the editor its Inspector
-  { id: 'output', label: 'Output', icon: <MonitorPlay size={18} /> }]
+  { id: 'output', label: 'Output', icon: <MonitorPlay size={18} /> }, { id: 'history', label: 'Snapshots', icon: <History size={18} /> }]   // PO2d
 
 export const DEFAULT_RAIL: Record<string, RailTab[]> = {
   generate: [{ id: 'prompt', label: 'Prompt', icon: <Wand2 size={18} /> }, { id: 'params', label: 'Parameters', icon: <SlidersHorizontal size={18} /> },

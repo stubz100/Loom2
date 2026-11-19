@@ -4817,6 +4817,59 @@
         "title": "CompositionResult",
         "type": "object"
       },
+      "CompositionSnapshot": {
+        "description": "PO2d (D204, proto02 08 S5): the composition kept aside — before a rebuild writes over it (a new draft brought in, the layers made\nagain, the composition made again, a restore) or when the author asks. `snapshots/<id>/` holds `comp.ecproj`, `comp.json` and this.",
+        "properties": {
+          "draft_rev": {
+            "default": 0,
+            "title": "Draft Rev",
+            "type": "integer"
+          },
+          "final_revision": {
+            "default": 0,
+            "title": "Final Revision",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "layers": {
+            "default": 0,
+            "title": "Layers",
+            "type": "integer"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "why",
+          "made_at",
+          "revision",
+          "final_revision",
+          "draft_rev",
+          "layers"
+        ],
+        "title": "CompositionSnapshot",
+        "type": "object"
+      },
       "Contact-Input": {
         "description": "AP1b (D141, proto01_UIcast 06 §2.9), the rest: what a pinned hand or foot is held to — a thing (the pin's point in its own\ntransform's space, so the hand goes with the prop it rests on) or a figure's joint (that joint's frame: a hand on another's shoulder, or\non the figure's own hip). `object_id` \"self\" is the figure itself, as a character's saved pose keeps a contact to its own joint; a\nstage's figure names the object. The point is `Pose.pins[end]`, read in that frame (frontend motion/contacts.ts).",
         "properties": {
@@ -25266,6 +25319,22 @@
         "title": "ShuttingDown",
         "type": "object"
       },
+      "SnapshotList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionSnapshot"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SnapshotList",
+        "type": "object"
+      },
       "SourceCamera-Input": {
         "properties": {
           "focal_mm": {
@@ -34575,7 +34644,7 @@
     },
     "/finals/{fid}/composition/frame": {
       "get": {
-        "description": "A frame of the composition at `t` seconds as PNG, its longest side `side` (0: full size) — the viewer's preview (AP1 thin);\n`before` (AE3): the same frame with every effect off, nothing saved.",
+        "description": "A frame of the composition at `t` seconds as PNG, its longest side `side` (0: full size) — the viewer's preview (AP1 thin);\n`before` (AE3): the same frame with every effect off; PO2c (S4): `without` those layers (the compare) — nothing saved.",
         "operationId": "composition_frame_finals__fid__composition_frame_get",
         "parameters": [
           {
@@ -34615,6 +34684,25 @@
               "default": false,
               "title": "Before",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "without",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Without"
             }
           }
         ],
@@ -35036,6 +35124,142 @@
           }
         },
         "summary": "Composition Render",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/composition/snapshots": {
+      "get": {
+        "description": "PO2d (D204, S5): the composition's snapshots, newest first — each kept before a rebuild (or when asked).",
+        "operationId": "composition_snapshots_finals__fid__composition_snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Snapshots",
+        "tags": [
+          "finals"
+        ]
+      },
+      "post": {
+        "description": "PO2d: the composition as it is now kept as a snapshot.",
+        "operationId": "composition_snapshot_keep_finals__fid__composition_snapshots_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Snapshot Keep",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/composition/snapshots/{sid}/restore": {
+      "post": {
+        "description": "PO2d: the composition as the snapshot kept it — the one there now kept first (restore that one to undo); the footage stays as it is.",
+        "operationId": "composition_snapshot_restore_finals__fid__composition_snapshots__sid__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Composition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Snapshot Restore",
         "tags": [
           "finals"
         ]

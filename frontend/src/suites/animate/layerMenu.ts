@@ -42,7 +42,7 @@ export function layerMenu(l: CompLayer): MenuItem[] {
     { cmd: 'anim.final.key.position' }, { cmd: 'anim.final.key.opacity' }, sep,
     { cmd: 'anim.final.mask.rect' }, { cmd: 'anim.final.mask.ellipse' }, { cmd: 'anim.final.mask.poly' }, { cmd: 'anim.final.mask.layer' }, { cmd: 'anim.final.mask.object' },
     { cmd: 'anim.final.mask.track' }, { cmd: 'anim.final.mask.view' }, sep,
-    { cmd: 'anim.final.trimIn' }, { cmd: 'anim.final.trimOut' }, { cmd: 'anim.final.before' }, { cmd: 'anim.final.pass.run' }, { cmd: 'anim.final.proc.again' }, { cmd: 'anim.final.proc.remove' }, sep,
+    { cmd: 'anim.final.trimIn' }, { cmd: 'anim.final.trimOut' }, { cmd: 'anim.final.before' }, { cmd: 'anim.final.compare.wipe' }, { cmd: 'anim.final.compare.side' }, { cmd: 'anim.final.compare.diff' }, { cmd: 'anim.final.pass.run' }, { cmd: 'anim.final.proc.again' }, { cmd: 'anim.final.proc.remove' }, sep,
     { cmd: 'anim.final.undo' }, { cmd: 'anim.final.redo' },
   ]
 }

@@ -22,7 +22,7 @@ export { LayerInspector } from './FinalEditor'
 import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 
-const FINAL_SECTIONS = ['shot', 'voice', 'output'] as const
+const FINAL_SECTIONS = ['shot', 'voice', 'output', 'history'] as const
 
 /** PO1a (D204, proto02 08 §7.3): the draft the Post is built on — a take of the shot, or its layered build — and, when Clay has a newer
  *  take in use, *Bring the new take in ▶*: the same Post, the footage replaced in place, every edit and layer above kept; the steps made on
@@ -163,6 +163,32 @@ function OutputSection() {
   )
 }
 
+/** PO2d (D204, proto02 08 S5): the composition's snapshots — kept before every rebuild (a new draft brought in, the layers made again, the
+ *  composition made again, a restore) and by hand; Restore… brings one back (the one there now kept first). The footage stays as it is. */
+function HistorySection() {
+  const fid = useComposition((s) => s.finalId)
+  const rev = useComposition((s) => s.comp?.revision)
+  const snaps = useComposition((s) => s.snapshots)
+  const busy = useComposition((s) => s.busy)
+  useEffect(() => { void useComposition.getState().loadSnapshots() }, [fid, rev])
+  if (!fid || rev === undefined) return <span className="hint">No composition open.</span>
+  const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+  const restore = (id: string, at: string) => void askConfirm({ title: `Restore the composition as it was ${when(at)}?`, okLabel: 'Restore',
+    text: "Its layers, their order, masks, effects and keys as they were then. The composition there now is kept as a snapshot first (restore that one to undo this). The footage stays as it is now." })
+    .then((ok) => { if (ok) void useComposition.getState().restoreSnapshot(id) })
+  return (
+    <div className="final-history" data-testid="post-snapshots">
+      <div className="verbs"><button type="button" className="quiet" disabled={busy} data-keep-snapshot onClick={() => void useComposition.getState().keepSnapshot()}
+        title="The composition as it is now kept aside — restorable">Keep a snapshot</button>
+        <Help text="A snapshot keeps the composition — its layers, their order, masks, effects, keys and steps — not the frames they show. One is kept before every rebuild (a new draft brought in, the layers made again, the composition made again, a restore), the last 20." /></div>
+      {snaps.length ? <ul className="snap-list">{snaps.map((s) => (
+        <li key={s.id} data-snapshot={s.id}><span className="name">{s.why}<small>{when(s.made_at)} · revision {s.revision} · {s.layers} layer{s.layers === 1 ? '' : 's'}</small></span>
+          <button type="button" className="quiet" disabled={busy} onClick={() => restore(s.id, s.made_at)} title="The composition as this snapshot kept it (asks first)">Restore…</button></li>))}</ul>
+        : <span className="hint">none yet</span>}
+    </div>
+  )
+}
+
 /** PO0 (D204): Post's column — the shot's finals, its voice, its output. */
 export function PostColumn({ tab }: { tab: string }) {
   const project = useSession((s) => s.project)
@@ -172,6 +198,7 @@ export function PostColumn({ tab }: { tab: string }) {
       <Sec id="shot" title="Draft"><DraftLine /><FinalPicker /></Sec>
       <Sec id="voice" title="Voice and lip-sync"><VoiceSection /></Sec>
       <Sec id="output" title="Output"><OutputSection /></Sec>
+      <Sec id="history" title="Snapshots"><HistorySection /></Sec>
     </AnimColumn>
   )
 }

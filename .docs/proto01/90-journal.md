@@ -17953,3 +17953,19 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
 - Checks: offline 937 + the new test_post_layers_po2 and the extended AE4e (pass), the route snapshot +1; Vitest 841 + 3 skipped; lint 56;
   e2e — the D111 scenario runs a step again (two lanes, the first's eye off), chains a third from it, removes all three; the take scenario
   adds an adjustment layer and a black solid (picked once made). Next: PO2c compare, PO2d snapshots.
+
+## 2026-11-19 06:13 — PO2c–d (D204): compare and snapshots — PO2 done
+
+- **PO2c (S4):** `CompositionStore.frame(…, without=)` + the frame route's `without` (the layers' video off for the frame, then `edit.undo`,
+  as AE3's *Before*); `anim.final.compare.wipe` / `.side` / `.diff` beside *Before*; the store fetches the other picture at rest
+  (`compareFor`: the composition's ident, the frame, the size, the layer); the viewer overlays it clipped at the wipe's line (a draggable
+  handle), with `mix-blend-mode: difference`, or shows the two side by side.
+- **PO2d (S5):** `CompositionSnapshot`, `CompositionStore.snapshot` / `snapshots` / `restore` (`snapshots/<id>/comp.ecproj + comp.json +
+  snapshot.json`, the last 20); kept before `make` (when one exists), the layered `relayer`, a take's redraft (in the route, before the
+  frames are swapped) and a restore; `GET / POST …/composition/snapshots`, `POST …/snapshots/{sid}/restore` (the revision moves on — the
+  viewer's cache is keyed by it — and `_sync_processing` brings the steps in line). Post's column: *Snapshots* (rail tab, *Keep a snapshot*,
+  *Restore…* asks).
+- Checks: offline 940 (the snapshot test's ordering fixed: ids by the nanosecond); Vitest 841 + 3 skipped; lint 56; audits clean; e2e 95/96 in the full run, the one (C2c's 3D joint drag in Clay) passing alone alone (the take scenario compares wipe / side / difference
+  with the black solid picked, keeps a snapshot, restores the one before the new draft — the two hand layers gone, a snapshot of the one
+  before). Screenshots on the walk copy of Followed (Nora picked), no GPU job run.
+- PO2 done (a–d). Next: PO3 Detail (DFR, D202).

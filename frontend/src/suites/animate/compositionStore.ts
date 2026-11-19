@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 import { baseUrl, getBackend, http, unwrap } from '../../api/client'
 import type { Composition, Final } from '../../api/types'
+import type { components } from '../../api/schema'
 import { useSession } from '../../store/session'
 import { registerTransport } from './transport'
 import { contextSlot } from '../../store/contexts'
@@ -38,6 +39,10 @@ export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'
 export type ProcessingRec = NonNullable<Final['processing']>[number]
+/** PO2d (D204, S5): a snapshot of the composition (kept before a rebuild, or by hand). */
+export type CompSnapshot = components['schemas']['CompositionSnapshot']
+/** PO2c (D204, S4): how the picture is compared with the same frame without the picked layer. */
+export type CompareMode = 'off' | 'wipe' | 'side' | 'diff'
 /** PO2b (D204, S2): what a layer by hand is. */
 export type LayerByHandKind = 'adjustment' | 'solid' | 'still' | 'clip' | 'duplicate'
 export interface BinPick { id: string; kind: 'image' | 'video'; label: string }
@@ -295,6 +300,19 @@ interface CompState {
   removeEffect: (uid: number) => Promise<boolean>
   /** The frame with every effect off (nothing saved), shown while on. */
   compareBefore: (on: boolean) => Promise<void>
+  // ---- PO2c (D204, S4): the compare — the picture against the same frame without the picked layer ----
+  compare: CompareMode
+  compareUrl: string | null
+  compareFor: string | null                          // the frame, size and layer the compare picture shows (fetched again when they move)
+  wipe: number                                       // the wipe's line, 0–1 across the picture: the picture with the layer left of it, without right
+  // ---- PO2d (D204, S5): snapshots of the composition ----
+  snapshots: CompSnapshot[]
+  loadSnapshots: () => Promise<void>
+  keepSnapshot: () => Promise<boolean>
+  restoreSnapshot: (id: string) => Promise<boolean>
+  setCompare: (mode: CompareMode) => void
+  setWipe: (x: number) => void
+  loadCompare: () => Promise<void>
 }
 
 const cache = new Map<string, string>()
@@ -739,6 +757,61 @@ export const useComposition = create<CompState>((set, get) => {
     toggleEffect: (uid, value) => get().command('effect.toggle', { layer: get().selected, effect: uid, value }, 'Effect'),
     resetEffect: (uid) => get().command('effect.reset', { layer: get().selected, effect: uid }, 'Reset the effect'),
     removeEffect: (uid) => get().command('effect.remove', { layer: get().selected, effect: uid }, 'Remove the effect'),
+    snapshots: [],
+    loadSnapshots: async () => {
+      const fid = get().finalId
+      if (!fid || !get().comp) { set({ snapshots: [] }); return }
+      try { const r = await unwrap(http.GET('/finals/{fid}/composition/snapshots', { params: { path: { fid } } })); if (get().finalId === fid) set({ snapshots: r.items }) }
+      catch { /* the list stays as it was */ }
+    },
+    keepSnapshot: async () => {
+      const fid = get().finalId
+      if (!fid) return false
+      const r = await http.POST('/finals/{fid}/composition/snapshots', { params: { path: { fid } } })
+      if (r.error) { useSession.getState().toast(`Snapshot: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
+      await get().loadSnapshots()
+      useSession.getState().toast('The composition kept as a snapshot', 'success')
+      return true
+    },
+    restoreSnapshot: async (id) => {
+      const fid = get().finalId
+      if (!fid) return false
+      set({ busy: true })
+      try {
+        const r = await http.POST('/finals/{fid}/composition/snapshots/{sid}/restore', { params: { path: { fid, sid: id } } })
+        if (r.error) { useSession.getState().toast(`Restore: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
+        await edited()
+        await get().loadSnapshots()
+        useSession.getState().toast('The composition as the snapshot kept it — the one before is a snapshot too', 'success')
+        return true
+      } finally { set({ busy: false }) }
+    },
+    compare: 'off', compareUrl: null, compareFor: null, wipe: 0.5,
+    setCompare: (mode) => {
+      const next = get().compare === mode ? 'off' : mode
+      if (next === 'off') { const u = get().compareUrl; if (u) URL.revokeObjectURL(u); set({ compare: 'off', compareUrl: null, compareFor: null }); return }
+      set({ compare: next })
+      void get().loadCompare()
+    },
+    setWipe: (x) => set({ wipe: Math.max(0, Math.min(1, x)) }),
+    loadCompare: async () => {
+      const { final, comp, frame, shown, selected, compare } = get()
+      const b = getBackend()
+      if (compare === 'off' || !final || !comp || !b || selected === null) return
+      const px = shown?.side === 'full' ? 0 : Math.round(Math.max(final.size.w, final.size.h) / 2)
+      const want = `${ident(comp)}:${frame}:${px}:${selected}`
+      if (get().compareFor === want) return
+      set({ compareFor: want })
+      try {
+        const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&without=${selected}`, { headers: { 'X-Loom-Token': b.token } })
+        if (!res.ok) throw new Error(`compare: ${res.status}`)
+        const url = URL.createObjectURL(await res.blob())
+        if (get().compareFor !== want || get().compare === 'off') { URL.revokeObjectURL(url); return }
+        const old = get().compareUrl
+        if (old) URL.revokeObjectURL(old)
+        set({ compareUrl: url })
+      } catch (e) { set({ error: (e as Error).message, compareFor: null }) }
+    },
     compareBefore: async (on) => {
       const old = get().before
       if (old) { URL.revokeObjectURL(old); set({ before: null }) }

@@ -90,3 +90,61 @@ def test_layers_by_hand(tmp_path: Path):
         assert cl.post(f"/finals/{fid}/draft", json={}).status_code == 200
         after = {l["id"] for l in _stack(tmp_path, fid)}
         assert {adj, solid, dup, still} <= after
+
+
+def test_the_compare_frame(tmp_path: Path):
+    """PO2c (S4): the frame without the picked layers — their video off for that frame only, then undone: nothing saved, the revision and
+    the switches as they were; a layer that is not there is refused."""
+    app = _post(tmp_path)
+    with TestClient(app, headers={"X-Loom-Token": app.state.services.app.token}) as cl:
+        assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
+        ws = Workspace(tmp_path / "p")
+        sid = cl.post("/story/flow/shots", json={"title": "Gate", "scene": "new"}).json()["shot_id"]
+        StoryStore(ws).add_take(sid, "v1", "clip", _clip(ws, tmp_path / "a", 4, 10).id, use=True)
+        fid = cl.post("/finals/from-take", json={"shot_id": sid, "version": "v1"}).json()["id"]
+        cl.post(f"/finals/{fid}/composition")
+        adj = cl.post(f"/finals/{fid}/composition/layer", json={"kind": "adjustment"}).json()
+        lid, rev = adj["result"], adj["composition"]["revision"]
+        url = f"/finals/{fid}/composition/frame"
+        plain = cl.get(url, params={"t": 0, "side": 64}).content
+        other = cl.get(url, params={"t": 0, "side": 64, "without": [lid]})
+        assert other.status_code == 200 and other.headers["content-type"] == "image/png" and other.content != plain
+        assert cl.get(url, params={"t": 0, "side": 64}).content == plain                                   # undone: the picture as it was
+        assert cl.get(f"/finals/{fid}/composition").json()["revision"] == rev
+        assert next(l for l in _stack(tmp_path, fid) if l["id"] == lid)["switches"]["video"] is True
+        assert cl.get(url, params={"t": 0, "without": [9999]}).status_code == 404
+
+
+def test_snapshots(tmp_path: Path):
+    """PO2d (S5): a snapshot before every rebuild (a new draft brought in, the composition made again) and when asked; listed newest first;
+    restoring brings the layers back as they were kept — the one there now kept first, the revision moving on."""
+    app = _post(tmp_path)
+    with TestClient(app, headers={"X-Loom-Token": app.state.services.app.token}) as cl:
+        assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
+        ws = Workspace(tmp_path / "p")
+        st = StoryStore(ws)
+        sid = cl.post("/story/flow/shots", json={"title": "Gate", "scene": "new"}).json()["shot_id"]
+        st.add_take(sid, "v1", "clip", _clip(ws, tmp_path / "a", 4, 10).id, use=True)
+        fid = cl.post("/finals/from-take", json={"shot_id": sid, "version": "v1"}).json()["id"]
+        url = f"/finals/{fid}/composition/snapshots"
+        assert cl.post(url).status_code == 409                                                             # nothing to keep yet
+        cl.post(f"/finals/{fid}/composition")
+        assert cl.get(url).json()["items"] == []                                                           # the first making keeps none
+        adj = cl.post(f"/finals/{fid}/composition/layer", json={"kind": "adjustment"}).json()["result"]
+        kept = cl.post(url)
+        assert kept.status_code == 200 and kept.json()["why"] == "kept by hand" and kept.json()["layers"] == 2
+        # a new draft brought in: kept before; the composition made again: kept before (the adjustment layer in it), then gone
+        st.add_take(sid, "v1", "clip", _clip(ws, tmp_path / "b", 6, 90).id, use=True)
+        assert cl.post(f"/finals/{fid}/draft", json={}).status_code == 200
+        rev = cl.post(f"/finals/{fid}/composition").json()["revision"]
+        assert adj not in {l["id"] for l in _stack(tmp_path, fid)}
+        items = cl.get(url).json()["items"]
+        assert [s["why"] for s in items] == ["before making the composition again", "before the new draft came in", "kept by hand"]
+        # restored: the adjustment layer back; the one there now kept first; the revision moved on
+        r = cl.post(f"{url}/{items[0]['id']}/restore")
+        assert r.status_code == 200, r.text
+        assert r.json()["revision"] > rev and adj in {l["id"] for l in _stack(tmp_path, fid)}
+        after = cl.get(url).json()["items"]
+        assert len(after) == 4 and after[0]["why"] == "before restoring an earlier one"
+        assert cl.get(f"/finals/{fid}/composition/frame", params={"t": 0, "side": 64}).status_code == 200    # the session reads the restored project
+        assert cl.post(f"{url}/nope/restore").status_code == 404

@@ -11,6 +11,7 @@ import functools
 import json
 import os
 import shutil
+import time
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -78,6 +79,20 @@ class Composition(BaseModel):
     render_job_id: str | None = None
     made_at: str = Field(default_factory=utc_now)
     edited_at: str = Field(default_factory=utc_now)
+
+
+class CompositionSnapshot(BaseModel):
+    """PO2d (D204, proto02 08 S5): the composition kept aside — before a rebuild writes over it (a new draft brought in, the layers made
+    again, the composition made again, a restore) or when the author asks. `snapshots/<id>/` holds `comp.ecproj`, `comp.json` and this."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    schema_version: int = 1
+    id: str
+    why: str
+    made_at: str = Field(default_factory=utc_now)
+    revision: int                                  # the composition's revision kept
+    final_revision: int = 0
+    draft_rev: int = 0                             # the draft it was made on (PO1)
+    layers: int = 0
 
 
 @lru_cache(maxsize=1)
@@ -225,12 +240,72 @@ class CompositionStore:
         self.save(c)
         return c
 
+    # ---- PO2d (D204, proto02 08 S5): snapshots of the composition --------------------------------------------------------------------------
+    SNAPSHOTS_KEPT = 20
+
+    def snapshots_dir(self, fid: str) -> Path:
+        return self.folder(fid) / "snapshots"
+
+    def snapshots(self, fid: str) -> list[CompositionSnapshot]:
+        """The composition's snapshots, newest first."""
+        out = []
+        for d in self.snapshots_dir(fid).glob("*"):
+            meta = d / "snapshot.json"
+            if d.is_dir() and meta.is_file() and (d / "comp.ecproj").is_file():
+                try:
+                    out.append(CompositionSnapshot.model_validate(read_json(meta)))
+                except (OSError, ValueError):
+                    continue
+        return sorted(out, key=lambda s: s.id, reverse=True)
+
+    @_held
+    def snapshot(self, f: Final, ec: EffectCraft, why: str) -> CompositionSnapshot | None:
+        """The composition as it is now (its project and its record) kept aside under `snapshots/<id>/` — before a rebuild writes over it,
+        or when the author asks; the oldest beyond SNAPSHOTS_KEPT go. None when there is no composition yet. The footage frames are not
+        copied: a snapshot keeps the edits, the layers and their order, not the pictures they show."""
+        c = self.get(f)
+        if c is None:
+            return None
+        sid = f"{time.time_ns():016x}_{uuid.uuid4().hex[:4]}"           # sorts by when (utc_now() is to the second: two in one second sorted at random)
+        d = self.snapshots_dir(f.id) / sid
+        d.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.ecproj(f.id), d / "comp.ecproj")
+        shutil.copyfile(self.record(f.id), d / "comp.json")
+        snap = CompositionSnapshot(id=sid, why=why, revision=c.revision, final_revision=c.final_revision, draft_rev=f.draft_rev,
+                                   layers=len(self._comp_layers(read_json(d / "comp.ecproj"))))
+        atomic_write_json(d / "snapshot.json", snap.model_dump())
+        for old in self.snapshots(f.id)[self.SNAPSHOTS_KEPT:]:
+            shutil.rmtree(self.snapshots_dir(f.id) / plain_name(old.id), ignore_errors=True)
+        return snap
+
+    @_held
+    def restore(self, f: Final, ec: EffectCraft, sid: str) -> Composition:
+        """The composition as the snapshot kept it — the one there now kept first as a snapshot of its own (a restore is undone by restoring
+        that one). Its revision moves on (never back: the viewer's cache is keyed by it); steps made or dropped since come back in line with
+        the final's record on the sync; the footage stays as it is now."""
+        d = self.snapshots_dir(f.id) / plain_name(sid)
+        if not (d / "comp.ecproj").is_file() or not (d / "comp.json").is_file():
+            raise KeyError(f"no snapshot {sid}")
+        now = self.get(f)
+        if now is None:
+            raise KeyError(f"the final {f.id} has no composition")
+        self.snapshot(f, ec, "before restoring an earlier one")
+        ec.project = None                                                 # let go: the file is replaced under the session
+        atomic_write_text(self.ecproj(f.id), (d / "comp.ecproj").read_text(encoding="utf-8"))
+        c = Composition.model_validate(read_json(d / "comp.json"))
+        c.revision, c.edited_at = now.revision + 1, utc_now()
+        self.save(c)
+        ec.open(self.ecproj(f.id))
+        return self._sync_processing(f, ec, self.get(f) or c)
+
     # ---- making ----------------------------------------------------------------------------------
     @_held
     def make(self, f: Final, ec: EffectCraft) -> Composition:
         """The composition from the final's layers through the session: the plate; Stage's shadows as a Multiply layer; each prop with its
         alpha; each character over her matte (luma, parented to her), both moved by her contact offset; the actors in the assembly's order.
-        RS6a: a final made from a take — its footage alone, the frame filled."""
+        RS6a: a final made from a take — its footage alone, the frame filled. PO2d: made again, the one there is kept as a snapshot first."""
+        if self.get(f) is not None:
+            self.snapshot(f, ec, "before making the composition again")
         if f.from_clip:
             return self._make_from_take(f, ec)
         if not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
@@ -384,7 +459,7 @@ class CompositionStore:
         new take's (`comp.settings`: the frame resized about its centre), the footage item pointed at the replaced frames (`replaceFootage`
         keeps the layer's transforms, masks, effects and keys), the footage layer stretched over the new length; everything above it stays.
         The session reopens the project, so no frame of the old take is served from its cache."""
-        c = self._open(f, ec)
+        c = self._open(f, ec)                                             # PO2d: the route keeps a snapshot before the frames are swapped
         cl = next((x for x in c.layers if x.id == "footage"), None)
         item = self.item_of(f, c, "footage")
         if cl is None or item is None:
@@ -413,6 +488,7 @@ class CompositionStore:
         layer gone taken out; the processing layers and the lines stay. The size, rate and length follow the build."""
         if not f.assembled_at or not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
             raise ValueError("assemble the shot first: the new build comes in from the assembly's result")
+        self.snapshot(f, ec, "before the rebuilt layers came in")
         c = self._open(f, ec)
         store = FinalStore(self.ws)
         w, h, rate = f.size["w"], f.size["h"], f.rate
@@ -725,10 +801,21 @@ class CompositionStore:
         return result, self._edited(f, ec, c)
 
     @_held
-    def frame(self, f: Final, ec: EffectCraft, t: float, side: int, before: bool = False) -> bytes:
+    def frame(self, f: Final, ec: EffectCraft, t: float, side: int, before: bool = False, without: list[int] | None = None) -> bytes:
         """A frame of the composition as PNG at the longest side `side` (0: full size). `before` (AE3): every layer's effects off for this
-        frame only — one switch, the frame, the switch undone; nothing saved, the revision unmoved."""
+        frame only — one switch, the frame, the switch undone; nothing saved, the revision unmoved. PO2c (D204, S4): `without` — those
+        layers' video off for this frame only, the same way (the compare's other picture: the stack without the picked layer)."""
         self._open(f, ec)
+        if without:
+            live = {int(l["id"]) for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+            gone = [x for x in without if x not in live]
+            if gone:
+                raise KeyError(f"the composition has no layer {gone[0]}")
+            ec.command("layer.setSwitch", {"layers": list(without), "switch": "video", "value": False, "comp": COMP_NAME})
+            try:
+                return ec.frame(t, side, comp=COMP_NAME)
+            finally:
+                ec.command("edit.undo", {})
         if not before:
             return ec.frame(t, side, comp=COMP_NAME)
         ids = [int(l["id"]) for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])]

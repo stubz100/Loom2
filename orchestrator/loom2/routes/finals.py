@@ -4,16 +4,16 @@ from __future__ import annotations
 import asyncio
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..bins import home_now
-from ..compositions import Composition, CompositionStore
+from ..compositions import Composition, CompositionSnapshot, CompositionStore
 from ..effectcraft import EffectCraftError
 from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore, PerformSettings, PlateRun
 from ..recipes import RenderSettings
@@ -1292,6 +1292,7 @@ async def final_redraft(svc: Svc, fid: str, body: Redraft):
         _, _, clip, frames, _ = _take_of(ws, f.shot_id, f.shot_version, body.clip_id)
         if clip.id == f.from_clip:
             raise ValueError("that take is the draft already")
+        CompositionStore(ws).snapshot(f, svc.effectcraft, "before the new draft came in")    # PO2d: kept before its frames go
         return store.redraft(fid, clip.id, frames, {"w": clip.w, "h": clip.h}, int(round(clip.fps)))
     try:
         f, _ = await asyncio.to_thread(run)
@@ -1458,6 +1459,40 @@ async def composition_make(svc: Svc, fid: str):
         raise _ec_error(e)
 
 
+class SnapshotList(BaseModel):
+    items: list[CompositionSnapshot]
+
+
+@router.get("/finals/{fid}/composition/snapshots", response_model=SnapshotList)
+async def composition_snapshots(svc: Svc, fid: str):
+    """PO2d (D204, S5): the composition's snapshots, newest first — each kept before a rebuild (or when asked)."""
+    cs, f = await _final_for_composition(svc, fid)
+    return {"items": [s.model_dump() for s in await asyncio.to_thread(cs.snapshots, f.id)]}
+
+
+@router.post("/finals/{fid}/composition/snapshots", response_model=CompositionSnapshot)
+async def composition_snapshot_keep(svc: Svc, fid: str):
+    """PO2d: the composition as it is now kept as a snapshot."""
+    cs, f = await _final_for_composition(svc, fid)
+    snap = await asyncio.to_thread(cs.snapshot, f, svc.effectcraft, "kept by hand")
+    if snap is None:
+        raise HTTPException(409, "the final has no composition yet")
+    return snap.model_dump()
+
+
+@router.post("/finals/{fid}/composition/snapshots/{sid}/restore", response_model=Composition)
+async def composition_snapshot_restore(svc: Svc, fid: str, sid: str):
+    """PO2d: the composition as the snapshot kept it — the one there now kept first (restore that one to undo); the footage stays as it is."""
+    cs, f = await _final_for_composition(svc, fid)
+    try:
+        c = await asyncio.to_thread(cs.restore, f, svc.effectcraft, sid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except EffectCraftError as e:
+        raise _ec_error(e)
+    return c.model_dump()
+
+
 @router.get("/finals/{fid}/composition", response_model=Composition | None)
 async def composition_get(svc: Svc, fid: str):
     """The final's composition, or null when it has none yet (W45 = F44: a 404 per final was logged by every poll)."""
@@ -1532,12 +1567,12 @@ async def composition_property(svc: Svc, fid: str, body: CompositionProperty):
 
 
 @router.get("/finals/{fid}/composition/frame")
-async def composition_frame(svc: Svc, fid: str, t: float = 0.0, side: int = 0, before: bool = False):
+async def composition_frame(svc: Svc, fid: str, t: float = 0.0, side: int = 0, before: bool = False, without: Annotated[list[int] | None, Query()] = None):
     """A frame of the composition at `t` seconds as PNG, its longest side `side` (0: full size) — the viewer's preview (AP1 thin);
-    `before` (AE3): the same frame with every effect off, nothing saved."""
+    `before` (AE3): the same frame with every effect off; PO2c (S4): `without` those layers (the compare) — nothing saved."""
     cs, f = await _final_for_composition(svc, fid)
     try:
-        png = await asyncio.to_thread(cs.frame, f, svc.effectcraft, t, max(0, side), before)
+        png = await asyncio.to_thread(cs.frame, f, svc.effectcraft, t, max(0, side), before, without or None)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except EffectCraftError as e:

@@ -4310,6 +4310,31 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect(lanes).toHaveCount(n0 + 2, { timeout: 15_000 })
   await expect(lanes.first().locator('.lane-name')).toHaveText('Black solid')
   await expect(page.locator('[data-testid="post-inspector"]')).toContainText('Black solid')                       // picked once made
+  // PO2c (D204, S4): the picture against the same frame without the picked layer — a wipe, side by side, the difference; again: off
+  const tb = page.locator('.final-transport')
+  await tb.locator('button[title^="Wipe"]').click()
+  await expect(page.locator('.final-viewer img.compare-b[data-compare="wipe"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.final-viewer .wipe-handle')).toBeVisible()
+  await tb.locator('button[title^="Side by side"]').click()
+  await expect(page.locator('.final-viewer .compare-side img')).toHaveCount(2)
+  await expect(page.locator('.final-viewer .compare-side')).toContainText('with Black solid')
+  await tb.locator('button[title^="Difference"]').click()
+  await expect(page.locator('.final-viewer img.compare-b[data-compare="diff"]')).toBeVisible()
+  await tb.locator('button[title^="Difference"]').click()
+  await expect(page.locator('.final-viewer img.compare-b')).toHaveCount(0)
+  // PO2d (D204, S5): snapshots — one kept before the new draft came in, one kept by hand; restoring the earlier brings the composition back
+  // as it was then (the two hand layers not in it yet), the one there now kept first
+  const snaps = page.locator('[data-testid="post-snapshots"] li[data-snapshot]')
+  await expect(snaps).toHaveCount(1)
+  await expect(snaps.first()).toContainText('before the new draft came in')
+  await page.locator('[data-testid="post-snapshots"] button[data-keep-snapshot]').click()
+  await expect(snaps).toHaveCount(2)
+  await expect(snaps.first()).toContainText('kept by hand')
+  await snaps.nth(1).locator('button', { hasText: 'Restore…' }).click()
+  await page.locator('.modal.ask button.primary', { hasText: 'Restore' }).click()
+  await expect(lanes).toHaveCount(n0, { timeout: 15_000 })
+  await expect(snaps).toHaveCount(3)
+  await expect(snaps.first()).toContainText('before restoring an earlier one')
   // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
   // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
   await openShell(page, `clay/shot/${a.shot_id}/process`)

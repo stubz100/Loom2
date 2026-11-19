@@ -36,6 +36,10 @@ export function FinalViewer() {
   const editing = useComposition((s) => s.busy)                           // an edit in flight (the engine round-trip and the reloads)
   const maskTool = useComposition((s) => s.maskTool)
   const before = useComposition((s) => s.before)
+  const compare = useComposition((s) => s.compare)                        // PO2c (D204, S4): the picture against itself without the picked layer
+  const compareUrl = useComposition((s) => s.compareUrl)
+  const wipe = useComposition((s) => s.wipe)
+  const [wiping, setWiping] = useState(false)
   const img = useRef<HTMLImageElement>(null)
   const view = useRef<HTMLDivElement>(null)
   const poly = useComposition((s) => s.poly)                               // the points tool's points so far, in comp pixels (the store clears them with the tool)
@@ -50,6 +54,8 @@ export function FinalViewer() {
     (p) => { const it = p.items[0]; void useComposition.getState().addLayer(it.media === 'video' ? 'clip' : 'still', { asset_id: it.id }) },
     (p) => (onlyAssets(p) && p.items.length === 1 && p.items[0].media !== 'mesh' ? { ok: true, label: `A layer above ${selName ?? 'the stack'}` } : { ok: false, reason: 'One picture or clip of the Bin makes a layer' }))
   useEffect(() => () => useComposition.getState().togglePlay(false), [])
+  useEffect(() => { if (compare !== 'off' && !playing && selected !== null) void useComposition.getState().loadCompare() }, [compare, frame, selected, comp?.revision, playing, shown?.side])
+  const wipeAt = (e: ReactPointerEvent<HTMLDivElement>) => { const r = view.current?.getBoundingClientRect(); if (r && r.width) useComposition.getState().setWipe((e.clientX - r.left) / r.width) }
   useEffect(() => {                                                       // Esc drops the points tool's shape
     if (maskTool !== 'poly') return
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') useComposition.getState().setMaskTool('off') }
@@ -126,6 +132,16 @@ export function FinalViewer() {
             title={selected !== null ? (maskTool === 'poly' ? 'Click the points of the shape; click the first again to close' : maskTool === 'object' ? `Click the thing on ${selName ?? 'the layer'} to matte` : maskTool !== 'off' ? `Drag to draw the ${maskTool === 'rect' ? 'rectangle' : 'ellipse'} mask on ${selName ?? 'the layer'}` : `Drag to move ${selName ?? 'the selected layer'}`) : undefined}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={onDouble} />
           {selected !== null && <MaskOverlay w={final.size.w} h={final.size.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
+          {(compare === 'wipe' || compare === 'diff') && compareUrl && <img className={`final-frame compare-b ${compare}`} src={compareUrl} alt="" draggable={false} data-compare={compare}
+            style={compare === 'wipe' ? { clipPath: `inset(0 0 0 ${wipe * 100}%)` } : undefined} />}
+          {compare === 'wipe' && compareUrl && <div className={`wipe-handle${wiping ? ' dragging' : ''}`} style={{ left: `${wipe * 100}%` }} title="Drag the line: left the picture with the layer, right without it"
+            onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); setWiping(true); wipeAt(e) }} onPointerMove={(e) => { if (wiping) wipeAt(e) }}
+            onPointerUp={(e) => { setWiping(false); try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* released */ } }} />}
+          {compare === 'side' && compareUrl && <div className="compare-side" data-compare="side">
+            <figure><img src={shown.url} alt="" draggable={false} /><figcaption>with {selName ?? 'the layer'}</figcaption></figure>
+            <figure><img src={compareUrl} alt="" draggable={false} /><figcaption>without</figcaption></figure></div>}
+          {compare !== 'off' && compare !== 'side' && <span className="compare-tags"><span>with {selName ?? 'the layer'}</span><span>{compare === 'diff' ? 'the difference' : 'without'}</span></span>}
+          {compare !== 'off' && selected === null && <div className="anim-overlay">pick a layer: the compare shows the picture without it</div>}
         </div> : <div className="anim-overlay">loading the first frame…</div>}
         {ghost ? <div className={`mask-ghost ${maskTool}`} style={ghost} /> : drag && maskTool === 'off' && (drag.dx || drag.dy) ? <div className="drag-ghost" style={{ transform: `translate(${drag.dx}px, ${drag.dy}px)` }}><span>{selName}: {Math.round(drag.dx)}, {Math.round(drag.dy)} px</span></div>
           : settling ? <div className="drag-ghost settling" style={{ transform: `translate(${settling.dx}px, ${settling.dy}px)` }}><span>{selName}: moving…</span></div> : null}
@@ -136,6 +152,7 @@ export function FinalViewer() {
       </div>
       <TransportBar className="final-transport" frame={frame} last={n - 1} playing={playing} onFrame={(f) => useComposition.getState().setFrame(f)} counter={`frame ${frame} / ${n - 1} · ${fmtTime(frame, final.rate)}`}>
         <CommandButton id="anim.final.before" active={!!before} />
+        <CommandButton id="anim.final.compare.wipe" active={compare === 'wipe'} /><CommandButton id="anim.final.compare.side" active={compare === 'side'} /><CommandButton id="anim.final.compare.diff" active={compare === 'diff'} />
         <span className="hint" data-comp-state>composition · revision {comp.revision}{comp.stale ? ' · the draft changed: Draft › Bring it in' : ''}{comp.clip_id ? ` · rendered at revision ${comp.rendered_revision}` : ''}</span>
       </TransportBar>
       <FinalLanes rate={final.rate} frames={n} />

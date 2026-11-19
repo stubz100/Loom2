@@ -18012,3 +18012,10 @@ The author asked for the Bin to be checked against the setup now (Post its own s
   18–27 levels at 848×480 (6 at frame 0), ≈ 6 darker; small faces changed — a step to compare and hide (proto02 08 §7.10). Spec
   estimate 0.9 s a frame.
 - Checks: offline 945 (test_post_detail_po3 +3, PO2's restore across a new draft); Vitest 842 + 3 skipped (the detail size's parity); lint 56; settings / exposure / model-literal audits clean; e2e 96/96 alone (the take scenario runs Detail: the size line, the Post grown to 1216×704, the snapshot, the step's lane).
+
+## 2026-11-19 13:57 — Pushed: RS2c through PO3
+
+The author asked to journal, commit and push. 51 local commits from RS2c (2026-11-13) to PO3 (9648df4) pushed to origin/main: the proto02
+restructure's RS2c–RS6, the video-model study and E68a–h, D199–D206, E69–E70, proto02 07–08 and the Post suite (PO0–PO3: Post on the top
+rail, one Post per shot, versions retired, steps as layers, layers by hand, compare, snapshots, Detail), and the Bin brought to D204 / D205.
+Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO4 — Repair (VACE, E68f).

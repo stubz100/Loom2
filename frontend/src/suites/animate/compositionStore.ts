@@ -32,15 +32,42 @@ export type MaskTool = 'off' | 'rect' | 'ellipse' | 'poly' | 'object'
 export type MaskView = 'lines' | 'fill'
 export type EditorTab = 'props' | 'masks' | 'effects' | 'passes'
 /** D118 (AE4a): a pass on a layer — the preset and its strength; AE4c: Face and Lip-sync (the head as its own layer, E29b; no strength). */
-export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync'
-export const PASS_LABEL: Record<PassPreset, string> = { cleanup: 'Clean up', creative: 'Creative', face: 'Face', lipsync: 'Lip-sync' }
-export const PASS_STRENGTH: Record<PassPreset, number> = { cleanup: 0.1, creative: 0.35, face: 0.5, lipsync: 0.5 }
+export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail'   // D206 (PO3): detail — DFR over everything below
+export const PASS_LABEL: Record<PassPreset, string> = { cleanup: 'Clean up', creative: 'Creative', face: 'Face', lipsync: 'Lip-sync', detail: 'Detail' }
+export const PASS_STRENGTH: Record<PassPreset, number> = { cleanup: 0.1, creative: 0.35, face: 0.5, lipsync: 0.5, detail: 0.5 }
 export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'
 export type ProcessingRec = NonNullable<Final['processing']>[number]
 /** PO2d (D204, S5): a snapshot of the composition (kept before a rebuild, or by hand). */
 export type CompSnapshot = components['schemas']['CompositionSnapshot']
+/** D206 (PO3): the Post's size — grown for Detail, else the draft's. */
+export const postSize = (final: Pick<Final, 'size'>, comp: Pick<Composition, 'size'> | null | undefined): { w: number; h: number } =>
+  (comp?.size ? { w: comp.size.w, h: comp.size.h } : { w: final.size.w, h: final.size.h })
+
+/** D206 (PO3, E70): the size the Post grows to for Detail — the orchestrator's compositions.detail_size (≈ `px` pixels, multiples of 64, the
+ *  draft covering it with the least cropped; a draft that large onto the grid). */
+export function detailSize(w: number, h: number, px = 901120): [number, number] {
+  if (w * h >= px) {
+    const up: [number, number] = [Math.ceil(w / 64) * 64, Math.ceil(h / 64) * 64]
+    return up[0] * up[1] <= px * 1.1 ? up : [Math.max(64, Math.floor(w / 64) * 64), Math.max(64, Math.floor(h / 64) * 64)]
+  }
+  const a = w / h
+  const h0 = Math.floor(Math.floor(Math.sqrt(px / a)) / 64) * 64
+  let best: [number, number, number, number] | null = null
+  for (const H of [h0, h0 + 64]) {
+    const w0 = Math.floor(Math.floor(H * a) / 64) * 64
+    for (const W of [w0, w0 + 64]) {
+      if (W < 64 || H < 64 || W * H > px * 1.02) continue
+      const k = Math.max(W / w, H / h)
+      const waste = Math.round(((w * k * h * k - W * H) / (W * H)) * 1e4) / 1e4
+      const cand: [number, number, number, number] = [waste, -W * H, W, H]
+      if (!best || cand[0] < best[0] || (cand[0] === best[0] && (cand[1] < best[1] || (cand[1] === best[1] && (cand[2] < best[2] || (cand[2] === best[2] && cand[3] < best[3])))))) best = cand
+    }
+  }
+  return best ? [best[2], best[3]] : [w, h]
+}
+
 /** PO2c (D204, S4): how the picture is compared with the same frame without the picked layer. */
 export type CompareMode = 'off' | 'wipe' | 'side' | 'diff'
 /** PO2b (D204, S2): what a layer by hand is. */
@@ -341,7 +368,8 @@ function clearCache(): void {
 async function fetchFrame(final: Final, comp: Composition, frame: number, side: Side): Promise<string | null> {
   const b = getBackend()
   if (!b) return null
-  const px = side === 'half' ? Math.round(Math.max(final.size.w, final.size.h) / 2) : 0
+  const ps = postSize(final, comp)
+  const px = side === 'half' ? Math.round(Math.max(ps.w, ps.h) / 2) : 0
   const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}`, { headers: { 'X-Loom-Token': b.token } })
   if (!res.ok) throw new Error(`frame ${frame}: ${res.status}`)
   const url = URL.createObjectURL(await res.blob())
@@ -798,7 +826,7 @@ export const useComposition = create<CompState>((set, get) => {
       const { final, comp, frame, shown, selected, compare } = get()
       const b = getBackend()
       if (compare === 'off' || !final || !comp || !b || selected === null) return
-      const px = shown?.side === 'full' ? 0 : Math.round(Math.max(final.size.w, final.size.h) / 2)
+      const ps = postSize(final, comp), px = shown?.side === 'full' ? 0 : Math.round(Math.max(ps.w, ps.h) / 2)
       const want = `${ident(comp)}:${frame}:${px}:${selected}`
       if (get().compareFor === want) return
       set({ compareFor: want })
@@ -819,7 +847,7 @@ export const useComposition = create<CompState>((set, get) => {
       const { final, comp, frame, shown } = get()
       const b = getBackend()
       if (!final || !comp || !b) return
-      const px = shown?.side === 'full' ? 0 : Math.round(Math.max(final.size.w, final.size.h) / 2)
+      const ps = postSize(final, comp), px = shown?.side === 'full' ? 0 : Math.round(Math.max(ps.w, ps.h) / 2)
       try {
         const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&before=true`, { headers: { 'X-Loom-Token': b.token } })
         if (!res.ok) throw new Error(`before: ${res.status}`)

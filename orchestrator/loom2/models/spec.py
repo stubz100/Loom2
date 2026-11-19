@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Graph = Literal["flux2", "klein", "krea2", "zimage", "chroma", "sd3", "lumina2",      # image: FLUX.2 family; D89 creative t2i / i2i families; D91 Lumina 2
-                "wan22", "wan_animate", "wan_s2v", "ltx23", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
+                "wan22", "wan_animate", "wan_s2v", "ltx23", "ltx25", "minimax_h3", "esrgan", "seedvr2", "matte", "sam", "qwen_edit", "pixal3d", "keypoints", "image_to_set", "enhance_words"]      # video (D193: MiniMax H3), upscalers (D153), subject matte, SAM, angles, mesh
 
 
 class Strict(BaseModel):
@@ -101,6 +101,11 @@ class Recipes(Strict):
     sample: bool = False                           # D91: may render the style samples and the preset swatches (Settings › Samples › Sample model)
     enhance: bool = False                          # D201: an instruct model that rewrites a video shot's words from its start picture (LTX's enhancer)
     enhancer: str | None = None                    # D201: on a video model — the enhancer spec whose words suit it (the run forms' Enhance words)
+    detail: str | None = None                      # D206 (PO3): Post's Detail step — the detailing IC-LoRA's roster id (DFR's detail stage on a draft)
+    detail_strength: float | None = None           # … the IC-LoRA's strength (E70: 0.5, Lightricks' DFR value)
+    detail_px: int | None = None                   # … the pixels the Post grows to (E70: ≈ 0.9 MP — 1280×704, 1216×704)
+    detail_frames: int | None = None               # … the longest draft it runs on (LTX's 257)
+    detail_seconds_per_frame: float | None = None  # … E70's measured seconds per output frame (53–116 s for 73–121 frames, warm)
 
 
 class RefsSuggest(Strict):

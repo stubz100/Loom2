@@ -135,9 +135,18 @@ class Fake:
         if cid == "comp.settings":                                     # PO1a: the size, rate and length changed (the frame resized about its centre)
             self.edit()
             c = self.comp(p.get("comp"))
+            ow, oh = c["width"], c["height"]
             for k, cast in (("width", int), ("height", int), ("frameRate", float), ("duration", float)):
                 if k in p:
                     c[k] = cast(p[k])
+            if (c["width"], c["height"]) != (ow, oh):                     # D206: as the engine — the old frame at the anchor (4: centre), the
+                a = min(8, int(p.get("anchor", 4)))                        # unparented layers and their position keys moved by that offset
+                dx, dy = (c["width"] - ow) * (a % 3) / 2.0, (c["height"] - oh) * (a // 3) / 2.0
+                for l in c["layers"]:
+                    if l.get("parent") is None:
+                        l["position"] = [l["position"][0] + dx, l["position"][1] + dy, *l["position"][2:]]
+                        for key in l["keys"].get("position", []):
+                            key["value"] = [key["value"][0] + dx, key["value"][1] + dy, *key["value"][2:]]
             return None
         if cid == "comp.open":
             self.p["active"] = self.comp(p.get("comp"))["id"]

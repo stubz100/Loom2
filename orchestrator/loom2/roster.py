@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 Folder = Literal["diffusion_models", "text_encoders", "vae", "loras", "clip_vision", "upscale_models", "audio_encoders",
-                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation"]
+                 "controlnet", "checkpoints", "sam3", "background_removal", "embeddings", "geometry_estimation", "latent_upscale_models"]   # D206: LTX-2.5's latent ×2
 Health = Literal["present", "verified", "missing", "retired"]
 
 
@@ -174,6 +174,25 @@ ROSTER: list[RosterEntry] = [
                 repo="Kijai/LTX2.3_comfy", file="vae/LTX23_audio_vae_bf16.safetensors", license="ltx-2.x community", approx_gb=0.34, note="core 0.38 needs it on LTXVEmptyLatentAudio"),
     RosterEntry(id="ltx23-upscaler-x2", name="ltx-2.3-spatial-upscaler-x2-1.1.safetensors", folder="upscale_models", family="ltx23", role="upscaler",
                 repo="Lightricks/LTX-2.3", file="ltx-2.3-spatial-upscaler-x2-1.1.safetensors", license="ltx-2.x community", approx_gb=0.93),
+    # ---- LTX-2.5 distilled for Post's Detail (D206, PO3; E68e, E68h, E70): DFR's detail stage on the draft — the bf16 transformer streamed
+    #      by Dynamic VRAM, the Gemma-4 12B encoder with its projection, the video and audio VAEs, the latent ×2 spatial upscaler and the pixel
+    #      IC-LoRA at 0.5. Gated repositories: the author's access (E68e). The community licence as LTX-2.3's: `full` only ----
+    RosterEntry(id="ltx25-distilled-bf16", name="ltx-2.5-22b-distilled-transformer-bf16.safetensors", folder="diffusion_models", family="ltx25", role="transformer",
+                repo="Lightricks/LTX-2.5", file="diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors", license="ltx-2.x community", approx_gb=40.1,
+                note="E70: the detail stage on a draft — 53–116 s, under 10 GB (streamed)"),
+    RosterEntry(id="gemma4-12b-ltx25", name="gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", folder="text_encoders", family="ltx25", role="text_encoder",
+                repo="Lightricks/LTX-2.5", file="text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors", license="ltx-2.x community", approx_gb=25.0,
+                note="Gemma 4 terms with LTX-2.5's projection"),
+    RosterEntry(id="ltx25-video-vae", name="ltx-2.5-video-vae-bf16.safetensors", folder="vae", family="ltx25", role="vae",
+                repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-video-vae-bf16.safetensors", license="ltx-2.x community", approx_gb=1.4),
+    RosterEntry(id="ltx25-audio-vae", name="ltx-2.5-audio-vae-bf16.safetensors", folder="vae", family="ltx25", role="vae",
+                repo="Lightricks/LTX-2.5", file="vae/ltx-2.5-audio-vae-bf16.safetensors", license="ltx-2.x community", approx_gb=0.35,
+                note="the joint latent's audio half (left silent by Detail)"),
+    RosterEntry(id="ltx25-spatial-up-x2", name="ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", folder="latent_upscale_models", family="ltx25", role="upscaler",
+                repo="Lightricks/LTX-2.5", file="latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", license="ltx-2.x community", approx_gb=0.95),
+    RosterEntry(id="ltx25-ic-lora-pixel", name="ltx-2.5-22b-ic-lora-pixel-spatial-upscaler-x2-1.0.safetensors", folder="loras", family="ltx25", role="lora",
+                repo="Lightricks/LTX-2.5-22b-IC-LoRA-Pixel-Spatial-Upscaler", file="ltx-2.5-22b-ic-lora-pixel-spatial-upscaler-x2-1.0.safetensors", license="ltx-2.x community",
+                approx_gb=0.31, note="DFR's detailing IC-LoRA (E68h, E70): the draft at half size as its in-context reference", base="ltx25", preset="detail"),
     # ---- MiniMax H3 (D9, D192, D193): the hero clip — the pruned first + last frame transformer (FL2VA) in fp8 scaled, the H3 encoder
     #      (Qwen3-VL-32B) in bf16 streamed from RAM by Dynamic VRAM, the video and audio VAEs, the 8-step turbo LoRA (E64). The community
     #      licence excludes the EU; MiniMax answered the author that an individual without income from it needs no authorization (D192) —

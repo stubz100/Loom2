@@ -1086,7 +1086,7 @@ class MatteBody(BaseModel):
 class PassBody(BaseModel):
     """D118 (AE4a): a pass on the layer — the preset and its strength; a seed given is a re-run with another. AE4c: `face` and `lipsync`
     (the strength unused)."""
-    preset: Literal["cleanup", "creative", "face", "lipsync"] = "cleanup"
+    preset: Literal["cleanup", "creative", "face", "lipsync", "detail"] = "cleanup"   # D206 (PO3): detail — DFR over everything below
     strength: float = Field(0.10, ge=0.02, le=0.9)
     seed: int | None = None
     mouth: Literal["head", "model"] = "head"       # AE4d (lipsync): the S2V talking head drives the mouth, or the lip-sync model redraws it
@@ -1204,6 +1204,8 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
         if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
+    elif body.preset == "detail":
+        raise HTTPException(422, "Detail runs over everything below: pick a layer and run it from there")
     elif layer is None:
         raise HTTPException(404, "final or layer not found")
     elif layer.kind not in ("figure", "plate"):
@@ -1222,6 +1224,26 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
             raise HTTPException(422, str(e))
         recipe |= {"model_id": fr["model_id"], "step": fr["step"], "mouth": fr["mouth"]}
         payload["take"], payload["mouth"] = fp["take"], body.mouth
+    elif body.preset == "detail":                                        # D206 (PO3): DFR over everything below — the Post grows first
+        from ..compositions import detail_size
+        spec = next((s for s in registry.SPECS.values() if s.recipes.detail and registry.offered(s, variant)), None)
+        if spec is None:
+            raise HTTPException(422, "Detail's model (LTX-2.5) is not in this build")
+        if f.frames > int(spec.recipes.detail_frames or 257):
+            raise HTTPException(422, f"Detail runs on at most {spec.recipes.detail_frames} frames; this shot has {f.frames}")
+        cs = CompositionStore(ws)
+        c0 = await asyncio.to_thread(cs.get, f)
+        assert c0 is not None                                         # the scope's check above
+        px = int(spec.recipes.detail_px or 901120)
+        size = detail_size(*cs.post_size(f, c0), px)
+        if size[0] * size[1] > px * 1.1:
+            raise HTTPException(422, f"the Post is {size[0]}×{size[1]}: larger than Detail runs on this card (≈ {px / 1e6:.1f} MP, E68h)")
+        try:
+            await asyncio.to_thread(cs.grow, f, svc.effectcraft, size)
+        except EffectCraftError as e:
+            raise _ec_error(e)
+        recipe["model_id"] = spec.id
+        recipe["strength"] = payload["strength"] = float(spec.recipes.detail_strength or 0.5)   # the IC-LoRA's (the step's record and label say it)
     else:
         graph = "wan22" if body.preset == "cleanup" else "ltx23"
         spec = next((s for s in registry.video_specs() if s.graph == graph and registry.offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)

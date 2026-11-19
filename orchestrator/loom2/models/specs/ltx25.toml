@@ -1,0 +1,17 @@
+# LTX-2.5 distilled (D206, PO3): Post's Detail step — DFR's detail stage on the draft (E70): the stack below at half the Post's size as the
+# pixel IC-LoRA's in-context reference, ×2 by the latent spatial upscaler, 3 steps at the IC-LoRA's 0.5. Not an image-to-video model of the
+# panels (LTX-2.3 stays the Draft model, E68e); full only (the community licence, as LTX-2.3's).
+[[model]]
+id = "ltx25-distilled-bf16"
+family = "ltx25"
+label = "LTX-2.5 · DFR detail"
+short = "LTX-2.5"
+hint = "adds detail to the draft at about 0.9 MP; generative — it can change a small design detail, so it is a step to compare and hide"
+order = 30
+graph = "ltx25"
+roles.te = { default = "gemma4-12b-ltx25" }
+roles.vae = "ltx25-video-vae"
+roles.extra = { audio_vae = "ltx25-audio-vae", upscaler = "ltx25-spatial-up-x2", detail_lora = "ltx25-ic-lora-pixel" }
+recipes = { detail = "ltx25-ic-lora-pixel", detail_strength = 0.5, detail_px = 901120, detail_frames = 257, detail_seconds_per_frame = 0.9 }   # E70: 53–116 s for 73–121 f; rig 2026-11-19 (Followed shot 2, 161 f → 1216×704): warm 142 s, cold 238 s
+geometry = { size_mult = 64, frame_step = 8, fps = 24, frames = 121, size = [1280, 704] }
+estimates = { vram_gb = 10.0 }   # rig 2026-11-19: peak 9.35 GB cold, 6.96 GB warm

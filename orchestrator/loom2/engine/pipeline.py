@@ -649,6 +649,8 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
         frames = sorted(store.frames_dir(recipe.final_id, recipe.layer_id).glob("*.png"))
     if len(frames) != f.frames:
         raise ValueError(f"the layer {name} has {len(frames)} frames, the final {f.frames} — make it first")
+    if recipe.preset == "detail":                                      # D206 (PO3): DFR over the Post's picture at its (grown) size
+        return await _prepare_detail(job, recipe, q, f, frames, extra)
     spec = registry.get(recipe.model_id)
     mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
     w, h = f.size["w"], f.size["h"]
@@ -704,6 +706,28 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
     job.log_tail.append(f"{len(frames)} frames of {'the stack from ' + name + ' down' if recipe.scope == 'below' else name} uploaded for the {recipe.preset} pass at {recipe.strength:g}"
                         + (f" (padded {px}×{py})" if px or py else ""))
     return inputs
+
+
+async def _prepare_detail(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any, frames: list[Path], extra: dict[str, Any]) -> dict[str, Any]:
+    """D206 (PO3): the stack below, rendered at the Post's size (grown to the detail size when the step was asked), as one video — padded
+    to LTX's 8n + 1 frames with its last frame (`keep`: the finisher trims them off again); at most the model's longest."""
+    from ..stages import encode_guide
+    spec = registry.get(recipe.model_id)
+    cap = int(spec.recipes.detail_frames or 257) if spec else 257
+    if len(frames) > cap:
+        raise ValueError(f"Detail runs on at most {cap} frames; this shot has {len(frames)}")
+    with Image.open(frames[0]) as im:
+        w, h = im.size
+    if w % 64 or h % 64:
+        raise ValueError(f"the Post is {w}×{h}: Detail needs it at the detail size (multiples of 64) — the route grows it first")
+    n = len(frames)
+    m = n + (-(n - 1)) % 8
+    tmp = q.ws.temp_dir / "passes" / f"{recipe.final_id}-detail-{job.id}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(encode_guide, frames + [frames[-1]] * (m - n), tmp / "in.mp4", f.rate)
+    video = await q.engine.client.upload_image(tmp / "in.mp4")
+    job.log_tail.append(f"{n} frames of the stack from {recipe.layer_id} down at {w}×{h} uploaded for Detail" + (f" (padded to {m})" if m != n else ""))
+    return {"video": video, "w": w, "h": h, "frames": m, "fps": f.rate, "keep": n, **extra}
 
 
 async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any) -> tuple[list[Path], dict[str, Any]]:

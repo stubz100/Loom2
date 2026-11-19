@@ -148,3 +148,10 @@ def test_snapshots(tmp_path: Path):
         assert len(after) == 4 and after[0]["why"] == "before restoring an earlier one"
         assert cl.get(f"/finals/{fid}/composition/frame", params={"t": 0, "side": 64}).status_code == 200    # the session reads the restored project
         assert cl.post(f"{url}/nope/restore").status_code == 404
+        # a snapshot from before the new draft: its edits back, the draft's length as it is now (6 frames, not the old 4)
+        early = next(x for x in after if x["why"] == "before the new draft came in")
+        assert cl.post(f"{url}/{early['id']}/restore").status_code == 200
+        proj = json.loads((tmp_path / "p" / "finals" / fid / "comp.ecproj").read_text(encoding="utf-8"))
+        comp = next(iter(proj["comps"].values()))
+        foot = next(l for l in comp["layers"] if l["name"] != "Adjustment Layer 1")
+        assert comp["duration"] == 6 / 16 and foot["out"] == 6 / 16

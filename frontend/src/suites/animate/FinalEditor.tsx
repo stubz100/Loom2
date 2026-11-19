@@ -13,7 +13,7 @@ import { Help } from '../../frame/Help'
 import { fmtTime } from './animateStore'
 import { EffectsBody } from './Effects'
 import { useSession } from '../../store/session'
-import { MASK_MODES, PASS_LABEL, useComposition, type CompLayer, type EditorTab, type FlatProp, type MaskInfo, type PassMouth, type PassPreset, type PropKey, type Take } from './compositionStore'
+import { MASK_MODES, PASS_LABEL, detailSize, postSize, useComposition, type CompLayer, type EditorTab, type FlatProp, type MaskInfo, type PassMouth, type PassPreset, type PropKey, type Take } from './compositionStore'
 
 const BLEND_MODES = ['Normal', 'Multiply', 'Screen', 'Overlay', 'Add', 'Darken', 'Lighten', 'Soft Light', 'Hard Light', 'Difference']
 const MATTE_KINDS: [string, string][] = [['luma', 'luma'], ['lumaInverted', 'luma inverted'], ['alpha', 'alpha'], ['alphaInverted', 'alpha inverted']]
@@ -21,10 +21,11 @@ const LABELS: Record<string, string> = { 'transform/anchor': 'Anchor', 'transfor
 const TABS: [EditorTab, string, string][] = [['props', 'Properties', 'transform, opacity, keyframes'], ['masks', 'Masks', 'shapes that keep or cut parts of the layer'], ['effects', 'Effects', 'colour, blur, grain, mattes, mood'],
   ['passes', 'Passes', "AI passes over the layer's frames: clean-up, creative, the face pass, lip-sync"]]
 // D118 (AE4a): the passes as tiles; AE4c (E29b): Face and Lip-sync — the head as its own layer, rendered at 512 px and pasted back
-const PASSES: { id: PassPreset; label: string; hint: string; strength: number; head?: boolean }[] = [
+const PASSES: { id: PassPreset; label: string; hint: string; strength: number; head?: boolean; step?: boolean }[] = [   // step: over everything below only (D206)
   { id: 'cleanup', label: 'Clean up', hint: "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames", strength: 0.1 },
   { id: 'creative', label: 'Creative', hint: "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", strength: 0.35 },
   { id: 'face', label: 'Face', hint: "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches", strength: 0.5, head: true },
+  { id: 'detail', label: 'Detail', hint: "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about 0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute for a Draft shot", strength: 0.5, step: true },
   { id: 'lipsync', label: 'Lip-sync', hint: "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", strength: 0.5, head: true },
 ]
 const PASSES_HELP = "A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, "
@@ -168,6 +169,26 @@ function ProcessingBody({ layer }: { layer: number }) {
   )
 }
 
+/** D206 (PO3): what Detail does to the Post — the size it runs at (the Post grows to it the first time), its frames, its estimate. */
+function DetailLine() {
+  const final = useComposition((s) => s.final)
+  const comp = useComposition((s) => s.comp)
+  const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { px?: number | null; frames?: number | null; seconds_per_frame?: number | null }> } | undefined)?.layer_passes?.detail)
+  if (!final || !comp) return null
+  const ps = postSize(final, comp)
+  const [W, H] = detailSize(ps.w, ps.h, caps?.px ?? 901120)
+  const grows = W !== ps.w || H !== ps.h
+  const long = !!caps?.frames && final.frames > caps.frames
+  return (
+    <div className="kv detail-line" data-detail-size={`${W}x${H}`} data-grows={grows ? 'true' : undefined}>
+      <span>size</span>
+      <span>{W}×{H}{grows ? ` — the Post grows from ${ps.w}×${ps.h} first` : ''}{caps?.seconds_per_frame ? ` · about ${Math.round(final.frames * caps.seconds_per_frame)} s` : ''}
+        {long && <strong className="stale"> · {final.frames} frames: at most {caps!.frames}</strong>}
+        <Help text="Detail runs at about 0.9 MP (the most this card holds, E68h). The first time, the Post grows to that size: every layer scaled with it, so the frame shows what it showed — a snapshot is kept before. The draft's layers then show the draft enlarged; the Detail step on top shows the detail. Hide the step to see the draft again; a new draft keeps the Post's size." /></span>
+    </div>
+  )
+}
+
 /** RS6f (D197 G2, A33–A35 · B25): the pass's model, its words (blank: the pass's own sentence, shown) and its seed — run with the pass. */
 function PassRunFields({ preset }: { preset: string }) {
   const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { label: string | null; words: string }> } | undefined)?.layer_passes?.[preset])
@@ -208,7 +229,7 @@ function PassesBody() {
   const takes = (!below && layer ? (layer.takes ?? []) : []) as unknown as Take[]
   const source = (!below && layer ? layer.source : null) ?? null
   const isFigure = !below && layer?.kind === 'figure'
-  const off = (p: typeof PASSES[number]) => below ? !!p.head : (!lid || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))
+  const off = (p: typeof PASSES[number]) => below ? !!p.head : (!lid || !!p.step || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))
   const head = !below && PASSES.find((p) => p.id === preset)?.head
   return (
     <>{proc && selected !== null && <ProcessingBody layer={selected} />}
@@ -222,7 +243,7 @@ function PassesBody() {
       </div>}
       <div className="pass-tiles" role="radiogroup" aria-label="the pass">
         {PASSES.map((p) => <button key={p.id} type="button" className={`pass-tile${preset === p.id ? ' active' : ''}`} role="radio" aria-checked={preset === p.id} disabled={off(p)} data-pass={p.id}
-          title={off(p) ? (below || (p.head && !isFigure) ? 'The face pass renders a character\'s head: a character layer, not the stack below' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
+          title={off(p) ? (p.step ? 'Detail is a step over the whole picture: pick everything below' : below || (p.head && !isFigure) ? 'The face pass renders a character\'s head: a character layer, not the stack below' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
           onClick={() => !off(p) && cp().setPass(p.id, p.strength)}>{p.label}</button>)}
       </div>
       {preset === 'lipsync' && !below && <div className="pass-mouth">
@@ -236,8 +257,9 @@ function PassesBody() {
         <Help text="Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++)." />
       </div>}
       <PassRunFields preset={preset} />
+      {below && preset === 'detail' && <DetailLine />}
       <div className="verbs">
-        {!head && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
+        {!head && preset !== 'detail' && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
         <Help text={PASSES_HELP} />

@@ -594,7 +594,7 @@ class CompRender(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
-LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync"]
+LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail"]   # D206 (PO3): Detail — DFR over everything below
 
 
 class PassStep(BaseModel):
@@ -634,6 +634,8 @@ class LayerPass(BaseModel):
             raise ValueError(f"the {self.preset} pass runs in one job: no step")
         if self.scope == "below" and self.preset in ("face", "lipsync"):
             raise ValueError("the face pass runs on a character layer, not over the stack below")
+        if self.preset == "detail" and self.scope != "below":                # D206 (PO3): Detail is a step over the whole picture
+            raise ValueError("Detail runs over everything below: a step of the Post, not a layer's take")
         return self
 
 

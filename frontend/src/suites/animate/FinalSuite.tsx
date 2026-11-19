@@ -15,7 +15,7 @@ import type { Final } from '../../api/types'
 import { RenderSettingsBlock } from './RenderSettingsBlock'
 import { useStage } from '../stage/stageStore'
 import { AnimColumn, Sec } from './column'
-import { useComposition } from './compositionStore'
+import { postSize, useComposition } from './compositionStore'
 import { LayerVerbs } from './FinalEditor'
 export { FinalViewer } from './FinalViewer'
 export { LayerInspector } from './FinalEditor'
@@ -145,12 +145,14 @@ function OutputSection() {
   const scene = useStage((s) => s.current)                                             // RS6e: the shot's scene — its rate is the delivery's
   if (!fid || !final) return <span className="hint">No final open.</span>
   const comp = polled ?? own
+  const grown = own?.size ?? comp?.size ?? null                                       // D206: the Post grown for Detail (the open one first)
   const busy = rendering(fid)
   return (
     <div className="final-output" data-output={fid}>
       <div className="kv"><span>made</span><span>{final.frames} frames at {final.rate} fps · {final.size.w}×{final.size.h}</span></div>
+      {grown && <div className="kv" data-post-size><span>the Post <Help text="Grown for Detail (D206): the composition at this size, every layer scaled with it; it renders at this size." /></span><span>{grown.w}×{grown.h}</span></div>}
       {f && <div className="kv" data-delivery><span>delivered <Help text="The finished shot's rate is the shot's (its scene's) unless the rate below names another; RIFE conforms the final to it when they differ. Its size is the size it was made at — the scene's size is the frame it was framed in (an upscale is a pass of its own)." /></span>
-        <span>{deliveryRate(f, scene)} fps{deliveryRate(f, scene) !== final.rate ? ` (RIFE from ${final.rate})` : ''} · {final.size.w}×{final.size.h}{scene && scene.id === f.stage_id && (scene.size.w !== final.size.w || scene.size.h !== final.size.h) ? ` · the scene is ${scene.size.w}×${scene.size.h}` : ''}</span></div>}
+        <span>{deliveryRate(f, scene)} fps{deliveryRate(f, scene) !== final.rate ? ` (RIFE from ${final.rate})` : ''} · {postSize(final, own).w}×{postSize(final, own).h}{scene && scene.id === f.stage_id && (scene.size.w !== postSize(final, own).w || scene.size.h !== postSize(final, own).h) ? ` · the scene is ${scene.size.w}×${scene.size.h}` : ''}</span></div>}
       <div className="kv"><span>composition</span><span>{comp ? `revision ${comp.revision}${comp.stale ? ' · stale: the final changed' : ''}` : 'none'}</span></div>
       <div className="kv"><span>render</span><span data-render-state>{busy ? 'rendering…' : comp?.clip_id ? `rendered at revision ${comp.rendered_revision}` : 'not rendered yet'}
         <Help text="effectcraft-cli renders the composition on the CPU with the settings below (RIFE to the delivery rate when it differs); the clip becomes the final's and a take on its shot." /></span></div>
@@ -224,11 +226,12 @@ registerKeyHost('final', function FinalKeys() { useFinalKeys(); return null })
 /** PO0 (D204): the strip over the viewer — the composition's verbs, the final's size and rate. */
 export function PostStrip() {
   const final = useComposition((s) => s.final)
+  const comp = useComposition((s) => s.comp)
   return (
     <>
       <LayerVerbs />
       <span className="spacer" />
-      {final && <span className="hint" data-final-name>{final.name} · {final.size.w}×{final.size.h} @ {final.rate} fps</span>}
+      {final && <span className="hint" data-final-name>{final.name} · {postSize(final, comp).w}×{postSize(final, comp).h} @ {final.rate} fps</span>}
     </>
   )
 }

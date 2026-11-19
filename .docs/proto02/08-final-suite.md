@@ -200,7 +200,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | **PO0** ✓ 18:42 | **Post on the top rail**, opened on a shot: the compositor layout (viewer · stack + timeline · inspector · the steps column); Final's composition moved in; Clay keeps Scene · Process | S1, S6 |
 | **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** ✓ (a–b 05:48, c–d 06:13) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
-| **PO3** | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
+| **PO3** ✓ 13:23 | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
 | **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
@@ -275,3 +275,28 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
 - Screenshots on the walk copy (Followed, shot 2, Nora picked): `08-shots/po2-01-wipe.jpg`, `po2-02-side.jpg`, `po2-03-diff.jpg`,
   `po2-04-add-layer.jpg`, `po2-05-snapshots.jpg` (an adjustment layer added and a snapshot kept on the copy). No GPU job was run: the steps
   over the stack (PO2a) are checked in the e2e.
+
+### 7.10 PO3 built — Detail (D206, 2026-11-19 13:23)
+
+- **What it is.** *Detail* in Passes › Everything below: LTX-2.5's DFR detail stage (E70) over the picture from the picked layer down — the
+  stack rendered at the Post's size, halved as the pixel IC-LoRA's reference, ×2, 3 steps at 0.5 — a step of its own (PO2a: run again =
+  another attempt, chainable, hideable). The form says the size it runs at and the time (*1216×704 — the Post grows from 848×480 first ·
+  about 145 s*).
+- **The Post grows (D206).** The first Detail makes the Post the detail size (≈ 0.9 MP, multiples of 64, the draft covering it — 848×480 →
+  1216×704), every unparented layer scaled with it about the centre (positions and scales, their keys; EffectCraft's `comp.settings` moves
+  them with the centre, `_scale_layers` scales them), a snapshot kept first. Hidden, the step shows the grown draft. A new draft keeps the
+  Post's size and scales the draft's layers to cover it again; a restore keeps the draft's length and the Post's size (a fault the e2e
+  caught in PO2d's restore, fixed). The render follows: 1216×704.
+- **LTX-2.5 in the product.** `specs/ltx25.toml` (not an image-to-video model of the panels), six roster entries (the bf16 transformer, the
+  Gemma-4 12B encoder, both VAEs, the latent ×2 upscaler in `latent_upscale_models`, the pixel IC-LoRA), `full` only; `/capabilities`'
+  `layer_passes.detail` (model, words, px, frames, seconds a frame).
+- **Rig (the walk copy of Followed, shot 2: the layered build, 161 frames at 16 fps, 848×480).** Cold 238 s (the engine started, the
+  40 GB transformer and the 25 GB encoder loaded), VRAM peak 9.35 GB; warm 142 s, 6.96 GB; no fault. The composite equals the step's frames
+  (aligned in place and time). Detail roughly doubles the edges (879 → 1433) but drifts more than E70's single takes: 18–27 grey levels at
+  the draft's size after the first frame (6 at frame 0), ≈ 6 levels darker overall, and it **changes small faces** (Nora's at a distance, the
+  woman in red's) — generative, as E70 warned. A step to compare and hide; the Face pass on a figure is the tool for faces.
+- **Left open.** A hand layer (PO2b) cannot be a step's point yet (a step starts from a draft layer or another step); the colour drift wants
+  a look (a tone match to the draft could be a switch on the step); the first run's record carries the form's strength (0.1), later ones the
+  IC-LoRA's 0.5.
+- Screenshots: `08-shots/po3-01-detail-wipe.jpg` (Detail #2 left, the grown draft right), `po3-02-detail-crops.jpg` (100 % crops: without /
+  with), `po3-03-detail-side.jpg`, `po3-04-detail-form.jpg`.

@@ -74,6 +74,8 @@ class Composition(BaseModel):
     processing: dict[str, int] = Field(default_factory=dict)       # D118 (AE4e): per processing layer (the final's record), its engine layer
     processing_jobs: dict[str, str] = Field(default_factory=dict)  # … and the job whose frames its footage shows (another job: replace)
     processing_stale: dict[str, bool] = Field(default_factory=dict)   # computed on read: the layers below changed since it was rendered
+    size: dict[str, int] | None = None             # D206 (PO3): the Post's size when it grew past the draft's for Detail (None: the draft's)
+    scale: float = 1.0                             # … how much the draft's layers were scaled when it grew (about the centre)
     clip_id: str | None = None                     # the finished shot: the last `comp_render` (the final's clip too)
     rendered_revision: int | None = None           # the revision that render saw (edits since: the clip is behind)
     render_job_id: str | None = None
@@ -93,6 +95,30 @@ class CompositionSnapshot(BaseModel):
     final_revision: int = 0
     draft_rev: int = 0                             # the draft it was made on (PO1)
     layers: int = 0
+
+
+def detail_size(w: int, h: int, px: int = 901120) -> tuple[int, int]:
+    """D206 (PO3, E70): the size the Post grows to for Detail — about `px` pixels (E70: ≈ 0.9 MP, 1280×704 · 1216×704), each side a multiple
+    of 64 (the reference is half of it, LTX's latent grid), the draft's frame covering it with the least cropped; never smaller than the
+    draft (a draft already that large keeps its size, brought to the grid)."""
+    import math
+    if w * h >= px:                                                   # already that large: onto the grid, up when it stays within 1.1×
+        up = (-(-w // 64) * 64, -(-h // 64) * 64)
+        return up if up[0] * up[1] <= px * 1.1 else (max(64, w // 64 * 64), max(64, h // 64 * 64))
+    a = w / h
+    best: tuple[float, int, int, int] | None = None
+    h0 = int(math.sqrt(px / a)) // 64 * 64
+    for H in (h0, h0 + 64):
+        for W in (int(H * a) // 64 * 64, int(H * a) // 64 * 64 + 64):
+            if W < 64 or H < 64 or W * H > px * 1.02:
+                continue
+            k = max(W / w, H / h)
+            waste = (w * k * h * k - W * H) / (W * H)
+            key = (round(waste, 4), -W * H, W, H)
+            if best is None or key < best:
+                best = key
+    assert best is not None
+    return best[2], best[3]
 
 
 @lru_cache(maxsize=1)
@@ -240,6 +266,72 @@ class CompositionStore:
         self.save(c)
         return c
 
+    # ---- D206 (PO3): the Post grown for Detail ----------------------------------------------------------------------------------------------
+    def post_size(self, f: Final, c: Composition) -> tuple[int, int]:
+        """The Post's size: grown for Detail, else the draft's."""
+        return (int(c.size["w"]), int(c.size["h"])) if c.size else (int(f.size["w"]), int(f.size["h"]))
+
+    @staticmethod
+    def _scale_layers(ec: EffectCraft, ids: list[int], k: float, centre: tuple[float, float]) -> None:
+        """Layers scaled by `k` about `centre` — their position (about the centre) and their scale, each key too; a layer that refuses a
+        property (a light, an audio layer) is left as it is."""
+        cx, cy = centre
+
+        def pos(v: Any) -> Any:
+            return [cx + (float(v[0]) - cx) * k, cy + (float(v[1]) - cy) * k, *list(v[2:])]
+
+        def scl(v: Any) -> Any:
+            return [float(v[0]) * k, float(v[1]) * k, *list(v[2:])]
+        for lid in ids:
+            for path, fn in (("transform/position", pos), ("transform/scale", scl)):
+                try:
+                    pr = ec.tool("get_property", {"comp": COMP_NAME, "layer": lid, "path": path})
+                except Exception:                                          # noqa: BLE001 — a layer without this property
+                    continue
+                keys = pr.get("keys") if isinstance(pr.get("keys"), list) else []
+                if keys:
+                    for key in keys:
+                        ec.tool("set_property", {"comp": COMP_NAME, "layer": lid, "path": path, "value": fn(key["value"]), "time": float(key["time"])})
+                elif isinstance(pr.get("value"), list):
+                    ec.tool("set_property", {"comp": COMP_NAME, "layer": lid, "path": path, "value": fn(pr["value"])})
+
+    def _top_layers(self, ec: EffectCraft, c: Composition, only: set[int] | None = None) -> list[int]:
+        """The composition's unparented picture layers (the audio lines left out), or those of `only`."""
+        audio = {a.layer for a in c.audio}
+        out = []
+        for l in ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or []:
+            lid = int(l["id"])
+            if l.get("parent") is None and lid not in audio and (only is None or lid in only):
+                out.append(lid)
+        return out
+
+    def _rescale_draft(self, f: Final, ec: EffectCraft, c: Composition, layers: list[int]) -> None:
+        """D206: in a Post grown for Detail, the draft's layers after a new draft came in — scaled to cover the Post again when the draft's
+        size changed (k now against the draft's new size; the scale they had was against the old one)."""
+        if not c.size:
+            return
+        k = max(c.size["w"] / f.size["w"], c.size["h"] / f.size["h"])
+        if abs(k - c.scale) > 1e-6:
+            self._scale_layers(ec, self._top_layers(ec, c, set(layers)), k / c.scale, (c.size["w"] / 2, c.size["h"] / 2))
+            c.scale = k
+
+    @_held
+    def grow(self, f: Final, ec: EffectCraft, size: tuple[int, int]) -> Composition:
+        """D206 (PO3): the Post grown to `size` for Detail — a snapshot kept first; the composition resized about its centre (the engine moves
+        the unparented layers with it) and every unparented picture layer scaled by k about the new centre (position and scale, their keys),
+        so the frame shows what it showed. The draft's layers then show the draft upscaled; the Detail step above them, the detail."""
+        c = self._open(f, ec)
+        cw, ch = self.post_size(f, c)
+        W, H = int(size[0]), int(size[1])
+        if (W, H) == (cw, ch):
+            return c
+        k = max(W / cw, H / ch)
+        self.snapshot(f, ec, f"before the Post grew to {W}×{H} for Detail")
+        ec.command("comp.settings", {"width": W, "height": H, "anchor": 4})
+        self._scale_layers(ec, self._top_layers(ec, c), k, (W / 2, H / 2))
+        c.size, c.scale = {"w": W, "h": H}, c.scale * k
+        return self._edited(f, ec, c)
+
     # ---- PO2d (D204, proto02 08 S5): snapshots of the composition --------------------------------------------------------------------------
     SNAPSHOTS_KEPT = 20
 
@@ -296,7 +388,20 @@ class CompositionStore:
         c.revision, c.edited_at = now.revision + 1, utc_now()
         self.save(c)
         ec.open(self.ecproj(f.id))
-        return self._sync_processing(f, ec, self.get(f) or c)
+        # the draft as it is now (a snapshot from an earlier draft kept that draft's length, rate and size): the composition and the draft's
+        # layers brought to it, the Post's grown size kept (e2e 2026-11-19: a restore across a new take rendered the old take's 9 frames of 13)
+        c = self.get(f) or c
+        W, H = self.post_size(f, c)
+        dur = f.frames / float(f.rate)
+        ec.command("comp.settings", {"width": W, "height": H, "frameRate": float(f.rate), "duration": dur})
+        draft = [x for cl in c.layers if cl.kind != "processing" for x in (cl.layer, cl.matte) if x is not None]
+        live = {int(l["id"]) for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        draft = [x for x in draft if x in live]
+        if draft:
+            ec.command("layer.timing", {"layers": draft, "start": 0.0, "in": 0.0, "out": dur})
+        self._rescale_draft(f, ec, c, [cl.layer for cl in c.layers if cl.kind != "processing"])
+        c = self._edited(f, ec, c)
+        return self._sync_processing(f, ec, c)
 
     # ---- making ----------------------------------------------------------------------------------
     @_held
@@ -465,12 +570,16 @@ class CompositionStore:
         if cl is None or item is None:
             raise KeyError("the composition has no footage layer")
         dur = f.frames / float(f.rate)
-        ec.command("comp.settings", {"width": int(f.size["w"]), "height": int(f.size["h"]), "frameRate": float(f.rate), "duration": dur})
+        if c.size:                                                        # D206: a Post grown for Detail keeps its size
+            ec.command("comp.settings", {"frameRate": float(f.rate), "duration": dur})
+        else:
+            ec.command("comp.settings", {"width": int(f.size["w"]), "height": int(f.size["h"]), "frameRate": float(f.rate), "duration": dur})
         first = FinalStore(self.ws).pass_dir(f.id, "footage", "frames") / "0000.png"
         ec.command("file.replaceFootage", {"item": item, "path": str(first), "sequence": True})
         ec.command("file.interpretFootage", {"items": [item], "frameRate": float(f.rate)})
         ec.command("layer.timing", {"layers": [cl.layer], "start": 0.0, "in": 0.0, "out": dur})
         c.sources["footage"] = None
+        self._rescale_draft(f, ec, c, [cl.layer])
         c = self._edited(f, ec, c)
         c.final_revision = f.revision
         c.stale = False
@@ -493,7 +602,12 @@ class CompositionStore:
         store = FinalStore(self.ws)
         w, h, rate = f.size["w"], f.size["h"], f.rate
         dur = f.frames / float(rate)
-        ec.command("comp.settings", {"width": int(w), "height": int(h), "frameRate": float(rate), "duration": dur})
+        if c.size:                                                        # D206: a Post grown for Detail keeps its size
+            ec.command("comp.settings", {"frameRate": float(rate), "duration": dur})
+        else:
+            ec.command("comp.settings", {"width": int(w), "height": int(h), "frameRate": float(rate), "duration": dur})
+        k = max(c.size["w"] / w, c.size["h"] / h) if c.size else 1.0        # the draft's layers' scale in the Post (1 unless grown)
+        W, H = self.post_size(f, c)
         by_id = {x.id: x for x in f.layers}
         offsets = {k: (float(v[0]), float(v[1])) for k, v in (f.assembly.get("offsets_px") or {}).items()}
 
@@ -528,7 +642,7 @@ class CompositionStore:
                 point(self.item_of(f, c, cl.id), store.frames_dir(f.id, cl.id) / "0000.png")
                 point(self.item_of(f, c, cl.id, matte=True), self.matte_footage(f, cl.id, x.source) / "0000.png")
                 nx, ny = offsets.get(cl.id, (0.0, 0.0))
-                dx, dy = nx - cl.offset_px[0], ny - cl.offset_px[1]
+                dx, dy = (nx - cl.offset_px[0]) * k, (ny - cl.offset_px[1]) * k
                 if dx or dy:                                                   # her matte is parented to her: it follows
                     ec.command("layer.nudge", {"layers": [cl.layer], "x": dx, "y": dy})
                 cl = cl.model_copy(update={"offset_px": [nx, ny], "name": x.name})
@@ -536,6 +650,7 @@ class CompositionStore:
             c.sources[cl.id] = x.source
             kept.append(cl)
         have = {cl.id for cl in kept}
+        self._rescale_draft(f, ec, c, [cl.layer for cl in kept if cl.kind != "processing"])   # D206: before the new ones (placed at the new scale)
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
         stack = list(f.assembly["stack"])
 
@@ -564,7 +679,9 @@ class CompositionStore:
             fig = added(imported(store.frames_dir(f.id, x.id) / "0000.png"), x.name, above)
             ec.command("layer.setTrackMatte", {"layer": fig, "matte": matte, "kind": "luma"})
             for lyr in (fig, matte):
-                ec.tool("set_property", {"layer": lyr, "path": "transform/position", "value": [w / 2 + dx, h / 2 + dy]})
+                ec.tool("set_property", {"layer": lyr, "path": "transform/position", "value": [W / 2 + dx * k, H / 2 + dy * k]})
+                if k != 1.0:
+                    ec.tool("set_property", {"layer": lyr, "path": "transform/scale", "value": [100.0 * k, 100.0 * k]})
             ec.command("layer.setParent", {"layers": [matte], "parent": fig})
             kept.append(CompositionLayer(id=x.id, kind="figure", name=x.name, layer=fig, matte=matte, offset_px=[dx, dy]))
             c.sources[x.id] = x.source
@@ -695,7 +812,7 @@ class CompositionStore:
     def _sync_processing(self, f: Final, ec: EffectCraft, c: Composition) -> Composition:
         from .recipes import LayerPassPreset  # noqa: F401  (the labels below name the presets)
         store = FinalStore(self.ws)
-        labels = {"cleanup": "Clean up", "creative": "Creative"}
+        labels = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail"}   # D206: Detail
         changed = False
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
         for rec in sorted(f.processing, key=lambda p: p.made_at):            # PO2a: the earlier attempts first, the newest lands on top

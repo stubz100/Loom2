@@ -4604,10 +4604,29 @@
             "title": "Revision",
             "type": "integer"
           },
+          "scale": {
+            "default": 1.0,
+            "title": "Scale",
+            "type": "number"
+          },
           "schema_version": {
             "default": 1,
             "title": "Schema Version",
             "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
           },
           "sources": {
             "additionalProperties": {
@@ -4652,6 +4671,8 @@
           "processing",
           "processing_jobs",
           "processing_stale",
+          "size",
+          "scale",
           "clip_id",
           "rendered_revision",
           "render_job_id",
@@ -16970,7 +16991,8 @@
               "sam3",
               "background_removal",
               "embeddings",
-              "geometry_estimation"
+              "geometry_estimation",
+              "latent_upscale_models"
             ],
             "title": "Folder",
             "type": "string"
@@ -17806,7 +17828,8 @@
               "cleanup",
               "creative",
               "face",
-              "lipsync"
+              "lipsync",
+              "detail"
             ],
             "title": "Preset",
             "type": "string"
@@ -21526,6 +21549,61 @@
             },
             "title": "Default For",
             "type": "array"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "detail_frames": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Frames"
+          },
+          "detail_px": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Px"
+          },
+          "detail_seconds_per_frame": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Seconds Per Frame"
+          },
+          "detail_strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Strength"
           },
           "enhance": {
             "default": false,

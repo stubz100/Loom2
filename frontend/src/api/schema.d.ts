@@ -7369,10 +7369,19 @@ export interface components {
              */
             revision: number;
             /**
+             * Scale
+             * @default 1
+             */
+            scale: number;
+            /**
              * Schema Version
              * @default 1
              */
             schema_version: number;
+            /** Size */
+            size: {
+                [key: string]: number;
+            } | null;
             /** Sources */
             sources: {
                 [key: string]: string | null;
@@ -12362,7 +12371,7 @@ export interface components {
              * Folder
              * @enum {string}
              */
-            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation";
+            folder: "diffusion_models" | "text_encoders" | "vae" | "loras" | "clip_vision" | "upscale_models" | "audio_encoders" | "controlnet" | "checkpoints" | "sam3" | "background_removal" | "embeddings" | "geometry_estimation" | "latent_upscale_models";
             /**
              * Health
              * @enum {string}
@@ -12723,7 +12732,7 @@ export interface components {
              * @default cleanup
              * @enum {string}
              */
-            preset?: "cleanup" | "creative" | "face" | "lipsync";
+            preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail";
             /**
              * Scope
              * @default layer
@@ -14167,6 +14176,16 @@ export interface components {
              * @default []
              */
             default_for?: string[];
+            /** Detail */
+            detail?: string | null;
+            /** Detail Frames */
+            detail_frames?: number | null;
+            /** Detail Px */
+            detail_px?: number | null;
+            /** Detail Seconds Per Frame */
+            detail_seconds_per_frame?: number | null;
+            /** Detail Strength */
+            detail_strength?: number | null;
             /**
              * Enhance
              * @default false

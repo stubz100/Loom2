@@ -4335,6 +4335,20 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect(lanes).toHaveCount(n0, { timeout: 15_000 })
   await expect(snaps).toHaveCount(3)
   await expect(snaps.first()).toContainText('before restoring an earlier one')
+  // PO3 (D206): Detail over everything below — the form says the Post grows to the detail size; run, the Post is that size (a snapshot
+  // before), the step lands on top
+  await lanes.last().locator('.lane-name').click()
+  const insp = page.locator('[data-testid="post-inspector"]')
+  await insp.locator('.layer-editor .segmented button', { hasText: 'Passes' }).click()
+  await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
+  await insp.locator('.pass-tile[data-pass="detail"]').click()
+  await expect(insp.locator('.detail-line')).toHaveAttribute('data-grows', 'true')
+  await expect(insp.locator('.detail-line')).toContainText('1216×704')
+  await insp.locator('.verbs button[title^="Run the pass"]').click()
+  await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { preset?: string } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'detail')?.status, { timeout: 90_000 }).toBe('done')
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toContainText('Detail', { timeout: 15_000 })
+  await expect(page.locator('[data-post-size]')).toContainText('1216×704')
+  await expect(snaps.filter({ hasText: 'before the Post grew to 1216×704 for Detail' })).toHaveCount(1)
   // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
   // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
   await openShell(page, `clay/shot/${a.shot_id}/process`)

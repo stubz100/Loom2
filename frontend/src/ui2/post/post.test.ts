@@ -7,6 +7,7 @@ import { LAYERS, layerFromHash } from '../layers'
 import { shotOfHash } from './postStore'
 import { postOf } from '../../suites/stage/finalShot'
 import { shotTakes } from '../../suites/animate/animateStore'
+import { detailSize, postSize } from '../../suites/animate/compositionStore'
 import type { Clip } from '../../api/types'
 
 describe('PO0: the Post layer', () => {
@@ -42,5 +43,14 @@ describe("PO1c (D205): the shot's Post and its own takes", () => {
     const v = { clip_id: 'old', takes: [{ kind: 'clip', id: 'c1', at: '2026-01-01' }, { kind: 'clip', id: 'c3', at: '2026-01-03' }, { kind: 'image', id: 'c2', at: '2026-01-02' }, { kind: 'clip', id: 'c2', at: '2026-01-02' }] }
     expect(shotTakes(clips, v, null).map((c) => c.id)).toEqual(['c3', 'c2', 'c1', 'old'])
     expect(shotTakes(clips, v, { ast_c1: true, ast_c3: true }).map((c) => c.id)).toEqual(['c3', 'c1', 'old'])   // c2 trashed; the clip in use stays
+  })
+})
+
+describe('PO3 (D206): the detail size', () => {
+  it("matches the orchestrator's compositions.detail_size (E70's sizes)", () => {
+    expect([detailSize(832, 480), detailSize(848, 480), detailSize(1024, 576), detailSize(480, 848), detailSize(1280, 704), detailSize(720, 1280), detailSize(160, 128)])
+      .toEqual([[1216, 704], [1216, 704], [1280, 704], [704, 1216], [1280, 704], [768, 1280], [1024, 832]])
+    expect(postSize({ size: { w: 832, h: 480 } }, { size: { w: 1216, h: 704 } })).toEqual({ w: 1216, h: 704 })
+    expect(postSize({ size: { w: 832, h: 480 } }, null)).toEqual({ w: 832, h: 480 })
   })
 })

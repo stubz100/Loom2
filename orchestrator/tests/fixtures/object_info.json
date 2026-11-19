@@ -230,7 +230,8 @@
        "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
        "wan2.2_s2v_14B_fp8_scaled.safetensors",
        "z_image_bf16.safetensors",
-       "minimax_h3_fl2va_pruned_fp8_scaled.safetensors"
+       "minimax_h3_fl2va_pruned_fp8_scaled.safetensors",
+       "ltx-2.5-22b-distilled-transformer-bf16.safetensors"
       ]
      ],
      "weight_dtype": [
@@ -318,7 +319,8 @@
        "t5xxl_fp8_e4m3fn_scaled.safetensors",
        "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
        "qwen3vl_32b_minimax_h3_bf16.safetensors",
-       "gemma4_e2b_it_bf16.safetensors"
+       "gemma4_e2b_it_bf16.safetensors",
+       "gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
       ]
      ],
      "type": [
@@ -576,7 +578,9 @@
        "wan_2.1_vae.safetensors",
        "pixel_space",
        "minimax_h3_video_vae_fp16.safetensors",
-       "minimax_h3_audio_vae_fp32.safetensors"
+       "minimax_h3_audio_vae_fp32.safetensors",
+       "ltx-2.5-video-vae-bf16.safetensors",
+       "ltx-2.5-audio-vae-bf16.safetensors"
       ]
      ]
     }
@@ -13254,6 +13258,402 @@
     "prompt enhance",
     "LLM",
     "gemma"
+   ],
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "LTXVLatentUpsampler": {
+   "input": {
+    "required": {
+     "samples": [
+      "LATENT",
+      {}
+     ],
+     "upscale_model": [
+      "LATENT_UPSCALE_MODEL",
+      {}
+     ],
+     "vae": [
+      "VAE",
+      {}
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "samples",
+     "upscale_model",
+     "vae"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "LTXVLatentUpsampler",
+   "display_name": null,
+   "description": "",
+   "python_module": "comfy_extras.nodes_lt_upsampler",
+   "category": "model/latent/ltxv",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": true,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "LatentUpscaleModelLoader": {
+   "input": {
+    "required": {
+     "model_name": [
+      "COMBO",
+      {
+       "multiselect": false,
+       "options": [
+        "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
+       ]
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "model_name"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "LATENT_UPSCALE_MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT_UPSCALE_MODEL"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "LatentUpscaleModelLoader",
+   "display_name": "Load Latent Upscale Model",
+   "description": "",
+   "python_module": "comfy_extras.nodes_hunyuan",
+   "category": "model/loaders",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "ManualSigmas": {
+   "input": {
+    "required": {
+     "sigmas": [
+      "STRING",
+      {
+       "default": "1, 0.5",
+       "multiline": false
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "sigmas"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "SIGMAS"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "SIGMAS"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "ManualSigmas",
+   "display_name": null,
+   "description": "",
+   "python_module": "comfy_extras.nodes_custom_sampler",
+   "category": "model/sampling/sigmas",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": true,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": [
+    "custom noise schedule",
+    "define sigmas"
+   ],
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "LTXVImgToVideoInplace": {
+   "input": {
+    "required": {
+     "vae": [
+      "VAE",
+      {}
+     ],
+     "image": [
+      "IMAGE",
+      {}
+     ],
+     "latent": [
+      "LATENT",
+      {}
+     ],
+     "strength": [
+      "FLOAT",
+      {
+       "default": 1.0,
+       "min": 0.0,
+       "max": 1.0
+      }
+     ],
+     "bypass": [
+      "BOOLEAN",
+      {
+       "tooltip": "Bypass the conditioning.",
+       "default": false
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "vae",
+     "image",
+     "latent",
+     "strength",
+     "bypass"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "latent"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "LTXVImgToVideoInplace",
+   "display_name": null,
+   "description": "",
+   "python_module": "comfy_extras.nodes_lt",
+   "category": "model/conditioning/ltxv",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": null,
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "LTXVAddLatentGuide": {
+   "input": {
+    "required": {
+     "positive": [
+      "CONDITIONING",
+      {}
+     ],
+     "negative": [
+      "CONDITIONING",
+      {}
+     ],
+     "vae": [
+      "VAE",
+      {}
+     ],
+     "latent": [
+      "LATENT",
+      {
+       "tooltip": "Target video latent the guide is pinned onto."
+      }
+     ],
+     "guiding_latent": [
+      "LATENT",
+      {
+       "tooltip": "Guide latent. Its spatial size must divide the target's by the same whole number on both axes; equal size pins it as-is, half size is treated as an x2 IC-LoRA reference."
+      }
+     ],
+     "latent_idx": [
+      "INT",
+      {
+       "tooltip": "Latent frame index to start the guide at, counted in latent frames rather than pixel frames. Negative values place the guide on frames before the start of the latent, not counted back from its end.",
+       "default": 0,
+       "min": -9999,
+       "max": 9999
+      }
+     ],
+     "strength": [
+      "FLOAT",
+      {
+       "tooltip": "Capped at 1.0. A dilated guide marks its padding positions with a negative denoise mask so the model drops them; above 1.0 the kept positions would go negative too and the whole guide would be dropped. Amplify beyond 1.0 with attention_mask instead.",
+       "default": 1.0,
+       "min": 0.0,
+       "max": 1.0,
+       "step": 0.01
+      }
+     ]
+    },
+    "optional": {
+     "attention_mask": [
+      "MASK",
+      {
+       "tooltip": "Optional pixel-space spatial mask. Controls per-region conditioning influence via self-attention, multiplied by strength."
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "positive",
+     "negative",
+     "vae",
+     "latent",
+     "guiding_latent",
+     "latent_idx",
+     "strength"
+    ],
+    "optional": [
+     "attention_mask"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "CONDITIONING",
+    "CONDITIONING",
+    "LATENT"
+   ],
+   "output_is_list": [
+    false,
+    false,
+    false
+   ],
+   "output_name": [
+    "positive",
+    "negative",
+    "latent"
+   ],
+   "output_tooltips": [
+    null,
+    null,
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "LTXVAddLatentGuide",
+   "display_name": "LTXV Add Latent Guide",
+   "description": "Pins an already-encoded latent as a guide, for when the guide comes out of an earlier stage rather than an image. Same effect as LTXV Add Guide without the VAE decode/encode round trip. A guide that is spatially smaller than the target (an IC-LoRA or detailing reference) is dilated onto a sparse grid, and its RoPE end positions are expanded by the same ratio so it covers the target canvas instead of addressing only the top-left corner of it.",
+   "python_module": "comfy_extras.nodes_lt",
+   "category": "model/conditioning/ltxv",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": [
+    "latent guide",
+    "add latent guide",
+    "guide latent"
+   ],
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "ImageFromBatch": {
+   "input": {
+    "required": {
+     "image": [
+      "IMAGE",
+      {}
+     ],
+     "batch_index": [
+      "INT",
+      {
+       "default": 0,
+       "min": -16384,
+       "max": 16384
+      }
+     ],
+     "length": [
+      "INT",
+      {
+       "default": 1,
+       "min": 1,
+       "max": 4096
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "image",
+     "batch_index",
+     "length"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "IMAGE"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "IMAGE"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "ImageFromBatch",
+   "display_name": "Get Image from Batch",
+   "description": "",
+   "python_module": "comfy_extras.nodes_images",
+   "category": "image/batch",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": [
+    "select image",
+    "pick from batch",
+    "extract image"
    ],
    "essentials_category": null,
    "has_intermediate_output": false

@@ -1561,13 +1561,74 @@ def build_matte_sequence(recipe: MatteSequence, roster: Roster, video_name: str,
 
 
 PASS_PROMPT = "the same scene, the same people and things, sharp and clean, natural motion, steady camera"
+DETAIL_PROMPT = "the same shot in fine detail: sharp faces, eyes and hands, crisp textures and edges, the same motion and light"   # D206 (PO3)
+DETAIL_SIGMAS = "0.909375, 0.725, 0.421875, 0.0"            # E70: DFR's detail stage — the distilled schedule's last three steps
+
+
+def build_detail(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any]) -> Compiled:
+    """D206 (PO3, from E70): DFR's detail stage on the Post's picture — the stack below (`i["video"]`, at the Post's size) scaled to half
+    and VAE-encoded as the pixel IC-LoRA's in-context reference (its own v2v use: "carries over composition, motion and subject
+    identity"), ×2 by LTX-2.5's latent spatial upscaler, the first frame in place, the reference as a latent guide, 3 steps with the IC-LoRA
+    at its strength, the joint latent's audio half left empty, decoded tiled at the Post's size. The take's motion kept (E70: 4–6 grey
+    levels from it), detail added — generative: a step to compare and hide."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or spec.graph != "ltx25" or not spec.recipes.detail:
+        raise CompileError(f"Detail runs on LTX-2.5 with its detailing IC-LoRA; {recipe.model_id!r} is not it")
+    roles, w, h, frames, fps = spec.roles, int(i["w"]), int(i["h"]), int(i["frames"]), int(i["fps"])
+    if w % 64 or h % 64:
+        raise CompileError(f"Detail runs at a size in multiples of 64 (the reference is half of it); {w}×{h} is not")
+    _, unet = roster.require(spec.id)
+    _, te = roster.require(roles.te.default)
+    _, vvae = roster.require(roles.vae)
+    _, avae = roster.require(roles.extra["audio_vae"])
+    _, ups = roster.require(roles.extra["upscaler"])
+    _, ic = roster.require(spec.recipes.detail)
+    lora = float(spec.recipes.detail_strength or 0.5)
+
+    def n(cls: str, **inputs: Any) -> dict[str, Any]:
+        return {"class_type": cls, "inputs": inputs}
+    g: dict[str, Any] = {
+        "1": n("UNETLoader", unet_name=unet, weight_dtype="fp8_e4m3fn"),
+        "2": n("CLIPLoader", clip_name=te, type="ltxv", device="default"),
+        "3": n("VAELoader", vae_name=vvae), "4": n("VAELoader", vae_name=avae),
+        "5": n("LatentUpscaleModelLoader", model_name=ups),
+        "6": n("LoraLoaderModelOnly", model=["1", 0], lora_name=ic, strength_model=lora),
+        "10": n("LoadVideo", file=i["video"]), "11": n("GetVideoComponents", video=["10", 0]),
+        "12": n("ImageFromBatch", image=["11", 0], batch_index=0, length=frames),
+        "13": n("ImageScale", image=["12", 0], upscale_method="lanczos", width=w // 2, height=h // 2, crop="center"),
+        "14": n("VAEEncode", pixels=["13", 0], vae=["3", 0]),                                     # the draft as the IC-LoRA's half-size reference
+        "15": n("LTXVLatentUpsampler", samples=["14", 0], upscale_model=["5", 0], vae=["3", 0]),
+        "16": n("ImageFromBatch", image=["13", 0], batch_index=0, length=1),
+        "17": n("LTXVImgToVideoInplace", vae=["3", 0], image=["16", 0], latent=["15", 0], strength=1.0, bypass=False),
+        "20": n("CLIPTextEncode", text=recipe.prompt_text or DETAIL_PROMPT, clip=["2", 0]), "21": n("CLIPTextEncode", text="", clip=["2", 0]),
+        "22": n("LTXVConditioning", positive=["20", 0], negative=["21", 0], frame_rate=float(fps)),
+        "23": n("LTXVAddLatentGuide", positive=["22", 0], negative=["22", 1], vae=["3", 0], latent=["17", 0], guiding_latent=["14", 0], latent_idx=0, strength=1.0),
+        "24": n("LTXVEmptyLatentAudio", frames_number=frames, frame_rate=fps, batch_size=1, audio_vae=["4", 0]),
+        "25": n("LTXVConcatAVLatent", video_latent=["23", 2], audio_latent=["24", 0]),
+        "26": n("CFGGuider", model=["6", 0], positive=["23", 0], negative=["23", 1], cfg=1.0),
+        "27": n("KSamplerSelect", sampler_name="euler"), "28": n("RandomNoise", noise_seed=int(seed)),
+        "29": n("ManualSigmas", sigmas=DETAIL_SIGMAS),
+        "30": n("SamplerCustomAdvanced", noise=["28", 0], guider=["26", 0], sampler=["27", 0], sigmas=["29", 0], latent_image=["25", 0]),
+        "31": n("LTXVSeparateAVLatent", av_latent=["30", 0]),
+        "32": n("LTXVCropGuides", positive=["23", 0], negative=["23", 1], latent=["31", 0]),
+        "33": n("VAEDecodeTiled", samples=["32", 2], vae=["3", 0], tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8),
+        "99": n("SaveImage", images=["33", 0], filename_prefix=out_prefix),
+    }
+    summary = {"model_id": spec.id, "label": spec.label, "preset": "detail", "strength": lora, "final_id": recipe.final_id, "layer_id": recipe.layer_id,
+               "width": w, "height": h, "frames": frames, "fps": fps, "pad": [0, 0], "seed": int(seed), "scope": recipe.scope, "keep": int(i.get("keep") or frames)}
+    if i.get("pid"):                                                   # the step's record (pipeline.render_below), as build_layer_pass's
+        summary["processing"] = {"pid": i["pid"], "below": list(i.get("below") or []), "signature": i.get("signature")}
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=recipe.prompt_text or DETAIL_PROMPT)
 
 
 def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any]) -> Compiled:
     """D118 (AE4a, from E24): a video model over a layer's frames. `cleanup` — Wan 2.2's low-noise expert with WanImageToVideo's conditioning
     from the clip's first frame (the concat channels the model was trained on), the clip VAE-encoded as the latent, KSampler on the quality
     preset's 20-step schedule at `strength`. `creative` — LTX-2.3 with its IC-LoRA on the layer's depth over the clip's latent, the distilled
-    8-step schedule split at `strength` (SplitSigmasDenoise), the AV latent as the model wants it, the guides cropped off."""
+    8-step schedule split at `strength` (SplitSigmasDenoise), the AV latent as the model wants it, the guides cropped off. D206: `detail` —
+    build_detail."""
+    if recipe.preset == "detail":
+        return build_detail(recipe, roster, seed, out_prefix, i)
     spec = registry.get(recipe.model_id)
     if spec is None or spec.video is None:
         raise CompileError(f"{recipe.model_id!r} is not a video model of this build")
@@ -1819,7 +1880,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
                 raise CompileError("the face pass needs its step's uploads (pipeline.prepare_face_pass)")
             c = build_face_pass(recipe, roster, seed, out_prefix, i, variant)
         else:
-            if "video" not in i or "first" not in i:
+            if "video" not in i or ("first" not in i and recipe.preset != "detail"):      # D206: Detail takes its first frame from the video
                 raise CompileError("layer_pass needs the uploaded frames (pipeline.prepare_layer_pass)")
             c = build_layer_pass(recipe, roster, seed, out_prefix, i)
     elif isinstance(recipe, EnhanceWords):                               # D201: on the enhancer's own engine (loom2/enhance.py)

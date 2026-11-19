@@ -17990,3 +17990,25 @@ The author asked for the Bin to be checked against the setup now (Post its own s
 - Unchanged and right: the Bin's ways out land in today's layers (Shots, Post for `final`, Clay's Process for `performance`), the shot homes'
   paths elsewhere (`stage_home`, `free_home`), the headings.
 - Checks: offline 940 + the 2 tests brought to D205 after the run (bins, homes, kinds, record, recipe: 66 pass); Vitest 841 + 3 skipped; lint 56; e2e 96/96 alone (the U8 scenario on the shot's own home, the drawer's reference check made order-free). Screenshot on the walk copy: `.docs/proto02/08-shots/bin-01-shot-home.jpg`.
+
+## 2026-11-19 13:23 — PO3 (D206): Detail — DFR over everything below, the Post grown; LTX-2.5 in the product; rig
+
+- **D206** recorded before the work: the first Detail grows the Post to the detail size, every layer scaled with it, a snapshot first.
+- **Model:** `specs/ltx25.toml` (graph `ltx25`, `recipes.detail` = the pixel IC-LoRA, strength 0.5, ≈ 0.9 MP, ≤ 257 frames, seconds a
+  frame), six roster entries (`latent_upscale_models` a new folder), `full` only (community licence as LTX-2.3's, D17). Not in the
+  panels' video lists.
+- **Graph:** `graphs.build_detail` (E70's v2v: the stack below halved as the reference, `LTXVLatentUpsampler` ×2, first frame in place,
+  `LTXVAddLatentGuide`, 3 manual sigmas, the empty audio half, `VAEDecodeTiled`); contract-checked against v0.39.0's nodes (six node
+  classes and the LTX-2.5 file names added to the test capture).
+- **Job:** `LayerPass.preset` `detail` (everything below only); `_prepare_detail` (the stack below at the Post's size, padded to 8n + 1, `keep`);
+  the finisher trims the padding and keeps the Post's size; the step's record rides the summary as the other passes'.
+- **The Post grows:** `compositions.detail_size`, `CompositionStore.grow` (snapshot, `comp.settings` about the centre, `_scale_layers`
+  positions / scales / keys), `Composition.size` / `scale`; `redraft` / `relayer` keep a grown Post's size (`_rescale_draft`), `restore`
+  keeps the draft's length and the Post's size (a PO2d fault the e2e found: a restore across a new take rendered 9 frames of 13).
+- **UI:** the *Detail* tile (everything below only), its size line (*the Post grows from … first · about N s*), the viewer, masks, render
+  settings and delivery at the Post's size (`postSize`), Output's *the Post* row.
+- **Rig** (walk copy of Followed, shot 2, 161 f @ 16, 848×480 → 1216×704; one job at a time): cold 238 s, VRAM 9.35 GB; warm 142 s,
+  6.96 GB; no fault; *Run again* → *Detail #2* on top, #1 off; the render 1216×704, 241 f @ 24 after RIFE, 16 s. Edges 879 → 1433; drift
+  18–27 levels at 848×480 (6 at frame 0), ≈ 6 darker; small faces changed — a step to compare and hide (proto02 08 §7.10). Spec
+  estimate 0.9 s a frame.
+- Checks: offline 945 (test_post_detail_po3 +3, PO2's restore across a new draft); Vitest 842 + 3 skipped (the detail size's parity); lint 56; settings / exposure / model-literal audits clean; e2e 96/96 alone (the take scenario runs Detail: the size line, the Post grown to 1216×704, the snapshot, the step's lane).

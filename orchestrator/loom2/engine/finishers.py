@@ -1229,9 +1229,13 @@ class LayerPassFinisher:
         if recipe.preset in ("face", "lipsync"):
             await _finish_face_step(job, recipe, paths, q, store, f)
             return
+        w, h = f.size["w"], f.size["h"]
+        if recipe.preset == "detail":                                    # D206 (PO3): the padding trimmed off; the Post's (grown) size kept
+            summ = sub.compiled.summary or {}
+            paths = paths[: int(summ.get("keep") or f.frames)]
+            w, h = int(summ.get("width") or w), int(summ.get("height") or h)
         if len(paths) != f.frames:
             raise ValueError(f"the pass returned {len(paths)} frames for {f.frames}")
-        w, h = f.size["w"], f.size["h"]
         take_id = new_id("take")
         proc = (sub.compiled.summary or {}).get("processing") if recipe.scope == "below" else None
         if recipe.scope == "below" and not proc:

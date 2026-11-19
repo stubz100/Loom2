@@ -14,7 +14,7 @@ import { layerMenu } from './layerMenu'
 import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { useSession } from '../../store/session'
 import { fmtTime } from './animateStore'
-import { chainXf, chipText, deltaToLayer, layerXf, maskPathD, snapTime, toLayerPx, useComposition, xfAttr, xfScale, type Xf } from './compositionStore'
+import { chainXf, chipText, postSize, deltaToLayer, layerXf, maskPathD, snapTime, toLayerPx, useComposition, xfAttr, xfScale, type Xf } from './compositionStore'
 import { Timeline as TimelineView, TransportBar, type BarDrag, type TLRow } from './Timeline'
 
 interface Drag { x0: number; y0: number; dx: number; dy: number; box: DOMRect; vbox: DOMRect }                 // the frame's and the view's boxes at the press
@@ -63,7 +63,8 @@ export function FinalViewer() {
     return () => window.removeEventListener('keydown', h)
   }, [maskTool])
   // the image element fills the view and the picture is centred in it (object-fit contain): where the picture is, in client pixels
-  const picture = (box: DOMRect) => pictureRect(box, final?.size.w ?? 1, final?.size.h ?? 1)
+  const ps = final ? postSize(final, comp) : { w: 1, h: 1 }                 // D206: the Post's size (grown for Detail)
+  const picture = (box: DOMRect) => pictureRect(box, ps.w, ps.h)
   const scaleOf = () => { const el = img.current; return el && final ? picture(el.getBoundingClientRect()).scale : 1 }
   // AE2: a drag on the frame — the selected layer moved (one `layer.nudge` in comp pixels on release; her matte follows, parented to her),
   // or, with a mask tool on, a rectangle or ellipse mask drawn (AE2c); with the points tool, a click lays a point (UX9 U3)
@@ -131,7 +132,7 @@ export function FinalViewer() {
           <img ref={img} className={`final-frame ${selected !== null ? 'movable' : ''}`} src={before ?? shown.url} alt="" draggable={false} data-side={shown.side} data-before={before ? 'true' : undefined}
             title={selected !== null ? (maskTool === 'poly' ? 'Click the points of the shape; click the first again to close' : maskTool === 'object' ? `Click the thing on ${selName ?? 'the layer'} to matte` : maskTool !== 'off' ? `Drag to draw the ${maskTool === 'rect' ? 'rectangle' : 'ellipse'} mask on ${selName ?? 'the layer'}` : `Drag to move ${selName ?? 'the selected layer'}`) : undefined}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={onDouble} />
-          {selected !== null && <MaskOverlay w={final.size.w} h={final.size.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
+          {selected !== null && <MaskOverlay w={ps.w} h={ps.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
           {(compare === 'wipe' || compare === 'diff') && compareUrl && <img className={`final-frame compare-b ${compare}`} src={compareUrl} alt="" draggable={false} data-compare={compare}
             style={compare === 'wipe' ? { clipPath: `inset(0 0 0 ${wipe * 100}%)` } : undefined} />}
           {compare === 'wipe' && compareUrl && <div className={`wipe-handle${wiping ? ' dragging' : ''}`} style={{ left: `${wipe * 100}%` }} title="Drag the line: left the picture with the layer, right without it"

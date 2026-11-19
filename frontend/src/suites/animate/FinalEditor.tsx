@@ -10,6 +10,7 @@ import type { MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { addLayerMenu, layerMenu } from './layerMenu'
 import { Help } from '../../frame/Help'
+import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { fmtTime } from './animateStore'
 import { EffectsBody } from './Effects'
 import { useSession } from '../../store/session'
@@ -24,7 +25,7 @@ const TABS: [EditorTab, string, string][] = [['props', 'Properties', 'transform,
 const PASSES: { id: PassPreset; label: string; hint: string; strength: number; head?: boolean; step?: boolean }[] = [   // step: over everything below only (D206)
   { id: 'cleanup', label: 'Clean up', hint: "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames", strength: 0.1 },
   { id: 'creative', label: 'Creative', hint: "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", strength: 0.35 },
-  { id: 'face', label: 'Face', hint: "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches", strength: 0.5, head: true },
+  { id: 'face', label: 'Face', hint: "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches. Over everything below: the person you click, their pose read from the picture first (D208)", strength: 0.5, head: true },
   { id: 'detail', label: 'Detail', hint: "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about 0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute for a Draft shot", strength: 0.5, step: true },
   { id: 'repair', label: 'Repair', hint: "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames", strength: 0.1, step: true },
   { id: 'lipsync', label: 'Lip-sync', hint: "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", strength: 0.5, head: true },
@@ -149,6 +150,8 @@ function MasksBody() {
 }
 
 // ------------------------------------------------------------------ Passes (D118, AE4a)
+/** A step's name and, where it means something (Clean up, Creative), its strength — Face, Detail and Repair run at their own. */
+const stepName = (p: { preset: string; strength: number }) => `${PASS_LABEL[p.preset as PassPreset] ?? p.preset}${p.preset === 'cleanup' || p.preset === 'creative' ? ` · ${p.strength}` : ''}`
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
 /** AE4e: the Passes part on a processing layer — what it is, whether the layers below changed since, run again (PO2a: a new attempt
@@ -160,7 +163,7 @@ function ProcessingBody({ layer }: { layer: number }) {
   if (!r) return null
   return (
     <div className="comp-passes comp-processing" data-processing={r.id} data-stale={stale ? 'true' : undefined}>
-      <span className="hint">{PASS_LABEL[r.preset as PassPreset] ?? r.preset} · {r.strength} · over everything from {point ?? r.above} down · {when(r.made_at)}
+      <span className="hint">{stepName(r)} · over everything from {point ?? r.above} down · {when(r.made_at)}
         {stale && <strong className="stale" title="A layer below changed since this was rendered: run the pass again to catch up"> · stale</strong>}</span>
       <div className="verbs">
         <CommandRow ids={['anim.final.proc.again', 'anim.final.proc.remove']} />
@@ -188,6 +191,40 @@ function RepairLine() {
         {area && <button type="button" className="quiet" title="Forget the area" onClick={() => cp().setRepairArea(null)}>Clear</button>}
         {caps?.seconds_per_frame ? <span className="hint"> · {pieces} piece{pieces === 1 ? '' : 's'} · about {Math.round(pieces * piece * caps.seconds_per_frame)} s</span> : null}
         <Help text="The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it was. A long shot runs in pieces of 81 frames, each one continued from the end of the last." /></span>
+    </div>
+  )
+}
+
+/** D208 (PO5b): Face over everything below — the person picked on the frame (a click on their head), the picture their face is made from
+ *  (a Bin picture dropped here, else their own face at the pick), the read's estimate. */
+function FaceLine() {
+  const final = useComposition((s) => s.final)
+  const pick = useComposition((s) => s.facePick)
+  const ref = useComposition((s) => s.faceRef)
+  const tool = useComposition((s) => s.maskTool)
+  const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { reader_label?: string | null; read_seconds_per_frame?: number | null }> } | undefined)?.layer_passes?.face)
+  const { ref: dropRef, over } = useDropTarget((p) => onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image',
+    (p) => cp().setFaceRef({ id: p.items[0].id, label: p.label ?? p.items[0].id, thumb: p.thumb }),
+    (p) => (onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image' ? { ok: true, label: 'Their face from this picture' } : { ok: false, reason: 'One picture of the character' }))
+  if (!final) return null
+  return (
+    <div className="face-line">
+      <div className="kv" data-face-pick={pick ? pick.map(Math.round).join(',') : undefined}>
+        <span>person</span>
+        <span>{pick ? `picked at frame ${pick[2]}` : 'none yet'}
+          <button type="button" className={`quiet${tool === 'pick' ? ' active' : ''}`} data-pick-person aria-pressed={tool === 'pick'} title="Then click the person's head on the frame"
+            onClick={() => cp().setMaskTool(tool === 'pick' ? 'off' : 'pick')}>{pick ? 'Pick again' : 'Pick the person'}</button>
+          {pick && <button type="button" className="quiet" title="Go to the frame they were picked at" onClick={() => cp().setFrame(pick[2])}>go to</button>}
+          {pick && <button type="button" className="quiet" title="Forget the person" onClick={() => cp().setFacePick(null)}>Clear</button>}
+          {caps?.read_seconds_per_frame ? <span className="hint"> · the read about {Math.round(final.frames * caps.read_seconds_per_frame)} s</span> : null}
+          <Help text={`Click the head of the person whose face to make, at a frame where it shows. ${caps?.reader_label ?? 'SDPose'} reads everyone's pose over the shot first; the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches and pasted back over the picture under its own outline: only the head changes.`} /></span>
+      </div>
+      <div ref={dropRef} className={`kv face-ref${over ? ' drop-over' : ''}`} data-face-ref={ref?.id}>
+        <span>face from</span>
+        <span>{ref ? <>{ref.thumb && <img className="face-ref-thumb" src={ref.thumb} alt="" />}{ref.label}
+          <button type="button" className="quiet" title="Their own face instead" onClick={() => cp().setFaceRef(null)}>Clear</button></> : 'their own face'}
+          <Help text="Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is." /></span>
+      </div>
     </div>
   )
 }
@@ -252,21 +289,21 @@ function PassesBody() {
   const takes = (!below && layer ? (layer.takes ?? []) : []) as unknown as Take[]
   const source = (!below && layer ? layer.source : null) ?? null
   const isFigure = !below && layer?.kind === 'figure'
-  const off = (p: typeof PASSES[number]) => below ? !!p.head : (!lid || !!p.step || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))
-  const head = !below && PASSES.find((p) => p.id === preset)?.head
+  const off = (p: typeof PASSES[number]) => below ? p.id === 'lipsync' : (!lid || !!p.step || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))   // D208: Face over everything below
+  const head = PASSES.find((p) => p.id === preset)?.head
   return (
     <>{proc && selected !== null && <ProcessingBody layer={selected} />}
     <div className="comp-passes" data-layer={below ? point : target ?? point} data-scope={below ? 'below' : scope} data-next-step={proc ? 'true' : undefined}>
-      {proc ? <h4 className="next-step">A next step from here <Help text="Clean up or Creative over this step and everything under it, as a new layer above — a chain of steps, each one hideable." /></h4> : <div className="pass-scope">
+      {proc ? <h4 className="next-step">A next step from here <Help text="A pass over this step and everything under it, as a new layer above — a chain of steps, each one hideable." /></h4> : <div className="pass-scope">
         <span className="segmented" role="group" aria-label="what the pass runs over" data-scope={scope}>
           <button type="button" className={!below ? 'active' : ''} aria-pressed={!below} title="The pass over this layer's own frames; its take becomes the layer's source" onClick={() => cp().setScope('layer')}>this layer</button>
           <button type="button" className={below ? 'active' : ''} aria-pressed={below} title={`The pass over the picture as composited from ${pointLayer?.name ?? 'this layer'} down, frozen as a processing layer above it (stale when a layer below changes)`} onClick={() => cp().setScope('below')}>everything below</button>
         </span>
-        <Help text="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up and Creative run both ways; Face and Lip-sync need a character layer." />
+        <Help text="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up, Creative and Face run both ways (Face over everything below on the person you pick); Detail and Repair only over everything below; Lip-sync needs a character layer." />
       </div>}
       <div className="pass-tiles" role="radiogroup" aria-label="the pass">
         {PASSES.map((p) => <button key={p.id} type="button" className={`pass-tile${preset === p.id ? ' active' : ''}`} role="radio" aria-checked={preset === p.id} disabled={off(p)} data-pass={p.id}
-          title={off(p) ? (p.step ? 'Detail is a step over the whole picture: pick everything below' : below || (p.head && !isFigure) ? 'The face pass renders a character\'s head: a character layer, not the stack below' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
+          title={off(p) ? (p.step ? `${p.label} is a step over the whole picture: pick everything below` : below ? 'Lip-sync over everything below comes next: run it on a character layer for now' : p.head && !isFigure ? 'The face pass on this layer renders a character\'s head: a character layer — or everything below, on the person you pick' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
           onClick={() => !off(p) && cp().setPass(p.id, p.strength)}>{p.label}</button>)}
       </div>
       {preset === 'lipsync' && !below && <div className="pass-mouth">
@@ -282,13 +319,14 @@ function PassesBody() {
       <PassRunFields preset={preset} />
       {below && preset === 'detail' && <DetailLine />}
       {below && preset === 'repair' && <RepairLine />}
+      {below && preset === 'face' && <FaceLine />}
       <div className="verbs">
         {!head && preset !== 'detail' && preset !== 'repair' && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
         <Help text={PASSES_HELP} />
       </div>
-      {below && existing && <span className="hint" data-existing-processing={existing.id}>A step from here exists ({PASS_LABEL[existing.preset as PassPreset] ?? existing.preset} · {existing.strength}); this run adds another above it.</span>}
+      {below && existing && <span className="hint" data-existing-processing={existing.id}>A step from here exists ({stepName(existing)}); this run adds another above it.</span>}
       {!below && <ul className="take-list">
         <li className={`take${source === null ? ' shown' : ''}`} data-take="original">
           <span className="name">Original <span className="hint">· as performed</span></span>

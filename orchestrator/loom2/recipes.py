@@ -602,7 +602,7 @@ class PassStep(BaseModel):
     line window (`face_video`, k = the window), then Wan Animate on the head crop in 77-frame batches (`head`, k = the batch); the last
     batch's finisher pastes the heads back and records the take. The route sets the first step; each finisher queues the next."""
     take_id: str
-    stage: Literal["face_video", "head", "mouth"] = "head"     # AE4d: `mouth` — the lip-sync model on the rendered heads, the engine stopped
+    stage: Literal["read", "face_video", "head", "mouth"] = "head"     # AE4d: `mouth` — the lip-sync model on the rendered heads; D208: `read` — the pose of the stack below
     k: int = Field(0, ge=0, le=400)
 
 
@@ -625,6 +625,8 @@ class LayerPass(BaseModel):
     mouth: Literal["head", "model"] = "head"      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
     scope: Literal["layer", "below"] = "layer"    # AE4e: the layer's own frames, or the stack from this layer down flattened — a processing layer
     area: list[float] | None = Field(None, min_length=4, max_length=4)   # D207 (PO4a): Repair's still area [x, y, w, h] in the Post's pixels
+    pick: list[float] | None = Field(None, min_length=3, max_length=3)   # D208 (PO5): the face over everything below — its head [x, y, frame] in the Post's pixels
+    ref_asset: str | None = None                  # D208: … the character's picture (a Bin image) the face is made from; none: the person's own face at the pick
     seeds: list[int] = Field(default_factory=lambda: [0])
 
     @model_validator(mode="after")
@@ -633,8 +635,12 @@ class LayerPass(BaseModel):
             raise ValueError("the face pass runs in steps: give it its first step (the route does)")
         if self.preset not in ("face", "lipsync") and self.step is not None:
             raise ValueError(f"the {self.preset} pass runs in one job: no step")
-        if self.scope == "below" and self.preset in ("face", "lipsync"):
-            raise ValueError("the face pass runs on a character layer, not over the stack below")
+        if self.scope == "below" and self.preset == "lipsync":
+            raise ValueError("Lip-sync over everything below comes next (PO5c): run it on a character layer for now")
+        if self.scope == "below" and self.preset == "face" and not self.pick:                       # D208 (PO5): on the person picked
+            raise ValueError("the face over everything below needs the person: click their head on the frame")
+        if (self.pick is not None or self.ref_asset) and not (self.scope == "below" and self.preset == "face"):
+            raise ValueError("a picked person (and their picture) is the face pass's over everything below")
         if self.preset == "detail" and self.scope != "below":                # D206 (PO3): Detail is a step over the whole picture
             raise ValueError("Detail runs over everything below: a step of the Post, not a layer's take")
         if self.preset == "repair":                                            # D207 (PO4a): Repair paints an area out of the whole picture

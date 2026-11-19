@@ -163,6 +163,8 @@ class ProcessingLayer(BaseModel):
     made_at: str
     signature: str                                 # the layers below as rendered (compositions.below_signature)
     below: list[int] = Field(default_factory=list) # the engine layers that went in, top to bottom
+    pick: list[float] | None = None                # D208 (PO5b): a Face step's person [x, y, frame] in the Post's pixels — Run again picks them again
+    ref_asset: str | None = None                   # D208: … the character's picture it was made from (none: their own face)
 
 
 class Final(BaseModel):

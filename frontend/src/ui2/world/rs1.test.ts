@@ -1,6 +1,7 @@
 // RS1 (D197, proto02 01 §4.2): World › Clay's pure parts — the hash's Clay place, the parts each class has, what can stand on a bench, the
 // one readiness line (the pictures, then the 3D), and the store's mode kept from one entity to the next.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setBackend } from '../../api/client'
 import type { Profile, ProfileVersion } from '../../api/types'
 import { useStory } from '../../suites/story/storyStore'
 import { entityReadiness } from './readiness'
@@ -52,6 +53,12 @@ describe('RS1: one readiness line', () => {
 })
 
 describe('RS1: the mode', () => {
+  // picking an entity loads its group and the version's bin: no server here — answered empty (a relative URL was rejected unhandled)
+  beforeEach(() => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } })))
+    setBackend({ host: '127.0.0.1', port: 1, token: 't' } as never)              // after the stub: the client takes fetch when made
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
   it('Clay stays the mode from one entity to the next; a part the class has not falls back to its builder; Skeleton follows the part', () => {
     useStory.setState({ profiles: [prof('prf_a', 'character'), prof('prf_b', 'character'), prof('prf_p', 'prop')], profileId: 'prf_a', versionId: 'v1' })
     useWorld.getState().setClayTab('skeleton')

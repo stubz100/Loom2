@@ -202,7 +202,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | **PO2** ✓ (a–b 05:48, c–d 06:13) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** ✓ 13:23 | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** a ✓ 14:39 (b: widen, waits) | **Repair** — VACE paint-out / widen (E68f) | F9 |
-| **PO5** | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
+| **PO5** b ✓ 19:05 (Face; c: Lip-sync next) | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
 | **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
 
 ### 7.5 PO0 built (2026-11-18 18:42)
@@ -322,3 +322,27 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
   author's call: to the project's format, by how much, which sides.
 - Screenshots: `08-shots/po4-01-repair-wipe.jpg`, `po4-02-repair-crops.jpg` (the corner at 0 / 4.5 / 9.5 s, without · with),
   `po4-03-repair-form.jpg`.
+
+### 7.12 PO5b built — Face over everything below on a person picked (D208, 2026-11-19 19:05)
+
+- **What it is.** *Face* in Passes › Everything below: *Pick the person*, a click on their head on the frame (a ring and the frame number
+  mark it), and optionally a picture of the character dropped from the Bin onto *face from* (else their own face at the pick). The run is
+  a chain: the **read** (the stack below rendered, SDPose wholebody with RT-DETR over every frame in one batch — E71's graph — and the
+  picture's own read beside it), then Wan Animate on the head crop in 77-frame batches, as on a character layer. The person is followed from
+  the click both ways, the nearest head each frame (a far head or a miss keeps the last pose); the reference head is the picture's widest
+  face. The heads go back over the stack below under their own silhouette, pulled in and feathered; outside it the picture is untouched.
+  The step lands on top (`proc_<the take's hex>`) and keeps its person and picture, so *Run again* repeats it.
+- **Rig (the walk copy of Followed, shot 2: 161 frames, the Post at 1216×704; Nora picked at frame 0, her hero picture as the face).** Read
+  256 s cold (incl. the CPU render of the stack below) at 2.9 GB — Nora followed in 161 of 161 frames with up to 6 people found, her head box
+  88–155 px; three head batches 258 + 211 + 71 s at 8.9–9.1 GB; **796 s in all, no fault**. Outside the head box **0 levels** at every frame
+  measured (1 at one frame); the face is Nora's from her picture, sharper, held over the walk.
+- **Fixed on the rig.** The first run pasted the head under a hair-thin grown margin (the character layer's paste, where the layer's matte
+  then trims the edge): over everything below no matte trims, and the render's shaded rim came in as a light-and-dark outline round the head.
+  The paste below now pulls the silhouette in by 3 % of the box and feathers it (`heads.BELOW_GROW`); the second run shows no rim. The first
+  attempt stays in the stack, switched off.
+- **What remains.** Where the new head is narrower than the old one, the old hair's edge can show faintly beside it (frame 60) — on a
+  character layer the matte cuts it; here there is nothing to cut with. The scarf in the crop is redrawn too. Not measured: a person who
+  leaves and comes back, two people crossing (the follow keeps the last pose while the nearest head is far).
+- **Next: PO5c** — Lip-sync over everything below on the person picked (the lines attached to the step's point). Screenshots:
+  `08-shots/po5-01-face-frame.jpg` (the frame at 60 with the changed box), `po5-02-face-crops.jpg` (frames 0 / 60 / 120 / 155, without · with),
+  `po5-03-face-form.jpg` (the form, the ring on Nora, the Face step on top of the stack).

@@ -961,7 +961,8 @@ class JobQueue:
                 self._fail(job, job.error or "engine reported an error")
                 return
             await self.irreversible(job)                     # C8: the engine's work is done; what follows must never run twice
-            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) == "keypoints")
+            files = await self._outputs_after_success(job, text=getattr(recipe, "kind", None) == "keypoints" or (getattr(recipe, "kind", None) == "layer_pass"
+                                                     and recipe.step is not None and recipe.step.stage == "read"))   # D208: the face read's keypoints
             if not files:
                 adopted = self.engine.proc is None                 # V44: an engine started outside loom2 writes where it was told, not where the finishers read
                 self._fail(job, "the engine finished but produced no output files" + (" — the engine was started outside loom2 (adopted): start it with "

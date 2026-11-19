@@ -1557,7 +1557,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(editor.locator('.segmented[data-scope] button', { hasText: 'everything below' })).toBeVisible()
   await editor.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
   await expect(editor.locator('.comp-passes')).toHaveAttribute('data-scope', 'below')
-  await expect(editor.locator('.pass-tile[data-pass="face"]')).toBeDisabled()                                   // the face pass needs a character layer
+  await expect(editor.locator('.pass-tile[data-pass="face"]')).toBeEnabled()                                    // D208: Face over everything below, on a person picked
+  await expect(editor.locator('.pass-tile[data-pass="lipsync"]')).toBeDisabled()                                // … Lip-sync not yet (PO5c)
   await editor.locator('.pass-tile[data-pass="cleanup"]').click()
   await editor.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { scope?: string } }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass' && j.recipe.scope === 'below').map((j) => j.status).join(','), { timeout: 90_000 }).toBe('done')
@@ -4366,6 +4367,28 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await insp.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { preset?: string; area?: number[] } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'repair')?.status, { timeout: 90_000 }).toBe('done')
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Repair', { timeout: 15_000 })
+  // PO5b (D208): Face over everything below — the person picked by a click on their head (the fake read walks one person from 30 % to 50 % of
+  // the width, the head at 15 % of the height), a marker on the frame; run: the pose read, the head batch, the step lands on top as Face
+  await lanes.last().locator('.lane-name').click()
+  if (!(await insp.locator('.layer-editor').count())) await lanes.last().locator('.lane-name').click()
+  await insp.locator('.layer-editor .segmented button', { hasText: 'Passes' }).click()
+  await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
+  await insp.locator('.pass-tile[data-pass="face"]').click()
+  await expect(insp.locator('.face-line')).toContainText('none yet')
+  await expect(insp.locator('.pass-tile[data-pass="lipsync"]')).toBeDisabled()
+  await insp.locator('.face-line button[data-pick-person]').click()
+  const fm = /frame (\d+) \/ (\d+)/.exec(await page.locator('.final-transport').innerText())!
+  const fr = Number(fm[1]), lastFr = Number(fm[2])
+  const ib = (await page.locator('.final-viewer img.final-frame').boundingBox())!
+  const sc = Math.min(ib.width / 1216, ib.height / 704), pw = 1216 * sc, ph = 704 * sc
+  await page.mouse.click(ib.x + (ib.width - pw) / 2 + pw * (0.3 + (0.2 * fr) / Math.max(1, lastFr)), ib.y + (ib.height - ph) / 2 + ph * 0.15)
+  await expect(insp.locator('.face-line [data-face-pick]')).toHaveAttribute('data-face-pick', new RegExp(`^\\d+,\\d+,${fr}$`))
+  await expect(page.locator('.final-viewer svg[data-face-marker="here"] circle')).toHaveCount(1)
+  await insp.locator('.verbs button[title^="Run the pass"]').click()
+  type FJ = { items: { kind: string; status: string; error?: string | null; recipe: { preset?: string; step?: { stage: string } } }[] }
+  await expect.poll(async () => (await api<FJ>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'face' && j.recipe.step?.stage === 'read')?.status, { timeout: 90_000 }).toBe('done')
+  await expect.poll(async () => (await api<FJ>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'face' && j.recipe.step?.stage === 'head')?.status, { timeout: 90_000 }).toBe('done')
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Face', { timeout: 15_000 })
   // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
   // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
   await openShell(page, `clay/shot/${a.shot_id}/process`)

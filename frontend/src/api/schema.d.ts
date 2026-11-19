@@ -12729,12 +12729,16 @@ export interface components {
              * @enum {string}
              */
             mouth?: "head" | "model";
+            /** Pick */
+            pick?: number[] | null;
             /**
              * Preset
              * @default cleanup
              * @enum {string}
              */
             preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail" | "repair";
+            /** Ref Asset */
+            ref_asset?: string | null;
             /**
              * Scope
              * @default layer
@@ -13460,8 +13464,12 @@ export interface components {
             made_at: string;
             /** Model Id */
             model_id: string;
+            /** Pick */
+            pick: number[] | null;
             /** Preset */
             preset: string;
+            /** Ref Asset */
+            ref_asset: string | null;
             /** Signature */
             signature: string;
             /** Strength */

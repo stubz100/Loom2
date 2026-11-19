@@ -64,6 +64,12 @@
 .final-viewer svg.repair-area { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }   /* D207: Repair's box */
 .final-viewer svg.repair-area rect { fill: rgba(240, 160, 40, 0.14); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; }
 .final-viewer .mask-ghost.area { border: 2px dashed var(--accent); }
+.final-viewer svg.face-pick { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }   /* D208: Face's person */
+.final-viewer svg.face-pick circle { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.final-viewer svg.face-pick[data-face-marker="elsewhere"] circle { stroke-dasharray: 4 4; opacity: 0.7; }
+.final-viewer svg.face-pick text { fill: var(--accent); paint-order: stroke; stroke: rgba(0, 0, 0, 0.6); stroke-width: 3px; }
+.face-line .face-ref.drop-over { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.face-line .face-ref-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 6px; }
 .final-viewer .mask-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .final-viewer .mask-overlay .mask path { fill: rgba(120, 150, 255, .08); stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 4 3; opacity: .6; pointer-events: none; }   /* review K116: an outline is picked by its .hit stroke; a press inside reaches the frame (the layer moves) */
 .final-viewer .mask-overlay .mask path { animation: ants .8s linear infinite; }   /* D116: the boundary moves, so it reads against any picture */

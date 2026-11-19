@@ -1093,6 +1093,8 @@ class PassBody(BaseModel):
     mouth: Literal["head", "model"] = "head"       # AE4d (lipsync): the S2V talking head drives the mouth, or the lip-sync model redraws it
     scope: Literal["layer", "below"] = "layer"     # AE4e: this layer's frames, or the stack from this layer down (a processing layer)
     words: str | None = Field(None, max_length=1000)   # RS6f (B25): what the pass is told; blank: the pass's own sentence (/capabilities.stage.passes)
+    pick: list[float] | None = Field(None, min_length=3, max_length=3)   # D208 (PO5b): Face over everything below — the head clicked [x, y, frame] in the Post's pixels
+    ref_asset: str | None = None                   # D208: … the character's picture from the Bin; none: the person's own face
 
 
 class SourceBody(BaseModel):
@@ -1200,8 +1202,8 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     if f is None or (layer is None and step is None):
         raise HTTPException(404, "final or layer not found")
     if body.scope == "below":                                         # AE4e: the stack from this layer down — any layer the composition has
-        if body.preset in ("face", "lipsync"):
-            raise HTTPException(422, "the face pass runs on a character layer, not over the stack below")
+        if body.preset == "lipsync":
+            raise HTTPException(422, "Lip-sync over everything below comes next (PO5c): run it on a character layer for now")
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
         if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
@@ -1217,7 +1219,26 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     seed = (layer.seed if layer is not None else 0) if body.seed is None else body.seed
     recipe: dict[str, Any] = {"kind": "layer_pass", "final_id": fid, "layer_id": lid, "preset": body.preset, "strength": body.strength, "seeds": [seed], "scope": body.scope}
     payload: dict[str, Any] = {"layer": lid, "pass": body.preset, "strength": body.strength, "scope": body.scope}
-    if body.preset in ("face", "lipsync"):                                # AE4c (E29b): the head as its own layer, in steps (D164: owed.py's, shared)
+    if body.preset == "face" and body.scope == "below":                    # D208 (PO5b): on the person picked — the pose read first, then the head
+        from ..fsio import new_id
+        reader = next((s for s in registry.SPECS.values() if s.recipes.keypoints and s.roles.extra.get("detector") and registry.offered(s, variant)), None)
+        if reader is None or not any(registry.offered(s, variant) for s in registry.animate_specs()):
+            raise HTTPException(422, "the face over everything below needs SDPose and Wan Animate in this build")
+        cs = CompositionStore(ws)
+        c0 = await asyncio.to_thread(cs.get, f)
+        assert c0 is not None
+        W, H = cs.post_size(f, c0)
+        if not body.pick or not (0 <= body.pick[0] < W and 0 <= body.pick[1] < H and 0 <= body.pick[2] < f.frames):
+            raise HTTPException(422, "pick the person first: click their head on the frame")
+        if body.ref_asset:
+            a = await asyncio.to_thread(svc.catalogue.get, body.ref_asset) if svc.catalogue else None
+            if a is None or a.kind != "image":
+                raise HTTPException(422, "the character's picture is not an image in the Bin")
+        take_id = new_id("take")
+        recipe |= {"model_id": reader.id, "step": {"take_id": take_id, "stage": "read", "k": 0}, "pick": [float(body.pick[0]), float(body.pick[1]), int(body.pick[2])],
+                   "ref_asset": body.ref_asset, "strength": 0.10}
+        payload |= {"take": take_id, "pick": recipe["pick"], "ref_asset": body.ref_asset, "strength": 0.10}
+    elif body.preset in ("face", "lipsync"):                              # AE4c (E29b): the head as its own layer, in steps (D164: owed.py's, shared)
         from ..owed import face_recipe
         try:
             fr, fp = await asyncio.to_thread(face_recipe, ws, svc.app.settings, store, f, layer, body.preset, body.mouth, seed, svc.queue.live_take_ids() if svc.queue else set())

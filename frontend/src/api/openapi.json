@@ -17838,6 +17838,22 @@
             "title": "Mouth",
             "type": "string"
           },
+          "pick": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick"
+          },
           "preset": {
             "default": "cleanup",
             "enum": [
@@ -17850,6 +17866,17 @@
             ],
             "title": "Preset",
             "type": "string"
+          },
+          "ref_asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Asset"
           },
           "scope": {
             "default": "layer",
@@ -19602,9 +19629,34 @@
             "title": "Model Id",
             "type": "string"
           },
+          "pick": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick"
+          },
           "preset": {
             "title": "Preset",
             "type": "string"
+          },
+          "ref_asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref Asset"
           },
           "signature": {
             "title": "Signature",
@@ -19625,7 +19677,9 @@
           "frames",
           "made_at",
           "signature",
-          "below"
+          "below",
+          "pick",
+          "ref_asset"
         ],
         "title": "ProcessingLayer",
         "type": "object"

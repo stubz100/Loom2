@@ -137,7 +137,7 @@ class FakeComfy:
 
     def _loaded_video(self, graph: dict) -> tuple[int, int, int] | None:
         """D118: a graph that VAE-encodes a LoadVideo (the layer passes) — the uploaded video's size and frame count, else None."""
-        if not any(n.get("class_type") in ("VAEEncode", "WanVaceToVideo") for n in graph.values()):   # D207: VACE encodes its control video itself
+        if not any(n.get("class_type") in ("VAEEncode", "WanVaceToVideo", "SDPoseDrawKeypoints") for n in graph.values()):   # D207: VACE encodes its control video itself; D208: the take's pose drawn
             return None
         lv = next((n for n in graph.values() if n.get("class_type") == "LoadVideo"), None)
         data = self.uploaded(lv["inputs"].get("file", "")) if lv else []
@@ -223,7 +223,13 @@ class FakeComfy:
         if preview and gen:                                                                    # D201: the enhancer answers with text only
             words = gen["inputs"].get("prompt", "")
             outputs = {preview: {"text": [getattr(self, "enhanced", None) or f"A medium shot: {words}, rain on the cobbles, a steady camera."]}}
-        if preview and any(n.get("class_type") == "SDPoseKeypointExtractor" for n in graph.values()):
+        if preview and any(n.get("class_type") == "SDPoseDrawKeypoints" for n in graph.values()):   # D208 (PO5b): the take's read — a person a frame, walking
+            pr = {k: n for k, n in graph.items() if n.get("class_type") == "PreviewAny"}
+            fr = [{"people": [fake_person(h=h * 0.7, cx=w * (0.3 + 0.2 * i / max(1, count - 1)), top=h * 0.15)], "canvas_width": w, "canvas_height": h} for i in range(count)]
+            outputs = {"99": {"images": images}, "8": {"text": [json.dumps(fr)]}}
+            if "23" in pr:                                                                    # the character's picture read beside it
+                outputs["23"] = {"text": [json.dumps([{"people": [fake_person()], "canvas_width": 832, "canvas_height": 480}])]}
+        elif preview and any(n.get("class_type") == "SDPoseKeypointExtractor" for n in graph.values()):
             people = getattr(self, "people", None) or [fake_person()]                       # CA1b: the keypoints graph answers with text only
             outputs = {preview: {"text": [json.dumps([{"people": people, "canvas_width": 832, "canvas_height": 480}])]},
                        **({"99": {"images": images}} if any(n.get("class_type") == "RemoveBackground" for n in graph.values()) else {})}   # RG1: the matte beside

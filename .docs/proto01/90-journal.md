@@ -18044,3 +18044,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - **D208** recorded before PO5's build: Face and Lip-sync on any draft as steps over everything below on a person the author picks (a click on
   their head), the pose read from the stack below, the reference the named character (else their own first-frame face), the head pasted back
   under a feathered mask. Next: PO5a (the pose step and the pick), PO5b (Face), PO5c (Lip-sync).
+
+## 2026-11-19 19:05 — PO5b (D208): Face over everything below on a person picked; rig
+
+- **Job:** `PassStep.stage` `read`, `LayerPass.pick` + `ref_asset`; the route queues the read on SDPose (Face over everything below needs a
+  click; Lip-sync there refused until PO5c). `graphs.build_take_pose` (E71's graph, the picture's read beside it as node 23);
+  `pipeline._prepare_face_read` (`render_below` into the step's folder `proc_<take hex>`, named by `face_dirs`); the queue keeps PreviewAny's
+  text for the read, each text with its node. **Finisher:** `face_read_plan` (`heads.people` / `follow` / `head_boxes`, the pose crop video,
+  the reference head from the picture or the person), the head batches as on a layer, then `finish_face_below` (the heads over the stack
+  below, a processing layer keeping its pick). `/capabilities.stage.layer_passes.face.reader_*`; the step's name *Face* in the stack.
+- **UI:** the Face tile over everything below; *Pick the person* (the viewer's `pick` tool, a ring with the frame number), *face from* (a Bin
+  picture dropped), the read's estimate; *Run again* takes the step's person. Strength shown only where it means something (Clean up, Creative).
+- **Rig:** Followed shot 2 (161 f at 1216×704), Nora picked at frame 0, her hero picture: read 256 s cold / 2.9 GB, followed 161/161 (≤ 6
+  people), head 88–155 px; heads 258 + 211 + 71 s at ≤ 9.1 GB, no fault; 0 levels outside the head. First run: a light-and-dark rim round
+  the head (the layer's grown colour paste, no matte below to trim it) → the paste below pulled in 3 % and feathered; the second run clean.
+  Left: the old hair's edge where the new head is narrower (proto02 08 §7.12).
+- **Fixed on the way:** the finisher's frame list skipped text outputs (a read's keypoints have no file); `rs1.test.ts` (World) raised ten
+  unhandled fetch errors under jsdom (picking an entity loads its group and bin) — the client pointed at a stub there.
+- Checks: offline 957, Vitest 842 + 3 skipped (no unhandled errors), lint 56, e2e 96/96 alone (95 in the full run; the D111 scenario again after its check moved to D208).

@@ -1244,11 +1244,14 @@ class LayerPassFinisher:
     async def finish(self, job: JobRecord, recipe: LayerPass, files: list[dict], sub: Submission, q: JobQueue) -> None:
         from ..finals import FinalStore
         from ..fsio import new_id
-        paths = [p for p in (output_path(q, f) for f in sorted(files, key=lambda x: x["filename"])) if p.is_file()]
+        paths = [p for p in (output_path(q, f) for f in sorted((x for x in files if x.get("filename")), key=lambda x: x["filename"])) if p.is_file()]   # D208: the read's text beside
         store = FinalStore(q.ws)
         f = store.get(recipe.final_id)
         if f is None:
             raise ValueError(f"the final {recipe.final_id} is gone")
+        if recipe.step is not None and recipe.step.stage == "read":      # D208 (PO5b): the person followed, the face's plan written
+            await _finish_face_read(job, recipe, files, paths, sub, q, store, f)
+            return
         if recipe.preset in ("face", "lipsync"):
             await _finish_face_step(job, recipe, paths, q, store, f)
             return
@@ -1333,6 +1336,132 @@ async def finish_face_take(job: JobRecord, recipe: LayerPass, q: JobQueue, store
     q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
 
 
+async def _queue_face_step(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any, nxt: dict[str, Any], model: str) -> Any:
+    """The face pass's next step queued (on the loop, V22) with the same origin; on a character layer it rides on the layer's jobs too."""
+    nj = q.submit({**recipe.model_dump(), "model_id": model, "step": nxt, "seeds": [job.seed]},
+                  origin=JobOrigin(**job.origin.model_dump()) if job.origin else None)[0]
+    job.result["final_id"], job.result["layer_id"], job.result["take_id"], job.result["next_job_id"] = f.id, recipe.layer_id, nxt["take_id"], nj.id
+    if any(x.id == recipe.layer_id for x in f.layers):
+        f = await asyncio.to_thread(store.add_job, f.id, recipe.layer_id, nj.id)
+    job.log_tail.append(f"next: {nxt['stage']} {nxt['k'] + 1} ({nj.id})")
+    q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+    return nj
+
+
+def _animate_model(q: JobQueue) -> str:
+    spec = next((s for s in registry.animate_specs() if registry.offered(s, q.app.settings.variant)), None)
+    if spec is None:
+        raise ValueError("no pose-driven model in this build")
+    return spec.id
+
+
+def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], pick: list[float], work: Path, rate: int, ref_src: Path | None) -> dict[str, Any]:
+    """D208 (PO5b): the read's results into the face pass's plan — the person picked followed through the take (heads.follow), their head
+    boxes (heads.head_boxes), the drawn pose cropped to the head as one video, the reference head (the character's picture's widest head, else
+    the person's own head at the picked frame). Writes `pose_head.mp4`, `ref_head.png` under `work`; returns the plan."""
+    from ..finals import plan_batches
+    from ..heads import box_crop, follow, head_boxes, head_of, people
+    from ..stages import encode_guide
+    n = len(frames)
+    if len(pose) < n:
+        raise ValueError(f"the read drew the pose for {len(pose)} of {n} frames")
+    with Image.open(frames[0]) as im:
+        w, h = im.size
+    ppl = people(texts.get("8") or "")
+    if len(ppl) < n:
+        raise ValueError(f"the read returned keypoints for {len(ppl)} of {n} frames")
+    kps, seen = follow(ppl[:n], (float(pick[0]), float(pick[1]), int(pick[2])), w)
+    boxes = head_boxes(kps, n, w, h)
+    pd = work / "pose_head"
+    pd.mkdir(parents=True, exist_ok=True)
+    crops = []
+    for i, (p_, b) in enumerate(zip(pose[:n], boxes)):
+        with Image.open(p_) as im:
+            im = im.convert("RGB")
+            if im.size != (w, h):
+                im = im.resize((w, h), Image.BILINEAR)
+            q_ = pd / f"{i:04d}.png"
+            box_crop(im, b).save(q_)
+        crops.append(q_)
+    encode_guide(crops, work / "pose_head.mp4", rate)
+    f0 = max(0, min(n - 1, int(pick[2])))
+    ref = f"frame {f0 + 1}"
+    if ref_src is not None:
+        rp = [p for p in (people(texts.get("23") or "") or [[]])[0] if head_of(p)]
+        if not rp:
+            raise ValueError("no one's face was found in the character's picture — give a picture where the face shows")
+        best = max(rp, key=lambda p: head_of(p)[2])                      # type: ignore[index]
+        with Image.open(ref_src) as im:
+            im = im.convert("RGB")
+            box_crop(im, head_boxes([best], 1, im.width, im.height)[0]).save(work / "ref_head.png")
+        ref = "picture"
+    else:
+        with Image.open(frames[f0]) as im:
+            box_crop(im.convert("RGB"), boxes[f0]).save(work / "ref_head.png")
+    return {"schema_version": 1, "boxes": [list(b) for b in boxes], "batches": plan_batches(n), "windows": [], "base": "in", "matte": None, "ref": ref,
+            "w": w, "h": h, "rate": rate, "pick": list(pick), "seen": seen, "people": [len(x) for x in ppl[:n]]}
+
+
+async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict], paths: list[Path], sub: Submission, q: JobQueue, store: Any, f: Any) -> None:
+    """D208 (PO5b): the face over everything below — the read landed: the plan written beside the stack below in the step's folder and the
+    first head batch queued (Wan Animate). A failure drops the step's folder."""
+    from ..fsio import atomic_write_json
+    from .pipeline import face_dirs
+    step = recipe.step
+    assert step is not None
+    summ = sub.compiled.summary or {}
+    take_dir, work = face_dirs(store, f, recipe)
+    try:
+        texts = {str(x.get("node") or ""): x["text"] for x in files if "text" in x}
+        frames = sorted((take_dir / "in").glob("*.png"))
+        if len(frames) != f.frames:
+            raise ValueError(f"the stack below has {len(frames)} frames, the final {f.frames}")
+        ref_src = work / "ref_src.png" if recipe.ref_asset else None
+        plan = await asyncio.to_thread(face_read_plan, texts, paths, frames, list(recipe.pick or [0, 0, 0]), work, f.rate, ref_src)
+        plan |= {"processing": summ.get("processing") or {}}
+        atomic_write_json(work / "plan.json", plan)
+        job.log_tail.append(f"the person picked followed in {plan['seen']} of {f.frames} frames ({max(plan['people'] or [0])} people at most), "
+                            f"the head {min(b[2] for b in plan['boxes'])}–{max(b[2] for b in plan['boxes'])} px, the face from the {plan['ref']}")
+        await _queue_face_step(job, recipe, q, store, f, {"take_id": step.take_id, "stage": "head", "k": 0}, _animate_model(q))
+    except Exception:
+        shutil.rmtree(take_dir, ignore_errors=True)
+        raise
+
+
+async def finish_face_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any, take_dir: Path, work: Path, plan: dict, heads: list[Path]) -> None:
+    """D208 (PO5b): the face over everything below, its last head batch — each rendered head pasted onto the stack below at its box (the
+    colour under the head's silhouette pulled in and feathered, heads.BELOW_GROW: no matte here trims the render's shaded edge — rig 2026-11-19), the frames the step's; the step recorded as a processing layer
+    above the picked point, `in/` and `work/` dropped."""
+    from ..finals import ProcessingLayer
+    from ..heads import BELOW_GROW, BELOW_SOFT, paste_head
+    proc = plan.get("processing") or {}
+    base = sorted((take_dir / "in").glob("*.png"))
+    boxes = [tuple(int(v) for v in b) for b in plan["boxes"]]
+    n = f.frames
+    if len(base) != n or len(heads) < n:
+        raise ValueError(f"the face's paste has {len(base)} frames below and {len(heads)} heads for {n}")
+    out_dir = take_dir / "frames"
+
+    def paste_all() -> None:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        out_dir.mkdir(parents=True)
+        for i in range(n):
+            with Image.open(base[i]) as b_, Image.open(heads[i]) as h_:
+                frame, _, _ = paste_head(np.asarray(b_.convert("RGB")), h_.convert("RGBA"), boxes[i], None, BELOW_GROW, BELOW_SOFT)  # type: ignore[arg-type]
+            Image.fromarray(frame).save(out_dir / f"{i:04d}.png")
+        shutil.rmtree(take_dir / "in", ignore_errors=True)
+        shutil.rmtree(work, ignore_errors=True)
+    await asyncio.to_thread(paste_all)
+    pid = take_dir.name
+    rec = ProcessingLayer(id=pid, above=recipe.layer_id, preset="face", strength=recipe.strength, model_id=recipe.model_id, job_id=job.id, frames=n, made_at=utc_now(),
+                          signature=str(proc.get("signature") or ""), below=[int(x) for x in proc.get("below") or []], pick=list(recipe.pick or []) or None,
+                          ref_asset=recipe.ref_asset)
+    f = await asyncio.to_thread(store.set_processing, f.id, rec)
+    job.result["final_id"], job.result["layer_id"], job.result["processing_id"] = f.id, recipe.layer_id, pid
+    job.log_tail.append(f"face over the stack from {recipe.layer_id} down: {n} heads pasted back → processing layer {pid}")
+    q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+
+
 async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path], q: JobQueue, store: Any, f: Any) -> None:
     """D118 (AE4c): one step of the face pass landed. A talking head (`face_video` k) is kept under the take's work dir and the next window
     — or the first head batch — is queued; a head batch (`head` k, RGBA: the render and its silhouette) is kept and the next batch queued,
@@ -1346,11 +1475,11 @@ async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path]
     step = recipe.step
     if step is None:
         raise ValueError("the face pass runs in steps")
+    from .pipeline import face_dirs
     layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
-    if layer is None:
+    if layer is None and recipe.scope != "below":
         raise ValueError(f"the final has no layer {recipe.layer_id}")
-    take_dir = store.pass_dir(f.id, layer.id, f"passes/{step.take_id}")
-    work = take_dir / "work"
+    take_dir, work = face_dirs(store, f, recipe)                       # D208: over everything below, the step's own folder
     try:
         plan = read_json(work / "plan.json")
         if step.stage == "face_video":
@@ -1374,10 +1503,7 @@ async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path]
                 model = recipe.model_id
             else:
                 nxt = {"take_id": step.take_id, "stage": "head", "k": 0}
-                spec = next((s for s in registry.animate_specs() if registry.offered(s, q.app.settings.variant)), None)
-                if spec is None:
-                    raise ValueError("no pose-driven model in this build")
-                model = spec.id
+                model = _animate_model(q)
         else:
             batch = plan["batches"][step.k]
             if len(paths) < int(batch["frames"]):
@@ -1399,18 +1525,16 @@ async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path]
                 model = recipe.model_id
             else:
                 heads = stitch([sorted((work / "head" / str(k)).glob("*.png")) for k in range(len(plan["batches"]))], f.frames)
+                if recipe.scope == "below":                               # D208 (PO5b): pasted over the stack below, a step of the Post
+                    await finish_face_below(job, recipe, q, store, f, take_dir, work, plan, heads)
+                    return
                 if recipe.mouth == "model":                               # AE4d: the lip-sync model redraws the mouth on the rendered heads first
                     nxt = {"take_id": step.take_id, "stage": "mouth", "k": 0}
                     model = recipe.model_id
                 else:
                     await finish_face_take(job, recipe, q, store, f, layer, take_dir, work, plan, heads, {})
                     return
-        nj = q.submit({**recipe.model_dump(), "model_id": model, "step": nxt, "seeds": [job.seed]},
-                      origin=JobOrigin(**job.origin.model_dump()) if job.origin else None)[0]
-        job.result["final_id"], job.result["layer_id"], job.result["take_id"], job.result["next_job_id"] = f.id, recipe.layer_id, step.take_id, nj.id
-        f = await asyncio.to_thread(store.add_job, f.id, recipe.layer_id, nj.id)
-        job.log_tail.append(f"next: {nxt['stage']} {nxt['k'] + 1} ({nj.id})")
-        q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+        await _queue_face_step(job, recipe, q, store, f, nxt, model)
     except Exception:
         shutil.rmtree(take_dir, ignore_errors=True)
         raise

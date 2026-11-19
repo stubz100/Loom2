@@ -69,15 +69,19 @@ def paste_mask(alpha: np.ndarray, old_sil: np.ndarray | None, grow: float = GROW
     r = int(round(grow * s))
     if r > 0:
         im = im.filter(ImageFilter.MaxFilter(2 * r + 1))
+    elif r < 0:                                                         # D208: pulled in — the render's edge left out
+        im = im.filter(ImageFilter.MinFilter(2 * -r + 1))
     im = im.filter(ImageFilter.GaussianBlur(max(0.5, soft * s)))
     m = np.asarray(im, dtype=np.float32) / 255.0
     return np.clip(m * feather_square(s), 0.0, 1.0)
 
 
 RGB_GROW, RGB_SOFT = 0.02, 0.01                  # the colour paste: the head's own silhouette with a hair-thin margin
+BELOW_GROW, BELOW_SOFT = -0.03, 0.012            # D208 (PO5b): over everything below no matte trims the render's shaded edge — pulled in and feathered
 
 
-def paste_head(base: np.ndarray, head: Image.Image, box: tuple[int, int, int], old_sil: np.ndarray | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def paste_head(base: np.ndarray, head: Image.Image, box: tuple[int, int, int], old_sil: np.ndarray | None,
+               rgb_grow: float = RGB_GROW, rgb_soft: float = RGB_SOFT) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The rendered head (RGBA at the crop size: its colour and its silhouette) back onto the layer's frame at the box. The colour comes
     in under the head's own silhouette with a hair-thin margin only — the render's background around the head is shaded (a soft darkening
     the model paints) and a wider paste carried it in as a dark rim (rig 2026-10-22); what the old head leaves beyond the new one is cut
@@ -87,7 +91,7 @@ def paste_head(base: np.ndarray, head: Image.Image, box: tuple[int, int, int], o
     h = head.convert("RGBA").resize((s, s), Image.LANCZOS)
     arr = np.asarray(h, dtype=np.float32)
     rgb, alpha = arr[..., :3], arr[..., 3] / 255.0
-    p_rgb = paste_mask(alpha, None, RGB_GROW, RGB_SOFT)
+    p_rgb = paste_mask(alpha, None, rgb_grow, rgb_soft)
     p = paste_mask(alpha, old_sil)
     out = np.asarray(base, dtype=np.float32).copy()
     region = out[y0:y0 + s, x0:x0 + s]
@@ -168,3 +172,58 @@ def slice_audio(src: Path, t0: float, seconds: float, out: Path) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(out), seg, sr)
     return out
+
+
+def people(kp_json: str) -> list[list[list[list[float]]]]:
+    """D208 (E71): per frame, the people SDPose found as COCO-18 lists of [x, y, score] (OpenPose's pose_keypoints_2d) in pixels."""
+    import json
+    data = json.loads(kp_json) if kp_json else []
+    frames = data if isinstance(data, list) else [data]
+    out = []
+    for fr in frames:
+        ppl = []
+        for p in (fr or {}).get("people") or []:
+            k = p.get("pose_keypoints_2d") or []
+            ppl.append([list(k[i:i + 3]) for i in range(0, min(len(k), 54), 3)])
+        cw, ch = (fr or {}).get("canvas_width"), (fr or {}).get("canvas_height")
+        if cw and ch and ppl and all(0 <= q[0] <= 1.5 and 0 <= q[1] <= 1.5 for p in ppl for q in p if q[2] > 0):   # normalised → pixels
+            ppl = [[[q[0] * cw, q[1] * ch, q[2]] for q in p] for p in ppl]
+        out.append(ppl)
+    return out
+
+
+def head_of(p: list[list[float]], least: float = 0.3) -> tuple[float, float, float] | None:
+    """The head's centre over its seen points (nose, eyes, ears) and their spread, or None."""
+    pts = [q for j, q in enumerate(p) if j in (0, 14, 15, 16, 17) and q[2] > least]
+    if not pts:
+        return None
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    return float(np.mean(xs)), float(np.mean(ys)), float(max(max(xs) - min(xs), max(ys) - min(ys)))
+
+
+def follow(ppl: list[list[list[list[float]]]], pick: tuple[float, float, int], w: int) -> tuple[list[list[list[float]]], int]:
+    """D208: the person the author clicked on (`pick`: x, y and the frame, in the frames' pixels) followed through the take — at the
+    picked frame the head nearest the click, then frame by frame forward and back the head nearest the last seen one; a frame the person
+    is not found in (or only a far head: a crossing, someone else) keeps the last seen pose. Returns the COCO-18 keypoints per frame and the
+    frames the person was seen in. ValueError when no head is near the click."""
+    n = len(ppl)
+    f0 = max(0, min(n - 1, int(pick[2])))
+    heads = [(p, h) for p in ppl[f0] for h in [head_of(p)] if h]
+    if not heads:
+        raise ValueError(f"no one's head was found at frame {f0 + 1} — pick the person where their face shows")
+    p0, h0 = min(heads, key=lambda x: np.hypot(x[1][0] - pick[0], x[1][1] - pick[1]))
+    if np.hypot(h0[0] - pick[0], h0[1] - pick[1]) > max(3.0 * h0[2], 0.06 * w):
+        raise ValueError("no head near the click — click on the person's head")
+    out: list[list[list[float]] | None] = [None] * n
+    out[f0] = p0
+    seen = 1
+    for rng in (range(f0 + 1, n), range(f0 - 1, -1, -1)):
+        cur, last = h0, p0
+        for i in rng:
+            cand = [(p, h) for p in ppl[i] for h in [head_of(p)] if h]
+            near = min(cand, key=lambda x: np.hypot(x[1][0] - cur[0], x[1][1] - cur[1])) if cand else None
+            if near is not None and np.hypot(near[1][0] - cur[0], near[1][1] - cur[1]) <= max(4.0 * cur[2], 0.1 * w):
+                last, cur = near
+                seen += 1
+            out[i] = last
+    return [p if p is not None else p0 for p in out], seen

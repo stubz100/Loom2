@@ -1801,6 +1801,41 @@ LIPSYNC_PROMPT = "the character's head and shoulders, speaking the line with nat
 TALK_PROMPT = "a close-up of the character speaking the line softly to the camera, small natural mouth movements, a calm still face, steady camera, soft light"
 
 
+def build_take_pose(recipe: LayerPass, roster: Roster, out_prefix: str, i: dict[str, Any]) -> Compiled:
+    """D208 (PO5, E71): the face over everything below — its `read` step: the pose of the stack below from its own frames in one batch, the
+    engine's core nodes (RT-DETR boxes the people in every frame, SDPose wholebody reads each box), the keypoints as text and the pose drawn
+    (the pictures Wan Animate's head is driven by). The finisher follows the picked person and writes the face pass's plan."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.keypoints:
+        raise CompileError(f"{recipe.model_id!r} does not read body keypoints")
+    _, ckpt = roster.require(spec.id)
+    _, det = roster.require(spec.roles.extra["detector"])
+    n = int(i["frames"])
+
+    def node(cls: str, **inputs: Any) -> dict[str, Any]:
+        return {"class_type": cls, "inputs": inputs}
+    g: dict[str, Any] = {
+        "1": node("CheckpointLoaderSimple", ckpt_name=ckpt), "2": node("UNETLoader", unet_name=det, weight_dtype="default"),
+        "3": node("LoadVideo", file=i["video"]), "4": node("GetVideoComponents", video=["3", 0]),
+        "5": node("ImageFromBatch", image=["4", 0], batch_index=0, length=n),
+        "6": node("RTDETR_detect", model=["2", 0], image=["5", 0], threshold=0.4, class_name="person", max_detections=6),
+        "7": node("SDPoseKeypointExtractor", model=["1", 0], vae=["1", 2], image=["5", 0], batch_size=16, bboxes=["6", 0]),
+        "8": node("PreviewAny", source=["7", 0]),
+        "9": node("SDPoseDrawKeypoints", keypoints=["7", 0], draw_body=True, draw_hands=True, draw_face=True, draw_feet=False, stick_width=4, face_point_size=3,
+                  score_threshold=0.3, draw_head=True),
+        "99": node("SaveImage", images=["9", 0], filename_prefix=out_prefix),
+    }
+    if i.get("ref"):                                                  # the character's picture: its head found the same way (the finisher crops it)
+        g |= {"20": node("LoadImage", image=i["ref"]), "21": node("RTDETR_detect", model=["2", 0], image=["20", 0], threshold=0.4, class_name="person", max_detections=6),
+              "22": node("SDPoseKeypointExtractor", model=["1", 0], vae=["1", 2], image=["20", 0], batch_size=1, bboxes=["21", 0]),
+              "23": node("PreviewAny", source=["22", 0])}
+    summary = {"model_id": spec.id, "label": spec.label, "preset": recipe.preset, "stage": "read", "final_id": recipe.final_id, "layer_id": recipe.layer_id,
+               "frames": n, "width": int(i["w"]), "height": int(i["h"]), "fps": int(i["fps"]), "pick": list(recipe.pick or []), "scope": recipe.scope, "ref": bool(i.get("ref"))}
+    if i.get("pid"):
+        summary["processing"] = {"pid": i["pid"], "below": list(i.get("below") or []), "signature": i.get("signature")}
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt="")
+
+
 def build_face_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any], variant: str = "full") -> Compiled:
     """D118 (AE4c, from E29b): one step of the face pass at the head crop's size (512²). `face_video` — the S2V graph (D88 XL) on the
     reference's head crop with the window's audio: the talking head Animate takes as its face video. `head` — Wan Animate (CN4's graph) on
@@ -1970,7 +2005,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         if recipe.preset in ("face", "lipsync"):                          # AE4c: a step of the face pass
             if "stage" not in i:
                 raise CompileError("the face pass needs its step's uploads (pipeline.prepare_face_pass)")
-            c = build_face_pass(recipe, roster, seed, out_prefix, i, variant)
+            c = build_take_pose(recipe, roster, out_prefix, i) if i["stage"] == "read" else build_face_pass(recipe, roster, seed, out_prefix, i, variant)   # D208
         else:
             if "video" not in i or ("first" not in i and recipe.preset not in ("detail", "repair")):      # D206 / D207: their first frame is in the video
                 raise CompileError("layer_pass needs the uploaded frames (pipeline.prepare_layer_pass)")

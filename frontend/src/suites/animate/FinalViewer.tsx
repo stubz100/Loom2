@@ -37,6 +37,8 @@ export function FinalViewer() {
   const maskTool = useComposition((s) => s.maskTool)
   const before = useComposition((s) => s.before)
   const repairArea = useComposition((s) => s.repairArea)                    // D207 (PO4a): Repair's box over the frame
+  const facePick = useComposition((s) => s.facePick)                        // D208 (PO5b): Face's person over the frame
+  const passScope = useComposition((s) => s.passScope)
   const passPreset = useComposition((s) => s.passPreset)
   const compare = useComposition((s) => s.compare)                        // PO2c (D204, S4): the picture against itself without the picked layer
   const compareUrl = useComposition((s) => s.compareUrl)
@@ -96,6 +98,12 @@ export function FinalViewer() {
       cp.setPoly([...poly, [x, y]])
       return
     }
+    if (maskTool === 'pick') {                                                       // D208 (PO5b): Face's person — a click on their head, in the Post's pixels
+      if (Math.abs(drag.dx) > 3 || Math.abs(drag.dy) > 3) return
+      cp.setFacePick([Math.max(0, (drag.x0 - pic.left) * scale), Math.max(0, (drag.y0 - pic.top) * scale), cp.frame])
+      cp.setMaskTool('off')
+      return
+    }
     if (maskTool === 'area') {                                                       // D207 (PO4a): Repair's box, in the Post's pixels
       const x = Math.min(drag.x0, drag.x0 + drag.dx) - pic.left, y = Math.min(drag.y0, drag.y0 + drag.dy) - pic.top
       const w = Math.abs(drag.dx), h = Math.abs(drag.dy)
@@ -138,11 +146,13 @@ export function FinalViewer() {
       <div ref={view} className={`anim-view final-view${maskTool !== 'off' ? ' masking' : ''}`}>
         {shown ? <div className="frame-box">
           <img ref={img} className={`final-frame ${selected !== null ? 'movable' : ''}`} src={before ?? shown.url} alt="" draggable={false} data-side={shown.side} data-before={before ? 'true' : undefined}
-            title={selected !== null ? (maskTool === 'poly' ? 'Click the points of the shape; click the first again to close' : maskTool === 'object' ? `Click the thing on ${selName ?? 'the layer'} to matte` : maskTool === 'area' ? 'Drag a box around what Repair should paint out' : maskTool !== 'off' ? `Drag to draw the ${maskTool === 'rect' ? 'rectangle' : 'ellipse'} mask on ${selName ?? 'the layer'}` : `Drag to move ${selName ?? 'the selected layer'}`) : undefined}
+            title={selected !== null ? (maskTool === 'poly' ? 'Click the points of the shape; click the first again to close' : maskTool === 'object' ? `Click the thing on ${selName ?? 'the layer'} to matte` : maskTool === 'area' ? 'Drag a box around what Repair should paint out' : maskTool === 'pick' ? 'Click the head of the person whose face to make' : maskTool !== 'off' ? `Drag to draw the ${maskTool === 'rect' ? 'rectangle' : 'ellipse'} mask on ${selName ?? 'the layer'}` : `Drag to move ${selName ?? 'the selected layer'}`) : undefined}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={onDouble} />
           {selected !== null && <MaskOverlay w={ps.w} h={ps.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
           {repairArea && passPreset === 'repair' && <svg className="repair-area" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-repair-box>
             <rect x={repairArea[0]} y={repairArea[1]} width={repairArea[2]} height={repairArea[3]} /></svg>}
+          {facePick && passPreset === 'face' && passScope === 'below' && <svg className="face-pick" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-face-marker={facePick[2] === frame ? 'here' : 'elsewhere'}>
+            <circle cx={facePick[0]} cy={facePick[1]} r={Math.max(6, ps.h * 0.03)} /><text x={facePick[0] + Math.max(8, ps.h * 0.035)} y={facePick[1]} fontSize={Math.max(10, ps.h * 0.03)}>frame {facePick[2]}</text></svg>}
           {(compare === 'wipe' || compare === 'diff') && compareUrl && <img className={`final-frame compare-b ${compare}`} src={compareUrl} alt="" draggable={false} data-compare={compare}
             style={compare === 'wipe' ? { clipPath: `inset(0 0 0 ${wipe * 100}%)` } : undefined} />}
           {compare === 'wipe' && compareUrl && <div className={`wipe-handle${wiping ? ' dragging' : ''}`} style={{ left: `${wipe * 100}%` }} title="Drag the line: left the picture with the layer, right without it"

@@ -199,6 +199,9 @@ def _layer_passes(variant: str, animate: dict | None) -> dict:
         out[preset] = {"model_id": spec.id if spec else None, "label": spec.label if spec else None, "words": PASS_PROMPT}
     for preset, words in (("face", FACE_PROMPT), ("lipsync", LIPSYNC_PROMPT)):
         out[preset] = {"model_id": animate.get("model_id") if animate else None, "label": animate.get("label") if animate else None, "words": words}
+    reader = next((s for s in registry.SPECS.values() if s.recipes.keypoints and s.roles.extra.get("detector") and _offered(s, variant)), None)
+    out["face"] |= {"reader_id": reader.id if reader else None, "reader_label": reader.label if reader else None,   # D208 (PO5b): over everything below,
+                    "read_seconds_per_frame": 1.2}                                                                # the pose read first (E71: 196 s / 161 f)
     spec = next((s for s in registry.SPECS.values() if s.recipes.detail and _offered(s, variant)), None)        # D206 (PO3): Detail on LTX-2.5
     out["detail"] = {"model_id": spec.id if spec else None, "label": spec.label if spec else None, "words": DETAIL_PROMPT,
                      "px": spec.recipes.detail_px if spec else None, "frames": spec.recipes.detail_frames if spec else None,

@@ -128,7 +128,11 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         if recipe.preset in ("face", "lipsync"):                      # AE4c (E29b): one step of the chain — the talking head, or a head batch
             params["step"] = recipe.step.model_dump() if recipe.step else None
             params["mouth"] = recipe.mouth
-            est = ({"seconds": 560.0, "source": "E29 2026-10-21: S2V on a 512² head, 77 frames at 20 steps, 554 s"} if recipe.step and recipe.step.stage == "face_video"
+            if recipe.pick:                                           # D208: the person picked over everything below
+                params["pick"], params["ref_asset"] = recipe.pick, recipe.ref_asset
+            est = ({"seconds": 200.0, "source": "E71 2026-11-19: the pose of the stack below read by SDPose, 81 frames in 42 s, 161 in 196 s (after its CPU render)"}
+                   if recipe.step and recipe.step.stage == "read"
+                   else {"seconds": 560.0, "source": "E29 2026-10-21: S2V on a 512² head, 77 frames at 20 steps, 554 s"} if recipe.step and recipe.step.stage == "face_video"
                    else {"seconds": 120.0, "source": "E29b 2026-10-21: LatentSync 1.5 on 77 head frames (120 at 25 fps) in 104 s, the engine stopped"} if mouth
                    else {"seconds": 252.0, "source": "E45 2026-10-30: Wan Animate on the 512² head crop, 77 frames, 252 s (65 in 205 s, 49 in 177 s); the matte and the paste after"})
         else:
@@ -269,6 +273,8 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
     if isinstance(recipe, MatteSequence):
         return {"video": _placeholder_video(object_info)}
     if isinstance(recipe, LayerPass):
+        if recipe.step is not None and recipe.step.stage == "read":   # D208: the stack below as one video
+            return {"stage": "read", "video": _placeholder_video(object_info), "frames": 81, "w": 832, "h": 480, "fps": 16, "ref": None}
         if recipe.preset in ("face", "lipsync"):                      # AE4c: the step's inputs at the head crop's size
             return {"stage": recipe.step.stage if recipe.step else "head", "k": 0, "of": 1, "ref": img, "audio": _placeholder_audio(object_info),
                     "pose": _placeholder_video(object_info), "face": _placeholder_video(object_info) if recipe.preset == "lipsync" else None, "carry": [],
@@ -784,7 +790,7 @@ async def _prepare_detail(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any
     return {"video": video, "w": w, "h": h, "frames": m, "fps": f.rate, "keep": n, **extra}
 
 
-async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any) -> tuple[list[Path], dict[str, Any]]:
+async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any, pid: str | None = None) -> tuple[list[Path], dict[str, Any]]:
     """D118 (AE4e): the composition rendered with only the layers from this one down (a copy of the project with the layers above
     switched off, `effectcraft-cli render` on the CPU beside the idle engine — D113's on-demand render) into the processing layer's
     `in/`; the engine layers that went in and their signature ride along for the record."""
@@ -799,7 +805,7 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     point = next((cl for cl in c.layers if cl.id == recipe.layer_id), None)          # PO2a (D204): a step may start from another step
     if point is None:
         raise ValueError(f"the composition has no layer for {recipe.layer_id}")
-    pid = store.next_processing_id(f, recipe.layer_id)                                # PO2a: every run a layer of its own (R1)
+    pid = pid or store.next_processing_id(f, recipe.layer_id)                         # PO2a: every run a layer of its own (R1); D208: the face's from its take
     pdir = store.processing_dir(f.id, pid)
     in_dir = pdir / "in"
     shutil.rmtree(in_dir, ignore_errors=True)
@@ -831,6 +837,49 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     return frames, {"pid": pid, "below": below, "signature": signature}
 
 
+def face_dirs(store: Any, f: Any, recipe: LayerPass) -> tuple[Path, Path]:
+    """The face pass's take folder and its work folder: on a character layer `passes/<take>/` (AE4c); over everything below (D208) the
+    step's own processing folder, named after the take (`proc_<take's hex>`)."""
+    step = recipe.step
+    assert step is not None
+    if recipe.scope == "below":
+        d = store.processing_dir(f.id, "proc_" + step.take_id.split("_", 1)[-1])
+    else:
+        d = store.pass_dir(f.id, recipe.layer_id, f"passes/{step.take_id}")
+    return d, d / "work"
+
+
+async def _prepare_face_read(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any, work: Path) -> dict[str, Any]:
+    """D208 (PO5b): the face over everything below, its first step — the stack from the picked point down rendered into the step's `in/`
+    (render_below, the step's id from the take), uploaded as one video for SDPose; the character's picture too when the author gave one
+    (fitted ≤ 2048, kept as `work/ref_src.png` so the finisher crops the head SDPose finds in it)."""
+    from ..stages import encode_guide
+    step = recipe.step
+    assert step is not None
+    pid = face_dirs(store, f, recipe)[0].name
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    frames, extra = await render_below(job, recipe, q, store, f, pid)
+    with Image.open(frames[0]) as im:
+        w, h = im.size
+    tmp = q.ws.temp_dir / "passes" / f"{recipe.final_id}-faceread-{job.id}"
+    tmp.mkdir(parents=True, exist_ok=True)
+    await asyncio.to_thread(encode_guide, frames, tmp / "in.mp4", f.rate)
+    inputs: dict[str, Any] = {"stage": "read", "video": await q.engine.client.upload_image(tmp / "in.mp4"), "frames": len(frames), "w": w, "h": h, "fps": f.rate,
+                              "ref": None, **extra}
+    if recipe.ref_asset:
+        a = q.catalogue.get(recipe.ref_asset)
+        src = q.catalogue.abs_path(a) if a else None
+        if not src or not Path(src).is_file() or (a is not None and a.kind != "image"):
+            raise ValueError(f"the character's picture ({recipe.ref_asset}) is missing from the Bin")
+        fitted = await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"faceref-{recipe.ref_asset}")
+        await asyncio.to_thread(shutil.copyfile, fitted, work / "ref_src.png")
+        inputs["ref"] = await q.engine.client.upload_image(work / "ref_src.png")
+    job.log_tail.append(f"{len(frames)} frames of the stack from {recipe.layer_id} down at {w}×{h} uploaded for the face's read"
+                        + (" with the character's picture" if inputs["ref"] else ""))
+    return inputs
+
+
 async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> dict[str, Any]:
     """D118 (AE4c, from E29b): one step of the face pass. The first step writes the take's plan under `passes/<take>/work/`: the head boxes
     from the layer's keypoints, the Animate batches (finals.plan_batches), the reference's head crop (the placed reference, else the
@@ -852,13 +901,19 @@ async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> d
     if f is None:
         raise ValueError(f"the final {recipe.final_id} is not in the project")
     layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
-    if layer is None:
+    below = recipe.scope == "below"                                   # D208 (PO5b): over everything below, on the person picked
+    if layer is None and not (below and any(p.id == recipe.layer_id for p in f.processing)):
         raise ValueError(f"the final has no layer {recipe.layer_id}")
+    name = layer.name if layer is not None else "the step below"
     root = store.folder(f.id)
-    work = store.pass_dir(f.id, layer.id, f"passes/{step.take_id}/work")
+    work = face_dirs(store, f, recipe)[1]
+    if below and step.stage == "read":
+        return await _prepare_face_read(job, recipe, q, store, f, work)
     work.mkdir(parents=True, exist_ok=True)
     plan_p = work / "plan.json"
     if not plan_p.is_file():
+        if below:
+            raise ValueError("the face's read step left no plan — run the face again")
 
         def first() -> dict[str, Any]:
             kps = store.keypoints(f.id, layer.id)
@@ -917,7 +972,7 @@ async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> d
         wnd = wins[step.k]
         inputs: dict[str, Any] = {"stage": "face_video", "k": step.k, "of": len(wins), "ref": await up(work / "ref_head.png"), "audio": await up(work / f"line_{step.k}.wav"),
                                   "w": CROP, "h": CROP, "frames": int(wnd["frames"]), "offset": 0, "fps": f.rate}
-        job.log_tail.append(f"line window {step.k + 1} of {len(wins)}: {wnd['frames']} frames of the head of {layer.name} for the talking head")
+        job.log_tail.append(f"line window {step.k + 1} of {len(wins)}: {wnd['frames']} frames of the head of {name} for the talking head")
         return inputs
     batches = plan["batches"]
     if step.k >= len(batches):
@@ -962,7 +1017,7 @@ async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> d
             return out
         for q_ in await asyncio.to_thread(rgb_copies):
             inputs["carry"].append(await up(q_))
-    job.log_tail.append(f"head batch {step.k + 1} of {len(batches)}: {batch['frames']} frames of the head crop of {layer.name} from frame {batch['offset']}"
+    job.log_tail.append(f"head batch {step.k + 1} of {len(batches)}: {batch['frames']} frames of the head crop of {name} from frame {batch['offset']}"
                         + (" with the talking head as the face" if inputs["face"] else ""))
     return inputs
 

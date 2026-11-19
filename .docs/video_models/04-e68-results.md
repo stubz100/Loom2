@@ -208,6 +208,22 @@ image of the E68 runs at 1280×704 and 48 fps. **Proposed:** DFR as the *finishi
 720p @ 48 fps, ≈ 6 min), the plain two-stage kept for U12 when 1080p is needed; one bench is one bench — the build's acceptance runs the five.
 The IC-LoRA and the temporal upscaler stay on disk.
 
+## E71 — a take's pose read from its own frames (run 2026-11-19 17:57; PO5, F5)
+
+The face pass needs a head track and a pose to drive Wan Animate; a take has neither (no Clay keypoints, no pose pass). The pinned engine's
+core nodes over the take's frames in one batch: RT-DETR boxes the people, SDPose wholebody reads each box, SDPoseDrawKeypoints renders the
+pose pictures, SDPoseFaceBBoxes the face boxes. `engine/spikes/e71_take_pose.py`; sheet `engine/spikes/out/e71/sheet.jpg`. The person a
+face pass would follow: the widest head in the first frame, then the nearest head each frame.
+
+| Take | Time · VRAM | People a frame | The followed person | Head box | Reading |
+| --- | --- | --- | --- | --- | --- |
+| RS6i bench-01, Wan Draft 832×480 × 81 (one woman turning to the camera) | 42 s (cold) · 2.7 GB | 1 | all 81 frames; nose + neck 82 %, eyes 100 % | 160–263 px, centre jumps 0.7 px median, 7.5 max | a steady track, the crops frame the head |
+| Followed shot 2, the Post at 848×480 × 161 (three walkers, small faces) | 196 s · 3.85 GB | 2–5 (median 3) | the man with the newspaper, all 161 frames; nose + neck 100 %, eyes 100 % | 67–75 px, 1.0 median, 2.5 max | held through the walk; Nora beside him — the author must pick the face |
+
+**Reading.** A take's pose and head track come cheaply from the engine's own nodes (≈ 0.5–1.2 s a frame, under 4 GB), steady enough for the
+face pass's crops (the track jitters a pixel or two; head_boxes smooths over 9 frames). With several people the face to work on is the
+author's pick. Not measured: the face pass itself on these crops, a person leaving and re-entering the frame, a crossing.
+
 ## E70 — DFR on an existing take (run 2026-11-18 14:03–14:11; D202)
 
 DFR as tested in E68h generates the motion anew; as a post step it runs only its later stages on the take: the take at half the output size

@@ -18034,3 +18034,13 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   repaints what passes through it (proto02 08 §7.11).
 - **Fixed:** only the same step's attempts stack and switch off (a Repair at Detail's point had switched both Details off); the hint the same.
 - Owed: PO4b (widen) — the author's call on the frame. Checks: offline 949 + the stacking test (test_post_repair_po4 +4, AE4e +1); Vitest 842 + 3 skipped; lint 56; settings / exposure / model-literal audits clean; e2e 96/96 alone (the take scenario draws the area, runs Repair, the step lands).
+
+## 2026-11-19 17:57 — E71: a take's pose from its own frames → D208 (PO5's design)
+
+- **E71** (`engine/spikes/e71_take_pose.py`, one job at a time, no fault): RT-DETR + SDPose wholebody over a whole take in one batch,
+  SDPoseDrawKeypoints and SDPoseFaceBBoxes — the bench take (81 f, one woman): 42 s cold, 2.7 GB, followed in every frame, the head box steady
+  (0.7 px median jump); Followed shot 2's Post (161 f, 2–5 people): 196 s, 3.85 GB, the man followed through all 161 frames, his head 67–75 px,
+  ≤ 2.5 px jitter. Results in `.docs/video_models/04-e68-results.md` (E71); sheet `engine/spikes/out/e71/sheet.jpg`.
+- **D208** recorded before PO5's build: Face and Lip-sync on any draft as steps over everything below on a person the author picks (a click on
+  their head), the pose read from the stack below, the reference the named character (else their own first-frame face), the head pasted back
+  under a feathered mask. Next: PO5a (the pose step and the pick), PO5b (Face), PO5c (Lip-sync).

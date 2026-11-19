@@ -1,5 +1,5 @@
 // B1 (D159, proto01_UI2 11 §3): the Bin's verbs of where you are — D95's, moved out of the Catalogue's drawer. In the Dock's drawer a tile's
-// double-click does the likely one for the place the author is in (a reference in Make, a layer in Edit, the start frame in Performance,
+// double-click does the likely one for the place the author is in (a reference in Make, a layer in Edit, the start frame in Clay › Process,
 // an image plane or a set on Clay's stage), its right-click lists them all, then a picture's World verbs and the Bin's own. A pick started
 // from a panel (session.ui.pick: "Add image plane…") names one of them: the tiles that have it show its corner button.
 import type { Asset } from '../../api/types'
@@ -39,14 +39,14 @@ function onStage(kind: 'plane' | 'set' | 'mesh', id: string): void {
  *  verbs are the Bin's (Restore, Delete permanently…). */
 export function verbsHere(a: Asset, suite: string): Verb[] {
   if (a.trashed_at) return []
-  if (a.kind === 'video') return [{ id: 'play', label: 'Play in Performance', run: () => playClip(a) }]
+  if (a.kind === 'video') return [{ id: 'play', label: 'Play in Clay › Process', run: () => playClip(a) }]
   if (a.kind === 'mesh') return suite === 'stage' ? [{ id: 'stage.mesh', label: 'Add to the stage (a 3D model)', run: () => onStage('mesh', a.id) }] : []
   if (a.kind !== 'image') return []
   const layer: Verb[] = suite === 'edit' && editPresence.hasDoc ? [{ id: 'edit.layer', label: 'Add as a layer', run: () => addLayer(a.id) }] : []
   const stage: Verb[] = suite === 'stage' ? [{ id: 'stage.plane', label: 'Add to the stage (image plane)', run: () => onStage('plane', a.id) },
     { id: 'stage.set', label: 'Add to the stage (a set from this image)', run: () => onStage('set', a.id) }] : []
   const rest: Verb[] = [{ id: 'reference', label: 'Use as a reference (Make)', run: () => asReference(a.id) }, { id: 'edit.open', label: 'Open in Edit', run: () => openInEdit(a.id) },
-    { id: 'start', label: 'Set as the start frame (Performance)', run: () => asStart(a.id) }, { id: 'end', label: 'Use as the end frame (Performance)', run: () => asEnd(a.id) }]
+    { id: 'start', label: 'Set as the start frame (Clay › Process)', run: () => asStart(a.id) }, { id: 'end', label: 'Use as the end frame (Clay › Process)', run: () => asEnd(a.id) }]
   const first = suite === 'animate' || suite === 'stage' ? rest[2] : suite === 'generate' ? rest[0] : null
   return [...layer, ...stage, ...(first ? [first] : []), ...rest.filter((x) => x !== first)]
 }

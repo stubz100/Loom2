@@ -211,7 +211,7 @@ function Inspector() {
       <h4>{it.roles.map((r) => ROLE_LABEL[r]).filter(Boolean)[0] ?? (a.prompt_text?.slice(0, 40) || a.kind)}</h4>
       <Preview it={it} />
       <div className="kv"><span>home</span><span title={it.path}>{it.path ? pathLabel(homes, it.path) : '—'}</span></div>
-      <div className="kv"><span>roles</span><span>{it.roles.join(' · ') || '—'}</span></div>
+      <div className="kv"><span>roles</span><span>{it.roles.map((r) => ROLE_LABEL[r] || r).join(' · ') || '—'}</span></div>
       <div className="kv"><span>kind</span><span data-testid="bin-kind">{shelfLabel(it.shelf)}</span></div>{/* C6: its shelf in its home */}
       {made && <div className="kv"><span>made</span><span>{made}</span></div>}
       {run !== null && run > 1 && <div className="kv"><span>same run</span><span>{run} {a.kind === 'video' ? 'clips' : 'pictures'}</span></div>}

@@ -1615,7 +1615,7 @@ async def run_comp_render(job: JobRecord, recipe: CompRender, q: JobQueue) -> bo
     asset = await asyncio.to_thread(q.catalogue.ingest_file, q.ws.path / rec.proxy_path, kind="video", in_place=True, job_id=job.id, batch_id=job.batch_id,
                                     suite="stage", model_id="composition", seed=job.seed, prompt_text=f.name,
                                     params={"clip_id": rec.id, "final_id": f.id, "recipe": recipe.model_dump(), "render": stats},
-                                    timings={"wall_s": q.wall_s()}, parents=parents, lineage_kind="final", frames=rec.frames, w=rec.w, h=rec.h,
+                                    timings={"wall_s": q.wall_s()}, parents=parents, lineage_kind="render", frames=rec.frames, w=rec.w, h=rec.h,
                                     variant=job.variant, origin=job.origin)
     asset = await asyncio.to_thread(q.catalogue.make_thumbs, asset, clips.frame_path(rec.id, 0))
     rec.asset_id = asset.id

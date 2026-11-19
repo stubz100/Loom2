@@ -66,10 +66,12 @@ describe('the Bin holds up (B0, D159)', () => {
 describe("the Bin's kinds (C6, D181)", () => {
   const thing = (path: string, shelf: string) => ({ asset: { id: 'a', kind: 'image' }, roles: [], home_id: 'g', path, shelf }) as unknown as BinThing
   it("gives a kind its own verb where the thing belongs, none for a free picture or a working file", () => {
-    expect(kindVerb(thing('shots/sht_9/v1', 'passes'))?.label).toBe('Render the passes again ▸')
-    expect(kindVerb(thing('shots/sht_9/v1', 'takes'))?.label).toBe('Re-take ▸')
-    expect(kindVerb(thing('shots/sht_9/v1', 'final'))?.label).toBe('The composition ▸')
-    expect(kindVerb(thing('shots/sht_9/v1', 'animatic'))?.label).toBe('Record again ▸')
+    expect(kindVerb(thing('shots/sht_9', 'passes'))?.label).toBe('Render the passes again ▸')        // D205: a shot's home is the shot
+    expect(kindVerb(thing('shots/sht_9', 'takes'))?.label).toBe('Re-take ▸')
+    expect(kindVerb(thing('shots/sht_9', 'composition'))?.label).toBe('Its Post ▸')                  // D204: a Post render opens its Post
+    expect(kindVerb(thing('shots/sht_9', 'final'))?.label).toBe('Assemble again ▸')                  // … Clay's assembly, Clay › Process
+    expect(kindVerb(thing('shots/sht_9/v1', 'takes'))?.label).toBe('Re-take ▸')                      // an earlier version's home: its shot
+    expect(kindVerb(thing('shots/sht_9', 'animatic'))?.label).toBe('Record again ▸')
     expect(kindVerb(thing('world/place/prf_1/v1', 'set'))?.label).toBe('The set builder ▸')
     expect(kindVerb(thing('world/character/prf_1/v1', 'body'))?.label).toBe('The body ▸')
     expect(kindVerb(thing('world/prop/prf_1/v1', 'model'))?.label).toBe('The model ▸')

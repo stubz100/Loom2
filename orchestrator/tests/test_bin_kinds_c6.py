@@ -88,3 +88,14 @@ def test_the_trees_kinds_the_shelf_filter_and_the_search(tmp_path: Path):
     found = {x["asset"].id: x["shelf"] for x in search(groups, "quay")["items"]}
     assert found == {fill.id: "set"}
     assert {x["asset"].id: x["shelf"] for x in search(groups, "gate")["items"]} == {still.id: "stills"}
+
+
+def test_post_renders_and_the_assembly_are_apart():
+    """D204: in a shot's home a Post's render (`render`) is on Post renders, Clay's assembly (`final`) on the assembly; in a cut's home a
+    render is its movie — the shelf filter's SQL says the same."""
+    from loom2.kinds import SHELF_LABEL, shelf_of, shelf_sql
+    assert (shelf_of("render", "video", "shot"), shelf_of("final", "video", "shot"), shelf_of("render", "video", "episode")) == ("composition", "final", "movies")
+    assert (SHELF_LABEL["composition"], SHELF_LABEL["final"]) == ("Post renders", "assembly")
+    frag, args = shelf_sql("movies", "episode")
+    assert "render" in args and "video" in args
+    assert "render" not in shelf_sql("composition", "episode")[1] and "render" in shelf_sql("composition", "shot")[1]

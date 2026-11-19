@@ -13,7 +13,7 @@ from typing import Literal
 LINEAGE_KINDS: tuple[str, ...] = (
     "stage-pass", "clay-view", "plate-key",                                   # the passes a camera renders (depth, pose, masks; a clay view; a plate's key)
     "frame-extract", "stage-shot", "reangle",                                 # a frame harvested from a clip; a still from the stage's passes; a new angle of a picture
-    "render", "final", "animatic",                                            # a final's render, its assembly; Record's animatic
+    "render", "final", "animatic",                                            # a render (D204: Post's of a shot, Episode's movie), Clay's assembly; Record's animatic
     "shell", "animation-thumb", "image-to-mesh",                              # a character's shell, a pose's thumbnail, a prop's model
     "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate",   # a place's set
     "set-crowd", "set-walkers",                                               # a place's life
@@ -32,6 +32,8 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "voice-clone": "voice",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
+# D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)
+_LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies"}
 
 HomeClass = Literal["character", "prop", "place", "look", "sketches", "clay", "shot", "episode", "imports", "other"]
 
@@ -47,7 +49,7 @@ _BY_KIND: dict[str, dict[str, str]] = {
 
 SHELF_LABEL: dict[str, str] = {
     "pictures": "pictures", "body": "body", "poses": "poses", "voice": "voice", "model": "model", "set": "set", "life": "life",
-    "animatic": "animatic", "stills": "stills", "passes": "passes", "takes": "takes", "composition": "composition", "final": "final",
+    "animatic": "animatic", "stills": "stills", "passes": "passes", "takes": "takes", "composition": "Post renders", "final": "assembly",   # D204
     "clips": "clips", "movies": "movies", "sounds": "sounds", "working": "working files",
 }
 SHELF_ORDER: tuple[str, ...] = ("pictures", "body", "poses", "voice", "model", "set", "life", "animatic", "stills", "passes", "takes", "composition", "final",
@@ -68,7 +70,7 @@ def home_class(path: str) -> HomeClass:
 def shelf_of(lineage_kind: str | None, asset_kind: str, cls: str) -> str:
     """The shelf a thing sits on: its lineage kind's, else its asset kind's in this class of home."""
     if lineage_kind and lineage_kind in SHELF_OF_LINEAGE:
-        return SHELF_OF_LINEAGE[lineage_kind]
+        return _LINEAGE_IN_CLASS.get((lineage_kind, cls), SHELF_OF_LINEAGE[lineage_kind])
     by = _BY_KIND.get(asset_kind) or {"*": "pictures"}
     return by.get(cls, by["*"])
 
@@ -77,7 +79,7 @@ def shelf_sql(shelf: str, cls: str) -> tuple[str, list[str]]:
     """The SQL that picks a shelf's things in a home of this class (the index's `kind` and `lineage_kind` columns): the lineage kinds that
     map to it, or the asset kinds whose default in this class is it with no lineage kind. (fragment, args); a shelf nothing maps to picks
     nothing."""
-    lineages = [k for k, s in SHELF_OF_LINEAGE.items() if s == shelf]
+    lineages = [k for k, s in SHELF_OF_LINEAGE.items() if _LINEAGE_IN_CLASS.get((k, cls), s) == shelf]
     kinds = [k for k, by in _BY_KIND.items() if by.get(cls, by["*"]) == shelf]
     parts, args = [], []
     if lineages:

@@ -46,7 +46,7 @@ def test_the_unplaced_things_are_moved_once_and_strays_at_each_open(tmp_path: Pa
     assert any(n.startswith("B4: 4 things on no page went to a home") for n in notes), notes
     assert all(("asset", a) in groups.parent for a in ids)                             # nothing on no page
     assert _at(groups, ids[1]) == "world/sketches"
-    assert read_json_or(ws.path / "bins.json", {})["schema_version"] == BINS_SCHEMA_VERSION == 4
+    assert read_json_or(ws.path / "bins.json", {})["schema_version"] == BINS_SCHEMA_VERSION == 5
     assert migrate_bins(ws, groups) == []                                               # once
     groups.move([("asset", ids[2])], None)                                              # a stray: a route left it on no page
     assert migrate_bins(ws, groups) == ["B4: 1 thing on no page went to a home (world/sketches 1)"]

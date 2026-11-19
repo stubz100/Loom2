@@ -308,7 +308,7 @@ async def test_comp_render_job(tmp_path: Path, object_info: dict, monkeypatch):
         c2 = cs.get(f2)
         assert c2.clip_id == clip.id and c2.rendered_revision == 0 and c2.render_job_id == job.id and not c2.stale
         a = rig.catalogue.get(j.result["asset_ids"][0])
-        assert a.kind == "video" and a.lineage_kind == "final"
+        assert a.kind == "video" and a.lineage_kind == "render"                      # D204: the Post's render, apart from Clay's assembly (final)
         assert any("composition rendered" in line for line in j.log_tail)
         grey = tmp_path / "src" / "grey.png"
         bare = FinalStore(rig.ws).create({"name": "Bare", "stage_id": st.id, "camera_id": st.cameras[0].id, "stage_revision": 0, "range": {"start": 0, "end": 3},

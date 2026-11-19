@@ -158,10 +158,10 @@ test('Performance: the drawer\'s right-click fills the start and the end slots o
   const grid = page.locator('.dock .bin-grid')
   const [ta, tb] = [grid.locator('.w-tile').nth(2), grid.locator('.w-tile').nth(3)]
   const [idA, idB] = [await ta.getAttribute('data-id'), await tb.getAttribute('data-id')]
-  await contextChoose(page, ta, 'Set as the start frame (Performance)')
+  await contextChoose(page, ta, 'Set as the start frame (Clay › Process)')
   const slots = page.locator('.slots .slot')
   await expect(slots.nth(0).locator('img')).toBeVisible()
-  await contextChoose(page, grid.locator(`.w-tile[data-id="${idB}"]`), 'Use as the end frame (Performance)')
+  await contextChoose(page, grid.locator(`.w-tile[data-id="${idB}"]`), 'Use as the end frame (Clay › Process)')
   await expect(slots.nth(1).locator('img')).toBeVisible()
   for (const [k, id] of [[0, idA], [1, idB]] as const) {
     await expect.poll(() => slots.nth(k).locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
@@ -2434,7 +2434,7 @@ test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Sho
   const id = (await tile.getAttribute('data-id'))!
   await page.locator('[data-testid="world-sketches"] #gen-sec-refs').scrollIntoViewIfNeeded()
   await tile.dblclick()                                                                                      // Make: a reference
-  await expect(page.locator('.ref-slots .ref-slot img').first()).toHaveAttribute('src', new RegExp(id))
+  await expect(page.locator(`.ref-slots .ref-slot img[src*="${id}"]`)).toHaveCount(1)                     // in a slot (an earlier scenario may have left one)
   // a tile dragged onto an empty reference slot takes it (frame/drag.ts)
   const second = grid.locator('.w-tile').nth(1)
   const id2 = (await second.getAttribute('data-id'))!
@@ -3780,7 +3780,7 @@ test('the recipe graph in Story and the Catalogue (RC1c): Open its recipe shows 
   await page.locator(`.shots-board tr.row[data-id="${n.shot_id}"] td.name`).click()
   await expect(page.locator('.shot-recipe .recipe-node[data-id="take"]')).toBeVisible()
   // the Bin: the clip is in its shot's home, and Open its shot ▸ opens it (U2e, U8)
-  expect((await api<{ path: string }>('GET', `/bin/things/${clipAsset}`)).path).toBe(`shots/${n.shot_id}/v1`)
+  expect((await api<{ path: string }>('GET', `/bin/things/${clipAsset}`)).path).toBe(`shots/${n.shot_id}`)                  // D205: the shot's own home
   // Open the graph in Animate: the For chip on the shot and the Graph on
   await page.locator(`.shots-board tr.row[data-id="${n.shot_id}"] td.name`).click({ button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: 'Open its graph' }).click()
@@ -4505,7 +4505,7 @@ test('the Bin (U8, D157 · proto01_UI2 05 §2): a take made for a shot is in its
   await expect(page.locator('[data-testid="bin-loupe"]')).toHaveCount(0)
   await tile.click()
   const insp = page.locator('[data-testid="bin-inspector"]')
-  await expect(insp).toContainText(`shots/Quay ${tag}/v1`)                                                   // its home, by its names
+  await expect(insp).toContainText(`shots/Quay ${tag}`)                                                      // D205: the shot's own home                                                   // its home, by its names
   await expect(insp).toContainText('clip')                                                                    // its role: the shot's clip
   await insp.locator('button', { hasText: 'Tag…' }).click()
   await page.locator('.modal.ask input').fill(`quay, ${tag}`)
@@ -4976,11 +4976,11 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   const still = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [img] })).ids[0]                          // a picture put in the shot's home: a still there
   type Node = { id: string; path: string; kinds: { id: string; count: number }[]; children: Node[] }
   const flat = (ns: Node[]): Node[] => ns.flatMap((n) => [n, ...flat(n.children)])
-  const homeV1 = () => flat((await0 as unknown as { homes: Node[] }).homes).find((n) => n.path === `shots/${a.shot_id}/v1`)!
+  const homeV1 = () => flat((await0 as unknown as { homes: Node[] }).homes).find((n) => n.path === `shots/${a.shot_id}`)!   // D205: no version folder
   let await0 = await api<{ homes: Node[] }>('GET', '/bin/tree')
   await api('POST', '/bin/move', { ids: [still], to: homeV1().id, confirm: true })
   await0 = await api<{ homes: Node[] }>('GET', '/bin/tree')
-  expect(homeV1().kinds.map((k) => [k.id, k.count])).toEqual([['stills', 1], ['takes', 1]])                              // the third level, from the index
+  expect(homeV1().kinds.map((k) => [k.id, k.count])).toEqual([['stills', 1], ['passes', 1], ['takes', 1]])   // D205: the clay start's pass in the same home                              // the third level, from the index
   // the tree: the shot's home unfolded shows its kinds with counts; one clicked shows that shelf alone
   await page.goto(`${appUrl()}#bin`)
   const tree = page.locator('[data-testid="bin-tree"]')
@@ -4988,12 +4988,11 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   await expect(shot).toContainText(`Kinds ${tag}`)
   const chev = shot.locator('.b-chev[aria-label="Unfold"]')
   if (await chev.count()) await chev.click()
-  const v1 = tree.locator(`.b-node[data-path="shots/${a.shot_id}/v1"]`)
-  await v1.locator('.b-open').click()
-  await expect(page.locator('[data-testid="bin-count"]')).toHaveText('2')
-  const takes = tree.locator(`.b-kind[data-path="shots/${a.shot_id}/v1"][data-kind="takes"]`)
+  await shot.locator('.b-open').first().click()
+  await expect(page.locator('[data-testid="bin-count"]')).toHaveText('3')
+  const takes = tree.locator(`.b-kind[data-path="shots/${a.shot_id}"][data-kind="takes"]`)
   await expect(takes).toContainText('takes'); await expect(takes).toContainText('1')
-  await expect(tree.locator(`.b-kind[data-path="shots/${a.shot_id}/v1"][data-kind="stills"]`)).toContainText('1')
+  await expect(tree.locator(`.b-kind[data-path="shots/${a.shot_id}"][data-kind="stills"]`)).toContainText('1')
   await takes.click()
   await expect(page.locator('[data-testid="bin-count"]')).toHaveText('1')
   await expect(page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${take}"]`)).toHaveCount(1)
@@ -5004,7 +5003,7 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   await expect(page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${still}"]`)).toHaveCount(1)
   await expect(page.locator('[data-testid="bin-count"]')).toHaveText('1')
   await page.locator('[data-testid="bin-shelves"] button[data-kind="stills"]').click()
-  await expect(page.locator('[data-testid="bin-count"]')).toHaveText('2')
+  await expect(page.locator('[data-testid="bin-count"]')).toHaveText('3')
   await expect(page.locator('[data-testid="bin-shelves"] button.active')).toHaveCount(0)
   // the Inspector names the kind; the take's right-click offers its verb
   const tile = page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${take}"]`)
@@ -5023,8 +5022,8 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   const homes = page.locator('[data-testid="bin-drawer-homes"]')
   const dchev = homes.locator(`.b-node[data-path="shots/${a.shot_id}"] .b-chev[aria-label="Unfold"]`)
   if (await dchev.count()) await dchev.click()
-  await homes.locator(`.b-node[data-path="shots/${a.shot_id}/v1"] .b-open`).click()
-  await expect(homes.locator(`.b-kind[data-path="shots/${a.shot_id}/v1"][data-kind="takes"]`)).toBeVisible()
+  await homes.locator(`.b-node[data-path="shots/${a.shot_id}"] .b-open`).first().click()
+  await expect(homes.locator(`.b-kind[data-path="shots/${a.shot_id}"][data-kind="takes"]`)).toBeVisible()
 })
 
 test("the model card everywhere (D186): Clay's Still lists the clay method's models with Klein 9B first, FLUX.2 dev picked runs the still at its Turbo settings and the job says so; the Final shot's plate shares the pick; Edit's Inpaint has the cards and the hero model halves the candidates", async ({ page }) => {

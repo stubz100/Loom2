@@ -1,7 +1,8 @@
 """U2 (D157, G1; proto01_UI2 05 §2, 06 §1.2): the Bin — a tree of homes over the album's groups.
 
 Every creation has one home, the path of what it was made for: `world/<class>/<profile>/<version>`, `world/look`, `world/sketches`,
-`shots/<shot>`, `episode/<cut>`, `imports`. A home is a group of kind `bin` with its `path` (from ids, so a rename never breaks it); its
+`shots/<shot>` (D205: the version in use is the shot — an older version keeps `shots/<shot>/<version>`, *an earlier version*),
+`episode/<cut>`, `imports`. A home is a group of kind `bin` with its `path` (from ids, so a rename never breaks it); its
 display name follows the record's. A version's two pages — its reference set and its candidates — are **role children** of its home
 (kind `role`, `role: reference | candidates`): every reader of `v.group_id` keeps reading it, and to the author a picture stays in the bin
 and gains a role. The album stays as it is around them.
@@ -25,7 +26,8 @@ from .fsio import atomic_write_json, read_json_or, unlink, utc_now
 from .catalogue import AssetQuery
 from .groups import ROOT_ID, GroupRecord, GroupStore
 
-BINS_SCHEMA_VERSION = 4                            # U2e: 2 — the Unprocessed assets sorted by their origin; B3: 3 — every page in a home; B4: 4 — every thing
+BINS_SCHEMA_VERSION = 5                            # U2e: 2 — the Unprocessed assets sorted by their origin; B3: 3 — every page in a home; B4: 4 — every thing;
+                                                   # D205: 5 — a shot's version in use folded into the shot's own home
 CLASS_HOME = {"character": "Characters", "prop": "Props", "place": "Places"}
 NAMED = {"world": "World", "world/look": "Look", "world/sketches": "Sketches", "shots": "Shots", "episode": "Episode", "imports": "Imports",
          **{f"world/{c}": n for c, n in CLASS_HOME.items()}}
@@ -157,8 +159,20 @@ def owner_home(groups: GroupStore, ws: Any, origin: Any) -> GroupRecord | None:
     s = st.shot(shot)
     if s is None:
         return None
-    vid = version if isinstance(version, str) and any(v.id == version for v in s.versions) else s.current
-    return home(groups, f"shots/{s.id}/{vid}", {f"shots/{s.id}": s.name, f"shots/{s.id}/{vid}": vid})
+    return shot_home(groups, s, version)
+
+
+def shot_home(groups: GroupStore, s: Any, version: str | None = None) -> GroupRecord:
+    """D205: a shot's home — `shots/<shot>`, the version in use being the shot; an older version named keeps its own home under it
+    (`shots/<shot>/<version>`, *an earlier version*), its takes reachable there."""
+    if isinstance(version, str) and version != s.current and any(v.id == version for v in s.versions):
+        return home(groups, f"shots/{s.id}/{version}", {f"shots/{s.id}": s.name, f"shots/{s.id}/{version}": earlier_version(version)})
+    return home(groups, f"shots/{s.id}", {f"shots/{s.id}": s.name})
+
+
+def earlier_version(vid: str) -> str:
+    """D205: how an older shot version's home is named (versions are retired; the one in use is the shot)."""
+    return f"an earlier version · {vid}"
 
 
 def home_now(groups: GroupStore | None, ws: Any, *recs: Any) -> None:
@@ -285,9 +299,10 @@ def _record_roles(ws: Any, path: str, rec: _Records | None = None) -> tuple[dict
             for src in v.place_set.sources:
                 add(src.asset_id, "set_picture")
         return out, True
-    if len(parts) == 3 and parts[0] == "shots":
+    if parts[0] == "shots" and len(parts) in (2, 3):                 # D205: the shot's home is its version in use; an earlier one's its own
         s = rec.shot(parts[1])
-        v = next((x for x in s.versions if x.id == parts[2]), None) if s is not None else None
+        vid = (parts[2] if len(parts) == 3 else s.current) if s is not None else None
+        v = next((x for x in s.versions if x.id == vid), None) if s is not None else None
         if v is None:
             return None
         clips = rec.clips()
@@ -345,7 +360,7 @@ def _names(ws: Any) -> dict[str, str]:
     for s in st.shots():
         out[f"shots/{s.id}"] = s.name
         for v in s.versions:
-            out[f"shots/{s.id}/{v.id}"] = v.id
+            out[f"shots/{s.id}/{v.id}"] = v.id if v.id == s.current else earlier_version(v.id)   # D205
     for tl in TimelineStore(ws).list():
         out[f"episode/{tl.id}"] = tl.name
     return out
@@ -486,12 +501,14 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
             role = ("frame" if v.frame_asset_id == aid else "clip" if v.clip_id and v.clip_id in clips
                     else "take" if any((t.kind == "image" and t.id == aid) or (t.kind == "clip" and t.id in clips) for t in v.takes) else None)
             if role:
-                out.append({"kind": "shot", "id": s.id, "version": v.id, "name": f"{s.name} {v.id}", "role": role})
+                out.append({"kind": "shot", "id": s.id, "version": v.id, "name": s.name if v.id == s.current else f"{s.name} · {earlier_version(v.id)}", "role": role})
     for cid in clips:
         f = finals.get(cid)
         if f is not None:
             s = rec.shot(f.shot_id)
-            out.append({"kind": "shot", "id": f.shot_id, "version": f.shot_version, "name": f"{s.name if s else f.shot_id} {f.shot_version or ''}".strip(), "role": "final"})
+            old = s is not None and f.shot_version and f.shot_version != s.current
+            out.append({"kind": "shot", "id": f.shot_id, "version": f.shot_version, "role": "final",
+                        "name": f"{s.name if s else f.shot_id}{f' · {earlier_version(f.shot_version)}' if old else ''}"})
     from .stages import StageStore
     for stg in StageStore(ws).list():
         role = None
@@ -509,9 +526,9 @@ HEADINGS = {"world", "world/character", "world/prop", "world/place", "shots", "e
 
 
 def settle(groups: GroupStore, ws: Any, gid: str) -> GroupRecord | None:
-    """B1 (D159): the home things put into `gid` go to — an entity's or a shot's current version (the version's home is where World and
-    Shots read them), the home itself when it holds things (a version, the Look, the Sketches, a shot version, a cut, Imports); None for
-    a heading of the tree (World, Characters, Props, Places, Shots, Episode)."""
+    """B1 (D159): the home things put into `gid` go to — an entity's current version (the version's home is where World reads them), the
+    home itself when it holds things (a version, the Look, the Sketches, a shot — D205: the shot itself, not a version —, an earlier
+    version of a shot, a cut, Imports); None for a heading of the tree (World, Characters, Props, Places, Shots, Episode)."""
     h = home_of(groups, gid)
     if h is None:
         return None
@@ -523,10 +540,7 @@ def settle(groups: GroupStore, ws: Any, gid: str) -> GroupRecord | None:
     if len(parts) == 3 and parts[0] == "world" and parts[1] in CLASS_HOME:
         prof = StoryStore(ws).profile(parts[2])
         return version_home(groups, prof, prof.current) if prof is not None else h
-    if len(parts) == 2 and parts[0] == "shots":
-        s = StoryStore(ws).shot(parts[1])
-        return home(groups, f"shots/{s.id}/{s.current}", {f"shots/{s.id}": s.name, f"shots/{s.id}/{s.current}": s.current}) if s is not None else h
-    return h
+    return h                                                      # D205: a shot's home holds its things itself
 
 
 def home_of(groups: GroupStore, gid: str | None) -> GroupRecord | None:
@@ -611,8 +625,11 @@ def _drop_role(st: Any, path: str, aid: str, role: str) -> None:
             st.patch_profile(prof.id, {"versions": [{"id": parts[3], "hero_asset_id": None}]})
         elif role in ("a_pose_front", "a_pose_back", "a_pose_side", "hand_picture", "feet_picture"):   # RG1: the hand and feet pictures too
             st.set_anim_ref(prof.id, parts[3], {"a_pose_back": "back", "a_pose_side": "side", "hand_picture": "hand", "feet_picture": "feet"}.get(role, "front"), None)
-    elif parts[0] == "shots" and len(parts) == 3 and role == "frame":
-        vid = parts[2]
+    elif parts[0] == "shots" and len(parts) in (2, 3) and role == "frame":
+        s = st.shot(parts[1])
+        if s is None:
+            return
+        vid = parts[2] if len(parts) == 3 else s.current               # D205: the shot's home is its version in use
 
         def fn(part: Any, _r: Any) -> Any:
             part.versions = [v.model_copy(update={"frame_asset_id": None}) if v.id == vid and v.frame_asset_id == aid else v for v in part.versions]
@@ -736,15 +753,25 @@ def migrate_bins(ws: Any, groups: GroupStore) -> list[str]:
     if isinstance(done, dict) and int(done.get("schema_version", 1)) >= BINS_SCHEMA_VERSION:
         strays = home_loose(groups, ws)                                     # B4: a thing a route left on no page since the last open
         return [_homed_note(strays)] if strays else []
-    if isinstance(done, dict):                                              # U2d's pages are in; then the Unprocessed (2), the pages (3), the things (4)
+    if isinstance(done, dict):                                              # U2d's pages are in; then the Unprocessed (2), the pages (3), the things (4), the shots (5)
         was = int(done.get("schema_version", 1))
         notes = _sort_unprocessed(ws, groups) if was < 2 else []
         moved, more = _pages_into_homes(ws, groups) if was < 3 else (done.get("pages_homed", 0), [])
-        homed = home_loose(groups, ws)
+        homed = home_loose(groups, ws) if was < 4 else {}
         if homed:
             more.append(_homed_note(homed))
+        folded = _fold_shot_versions(ws, groups) if was < 5 else 0
+        restamped = _restamp_post_renders(ws, groups) if was < 5 else 0
+        if restamped:
+            more.append(f"D204: the Bin — {restamped} render{'s' if restamped != 1 else ''} of a shot's Post on its own shelf (Post renders), apart from Clay's assembly")
+        if folded:
+            more.append(f"D205: the Bin — {folded} shot{'s' if folded != 1 else ''}' version in use folded into the shot's own home (no version folders)")
+        strays = home_loose(groups, ws) if was >= 4 else {}
+        if strays:
+            more.append(_homed_note(strays))
         atomic_write_json(marker, {**done, "schema_version": BINS_SCHEMA_VERSION, "sorted_at": done.get("sorted_at") or utc_now(),
-                                   "paged_at": done.get("paged_at") or utc_now(), "pages_homed": moved, "homed_at": utc_now(), "things_homed": sum(homed.values())})
+                                   "paged_at": done.get("paged_at") or utc_now(), "pages_homed": moved, "homed_at": done.get("homed_at") or utc_now(),
+                                   "things_homed": done.get("things_homed", 0) + sum(homed.values()), "shots_folded_at": utc_now(), "shots_folded": folded})
         return [*notes, *more]
     from .story import StoryStore
     st = StoryStore(ws)
@@ -769,6 +796,8 @@ def migrate_bins(ws: Any, groups: GroupStore) -> list[str]:
             n = users[0]
             h = home(groups, f"shots/{n.shot_id}", {f"shots/{n.shot_id}": n.title or "Shot"})
             boards += int(as_role(groups, gid, h, "board"))
+    _fold_shot_versions(ws, groups)                                         # D205: a version home made above for a shot is its own
+    _restamp_post_renders(ws, groups)                                       # D204: a Post's render apart from Clay's assembly
     sorted_notes = _sort_unprocessed(ws, groups)
     homed, paged_notes = _pages_into_homes(ws, groups)
     sorted_notes += paged_notes
@@ -782,6 +811,41 @@ def migrate_bins(ws: Any, groups: GroupStore) -> list[str]:
     parts = [f"{pages} version page{'s' if pages != 1 else ''}" if pages else "", f"{styles} style sample group{'s' if styles != 1 else ''}" if styles else "",
              f"{boards} board{'s' if boards != 1 else ''}" if boards else ""]
     return [f"U2: the Bin — {', '.join(x for x in parts if x)} moved into their homes (World › …, Shots › …)", *sorted_notes]
+
+
+def _fold_shot_versions(ws: Any, groups: GroupStore) -> int:
+    """D205 (bins schema 5): each shot's version in use folded into the shot's own home — its things and its pages moved into
+    `shots/<shot>`, the version's home deleted once empty. Older versions keep their homes (named *an earlier version*). The count of
+    shots folded."""
+    from .story import StoryStore
+    folded = 0
+    for s in StoryStore(ws).shots():
+        with groups._lock:
+            g = next((x for x in groups.groups.values() if x.kind == "bin" and x.path == f"shots/{s.id}/{s.current}"), None)
+        if g is None:
+            continue
+        h = home(groups, f"shots/{s.id}", {f"shots/{s.id}": s.name})
+        keys = [(it.kind, it.id) for it in list(g.items)]
+        if keys:
+            groups.move(keys, h.id)
+        if not groups.groups[g.id].items:
+            groups.delete(g.id)
+        folded += 1
+    return folded
+
+
+def _restamp_post_renders(ws: Any, groups: GroupStore) -> int:
+    """D204 (bins schema 5): a render of a shot's Post was stamped `final` like Clay's assembly; it is the Post's — `render`, the Post
+    renders' shelf (the assembly keeps `final`). The count re-stamped."""
+    from .clips import ClipStore
+    n = 0
+    for c in ClipStore(ws).list():
+        if c.model_id == "composition" and c.asset_id:
+            a = groups.cat.get(c.asset_id)
+            if a is not None and a.lineage_kind == "final":
+                groups.cat.restamp(c.asset_id, "render")
+                n += 1
+    return n
 
 
 def _sort_unprocessed(ws: Any, groups: GroupStore) -> list[str]:

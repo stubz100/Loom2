@@ -25,14 +25,14 @@ export function shownItems(s: Pick<BinState, 'items' | 'query' | 'filter'>): Bin
 }
 /** The roles as a tile's badge and the Inspector say them. */
 export const ROLE_LABEL: Record<string, string> = { hero: '★ hero', reference: 'ref', a_pose_front: 'A-pose front', a_pose_back: 'A-pose back', a_pose_side: 'A-pose side', hand_picture: 'hand picture', feet_picture: 'feet picture', set_picture: 'set picture',
-  model: 'model', candidate: '', final: 'final', frame: 'frame', clip: 'clip', sample: 'sample', board: 'board' }
+  model: 'model', candidate: '', final: 'finished', frame: 'frame', clip: 'clip', sample: 'sample', board: 'board' }
 /** A role in a sentence (Move's question). */
 export const ROLE_WORDS: Record<string, string> = { hero: 'the hero', reference: 'a reference', a_pose_front: 'the A-pose (front)', a_pose_back: 'the A-pose (back)', a_pose_side: 'the A-pose (side)', hand_picture: 'the hand picture', feet_picture: 'the feet picture',
-  set_picture: "the set's picture", model: 'the 3D model', final: 'the final', frame: "the shot's frame", clip: "the shot's clip", sample: "a style's sample", board: 'the board' }
+  set_picture: "the set's picture", model: 'the 3D model', final: "the shot's finished clip", frame: "the shot's frame", clip: "the shot's clip", sample: "a style's sample", board: 'the board' }
 export const TRASH = 'trash'
 /** C6 (D181, 04 §4.7): the shelves' labels as the tree and the chips say them (kinds.py's). */
 export const SHELF_LABEL: Record<string, string> = { pictures: 'pictures', body: 'body', poses: 'poses', voice: 'voice', model: 'model', set: 'set', life: 'life', animatic: 'animatic', stills: 'stills',
-  passes: 'passes', takes: 'takes', composition: 'composition', final: 'final', clips: 'clips', movies: 'movies', sounds: 'sounds', working: 'working files' }
+  passes: 'passes', takes: 'takes', composition: 'Post renders', final: 'assembly', clips: 'clips', movies: 'movies', sounds: 'sounds', working: 'working files' }
 export const shelfLabel = (s: string): string => SHELF_LABEL[s] ?? s
 /** B1: the tree's headings — they hold no things (a move or an import into one is refused, or goes to Imports). */
 export const HEADINGS = new Set(['world', 'world/character', 'world/prop', 'world/place', 'shots', 'episode'])

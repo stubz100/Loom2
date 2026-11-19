@@ -11,9 +11,9 @@ import { worldItems } from './verbs'
 
 /** The Bin's own verbs on the selection, as a menu (the drawer puts the verbs of where you are before them). */
 /** C6 (D181, 04 §4.7): a kind's own verb — it opens or queues where the thing belongs (05 §2.3: the Bin makes nothing of its own): a pass →
- *  Render the passes again (the shot's Clay), a take or a still → Re-take (its Performance), a composition or final → the composition (its
- *  Final), an animatic → Record again (Clay's Record mode), a set thing → the set builder, a body thing → the body, a model → the model
- *  (the Library on the version), a voice → the version in World. Null for a kind with no home of making (a free picture, a working file). */
+ *  Render the passes again (the shot's Clay › Scene), a take or a still → Re-take (Clay › Process), a Post render → its Post (D204), Clay's
+ *  assembly → Assemble again (Clay › Process), an animatic → Record again (Clay's Record mode), a set thing → the set builder, a body thing →
+ *  the body, a model → the model (the Library on the version), a voice → the version in World. Null for a kind with no home of making. */
 export function kindVerb(it: BinThing): { label: string; run: () => void } | null {
   const [top, a, c, d] = it.path.split('/')
   const shot = top === 'shots' && a ? a : null
@@ -29,7 +29,8 @@ export function kindVerb(it: BinThing): { label: string; run: () => void } | nul
   switch (it.shelf) {
     case 'passes': return shot ? { label: 'Render the passes again ▸', run: openShot('clay') } : null
     case 'takes': case 'stills': return shot ? { label: 'Re-take ▸', run: openShot('performance') } : null
-    case 'composition': case 'final': return shot ? { label: 'The composition ▸', run: openShot('final') } : null
+    case 'composition': return shot ? { label: 'Its Post ▸', run: openShot('final') } : null                    // D204: the Post's render
+    case 'final': return shot ? { label: 'Assemble again ▸', run: openShot('performance') } : null             // D204: Clay's assembly, the draft
     case 'animatic': return shot ? { label: 'Record again ▸', run: openShot('performance', 'record') } : null
     case 'set': case 'life': return vers ? { label: 'The set builder ▸', run: openLib('set') } : null
     case 'body': case 'poses': return vers ? { label: 'The body ▸', run: openLib('figure') } : null

@@ -21,9 +21,9 @@ def test_assets_land_in_their_owners_home(tmp_path: Path):
     pier = st.create_profile("Harbour pier", "place", groups)
     for_shot = {"suite": "generate", "surface": FOR_SHOT, "ref": None, "payload": {"shot_id": gate.shot_id, "version": "v1"}}
     h = owner_home(groups, ws, for_shot)
-    assert h is not None and h.path == f"shots/{gate.shot_id}/v1" and groups.groups[groups.parent[("group", h.id)]].name == "Gate"
+    assert h is not None and h.path == f"shots/{gate.shot_id}" and h.name == "Gate"                    # D205: the shot's own home
     assert owner_home(groups, ws, {"suite": "story", "surface": "set_fit", "ref": pier.id, "payload": {"version": "v1"}}).path == f"world/place/{pier.id}/v1"
-    assert owner_home(groups, ws, {"suite": "story", "surface": "voice", "ref": gate.id, "payload": {}}).path == f"shots/{gate.shot_id}/v1"
+    assert owner_home(groups, ws, {"suite": "story", "surface": "voice", "ref": gate.id, "payload": {}}).path == f"shots/{gate.shot_id}"
     assert owner_home(groups, ws, {"suite": "generate", "surface": "panel", "ref": None, "payload": {}}) is None        # Image's free work
     assert owner_home(groups, ws, {"suite": "story", "surface": "set_fit", "ref": "prf_gone", "payload": {}}) is None
     assert owner_home(groups, ws, None) is None
@@ -45,7 +45,7 @@ def test_unprocessed_is_sorted_once(tmp_path: Path):
     atomic_write_json(groups.dir / "bins.json.corrupt-20261029-021718", {"schema_version": 1, "migrated_at": "2026-10-29T00:00:00Z", "pages": 0, "styles": 0, "boards": 0})   # U2d's run (moved aside by the album, U4)
     notes = migrate_bins(ws, groups)
     assert notes[0] == "U2: 1 unprocessed asset went to the home of what it was made for" and notes[-1].startswith("B4: ")   # B4: the rest
-    assert groups.groups[groups.parent[("asset", made.id)]].path == f"shots/{gate.shot_id}/v1"
+    assert groups.groups[groups.parent[("asset", made.id)]].path == f"shots/{gate.shot_id}"
     assert groups.groups[groups.parent[("asset", free.id)]].path == "world/sketches"                          # B4: Image's free work
-    assert read_json(ws.path / "bins.json")["schema_version"] == 4 and migrate_bins(ws, groups) == []                 # B4: 4 — every thing in a home
+    assert read_json(ws.path / "bins.json")["schema_version"] == 5 and migrate_bins(ws, groups) == []                 # B4: 4 — every thing in a home
     assert not list(groups.dir.glob("bins.json*"))                                          # the misfiled marks are gone from the album

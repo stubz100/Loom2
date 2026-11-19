@@ -17969,3 +17969,24 @@ E70, Repair/VACE E68f, Face, Lip-sync, Clean up, Creative, Colour, Frame rate, U
   with the black solid picked, keeps a snapshot, restores the one before the new draft — the two hand layers gone, a snapshot of the one
   before). Screenshots on the walk copy of Followed (Nora picked), no GPU job run.
 - PO2 done (a–d). Next: PO3 Detail (DFR, D202).
+
+## 2026-11-19 12:36 — The Bin checked against the current setup (D204, D205)
+
+The author asked for the Bin to be checked against the setup now (Post its own suite, versions retired). Found and fixed:
+
+- **Version folders (D205).** A shot's things landed in `shots/<shot>/<version>` (`owner_home`, `settle`), so the tree showed *v1 / v2*
+  under every shot while the stage's passes sat in the shot itself. Now `shot_home`: a shot's things land in `shots/<shot>`; a job naming an
+  older version lands in its own home, named *an earlier version · v1*; *settle* keeps the shot. **Bins schema 5** folds each shot's
+  version in use into the shot's home (things and pages moved, the version's home deleted once empty); the roles read the version in use at
+  the shot's home (`_record_roles`, `_drop_role` for 2-part paths). On the walk copy of Followed: shot 2's v2 (24) and its own 7 → 31 in the
+  shot, v1 (15) kept as *an earlier version · v1*; shot 1's v1 folded.
+- **Uses named with a version.** *Used by* said "Gate v1"; now the shot alone (an older version: "… · an earlier version · v1").
+- **Post's render and Clay's assembly on one shelf (D204).** Both were stamped `final`; `comp_render` now stamps `render` — a shot's
+  *Post renders* shelf, a cut's *movies* (a render in Episode had been on *composition*); the assembly keeps `final`, labelled *assembly*.
+  Schema 5 re-stamps the renders already made (`Catalogue.restamp`, clips with model `composition`). The kinds' verbs: a Post render →
+  *Its Post ▸*, the assembly → *Assemble again ▸* (Clay › Process) — both had said *The composition ▸*.
+- **Retired words.** *Play in Performance* / *(Performance)* → *Clay › Process*; the role *final* reads *finished* (a tile and the
+  Inspector, which showed raw role ids).
+- Unchanged and right: the Bin's ways out land in today's layers (Shots, Post for `final`, Clay's Process for `performance`), the shot homes'
+  paths elsewhere (`stage_home`, `free_home`), the headings.
+- Checks: offline 940 + the 2 tests brought to D205 after the run (bins, homes, kinds, record, recipe: 66 pass); Vitest 841 + 3 skipped; lint 56; e2e 96/96 alone (the U8 scenario on the shot's own home, the drawer's reference check made order-free). Screenshot on the walk copy: `.docs/proto02/08-shots/bin-01-shot-home.jpg`.

@@ -112,7 +112,7 @@ def test_record_writes_the_animatic(tmp_path: Path):
         assert asset["kind"] == "video" and asset["lineage_kind"] == "animatic" and asset["origin"]["payload"]["shot_id"] == sid
         groups = app.state.services.groups
         home = groups._get(groups.parent[("asset", an["asset_id"])])
-        assert home.path == f"shots/{sid}/v1"                                        # the Bin under the shot (U2e's home)
+        assert home.path == f"shots/{sid}"   # D205: the shot's own home                                        # the Bin under the shot (U2e's home)
         card = next(x for x in cl.get("/story/shots/cards").json()["items"] if x["shot_id"] == sid)
         assert card["length_from"] == "animatic" and card["length_s"] == 0.38 and card["take_asset_id"] == an["asset_id"]
         shot = StoryStore(ws).shot(sid)

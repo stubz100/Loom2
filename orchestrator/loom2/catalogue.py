@@ -659,6 +659,21 @@ class Catalogue:
             self._index(rec)
             return rec
 
+    def restamp(self, asset_id: str, lineage_kind: str) -> AssetRecord | None:
+        """D204 (bins schema 5): a thing's lineage kind set again — only by a migration that knows what made it (a Post's render stamped
+        `final` before Post had its own); never the author's edit."""
+        from .kinds import LINEAGE_KINDS
+        if lineage_kind not in LINEAGE_KINDS:
+            raise ValueError(f"no lineage kind {lineage_kind}")
+        with self._lock:
+            rec = self.get(asset_id)
+            if rec is None or rec.lineage_kind == lineage_kind:
+                return rec
+            rec = AssetRecord.model_validate({**rec.model_dump(), "lineage_kind": lineage_kind})
+            atomic_write_json(self.manifest_path(rec), rec.model_dump())
+            self._index(rec)
+            return rec
+
     def patch_many(self, ids: list[str], changes: dict) -> list[AssetRecord]:
         out = []
         for i in ids:

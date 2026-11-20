@@ -18084,3 +18084,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   reference and softer beats; PF1 on the built set; one still along the path with no beats).
 - Fixed on the way (spike only): PF1's browser driver opened the old shell's `?suite=stage` — the new shell loads Stage with Clay
   (`engine/spikes/e73_pf1_browser.cjs`); `scripts/pf1_browser.cjs` is owed the same port.
+
+## 2026-11-20 08:45 — E74: the street lengthened; the plate's keys from one strip (the author's comic-book idea)
+
+- **The scene** (a copy of the walk project, `engine/spikes/out/e74/proj`): Followed's built street was 30 m, its end wall 1 m behind Nora
+  and 5 m in front of the camera at frame 0 (E73's grey wall). Lengthened to 60 m — the whole camera path inside it; frame 0 now looks down
+  the street. Nothing else changed.
+- **B, the product's way on it** (Make the final shot…, Make the plate ▶ — a new Post `fin_8598f7be`): the still 76 s, the keys 10 + 15 s,
+  LTX 268 s, ≤ 9.4 GB, no fault. **S, one strip:** the plate's clay at 0 / 53 / 107 / 160 tiled 2×2 in one Klein stage shot (69 s, 6.4 GB),
+  cut into four keys, LTX through them at 1.0 (S1, 218 s, 9.6 GB) and 0.6 (S2, 188 s, 8.0 GB). No fault.
+- **What it shows.** (1) With a real view down the street, Klein follows the plain grey clay: the street becomes bare plastered walls —
+  the built set's shop fronts live only in its baked textures, which the clay pass does not show — and where it follows the words instead
+  it ignores the clay. (2) One generation is not one place: Klein split the 2×2 into two streets (the left column walls, the right a shop
+  street). (3) The passers-by are drawn from frame 0 although the clay has them only from about frame 110 — the plate's words name them.
+  (4) B jumps once (frame-to-frame max 57 against a median of 3.1); S1 is continuous (median 3.25, max 6.9) but turns from walls into shops
+  at its last key; S2 cross-fades two streets (a double image at frame 40).
+- **Reading.** Neither separate keys nor one strip makes a consistent street from grey clay. The consistent street is the built set itself
+  (Final 1's plate: its baked faces, exact under any move); the look is what it lacks — the author's v2v polish over the set's own render
+  is the next thing to try. Sheet `engine/spikes/out/e74/sheet.jpg`, video `e74_plates.mp4`, `strip_still.jpg`.

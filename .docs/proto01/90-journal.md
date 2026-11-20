@@ -18152,3 +18152,20 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   generated; (2) the fronts are flat (awnings, signs and sills painted on, no relief), stretched where seen at a slant; (3) the cobbles read
   large (one tile = the 5 m road). Next, the author's call: the kerb face (a product fix), then the figures back and a v2v polish over this
   plate for relief and life.
+
+## 2026-11-20 12:41 — E76b: Clay's street plate taken into Post as the draft and refined there
+
+- **Ask.** The author found E76's plate good enough as a background draft ("Clay is only meant to give us a useful draft") and asked to
+  use it in Post and refine it there.
+- **Run** (`e76_street_set.py post`, the product's routes on the E76 copy): the shot camera's set plate rendered again at Clay's own size
+  (848 × 480, D18; 161 frames in 33 s), assembled (CPU, 16 s), its composition made (Post opens it); on the plate layer **Creative**
+  (LTX-2.3 locked to the plate's Clay depth, the street's words) at the form's 0.35 (180 s, 8.3 GB) and at 0.55 (134 s, 8.1 GB), then
+  **Detail** over everything (LTX-2.5, the Post grown to 1216 × 704; 194 s, 9.8 GB) — each from the original plate; no fault. Clean up left
+  out (≈ 30 min for 161 frames; hands and surfaces, little for a bare street).
+- **What it shows** (`post_compare.mp4`, `post_sheet.jpg`): all three keep the camera move and the steadiness (frame-to-frame median 6.1–6.4
+  against the draft's 6.9 at 212 × 120; moved 17.3 / 22.6 / 19.5 levels from the draft). Detail is the draft sharpened — the shops, their
+  goods and colours kept, the kerb's black stripe kept. Creative 0.35 gives the cobbles a real surface but blurs the shop windows into frames
+  and garbles the signs. Creative 0.55 reads most like a real street — the cobbles and flagstones, and on the right a kerb drawn where the
+  black stripe was — but makes the shops generic (goods gone, panes only; the red toy shop turns orange). The fronts stay flat in all three
+  (no awning or sign stands out). Reading: the draft goes through Post as is; Detail is the safe step, Creative the bolder one; the kerb face
+  in Clay (a product fix) is still owed, Creative 0.55 only half hides it.

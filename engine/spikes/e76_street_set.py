@@ -245,29 +245,132 @@ def assemble() -> None:
 
 
 # ---- render (browser) -------------------------------------------------------------------------------------------------------------
-def render() -> None:
-    import e28_props as P
-    P.OUT = OUT
+def _browser_render(cam: str, name: str, size: str) -> dict:
+    t0 = time.time()
+    r = subprocess.run(["node", str(ROOT / "engine" / "spikes" / "e76_browser.cjs"), SHOT, STAGE, cam, name, size], cwd=str(ROOT / "frontend"),
+                       capture_output=True, text=True, encoding="utf-8", env={**os.environ, "NODE_PATH": str(ROOT / "frontend" / "node_modules")}, timeout=1800)
+    (OUT / f"browser_{cam}.log").write_text(r.stderr, encoding="utf-8")
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr[-2000:])
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    S.record({"what": f"render {cam} at {size}", "s": round(time.time() - t0, 1), **out})
+    S.log(f"render {cam} at {size}: {out} in {time.time() - t0:.0f} s")
+    return out
+
+
+def _vite() -> None:
     with socket.socket() as so:
         if so.connect_ex(("127.0.0.1", 1420)) != 0:
             raise SystemExit("Vite is not on 1420 — start it (cd frontend; npm run dev)")
+
+
+def render() -> None:
+    import e28_props as P
+    P.OUT = OUT
+    _vite()
     s = state()
     app = P.App(PROJ)
     try:
         for cam in (CAM_SHOT, CAM_WALK):
-            t0 = time.time()
-            r = subprocess.run(["node", str(ROOT / "engine" / "spikes" / "e76_browser.cjs"), SHOT, STAGE, cam, f"E76 {cam}"], cwd=str(ROOT / "frontend"),
-                               capture_output=True, text=True, encoding="utf-8", env={**os.environ, "NODE_PATH": str(ROOT / "frontend" / "node_modules")}, timeout=1800)
-            (OUT / f"browser_{cam}.log").write_text(r.stderr, encoding="utf-8")
-            if r.returncode != 0:
-                raise RuntimeError(r.stderr[-2000:])
-            out = json.loads(r.stdout.strip().splitlines()[-1])
-            s.setdefault("finals", {})[cam] = out
+            s.setdefault("finals", {})[cam] = _browser_render(cam, f"E76 {cam}", "1280x720")
             save(s)
-            S.record({"what": f"render {cam}", "s": round(time.time() - t0, 1), **out})
-            S.log(f"render {cam}: {out} in {time.time() - t0:.0f} s")
     finally:
         app.close()
+
+
+# ---- post (the author's ask after E76: the plate as Post's draft, refined there) --------------------------------------------------
+STREET_WORDS = ("An old European shopping street on an overcast day: cream plaster town houses with painted wooden shop fronts, shuttered "
+                "windows, a cobbled road and flagstone pavements; real depth and relief — awnings, signs, sills and door frames stand out from "
+                "the walls; natural light, steady camera")
+
+
+def _job(path: str, body: dict, what: str) -> dict:
+    import e28_props as P
+    from e73_plate_keys import Vram
+    v = Vram(); v.start()
+    t0 = time.time()
+    jid = P.api("POST", path, body)["job_id"]
+    j = P.wait_job(jid, timeout=3600)
+    v.stop.set()
+    row = {"what": what, "job": jid, "status": j["status"], "s": round(time.time() - t0, 1), "vram_peak_gb": round(v.peak, 2), "error": j.get("error")}
+    S.record(row); S.log(f"{what}: {row}")
+    if j["status"] != "done":
+        raise RuntimeError(f"{what} failed: {j.get('error')} — stopping (one GPU job at a time; check the engine log before anything else)")
+    return j
+
+
+def post() -> None:
+    """The shot camera's plate at Clay's own size (848×480, D18) assembled into a Post; on the plate Creative (LTX-2.3 on its Clay depth) at
+    the form's 0.35 and at 0.55, then Detail (LTX-2.5) over everything — each from the original plate, so they compare."""
+    import e28_props as P
+    P.OUT = OUT
+    _vite()
+    s = state()
+    app = P.App(PROJ)
+    try:
+        if not s.get("post_final"):
+            s["post_final"] = _browser_render(CAM_SHOT, "E76 Post draft", "default")["final_id"]
+            save(s)
+        fid = s["post_final"]
+        if not P.api("GET", f"/finals/{fid}").get("assembled_at"):
+            _job(f"/finals/{fid}/assemble", {}, "assemble (CPU)")
+        if P.api("GET", f"/finals/{fid}/composition") is None:
+            P.api("POST", f"/finals/{fid}/composition")
+            S.log("the composition made (Post opens it)")
+        runs = s.setdefault("post_runs", {})
+        for key, strength in (("creative35", 0.35), ("creative55", 0.55)):
+            if key in runs:
+                continue
+            P.api("POST", f"/finals/{fid}/layers/plate/source", {"take": None})
+            _job(f"/finals/{fid}/layers/plate/pass", {"preset": "creative", "strength": strength, "words": STREET_WORDS, "scope": "layer"},
+                 f"Creative {strength} on the plate (LTX-2.3 on its depth)")
+            plate = next(x for x in P.api("GET", f"/finals/{fid}")["layers"] if x["id"] == "plate")
+            runs[key] = plate["takes"][-1]["id"]
+            save(s)
+        if "detail" not in runs:
+            P.api("POST", f"/finals/{fid}/layers/plate/source", {"take": None})
+            _job(f"/finals/{fid}/layers/plate/pass", {"preset": "detail", "strength": 0.5, "scope": "below"}, "Detail over everything (LTX-2.5)")
+            runs["detail"] = P.api("GET", f"/finals/{fid}")["processing"][-1]["id"]
+            save(s)
+    finally:
+        app.close()
+
+
+def post_sheet() -> None:
+    from loom2.finals import FinalStore
+    from loom2.workspace import Workspace
+    s = state()
+    fid, runs = s["post_final"], s["post_runs"]
+    store = FinalStore(Workspace(PROJ))
+    srcs = [("Clay's set plate (the draft)", store.pass_dir(fid, "plate", "frames")),
+            ("Creative 0.35 (LTX-2.3 on the depth)", store.pass_dir(fid, "plate", f"passes/{runs['creative35']}")),
+            ("Creative 0.55", store.pass_dir(fid, "plate", f"passes/{runs['creative55']}")),
+            ("Detail (LTX-2.5, the Post grown)", store.processing_dir(fid, runs["detail"]) / "frames")]
+    W, H = 848, 480
+    rows = [(n, [Image.open(p).convert("RGB").resize((W, H), Image.LANCZOS) for p in sorted(d.glob("*.png"))]) for n, d in srcs]
+    n = min(len(fr) for _, fr in rows)
+    pick = [0, 80, 160]
+    tw, th = 640, 362
+    sh = Image.new("RGB", (tw * len(pick), (th + 22) * len(rows)), (18, 18, 20))
+    for r_, (name, fr) in enumerate(rows):
+        for c_, i in enumerate(pick):
+            sh.paste(fr[min(i, len(fr) - 1)].resize((tw, th), Image.LANCZOS), (c_ * tw, r_ * (th + 22) + 22))
+        ImageDraw.Draw(sh).text((6, r_ * (th + 22) + 5), f"{name} — frames {', '.join(map(str, pick))}", fill=(235, 235, 235))
+    sh.save(OUT / "post_sheet.jpg", quality=88)
+    frames = []
+    for i in range(n):
+        im = Image.new("RGB", (2 * W, 2 * H))
+        for k, (name, fr) in enumerate(rows):
+            im.paste(fr[i], ((k % 2) * W, (k // 2) * H))
+            ImageDraw.Draw(im).text(((k % 2) * W + 8, (k // 2) * H + 6), name, fill=(255, 230, 120))
+        frames.append(im)
+    S.write_video(frames, OUT / "post_compare.mp4", fps=16)
+    for name, fr in rows:
+        a = [np.asarray(x.resize((212, 120)), np.float32) for x in fr]
+        dd = [float(np.abs(a[i + 1] - a[i]).mean()) for i in range(len(a) - 1)]
+        d0 = float(np.mean([np.abs(np.asarray(x, np.float32) - np.asarray(y, np.float32)).mean() for x, y in zip(fr, rows[0][1])]))
+        S.record({"what": f"post {name}", "frame_to_frame_median": round(float(np.median(dd)), 2), "max": round(max(dd), 2), "vs_draft": round(d0, 1)})
+    S.log(f"post sheet: {OUT / 'post_sheet.jpg'}, {OUT / 'post_compare.mp4'}")
 
 
 # ---- sheet (CPU) ------------------------------------------------------------------------------------------------------------------
@@ -314,4 +417,4 @@ def sheet() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit({"make": make, "assemble": assemble, "render": render, "sheet": sheet}[sys.argv[1]]() or 0)
+    sys.exit({"make": make, "assemble": assemble, "render": render, "sheet": sheet, "post": post, "post_sheet": post_sheet}[sys.argv[1]]() or 0)

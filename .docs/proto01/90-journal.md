@@ -18193,3 +18193,34 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   view (the reference placed by that frame's pose, the batches over the frames in view, the layer empty before them).
 - Out: `out/e76/figures_sheet.jpg`, `figures_compare.mp4`, `figures_detail.mp4`, `extras_check2.jpg`; final `fin_0c88ffa2` in the
   spike's copy. Port 1420 free.
+
+## 2026-11-20 17:22 — E77 the crowd made apart on grey through the same camera, put over the built street (the author's idea after E76c)
+
+- Ask: the street holds on the camera move; make a walking crowd on a plain background with the exact same camera, then put the two
+  together. Spike `engine/spikes/e77_crowd_grey.py` (+ `e77_browser.cjs`) on E76's spike copy, the same scene (so the same camera and
+  the same 3D places, not a copied camera): six anonymous walkers (mannequins, no character, Walk_Loop on paths on the cobbles — the
+  pavements stand 0.12 m up and a figure's ground is the stage's 0, so none on them), toward the camera, away, one entering at ≈ 1 s.
+- Crowd (final `fin_2b814db7`): the street, Nora and the two passers-by hidden, the walkers riding on the plate (D184) — Clay's
+  makeFinal 37 s (plate `generated`, 6 extras; the clay on a light grey ground, the depth the walkers alone), then the product's
+  plate route worded "a plain seamless studio backdrop of even mid-grey … townspeople in everyday autumn clothes": Klein anchors at
+  frames 0 / 80 / 160 and LTX-2.3 on the walkers' depth — 4 jobs in 341 s, peak 9.4 GB, no fault. The grey holds all 10 s (no street
+  painted in), every walker drawn where its clay stands, the late entrants drawn as they come in, soft contact shadows of their own.
+  **Fault**: each anchor is a new Klein picture — the people change who they are at frames 80 and 160 (the man in the red scarf
+  becomes another man); Klein also adds a person or two the clay does not have (cut away below).
+- Matte: `matte_sequence` SAM 3 "person" over the clip keeps **one person a frame** (the nearest) — at the product's 0.4 (63 s,
+  3.3 GB) and at 0.15 (73 s): the node's union holds a single detection here; BiRefNet's subject matte (mode `subject`, 76 s,
+  3.5 GB) takes every walker with clean edges. The product's per-character matte is not a crowd's.
+- Shadows (final `fin_4174881a`): the street, the walkers and Nora shown, all exact — Clay renders the plate through the faces and
+  the shadows pass, 136 s, no engine job (its figure layers are never performed; only the shadows and the walkers' masks are used).
+- Compose (CPU, 35 s): the street × K's shadow ratio (the assembly's rule), the crowd by BiRefNet's matte kept inside the walkers'
+  clay masks grown 10 px (first run cut at depth 0.02 and lost the far walkers: their depth is 1–4 / 255), Nora as E76c performed
+  her on top (her offset (−1, −16) px). The crowd covers 5 % of the frame. The frames a footage final (`fin_598c95b7`, RS6a's
+  create_from_clip), Post composed, Detail over everything (LTX-2.5) 217 s, 9.7 GB, no fault.
+- Look: a busy street that holds — the crowd at the street's scale and perspective, walking both ways, the entrant at the right edge
+  drawn, Nora in front; Detail ties the crowd's light and grain into the street. What is left: the identity change at the anchors
+  (plain at frames 80 / 160 on the near walkers), the crowd's shadows faint, every walker below Nora (none crosses in front of her here).
+- Consequence: the crowd needs no Wan Animate per person and no fix for late entrants (D210's question stays for named characters).
+  To make it product work: a crowd layer (its own generated plate on grey from the scene's walkers, the set hidden), a subject matte
+  for it, and the anchors after the first made from the first (an edit keeping the people) so no one changes — a D first.
+- Out: `out/e77/crowd_sheet.jpg`, `crowd_detail.mp4`, `crowd_compare.mp4`, `crowd_grey.mp4`, `crowd_composite.mp4`,
+  `anchor0.jpg`, `clay_passes.jpg`, `matte_check.jpg`. Port 1420 free.

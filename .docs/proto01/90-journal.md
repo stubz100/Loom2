@@ -18102,3 +18102,17 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - **Reading.** Neither separate keys nor one strip makes a consistent street from grey clay. The consistent street is the built set itself
   (Final 1's plate: its baked faces, exact under any move); the look is what it lacks — the author's v2v polish over the set's own render
   is the next thing to try. Sheet `engine/spikes/out/e74/sheet.jpg`, video `e74_plates.mp4`, `strip_still.jpg`.
+
+## 2026-11-20 09:03 — E75: one long row of shop fronts and a camera scan along it (the author's step 1 of the street)
+
+- **E75** (`engine/spikes/e75_storefront_strip.py`, Klein 9B through the product's graphs, one job at a time, no fault): **A** four shop
+  fronts made apart as flat, square-on elevations (20 s cold, then 9 s each, ≤ 9.4 GB), side by side as 4096 × 768, each join repainted in
+  a 192 px band (33–36 s each); **B** the first shop front outpainted three times, each next 1024 px painted on from the last (74 s each,
+  ≤ 8.1 GB). The scan: a 16:9 window slid along each row over 8 s (`scan.mp4`, `scan_A.mp4`, `scan_B.mp4`; sheet `sheet.jpg`).
+- **What it shows.** A: four strong shop fronts in one style and light — cream plaster, shuttered first floor, the eaves and the kerb at
+  about the same heights — that read as four neighbouring houses; the joins show as building edges and slightly different kerb lines (the
+  band repaint changes little). B: one continuous street — the plaster, light, eaves and kerb run on unbroken — but the shops shrink and
+  thin out as it goes (the last two are mostly town-house fronts with a small shop each); the words for each next shop are followed weakly.
+- **Reading.** Both give a consistent picture to scan; A keeps the shops, B keeps the row. A mix — A's tiles as the row's shops, B's
+  outpainting for the stretch between them — is the obvious next try if the author wants one; step 2 (two rows and the pavement in Clay,
+  a built street's faces) waits on the author's look.

@@ -18116,3 +18116,14 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - **Reading.** Both give a consistent picture to scan; A keeps the shops, B keeps the row. A mix — A's tiles as the row's shops, B's
   outpainting for the stretch between them — is the obvious next try if the author wants one; step 2 (two rows and the pavement in Clay,
   a built street's faces) waits on the author's look.
+
+## 2026-11-20 09:36 — E75b / E75c: smearing row A's joins — a Refine does not; greyed bands filled do
+
+- **E75b** (`engine/spikes/e75b_strip_refine.py`): a Refine (Klein base 9B, the product's i2i) over the whole of row A in one pass at 0.2 /
+  0.35 / 0.5 (155–194 s, ≤ 8.1 GB, no fault) moves the picture 10.7 / 16.1 / 22.3 levels on average and the joins hardly more (11.2 / 17.3 /
+  24.8): the straight edge between two tiles stays at every strength — to the model it is structure, not a flaw. Found on the way: E75's
+  band repaint had changed only 3.6 levels inside the band (LanPaint's Fill starts from the pixels there), so A's joins were never repainted.
+- **E75c** (`engine/spikes/e75c_strip_joins.py`): each join greyed out in a 256 px band, then Filled from both sides on a 1024 window
+  (33–47 s, ≤ 8.0 GB) — the band changed by 38–56 levels: each join became a plain stretch of cream wall with a door, the four shops kept;
+  then a Refine at 0.2 (161 s, 6.4 GB) evens little more. Left: the filled plaster is a little whiter than its neighbours, so each join
+  reads as a lighter strip, and the ridge above the first join differs. For the author: `scan_joined.mp4`, `rows_c.jpg`, `joins_c.jpg`.

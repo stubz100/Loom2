@@ -373,6 +373,132 @@ def post_sheet() -> None:
     S.log(f"post sheet: {OUT / 'post_sheet.jpg'}, {OUT / 'post_compare.mp4'}")
 
 
+# ---- figures (E76c, the author's ask after D209: the kerb drawn, then the figures back over this plate) -------------------------------
+FIGS = {"fig_7pe3mq4s": "Nora", "fig_uzxq4e4m": "Man with a newspaper", "fig_sacw1gbj": "Woman with shopping"}
+
+
+def _drain_watched(what: str, timeout: float = 4 * 3600) -> list[dict]:
+    """Every job the owed run queued (and those they queue in turn) to the end, one at a time through the queue; the first failure pauses
+    the queue and stops here (a faulted GPU gets nothing more)."""
+    import e28_props as P
+    from e73_plate_keys import Vram
+    v = Vram(); v.start()
+    t0, seen = time.time(), {}
+    try:
+        while time.time() - t0 < timeout:
+            items = P.api("GET", "/jobs")["items"]
+            for j in items:
+                if j["id"] not in seen and j["status"] in ("queued", "running", "preparing"):
+                    seen[j["id"]] = time.time()
+            bad = [j for j in items if j["id"] in seen and j["status"] in ("failed", "cancelled")]
+            if bad:
+                try:
+                    P.api("POST", "/queue/pause")
+                except Exception:
+                    pass
+                raise RuntimeError(f"{what}: {bad[0]['recipe'].get('kind')} {bad[0]['id']} {bad[0]['status']}: {bad[0].get('error')} — the queue paused, stopping")
+            if not [j for j in items if j["status"] in ("queued", "running", "preparing")]:
+                break
+            time.sleep(3.0)
+        else:
+            raise TimeoutError(what)
+    finally:
+        v.stop.set()
+    done = [j for j in P.api("GET", "/jobs")["items"] if j["id"] in seen]
+    rows = [{"job": j["id"], "kind": j["recipe"].get("kind"), "layer": j["recipe"].get("layer_id"), "status": j["status"],
+             **{k: j.get(k) for k in ("started_at", "finished_at") if j.get(k)}} for j in done]
+    S.record({"what": what, "s": round(time.time() - t0, 1), "vram_peak_gb": round(v.peak, 2), "jobs": rows})
+    S.log(f"{what}: {len(rows)} jobs in {time.time() - t0:.0f} s, peak {v.peak:.2f} GB")
+    return rows
+
+
+def figures() -> None:
+    """The three figures shown again and made exact (each a figure layer, so the plate stays the built set: D184's figures on the plate
+    would make it generated), the shot's camera rendered at Clay's own size (the plate through the faces, D209's kerb drawn), Clay's
+    *Perform the owed layers ▶* (Wan Animate per figure, its matte, its face work), the Post assembled and composed, Detail over it all."""
+    import e28_props as P
+    P.OUT = OUT
+    _vite()
+    sp = PROJ / "stages" / f"{STAGE}.json"
+    st = json.loads(sp.read_text(encoding="utf-8"))
+    for o in st["objects"]:
+        if o["id"] in FIGS:
+            o["visible"], o["exact"] = True, True
+    sp.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
+    s = state()
+    app = P.App(PROJ)
+    try:
+        if not s.get("fig_final"):
+            r = _browser_render(CAM_SHOT, "E76c figures", "default")
+            s["fig_final"] = r["final_id"]
+            save(s)
+        fid = s["fig_final"]
+        f = P.api("GET", f"/finals/{fid}")
+        S.log(f"final {fid}: {[(x['id'], x['kind'], x['method'], x['status']) for x in f['layers']]}")
+        if not s.get("fig_owed_done"):
+            owed = P.api("GET", f"/finals/{fid}/owed")
+            S.log(f"owed: {json.dumps(owed)[:1500]}")
+            r = P.api("POST", f"/finals/{fid}/owed")
+            S.record({"what": "owed run", "queued": r["queued"], "refused": r["refused"]})
+            S.log(f"owed run: queued {r['queued']}, refused {r['refused']}")
+            _drain_watched("perform the owed layers")
+            s["fig_owed_done"] = True
+            save(s)
+        if not P.api("GET", f"/finals/{fid}").get("assembled_at"):
+            _job(f"/finals/{fid}/assemble", {}, "assemble (CPU)")
+        c = P.api("GET", f"/finals/{fid}/composition") or P.api("POST", f"/finals/{fid}/composition")
+        S.log(f"composition layers (bottom first, as the route lists them): {[(x.get('id'), x.get('name')) for x in c['layers']]}")
+        if not s.get("fig_detail"):
+            top = c["layers"][-1]["id"]                                         # E76c first run took [0] — the plate: Detail on the plate alone
+            _job(f"/finals/{fid}/layers/{top}/pass", {"preset": "detail", "strength": 0.5, "scope": "below"}, "Detail over everything (LTX-2.5)")
+            s["fig_detail"] = P.api("GET", f"/finals/{fid}")["processing"][-1]["id"]
+            save(s)
+    finally:
+        app.close()
+
+
+def figures_sheet() -> None:
+    from loom2.finals import FinalStore
+    from loom2.workspace import Workspace
+    s = state()
+    ws = Workspace(PROJ)
+    store = FinalStore(ws)
+    fid = s["fig_final"]
+    f = store.get(fid)
+    W, H = 848, 480
+    srcs = [("Clay's set plate, the kerb drawn (D209)", store.pass_dir(fid, "plate", "frames")),
+            ("Clay's draft assembled: the plate and the three performed figures", ws.clips_dir / str(f.clip_id) / "master"),
+            ("Detail over everything (LTX-2.5)", store.processing_dir(fid, s["fig_detail"]) / "frames")]
+    old = s.get("post_final")
+    if old:
+        srcs.insert(0, ("before: E76b's plate (no kerb face)", store.pass_dir(old, "plate", "frames")))
+    rows = []
+    for name, d in srcs:                                                         # every row at the plate's 161 frames (the clip is 24 fps)
+        ps = sorted(d.glob("*.png"))
+        idx = [round(i * (len(ps) - 1) / (f.frames - 1)) for i in range(f.frames)]
+        rows.append((name, [Image.open(ps[i]).convert("RGB").resize((W, H), Image.LANCZOS) for i in idx]))
+        S.log(f"{name}: {len(ps)} frames")
+    n = f.frames
+    pick = [0, 100, 130, 160]
+    tw, th = 640, 362
+    sh = Image.new("RGB", (tw * len(pick), (th + 22) * len(rows)), (18, 18, 20))
+    for r_, (name, fr) in enumerate(rows):
+        for c_, i in enumerate(pick):
+            sh.paste(fr[min(i, len(fr) - 1)].resize((tw, th), Image.LANCZOS), (c_ * tw, r_ * (th + 22) + 22))
+        ImageDraw.Draw(sh).text((6, r_ * (th + 22) + 5), f"{name} — frames {', '.join(map(str, pick))}", fill=(235, 235, 235))
+    sh.save(OUT / "figures_sheet.jpg", quality=88)
+    frames = []
+    for i in range(n):
+        im = Image.new("RGB", (2 * W, 2 * H))
+        for k, (name, fr) in enumerate(rows[-4:]):
+            im.paste(fr[i], ((k % 2) * W, (k // 2) * H))
+            ImageDraw.Draw(im).text(((k % 2) * W + 8, (k // 2) * H + 6), name, fill=(255, 230, 120))
+        frames.append(im)
+    S.write_video(frames, OUT / "figures_compare.mp4", fps=16)
+    S.write_video(rows[-1][1], OUT / "figures_detail.mp4", fps=16)
+    S.log(f"figures sheet: {OUT / 'figures_sheet.jpg'}, figures_compare.mp4, figures_detail.mp4")
+
+
 # ---- sheet (CPU) ------------------------------------------------------------------------------------------------------------------
 def plate_frames(fid: str) -> list[Path]:
     from loom2.finals import FinalStore
@@ -417,4 +543,5 @@ def sheet() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit({"make": make, "assemble": assemble, "render": render, "sheet": sheet, "post": post, "post_sheet": post_sheet}[sys.argv[1]]() or 0)
+    sys.exit({"make": make, "assemble": assemble, "render": render, "sheet": sheet, "post": post, "post_sheet": post_sheet,
+                     "figures": figures, "figures_sheet": figures_sheet}[sys.argv[1]]() or 0)

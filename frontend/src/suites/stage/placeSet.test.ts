@@ -58,6 +58,33 @@ describe("a place's set (CW6)", () => {
   })
 })
 
+describe("D209: a street's raised pavements are drawn closed", () => {
+  it('draws each kerb at the road edge looking at the road, and each near end looking out, with the pavement texture folded down', () => {
+    const ps = { kind: 'street' as const, sizes: { width: 10, length: 60, pavement: 2.5, height_l: 7, height_r: 7 } }
+    const mat = new THREE.MeshBasicMaterial()
+    const g = placeSet(ps, mat)
+    g.updateMatrixWorld(true)
+    const folds = g.children.filter((c) => c.userData.kerb) as THREE.Mesh[]
+    expect(folds.map((c) => c.userData.face)).toEqual(['pavement_left', 'pavement_left', 'pavement_right', 'pavement_right'])
+    expect(setFaces(ps).some((f) => f.id.startsWith('kerb'))).toBe(false)                         // drawn only: the faces stay
+    const box = (m: THREE.Object3D) => new THREE.Box3().setFromObject(m)
+    const facing = (m: THREE.Object3D) => new THREE.Vector3(0, 0, 1).applyQuaternion(m.quaternion)
+    const [kl, el, kr] = folds
+    expect([box(kl).min.x, box(kl).max.x, box(kl).min.y, box(kl).max.y, box(kl).min.z, box(kl).max.z].map((v) => +v.toFixed(3))).toEqual([-2.5, -2.5, 0, 0.12, -30, 30])
+    expect(facing(kl).x).toBeCloseTo(1, 6)                                                         // left kerb looks at the road (+x)
+    expect(box(kr).min.x).toBeCloseTo(2.5, 6)
+    expect(facing(kr).x).toBeCloseTo(-1, 6)
+    expect(facing(el).z).toBeCloseTo(1, 6)                                                         // the near end looks out (+z)
+    expect(box(el).max.z).toBeCloseTo(30, 6)
+    expect(kl.material).toBe(mat)                                                                  // the pavement's own material
+    // the left kerb's top edge carries the pavement's inner edge (u = 1), its bottom 0.12 m further in
+    const uv = kl.geometry.attributes.uv, pos = kl.geometry.attributes.position
+    const ys = [0, 1, 2, 3].map((i) => [pos.getY(i), uv.getX(i)] as const)
+    for (const [y, u] of ys) expect(u).toBeCloseTo(y > 0 ? 1 : 1 - 0.12 / 2.5, 6)
+    expect(placeSet({ ...ps, parts: { pavement_right: false } }, mat).children.filter((c) => c.userData.kerb)).toHaveLength(2)
+  })
+})
+
 describe("D170: a street's fronts seen off square are the Fill's (place_sets.unseen_cos's twin)", () => {
   it('counts a facade texel under a cosine of 0.7 as unseen, every other face under 0.05', () => {
     expect(unseenCos('facade_left')).toBe(FACADE_COS)

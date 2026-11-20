@@ -113,6 +113,34 @@ export function placeSet(ps: PlaceSetDoc, mat: THREE.Material, textured?: (id: s
     m.position.copy(f.origin).addScaledVector(f.u, cx).addScaledVector(f.v, cy)
     m.userData.face = f.id
     g.add(m)
+    if (ps.kind === 'street' && f.id.startsWith('pavement_')) for (const k of kerbOf(f)) g.add(foldMesh(k, m.material as THREE.Material, f.id))
   }
   return g
+}
+
+/** D209 (E76): a raised pavement's sides drawn closed — the kerb along its inner edge (looking at the road) and its near end (looking out
+ *  of the street; the far end meets the end wall). Each carries the pavement's texture folded down over that edge: `uv(s, t)` maps the
+ *  strip's along (s) and down (t, 0 at the top, in metres) to the pavement's own 0..1. Drawn only — what is baked and filled stays. */
+interface Fold { origin: THREE.Vector3; u: THREE.Vector3; w: number; h: number; uv: (s: number, t: number) => [number, number] }
+export function kerbOf(f: Face): Fold[] {
+  const p = f.w, L = f.h, base = f.origin.clone().setY(f.origin.y - KERB)
+  return [
+    f.id === 'pavement_left'                                                   // the kerb: along the pavement's inner edge
+      ? { origin: base.clone().setX(f.origin.x + p), u: V(0, 0, -1), w: L, h: KERB, uv: (s, t) => [1 - t / p, s / L] }
+      : { origin: base.clone().setZ(f.origin.z - L), u: V(0, 0, 1), w: L, h: KERB, uv: (s, t) => [t / p, 1 - s / L] },
+    { origin: base.clone(), u: V(1, 0, 0), w: p, h: KERB, uv: (s, t) => [s / p, t / L] },   // the near end (z = L/2), looking +z
+  ]
+}
+function foldMesh(k: Fold, mat: THREE.Material, id: string): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(k.w, k.h)
+  const pos = geo.attributes.position, uv = geo.attributes.uv
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, ...k.uv(pos.getX(i) + k.w / 2, k.h / 2 - pos.getY(i)))
+  uv.needsUpdate = true
+  const m = new THREE.Mesh(geo, mat)
+  const v = V(0, 1, 0)
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(k.u, v, new THREE.Vector3().crossVectors(k.u, v)))
+  m.position.copy(k.origin).addScaledVector(k.u, k.w / 2).addScaledVector(v, k.h / 2)
+  m.userData.face = id
+  m.userData.kerb = true
+  return m
 }

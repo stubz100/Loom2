@@ -18169,3 +18169,27 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   black stripe was — but makes the shops generic (goods gone, panes only; the red toy shop turns orange). The fronts stay flat in all three
   (no awning or sign stands out). Reading: the draft goes through Post as is; Detail is the safe step, Creative the bolder one; the kerb face
   in Clay (a product fix) is still owed, Creative 0.55 only half hides it.
+
+## 2026-11-20 15:37 — D209 the street's kerb drawn; E76c the figures back over the built street (Nora holds, the passers-by fail)
+
+- **D209 built** (recorded 14:48): `placeSet.ts` draws each raised pavement's kerb (the 0.12 m step along its inner edge, looking at the road)
+  and its near end with the pavement's own texture folded down over the edge (`kerbOf`, part of the pavement's mesh); the faces baked,
+  filled and listed stay. Test in `placeSet.test.ts`; Vitest 843 passed / 3 skipped, tsc and lint clean. On E76's plate the black stripe
+  along each kerb is gone (`out/e76/kerb_zoom.jpg`); the kerb reads as a 12 cm stone edge, a little striped where the flagstone joints
+  cross it.
+- **E76c** (`e76_street_set.py figures`): the three figures shown again and made exact (figure layers — D184's figures on the plate would
+  have made the plate generated), the shot camera's plate rendered through the set at 848×480 (80 s in the browser, method `set`), Clay's
+  *Perform the owed layers ▶*: 17 jobs in 1866 s, peak 9.22 GB, no fault (three performances, Wan Animate in 77-frame batches, 16 min; three
+  mattes ≈ 1 min each; Nora's face 9 min; the passers-by's mattes again before face work), assemble 67 s, then Detail over everything
+  (LTX-2.5) 172 s, 9.4 GB. (The first Detail ran on the plate alone, 183 s: the composition route lists its layers bottom first and the
+  spike took `[0]`; rerun on the top layer.)
+- **Nora** holds: performed over the built street, in step with the pull-back, kept through Detail (the shops kept, as E76b).
+- **The two passers-by fail — a product fault**: the camera pulls back past them, so they come into view late (the woman from frame 82,
+  the man from 113 of 161; frame 0 has no keypoints). `final_layer_run` places the reference by the figure's pose at frame 0; with none
+  it falls back to the whole padded reference picture, the first batches run on an empty pose, Wan Animate returns the reference picture
+  and every later batch continues from it — the woman standing full frame, the man reading his paper close up, whatever the pose does.
+  The matte then cuts a hand out of the man's picture: a floating hand at the left of the draft from frame ≈ 130; the woman's layer is
+  hidden. Any figure that enters after the shot's first frame is hit. Proposed fix (needs a D): perform a layer from its first frame in
+  view (the reference placed by that frame's pose, the batches over the frames in view, the layer empty before them).
+- Out: `out/e76/figures_sheet.jpg`, `figures_compare.mp4`, `figures_detail.mp4`, `extras_check2.jpg`; final `fin_0c88ffa2` in the
+  spike's copy. Port 1420 free.

@@ -18127,3 +18127,28 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   (33–47 s, ≤ 8.0 GB) — the band changed by 38–56 levels: each join became a plain stretch of cream wall with a door, the four shops kept;
   then a Refine at 0.2 (161 s, 6.4 GB) evens little more. Left: the filled plaster is a little whiter than its neighbours, so each join
   reads as a lighter strip, and the ridge above the first join differs. For the author: `scan_joined.mp4`, `rows_c.jpg`, `joins_c.jpg`.
+
+## 2026-11-20 11:34 — E76: the street assembled in Clay from shop-front rows — two rows, pavements and road on a built set, the camera through it
+
+- **Ask (step 2).** The author took E75c's row A as good enough ("there will be plenty of postprocessing in post") and asked for two such
+  rows and the pavement assembled in Clay with the camera moving through it.
+- **Make** (`engine/spikes/e76_street_set.py make`, Klein 9B, the product's graphs, one job at a time): row L = A's four shops (E75c, joins
+  filled, no Refine) + a florist and a cheese shop; row R = six new shops (butcher, toy shop, hat shop, watchmaker, grocer, wine shop), each
+  row's joins greyed and Filled as E75c; the end of the street a seventh house front; the road's cobbles and the pavement's flagstones each
+  one plan-view tile made seamless along the street (rolled by half, the middle band greyed and Filled). 11–24 s a front, 33–38 s a join,
+  15 + 46 s and 12 + 43 s the ground tiles; ≤ 9.4 GB, no fault; 8 min in all.
+- **Assemble** (CPU): a fresh copy of the walk project; Followed's built street set (CW6/CW7) given the pictures as its faces' textures —
+  10 m wide, 2.5 m pavements, 60 m long (six 10 m shops a side at 7.5 m tall — a shop door ≈ 0.29 of a row), the fronts and the end
+  24.5 m tall (the house row with 17 m of overcast sky painted above it: where no face is the set renders the scene's dark background; the
+  first run's 10.5 m left a dark void above the end wall for the walking camera near the street's start), the ground tiles repeated along
+  the length, the set shifted 27 m along the street so it lies ahead of the camera, the figures hidden, a second camera ("Walk", 28 mm,
+  22 m forward, panning left to right).
+- **Render** (`e76_browser.cjs`): Clay's own build (makeFinal → the server's plate method `set`) and its plate rendered through the faces
+  (picturePlate, "Render the plate") at 1280 × 720 — 161 frames in 34 s a camera, no engine job.
+- **What it shows** (`street_shot.mp4`, `street_walk.mp4`, `sheet.jpg`, `pictures.jpg`): one street that holds — the twelve shops stay
+  where they are as the camera pulls back or walks, both sides and the end house in one light and style; no drift, no change of street
+  (the plate is the set). Faults: (1) a **black stripe along each kerb** — the pavements stand 12 cm above the road (`placeSet.ts` KERB)
+  and no kerb face is drawn between them, so the background shows through: a product fault of every built street, unseen while plates were
+  generated; (2) the fronts are flat (awnings, signs and sills painted on, no relief), stretched where seen at a slant; (3) the cobbles read
+  large (one tile = the 5 m road). Next, the author's call: the kerb face (a product fix), then the figures back and a v2v polish over this
+  plate for relief and life.

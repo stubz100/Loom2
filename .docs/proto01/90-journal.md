@@ -18224,3 +18224,26 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   for it, and the anchors after the first made from the first (an edit keeping the people) so no one changes — a D first.
 - Out: `out/e77/crowd_sheet.jpg`, `crowd_detail.mp4`, `crowd_compare.mp4`, `crowd_grey.mp4`, `crowd_composite.mp4`,
   `anchor0.jpg`, `clay_passes.jpg`, `matte_check.jpg`. Port 1420 free.
+
+## 2026-11-20 19:05 — E78 the crowd as two cards, steps 1–2: stills laid out in Clay, the clips walking on the spot (the author's plan)
+
+- Plan (the author, after E77): Nora out until the background is done; the crowd as two cards (near and far), each a clip of people
+  walking toward a held camera on light grey, keyed against the grey (no mask: E77's cut took the far walkers' legs — my rule keeping
+  the matte inside the clay outlines, not the matte), laid in the street's Clay as a transparent card moving slowly forward. Step by
+  step, the author looking at each. Correction to E77: SAM 3 "person" keeps one detection — D174 already found "person:20" takes them all.
+- Step 1, stills (Klein 9B t2i, 1280 × 720, 7–39 s a job, ≤ 9.2 GB, no fault): a row of four / six worded → a lineup facing the camera,
+  everyone in a coat and scarf, the far card 5 and 7 people; worded scattered → varied clothes, gaps, pairs, but spread left to right
+  only, hardly in depth. The author chose to lay the scatter out in Clay: each card's walkers (near 4 at 5.6–8.6 m, far 7 at
+  12.5–19.5 m, Walk_Loop, steps staggered) before a held camera at the shot camera's height and tilt (`cam_e78card`), the street and every
+  other figure hidden; Clay's build 35 s, Klein's Stage shot by the clay method from the frame-0 clay (9–39 s). With the author's 782
+  still as a reference Klein drew the reference's row and ignored the clay; without it the depth holds (near and far, smaller far
+  away) but Klein adds people (≈ 10 for 4, 10–13 for 7) not where the clay stands. The author accepted the extra people (seed 782).
+- Step 2, clips: each card's walkers on the spot (the block in place, no path, the same step as the still), Clay's build 34 s, the
+  pick made the plate's still (no anchors: E77's anchors changed the people), the clip's sentences worded for walking on the spot
+  (`PUT …/plate/run`), LTX-2.3 from the still on that depth (`PUT …/layers/plate/method`): near 269 s, far 233 s, ≤ 9.3 GB, no fault.
+  Walking on the spot holds — from frame ≈ 16 to the end everyone steps in place where the clay stands, nobody drifts, shadows under
+  their feet. But the depth wins over the still: in the first second the extra people smear away and only the clay's walkers (4 / 7)
+  remain, and they are not quite the still's people. The far card darkens from frame ≈ 110 (mean level 175 → 80 at 160); the near
+  card holds (167).
+- Out: `out/e78/stills_sheet.jpg`, `stills2_sheet.jpg`, `layout_sheet.jpg`, `layout_sheet_noref.jpg`, `clips_sheet.jpg`,
+  `near_start.jpg`, `card_near.mp4`, `card_far.mp4`. Port 1420 free. Next waits on the author (steps 3 key, 4 cards in the street).

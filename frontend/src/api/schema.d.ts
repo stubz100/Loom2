@@ -2395,6 +2395,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/params/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Params
+         * @description K1 (D210, proto03 11): a recipe kind's parameters, declared once — every field, the structural ones marked as such.
+         */
+        get: operations["params_params__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/preset-icons": {
         parameters: {
             query?: never;
@@ -6889,6 +6909,10 @@ export interface components {
             /** Models */
             models: {
                 [key: string]: components["schemas"]["ImageModelCaps"];
+            };
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["ParamCaps"][];
             };
             reangle: components["schemas"]["ReangleCaps"];
             /** Recipes */
@@ -12251,18 +12275,6 @@ export interface components {
             approx_gb: number;
             /** Cold Seconds */
             cold_seconds?: number | null;
-            /** Faces */
-            faces: number;
-            /**
-             * Faces Max
-             * @default 700000
-             */
-            faces_max?: number;
-            /**
-             * Faces Min
-             * @default 2000
-             */
-            faces_min?: number;
             /** Health */
             health: string;
             /** Hint */
@@ -12281,8 +12293,6 @@ export interface components {
             models?: {
                 [key: string]: unknown;
             }[];
-            /** Resolutions */
-            resolutions: number[];
             /** Seconds */
             seconds?: number | null;
             /** Short */
@@ -12696,6 +12706,60 @@ export interface components {
              * @constant
              */
             part?: "cast";
+        };
+        /**
+         * ParamCaps
+         * @description K1 (D210, proto03 11): one parameter as a run form draws it — `params.Param`.
+         */
+        ParamCaps: {
+            /**
+             * Declared
+             * @default false
+             */
+            declared?: boolean;
+            /** Default */
+            default?: unknown;
+            /** Help */
+            help?: string | null;
+            /** Key */
+            key: string;
+            /**
+             * Keyable
+             * @default false
+             */
+            keyable?: boolean;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /**
+             * More
+             * @default false
+             */
+            more?: boolean;
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Placeholder */
+            placeholder?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Role
+             * @default setting
+             */
+            role?: string;
+            /** Step */
+            step?: number | null;
+            /** Unit */
+            unit?: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /** PartFitQueued */
         PartFitQueued: {
@@ -22421,6 +22485,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MotionFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    params_params__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParamCaps"][];
                 };
             };
             /** @description Validation Error */

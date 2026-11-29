@@ -1,0 +1,73 @@
+"""K1 (D210; proto03 11): one declaration per parameter — every recipe kind declares, a field's type, range, choices and default come from
+the field itself, its label and help from its declaration; the structural and the allowed are marked; /capabilities.params and
+/params/{kind} serve them; ImageToMesh (K1b) is declared in full and /capabilities.mesh no longer repeats its numbers."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from loom2.api import create_app
+from loom2.config import AppState
+from loom2.params import ALLOW, STRUCTURAL, all_params, declare, model_name, recipe_models
+from loom2.recipes import ImageToMesh
+
+
+def test_every_kind_declares_and_marks_its_roles():
+    kinds = recipe_models()
+    assert len(kinds) == 20 and "image_to_mesh" in kinds and "i2v" in kinds
+    for k in kinds:
+        ps = declare(k)
+        assert ps and all(x.key != "kind" for x in ps)
+        for x in ps:
+            if x.key in STRUCTURAL:
+                assert x.role == "structural"
+            elif f"{model_name(k)}.{x.key}" in ALLOW:
+                assert x.role == "allowed" and x.reason
+            else:
+                assert x.role == "setting"
+
+
+def test_type_range_choices_and_default_come_from_the_field():
+    i2v = {x.key: x for x in declare("i2v")}
+    assert (i2v["frames"].kind, i2v["frames"].min, i2v["frames"].max, i2v["frames"].default) == ("number", 9, 257, 81)
+    assert i2v["preset"].kind == "choice" and [o.value for o in i2v["preset"].options] == ["draft", "motion", "quality", "fast"]
+    assert i2v["steps"].default is None and i2v["steps"].min == 1                      # None: the preset's (K1f resolves it per model)
+    assert i2v["lora_high"].kind == "toggle" and i2v["seeds"].kind == "seed" and i2v["seeds"].default == 0
+
+
+def test_image_to_mesh_is_declared_in_full():
+    ps = {x.key: x for x in declare("image_to_mesh")}
+    assert all(ps[k].declared for k in ("model_id", "resolution", "faces", "seeds"))
+    f = ImageToMesh.model_fields["faces"]
+    assert (ps["faces"].default, ps["faces"].min, ps["faces"].max, ps["faces"].step) == (f.default, 2000, 700000, 1000)
+    assert ps["faces"].help == f.description and "E14" in ps["faces"].help
+    assert [(o.value, o.label, o.hint) for o in ps["resolution"].options] == [(1024, "1024", "the measured default"),
+                                                                             (1536, "1536", "the template's own: finer, slower")]
+    assert ps["seeds"].label == "seed" and ps["model_id"].label == "model"
+
+
+def test_a_declaration_is_a_copy():
+    a = declare("image_to_mesh")
+    a[0].label = "changed"
+    assert declare("image_to_mesh")[0].label != "changed"
+
+
+def test_served_in_capabilities_and_by_kind(tmp_path: Path):
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    with TestClient(app) as cl:
+        caps = cl.get("/capabilities").json()
+        assert set(caps["params"]) == set(recipe_models())
+        assert all(x["role"] != "structural" for ps in caps["params"].values() for x in ps)
+        mine = all_params()
+        assert {k: [x["key"] for x in v] for k, v in caps["params"].items()} == {k: [x["key"] for x in v] for k, v in mine.items()}
+        faces = next(x for x in caps["params"]["image_to_mesh"] if x["key"] == "faces")
+        assert (faces["default"], faces["min"], faces["max"], faces["step"], faces["declared"]) == (50000, 2000, 700000, 1000, True)
+        assert not {"faces", "faces_min", "faces_max", "resolutions"} & set(caps["mesh"])      # K1b: no copy of ImageToMesh's numbers
+        r = cl.get("/params/image_to_mesh")
+        assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds"]
+        assert r.json()[0]["role"] == "structural"
+        assert cl.get("/params/no_such_kind").status_code == 404

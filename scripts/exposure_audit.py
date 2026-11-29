@@ -53,39 +53,13 @@ SURFACE: dict[str, list[str]] = {
     "TrainLora": [],
 }
 
-# what a job acts on, or a seam between jobs — not a setting
-STRUCTURAL = {
-    "kind", "document_id", "layer_id", "asset_id", "stage_id", "camera_id", "final_id", "clip_id", "timeline_id", "group_id", "profile_id", "version",
-    "replace_set_id", "start_asset", "end_asset", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
-    "prompt_json", "chain", "frame", "empty", "extend_from", "audio", "bind_refs", "auto_lora", "outpaint", "settings", "voice_id", "step", "scope", "conform",
-}
+# K1 (D210, proto03 11): what a job acts on (STRUCTURAL) and what is not the author's to set (ALLOW, with the reason) are declared once, in
+# loom2.params; this audit reads them from there.
+from loom2.params import ALLOW, STRUCTURAL, declare, model_name, recipe_models  # noqa: E402
 
-ALLOW: dict[str, str] = {
-    "EnhanceWords.model_id": "D201 — the video model's spec names its enhancer (recipes.enhancer); the result is shown in the words field before anything runs",
-    "EnhanceWords.max_tokens": "D201 — a safety cap; the node stops on its own (E68h: 160–280 words came back)",
-    "MatteSequence.mode": "RS6g — the build's (SAM 3 by text under full; BiRefNet's subject matte under open, SAM 3's licence gated)",
-    "TTS.speed": "RS4b — each line's own pace (FlowLine.speed, the Lines track's editor) sets it; the job is grouped by voice and pace",
-    "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",
-    "LayerPass.seeds": "RS6f — the Passes form's `seed` (one run, one seed; none: the layer's) — the route's PassBody.seed sets it",
-    "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
-    "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
-    "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
-    "T2I.size_policy": "how a size off the model's grid is snapped — the panel shows the snapped size (T8), the policy is the server's",
-    "I2V.size_policy": "as T2I's",
-    "Segment.seeds": "segmentation is deterministic — the field exists for the queue's batch seam",
-    "Segment.loras": "no LoRA applies to a segmenter — the queue's shared seam",
-    "Upscale.seeds": "one result per upscale — the queue's batch seam (the refine pass's seed is the document's)",
-    "Upscale.loras": "the queue's shared seam; the refine pass takes the panel's LoRAs through I2I",
-    "Render.seeds": "a render has no seed — the queue's batch seam",
-    "AssembleFinal.seeds": "an assembly has no seed — the queue's batch seam",
-    "CompRender.seeds": "a render has no seed — the queue's batch seam",
-    "MatteSequence.seeds": "a matte has no seed — the queue's batch seam",
-    "TTS.seeds": "a voiced line has no seed today — the queue's batch seam",
-    "TTS.tier": "the voice's own tier (draft / cloning), set when the voice is made (VoicesBlock)",
-    "TTS.language": "the voice's own language, set when the voice is made",
-    **{f"TrainLora.{f}": "LoRA training was taken out (D157); its recipe is removed with its leftovers in RS8 (proto02 Q21)"
-       for f in ("model_id", "steps", "rank", "resolution", "lr", "seed", "trigger", "name", "setting", "seeds")},
-}
+# K1's ratchet: setting fields whose declaration (a label and help on the recipe's field) is not written yet. It may only go down; K1 closes
+# at 0. Lower it when a wave declares more.
+UNDECLARED_MAX = 132
 
 OWED: dict[str, str] = {
     "Keypoints.model_id": "RS9 — the body fit's form, or allowed as a measurement",
@@ -159,6 +133,10 @@ def main() -> int:
                 shown += 1
             else:
                 problems.append(f"{key}: no form sends it — give it a control, a reason (ALLOW) or a wave (OWED)")
+    undeclared = [f"{model_name(k)}.{x.key}" for k in recipe_models() for x in declare(k) if x.role == "setting" and not x.declared]
+    settings = sum(1 for k in recipe_models() for x in declare(k) if x.role == "setting")
+    if len(undeclared) > UNDECLARED_MAX:
+        problems.append(f"{len(undeclared)} setting fields undeclared, more than the ratchet's {UNDECLARED_MAX} — declare the new field (params.p)")
     for key in (*OWED, *ALLOW):
         if key not in seen:
             problems.append(f"{key}: listed but no such recipe field — remove it from the list")
@@ -166,12 +144,15 @@ def main() -> int:
         for line in problems:
             print("  " + line)
     print(f"exposure_audit: {shown} shown, {structural} structural, {allowed} allowed with a reason, {len(owed)} owed, {len(problems)} problem(s); "
-          f"{len(ROUTES_OWED)} server-built jobs owed a run form")
+          f"{len(ROUTES_OWED)} server-built jobs owed a run form; K1: {settings - len(undeclared)} of {settings} settings declared "
+          f"(ratchet {UNDECLARED_MAX}{' — lower it to ' + str(len(undeclared)) if len(undeclared) < UNDECLARED_MAX else ''})")
     if verbose:
         for line in owed:
             print("  owed: " + line)
         for line in ROUTES_OWED:
             print("  route: " + line)
+        for line in undeclared:
+            print("  undeclared: " + line)
     return 1 if problems else 0
 
 

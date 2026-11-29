@@ -58,6 +58,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "refine_edge": ["recipe:RefineEdge.radius"],
     "content_aware": ["recipe:Inpaint.mode", "recipe:Inpaint.prefill"],     # D62: Quick Remove, the Remove pre-fill
     "cut": ["recipe:Render.conform", "settings:audio"],   # U7c: FilmCraft, the VST3 host and RIFE there; the strip's ranges (Settings › Audio's strips) and the grade's
+    "params": ["recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces", "recipe:ImageToMesh.seeds"],   # K1 (D210, proto03 11): every recipe field's declaration; the run forms drawn from it (K1b: the mesh form)
 }
 
 # fields that are not read by the job code on purpose — each with its reason

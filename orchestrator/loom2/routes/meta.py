@@ -15,7 +15,7 @@ from ..engine.graphs import CompileError, FieldError
 from ..loras import check_recipe_loras
 from ..engine.pipeline import plan, preview_problems
 from ..recipes import I2V, T2I, parse_recipe
-from ..schemas import Capabilities, DocumentPreview, HealthInfo, I2VPreview, SessionInfo, ShuttingDown, T2IPreview, VersionInfo
+from ..schemas import Capabilities, DocumentPreview, ParamCaps, HealthInfo, I2VPreview, SessionInfo, ShuttingDown, T2IPreview, VersionInfo
 from .deps import Svc
 
 router = APIRouter(tags=["meta"])
@@ -50,6 +50,16 @@ async def session_info(svc: Svc):
 @router.get("/capabilities", response_model=Capabilities)
 async def capabilities(svc: Svc):
     return build_capabilities(svc)
+
+
+@router.get("/params/{kind}", response_model=list[ParamCaps])
+async def params(kind: str):
+    """K1 (D210, proto03 11): a recipe kind's parameters, declared once — every field, the structural ones marked as such."""
+    from ..params import declare
+    try:
+        return [x.model_dump(exclude_none=True) for x in declare(kind)]
+    except KeyError:
+        raise HTTPException(404, f"no recipe kind {kind!r}")
 
 
 @router.post("/recipes/preview", response_model=T2IPreview | I2VPreview | DocumentPreview, response_model_exclude_unset=True)

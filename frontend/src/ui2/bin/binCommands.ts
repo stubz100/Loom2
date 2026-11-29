@@ -9,6 +9,7 @@
 import { ArrowLeftRight, ArrowUpRight, Box, ChevronLeft, ChevronRight, Columns2, Copy, Eraser, ExternalLink, FolderInput, FolderOpen, FolderOutput, ImagePlus, ImageUp,
   FolderPlus, ImageUpscale, Inbox, Maximize2, Orbit, Pencil, PencilLine, Pin, PinOff, RotateCcw, Shuffle, SquareCheck, SquareX, Tag, Trash, Trash2, Undo, Upload, ZoomIn, ZoomOut } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
+import { paramDefaults } from '../../frame/params'
 import type { BinNode, BinThing } from '../../api/types'
 import { showMenu } from '../../frame/ContextMenu'
 import { registerCommands, setReach, type MenuItem } from '../../frame/commands'
@@ -147,11 +148,12 @@ const editWith = (o?: OpenWith) => { const it = picture(); if (it) void import('
 
 /** P18 (D84): a 3D prop from the picture — the mesh job, its cost said first; the GLB lands in Imports (World's prop takes it as its model). */
 async function makeMesh(): Promise<void> {
-  const it = picture(); const mc = useSession.getState().capabilities?.mesh
+  const it = picture(); const caps = useSession.getState().capabilities; const mc = caps?.mesh
   if (!it || !mc?.model_id) return
+  const d = paramDefaults(caps?.params?.image_to_mesh, ['resolution', 'faces'])       // K1b: what the job runs with nothing set (ImageToMesh's declarations)
   const mins = (s: number | null | undefined) => (s ? `${Math.round(s / 60)} min` : '?')
   if (!await askConfirm({ title: 'Make a 3D prop from this picture?', okLabel: 'Queue it',
-    text: `${mc.label} cuts the object out and builds a textured GLB (${mc.resolutions[0]}, ${Math.round(mc.faces / 1000)}k faces). About ${mins(mc.seconds)} with the model loaded, ${mins(mc.cold_seconds)} from cold, on this card${mc.health === 'missing' ? ' — its weights are missing (Models › Fetch)' : ''}. It runs in the background; the model lands in Imports.` })) return
+    text: `${mc.label} cuts the object out and builds a textured GLB (${d.resolution}, ${Math.round(Number(d.faces) / 1000)}k faces). About ${mins(mc.seconds)} with the model loaded, ${mins(mc.cold_seconds)} from cold, on this card${mc.health === 'missing' ? ' — its weights are missing (Models › Fetch)' : ''}. It runs in the background; the model lands in Imports.` })) return
   try {
     await unwrap(http.POST('/jobs', { body: { recipe: { kind: 'image_to_mesh', asset_id: it.asset.id } as never, stage: false, origin: { suite: 'catalogue', surface: 'mesh', ref: it.asset.id } } }))
     useSession.getState().toast(`Queued a 3D prop (${mins(mc.seconds)})`, 'success')

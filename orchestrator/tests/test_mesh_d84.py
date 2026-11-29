@@ -81,7 +81,7 @@ def test_plan_preview_and_capabilities(tmp_path: Path, object_info: dict):
             mc = cl.get("/capabilities").json()["mesh"]
             if variant == "full":
                 assert mc["model_id"] == "pixal3d-int8" and mc["seconds"] == 243.0 and mc["cold_seconds"] == 361.0 and mc["health"] != "missing"
-                assert mc["licences"]["dinov3-l"].startswith("dinov3") and mc["resolutions"] == [1024, 1536]
+                assert mc["licences"]["dinov3-l"].startswith("dinov3") and "resolutions" not in mc                     # K1b: ImageToMesh's declarations say the resolutions
                 pv = cl.post("/recipes/preview", json={"recipe": {"kind": "image_to_mesh", "asset_id": "ast_x"}}).json()
                 assert pv["kind"] == "image_to_mesh" and pv["estimate"]["seconds"] == 243.0 and "dinov3-l" in pv["weights"]
             else:

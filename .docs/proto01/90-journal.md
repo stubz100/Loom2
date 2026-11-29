@@ -18274,3 +18274,22 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   layer over with an offset); Clay's own render as a Scene pass (the passes are read from E77's finals). K0's Over shows the crowd onto the
   bare street.
 - Verdict: **GO** for K1–K4 (proto03 07). Out: `engine/spikes/out/k0/k0_sheet.jpg`, `run.log`, `results.jsonl`. Port 8188 free.
+
+## 2026-11-29 19:45 — K1a + K1b: one declaration per parameter, the mesh form drawn from it (proto03 11)
+
+- K1a: `orchestrator/loom2/params.py` — a recipe field is declared once, where it is defined: its type, default, range and choices are
+  the field itself, its label, help, step, choice hints and *more* the field's `description` and `json_schema_extra` (`p(...)`); what a
+  job acts on (STRUCTURAL) and what is not the author's to set (ALLOW, with the reason) moved here from the exposure audit, which reads them
+  now. Served in `/capabilities.params` (every kind, the structural left out) and `GET /params/{kind}`; the API types regenerated. Measured
+  first: 20 kinds, 136 setting fields, 12 with any help text, 44 with a range, 19 with fixed choices. The audit gains K1's ratchet —
+  setting fields without a label and help may only go down (now 132; 4 of 136 declared).
+- K1b (the pilot): `ImageToMesh` declared in full — the mesh form's help moved into the recipe word for word; `MeshRunForm` draws its
+  rows with `paramFields()` (`frontend/src/frame/params.ts`) and its defaults with `paramDefaults()`; the copies of the range, the
+  resolutions and the default in `/capabilities.mesh` and the frontend's `MESH_DEFAULTS` removed; the Bin's *Make a 3D prop…* says the
+  declared defaults.
+- Tests: 5 new (params) + 4 new Vitest (the adapter), RS2's Vitest checks the help, the step and the choice hints come from the
+  declarations; two older tests and the route snapshot updated for the moved numbers. Offline 977 passed; Vitest 847 passed (3 skipped);
+  lint and build clean; settings, exposure, agents and model-literal audits clean. e2e "a prop (D110…)" alone (fake engine): the form
+  drawn from the real server's declarations, the face count changed to 60 000 and the job ran with it — `engine/spikes/out/k1/k1b-model-form.png`.
+- Note: in this session Vitest under the Bash tool failed every file ("failed to find the runner") while the same run from PowerShell
+  passed — the hook's environment, not the code. Next: K1c (the set's jobs, the matte, the turn test, the plate's run).

@@ -1,0 +1,54 @@
+<!-- markdownlint-disable MD013 -->
+# 11 · K1: one declaration per parameter
+
+Written 2026-11-29 at `b7e5220`, after K0's GO. **K1a and K1b done the same day** (journal 2026-11-29 19:45): the declaration layer, the route,
+the audit's ratchet (4 of 136 settings declared; ratchet 132), and the mesh form drawn from `ImageToMesh`'s declarations. **Next: K1c.** The wave of [07](07-plan.md): *every recipe field declared once (type, range, default, help,
+which models); the run forms drawn from them; the exposure audit's owed list empty by construction.* It is the first half of 03 §9.
+
+## 1. Where it stands
+
+| Fact | Where |
+| --- | --- |
+| 20 recipe kinds, **168 setting fields** (the rest are structural: what a job acts on) | `be/recipes.py` (`AnyRecipe`) |
+| of those, **12 carry help text**, **44 a range**, **19 a fixed set of choices** in the model itself | measured 2026-11-29 |
+| the labels and the help live in the forms, written by hand per surface | e.g. `fe/suites/story/MeshRunForm.tsx`'s `FIELDS` |
+| ranges and defaults are repeated by hand in `/capabilities` | e.g. `be/capabilities.py` `_mesh`: `faces_min`, `faces_max`, `resolutions`, `faces` — copies of `ImageToMesh`'s `Field`s |
+| *None = the model's* fields (steps, cfg, shift …) are resolved for display by per-kind functions | `graphs.effective_params` (T2I), the I2V panel's own maths |
+| a generic run form exists | `fe/frame/RunForm.tsx` (`RunField`: key, label, help, choice / number / text, options, range, fixed); used by 7 surfaces |
+| the audit counts 120 shown, 78 structural, 32 allowed, **16 owed** | `scripts/exposure_audit.py` |
+
+## 2. The declaration
+
+A **parameter** is declared once, on the recipe's field in `recipes.py`:
+
+```python
+faces: int = Field(50000, ge=2000, le=700000, description="How many triangles the mesh is reduced to …",
+                   json_schema_extra=p(label="faces", step=1000))
+```
+
+- **type, default, range, choices** come from the field itself (`int`, `Field(50000, ge=…, le=…)`, `Literal[1024, 1536]`). They are never
+  repeated.
+- **label, help, unit, step, choice hints, "more"** (behind the form's *more*, rule 11), **keyable** (a model can vary it in time, 03 §10;
+  none yet) are the field's `description` and `json_schema_extra`.
+- **structural** fields (what the job acts on: `asset_id`, `clip_id` …) and **allowed** fields (not the author's to set, with the reason)
+  are declared in one place, `be/params.py`. The audit reads them from there instead of keeping its own lists.
+- **None = the model's** (steps, cfg …): the declaration names a resolver per kind, which gives the value that runs for a model. The served
+  default is that value, marked as the model's (T8: the screen shows what the worker runs).
+
+`be/params.py` turns a recipe kind (and optionally a model) into a list of parameters shaped like `RunField`. It is served at
+`GET /params/{kind}?model_id=`. The frontend's `paramFields()` maps them onto `RunForm`. A form then only says **which** parameters it
+shows and in what order, never what they are.
+
+## 3. The waves
+
+| Wave | What | Done when |
+| --- | --- | --- |
+| **K1a** ✓ | `be/params.py`, the route, the API types; structural / allowed moved from the audit into it; the audit gains a ratchet: *setting fields without a label and help* (only shrinks) | tests; the audit green; the route answers for all 20 kinds |
+| **K1b** ✓ | the pilot: `ImageToMesh` declared in full; `MeshRunForm` drawn from `/params`; `_mesh`'s copied ranges and defaults removed | the form shows the same rows, values and help as before (Vitest, a screenshot); `rs2.test.tsx` green |
+| **K1c** | the other `RunForm` surfaces: the set's jobs (`ImageToSet`, the loop), the matte (`MatteSequence`), the turn test, the plate's run | each surface's hand-written `FIELDS` gone |
+| **K1d** | Post's passes (`LayerPass`), the render (`CompRender`), voices (`TTS`) | as above |
+| **K1e** | Edit's AI tab (`I2I`, `Inpaint`, `Upscale`, `Segment`, `Instruct`): its 16 owed fields shown through declarations | the audit's owed list empty |
+| **K1f** | Make (`T2I`, `Reangle`) and the clip panel (`I2V`), the largest forms, with the *None = the model's* resolvers | every setting field declared; the ratchet at zero |
+
+Each wave moves the help text that is in the form today into the declaration, word for word, unless it is wrong. Nothing the author sees
+changes except where a form lacked a field (the owed list). Screenshots of each touched surface go to the author.

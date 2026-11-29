@@ -63,9 +63,8 @@ export function revealClass(cls: ProfileClass): void {
   if (f !== 'all' && f !== cls) useStory.getState().setCastFilter(cls)
 }
 
-/** RS2 (D197 G2): an image → 3D job's settings (the server's `MeshSettings`) and their measured defaults (E14, D84). */
+/** RS2 (D197 G2): an image → 3D job's settings (the server's `MeshSettings`); K1b: their defaults are the declarations' (`meshDefaults`). */
 export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; faces: number; seed: number }
-export const MESH_DEFAULTS: MeshSettings = { model_id: null, resolution: 1024, faces: 50000, seed: 0 }
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
 /** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
 export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; crowd_strength: number; loop_model_id: string | null; loop_preset: string; clean_feather: number; texel_m: number | null; words: Record<string, string> }

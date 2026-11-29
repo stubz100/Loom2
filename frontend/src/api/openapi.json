@@ -3333,6 +3333,16 @@
             "title": "Models",
             "type": "object"
           },
+          "params": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ParamCaps"
+              },
+              "type": "array"
+            },
+            "title": "Params",
+            "type": "object"
+          },
           "reangle": {
             "$ref": "#/components/schemas/ReangleCaps"
           },
@@ -16684,20 +16694,6 @@
             ],
             "title": "Cold Seconds"
           },
-          "faces": {
-            "title": "Faces",
-            "type": "integer"
-          },
-          "faces_max": {
-            "default": 700000,
-            "title": "Faces Max",
-            "type": "integer"
-          },
-          "faces_min": {
-            "default": 2000,
-            "title": "Faces Min",
-            "type": "integer"
-          },
           "health": {
             "title": "Health",
             "type": "string"
@@ -16757,13 +16753,6 @@
             "title": "Models",
             "type": "array"
           },
-          "resolutions": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Resolutions",
-            "type": "array"
-          },
           "seconds": {
             "anyOf": [
               {
@@ -16801,8 +16790,6 @@
         "required": [
           "health",
           "missing",
-          "resolutions",
-          "faces",
           "licences",
           "approx_gb"
         ],
@@ -17775,6 +17762,146 @@
           }
         },
         "title": "OwnBody",
+        "type": "object"
+      },
+      "ParamCaps": {
+        "additionalProperties": true,
+        "description": "K1 (D210, proto03 11): one parameter as a run form draws it — `params.Param`.",
+        "properties": {
+          "declared": {
+            "default": false,
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "default": {
+            "title": "Default"
+          },
+          "help": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Help"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "keyable": {
+            "default": false,
+            "title": "Keyable",
+            "type": "boolean"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "more": {
+            "default": false,
+            "title": "More",
+            "type": "boolean"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "default": "setting",
+            "title": "Role",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "title": "ParamCaps",
         "type": "object"
       },
       "PartFitQueued": {
@@ -38141,6 +38268,53 @@
         "summary": "Motion Import",
         "tags": [
           "motion"
+        ]
+      }
+    },
+    "/params/{kind}": {
+      "get": {
+        "description": "K1 (D210, proto03 11): a recipe kind's parameters, declared once — every field, the structural ones marked as such.",
+        "operationId": "params_params__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ParamCaps"
+                  },
+                  "title": "Response Params Params  Kind  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Params",
+        "tags": [
+          "meta"
         ]
       }
     },

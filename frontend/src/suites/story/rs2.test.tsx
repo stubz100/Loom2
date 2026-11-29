@@ -14,11 +14,19 @@ import { meshKey, useStory } from './storyStore'
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null, mesh: null,
   anim_ref_asset_id: 'ast_a', body_fit_from: 'ast_a', shell_asset_id: null, ...extra }) as unknown as ProfileVersion
 const prof = (ver: ProfileVersion): Profile => ({ id: 'prf_1', name: 'Mara', cls: 'character', current: 'v1', versions: [ver], voice_id: null }) as unknown as Profile
-const MESH = { model_id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', health: 'present', missing: [], seconds: 243, cold_seconds: 361, resolutions: [1024, 1536], faces: 50000,
-  faces_min: 2000, faces_max: 700000, models: [{ id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', hint: null, seconds: 243 }], licences: {}, approx_gb: 1 }
+const MESH = { model_id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', health: 'present', missing: [], seconds: 243, cold_seconds: 361,
+  models: [{ id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', hint: null, seconds: 243 }], licences: {}, approx_gb: 1 }
+// K1b: ImageToMesh's declarations as /capabilities.params serves them (orchestrator/loom2/recipes.py)
+const MESH_PARAMS = [
+  { key: 'model_id', label: 'model', help: 'The model that builds the 3D model.', kind: 'model', default: 'pixal3d-test', role: 'setting', declared: true },
+  { key: 'resolution', label: 'resolution', help: 'The size the shape is refined at.', kind: 'choice', default: 1024, role: 'setting', declared: true,
+    options: [{ value: 1024, label: '1024', hint: 'the measured default' }, { value: 1536, label: '1536', hint: "the template's own: finer, slower" }] },
+  { key: 'faces', label: 'faces', help: 'How many triangles the mesh is reduced to.', kind: 'number', default: 50000, min: 2000, max: 700000, step: 1000, role: 'setting', declared: true },
+  { key: 'seeds', label: 'seed', help: 'The seed of the shape and texture stages.', kind: 'seed', default: 0, role: 'setting', declared: true },
+]
 
 let host: HTMLDivElement | null = null
-beforeEach(() => { useSession.setState({ capabilities: { mesh: MESH, story: { model_id: 'klein-test', references: { character: { front: 'Full-body character reference, front view.', back: 'From behind.' } } } } as unknown as Capabilities }) })
+beforeEach(() => { useSession.setState({ capabilities: { mesh: MESH, params: { image_to_mesh: MESH_PARAMS }, story: { model_id: 'klein-test', references: { character: { front: 'Full-body character reference, front view.', back: 'From behind.' } } } } as unknown as Capabilities }) })
 afterEach(() => { host?.remove(); host = null; vi.unstubAllGlobals(); useStory.setState({ profiles: [], profileId: null, versionId: null, meshDraft: {} }) })
 
 const mount = (p: Profile) => {
@@ -36,6 +44,9 @@ describe('RS2: the image → 3D run form', () => {
     expect(h.querySelector<HTMLInputElement>('[data-field="faces"] input')!.value).toBe('50000')
     expect(h.querySelector<HTMLInputElement>('[data-field="seed"] input')!.value).toBe('0')
     expect(h.querySelector('.run-cost')!.textContent).toBe('≈ 4 min warm · 6 min cold')
+    expect(h.querySelector('[data-field="faces"] [data-help]')!.getAttribute('title')).toBe('How many triangles the mesh is reduced to.')   // K1b: the declaration's help
+    expect(h.querySelector<HTMLInputElement>('[data-field="faces"] input')!.step).toBe('1000')
+    expect([...h.querySelectorAll('[data-field="resolution"] button')].map((b) => b.getAttribute('title'))).toEqual(['the measured default', "the template's own: finer, slower"])
     host!.remove()
     const kept = mount(prof(v({ mesh: { model_id: null, resolution: 1536, faces: 120000, seed: 7 } })))
     expect(kept.querySelector('[data-field="resolution"] button.active')!.textContent).toBe('1536')

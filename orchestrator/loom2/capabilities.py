@@ -8,6 +8,7 @@ from .engine.graphs import STAGE_DRAFT_PX, STAGE_HINTS, instruct_weights, stage_
 from .engine.image_families import family
 from .models import registry
 from .models.spec import ModelSpec
+from .params import all_params
 from .recipes import FLUX2_SCHEDULE, MOVES, SAMPLERS, SCHEDULERS, STAGE_PASSES, TE_DEVICES, WEIGHT_DTYPES, Reangle, reangle_method
 from .roster import ROSTER_BY_ID
 from .services import Services
@@ -75,7 +76,8 @@ def capabilities(svc: Services) -> dict:
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
-            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc)}   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
+            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
+            "params": all_params()}                                            # K1 (D210, proto03 11): every parameter, declared once   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
 
 
 def _sample_models(svc: Services, variant: str) -> list[dict]:
@@ -351,12 +353,11 @@ def _mesh(svc: Services, variant: str) -> dict:
         missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
         offered = [{"id": x.id, "label": x.label, "short": x.short or x.label, "hint": x.hint, "seconds": x.estimates.base_seconds} for x in registry.mesh_specs() if _offered(x, variant)]
         return {"model_id": spec.id, "label": spec.label, "short": spec.short or spec.label, "hint": spec.hint, "models": offered,   # RS2 (G2): the run form's tiles
-                "faces_min": 2000, "faces_max": 700000,
                 "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"), "missing": missing,
-                "seconds": spec.estimates.base_seconds, "cold_seconds": spec.estimates.cold_seconds, "resolutions": [1024, 1536], "faces": 50000,
+                "seconds": spec.estimates.base_seconds, "cold_seconds": spec.estimates.cold_seconds,   # K1b: the resolutions, faces and seed are params.image_to_mesh
                 "licences": {x: ROSTER_BY_ID[x].license for x in needs}, "approx_gb": round(sum((ROSTER_BY_ID[x].approx_gb or 0) for x in needs), 1)}
     return {"model_id": None, "label": None, "short": None, "hint": None, "health": "unavailable", "missing": [], "seconds": None, "cold_seconds": None,
-            "resolutions": [], "faces": 50000, "models": [], "faces_min": 2000, "faces_max": 700000, "licences": {}, "approx_gb": 0.0,
+            "models": [], "licences": {}, "approx_gb": 0.0,
             "why": "no image → mesh model is offered in this build (DINOv3's licence keeps Pixal3D full-only, D17 / D26)" if variant == "open" else "no image → mesh spec"}
 
 

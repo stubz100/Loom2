@@ -12,11 +12,14 @@ from typing import Annotated, Any, Literal, Union
 from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from .models import registry
+from .params import p
 
 
-def _default(kind: str) -> Any:
-    """D65: a recipe's default model comes from the registry (the spec whose `recipes.default_for` names the kind)."""
-    return Field(default_factory=lambda: registry.default_model(kind), description=f"roster id; default: the registry's {kind} model (D65)")
+def _default(kind: str, help: str | None = None) -> Any:
+    """D65: a recipe's default model comes from the registry (the spec whose `recipes.default_for` names the kind). K1: with `help`, the
+    field is declared for the run form (its tiles say each model's measured time)."""
+    return Field(default_factory=lambda: registry.default_model(kind), description=help or f"roster id; default: the registry's {kind} model (D65)",
+                 json_schema_extra=p("model") if help else None)
 
 PromptMode = Literal["tree", "json", "text"]
 # The pinned engine's own enums (ComfyUI v0.39.0 `comfy.samplers.KSampler.SAMPLERS` / `SCHEDULERS` — unchanged since v0.38.2 — captured in
@@ -445,10 +448,16 @@ class ImageToMesh(BaseModel):
     lineage `image-to-mesh` to the source, which the Stage library places as a prop."""
     kind: Literal["image_to_mesh"] = "image_to_mesh"
     asset_id: str
-    model_id: str = _default("mesh")
-    resolution: Literal[1024, 1536] = 1024        # the upsample stage's target (0.39 floors at 1024; 1536 is the template's own, slower)
-    faces: int = Field(50000, ge=2000, le=700000)  # DecimateMesh's target (E14: 46–50k after 50k)
-    seeds: list[int] = Field(default_factory=lambda: [0])
+    model_id: str = _default("mesh", "The model that builds the 3D model from the picture; its tile says how long it takes on this card.")
+    resolution: Literal[1024, 1536] = Field(   # the upsample stage's target (0.39 floors at 1024; 1536 is the template's own, slower)
+        1024, description="The size the shape is refined at. 1024 is the measured default (E14: 243 s warm, 361 s cold, no out-of-memory on 16 GB); "
+        "1536 is the template's own, a visibly sharper texture on char01 (RS2's rig), 9.2 GB at its peak.",
+        json_schema_extra=p("resolution", choices={1024: ("1024", "the measured default"), 1536: ("1536", "the template's own: finer, slower")}))
+    faces: int = Field(                            # DecimateMesh's target (E14: 46–50k after 50k)
+        50000, ge=2000, le=700000, description="How many triangles the mesh is reduced to. 50 000 is the measured default (E14: 46–50 k, "
+        "silhouettes 0.90–0.99 of the picture's); more keeps finer edges and weighs more in a scene.", json_schema_extra=p("faces", step=1000))
+    seeds: list[int] = Field(default_factory=lambda: [0], description="The seed of the shape and texture stages. 0 is what every shell so far was "
+                             "made with; another seed gives another reading of the back the picture does not show.", json_schema_extra=p("seed"))
 
 
 class ImageToSet(BaseModel):

@@ -358,6 +358,26 @@ class StoryCaps(Open):
     references: dict[str, dict[str, str]] = {}       # D162: class → side → the reference sentence (an A-pose, a prop's view, a set picture)
 
 
+class ParamCaps(Open):
+    """K1 (D210, proto03 11): one parameter as a run form draws it — `params.Param`."""
+    key: str
+    label: str
+    help: str | None = None
+    kind: str
+    default: Any = None
+    options: list[dict[str, Any]] | None = None
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+    unit: str | None = None
+    placeholder: str | None = None
+    more: bool = False
+    keyable: bool = False
+    role: str = "setting"
+    reason: str | None = None
+    declared: bool = False
+
+
 class MeshCaps(Open):
     """P18 (D84): the image → mesh model of this build, or why there is none."""
     model_id: str | None = None
@@ -368,11 +388,7 @@ class MeshCaps(Open):
     missing: list[str]
     seconds: float | None = None
     cold_seconds: float | None = None
-    resolutions: list[int]
-    faces: int
     models: list[dict[str, Any]] = Field(default_factory=list)   # RS2 (G2): every offered image → 3D model, for the run form's tiles
-    faces_min: int = 2000
-    faces_max: int = 700000
     licences: dict[str, str]
     approx_gb: float
     why: str | None = None
@@ -440,6 +456,7 @@ class Capabilities(Open):
     experimental: ExperimentalCaps | None = None  # D88: extend and lip-sync, marked experimental
     licences: list[LicenceConfirmation] = []      # D199: the licence confirmations a model waits for (startup question, Settings › Licences)
     cut: CutCaps | None = None                    # U7c (06 §3): the cut editor's facts and ranges
+    params: dict[str, list[ParamCaps]] = Field(default_factory=dict)   # K1 (D210, proto03 11): every recipe kind's parameters, declared once
 
 
 class MissingWeight(Open):

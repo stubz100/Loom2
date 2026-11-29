@@ -11,8 +11,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   go, the stack and the graph both at once.
 - **Open:** Q13, Q14 (before K8).
 - **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
-  pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). **Next:** K1, property
-  declarations.
+  pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). K1 (property declarations,
+  [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, **next K1c**.
 - **Code:** nothing has changed yet.
 
 ## 1. The request
@@ -73,6 +73,7 @@ recommended.
 | 08 | [The questions](08-questions.md) | Q1–Q12 for the author, each with a recommendation |
 | 09 | [The answers](09-answers.md) | the author's answers to Q1–Q12 → **D210**; the second round (Q3a, Q3b, Q6) → **D211** |
 | 10 | [Nodes on every level](10-nodes-on-every-level.md) | Q3's proposal answered (one node editor, Story ▸ Shot ▸ Draft / Post ▸ Group, not ComfyUI), Q6 explained (the stack and the graph), the follow-ups Q3a, Q3b, Q6, Q13, Q14 |
+| 11 | [K1: one declaration per parameter](11-k1-declarations.md) | where parameters live today, the declaration (`params.py`, `p(...)`), the waves K1a–K1f |
 
 ## 4. Conventions
 

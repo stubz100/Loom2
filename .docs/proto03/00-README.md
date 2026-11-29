@@ -1,0 +1,80 @@
+<!-- markdownlint-disable MD013 -->
+# loom2 · proto03 — loom2 with Blender's structure as the target
+
+Started 2026-11-29 at `a685edc`. **Status:**
+
+- **The direction is adopted.** The author answered Q1–Q12 the same day ([09](09-answers.md)): Blender's structure inside loom2, G7 from today,
+  K0 first. It is recorded as **D210** in [proto01 13](../proto01/13-decision-log-and-open-questions.md), and the documents were amended to the
+  answers.
+- **Q3 came back as a proposal.** One node editor on every level is answered in [10](10-nodes-on-every-level.md), which also explains Q6.
+- **Second round answered** ([09](09-answers.md)), recorded as **D211**: the Houdini approach with the episode at the top, renames as the waves
+  go, the stack and the graph both at once.
+- **Open:** Q13, Q14 (before K8).
+- **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
+  pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). **Next:** K1, property
+  declarations.
+- **Code:** nothing has changed yet.
+
+## 1. The request
+
+The author, 2026-11-29:
+
+> I'm working on loom2 a storyboard application with image and video generation capabilities. The structure of the application is meant to be:
+> 1) prototyping assets and characters using images
+> 2) drafting a shot using the asset prototypes from 1) using clay and draft
+> 3) finalize the shot details and make sure everything is refined in the final shot
+> 4) getting a full episode together
+>
+> I cannot seem to clear up the workflow, every time we try to work out the UI and capabilities we end up making the application for a specific
+> task (like making a crowd, or walking, etc...)
+> I recently read an article about blender3d and how it could be used for very much the same thing as what I wanted to do:
+> <https://www.xda-developers.com/this-open-source-tool-combines-photoshop-premiere-pro-and-after-effects-and-it-replaced-all-three-for-me/>
+>
+> Would it be possible to build out loom2 to be similar to what the article is describing — but with the loom2 AI generation capabilities added to
+> it? Can you outline how loom2 could look with blender's structure as a target?
+
+## 2. The short answer
+
+**Yes, and most of the parts already exist.** The structure Blender has, and loom2 lacks, is not a feature list. It is a small set of
+**general building blocks**, and every task is done by combining them:
+
+- a few **kinds of data** (pictures, clips, models, rigs, actions, scenes, node trees, edits), each kept once and used by name;
+- **editors**, which are general views onto one kind of data (a 3D view, a picture editor, a node editor, a timeline, a sequencer);
+- **workspaces**, which are saved arrangements of editors (the article's *Compositing*, *Video Editing*, *Geometry Nodes* tabs);
+- **operators** that act on whatever is selected, each reachable from a menu;
+- **any property can be keyed**;
+- **node trees and stacks** that keep every edit non-destructive, and **node groups**, which let the user turn their own work into a reusable tool.
+
+loom2 is built the other way round. It is organised by **tasks**: *Make the crowd ▶*, *the walkers layer*, *Layered*, *One pass*, *Extend to the
+lines*. Each task is a pipeline running end to end through the code (a form, a recipe kind, a graph builder, a finisher, a record), so each new
+need ([01](01-diagnosis.md) §2: the street, the crowd, the kerb) adds another pipeline. That is why the four steps never settle: every attempt to
+tidy the UI rearranges task buttons, and the next shot needs a new one.
+
+The proposal ([03](03-target.md)): **loom2 keeps its four steps as workspaces, rebuilt on Blender's building blocks, with the AI as a *render
+engine* whose settings are a node graph.** The models become nodes, and a node exposes all its parameters by being a node, so G2 holds
+automatically. A crowd, a walk or a street becomes content: a scene, an action, a node group the author saved. None of them is code. A
+node group is a template made from the tool's own commands, so it meets G1 by construction. The rule that keeps it that way
+([03](03-target.md) §14.2, **G7**): *no feature names a task.*
+
+Running loom2 *inside* Blender is weighed in [06](06-blender-itself.md) and not recommended. Using Blender as an exchange partner is
+recommended.
+
+## 3. The documents
+
+| # | Document | What it holds |
+| --- | --- | --- |
+| 01 | [The diagnosis](01-diagnosis.md) | why the workflow keeps turning into task features, with the evidence from the code and the journal |
+| 02 | [Blender's structure](02-blender-structure.md) | what the article describes, what lies beneath it (data-blocks, editors, workspaces, operators, keys, stacks, nodes, render engines, the sequencer), and what not to copy |
+| 03 | [The target](03-target.md) | **loom2 on Blender's structure:** the data, the generative render engine, the AI nodes, stacks and graphs, editors, workspaces, the Properties tabs, keys, the sequencer as the episode from day one, the rules |
+| 04 | [The four steps, walked](04-walkthrough.md) | the author's steps 1–4 in the new structure, and *the crowd*, *a walk* and *the street* done with no feature of their own |
+| 05 | [From today to there](05-what-exists.md) | every part of loom2 today mapped to the target: kept, reshaped, retired |
+| 06 | [Blender itself?](06-blender-itself.md) | the three ways to use Blender (host, partner, model), weighed against the rig and the house rules |
+| 07 | [The plan](07-plan.md) | waves K0–K11, each leaving the app working, with a spike first that tests the idea on the crowd |
+| 08 | [The questions](08-questions.md) | Q1–Q12 for the author, each with a recommendation |
+| 09 | [The answers](09-answers.md) | the author's answers to Q1–Q12 → **D210**; the second round (Q3a, Q3b, Q6) → **D211** |
+| 10 | [Nodes on every level](10-nodes-on-every-level.md) | Q3's proposal answered (one node editor, Story ▸ Shot ▸ Draft / Post ▸ Group, not ComfyUI), Q6 explained (the stack and the graph), the follow-ups Q3a, Q3b, Q6, Q13, Q14 |
+
+## 4. Conventions
+
+As proto02: numbered documents are specs, amended the same day an answer changes them. The direction becomes a D-number before code. Measurements
+go to the [journal](../proto01/90-journal.md) with real timestamps. `be/` = `orchestrator/loom2/`, `fe/` = `frontend/src/`.

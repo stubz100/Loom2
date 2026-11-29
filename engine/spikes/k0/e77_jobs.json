@@ -1,0 +1,190 @@
+{
+ "what": "E77 (journal 2026-11-20 17:22): the five GPU jobs of the crowd on grey as the product queued them — the K0 parity reference",
+ "project": "engine/spikes/out/e76/proj",
+ "jobs": {
+  "still0": {
+   "job_id": "job_5114f7d7",
+   "seed": 77,
+   "recipe": {
+    "kind": "stage_shot",
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "passes": {
+     "clay": "ast_defcda90"
+    },
+    "method": "clay",
+    "prompt_text": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "refs": [],
+    "mentions": [],
+    "bind_refs": null,
+    "seeds": [
+     77
+    ],
+    "width": 1280,
+    "height": 720,
+    "te_id": null,
+    "empty": false,
+    "frame": null,
+    "model_id": null
+   },
+   "graph_hash": "a419dcb71aa98cb7",
+   "outputs": {
+    "asset_ids": [
+     "ast_c01277bd"
+    ]
+   },
+   "wall_s": 55.4
+  },
+  "still80": {
+   "job_id": "job_f8ad2bbc",
+   "seed": 77,
+   "recipe": {
+    "kind": "stage_shot",
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "passes": {
+     "clay": "ast_3f534e4b"
+    },
+    "method": "clay",
+    "prompt_text": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "refs": [],
+    "mentions": [],
+    "bind_refs": null,
+    "seeds": [
+     77
+    ],
+    "width": 1280,
+    "height": 720,
+    "te_id": null,
+    "empty": false,
+    "frame": null,
+    "model_id": null
+   },
+   "graph_hash": "b31c6964b84ff134",
+   "outputs": {
+    "asset_ids": [
+     "ast_85748c9c"
+    ]
+   },
+   "wall_s": 8.9
+  },
+  "still160": {
+   "job_id": "job_d4590614",
+   "seed": 77,
+   "recipe": {
+    "kind": "stage_shot",
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "passes": {
+     "clay": "ast_0a25ed2f"
+    },
+    "method": "clay",
+    "prompt_text": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "refs": [],
+    "mentions": [],
+    "bind_refs": null,
+    "seeds": [
+     77
+    ],
+    "width": 1280,
+    "height": 720,
+    "te_id": null,
+    "empty": false,
+    "frame": null,
+    "model_id": null
+   },
+   "graph_hash": "c05842ab264d4d73",
+   "outputs": {
+    "asset_ids": [
+     "ast_bb059a8f"
+    ]
+   },
+   "wall_s": 12.3
+  },
+  "clip": {
+   "job_id": "job_3db10a06",
+   "seed": 2202230312,
+   "recipe": {
+    "kind": "i2v",
+    "model_id": "ltx23-distilled-fp8",
+    "start_asset": "ast_c01277bd",
+    "end_asset": null,
+    "prompt_text": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light. The people walk as the sequence shows; the camera moves slowly through the place.",
+    "negative": null,
+    "frames": 161,
+    "fps": 16,
+    "width": 1024,
+    "height": 576,
+    "size_policy": "snap_down",
+    "preset": "draft",
+    "steps": null,
+    "cfg": null,
+    "shift": null,
+    "split": null,
+    "cfg_low": null,
+    "lora_high": null,
+    "lora_low": null,
+    "beats": [
+     {
+      "frame": 80,
+      "asset_id": "ast_85748c9c",
+      "strength": 1.0
+     },
+     {
+      "frame": 160,
+      "asset_id": "ast_bb059a8f",
+      "strength": 1.0
+     }
+    ],
+    "guide": {
+     "asset_id": "ast_70332777",
+     "kind": "depth",
+     "strength": 1.0
+    },
+    "extend_from": null,
+    "audio": null,
+    "chain": null,
+    "camera": null,
+    "seeds": [
+     0
+    ],
+    "loras": []
+   },
+   "graph_hash": "a2d201d9176ab7dd",
+   "outputs": {
+    "asset_ids": [
+     "ast_103bd61b"
+    ],
+    "clip_id": "clp_d7425294"
+   },
+   "wall_s": 264.1
+  },
+  "matte": {
+   "job_id": "job_a64cb422",
+   "seed": 1375903456,
+   "recipe": {
+    "kind": "matte_sequence",
+    "final_id": "",
+    "layer_id": "",
+    "clip_id": "clp_d7425294",
+    "mode": "subject",
+    "text": "person",
+    "threshold": 0.4,
+    "seeds": [
+     0
+    ]
+   },
+   "graph_hash": "02022e87f9280a18",
+   "outputs": {
+    "clip_id": "clp_d7425294"
+   },
+   "wall_s": 74.7
+  }
+ },
+ "inputs": {
+  "ast_defcda90": "bda92dd8291c5016f9008930deca48663125d12c44aab5f57e019c1e67eb5e13",
+  "ast_3f534e4b": "f5731dae965039081b5dd450b6a7e6d5cde9ba62ef15c38075b9e9e678be058e",
+  "ast_70332777": "ce00d1f3f374951681eb3be4e42f95c7abe02398111d75517d0cc4b0ce35dbf1",
+  "ast_0a25ed2f": "aec52dd32e87bc5484a8c030719720c492010dc02e5872ccdbcf877089e3b1c0"
+ }
+}

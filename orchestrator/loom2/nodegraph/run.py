@@ -1,0 +1,65 @@
+"""Running a graph (proto03 03 §4, Q7): the nodes in order; a node whose take matches its fingerprint is kept, any other is made — a CPU
+node here, a GPU node as one job through the backend, one at a time (rule 10). The record is saved after every take, so a stop keeps what
+was made. The first failure stops the run (a faulted GPU gets nothing more)."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+from ..fsio import atomic_write_json, read_json, utc_now
+from .compile import plan
+from .kinds import KINDS, Ctx
+from .model import Graph, Take, Value
+
+
+def graph_path(root: Path, gid: str) -> Path:
+    return Path(root) / "graphs" / f"{gid}.json"
+
+
+def load_graph(root: Path, gid: str) -> Graph:
+    return Graph.model_validate(read_json(graph_path(root, gid)))
+
+
+def save_graph(root: Path, g: Graph) -> None:
+    atomic_write_json(graph_path(root, g.id), g.model_dump(mode="json", exclude_none=True))
+
+
+def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu: bool = True,
+        log: Callable[[str], None] = print) -> list[dict[str, Any]]:
+    """Make what is owed or stale. `gpu=False` makes only the CPU nodes it can (a GPU node owed is left, and what it feeds waits)."""
+    save = save or (lambda x: save_graph(ctx.root, x))
+    values: dict[str, dict[str, Value]] = {}
+    report: list[dict[str, Any]] = []
+    for p in plan(g, ctx):
+        n, kind = p.node, KINDS[p.node.kind]
+        if p.take is not None:
+            values[n.id] = p.take.outputs
+            report.append({"node": n.id, "state": "kept"})
+            continue
+        if any(r.node not in values for r in n.inputs.values()):
+            report.append({"node": n.id, "state": "waits"})
+            continue
+        if kind.gpu and (not gpu or ctx.backend is None):
+            report.append({"node": n.id, "state": p.state})
+            continue
+        inputs = {name: values[r.node][r.out] for name, r in n.inputs.items()}
+        here = Path(ctx.root) / "graphs" / g.id / n.id / p.fingerprint[:12]
+        props = kind.props.model_validate(n.props)
+        t0 = time.time()
+        log(f"{n.id} ({kind.label}): {p.state}, making")
+        if kind.gpu:
+            prepared = kind.prepare(ctx, props, inputs, here)
+            recipe = kind.recipe(props, inputs, prepared, ctx.variant)
+            job = ctx.backend.run_job(recipe)
+            outputs, info = kind.land(ctx, props, inputs, job, here)
+            info = {"job_ids": [job["id"]], "seed": job.get("seed"), "vram_peak_gb": job.get("vram_peak_gb"), **info}
+        else:
+            outputs, info = kind.make(ctx, props, inputs, here)
+        take = Take(fingerprint=p.fingerprint, outputs=outputs, at=utc_now(), seconds=round(time.time() - t0, 1), **info)
+        n.takes.append(take)
+        save(g)
+        values[n.id] = outputs
+        report.append({"node": n.id, "state": "made", "seconds": take.seconds, **{k: v for k, v in info.items() if v is not None}})
+        log(f"{n.id}: made in {take.seconds} s")
+    return report

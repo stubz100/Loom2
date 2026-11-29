@@ -1,0 +1,381 @@
+"""The node kinds K0 needs (proto03 03 §4): each is one capability, named for what it does to its input (G7). A GPU kind makes exactly one
+recipe of today's kinds and runs it through the queue; its `recipe` is a pure function, so the parity with what the product queued can be
+checked offline (07 §3). A CPU kind writes its frames into the take's own folder, so a take is never overwritten."""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Literal, Protocol
+
+import numpy as np
+from PIL import Image
+from pydantic import BaseModel, ConfigDict, Field
+
+from .model import Node, Socket, Value
+
+
+class Backend(Protocol):
+    """Where a GPU node's job runs and where files become assets. K0's is the orchestrator's HTTP API (`engine/spikes/k0_graph.py`)."""
+    def import_file(self, path: Path) -> dict[str, Any]: ...
+    def run_job(self, recipe: dict[str, Any]) -> dict[str, Any]: ...   # the finished job record (+ `vram_peak_gb`); raises on a failure
+    def asset_path(self, asset_id: str) -> Path: ...
+
+
+@dataclass
+class Ctx:
+    root: Path                                   # the project folder
+    backend: Backend | None = None               # None: nothing can run on the GPU (a plan, a CPU-only run)
+    variant: str = "full"
+
+
+Outputs = dict[str, Value]
+Info = dict[str, Any]                            # job_ids, seed, vram_peak_gb
+
+
+@dataclass(frozen=True)
+class NodeKind:
+    name: str
+    label: str
+    inputs: dict[str, Socket]
+    outputs: dict[str, Socket]
+    props: type[BaseModel]
+    gpu: bool = False
+    optional: frozenset[str] = frozenset()
+    keyed: Socket | None = None                  # inputs named `key:<frame>` of this type (a picture held at a frame)
+    salt: Callable[[Ctx, Any], str] | None = None             # what the fingerprint must also see (a pass's files)
+    make: Callable[..., tuple[Outputs, Info]] | None = None   # CPU: (ctx, props, inputs, here) → outputs
+    prepare: Callable[..., dict[str, Any]] | None = None      # GPU: (ctx, props, inputs, here) → the assets the recipe names
+    recipe: Callable[..., dict[str, Any]] | None = None       # GPU: (props, inputs, prepared, variant) → the recipe (pure)
+    land: Callable[..., tuple[Outputs, Info]] | None = None   # GPU: (ctx, props, inputs, job, here) → outputs
+
+
+def rel(ctx: Ctx, p: Path) -> str:
+    return Path(p).resolve().relative_to(ctx.root.resolve()).as_posix()
+
+
+def files(ctx: Ctx, v: Value) -> list[Path]:
+    return [ctx.root / p for p in v.paths]
+
+
+def content_hash(paths: list[Path]) -> str:
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(p.name.encode())
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+class _Props(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+# ---- Scene pass (CPU): a render the clay made — the lit beauty or one of its passes ---------------------------------------------------
+
+class ScenePassProps(_Props):
+    final_id: str                                # K0: the passes Clay rendered for a final (Clay's own render is K2 / K3)
+    layer: str
+    name: Literal["beauty", "clay", "depth", "pose", "mask"] = Field("beauty", alias="pass")
+
+
+def _pass_dir(ctx: Ctx, p: ScenePassProps) -> tuple[Any, list[Path]]:
+    from ..finals import FinalStore
+    from ..workspace import Workspace
+    store = FinalStore(Workspace(ctx.root))
+    f = store.get(p.final_id)
+    if f is None:
+        raise ValueError(f"no final {p.final_id}")
+    d = store.frames_dir(f.id, p.layer) if p.name == "beauty" else store.pass_dir(f.id, p.layer, p.name)
+    got = sorted(d.glob("*.png"))
+    if len(got) != f.frames:
+        raise ValueError(f"{p.final_id} › {p.layer} › {p.name}: {len(got)} frames, the final has {f.frames} — render it first")
+    return f, got
+
+
+def _scene_pass_salt(ctx: Ctx, p: ScenePassProps) -> str:
+    return content_hash(_pass_dir(ctx, p)[1])
+
+
+def _scene_pass(ctx: Ctx, p: ScenePassProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    f, got = _pass_dir(ctx, p)
+    meta = {"final_id": f.id, "stage_id": f.stage_id, "camera_id": f.camera_id, "rate": f.rate, "size": [f.size["w"], f.size["h"]],
+            "layer": p.layer, "pass": p.name}
+    return {"out": Value(type="frames", paths=[rel(ctx, x) for x in got], meta=meta)}, {}
+
+
+# ---- Frame (CPU): one frame of a sequence, as a picture -----------------------------------------------------------------------------
+
+class FrameProps(_Props):
+    index: int = Field(0, ge=0)
+
+
+def _frame(ctx: Ctx, p: FrameProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    v = inputs["frames"]
+    if p.index >= len(v.paths):
+        raise ValueError(f"frame {p.index} of a sequence of {len(v.paths)}")
+    return {"out": Value(type="picture", paths=[v.paths[p.index]], meta={**v.meta, "frame": p.index})}, {}
+
+
+# ---- Redraw (GPU, stage_shot): a clay picture of a scene drawn as a finished still ------------------------------------------------------
+
+class RedrawProps(_Props):
+    prompt: str
+    people: Literal["clay", "none"] = "clay"     # draw the people the clay shows, or none (the clay's figures are other layers)
+    refs: list[dict[str, Any]] = Field(default_factory=list)
+    mentions: list[dict[str, Any]] = Field(default_factory=list)
+    width: int | None = None                     # None: 720 on the short side at the picture's aspect (the product's still size)
+    height: int | None = None
+    seed: int = 0                                # 0: a new seed each run (the take records it)
+    model_id: str | None = None                  # None: the measured default of the clay method (D186)
+    te_id: str | None = None
+
+
+def still_size(w: int, h: int) -> tuple[int, int]:
+    if w >= h:
+        return max(64, round(720 * w / h / 16) * 16), 720
+    return 720, max(64, round(720 * h / w / 16) * 16)
+
+
+def _asset_of(ctx: Ctx, v: Value) -> str:
+    if v.asset_id:
+        return v.asset_id
+    if ctx.backend is None:
+        raise ValueError("no backend to make the picture an asset")
+    return ctx.backend.import_file(files(ctx, v)[0])["id"]
+
+
+def _redraw_prepare(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    return {"picture": _asset_of(ctx, inputs["picture"])}
+
+
+def redraw_recipe(p: RedrawProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    meta = inputs["picture"].meta
+    if not (meta.get("stage_id") and meta.get("camera_id")):
+        raise ValueError("Redraw draws a picture of a scene — feed it a frame of a scene pass (G4)")
+    w, h = (p.width, p.height) if p.width and p.height else still_size(*meta.get("size", [1280, 720]))
+    return {"kind": "stage_shot", "stage_id": meta["stage_id"], "camera_id": meta["camera_id"], "passes": {"clay": prepared["picture"]},
+            "method": "clay", "empty": p.people == "none", "prompt_text": p.prompt, "refs": list(p.refs), "mentions": list(p.mentions),
+            "seeds": [p.seed], "width": w, "height": h, "model_id": p.model_id, "te_id": p.te_id}
+
+
+def _redraw_land(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
+    aid = job["result"]["asset_ids"][0]
+    path = ctx.backend.asset_path(aid) if ctx.backend else None
+    meta = {**inputs["picture"].meta, "seed": job["seed"]}
+    return {"out": Value(type="picture", asset_id=aid, paths=[rel(ctx, path)] if path else [], meta=meta)}, {}
+
+
+# ---- Clip from depth (GPU, i2v with a depth guide): a clip from a start picture along a depth sequence, pictures held at frames ---------
+
+class ClipFromDepthProps(_Props):
+    prompt: str
+    model_id: str | None = None                  # None: the video model with a depth guide in this build (LTX-2.3 + its IC-LoRA)
+    frames: int | None = None                    # None: the guide's length on the model's 8k + 1 grid
+    fps: int | None = None                       # None: the guide's rate
+    width: int | None = None                     # None: the model's height at the guide's aspect, on the guide's grid
+    height: int | None = None
+    preset: str = "draft"
+    strength: float = Field(1.0, ge=0.0, le=1.0)
+    key_strength: float = Field(1.0, ge=0.0, le=1.0)
+    seed: int = 0
+
+
+def guided_spec(model_id: str | None, variant: str):
+    from ..models import registry
+    specs = [s for s in registry.video_specs() if s.recipes.guide_lora and registry.offered(s, variant)]
+    if model_id:
+        specs = [s for s in specs if s.id == model_id]
+    if not specs:
+        raise ValueError(f"no video model with a depth guide{f' named {model_id}' if model_id else ''} in this build")
+    return specs[0]
+
+
+def guided_size(w: int, h: int, height: int, mult: int) -> tuple[int, int]:
+    """The model's short side on the guide's short side, on the guided clip's grid (as `finals.plate_path_size`)."""
+    short = max(128, height - height % mult)
+    if w >= h:
+        return max(128, round(short * w / h / mult) * mult), short
+    return short, max(128, round(short * h / w / mult) * mult)
+
+
+def _clip_geometry(p: ClipFromDepthProps, guide: Value, variant: str) -> tuple[Any, int, int, int, int]:
+    spec = guided_spec(p.model_id, variant)
+    n = len(guide.paths)
+    gw, gh = guide.meta.get("size") or [1024, 576]
+    if p.width and p.height:
+        w, h = p.width, p.height
+    else:
+        w, h = guided_size(gw, gh, (spec.geometry.size or [1024, 576])[1], spec.recipes.guide_size_mult or spec.geometry.size_mult)
+    frames = p.frames or n + (-(n - 1) % 8)
+    fps = p.fps or int(guide.meta.get("rate") or 16)
+    return spec, w, h, frames, fps
+
+
+def _keys(inputs: dict[str, Value]) -> list[tuple[int, Value]]:
+    return sorted((int(k.split(":", 1)[1]), v) for k, v in inputs.items() if k.startswith("key:"))
+
+
+def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    from ..finals import plate_path_guide
+    _, w, h, frames, fps = _clip_geometry(p, inputs["guide"], ctx.variant)
+    out = here / "guide.mp4"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    plate_path_guide(files(ctx, inputs["guide"]), w, h, frames, out, fps)
+    return {"start": _asset_of(ctx, inputs["start"]), "guide": ctx.backend.import_file(out)["id"],
+            "keys": {f: _asset_of(ctx, v) for f, v in _keys(inputs)}}
+
+
+def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    spec, w, h, frames, fps = _clip_geometry(p, inputs["guide"], variant)
+    r: dict[str, Any] = {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": p.prompt, "frames": frames,
+                         "fps": fps, "width": w, "height": h, "preset": p.preset, "seeds": [p.seed],
+                         "guide": {"asset_id": prepared["guide"], "kind": "depth", "strength": p.strength}}
+    n = len(inputs["guide"].paths)
+    keys = [(f, a) for f, a in sorted(prepared["keys"].items()) if 0 < f < n]
+    if keys:
+        r["beats"] = [{"frame": min(frames - 1, f), "asset_id": a, "strength": p.key_strength} for f, a in keys]
+    return r
+
+
+def _clip_files(ctx: Ctx, clip_id: str) -> list[Path]:
+    from ..clips import ClipStore
+    from ..workspace import Workspace
+    store = ClipStore(Workspace(ctx.root))
+    c = store.get(clip_id)
+    if c is None:
+        raise ValueError(f"no clip {clip_id}")
+    return [store.frame_path(clip_id, i) for i in range(c.frames)]
+
+
+def _clip_land(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
+    cid = job["result"]["clip_id"]
+    r = job["recipe"]
+    meta = {**{k: v for k, v in inputs["guide"].meta.items() if k in ("final_id", "stage_id", "camera_id")},
+            "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
+    return {"out": Value(type="clip", clip_id=cid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
+
+
+# ---- Matte (GPU, matte_sequence): what is in front, on every frame of a clip --------------------------------------------------------------
+
+class MatteProps(_Props):
+    mode: Literal["subject", "text"] = "subject"    # BiRefNet's subject matte, or SAM 3 by words (full only)
+    text: str = "person"
+    threshold: float = Field(0.4, ge=0.05, le=0.95)
+
+
+def _matte_prepare(ctx: Ctx, p: MatteProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    return {}
+
+
+def matte_recipe(p: MatteProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    clip = inputs["clip"]
+    if not clip.clip_id:
+        raise ValueError("Matte runs over a clip the engine made")
+    return {"kind": "matte_sequence", "clip_id": clip.clip_id, "mode": p.mode, "text": p.text, "threshold": p.threshold}
+
+
+def _matte_land(ctx: Ctx, p: MatteProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
+    from ..clips import ClipStore
+    from ..workspace import Workspace
+    src = sorted((ClipStore(Workspace(ctx.root)).dir(inputs["clip"].clip_id) / "matte").glob("*.png"))
+    if not src:
+        raise ValueError("the matte job wrote no masks")
+    out = here / "out"                                   # the clip's matte/ is written again by the next matte: the take keeps its own
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    for s in src:
+        shutil.copyfile(s, out / s.name)
+    got = sorted(out.glob("*.png"))
+    return {"out": Value(type="mask", paths=[rel(ctx, x) for x in got], meta={**inputs["clip"].meta})}, {}
+
+
+# ---- Mask from depth (CPU): where a depth pass has something, grown -----------------------------------------------------------------
+
+DEPTH_EPS = 0.5 / 255                            # final_assembly's: anything nearer than the background's 0
+
+
+class MaskFromDepthProps(_Props):
+    eps: float = Field(DEPTH_EPS, ge=0.0, le=1.0)
+    grow: int = Field(0, ge=0, le=200)
+
+
+def _mask_from_depth(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..final_assembly import dilate, gray
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    paths = []
+    for i, src in enumerate(files(ctx, inputs["depth"])):
+        m = dilate(gray(src) > p.eps, p.grow)
+        Image.fromarray(m.astype(np.uint8) * 255, "L").save(out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    return {"out": Value(type="mask", paths=paths, meta=dict(inputs["depth"].meta))}, {}
+
+
+# ---- Over (CPU): a sequence laid over another through a matte, kept inside a region ----------------------------------------------------
+
+class OverProps(_Props):
+    soft: float = Field(0.0, ge=0.0, le=20.0)        # the matte's edge softened by this Gaussian radius (px)
+
+
+def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..final_assembly import gray, rgb, soft
+    bg, fg, mt = files(ctx, inputs["bg"]), files(ctx, inputs["fg"]), files(ctx, inputs["matte"])
+    region = files(ctx, inputs["region"]) if "region" in inputs else None
+    n = min(len(bg), len(fg))
+    out, cut = here / "out", here / "cut"
+    for d in (out, cut):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+    po, pc = [], []
+    for i in range(n):
+        base = rgb(bg[i])
+        h, w = base.shape[:2]
+        with Image.open(mt[min(i, len(mt) - 1)]) as im:
+            a = np.asarray(im.convert("L").resize((w, h), Image.BILINEAR), np.float32) / 255.0
+        if region is not None:
+            a = a * (gray(region[min(i, len(region) - 1)]) > 0.5)
+        if p.soft > 0:
+            a = soft(a, p.soft)
+        with Image.open(fg[i]) as im:
+            im = im.convert("RGB")
+            top = np.asarray(im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS), np.float32)
+        comp = base * (1 - a[..., None]) + top * a[..., None]
+        Image.fromarray(np.clip(comp + 0.5, 0, 255).astype(np.uint8)).save(out / f"{i:04d}.png")
+        Image.fromarray(np.clip(np.dstack([top, a * 255]) + 0.5, 0, 255).astype(np.uint8), "RGBA").save(cut / f"{i:04d}.png")
+        po.append(rel(ctx, out / f"{i:04d}.png"))
+        pc.append(rel(ctx, cut / f"{i:04d}.png"))
+    meta = dict(inputs["bg"].meta)
+    return {"out": Value(type="frames", paths=po, meta=meta), "cut": Value(type="frames", paths=pc, meta=meta)}, {}
+
+
+# ---- the catalogue ---------------------------------------------------------------------------------------------------------------------
+
+KINDS: dict[str, NodeKind] = {k.name: k for k in [
+    NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass),
+    NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame),
+    NodeKind("redraw", "Redraw", {"picture": "picture"}, {"out": "picture"}, RedrawProps, gpu=True,
+             prepare=_redraw_prepare, recipe=redraw_recipe, land=_redraw_land),
+    NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
+             keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land),
+    NodeKind("matte", "Matte", {"clip": "clip"}, {"out": "mask"}, MatteProps, gpu=True, prepare=_matte_prepare, recipe=matte_recipe,
+             land=_matte_land),
+    NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth),
+    NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,
+             optional=frozenset({"region"}), make=_over),
+]}
+
+
+def props_of(node: Node) -> BaseModel:
+    return KINDS[node.kind].props.model_validate(node.props)
+
+
+def props_key(node: Node) -> str:
+    """The properties as the fingerprint sees them: validated, defaults filled, so an omitted default and a written one fingerprint alike."""
+    return json.dumps(props_of(node).model_dump(by_alias=True), sort_keys=True)
+
+
+__all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "clip_from_depth_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
+           "redraw_recipe", "still_size"]

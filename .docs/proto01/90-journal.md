@@ -18247,3 +18247,30 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   card holds (167).
 - Out: `out/e78/stills_sheet.jpg`, `stills2_sheet.jpg`, `layout_sheet.jpg`, `layout_sheet_noref.jpg`, `clips_sheet.jpg`,
   `near_start.jpg`, `card_near.mp4`, `card_far.mp4`. Port 1420 free. Next waits on the author (steps 3 key, 4 cards in the street).
+## 2026-11-29 19:10 — proto03 → D210, D211; K0 GO: E77's crowd rebuilt as a node graph, identical to the product's run
+
+- Ask (the author, 2026-11-29): "every time we try to work out the UI and capabilities we end up making the application for a specific task
+  (like making a crowd, or walking, etc...)" — and, after an article on Blender replacing Photoshop / Premiere Pro / After Effects, how loom2
+  could look with Blender's structure as the target. Written read-only in `.docs/proto03` 00–08, answered the same day (09) → **D210**
+  (Blender's structure inside loom2, the AI as the shot's render engine — a graph of capability nodes, G7 *no feature names a task*, copy only,
+  the episode a FilmCraft bench of movie strips, waves K0–K11); the author's own proposal, one node editor on every level, answered in 10 and
+  accepted → **D211** (the Houdini way, the episode at the top; the stack and the graph both shown; renames as the waves go). Note: E77's
+  entry above names a "D210" for the late-entrant fix; that number was never recorded — D210 is proto03's, the late-entrant fix stays a
+  proposal and belongs to the *Animate figure* node (proto03 04 §6.3).
+- K0, on branch `k0-node-graph`: `orchestrator/loom2/nodegraph/` (the record with takes, seven node kinds — Scene pass, Frame, Redraw,
+  Clip from depth, Matte, Mask from depth, Over —, validation, order, fingerprints with staleness spreading downstream, a runner that keeps
+  what is made and runs each GPU node as one queued job of today's recipe kinds); the graph is content, `engine/spikes/k0/e77.graph.json`
+  (13 nodes, E77's words and seeds as properties); E77's five recorded jobs in `engine/spikes/k0/e77_jobs.json`; the spike
+  `engine/spikes/k0_graph.py`. No crowd word in the package (a test checks).
+- Offline: the graph's recipes equal E77's (stage_shot ×3, i2v with depth guide and two held stills, matte_sequence subject), the CPU nodes
+  on E77's own clip and matte give E77's `crowd_cut/` bit for bit (161 / 161 frames). 15 new tests; the offline suite 972 passed (6 min).
+- Rig (a private orchestrator on E76's spike copy, the engine alone on the card, Ollama idle with nothing loaded; one job at a time): 13 nodes
+  made, 5 jobs in 449 s of GPU time — Redraw 67.7 s (cold) / 9.4 / 9.3 s at ≤ 8.6 GB, Clip from depth 257.5 s at 8.3 GB, Matte 100.1 s at
+  5.0 GB; no fault. **Parity**: every job's ComfyUI prompt equals E77's with the ids mapped; the clay frames and the depth guide byte-identical;
+  **the pixels identical** — the three stills, the 161 clip frames, the 161 matte frames, Over's 161-frame cut-out (max difference 0).
+- Run again: 13 kept, nothing made. What-ifs: the matte's threshold changed → matte, over stale; a still's seed changed → that still, the clip,
+  the matte, over stale; the rest kept.
+- Not in K0: E77's compose also darkened the street by the clay's shadows and put Nora on top — two more general nodes (a shadow ratio, a
+  layer over with an offset); Clay's own render as a Scene pass (the passes are read from E77's finals). K0's Over shows the crowd onto the
+  bare street.
+- Verdict: **GO** for K1–K4 (proto03 07). Out: `engine/spikes/out/k0/k0_sheet.jpg`, `run.log`, `results.jsonl`. Port 8188 free.

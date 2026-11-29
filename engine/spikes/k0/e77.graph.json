@@ -1,0 +1,191 @@
+{
+ "schema_version": 1,
+ "id": "grf_k0_e77",
+ "name": "E77's crowd on grey, over the street — as a graph (K0)",
+ "nodes": [
+  {
+   "id": "clay",
+   "kind": "scene_pass",
+   "label": "the walkers' clay on a grey ground",
+   "props": {
+    "final_id": "fin_2b814db7",
+    "layer": "plate",
+    "pass": "clay"
+   }
+  },
+  {
+   "id": "depth",
+   "kind": "scene_pass",
+   "label": "the walkers' depth",
+   "props": {
+    "final_id": "fin_2b814db7",
+    "layer": "plate",
+    "pass": "depth"
+   }
+  },
+  {
+   "id": "street",
+   "kind": "scene_pass",
+   "label": "the built street through the same camera",
+   "props": {
+    "final_id": "fin_4174881a",
+    "layer": "plate",
+    "pass": "beauty"
+   }
+  },
+  {
+   "id": "f0",
+   "kind": "frame",
+   "props": {
+    "index": 0
+   },
+   "inputs": {
+    "frames": {
+     "node": "clay"
+    }
+   }
+  },
+  {
+   "id": "f80",
+   "kind": "frame",
+   "props": {
+    "index": 80
+   },
+   "inputs": {
+    "frames": {
+     "node": "clay"
+    }
+   }
+  },
+  {
+   "id": "f160",
+   "kind": "frame",
+   "props": {
+    "index": 160
+   },
+   "inputs": {
+    "frames": {
+     "node": "clay"
+    }
+   }
+  },
+  {
+   "id": "still0",
+   "kind": "redraw",
+   "props": {
+    "prompt": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "people": "clay",
+    "width": 1280,
+    "height": 720,
+    "seed": 77
+   },
+   "inputs": {
+    "picture": {
+     "node": "f0"
+    }
+   }
+  },
+  {
+   "id": "still80",
+   "kind": "redraw",
+   "props": {
+    "prompt": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "people": "clay",
+    "width": 1280,
+    "height": 720,
+    "seed": 77
+   },
+   "inputs": {
+    "picture": {
+     "node": "f80"
+    }
+   }
+  },
+  {
+   "id": "still160",
+   "kind": "redraw",
+   "props": {
+    "prompt": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light.",
+    "people": "clay",
+    "width": 1280,
+    "height": 720,
+    "seed": 77
+   },
+   "inputs": {
+    "picture": {
+     "node": "f160"
+    }
+   }
+  },
+  {
+   "id": "clip",
+   "kind": "clip_from_depth",
+   "props": {
+    "prompt": "The place has only the people the clay shows, no one else and no objects. A plain seamless studio backdrop of even mid-grey and a matching flat mid-grey floor, nothing else: no street, no buildings, no walls, no signs. Ordinary townspeople in everyday autumn clothes — coats, jackets, scarves, bags — walking; soft even light. The people walk as the sequence shows; the camera moves slowly through the place.",
+    "preset": "draft",
+    "seed": 2202230312
+   },
+   "inputs": {
+    "start": {
+     "node": "still0"
+    },
+    "guide": {
+     "node": "depth"
+    },
+    "key:80": {
+     "node": "still80"
+    },
+    "key:160": {
+     "node": "still160"
+    }
+   }
+  },
+  {
+   "id": "matte",
+   "kind": "matte",
+   "props": {
+    "mode": "subject",
+    "text": "person",
+    "threshold": 0.4
+   },
+   "inputs": {
+    "clip": {
+     "node": "clip"
+    }
+   }
+  },
+  {
+   "id": "region",
+   "kind": "mask_from_depth",
+   "props": {
+    "grow": 10
+   },
+   "inputs": {
+    "depth": {
+     "node": "depth"
+    }
+   }
+  },
+  {
+   "id": "over",
+   "kind": "over",
+   "props": {
+    "soft": 0.8
+   },
+   "inputs": {
+    "fg": {
+     "node": "clip"
+    },
+    "bg": {
+     "node": "street"
+    },
+    "matte": {
+     "node": "matte"
+    },
+    "region": {
+     "node": "region"
+    }
+   }
+  }
+ ]
+}

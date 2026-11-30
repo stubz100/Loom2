@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 13 · K3: Draft — the node editor and the stack
 
-Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5), **K3e done** — its figures; the matte, the over by depth and the shadows owed as **K3e-2** (§6). **Next: K3e-2.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5), **K3e done** (§6) and **K3e-2 done** (§7): a Layered draft composes the assembly's shot. **Next: K3f** (the rig). The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
 Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
 graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
 the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
@@ -27,7 +27,7 @@ the kind picked per shot version (`v.method`):
 | **K3b · Draft, reading** ✓ | Clay's *Process* becomes **Draft** (Q3b): the viewer, the **stack** beside it (Q6: the graph as a list, bottom to top, each item's state, its takes, its cost) and the **node editor** in the bottom area (switchable with the timeline) on the shot's draft graph; *Render the stale ▶* with the plan's minutes, Stop; a node picked in one is picked in the other | Vitest; e2e: a shot with a draft graph shows its nodes, their states and the run's cost; a run from the stack lands takes |
 | **K3c · Draft, editing** ✓ | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
 | **K3d · the shot's draft** ✓ | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
-| **K3e · Layered's figures** ✓ (figures, starter, parity; K3e-2 owed) | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
+| **K3e · Layered's figures** ✓ (+ K3e-2: matte, shade, over — the assembly's pixels) | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
 | **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
 
 Each wave leaves the app working; Process stays the way it is until K3d hides it.
@@ -111,3 +111,24 @@ Each wave leaves the app working; Process stays the way it is until K3d hides it
 - **K3e-2, owed:** the matte on a figure (Layered's `matte_sequence` runs over the final's own layer folder; a node needs it over its
   frames), *over by depth* (a figure laid over the plate where it is nearer, as the assembly does) and the shadows' ratio — then the Layered
   starter wires each figure over the plate into one sequence. Until then a Layered draft shows the plate and each performed figure apart.
+
+## 7. K3e-2 as built — the assembly as nodes
+
+- **Matte a performance** (`matte_performance`, GPU, several jobs): the engine's `matte_sequence` over each of the performance's batch clips
+  (Animate figure's `window` output names them, its windows and its frame), the masks stitched as the frames were, laid back into the
+  frame (fill 0). Layered matted the stitched window frames in one job; per batch is the same frames (SAM 3's tracking runs per batch).
+- **Where the depth differs** (`depth_difference`, CPU): a thing's silhouette — its depth pass against the bare place's (E23b's eps).
+  **Union of masks** (`mask_union`). **Shade** (`shade`, CPU): a picture times lit over unlit (the shadows' clay over the bare set's, the
+  floor 8/255), left as it is where the actors are (grown 2 px) — D106's ratio.
+- **Over** gains the assembly's options, its defaults unchanged (K0's graphs keep their takes): `grow` (the region grown before it holds
+  the matte: 36), `edge` (the softened matte kept within the hard one grown: 3), `contact` (D107: the top's feet set on the region's, one
+  move over the shot — the meta says the move).
+- **The Layered starter composes**: the plate's beauty, depth and clay and the shadows' lit clay as scene passes; per figure its depth,
+  silhouette and matte (the final's matte its take); the actors' union; Shade; one Over per figure on its silhouette, far to near (each
+  one's median depth on its silhouette at the first frame) — the last is *the shot*.
+- **The assembly's pixels.** Offline (`test_k3e2_assembly.py`): a small final composed by the nodes and by `assemble_frames` agree within
+  1 (Shade writes and Over reads: one rounding), the starter end to end too. **Followed** (`engine/spikes/k3e2_followed_pixels.py`, CPU only):
+  Shot v1's draft (fin_92d559c1, 28 nodes, every GPU node made) run on the CPU in ≈ 65 s gives the assembly's 161 frames — max |Δ| 1, mean
+  0.000; Nora's feet moved by (0, −21) as the assembly's; the same far-to-near order.
+- **Not in the nodes yet**: a nearer *prop* hiding a figure (the assembly cuts her alpha where a prop is nearer; Followed has no props) and
+  the composition's footage for Post (`comp_dir`). Both stay with the assembly until a wave needs them.

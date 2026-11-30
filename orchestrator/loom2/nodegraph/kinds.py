@@ -397,7 +397,8 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
                 paste_back(im.convert("RGB"), p.window[min(i, len(p.window) - 1)], fw, fh, (128, 128, 128)).save(out_dir / f"{i:04d}.png")
             op.append(rel(ctx, out_dir / f"{i:04d}.png"))
     meta = {**{k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "rate": int(guide.meta.get("rate") or 16), "seed": seed, "clips": clips}
-    return ({"out": Value(type="frames", paths=op or wp, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=wp, meta={**meta, "size": [gw, gh]})},
+    lay = {"window_boxes": p.window, "frame_size": [fw, fh]} if p.window else {}     # K3e-2: what a matte of it needs to lay it back
+    return ({"out": Value(type="frames", paths=op or wp, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=wp, meta={**meta, "size": [gw, gh], **lay})},
             {"job_ids": jobs, "seed": seed})
 
 
@@ -407,7 +408,8 @@ def _dry_figure(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value]) -> Ou
     gw, gh = guide.meta.get("size") or [848, 480]
     fw, fh = (p.frame_size or [gw, gh]) if p.window else (gw, gh)
     meta = {k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}
-    return {"out": Value(type="frames", paths=[""] * n, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=[""] * n, meta={**meta, "size": [gw, gh]})}
+    lay = {"window_boxes": p.window, "frame_size": [fw, fh]} if p.window else {}
+    return {"out": Value(type="frames", paths=[""] * n, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=[""] * n, meta={**meta, "size": [gw, gh], **lay})}
 
 
 # ---- Matte (GPU, matte_sequence): what is in front, on every frame of a clip --------------------------------------------------------------
@@ -445,6 +447,123 @@ def _matte_land(ctx: Ctx, p: MatteProps, inputs: dict[str, Value], job: dict[str
     return {"out": Value(type="mask", paths=[rel(ctx, x) for x in got], meta={**inputs["clip"].meta})}, {}
 
 
+# ---- Matte a performance (GPU, matte_sequence per batch): what is in front on every frame of a performance — K3e-2 -------------------
+# A performance is its batches' clips (Animate figure's `window` output names them): each clip matted (the engine's matte_sequence over a
+# clip), the masks stitched as the frames were, laid back into the frame where the figure was performed in a window (D163, fill 0).
+
+def _matte_perform(ctx: Ctx, p: MatteProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..clips import ClipStore
+    from ..finals import paste_back, stitch
+    from ..workspace import Workspace
+    fig = inputs["figure"]
+    clips = list(fig.meta.get("clips") or [])
+    if not clips:
+        raise ValueError("Matte a performance runs over a performance the engine made (its batches' clips)")
+    store = ClipStore(Workspace(ctx.root))
+    seqs, jobs = [], []
+    for k, cid in enumerate(clips):                                      # one at a time (rule 10)
+        job = ctx.backend.run_job({"kind": "matte_sequence", "clip_id": cid, "mode": p.mode, "text": p.text, "threshold": p.threshold})
+        jobs.append(job["id"])
+        keep = here / f"batch{k}"                                       # the clip's matte/ is written again by the next matte: the take keeps its own
+        shutil.rmtree(keep, ignore_errors=True)
+        keep.mkdir(parents=True)
+        for s in sorted((store.dir(cid) / "matte").glob("*.png")):
+            shutil.copyfile(s, keep / s.name)
+        seqs.append(sorted(keep.glob("*.png")))
+    got = stitch(seqs, len(fig.paths))
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    boxes, size = fig.meta.get("window_boxes"), fig.meta.get("frame_size")
+    paths = []
+    for i, src in enumerate(got):
+        with Image.open(src) as im:
+            m = im.convert("L")
+            (paste_back(m, boxes[min(i, len(boxes) - 1)], int(size[0]), int(size[1]), 0) if boxes and size else m).save(out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    meta = {k: v for k, v in fig.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer", "rate")}
+    return {"out": Value(type="mask", paths=paths, meta={**meta, "size": list(size) if boxes and size else fig.meta.get("size")})}, {"job_ids": jobs}
+
+
+def matte_performance_recipes(p: MatteProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> list[dict[str, Any]]:
+    clips = list(inputs["figure"].meta.get("clips") or []) or [PLAN_CLIP]
+    return [{"kind": "matte_sequence", "clip_id": c, "mode": p.mode, "text": p.text, "threshold": p.threshold} for c in clips]
+
+
+def _dry_matte_performance(ctx: Ctx, p: MatteProps, inputs: dict[str, Value]) -> Outputs:
+    fig = inputs["figure"]
+    return {"out": Value(type="mask", paths=[""] * len(fig.paths), meta={**fig.meta, "size": fig.meta.get("frame_size") or fig.meta.get("size")})}
+
+
+# ---- Where the depth differs (CPU): a thing's silhouette — its depth pass against the bare place's (E23b) — K3e-2 ---------------------
+
+class DepthDifferenceProps(_Props):
+    eps: float = Field(0.5 / 255, ge=0.0, le=1.0, description="How far the two depths must differ to count.", json_schema_extra=decl("differs by", step=0.001, more=True))
+    grow: int = Field(0, ge=0, le=200, description="The mask grown by this many pixels.", json_schema_extra=decl("grow", unit="px", step=1))
+
+
+def _depth_difference(ctx: Ctx, p: DepthDifferenceProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..final_assembly import dilate, gray
+    a, b = files(ctx, inputs["depth"]), files(ctx, inputs["bare"])
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    paths = []
+    for i in range(min(len(a), len(b))):
+        m = dilate(np.abs(gray(a[i]) - gray(b[i])) > p.eps, p.grow)
+        Image.fromarray(m.astype(np.uint8) * 255, "L").save(out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    return {"out": Value(type="mask", paths=paths, meta=dict(inputs["depth"].meta))}, {}
+
+
+def _dry_two(name: str, kind: str, a: str, b: str):
+    return lambda ctx, p, inputs: {"out": Value(type=kind, paths=[""] * min(len(inputs[a].paths), len(inputs[b].paths)), meta=dict(inputs[a].meta))}
+
+
+# ---- Union of masks (CPU) -------------------------------------------------------------------------------------------------------------
+
+class NoProps(_Props):
+    pass
+
+
+def _mask_union(ctx: Ctx, p: NoProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..final_assembly import gray
+    a, b = files(ctx, inputs["a"]), files(ctx, inputs["b"])
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    paths = []
+    for i in range(min(len(a), len(b))):
+        Image.fromarray((np.maximum(gray(a[i]), gray(b[i])) * 255 + 0.5).astype(np.uint8), "L").save(out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    return {"out": Value(type="mask", paths=paths, meta=dict(inputs["a"].meta))}, {}
+
+
+# ---- Shade (CPU): a picture darkened by lit over unlit — the shadows' ratio (D106) — K3e-2 ---------------------------------------------
+
+class ShadeProps(_Props):
+    floor: float = Field(8 / 255, ge=1 / 255, le=1.0, description="The unlit's least brightness the ratio divides by (dark corners stay put).",
+                         json_schema_extra=decl("floor", step=0.001, more=True))
+    keep: int = Field(2, ge=0, le=50, description="Where the actors are, grown by this, the picture is left as it is.", json_schema_extra=decl("keep around", unit="px", step=1))
+
+
+def _shade(ctx: Ctx, p: ShadeProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..final_assembly import dilate, gray, rgb
+    pic, lit, unlit = files(ctx, inputs["picture"]), files(ctx, inputs["lit"]), files(ctx, inputs["unlit"])
+    actors = files(ctx, inputs["actors"]) if "actors" in inputs else None
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    paths = []
+    for i in range(min(len(pic), len(lit), len(unlit))):
+        ratio = np.clip(gray(lit[i]) / np.maximum(p.floor, gray(unlit[i])), 0.0, 1.0)
+        if actors is not None:
+            ratio[dilate(gray(actors[min(i, len(actors) - 1)]) > 0.5, p.keep)] = 1.0
+        Image.fromarray(np.clip(rgb(pic[i]) * ratio[..., None] + 0.5, 0, 255).astype(np.uint8)).save(out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    return {"out": Value(type="frames", paths=paths, meta=dict(inputs["picture"].meta))}, {}
+
+
 # ---- Mask from depth (CPU): where a depth pass has something, grown -----------------------------------------------------------------
 
 DEPTH_EPS = 0.5 / 255                            # final_assembly's: anything nearer than the background's 0
@@ -472,10 +591,13 @@ def _mask_from_depth(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value], 
 
 class OverProps(_Props):
     soft: float = Field(0.0, ge=0.0, le=20.0, description="The matte's edge softened by this Gaussian radius.", json_schema_extra=decl("soft edge", unit="px", step=0.1))
+    grow: int = Field(0, ge=0, le=200, description="The region grown by this many pixels before it holds the matte (Layered: 36, E23b).", json_schema_extra=decl("region grown", unit="px", step=1))
+    edge: int = Field(0, ge=0, le=20, description="The softened matte kept within the hard matte grown by this (Layered: 3).", json_schema_extra=decl("edge kept", unit="px", step=1, more=True))
+    contact: bool = Field(False, description="Set the top's feet on the region's: one move over the shot, the median where both show (D107).", json_schema_extra=decl("feet on the region"))
 
 
 def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
-    from ..final_assembly import gray, rgb, soft
+    from ..final_assembly import contact_offset, dilate, gray, rgb, shift, soft
     bg, fg, mt = files(ctx, inputs["bg"]), files(ctx, inputs["fg"]), files(ctx, inputs["matte"])
     region = files(ctx, inputs["region"]) if "region" in inputs else None
     n = min(len(bg), len(fg))
@@ -484,25 +606,43 @@ def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
     po, pc = [], []
+    def matte(i: int, w: int, h: int) -> tuple[np.ndarray, np.ndarray | None]:
+        with Image.open(mt[min(i, len(mt) - 1)]) as im:
+            a = np.asarray(im.convert("L").resize((w, h), Image.BILINEAR), np.float32) / 255.0
+        r = None
+        if region is not None:
+            r = gray(region[min(i, len(region) - 1)]) > 0.5
+            a = a * (dilate(r, p.grow) if p.grow else r)
+        return a, r
+
+    dx = dy = 0.0
+    if p.contact and region is not None and n:                            # D107: the top's soles on the region's, one move over the shot
+        h0, w0 = rgb(bg[0]).shape[:2]
+        step = max(1, n // 24)
+        pairs = [matte(i, w0, h0) for i in range(0, n, step)]
+        dx, dy = contact_offset([r for _, r in pairs], [a for a, _ in pairs], h0)
     for i in range(n):
         base = rgb(bg[i])
         h, w = base.shape[:2]
-        with Image.open(mt[min(i, len(mt) - 1)]) as im:
-            a = np.asarray(im.convert("L").resize((w, h), Image.BILINEAR), np.float32) / 255.0
-        if region is not None:
-            a = a * (gray(region[min(i, len(region) - 1)]) > 0.5)
+        a, _ = matte(i, w, h)
+        hard = a
         if p.soft > 0:
             a = soft(a, p.soft)
+        if p.edge:
+            a = a * dilate(hard > 0.5, p.edge)
         with Image.open(fg[i]) as im:
             im = im.convert("RGB")
             top = np.asarray(im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS), np.float32)
+        if dx or dy:
+            top, a = shift(top, dx, dy), np.clip(shift(a, dx, dy), 0, 1)
         comp = base * (1 - a[..., None]) + top * a[..., None]
         Image.fromarray(np.clip(comp + 0.5, 0, 255).astype(np.uint8)).save(out / f"{i:04d}.png")
         Image.fromarray(np.clip(np.dstack([top, a * 255]) + 0.5, 0, 255).astype(np.uint8), "RGBA").save(cut / f"{i:04d}.png")
         po.append(rel(ctx, out / f"{i:04d}.png"))
         pc.append(rel(ctx, cut / f"{i:04d}.png"))
     meta = dict(inputs["bg"].meta)
-    return {"out": Value(type="frames", paths=po, meta=meta), "cut": Value(type="frames", paths=pc, meta=meta)}, {}
+    return {"out": Value(type="frames", paths=po, meta={**meta, **({"offset": [round(dx, 1), round(dy, 1)]} if dx or dy else {})}),
+            "cut": Value(type="frames", paths=pc, meta=meta)}, {}
 
 
 # ---- Picture / Sequence from the Bin (CPU): an asset as an input — K3a ---------------------------------------------------------------
@@ -638,6 +778,13 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
              placeholders=lambda p, i: {"reference": PLAN_ASSET, "guide": PLAN_ASSET}),
     NodeKind("matte", "Matte", {"clip": "clip"}, {"out": "mask"}, MatteProps, gpu=True, prepare=_matte_prepare, recipe=matte_recipe,
              land=_matte_land, dry=_dry_matte),
+    NodeKind("matte_performance", "Matte a performance", {"figure": "frames"}, {"out": "mask"}, MatteProps, gpu=True, prepare=_matte_prepare,
+             recipe=matte_performance_recipes, perform=_matte_perform, dry=_dry_matte_performance),
+    NodeKind("depth_difference", "Where the depth differs", {"depth": "frames", "bare": "frames"}, {"out": "mask"}, DepthDifferenceProps,
+             make=_depth_difference, dry=_dry_two("depth_difference", "mask", "depth", "bare")),
+    NodeKind("mask_union", "Union of masks", {"a": "mask", "b": "mask"}, {"out": "mask"}, NoProps, make=_mask_union, dry=_dry_two("mask_union", "mask", "a", "b")),
+    NodeKind("shade", "Shade (lit over unlit)", {"picture": "frames", "lit": "frames", "unlit": "frames", "actors": "mask"}, {"out": "frames"}, ShadeProps,
+             optional=frozenset({"actors"}), make=_shade, dry=lambda ctx, p, i: {"out": Value(type="frames", paths=[""] * len(i["picture"].paths), meta=dict(i["picture"].meta))}),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),
     NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,
              optional=frozenset({"region"}), make=_over, dry=_dry_over),

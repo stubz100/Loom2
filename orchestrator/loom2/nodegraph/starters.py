@@ -120,14 +120,24 @@ def _stage_entry(ws: Any, v: Any) -> dict[str, Any] | None:
 
 def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[tuple[Take, str, bool]]]]:
     """K3e: a Layered final as nodes — its plate's frames, and each figure performed: its placed reference and pose sequence into Animate
-    figure (the settings its batches ran with), the final's stitched frames kept as the take (made from the node as built)."""
-    from ..finals import FinalStore, PerformSettings
+    figure (the settings its batches ran with), the final's stitched frames kept as the take (made from the node as built). K3e-2: composed
+    as the assembly composes it — the plate shaded by the shadows' ratio (left as it is where the actors are), each figure matted (its matte
+    the take), laid over on its silhouette (the matte inside it grown 36 px, softened, its feet on its figure's) far to near."""
+    from ..finals import FinalStore, MatteSettings, PerformSettings
+    from ..recipes import matte_mode
     store = FinalStore(ws)
     nodes: list[Node] = []
     takes: dict[str, list[tuple[Take, str, bool]]] = {}
+    sp = lambda nid, layer, name, label, at: Node(id=nid, kind="scene_pass", label=label, props={"final_id": final.id, "layer": layer, "pass": name}, at=at)   # noqa: E731
     plate = next((x for x in final.layers if x.id == "plate" and x.status == "done"), None)
+    shadows = next((x for x in final.layers if x.kind == "shadows" and x.passes.get("clay")), None)
     if plate is not None:
-        nodes.append(Node(id="plate", kind="scene_pass", label="the plate", props={"final_id": final.id, "layer": "plate", "pass": "beauty"}, at=[520.0, -160.0]))
+        nodes.append(sp("plate", "plate", "beauty", "the plate", [520.0, -480.0]))
+        if plate.passes.get("depth"):
+            nodes.append(sp("plate_depth", "plate", "depth", "the plate's depth", [520.0, -400.0]))
+        if plate.passes.get("clay") and shadows is not None:
+            nodes.append(sp("plate_clay", "plate", "clay", "the bare set's clay", [520.0, -320.0]))
+            nodes.append(sp("shadow", shadows.id, "clay", "the lit clay", [520.0, -240.0]))
     job = getattr(ctx.backend, "job_record", None)
     w, h = final.size["w"], final.size["h"]
     for i, lay in enumerate(performed(final)):
@@ -148,9 +158,65 @@ def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[
             gw, gh = (r0.get("width") or w, r0.get("height") or h)
             t = Take(fingerprint="", at=final.updated_at, job_ids=[b["job_id"] for b in lay.batches if b.get("job_id")], seed=(first or {}).get("seed"),
                      outputs={"out": Value(type="frames", paths=[rel(ctx, x) for x in out], meta={**meta, "size": [w, h]}),
-                              "window": Value(type="frames", paths=[rel(ctx, x) for x in win], meta={**meta, "size": [gw, gh]})})
+                              "window": Value(type="frames", paths=[rel(ctx, x) for x in win], meta={**meta, "size": [gw, gh],
+                                              **({"window_boxes": lay.window, "frame_size": [w, h]} if lay.window else {})})})
             takes[lay.id] = [(t, "performance", True)]
+    _compose(store, ctx, final, nodes, takes, MatteSettings, matte_mode)
     return nodes, takes
+
+
+def _compose(store: Any, ctx: Ctx, final: Any, nodes: list[Node], takes: dict[str, list[tuple[Take, str, bool]]], MatteSettings: Any, matte_mode: Any) -> None:
+    """K3e-2: the figures matted and laid over the shaded plate, far to near (each one's median depth on its silhouette at the first frame)."""
+    have = {n.id for n in nodes}
+    if not {"plate", "plate_depth"} <= have:
+        return
+    figs = [lay for lay in performed(final) if lay.id in have and lay.passes.get("depth")]
+    sil: dict[str, str] = {}
+    for i, lay in enumerate(figs):
+        y = 220.0 * i
+        nodes.append(Node(id=f"{lay.id}_depth", kind="scene_pass", label=f"{lay.name}'s depth", props={"final_id": final.id, "layer": lay.id, "pass": "depth"}, at=[520.0, y + 110]))
+        nodes.append(Node(id=f"{lay.id}_silhouette", kind="depth_difference", label=f"{lay.name}'s silhouette", at=[780.0, y + 60],
+                          inputs={"depth": Ref(node=f"{lay.id}_depth"), "bare": Ref(node="plate_depth")}))
+        sil[lay.id] = f"{lay.id}_silhouette"
+        ms = lay.matte or MatteSettings()
+        nodes.append(Node(id=f"{lay.id}_matte", kind="matte_performance", label=f"{lay.name}'s matte", at=[520.0, y],
+                          props=_props("matte_performance", {"mode": matte_mode(ctx.variant), "text": ms.text, "threshold": ms.threshold}),
+                          inputs={"figure": Ref(node=lay.id, out="window")}))
+        got = sorted(store.matte_dir(final.id, lay.id).glob("*.png"))
+        if len(got) == final.frames:                                    # the matte the assembly read: the take
+            m = [j for b in lay.job_ids for j in [b] if j not in {x.get("job_id") for x in lay.batches}][-1:]
+            takes[f"{lay.id}_matte"] = [(Take(fingerprint="", at=final.updated_at, job_ids=m, outputs={"out": Value(
+                type="mask", paths=[rel(ctx, x) for x in got], meta={"final_id": final.id, "layer": lay.id, "size": [final.size["w"], final.size["h"]]})}), "matte", True)]
+    if not figs:
+        return
+    base = "plate"
+    if "shadow" in have:
+        actors = sil[figs[0].id]
+        for k, lay in enumerate(figs[1:], 1):                            # every actor's silhouette, one mask
+            nodes.append(Node(id=f"actors_{k}", kind="mask_union", label="the actors", at=[1040.0, -480.0 + 80 * k], inputs={"a": Ref(node=actors), "b": Ref(node=sil[lay.id])}))
+            actors = f"actors_{k}"
+        nodes.append(Node(id="shaded", kind="shade", label="the plate in its shadows", at=[780.0, -360.0],
+                          inputs={"picture": Ref(node="plate"), "lit": Ref(node="shadow"), "unlit": Ref(node="plate_clay"), "actors": Ref(node=actors)}))
+        base = "shaded"
+    for k, lay in enumerate(sorted(figs, key=lambda x: _nearness(store, final, x.id))):   # far to near: the depth pass is brighter nearer
+        nid = f"{lay.id}_over"
+        nodes.append(Node(id=nid, kind="over", label="the shot" if k == len(figs) - 1 else f"with {lay.name}", at=[1300.0, 220.0 * k],
+                          props={"grow": 36, "soft": 1.2, "edge": 3, "contact": True},
+                          inputs={"bg": Ref(node=base), "fg": Ref(node=lay.id), "matte": Ref(node=f"{lay.id}_matte"), "region": Ref(node=sil[lay.id])}))
+        base = nid
+
+
+def _nearness(store: Any, final: Any, lid: str) -> float:
+    """A figure's median depth on its silhouette at the first frame (0 when nothing shows)."""
+    import numpy as np
+    from ..final_assembly import DEPTH_EPS, gray
+    a = sorted(store.pass_dir(final.id, lid, "depth").glob("*.png"))
+    b = sorted(store.pass_dir(final.id, "plate", "depth").glob("*.png"))
+    if not a or not b:
+        return 0.0
+    dep = gray(a[0])
+    m = np.abs(dep - gray(b[0])) > DEPTH_EPS
+    return float(np.median(dep[m])) if m.any() else 0.0
 
 
 def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: Any = None) -> list[Node]:

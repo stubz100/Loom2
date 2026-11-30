@@ -18511,3 +18511,19 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Owed as K3e-2: the matte on a figure, over by depth, the shadows' ratio — then the starter composes the figures over the plate.
 - Tests: `test_k3e_figures.py` 4, K3d's route test (own → 422), e2e K3d + Layered offered. Offline 1014 passed, Vitest 866 passed, e2e
   99/99 alone; typecheck, lint, audits, agent docs clean; OpenAPI updated. Next: K3e-2.
+
+## 2026-11-30 22:49 — K3e-2: Layered's assembly as nodes — matte a performance, depth difference, union, shade, over's grow/edge/contact; Followed's shot equal (proto03 13)
+
+- New kinds: `matte_performance` (GPU, several jobs: `matte_sequence` over each batch clip, stitched, laid back into the frame),
+  `depth_difference` (a silhouette: depth against the bare place's), `mask_union`, `shade` (lit over unlit, left as it is on the actors,
+  D106); `over` gains `grow` / `edge` / `contact` (D107's feet), defaults unchanged so K0's takes hold. Animate figure's `window` output
+  carries its windows and frame for a matte of it.
+- The Layered starter composes: the plate's beauty/depth/clay and the shadows' lit clay, per figure its depth, silhouette and matte (the
+  final's matte its take), the actors' union, Shade, one Over per figure far to near — the last is *the shot*.
+- The assembly's pixels: offline (`test_k3e2_assembly.py` 4) a small final by the nodes and by `assemble_frames` within 1, the starter end
+  to end too. Followed (`engine/spikes/k3e2_followed_pixels.py`, CPU only, no job): Shot v1's draft (fin_92d559c1, 28 nodes, every GPU node
+  made) runs in ≈ 65 s and gives the assembly's 161 frames — max |Δ| 1, mean 0.000; Nora's feet moved (0, −21) as the assembly's; the same
+  far-to-near order. (The final's clip is RIFE-conformed to 24 fps: compared against the assembly's own 16 fps frames, run beside.)
+- Not in the nodes yet: a nearer prop hiding a figure (Followed has none), the composition's footage for Post.
+- Offline 1018 passed, e2e 99/99 alone; audits and agent docs clean; the API unchanged. Next: K3f (the rig — Followed's drafts rendered
+  through Draft against their Process jobs, one GPU job at a time).

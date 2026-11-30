@@ -6,7 +6,7 @@
 import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
-import { DraftCentre, DraftFoot, DraftStack } from './DraftView'
+import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from './DraftView'
 import { useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
@@ -282,7 +282,8 @@ function DraftBench() {
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
       <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet <CommandButton id="clay.draft.new" text /></div>}</div>
       {gid && <DraftFoot />}</section>
-    <section className="w-centre c-wide">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
+    <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
+    {gid ? <DraftInspector /> : <aside className="w-insp" data-testid="draft-inspector" />}{/* K3c: the picked node's settings, from their declarations */}
   </>
 }
 
@@ -293,7 +294,7 @@ export function ClayLayer() {
   const project = useSession((s) => s.project)
   useEffect(() => startClay(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>
-  const wide = rail === 'shot' && (!staged || mode !== 'scene')                // Process, Draft (and a shot with no scene) have no Inspector
+  const wide = rail === 'shot' && mode !== 'draft' && (!staged || mode !== 'scene')   // Process (and a shot with no scene) has no Inspector; K3c: Draft has one
   return (
     <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged || mode === 'draft' ? mode : 'scene') : undefined}>
       <ShotRail />

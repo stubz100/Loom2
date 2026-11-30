@@ -1,12 +1,20 @@
 // K3b (D210, proto03 13): Clay's Draft — the open shot version's draft graph (`ShotVersion.draft_graph_id`, the project's `graphs/<id>.json`),
 // its plan (each node's state and what a GPU node not done costs, K2c), the kinds' catalogue (K3a) and the node picked — one pick for the
 // stack and the node editor (Q6: both at once). A run is the server's (K2b): this store starts and stops it and follows `graph.updated`.
+// K3c: the edits — each one made on a copy of the record and sent whole with the revision it was made from (PUT /graphs/{gid}; a 409 says
+// someone or a run wrote since, and the draft is read again); packing a selection into a group is the server's (POST /graphs/{gid}/pack).
+// The editor shows one level (`path`: the groups opened, from the top); `chosen` is the editor's selection at that level, `target` what a
+// right-click or a dropped wire is about.
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { http, unwrap } from '../../api/client'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
-import { useSession } from '../../store/session'
+import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
+import { freeId, GROUP, GROUP_IN, GROUP_OUT, levelOf, NEW_PORT } from './draftLayout'
+
+export type Pos = { x: number; y: number }
+export interface DraftTarget { node?: string; edge?: { node: string; input: string }; at?: Pos; take?: number }
 
 export interface DraftState {
   gid: string | null
@@ -14,6 +22,9 @@ export interface DraftState {
   plan: GraphPlan | null
   kinds: GraphKind[]
   selected: string | null                       // a flat id (`group/inner` inside a group)
+  path: string[]                                // K3c: the editor's level — the groups opened, from the top
+  chosen: string[]                              // K3c: the editor's selection at its level (ids at the level)
+  target: DraftTarget | null                    // K3c: what a right-click is about
   error: string | null
   load: (gid: string | null) => Promise<void>
   refresh: () => Promise<void>
@@ -22,55 +33,174 @@ export interface DraftState {
   stop: () => Promise<void>
   newDraft: () => Promise<void>
   onGraphUpdated: (d: { id?: string; event?: string }) => void
+  // K3c: the edits (true when the server took them)
+  edit: (f: (nodes: GraphNode[], g: Graph) => void, path?: string[]) => Promise<boolean>   // at the editor's level, or `path`'s
+  addNode: (kind: string, at?: Pos, wire?: { node: string; socket: string; from: 'out' | 'in'; mine: string | null }) => Promise<string | null>
+  connect: (source: string, out: string, target: string, input: string) => Promise<boolean>
+  unwire: (node: string, input: string) => Promise<boolean>
+  // these take flat ids (`group/inner`): a node is edited where it sits, whichever level the editor shows
+  remove: (flats: string[]) => Promise<boolean>
+  setProp: (flat: string, key: string, value: unknown) => Promise<boolean>
+  setLabel: (flat: string, label: string) => Promise<boolean>
+  pickTake: (flat: string, index: number | null) => Promise<boolean>
+  move: (flat: string, at: Pos) => Promise<boolean>
+  pack: (ids: string[]) => Promise<boolean>
+  openGroup: (id: string) => void
+  up: (depth?: number) => void
+  setChosen: (ids: string[]) => void
+  setTarget: (t: DraftTarget | null) => void
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null
 
 const msg = (e: unknown) => String((e as { detail?: string })?.detail ?? (e as Error)?.message ?? e)
+const toast = (t: string) => useSession.getState().toast(t, 'error')
+export const flatOf = (path: readonly string[], id: string) => [...path, id].join('/')
 
-export const useDraft = create<DraftState>()((set, get) => ({
-  gid: null, graph: null, plan: null, kinds: [], selected: null, error: null,
-  load: async (gid) => {
-    if (gid === get().gid && get().graph) return
-    set({ gid, graph: null, plan: null, selected: null, error: null })
-    if (!get().kinds.length) void unwrap(http.GET('/graphs/kinds')).then((kinds) => set({ kinds })).catch(() => undefined)
-    if (gid) await get().refresh()
-  },
-  refresh: async () => {
-    const gid = get().gid
-    if (!gid) return
-    try {
-      const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid } } }))])
-      if (get().gid !== gid) return                                            // the shot moved on meanwhile
-      set({ graph, plan, error: null })
-    } catch (e) { set({ error: msg(e) }) }
-  },
-  select: (id) => set({ selected: id }),
-  run: async () => {
-    const gid = get().gid
-    if (!gid) return
-    try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { useSession.getState().toast(`Draft: ${msg(e)}`, 'error') }
-  },
-  stop: async () => {
-    const gid = get().gid
-    if (gid) { await unwrap(http.POST('/graphs/{gid}/stop', { params: { path: { gid } } })).catch(() => undefined); await get().refresh() }
-  },
-  newDraft: async () => {
-    const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
-    if (!s || !v) return
-    try {
-      const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: {} }))
-      await st.loadShots()
-      const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
-      await get().load(gid)
-    } catch (e) { useSession.getState().toast(`New draft: ${msg(e)}`, 'error') }
-  },
-  onGraphUpdated: (d) => {
-    if (!d.id || d.id !== get().gid) return
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
-  },
-}))
+export const useDraft = create<DraftState>()((set, get) => {
+  /** The level's node (at the editor's level) in a copy being edited. */
+  const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
+  return {
+    gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null,
+    load: async (gid) => {
+      if (gid === get().gid && get().graph) return
+      set({ gid, graph: null, plan: null, selected: null, path: [], chosen: [], target: null, error: null })
+      if (!get().kinds.length) void unwrap(http.GET('/graphs/kinds')).then((kinds) => set({ kinds })).catch(() => undefined)
+      if (gid) await get().refresh()
+    },
+    refresh: async () => {
+      const gid = get().gid
+      if (!gid) return
+      try {
+        const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid } } }))])
+        if (get().gid !== gid) return                                            // the shot moved on meanwhile
+        const path = keepPath(graph, get().path)
+        set({ graph, plan, path, error: null })
+      } catch (e) { set({ error: msg(e) }) }
+    },
+    select: (id) => set({ selected: id, target: null }),
+    run: async () => {
+      const gid = get().gid
+      if (!gid) return
+      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`Draft: ${msg(e)}`) }
+    },
+    stop: async () => {
+      const gid = get().gid
+      if (gid) { await unwrap(http.POST('/graphs/{gid}/stop', { params: { path: { gid } } })).catch(() => undefined); await get().refresh() }
+    },
+    newDraft: async () => {
+      const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
+      if (!s || !v) return
+      try {
+        const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: {} }))
+        await st.loadShots()
+        const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
+        await get().load(gid)
+      } catch (e) { toast(`New draft: ${msg(e)}`) }
+    },
+    onGraphUpdated: (d) => {
+      if (!d.id || d.id !== get().gid) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
+    },
+    edit: async (f, where) => {
+      const { gid, graph, path } = get()
+      if (!gid || !graph) return false
+      const copy = structuredClone(graph) as Graph
+      try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`Draft: ${msg(e)}`); return false }
+      try {
+        const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid } }, body: { graph: copy as never, base: graph.revision } }))
+        set({ graph: g })
+        void get().refresh()
+        return true
+      } catch (e) { toast(`Draft: ${msg(e)}`); void get().refresh(); return false }
+    },
+    addNode: async (kind, pos, wire) => {
+      let id: string | null = null
+      const ok = await get().edit((nodes) => {
+        id = freeId(nodes, kind)
+        const n: GraphNode = { id, kind, label: null, props: {}, inputs: {}, takes: [], graph: null, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null }
+        if (wire?.mine && wire.from === 'out') n.inputs[wire.mine] = { node: wire.node, out: wire.socket }       // a wire dropped from an output: the new node reads it
+        nodes.push(n)
+        if (wire?.mine && wire.from === 'in') at(nodes, wire.node).inputs[wire.socket] = { node: id, out: wire.mine }   // from an input: the new node feeds it
+      })
+      if (ok && id) set({ selected: flatOf(get().path, id) })
+      return ok ? id : null
+    },
+    connect: (source, out, target, input) => get().edit((nodes) => {
+      const src = at(nodes, source), dst = at(nodes, target)
+      let o = out, i = input
+      if (src.kind === GROUP_IN && o === NEW_PORT) {                                  // a new port of the group, typed as the input it feeds
+        const ports = ((src.props as { ports?: Record<string, string> }).ports ??= {})
+        o = uniq(Object.keys(ports), `${target}_${input}`)
+        ports[o] = typeOfInput(dst, input, get().kinds)
+      }
+      if (dst.kind === GROUP_OUT && i === NEW_PORT) i = uniq(Object.keys(dst.inputs), `${source}_${o}`)   // a new output of the group
+      dst.inputs[i] = { node: source, out: o }
+    }),
+    unwire: (node, input) => get().edit((nodes) => { delete at(nodes, node).inputs[input] }),
+    remove: (flats) => get().edit((nodes) => {
+      const ids = flats.map((f) => split(f).id)
+      const gone = new Set(ids.filter((i) => { const k = nodes.find((n) => n.id === i)?.kind; return k !== GROUP_IN && k !== GROUP_OUT }))
+      if (!gone.size) throw new Error("a group's own input and output stay")
+      for (let i = nodes.length - 1; i >= 0; i--) if (gone.has(nodes[i].id)) nodes.splice(i, 1)
+      for (const n of nodes) for (const [k, r] of Object.entries(n.inputs)) if (gone.has(r.node)) delete n.inputs[k]   // their wires go with them
+      set({ chosen: [], selected: null })
+    }, flats.length ? split(flats[0]).path : undefined),
+    setProp: (flat, key, value) => { const { path, id } = split(flat); return get().edit((nodes) => {
+      const p = at(nodes, id).props as Record<string, unknown>
+      if (value === null || value === undefined) delete p[key]; else p[key] = value                      // none: the declared default
+    }, path) },
+    setLabel: (flat, label) => { const { path, id } = split(flat); return get().edit((nodes) => { const n = at(nodes, id); n.label = label.trim() || null; if (n.kind === GROUP && n.graph) n.graph.name = label.trim() || n.graph.name }, path) },
+    pickTake: (flat, index) => { const { path, id } = split(flat); return get().edit((nodes) => { at(nodes, id).picked = index }, path) },
+    move: (flat, pos) => { const { path, id } = split(flat); return get().edit((nodes) => { at(nodes, id).at = [Math.round(pos.x), Math.round(pos.y)] }, path) },
+    pack: async (ids) => {
+      const { gid, graph, path } = get()
+      if (!gid || !graph || !ids.length) return false
+      const name = await askText({ title: `Group ${ids.length} node${ids.length === 1 ? '' : 's'}`, placeholder: 'the group\'s name', initial: 'a group' })
+      if (!name?.trim()) return false
+      try {
+        const g = await unwrap(http.POST('/graphs/{gid}/pack', { params: { path: { gid } }, body: { base: graph.revision, path, nodes: ids, name: name.trim() } }))
+        set({ graph: g, chosen: [] })
+        void get().refresh()
+        return true
+      } catch (e) { toast(`Group: ${msg(e)}`); void get().refresh(); return false }
+    },
+    openGroup: (id) => { const { graph, path } = get(); const n = graph ? levelOf(graph, path).find((x) => x.id === id) : null; if (n?.graph) set({ path: [...path, id], chosen: [], target: null }) },
+    up: (depth) => { const p = get().path; set({ path: p.slice(0, depth ?? Math.max(0, p.length - 1)), chosen: [], target: null }) },
+    setChosen: (ids) => { const c = get().chosen; if (ids.length !== c.length || ids.some((x, i) => x !== c[i])) set({ chosen: ids }) },
+    setTarget: (t) => set({ target: t }),
+  }
+})
+
+/** A flat id's level and its id there. */
+export function split(flat: string): { path: string[]; id: string } {
+  const parts = flat.split('/')
+  return { path: parts.slice(0, -1), id: parts[parts.length - 1] }
+}
+
+/** The opened groups that are still there after the record changed (a group deleted elsewhere closes). */
+function keepPath(graph: Graph, path: string[]): string[] {
+  const out: string[] = []
+  for (const id of path) { if (!levelOf(graph, out).some((n) => n.id === id && n.graph)) break; out.push(id) }
+  return out.length === path.length ? path : out
+}
+
+function uniq(taken: string[], base: string): string {
+  const b = base.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 36) || 'port'
+  let name = b, i = 2
+  while (taken.includes(name)) name = `${b}${i++}`
+  return name
+}
+
+function typeOfInput(n: GraphNode, input: string, kinds: GraphKind[]): string {
+  if (n.kind === GROUP) {
+    const gin = (n.graph?.nodes ?? []).find((x) => x.kind === GROUP_IN)
+    return ((gin?.props as { ports?: Record<string, string> } | undefined)?.ports ?? {})[input] ?? 'picture'
+  }
+  const k = kinds.find((x) => x.name === n.kind)
+  return (input.startsWith('key:') ? k?.keyed : k?.inputs[input]) ?? 'picture'
+}
 
 /** A node of the record by its flat id (`group/inner` walks into the groups). */
 export function nodeAt(graph: Graph | null, flat: string | null): GraphNode | null {
@@ -83,6 +213,12 @@ export function nodeAt(graph: Graph | null, flat: string | null): GraphNode | nu
     nodes = (found.graph?.nodes ?? []) as GraphNode[]
   }
   return found
+}
+
+/** The take a node shows and gives: the one picked while it is there (K3c: it holds), else the latest. */
+export function shownTake(n: GraphNode | null) {
+  if (!n?.takes.length) return undefined
+  return n.picked != null && n.picked < n.takes.length ? n.takes[n.picked] : n.takes.at(-1)
 }
 
 /** The run's state from the plan: running, and how much there is to make (GPU minutes, CPU nodes). */

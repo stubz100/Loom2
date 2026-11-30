@@ -1910,6 +1910,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/graphs/{gid}/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Graphs Pack
+         * @description K3c (proto03 13): the chosen nodes into a new group at their level — the wires through it become its ports, the takes go with
+         *     their nodes, every fingerprint stays (nothing turns stale).
+         */
+        post: operations["graphs_pack_graphs__gid__pack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/graphs/{gid}/plan": {
         parameters: {
             query?: never;
@@ -10004,6 +10025,23 @@ export interface components {
             /** Thumb */
             thumb: string | null;
         };
+        /**
+         * GraphPack
+         * @description K3c: nodes of one level packed into a new group.
+         */
+        GraphPack: {
+            /** Base */
+            base: number;
+            /**
+             * Name
+             * @default a group
+             */
+            name?: string;
+            /** Nodes */
+            nodes: string[];
+            /** Path */
+            path?: string[];
+        };
         /** GraphPlan */
         GraphPlan: {
             /** Id */
@@ -13014,6 +13052,8 @@ export interface components {
         };
         /** Node */
         "Node-Input": {
+            /** At */
+            at?: number[] | null;
             graph?: components["schemas"]["Graph-Input"] | null;
             /** Id */
             id: string;
@@ -13025,6 +13065,8 @@ export interface components {
             kind: string;
             /** Label */
             label?: string | null;
+            /** Picked */
+            picked?: number | null;
             /** Props */
             props?: {
                 [key: string]: unknown;
@@ -13034,6 +13076,8 @@ export interface components {
         };
         /** Node */
         "Node-Output": {
+            /** At */
+            at: number[] | null;
             graph: components["schemas"]["Graph-Output"] | null;
             /** Id */
             id: string;
@@ -13045,6 +13089,8 @@ export interface components {
             kind: string;
             /** Label */
             label: string | null;
+            /** Picked */
+            picked: number | null;
             /** Props */
             props: {
                 [key: string]: unknown;
@@ -22356,6 +22402,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["loom2__routes__graphs__Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_pack_graphs__gid__pack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GraphPack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph-Output"];
                 };
             };
             /** @description Validation Error */

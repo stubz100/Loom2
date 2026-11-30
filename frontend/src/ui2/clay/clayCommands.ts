@@ -1,7 +1,8 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, Box, Clapperboard, Copy, FilePlus, Film, Hammer, Layers, Library, Network, Pencil, Play, Save, SaveAll, Square, SquarePlus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink } from 'lucide-react'
+import { flatOf, nodeAt, split, useDraft } from './draftStore'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
@@ -10,6 +11,14 @@ import { useClay } from './clayStore'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
+// K3c: Draft's targets — a right-clicked node or wire (`target`, flat ids), else the editor's selection (its level), else the node picked
+const d = () => useDraft.getState()
+const drafting = () => open() && c().mode === 'draft' && !!d().graph
+const nodeTarget = () => d().target?.node ?? d().selected
+const chosenFlat = () => d().chosen.map((id) => flatOf(d().path, id))
+const removable = () => { const t = d().target?.node, ch = chosenFlat(); return t ? (ch.includes(t) ? ch : [t]) : ch.length ? ch : d().selected ? [d().selected!] : [] }
+const groupable = () => { const ch = d().chosen, t = d().target?.node; return ch.length ? ch : t && split(t).path.join('/') === d().path.join('/') ? [split(t).id] : [] }
+const groupTarget = () => { const t = nodeTarget(); return t && nodeAt(d().graph, t)?.graph ? t : null }
 
 registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
@@ -31,6 +40,25 @@ registerCommands([
     run: () => void import('./draftStore').then((m) => m.useDraft.getState().run()) },
   { id: 'clay.draft.stop', scope: 'clay', label: 'Stop', icon: Square, placement: ['panel'], when: () => open() && c().mode === 'draft',
     hint: 'the run stops after the node in hand; what it made stays', run: () => void import('./draftStore').then((m) => m.useDraft.getState().stop()) },
+  // K3c (proto03 13): editing the draft — they act on what was right-clicked (`target`), else the editor's selection or the node picked
+  { id: 'clay.draft.add', scope: 'clay', label: 'Add a node…', icon: Plus, placement: ['panel', 'context'], when: drafting,
+    hint: 'a node of any kind, at the pointer — drag a wire from a socket onto empty space for the kinds that take it',
+    run: () => void import('./draftMenus').then((m) => m.openAddMenu()) },
+  { id: 'clay.draft.remove', scope: 'clay', label: 'Remove', icon: Trash2, placement: ['context', 'inspector'], danger: true, when: () => drafting() && removable().length > 0,
+    hint: 'the node and its wires (its takes go with it)', run: () => void d().remove(removable()) },
+  { id: 'clay.draft.unwire', scope: 'clay', label: 'Remove the wire', icon: Unlink, placement: ['context'], when: () => drafting() && !!d().target?.edge,
+    run: () => { const e = d().target?.edge; if (e) void d().unwire(e.node, e.input) } },
+  { id: 'clay.draft.group', scope: 'clay', label: 'Group…', icon: Group, placement: ['panel', 'context'], when: () => drafting() && groupable().length > 0,
+    hint: "the chosen nodes into a group: the wires through it become its ports, nothing turns stale (shift-click or drag a box to choose several)",
+    run: () => void d().pack(groupable()) },
+  { id: 'clay.draft.open', scope: 'clay', label: 'Open the group', icon: FolderOpen, placement: ['context', 'inspector'], when: () => drafting() && !!groupTarget(),
+    hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); useDraft.setState({ path }); d().openGroup(id) } } },
+  { id: 'clay.draft.up', scope: 'clay', label: 'Up', icon: ArrowUpLeft, placement: ['panel'], when: () => drafting() && d().path.length > 0,
+    hint: 'out of the group, to the level that holds it', run: () => d().up() },
+  { id: 'clay.draft.pick', scope: 'clay', label: 'Pick this take', icon: Pin, placement: ['inspector'], when: () => drafting() && d().target?.take != null && !!nodeTarget(),
+    hint: 'the node holds this take: what it feeds reads it, whatever changes above it', run: () => { const n = nodeTarget(), t = d().target?.take; if (n && t != null) void d().pickTake(n, t) } },
+  { id: 'clay.draft.follow', scope: 'clay', label: 'Follow the settings', icon: PinOff, placement: ['inspector'], when: () => drafting() && nodeAt(d().graph, nodeTarget())?.picked != null,
+    hint: 'no take held: the node is made again when its settings or what feeds it change', run: () => { const n = nodeTarget(); if (n) void d().pickTake(n, null) } },
   // PO0 (D204): the compositor is the Post layer — the shot opened there (Clay keeps Scene · Process)
   { id: 'clay.toPost', scope: 'global', label: 'Post', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
     hint: "the shot's post-processing: its draft as layers — passes, effects, the voice, the output; Render the finished shot ▶",

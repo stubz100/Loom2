@@ -179,9 +179,17 @@ def order(g: Graph) -> list[Node]:
     return done
 
 
+def held(n: Node) -> Take | None:
+    """K3c: the take a node holds — the one picked, while it exists."""
+    return n.takes[n.picked] if n.picked is not None and n.picked < len(n.takes) else None
+
+
 def _fingerprints_flat(g: Graph, ctx: Ctx) -> dict[str, str]:
     fps: dict[str, str] = {}
     for n in order(g):
+        if (t := held(n)) is not None:
+            fps[n.id] = t.fingerprint                                             # K3c: a held take — what it feeds was made from it
+            continue
         kind = KINDS[n.kind]
         salt = kind.salt(ctx, kind.props.model_validate(n.props)) if kind.salt else ""
         body = {"kind": n.kind, "props": props_key(n), "inputs": {k: f"{fps[r.node]}:{r.out}" for k, r in sorted(n.inputs.items())}, "salt": salt}
@@ -207,7 +215,8 @@ class Planned:
 
 
 def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
-    """Each node's state: done (a take made from exactly this), stale (takes, none from this — something it reads changed), owed (none).
+    """Each node's state: done (a take made from exactly this, or the take picked — K3c: it holds), stale (takes, none from this — something
+    it reads changed), owed (none).
     With `costs` (and `ctx.estimate`), a GPU node not done also says what it would cost: its inputs are carried forward as what they will
     be (a take's outputs, else the kind's `dry` outputs — no files made, no job queued) and its recipe is estimated by the queue."""
     problems = validate(g)
@@ -219,7 +228,7 @@ def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
     values: dict[str, dict[str, Value]] = {}
     for n in order(flat):
         kind = KINDS[n.kind]
-        take = next((t for t in reversed(n.takes) if t.fingerprint == fps[n.id]), None)
+        take = held(n) or next((t for t in reversed(n.takes) if t.fingerprint == fps[n.id]), None)
         state = "done" if take else "stale" if n.takes else "owed"
         p = Planned(n, fps[n.id], state, kind.gpu, take)
         if costs:

@@ -1,6 +1,7 @@
 """The graph's record (rule 4: a file, a schema version, written atomically by its owner). Wires are kept on the input side, as a node's
 `inputs` naming the node and the output that feeds each one. K2a: a node of kind `group` holds a graph of its own (`graph`); inside it a
-`group_input` node gives the group's inputs (its `ports`: name → type) and a `group_output` node takes its outputs."""
+`group_input` node gives the group's inputs (its `ports`: name → type) and a `group_output` node takes its outputs. K3c: a node can hold a
+picked take (`picked`), and keeps where the node editor shows it (`at`)."""
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -54,6 +55,8 @@ class Node(BaseModel):
     inputs: dict[str, Ref] = Field(default_factory=dict)
     takes: list[Take] = Field(default_factory=list)
     graph: "Graph | None" = None                  # K2a: a group's own graph
+    picked: int | None = Field(None, ge=0)        # K3c: the take picked (its index) — the node holds it: what it feeds reads that take, whatever changes above
+    at: list[float] | None = Field(None, min_length=2, max_length=2)   # K3c: where the node editor shows it (x, y); none: laid out by depth. Not fingerprinted
 
 
 class Graph(BaseModel):

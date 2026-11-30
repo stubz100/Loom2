@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 13 · K3: Draft — the node editor and the stack
 
-Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3). **Next: K3c.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4). **Next: K3d.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
 Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
 graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
 the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
@@ -25,7 +25,7 @@ the kind picked per shot version (`v.method`):
 | --- | --- | --- |
 | **K3a · the starters' nodes** ✓ | `picture_to_clip` (From a still: i2v from a picture, its settings the I2V recipe's own declarations — one definition); an `asset` node (a Bin picture or clip as an input); `clip_from_depth` taking a guide that is already a sequence asset (One pass: the client's depth sequence); `redraw` taking the scene's other passes; the kinds' catalogue served (`GET /graphs/kinds`: sockets, GPU, the props declared) | offline: each node's recipe equals the recorded product job's (normalised as the queue parses it, the job's own seed named): the `for_shot` Fun-Camera clip, the `clip` depth clip, the `shot` still |
 | **K3b · Draft, reading** ✓ | Clay's *Process* becomes **Draft** (Q3b): the viewer, the **stack** beside it (Q6: the graph as a list, bottom to top, each item's state, its takes, its cost) and the **node editor** in the bottom area (switchable with the timeline) on the shot's draft graph; *Render the stale ▶* with the plan's minutes, Stop; a node picked in one is picked in the other | Vitest; e2e: a shot with a draft graph shows its nodes, their states and the run's cost; a run from the stack lands takes |
-| **K3c · Draft, editing** | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
+| **K3c · Draft, editing** ✓ | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
 | **K3d · the shot's draft** | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
 | **K3e · Layered's figures** | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
 | **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
@@ -47,3 +47,25 @@ Each wave leaves the app working; Process stays the way it is until K3d hides it
   carries its video asset (`asset_id`) for the viewer. The plan reads a Bin asset's record for its dry value, so a clip fed by a Bin picture is costed.
 - **Checks.** `test_k3b_draft.py` (the route, the frame), `ui2/clay/draft.test.ts` (a node by its flat id, the run's work, the layout, the link), e2e *Draft on
   Clay's shot bench* (made from the bench, the nodes and their costs, one pick, a run landing a picture's and a clip's take — `k3b-draft-before.png`, `k3b-draft.png`).
+
+## 4. K3c as built
+
+- **The record.** A node can hold a take (`Node.picked`, its index): what it feeds reads that take whatever changes above it, the node shows
+  *made*, and its fingerprint is the take's (`compile.held`); none picked, it follows its settings again (a take that is not there holds
+  nothing). A node keeps where the editor shows it (`Node.at`, not fingerprinted); without one it is laid out by depth.
+- **Packing** is the server's (`nodegraph/edit.py` `pack`, `POST /graphs/{gid}/pack` with the level's path and the revision): the chosen
+  nodes move into a new group with their takes, each wire in becomes an input port `<node>_<input>` typed as the input it feeds, each wire out
+  an output port `<node>_<output>` — every fingerprint stays, nothing turns stale (tests: E77's cut-out packed, and packed again inside).
+  Every other edit is the client's, made on a copy and sent whole with its revision (409: read again).
+- **The node editor** draws a wire where the type feeds the socket (a clip is also frames; a group's ports take any; the + socket of a
+  group's own input or output makes a new port); a wire dropped on empty space opens the Add menu of the kinds it fits and wires the new
+  node; nodes drag (their places kept), shift-click or a box chooses several; right-click a node (Open the group · Group… · Remove), a wire
+  (Remove the wire) or the pane (Add a node… · Group… · Up). Double-click opens a group; the path above the editor (and ◂ Up) goes back.
+- **The Inspector** (Draft has one now) draws the picked node's settings from the kinds' declarations (K1: label, ? help, range, choices,
+  default — nothing written in the form; a value equal to its default is not written), names the node, lists what feeds it, its takes (click:
+  hold it; *Follow the settings*), Remove. A list or an object (references, the camera, LoRA slots) is edited as JSON for now.
+- **A graph with a fault** still lists its nodes (state *waits*, the fault above the stack) — the plan used to come back empty.
+- **Faults found by the e2e and fixed:** a node added from a button landed on the one before (now laid out by depth); the editor did not
+  refit when its nodes changed; a shift-click choice was lost when the layout was recomputed; a double-click on a group never arrived — the
+  recomputed nodes had lost their measured size, so xyflow hid them for a frame and the second press fell through.
+- **Not yet:** keyed inputs (pictures held at frames) are wired in the record only; the + port socket is not in the e2e; ungrouping.

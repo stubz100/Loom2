@@ -1,15 +1,23 @@
 // K3b (D210/D211, proto03 13): Clay's Draft — the shot version's draft graph read three ways at once (Q6): the stack in the left column (the
-// graph as a list, bottom to top: each node's state, its takes, what it costs), the viewer (the picked node's latest take) and the node
-// editor in the bottom area (@xyflow/react, typed sockets, columns by depth). One pick for all three. Editing is K3c: here a node is picked,
-// the stale ones rendered (Render the stale ▶, the plan's minutes) and a run stopped.
-import { Handle, Position, ReactFlow, Background, Controls, type Edge, type NodeProps } from '@xyflow/react'
+// graph as a list, bottom to top: each node's state, its takes, what it costs), the viewer (the picked node's take) and the node editor in
+// the bottom area (@xyflow/react, typed sockets). One pick for all three.
+// K3c: editing — the node editor draws and removes wires (a wire fits where its type feeds the socket's), drags nodes (their places kept),
+// adds a node from the Add menu (a wire dropped on empty space offers the kinds that take it, and wires the new node), chooses several
+// (shift-click, a box) to pack into a group, opens a group (double-click, Open the group) and goes back (the path above it, ◂ Up); the
+// Inspector draws the picked node's settings from their declarations (K1: label, ? help, range, choices, default — nothing written here),
+// names it, lists what feeds it and its takes — a take picked is held (the node gives it, whatever changes above).
+import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type NodeChange, type NodeProps, type OnConnectEnd } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
-import type { Graph, GraphPlan, GraphPlanNode } from '../../api/types'
+import type { Graph, GraphNode, GraphPlan, GraphPlanNode, ParamCaps } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
-import { kindLabel, layoutDraft, STATE_LABEL, type CardT } from './draftLayout'
-import { draftWork, nodeAt, useDraft } from './draftStore'
+import { runCommand } from '../../frame/commands'
+import { Help } from '../../frame/Help'
+import { useSession } from '../../store/session'
+import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
+import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
+import { draftWork, nodeAt, shownTake, useDraft } from './draftStore'
 import './draft.css'
 
 const minutes = (s: number) => `≈ ${Math.max(1, Math.round(s / 60))} min`
@@ -24,7 +32,7 @@ export function DraftStack() {
   const { graph, plan, kinds, selected, select, error } = useDraft()
   if (error) return <div className="w-empty">The draft could not be read: {error}</div>
   if (!graph || !plan) return <div className="w-empty">Reading the draft…</div>
-  if (!plan.nodes.length) return <div className="w-empty" data-testid="draft-empty-graph">No nodes yet</div>
+  if (!plan.nodes.length) return <div className="w-empty" data-testid="draft-empty-graph">No nodes yet <CommandButton id="clay.draft.add" text /></div>
   const rows = [...plan.nodes].reverse()
   const groupOf = (id: string) => (id.includes('/') ? id.slice(0, id.lastIndexOf('/')) : '')
   return (
@@ -34,6 +42,7 @@ export function DraftStack() {
         const g = groupOf(n.id)
         const head = g && (i === 0 || groupOf(rows[i - 1].id) !== g) ? (nodeAt(graph, g)?.label ?? g) : null
         const cost = costOf(n)
+        const held = nodeAt(graph, n.id)?.picked
         return [
           head && <div key={`g:${g}`} className="d-group" data-group={g}>{head}</div>,
           <button key={n.id} type="button" role="option" aria-selected={selected === n.id} className={`d-item ${n.state}${selected === n.id ? ' picked' : ''}${g ? ' inner' : ''}`}
@@ -41,7 +50,7 @@ export function DraftStack() {
             <span className="d-name">{n.label ?? kindLabel(kinds, n.kind)}</span>
             <span className="d-kind">{n.gpu ? 'GPU' : ''}</span>
             <span className={`badge ${n.state}`}>{STATE_LABEL[n.state] ?? n.state}</span>
-            <span className="d-takes" data-takes={n.takes}>{n.takes ? `${n.takes} take${n.takes === 1 ? '' : 's'}` : ''}</span>
+            <span className="d-takes" data-takes={n.takes}>{n.takes ? `${n.takes} take${n.takes === 1 ? '' : 's'}${held != null ? ` · take ${held + 1} held` : ''}` : ''}</span>
             {cost && <span className="d-cost">{cost}</span>}
           </button>,
         ]
@@ -62,23 +71,24 @@ export function DraftFoot() {
   )
 }
 
-/** The picked node's latest take (or the draft's last node that has one). */
+/** The picked node's take — the one held, else the latest (or the draft's last node that has one). */
 function Viewer({ graph, plan, selected }: { graph: Graph; plan: GraphPlan; selected: string | null }) {
   const id = selected ?? [...plan.nodes].reverse().find((n) => n.takes > 0)?.id ?? null
   const node = nodeAt(graph, id)
-  const take = node?.takes.at(-1)
+  const take = shownTake(node)
   const val = take ? Object.values(take.outputs)[0] : undefined
   let body
   if (!node) body = <div className="w-empty">Pick a node</div>
-  else if (node.graph) body = <div className="w-empty">A group — its nodes are listed under its name</div>
+  else if (node.graph) body = <div className="w-empty">A group <CommandButton id="clay.draft.open" text /></div>
   else if (!take || !val) body = <div className="w-empty">Not made yet</div>
   else if (val.asset_id && val.type === 'clip') body = <video key={val.asset_id} src={api.assetUrl(val.asset_id)} controls loop muted data-testid="draft-video" />
   else if (val.asset_id) body = <img src={api.thumbUrl(val.asset_id, 1024)} alt="" draggable={false} data-testid="draft-picture" />
   else body = <div className="w-empty">{val.type}: {val.paths.length} file{val.paths.length === 1 ? '' : 's'}</div>
+  const ti = node && take ? node.takes.indexOf(take) : -1
   return (
-    <div className="d-viewer" data-testid="draft-viewer" data-node={id ?? ''}>
+    <div className="d-viewer" data-testid="draft-viewer" data-node={id ?? ''} data-take={ti}>
       {body}
-      {node && take && <div className="d-viewer-cap">{node.label ?? node.kind} · {node.takes.length} take{node.takes.length === 1 ? '' : 's'}{take.seconds ? ` · ${Math.round(take.seconds)} s` : ''}{take.seed != null ? ` · seed ${take.seed}` : ''}</div>}
+      {node && take && <div className="d-viewer-cap">{node.label ?? node.kind} · take {ti + 1} of {node.takes.length}{node.picked != null ? ' (held)' : ''}{take.seconds ? ` · ${Math.round(take.seconds)} s` : ''}{take.seed != null ? ` · seed ${take.seed}` : ''}</div>}
     </div>
   )
 }
@@ -86,29 +96,69 @@ function Viewer({ graph, plan, selected }: { graph: Graph; plan: GraphPlan; sele
 function Card({ data }: NodeProps<CardT>) {
   const rows = Math.max(data.ins.length, data.outs.length, 1)
   return (
-    <div className={`d-node ${data.state}${data.picked ? ' picked' : ''}${data.n.graph ? ' group' : ''}`} data-id={data.n.id} data-state={data.state} style={{ minHeight: 34 + rows * 18 }}>
-      <div className="d-node-head"><span className="lbl">{data.label}</span><span className={`badge ${data.state}`}>{STATE_LABEL[data.state] ?? data.state}</span></div>
+    <div className={`d-node ${data.state}${data.picked ? ' picked' : ''}${data.n.graph ? ' group' : ''}`} data-id={data.n.id} data-state={data.state} style={{ minHeight: 34 + rows * 18 }}
+      title={data.n.graph ? 'a group — double-click to open it' : undefined}>
+      <div className="d-node-head"><span className="lbl">{data.label}</span>{data.held && <span className="d-held" title="a take is held">held</span>}<span className={`badge ${data.state}`}>{STATE_LABEL[data.state] ?? data.state}</span></div>
       {data.ins.map((k, i) => <div key={`i${k}`} className="d-sock in" style={{ top: 34 + i * 18 }}>{k}
-        <Handle type="target" id={k} position={Position.Left} isConnectable={false} className={`t-${data.types[`i:${k}`] ?? 'any'}`} /></div>)}
+        <Handle type="target" id={k} position={Position.Left} className={`t-${data.types[`i:${k}`] ?? 'any'}`} /></div>)}
       {data.outs.map((k, i) => <div key={`o${k}`} className="d-sock out" style={{ top: 34 + i * 18 }}>{k}
-        <Handle type="source" id={k} position={Position.Right} isConnectable={false} className={`t-${data.types[`o:${k}`] ?? 'any'}`} /></div>)}
+        <Handle type="source" id={k} position={Position.Right} className={`t-${data.types[`o:${k}`] ?? 'any'}`} /></div>)}
     </div>
   )
 }
 const nodeTypes = { draft: Card }
 
-/** The node editor (reading): the draft's top level; a click picks the node (a group: its first node in the stack). */
-export function DraftEditor() {
-  const { graph, plan, kinds, selected, select } = useDraft()
-  const { nodes, edges } = useMemo(() => graph && plan ? layoutDraft(graph, plan, kinds, selected) : { nodes: [], edges: [] }, [graph, plan, kinds, selected])
-  if (!graph || !plan) return null
+function Editor({ graph, plan }: { graph: Graph; plan: GraphPlan }) {
+  const { kinds, selected, path, chosen, select, connect, openGroup, setChosen, edit } = useDraft()
+  const rf = useReactFlow()
+  useEffect(() => { setToFlow((p) => rf.screenToFlowPosition(p)); return () => setToFlow(null) }, [rf])
+  const laid = useMemo(() => layoutDraft(graph, plan, kinds, selected, path), [graph, plan, kinds, selected, path])
+  const [nodes, setNodes] = useState<CardT[]>(laid.nodes)
+  useEffect(() => {                                                                   // the record moved: its places, the choice kept
+    setNodes((prev) => laid.nodes.map((n) => { const p = prev.find((x) => x.id === n.id); return p ? { ...n, selected: p.selected, measured: p.measured } : n }))   // eslint-disable-line react-hooks/set-state-in-effect -- the record is the source; drags are local until dropped. Kept measured: a node not yet measured is hidden (a double-click's second press would miss it)
+  }, [laid])
+  const ids = laid.nodes.map((n) => n.id).join(' ')
+  useEffect(() => { const t = setTimeout(() => void rf.fitView({ padding: 0.2 }), 80); return () => clearTimeout(t) }, [ids, rf])   // a node added or removed: all of them in view, once measured
+  const typeOf = (id: string | null, handle: string | null | undefined, side: 'i' | 'o') => nodes.find((n) => n.id === id)?.data.types[`${side}:${handle}`]
+  const valid = (c: Connection | Edge) => c.source !== c.target && wireOk(typeOf(c.source, c.sourceHandle, 'o'), typeOf(c.target, c.targetHandle, 'i'))
+  const onConnectEnd: OnConnectEnd = (event, state) => {
+    if (state.isValid || state.toNode || !state.fromHandle?.id) return                // a wire dropped on empty space: the kinds it fits
+    const from = state.fromHandle, side = from.type === 'source' ? 'o' : 'i'
+    const type = typeOf(from.nodeId, from.id, side)
+    if (!type || type === 'any') return
+    const pt = 'changedTouches' in event ? event.changedTouches[0] : event
+    openAddMenu({ clientX: pt.clientX, clientY: pt.clientY }, { node: from.nodeId, socket: from.id!, from: side === 'o' ? 'out' : 'in', type })
+  }
   return (
-    <div className="d-editor" data-testid="draft-editor">
-      <ReactFlow<CardT, Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView minZoom={0.15} maxZoom={1.6} nodesDraggable={false} nodesConnectable={false}
-        deleteKeyCode={null} proOptions={{ hideAttribution: true }} onNodeClick={(_e, x) => select(x.data.n.graph ? (plan.nodes.find((p) => p.id.startsWith(`${x.id}/`))?.id ?? x.id) : x.id)}>
-        <Background gap={24} />
-        <Controls showInteractive={false} />
-      </ReactFlow>
+    <ReactFlow<CardT, Edge> nodes={nodes} edges={laid.edges} nodeTypes={nodeTypes} fitView minZoom={0.15} maxZoom={1.6} deleteKeyCode={null} multiSelectionKeyCode="Shift" zoomOnDoubleClick={false}
+      proOptions={{ hideAttribution: true }} isValidConnection={valid} onConnect={(c) => void connect(c.source, c.sourceHandle ?? 'out', c.target, c.targetHandle ?? '')}
+      onConnectEnd={onConnectEnd} onNodesChange={(ch: NodeChange<CardT>[]) => setNodes((ns) => applyNodeChanges(ch, ns))}
+      onSelectionChange={({ nodes: sel }) => setChosen(sel.map((n) => n.id).sort())}
+      onNodeDragStop={(_e, _n, dragged) => void edit((level) => { for (const x of dragged) { const m = level.find((y) => y.id === x.id); if (m) m.at = [Math.round(x.position.x), Math.round(x.position.y)] } })}
+      onNodeClick={(_e, n) => select(n.data.flat)} onNodeDoubleClick={(_e, n) => { if (n.data.n.graph) openGroup(n.id) }}
+      onNodeContextMenu={(e, n) => nodeMenu(e, n.data.flat, !!n.data.n.graph)} onEdgeContextMenu={(e, x) => edgeMenu(e, x.target, x.targetHandle ?? '')}
+      onPaneContextMenu={(e) => paneMenu(e)} data-chosen={chosen.length}>
+      <Background gap={24} />
+      <Controls showInteractive={false} />
+    </ReactFlow>
+  )
+}
+
+/** The node editor: the path of groups opened (each a way back), the level's commands, the level's nodes. */
+export function DraftEditor() {
+  const { graph, plan, path, up } = useDraft()
+  if (!graph || !plan) return null
+  const names = path.map((_, i) => levelOf(graph, path.slice(0, i)).find((n) => n.id === path[i])?.label ?? path[i])
+  return (
+    <div className="d-editor" data-testid="draft-editor" data-path={path.join('/')}>
+      <div className="d-editor-bar">
+        <nav className="d-crumbs" aria-label="the groups opened">
+          <button type="button" className="link" disabled={!path.length} onClick={() => up(0)}>{graph.name}</button>
+          {names.map((n, i) => <span key={path[i]}> ▸ <button type="button" className="link" data-crumb={path[i]} disabled={i === path.length - 1} onClick={() => up(i + 1)}>{n}</button></span>)}
+        </nav>
+        <CommandButton id="clay.draft.add" text label="Add ▾" /><CommandButton id="clay.draft.group" text /><CommandButton id="clay.draft.up" text />
+      </div>
+      <div className="d-flow"><ReactFlowProvider key={path.join('/')}><Editor graph={graph} plan={plan} /></ReactFlowProvider></div>
     </div>
   )
 }
@@ -122,5 +172,101 @@ export function DraftCentre() {
       <Viewer graph={graph} plan={plan} selected={selected} />
       <DraftEditor />
     </div>
+  )
+}
+
+// ---- K3c: the Inspector ----------------------------------------------------------------------------------------------------------------
+
+type V = unknown
+const isText = (d: ParamCaps) => d.kind === 'text' || d.kind === 'model'
+
+/** One setting, drawn from its declaration; `onSet(null)` returns it to its default. Text commits when left, a number when left or Enter. */
+function Prop({ d, value, onSet }: { d: ParamCaps; value: V; onSet: (v: V) => void }) {
+  const models = useSession((s) => s.models)
+  const cur = value ?? d.default ?? null
+  const [draft, setDraft] = useState<string | null>(null)
+  const label = <label>{d.label}{d.help ? <> <Help text={d.help} /></> : null}</label>
+  const key = `${d.key}`
+  if (d.kind === 'toggle') {
+    return <>{<label />}<label className="chk" data-prop={key}><input type="checkbox" checked={!!cur} aria-label={d.label} onChange={(e) => onSet(e.target.checked === !!d.default ? null : e.target.checked)} /> {d.label}{d.help ? <> <Help text={d.help} /></> : null}</label></>
+  }
+  if (d.kind === 'choice') {
+    const opts = (d.options ?? []) as { value: string | number; label: string; hint?: string | null }[]
+    return <>{label}<select data-prop={key} aria-label={d.label} value={cur == null ? '' : String(cur)} onChange={(e) => { const o = opts.find((x) => String(x.value) === e.target.value); onSet(o == null || o.value === d.default ? null : o.value) }}>
+      {d.default == null && <option value="">the model's</option>}
+      {opts.map((o) => <option key={String(o.value)} value={String(o.value)} title={o.hint ?? undefined}>{o.label}</option>)}</select></>
+  }
+  if (d.kind === 'number' || d.kind === 'seed') {
+    const scale = d.scale ?? 1
+    const shown = draft ?? (cur == null ? '' : String(+(Number(Array.isArray(cur) ? cur[0] : cur) * scale).toFixed(6)))
+    const commit = () => {
+      if (draft === null) return
+      setDraft(null)
+      if (draft.trim() === '') { onSet(null); return }
+      let v = Number(draft) / scale
+      if (!Number.isFinite(v)) return
+      if (d.min != null) v = Math.max(d.min, v)
+      if (d.max != null) v = Math.min(d.max, v)
+      onSet(d.kind === 'seed' && d.key === 'seeds' ? [Math.round(v)] : v === d.default ? null : v)
+    }
+    return <>{label}<span className="d-num"><input type="number" data-prop={key} aria-label={d.label} value={shown} placeholder={d.default == null ? "the model's" : undefined}
+      min={d.min != null ? d.min * scale : undefined} max={d.max != null ? d.max * scale : undefined} step={d.step ?? (d.kind === 'seed' ? 1 : 'any')}
+      onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />{d.unit ? <small> {d.unit}</small> : null}</span></>
+  }
+  if (isText(d)) {
+    const shown = draft ?? (cur == null ? '' : String(cur))
+    const commit = () => { if (draft === null) return; setDraft(null); onSet(draft.trim() === '' ? null : draft) }
+    const long = d.key.includes('prompt') || d.key === 'negative'
+    const list = d.kind === 'model' ? `models-${key}` : undefined
+    return <>{label}{long
+      ? <textarea data-prop={key} aria-label={d.label} rows={3} value={shown} placeholder={d.placeholder ?? undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />
+      : <input data-prop={key} aria-label={d.label} value={shown} list={list} placeholder={d.placeholder ?? (d.default == null ? "the model's" : undefined)} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />}
+      {list && <datalist id={list}>{models.filter((m) => m.folder === 'diffusion_models' || m.folder === 'checkpoints').map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</datalist>}</>
+  }
+  // a list or an object (the references, the camera, LoRA slots): as JSON, kept when it reads
+  const shown = draft ?? (cur == null ? '' : JSON.stringify(cur))
+  const bad = draft !== null && draft.trim() !== '' && (() => { try { JSON.parse(draft); return false } catch { return true } })()
+  return <>{label}<textarea data-prop={key} aria-label={d.label} rows={2} className={bad ? 'bad' : ''} value={shown} onChange={(e) => setDraft(e.target.value)}
+    onBlur={() => { if (draft === null || bad) return; setDraft(null); onSet(draft.trim() === '' ? null : JSON.parse(draft)) }} /></>
+}
+
+function TakeThumb({ n, i, flat }: { n: GraphNode; i: number; flat: string }) {
+  const t = n.takes[i], v = Object.values(t.outputs)[0]
+  const held = n.picked === i
+  const act = () => { useDraft.getState().setTarget({ node: flat, take: i }); runCommand('clay.draft.pick') }
+  return (
+    <button type="button" className={`d-take${held ? ' held' : ''}${shownTake(n) === t ? ' shown' : ''}`} data-take={i} aria-pressed={held}
+      title={`take ${i + 1}${t.seed != null ? ` · seed ${t.seed}` : ''}${held ? ' — held' : ' — click: hold this take'}`} onClick={act}>
+      {v?.asset_id ? <img src={api.thumbUrl(v.asset_id, 256)} alt="" draggable={false} /> : <span>{v?.type ?? '—'}</span>}<small>{i + 1}</small>
+    </button>
+  )
+}
+
+/** The picked node: its name, its settings (declared), what feeds it, its takes (one held, or the latest), Remove. */
+export function DraftInspector() {
+  const { graph, kinds, selected, setProp, setLabel, setTarget } = useDraft()
+  const node = nodeAt(graph, selected)
+  const [name, setName] = useState<string | null>(null)
+  if (!graph || !selected || !node) return <aside className="w-insp d-insp" data-testid="draft-inspector"><div className="w-empty">Pick a node</div></aside>
+  const k = kinds.find((x) => x.name === node.kind)
+  const props = node.props as Record<string, V>
+  const target = () => setTarget({ node: selected })
+  return (
+    <aside className="w-insp d-insp" data-testid="draft-inspector" data-node={selected} onPointerDownCapture={target}>
+      <div className="d-insp-head">
+        <input className="d-insp-name" aria-label="the node's name" value={name ?? node.label ?? ''} placeholder={kindLabel(kinds, node.kind)}
+          onChange={(e) => setName(e.target.value)} onBlur={() => { if (name !== null) { void setLabel(selected, name); setName(null) } }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+        <small>{kindLabel(kinds, node.kind)}{k?.gpu ? ' · GPU' : ''}</small>
+      </div>
+      {node.graph && <div className="d-insp-sec"><span className="hint">{node.graph.nodes.length - 2} node{node.graph.nodes.length === 3 ? '' : 's'} inside</span> <CommandButton id="clay.draft.open" text /></div>}
+      {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">{k.props.map((d) => <Prop key={`${selected}:${d.key}`} d={d} value={props[d.key]} onSet={(v) => void setProp(selected, d.key, v)} />)}</div>}
+      {Object.keys(node.inputs).length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Inputs</div>
+        {Object.entries(node.inputs).map(([i, r]) => <div key={i} className="d-wire" data-input={i}><span>{i}</span> ← {r.node}{r.out !== 'out' ? `.${r.out}` : ''}</div>)}</div>}
+      {node.takes.length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Takes</div>
+        <div className="d-takes-strip" data-testid="draft-takes">{node.takes.map((_, i) => <TakeThumb key={i} n={node} i={i} flat={selected} />)}</div>
+        {node.picked != null && <CommandButton id="clay.draft.follow" text />}</div>}
+      <div className="d-insp-sec"><CommandButton id="clay.draft.remove" text /></div>
+    </aside>
   )
 }

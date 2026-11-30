@@ -60,6 +60,14 @@ class GraphPut(BaseModel):
     base: int = Field(ge=0)                        # the revision the edit was made from
 
 
+class GraphPack(BaseModel):
+    """K3c: nodes of one level packed into a new group."""
+    base: int = Field(ge=0)
+    path: list[str] = Field(default_factory=list)  # the level: group ids from the top
+    nodes: list[str] = Field(min_length=1)
+    name: str = Field("a group", min_length=1, max_length=200)
+
+
 class Deleted(BaseModel):
     deleted: bool
 
@@ -116,6 +124,29 @@ async def graphs_put(svc: Svc, gid: str, body: GraphPut):
     return g
 
 
+@router.post("/graphs/{gid}/pack", response_model=Graph)
+async def graphs_pack(svc: Svc, gid: str, body: GraphPack):
+    """K3c (proto03 13): the chosen nodes into a new group at their level — the wires through it become its ports, the takes go with
+    their nodes, every fingerprint stays (nothing turns stale)."""
+    from ..nodegraph.edit import pack
+    ws, _, _ = svc.require_project()
+    if _running(ws, gid):
+        raise HTTPException(409, "the graph is running — stop it or wait for it before editing")
+    g = await asyncio.to_thread(_get, ws, gid)
+    try:
+        packed, _gid = pack(g, body.path, body.nodes, body.name)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    try:
+        out = await asyncio.to_thread(GraphStore(ws.path).put, packed, body.base)
+    except RevisionConflict as e:
+        raise HTTPException(409, str(e))
+    svc.hub.broadcast("graph.updated", {"id": gid, "event": "edited", "revision": out.revision})
+    return out
+
+
 @router.delete("/graphs/{gid}", response_model=Deleted)
 async def graphs_delete(svc: Svc, gid: str):
     ws, _, _ = svc.require_project()
@@ -137,7 +168,15 @@ async def graphs_plan(svc: Svc, gid: str):
     live = _running(ws, gid)
     out: dict[str, Any] = {"id": gid, "revision": g.revision, "problems": problems, "nodes": [], "seconds": 0.0, "vram_gb": 0.0,
                            "running": live is not None, "node": live.node if live else None}
-    if problems:
+    if problems:                                                                  # K3c: still every node, waiting for the fault to be put right
+        from ..nodegraph import KINDS
+        from ..nodegraph.compile import flatten
+        try:
+            nodes = flatten(g).nodes
+        except ValueError:
+            nodes = g.nodes
+        out["nodes"] = [{"id": n.id, "kind": n.kind, "label": n.label, "state": "waits", "gpu": bool(KINDS[n.kind].gpu) if n.kind in KINDS else False,
+                         "fingerprint": "", "takes": len(n.takes)} for n in nodes]
         return out
     be = InProcessBackend(ws, cat, q, asyncio.get_running_loop(), gid)
     ctx = Ctx(root=ws.path, backend=be, variant=svc.app.settings.variant, estimate=be.estimate_from_thread)   # K3b: a Bin asset's dry reads its record

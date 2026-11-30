@@ -10985,6 +10985,44 @@
         "title": "GraphNode",
         "type": "object"
       },
+      "GraphPack": {
+        "description": "K3c: nodes of one level packed into a new group.",
+        "properties": {
+          "base": {
+            "minimum": 0.0,
+            "title": "Base",
+            "type": "integer"
+          },
+          "name": {
+            "default": "a group",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base",
+          "nodes"
+        ],
+        "title": "GraphPack",
+        "type": "object"
+      },
       "GraphPlan": {
         "additionalProperties": true,
         "properties": {
@@ -18403,6 +18441,22 @@
       "Node-Input": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
           "graph": {
             "anyOf": [
               {
@@ -18440,6 +18494,18 @@
             ],
             "title": "Label"
           },
+          "picked": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked"
+          },
           "props": {
             "additionalProperties": true,
             "title": "Props",
@@ -18463,6 +18529,22 @@
       "Node-Output": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
           "graph": {
             "anyOf": [
               {
@@ -18500,6 +18582,18 @@
             ],
             "title": "Label"
           },
+          "picked": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked"
+          },
           "props": {
             "additionalProperties": true,
             "title": "Props",
@@ -18520,7 +18614,9 @@
           "props",
           "inputs",
           "takes",
-          "graph"
+          "graph",
+          "picked",
+          "at"
         ],
         "title": "Node",
         "type": "object"
@@ -39207,6 +39303,59 @@
           }
         },
         "summary": "Graphs Put",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/{gid}/pack": {
+      "post": {
+        "description": "K3c (proto03 13): the chosen nodes into a new group at their level — the wires through it become its ports, the takes go with\ntheir nodes, every fingerprint stays (nothing turns stale).",
+        "operationId": "graphs_pack_graphs__gid__pack_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphPack"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Pack",
         "tags": [
           "graphs"
         ]

@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Locator } from '@playwright/test'
 import { api, appUrl, binTiles, centre, contextChoose, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
 
 interface AssetLite { id: string; job_id: string | null }
@@ -4253,6 +4254,93 @@ test("Draft on Clay's shot bench (K3b, D210/D211 · proto03 13): the version's d
   await expect(page.locator('[data-testid="draft-foot"]')).toContainText('Render the stale ▶')
   await expect(page.locator('[data-testid="draft-foot"]')).not.toContainText('node')
   await page.screenshot({ path: 'node_modules/.e2e/k3b-draft.png' })
+})
+
+test("Draft, editing (K3c, D210/D211 · proto03 13): a node added from the Add menu, wired by a drag, set in the Inspector from its declarations, rendered; a second take and the first one held; a wire dropped on empty space offers what takes it; two nodes grouped, the group opened and left; a wire removed", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Edit ${tag}`, scene: 'new' })
+  const made = await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})
+  const gid = made.versions[0].draft_graph_id
+  const g0 = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, nodes: [{ id: 'still', kind: 'picture_asset', props: { asset_id: pic }, at: [0, 0] }] } })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  const editor = page.locator('[data-testid="draft-editor"]'), insp = page.locator('[data-testid="draft-inspector"]')
+  const card = (id: string) => editor.locator(`.react-flow__node[data-id="${id}"]`)
+  await expect(card('still')).toBeVisible()
+  // Add ▾ — every kind; Picture to clip lands, picked in the Inspector
+  await editor.locator('.d-editor-bar button', { hasText: 'Add ▾' }).click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Picture to clip · GPU' }).click()
+  await expect(card('picture_to_clip')).toBeVisible()
+  await expect(insp).toHaveAttribute('data-node', 'picture_to_clip')
+  // a wire drawn from the picture's out to the clip's start
+  const drag = async (from: Locator, to: { x: number; y: number }) => {
+    const f = (await from.boundingBox())!
+    await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to.x, to.y, { steps: 12 })
+    await page.mouse.up()
+  }
+  const settled = async (l: Locator) => { let was = ''; await expect.poll(async () => { const b = JSON.stringify(await l.boundingBox()); const same = b === was; was = b; return same }, { intervals: [150] }).toBe(true) }
+  await settled(card('picture_to_clip'))                                                                      // the editor fits its nodes once measured
+  const startBox = (await card('picture_to_clip').locator('.react-flow__handle.target').first().boundingBox())!
+  await drag(card('still').locator('.react-flow__handle.source'), { x: startBox.x + startBox.width / 2, y: startBox.y + startBox.height / 2 })
+  await expect(editor.locator('.react-flow__edge')).toHaveCount(1)
+  // the Inspector's rows are the declarations (I2V's own labels); set the clip small and short
+  await expect(insp.locator('[data-testid="draft-props"] label', { hasText: /^camera/ })).toHaveCount(1)
+  const setText = async (key: string, v: string) => { const f = insp.locator(`[data-prop="${key}"]`); await f.fill(v); await f.blur() }
+  await setText('model_id', caps.defaults.i2v)
+  await setText('prompt_text', `drift ${tag}`)
+  for (const [k, v] of [['frames', '9'], ['fps', '16'], ['width', '832'], ['height', '480']]) await setText(k, v)
+  await expect.poll(async () => (await api<{ nodes: { id: string; props: Record<string, unknown> }[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'picture_to_clip')?.props,
+    { timeout: 10_000 }).toEqual({ prompt_text: `drift ${tag}`, frames: 9 })                          // a value equal to its declared default is the default: not written
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="picture_to_clip"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+  // a second take after a change; the first one held — what the node gives, whatever its settings say
+  await stack.locator('.d-item[data-id="picture_to_clip"]').click()
+  await setText('prompt_text', `drift slower ${tag}`)
+  await expect(stack.locator('.d-item[data-id="picture_to_clip"]')).toHaveAttribute('data-state', 'stale')
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(insp.locator('[data-testid="draft-takes"] .d-take')).toHaveCount(2, { timeout: 60_000 })
+  await insp.locator('[data-testid="draft-takes"] .d-take[data-take="0"]').click()
+  await expect(insp.locator('.d-take[data-take="0"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-testid="draft-viewer"]')).toHaveAttribute('data-take', '0')
+  await expect(stack.locator('.d-item[data-id="picture_to_clip"] .d-takes')).toHaveText('2 takes · take 1 held')
+  await expect(card('picture_to_clip').locator('.d-held')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/k3c-draft-edit.png' })
+  await insp.locator('button', { hasText: 'Follow the settings' }).click()
+  await expect(insp.locator('.d-take[aria-pressed="true"]')).toHaveCount(0)
+  // a wire from the clip's out dropped on empty space: the Add menu of what takes a clip
+  const pane = (await editor.locator('.d-flow').boundingBox())!
+  await drag(card('picture_to_clip').locator('.react-flow__handle.source'), { x: pane.x + pane.width / 2, y: pane.y + pane.height - 20 })
+  await expect(page.locator('.ctx-menu')).toContainText('Add — takes clip')
+  await page.keyboard.press('Escape')
+  // both chosen (shift-click) and grouped: the stack lists them under the group; the group opened and left
+  await card('still').click()
+  await card('picture_to_clip').click({ modifiers: ['Shift'] })
+  await editor.locator('.d-editor-bar button', { hasText: 'Group…' }).click()
+  await page.locator('.modal.ask input').fill('the move')
+  await page.locator('.modal.ask button.primary').click()
+  await expect(card('group')).toBeVisible()
+  await expect(stack.locator('.d-group')).toHaveText('the move')
+  await expect(stack.locator('.d-item[data-id="group/picture_to_clip"]')).toHaveAttribute('data-state', 'done')      // nothing turned stale
+  await card('group').dblclick()
+  await expect(editor).toHaveAttribute('data-path', 'group')
+  await expect(card('picture_to_clip')).toBeVisible()
+  await expect(editor.locator('.d-crumbs')).toContainText('the move')
+  await page.screenshot({ path: 'node_modules/.e2e/k3c-draft-group.png' })
+  // the wire inside removed from its right-click menu
+  const edge = editor.locator('.react-flow__edge').first()
+  const eb = (await edge.boundingBox())!
+  await edge.locator('.react-flow__edge-interaction').dispatchEvent('contextmenu', { clientX: eb.x + eb.width / 2, clientY: eb.y + eb.height / 2, button: 2 })
+  await page.locator('.ctx-menu button.item', { hasText: 'Remove the wire' }).click()
+  await expect(editor.locator('.react-flow__edge')).toHaveCount(0)
+  await expect(page.locator('[data-testid="draft-problems"]')).toContainText("its input 'start' is not connected")
+  await editor.locator('.d-editor-bar button[aria-label="Up"]').click()
+  await expect(editor).toHaveAttribute('data-path', '')
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {

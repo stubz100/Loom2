@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Graph, GraphKind, GraphPlan } from '../../api/types'
 import { placeOfHash } from './clayStore'
-import { draftWork, nodeAt } from './draftStore'
-import { layoutDraft } from './draftLayout'
+import { draftWork, nodeAt, shownTake, split } from './draftStore'
+import { freeId, kindsFor, layoutDraft, socketsOf, wireOk } from './draftLayout'
 
 const take = (aid: string) => ({ fingerprint: 'f', at: '2026-11-30T15:00:00Z', outputs: { out: { type: 'picture', asset_id: aid, paths: [], clip_id: null, meta: {} } }, seconds: 40, job_ids: [], seed: 7, vram_peak_gb: null })
 const graph = {
@@ -54,5 +54,40 @@ describe('K3b: Draft', () => {
   })
   it('opens a link to the shot in Draft', () => {
     expect(placeOfHash('#clay/shot/sht_1/draft')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'draft' })
+  })
+})
+
+describe('K3c: editing the draft', () => {
+  it('offers the kinds a dropped wire fits — from an output those that take it, from an input those that give it', () => {
+    expect(kindsFor(kinds, { from: 'out', type: 'picture' }).map((k) => `${k.kind.name}.${k.socket}`)).toEqual(['picture_to_clip.start'])
+    expect(kindsFor(kinds, { from: 'in', type: 'picture' }).map((k) => `${k.kind.name}.${k.socket}`)).toEqual(['picture_asset.out'])
+    expect(kindsFor(kinds, { from: 'out', type: 'clip' })).toEqual([])
+    expect(kindsFor(kinds)).toHaveLength(2)
+  })
+  it('draws a wire where the type feeds the socket — a clip is also frames; a group port takes any', () => {
+    expect([wireOk('clip', 'frames'), wireOk('frames', 'clip'), wireOk('picture', 'picture'), wireOk('any', 'mask'), wireOk(undefined, 'picture')]).toEqual([true, false, true, true, false])
+  })
+  it('names a new node after its kind, free at its level', () => {
+    expect(freeId(graph.nodes as never, 'picture_asset')).toBe('picture_asset')
+    expect(freeId([{ id: 'redraw' }, { id: 'redraw2' }] as never, 'redraw')).toBe('redraw3')
+  })
+  it("gives a group its ports, and a group's own input and output a + socket for a new port", () => {
+    const grp = { id: 'g', kind: 'group', inputs: {}, props: {}, takes: [], graph: { nodes: [
+      { id: 'in', kind: 'group_input', props: { ports: { start: 'picture' } }, inputs: {} }, { id: 'out', kind: 'group_output', props: {}, inputs: { clip: { node: 'x', out: 'out' } } }] } } as never
+    expect(socketsOf(grp, kinds)).toEqual({ ins: [['start', 'picture']], outs: [['clip', 'any']] })
+    expect(socketsOf((grp as { graph: { nodes: never[] } }).graph.nodes[0], kinds).outs).toEqual([['start', 'picture'], ['+', 'any']])
+  })
+  it('lays a group out inside, at kept places, with its flat ids', () => {
+    const { nodes } = layoutDraft(graph, plan, kinds, 'grp/a', ['grp'])
+    expect(nodes.map((n) => [n.id, n.data.flat, n.data.state, n.data.picked])).toEqual([['a', 'grp/a', 'stale', true]])
+    const moved = { ...graph, nodes: graph.nodes.map((n) => (n.id === 'clip' ? { ...n, at: [500, 40] } : n)) } as Graph
+    expect(layoutDraft(moved, plan, kinds, null).nodes.find((n) => n.id === 'clip')!.position).toEqual({ x: 500, y: 40 })
+  })
+  it('shows the held take, else the latest; a flat id splits into its level and id', () => {
+    const n = { takes: [take('a1'), take('a2')], picked: null } as never as Parameters<typeof shownTake>[0]
+    expect(Object.values(shownTake(n)!.outputs)[0].asset_id).toBe('a2')
+    expect(Object.values(shownTake({ ...n!, picked: 0 })!.outputs)[0].asset_id).toBe('a1')
+    expect(shownTake({ ...n!, picked: 5 })).toBe(n!.takes[1])                    // a take that is not there: the latest
+    expect(split('grp/inner/a')).toEqual({ path: ['grp', 'inner'], id: 'a' })
   })
 })

@@ -18453,3 +18453,22 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   (made from the bench, nodes, states and cost, one pick, a run landing a picture's and a clip's take). Offline 1001 passed, Vitest 859
   passed, e2e 97/97 alone; typecheck, lint, audits, agent docs clean; route snapshot + OpenAPI updated. Screenshots `k3b-draft-before.png`,
   `k3b-draft.png`. Next: K3c (Draft, editing).
+
+## 2026-11-30 16:47 — K3c: Draft, editing — the node editor edits, the Inspector from the declarations, a held take, groups packed and opened (proto03 13)
+
+- The record: `Node.picked` holds a take (what the node feeds reads it, whatever changes above; its fingerprint is the take's; none: it
+  follows again), `Node.at` keeps the editor's place (not fingerprinted). Packing is the server's (`nodegraph/edit.py` `pack`,
+  `POST /graphs/{gid}/pack`): the chosen nodes into a new group with their takes, the wires through it its typed ports — every fingerprint
+  kept (E77's cut-out packed, and again inside). Every other edit is the client's whole-graph PUT with its revision.
+- The node editor (Clay › Draft): wires drawn where the type feeds the socket (a group's + socket makes a port), a wire dropped on empty space
+  opens the Add menu of the kinds it fits and wires the new node; drag, shift-click / box choice; right-click a node, a wire or the pane
+  (commands clay.draft.add / remove / unwire / group / open / up / pick / follow, rule 3); double-click opens a group, the path above the
+  editor goes back. The Inspector draws the picked node's settings from the kinds' declarations (K1), names it, lists what feeds it and its
+  takes (click: hold; Follow the settings), Remove. A graph with a fault still lists its nodes (`waits`).
+- Faults found by the e2e and fixed: a node added from a button landed on the one before; the editor did not refit; a shift-click choice was
+  lost when the layout was recomputed; a double-click on a group never arrived (the recomputed nodes lost their measured size, xyflow hid them
+  for a frame). The test's own fault: a value equal to its declared default is not written (by design).
+- Tests: `test_k3c_editing.py` 4, `draft.test.ts` +6, e2e *Draft, editing* (add, wire, set, run, a second take and the first held, a loose
+  wire's Add menu, group, open, unwire, up). Offline 1005 passed, Vitest 865 passed, e2e 97/98 alone + the one (the cut from the Flow,
+  net::ERR_NO_BUFFER_SPACE) passed on its own; typecheck, lint, audits, agent docs clean; route snapshot + OpenAPI updated. Screenshots
+  `k3c-draft-edit.png`, `k3c-draft-group.png`. Next: K3d (the shot's draft from a starter, migration, Process hidden).

@@ -19,7 +19,11 @@
 .d-viewer { position: relative; display: grid; place-items: center; min-height: 0; background: var(--bg0); overflow: hidden; }
 .d-viewer img, .d-viewer video { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
 .d-viewer-cap { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--fg3); background: var(--bg1); padding: 1px 6px; border-radius: var(--radius); }
-.d-editor { position: relative; min-height: 0; border-top: 1px solid var(--line); background: var(--bg1); }
+.d-editor { position: relative; min-height: 0; border-top: 1px solid var(--line); background: var(--bg1); display: flex; flex-direction: column; }
+.d-editor-bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.d-crumbs { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg3); }
+.d-crumbs button.link:disabled { color: var(--fg); cursor: default; }
+.d-flow { position: relative; flex: 1; min-height: 0; }
 .d-node { position: relative; width: 190px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--bg2); color: var(--fg2); font-size: 11px; }
 .d-node.group { border-style: dashed; }
 .d-node.picked { border-color: var(--accent); color: var(--fg); }
@@ -35,3 +39,25 @@
 .react-flow__handle.t-clip { background: #5aa9e6; }
 .react-flow__handle.t-frames { background: #9b7fd9; }
 .react-flow__handle.t-mask { background: #8c8c8c; }
+/* K3c: editing — a held take, the Inspector */
+.d-held { font-size: 9px; color: var(--accent); }
+.react-flow__handle.t-any { background: var(--fg3); }
+.react-flow__node.selected .d-node { box-shadow: 0 0 0 2px var(--accent); }
+.d-insp { overflow: auto; }
+.d-insp-head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 6px; }
+.d-insp-name { font-size: 13px; }
+.d-insp-head small { color: var(--fg3); font-size: 11px; }
+.d-insp-sec { padding: 6px 12px; border-top: 1px solid var(--line); font-size: 12px; }
+.d-insp-h { font-size: 11px; color: var(--fg3); text-transform: uppercase; margin-bottom: 4px; }
+.d-props { display: grid; grid-template-columns: minmax(80px, auto) 1fr; gap: 4px 8px; align-items: center; }
+.d-props textarea, .d-props input:not([type=checkbox]), .d-props select { width: 100%; min-width: 0; }
+.d-props textarea.bad { outline: 1px solid var(--warn); }
+.d-num { display: flex; align-items: center; gap: 4px; }
+.d-wire { color: var(--fg2); }
+.d-wire span { color: var(--fg3); }
+.d-takes-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.d-take { position: relative; width: 56px; height: 40px; padding: 0; border: 2px solid transparent; border-radius: var(--radius); background: var(--bg0); overflow: hidden; color: var(--fg3); font-size: 10px; }
+.d-take img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.d-take small { position: absolute; right: 2px; bottom: 0; color: var(--fg); text-shadow: 0 0 2px #000; }
+.d-take.shown { border-color: var(--line2); }
+.d-take.held { border-color: var(--accent); }

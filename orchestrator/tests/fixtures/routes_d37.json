@@ -192,6 +192,7 @@
  "POST /finals/{fid}/plate/keys",
  "POST /finals/{fid}/rebuild",
  "POST /graphs",
+ "POST /graphs/{gid}/pack",
  "POST /graphs/{gid}/run",
  "POST /graphs/{gid}/stop",
  "POST /groups",

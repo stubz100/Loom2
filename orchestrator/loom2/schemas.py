@@ -394,7 +394,7 @@ class GraphPlanNode(Open):
     id: str
     kind: str
     label: str | None = None
-    state: str                                     # done · stale · owed · running
+    state: str                                     # done · stale · owed · running · waits (K3c: the graph has a fault — `problems`)
     gpu: bool
     fingerprint: str
     takes: int

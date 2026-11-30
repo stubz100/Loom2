@@ -18493,3 +18493,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   route's `own`; a Layered version's runs), Vitest +1, e2e *Draft from a starter* (an old Process link lands in Draft, One pass renders and
   runs, Settings shows Process again). Offline 1010 passed, Vitest 866 passed, e2e 99/99 alone; typecheck, lint, audits, agent docs clean;
   OpenAPI updated. Screenshot `k3d-one-pass.png`. Next: K3e (Layered's figures).
+
+## 2026-11-30 22:15 — K3e: Layered's figures as nodes — Animate figure (chained batches in one node), the Layered starter from a version's final; K3e-2 owed (proto03 13)
+
+- `animate_figure` (GPU, several jobs: `NodeKind.perform`, the runner calls it; the plan sums the estimates of `recipe`'s list): the placed
+  reference and the pose sequence in; Wan Animate's batches (`finals.plan_batches`), each after the first chained to the clip before, one at
+  a time; stitched; a windowed figure laid back into the frame (D163, `paste_back`). Outputs `out` and `window`; settings declared (Perform's
+  preset and pose strength `same_as perform.*`). `InProcessBackend.job_record` for a starter to read a performance's jobs.
+- Parity (`test_k3e_figures.py`, fixture from Followed's fin_92d559c1): Nora in her window and the man with the newspaper at the frame —
+  their three batches each (77, 77, 17) rebuilt equal the recorded `final_layer` jobs; the run chains, stitches 161 frames and lays the
+  window back (a fake backend); the plan's cost is the batches' sum.
+- The Layered starter (`layered`, and `own` for a Layered version with a final): the plate's frames and, per figure performed, its reference,
+  pose sequence and Animate figure as its batches ran, the final's frames kept as the take (made). `own` with nothing made answers 422; the
+  migration on open now asks it of every version, quietly. Draft's empty state offers Layered.
+- Followed (dry): Shot v1 → fin_92d559c1 (plate + 3 figures made), Shot v2 → fin_3dfcdecf (1), the other Shot v1 → fin_f12cbf31 (1);
+  0 faults. Shot v2's One pass runs stay in Process's history (a Layered final wins).
+- Owed as K3e-2: the matte on a figure, over by depth, the shadows' ratio — then the starter composes the figures over the plate.
+- Tests: `test_k3e_figures.py` 4, K3d's route test (own → 422), e2e K3d + Layered offered. Offline 1014 passed, Vitest 866 passed, e2e
+  99/99 alone; typecheck, lint, audits, agent docs clean; OpenAPI updated. Next: K3e-2.

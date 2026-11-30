@@ -38,6 +38,8 @@ registerCommands([
     hint: "the scene's passes → Redraw → Clip from depth on the scene's depth sequence (rendered first when missing)", run: () => void d().newDraft('one_pass') },
   { id: 'clay.draft.new.fromStill', scope: 'clay', label: 'From a still', icon: Film, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's still → Picture to clip, with Image to video's kept settings", run: () => void d().newDraft('from_still') },
+  { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
   { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "a draft with no nodes — add them in the node editor", run: () => void d().newDraft('empty') },
   { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => open() && c().mode === 'draft',

@@ -58,7 +58,9 @@ def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu:
         t0 = time.time()
         log(f"{n.id} ({kind.label}): {p.state}, making")
         on_event("node.making", {"node": n.id, "kind": n.kind, "gpu": kind.gpu})
-        if kind.gpu:
+        if kind.gpu and kind.perform is not None:                         # K3e: several jobs in one node (a performance's batches)
+            outputs, info = kind.perform(ctx, props, inputs, here)
+        elif kind.gpu:
             prepared = kind.prepare(ctx, props, inputs, here)
             recipe = kind.recipe(props, inputs, prepared, ctx.variant)
             job = ctx.backend.run_job(recipe)

@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 13 · K3: Draft — the node editor and the stack
 
-Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5). **Next: K3e.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5), **K3e done** — its figures; the matte, the over by depth and the shadows owed as **K3e-2** (§6). **Next: K3e-2.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
 Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
 graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
 the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
@@ -27,7 +27,7 @@ the kind picked per shot version (`v.method`):
 | **K3b · Draft, reading** ✓ | Clay's *Process* becomes **Draft** (Q3b): the viewer, the **stack** beside it (Q6: the graph as a list, bottom to top, each item's state, its takes, its cost) and the **node editor** in the bottom area (switchable with the timeline) on the shot's draft graph; *Render the stale ▶* with the plan's minutes, Stop; a node picked in one is picked in the other | Vitest; e2e: a shot with a draft graph shows its nodes, their states and the run's cost; a run from the stack lands takes |
 | **K3c · Draft, editing** ✓ | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
 | **K3d · the shot's draft** ✓ | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
-| **K3e · Layered's figures** | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
+| **K3e · Layered's figures** ✓ (figures, starter, parity; K3e-2 owed) | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
 | **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
 
 Each wave leaves the app working; Process stays the way it is until K3d hides it.
@@ -91,3 +91,23 @@ Each wave leaves the app working; Process stays the way it is until K3d hides it
   to One pass with a From a still branch — its 6 stills, 1 guided clip and 2 clips from a still as takes, the three GPU nodes *made*; its
   chosen still and clip were made elsewhere (the Layered final), so nothing is held; the three Layered versions with no runs wait for K3e.
   0 faults.
+
+## 6. K3e as built — and K3e-2 owed
+
+- **Animate figure** (`animate_figure`, GPU, several jobs — `NodeKind.perform`): the placed reference and the figure's pose sequence in; the
+  frames in Wan Animate's batches (`finals.plan_batches`), each after the first continuing the clip before it (`chain`), one job at a time;
+  the batches stitched (the carried frames dropped); a figure performed in its window (`window`, D163) laid back into the frame
+  (`finals.paste_back`). Outputs `out` (the frame's) and `window` (as performed). Its settings: the words, the model, Perform's preset and pose
+  strength (`same_as perform.*`), the seed, the frames, the windows. The plan sums its batches' estimates (`jobs`).
+- **Parity** (`test_k3e_figures.py`, `fixtures/k3e_followed_figures.json` from Followed's fin_92d559c1): Nora in her window and the man with
+  the newspaper at the frame — each of their three batches' recipes rebuilt equal the recorded `final_layer` jobs as the queue parsed them.
+- **The Layered starter** (`starter: layered`, and `own` for a Layered version with a final): the version's final (the latest made for
+  the shot and version with a figure performed) — the plate's frames (`scene_pass`), and per figure its reference, its pose sequence and
+  Animate figure with the settings its batches ran with (the prompt from its first batch's job), the final's stitched frames kept as the take
+  (made from the node as built). A Layered final wins over the version's One pass runs (they stay in Process's history). `own` with nothing
+  made says so (422) — the migration on open asks it of every version and stays quiet then.
+- **Followed** (dry, `engine/spikes/k3d_followed.py`): Shot v1 (final) → fin_92d559c1 — the plate and three figures made; Shot v2 →
+  fin_3dfcdecf (one figure); the other Shot v1 → fin_f12cbf31 (one figure); Cobbled street has nothing made. 0 faults.
+- **K3e-2, owed:** the matte on a figure (Layered's `matte_sequence` runs over the final's own layer folder; a node needs it over its
+  frames), *over by depth* (a figure laid over the plate where it is nearer, as the assembly does) and the shadows' ratio — then the Layered
+  starter wires each figure over the plate into one sequence. Until then a Layered draft shows the plate and each performed figure apart.

@@ -15,7 +15,7 @@ import { freeId, GROUP, GROUP_IN, GROUP_OUT, levelOf, NEW_PORT } from './draftLa
 
 export type Pos = { x: number; y: number }
 /** K3d (proto03 13): a draft's starter — `own` is the version's method's (One pass, From a still), filled from what it ran. */
-export type Starter = 'empty' | 'one_pass' | 'from_still' | 'own'
+export type Starter = 'empty' | 'one_pass' | 'from_still' | 'layered' | 'own'   // K3e: layered — the version's final, its figures performed
 /** The starter a version's method has (Layered comes with K3e, Speaking stays experimental). */
 export const starterOf = (method: string | null | undefined): 'one_pass' | 'from_still' | null => (method === 'one_pass' ? 'one_pass' : method === 'start_still' ? 'from_still' : null)
 /** The version ran something (its recipe has runs): a draft can be made from it without asking. */
@@ -37,7 +37,7 @@ export interface DraftState {
   select: (id: string | null) => void
   run: () => Promise<void>
   stop: () => Promise<void>
-  newDraft: (starter?: Starter) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran)
+  newDraft: (starter?: Starter, quiet?: boolean) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran)
   onGraphUpdated: (d: { id?: string; event?: string }) => void
   // K3c: the edits (true when the server took them)
   edit: (f: (nodes: GraphNode[], g: Graph) => void, path?: string[]) => Promise<boolean>   // at the editor's level, or `path`'s
@@ -94,7 +94,7 @@ export const useDraft = create<DraftState>()((set, get) => {
       const gid = get().gid
       if (gid) { await unwrap(http.POST('/graphs/{gid}/stop', { params: { path: { gid } } })).catch(() => undefined); await get().refresh() }
     },
-    newDraft: async (starter = 'empty') => {
+    newDraft: async (starter = 'empty', quiet = false) => {
       const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
       if (!s || !v) return
       try {
@@ -104,7 +104,7 @@ export const useDraft = create<DraftState>()((set, get) => {
         await st.loadShots()
         const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
         await get().load(gid)
-      } catch (e) { toast(`New draft: ${msg(e)}`) }
+      } catch (e) { if (!quiet) toast(`New draft: ${msg(e)}`) }   // K3e: the migration on open says nothing when there is nothing to make it from
     },
     onGraphUpdated: (d) => {
       if (!d.id || d.id !== get().gid) return
@@ -257,9 +257,9 @@ export function useDraftOfShot(): string | null {
   useEffect(() => {
     void useDraft.getState().load(gid)
     const v = useStory.getState().shotVersion()
-    if (!gid && key && v && v.method !== 'speaking' && hasRuns(v) && !migrated.has(key)) {   // K3d: a shot made before Draft — its draft from what it ran (the server picks the starter)
+    if (!gid && key && v && v.method !== 'speaking' && !migrated.has(key)) {   // K3d/K3e: a shot made before Draft — its draft from what it made (the server picks the starter; nothing made: nothing)
       migrated.add(key)
-      void useDraft.getState().newDraft('own')
+      void useDraft.getState().newDraft('own', true)
     }
   }, [gid, key])
   return gid

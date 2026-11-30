@@ -1,4 +1,4 @@
-"""K3d (D210, proto03 13): Followed's shots migrated to Draft, dry — every shot version of E76's copy of Followed built from its starter (the
+"""K3d / K3e (D210, proto03 13): Followed's shots migrated to Draft, dry — every shot version of E76's copy of Followed built from its starter (the
 version's method; filled from what it ran), validated and planned on the CPU; nothing is written to the project. Says, per version, the
 nodes, which take each node holds, and each node's state — a version's own still and clip should come out *made* (held), its draft
 runnable as it stands.
@@ -16,15 +16,21 @@ sys.path.insert(0, str(ROOT / "orchestrator"))
 
 from loom2.catalogue import Catalogue  # noqa: E402
 from loom2.nodegraph import Ctx, Graph, plan, validate  # noqa: E402
-from loom2.nodegraph.starters import build, starter_for  # noqa: E402
+from loom2.nodegraph.starters import build, final_of, starter_for  # noqa: E402
 from loom2.story import StoryStore  # noqa: E402
 from loom2.workspace import Workspace  # noqa: E402
 
 
 class Records:
-    """Only what a starter reads: the Catalogue's records."""
-    def __init__(self, cat: Catalogue) -> None:
+    """Only what a starter reads: the Catalogue's records and the queue's jobs (K3e: a performance's prompt and seed)."""
+    def __init__(self, cat: Catalogue, ws: Workspace) -> None:
+        import json
         self.cat = cat
+        q = json.loads(ws.queue_path.read_text(encoding="utf-8")) if ws.queue_path.is_file() else {"jobs": []}
+        self.jobs = {j["id"]: j for j in q.get("jobs", [])}
+
+    def job_record(self, jid: str) -> dict | None:
+        return self.jobs.get(jid)
 
     def asset_record(self, aid: str) -> dict:
         rec = self.cat.get(aid)
@@ -38,20 +44,21 @@ def main() -> int:
     ap.add_argument("--project", default=str(ROOT / "engine" / "spikes" / "out" / "e76" / "proj"))
     a = ap.parse_args()
     ws = Workspace(Path(a.project))
-    ctx = Ctx(root=ws.path, backend=Records(Catalogue(ws)))
+    ctx = Ctx(root=ws.path, backend=Records(Catalogue(ws), ws))
     bad = 0
     for s in StoryStore(ws).shots():
         for v in s.versions:
-            kind = starter_for(v.method, v)
+            final = final_of(ws, s.id, v)
+            kind = starter_for(v.method, v, final)
             runs = sum(len(x.runs) for x in (v.recipe.steps if v.recipe else []))
             head = f"{s.name} {v.id} ({v.method or 'layered'}, {v.state}, {runs} runs)"
             if kind is None:
-                print(f"{head}: no starter yet (Layered: K3e)")
+                print(f"{head}: nothing made yet — no draft by itself")
                 continue
-            nodes = build(ws, ctx, v, kind, v.words)
+            nodes = build(ws, ctx, v, kind, v.words, final)
             g = Graph.model_construct(schema_version=1, id="grf_check", name="check", nodes=nodes, revision=0)
             problems = validate(g)
-            print(f"{head}: {kind} — {len(nodes)} nodes")
+            print(f"{head}: {kind}{f' from {final.id}' if kind == 'layered' else ''} — {len(nodes)} nodes")
             if problems:
                 bad += 1
                 print("   problems:", "; ".join(problems))

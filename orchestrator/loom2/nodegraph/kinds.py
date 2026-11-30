@@ -56,6 +56,7 @@ class NodeKind:
     land: Callable[..., tuple[Outputs, Info]] | None = None   # GPU: (ctx, props, inputs, job, here) → outputs
     dry: Callable[..., Outputs] | None = None    # K2c: (ctx, props, inputs) → the outputs as they will be — no file made, no job queued
     placeholders: Callable[..., dict[str, Any]] = lambda p, i: {}   # K2c: GPU — the assets `prepare` would make, for an estimate
+    perform: Callable[..., tuple[Outputs, Info]] | None = None   # K3e: GPU of several jobs — (ctx, props, inputs, here) → outputs; `recipe` then lists them
 
 
 def rel(ctx: Ctx, p: Path) -> str:
@@ -303,6 +304,112 @@ def _clip_land(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], job: d
     return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
 
 
+# ---- Animate figure (GPU, i2v on a pose guide, chained): a character performed on its pose, in its window — K3e -------------------------
+# Layered's performance as one node (finals.character_recipe, E23a W1, D163): the placed reference and the figure's pose sequence in; the
+# frames in Wan Animate's batches, each after the first continuing the one before (`chain`); the batches stitched (the carried frames
+# dropped); a figure performed in its window laid back into the frame.
+
+class AnimateFigureProps(_Props):
+    prompt: str = Field("", description="The words it is performed with — the character's sheet and what the take is told.", json_schema_extra=decl("words"))
+    model_id: str | None = Field(None, description="The pose-driven video model; blank: this build's (Wan Animate).", json_schema_extra=decl("model"))
+    preset: str = Field("draft", json_schema_extra=decl(same_as="perform.preset"))
+    pose_strength: float = Field(1.0, ge=0.2, le=2.0, json_schema_extra=decl(same_as="perform.pose_strength"))
+    seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
+    frames: int | None = Field(None, ge=9, description="How many frames are performed; blank: the pose sequence's.", json_schema_extra=decl("frames", step=1))
+    window: list[list[float]] | None = Field(None, description="Per frame, the window [x0, y0, scale] the figure is performed in (D163); blank: at the frame's size.",
+                                             json_schema_extra=decl("windows", more=True))
+    frame_size: list[int] | None = Field(None, min_length=2, max_length=2, description="The frame a figure performed in a window is laid back into (w, h).",
+                                         json_schema_extra=decl("frame size", unit="px", more=True))
+
+
+def animate_spec(model_id: str | None, variant: str):
+    from ..models import registry
+    specs = [s for s in registry.animate_specs() if registry.offered(s, variant)]
+    if model_id:
+        specs = [s for s in specs if s.id == model_id]
+    if not specs:
+        raise ValueError(f"no pose-driven video model{f' named {model_id}' if model_id else ''} in this build")
+    return specs[0]
+
+
+def figure_batches(p: AnimateFigureProps, guide: Value) -> list[dict[str, int]]:
+    from ..finals import plan_batches
+    return plan_batches(p.frames or seq_len(guide))
+
+
+def figure_recipe(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str, batch: dict[str, int], clip_id: str | None) -> dict[str, Any]:
+    """One batch, as finals.character_recipe makes it (the guide's size: the window's, or the frame's)."""
+    from ..finals import CARRY
+    guide = inputs["guide"]
+    gw, gh = guide.meta.get("size") or [848, 480]
+    return {"kind": "i2v", "model_id": animate_spec(p.model_id, variant).id, "start_asset": prepared["reference"], "prompt_text": p.prompt,
+            "frames": batch["frames"], "fps": int(guide.meta.get("rate") or 16), "width": int(gw), "height": int(gh), "preset": p.preset, "seeds": [p.seed],
+            "guide": {"asset_id": prepared["guide"], "kind": "pose", "strength": p.pose_strength},
+            "chain": {"clip_id": clip_id, "carry": CARRY, "offset": batch["offset"]}}
+
+
+def animate_figure_recipes(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> list[dict[str, Any]]:
+    """Every batch's recipe (a later batch names the one before it: PLAN_CLIP until it is made — the plan's estimate)."""
+    bs = figure_batches(p, inputs["guide"])
+    return [figure_recipe(p, inputs, prepared, variant, b, None if k == 0 else PLAN_CLIP) for k, b in enumerate(bs)]
+
+
+def _figure_prepare(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    guide = inputs["guide"]
+    if guide.asset_id:
+        gid = guide.asset_id
+    else:                                                                # a pose sequence of frames: encoded as the guide video, as Layered does
+        from ..stages import encode_guide
+        out = here / "pose.mp4"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        encode_guide(files(ctx, guide), out, int(guide.meta.get("rate") or 16))
+        gid = ctx.backend.import_file(out)["id"]
+    return {"reference": _asset_of(ctx, inputs["reference"]), "guide": gid}
+
+
+def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    from ..finals import paste_back, stitch
+    prepared = _figure_prepare(ctx, p, inputs, here)
+    guide = inputs["guide"]
+    bs = figure_batches(p, guide)
+    clips: list[str] = []
+    jobs: list[str] = []
+    seed = None
+    for b in bs:                                                         # one at a time (rule 10): each batch continues the one before
+        job = ctx.backend.run_job(figure_recipe(p, inputs, prepared, ctx.variant, b, clips[-1] if clips else None))
+        clips.append(job["result"]["clip_id"])
+        jobs.append(job["id"])
+        seed = job.get("seed") if seed is None else seed
+    n = p.frames or seq_len(guide)
+    got = stitch([_clip_files(ctx, c) for c in clips], n)
+    win_dir, out_dir = here / "window", here / "out"
+    for d in (win_dir, out_dir):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+    wp, op = [], []
+    gw, gh = guide.meta.get("size") or [848, 480]
+    fw, fh = (p.frame_size or [gw, gh]) if p.window else (gw, gh)
+    for i, src in enumerate(got):
+        shutil.copyfile(src, win_dir / f"{i:04d}.png")
+        wp.append(rel(ctx, win_dir / f"{i:04d}.png"))
+        if p.window:                                                     # D163: the window back into the frame
+            with Image.open(src) as im:
+                paste_back(im.convert("RGB"), p.window[min(i, len(p.window) - 1)], fw, fh, (128, 128, 128)).save(out_dir / f"{i:04d}.png")
+            op.append(rel(ctx, out_dir / f"{i:04d}.png"))
+    meta = {**{k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "rate": int(guide.meta.get("rate") or 16), "seed": seed, "clips": clips}
+    return ({"out": Value(type="frames", paths=op or wp, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=wp, meta={**meta, "size": [gw, gh]})},
+            {"job_ids": jobs, "seed": seed})
+
+
+def _dry_figure(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value]) -> Outputs:
+    guide = inputs["guide"]
+    n = p.frames or seq_len(guide)
+    gw, gh = guide.meta.get("size") or [848, 480]
+    fw, fh = (p.frame_size or [gw, gh]) if p.window else (gw, gh)
+    meta = {k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}
+    return {"out": Value(type="frames", paths=[""] * n, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=[""] * n, meta={**meta, "size": [gw, gh]})}
+
+
 # ---- Matte (GPU, matte_sequence): what is in front, on every frame of a clip --------------------------------------------------------------
 
 class MatteProps(_Props):
@@ -526,6 +633,9 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
              keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip,
              placeholders=lambda p, i: {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f, _ in _keys(i)}}),
+    NodeKind("animate_figure", "Animate figure", {"reference": "picture", "guide": "frames"}, {"out": "frames", "window": "frames"}, AnimateFigureProps, gpu=True,
+             prepare=_figure_prepare, recipe=animate_figure_recipes, perform=_figure_perform, dry=_dry_figure,
+             placeholders=lambda p, i: {"reference": PLAN_ASSET, "guide": PLAN_ASSET}),
     NodeKind("matte", "Matte", {"clip": "clip"}, {"out": "mask"}, MatteProps, gpu=True, prepare=_matte_prepare, recipe=matte_recipe,
              land=_matte_land, dry=_dry_matte),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),
@@ -543,5 +653,5 @@ def props_key(node: Node) -> str:
     return json.dumps(props_of(node).model_dump(by_alias=True), sort_keys=True)
 
 
-__all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "clip_from_depth_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
+__all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "animate_figure_recipes", "clip_from_depth_recipe", "figure_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
            "redraw_recipe", "still_size", "picture_to_clip_recipe", "seq_len"]

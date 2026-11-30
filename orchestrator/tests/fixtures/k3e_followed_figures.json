@@ -1,0 +1,1216 @@
+{
+ "final": {
+  "id": "fin_92d559c1",
+  "size": {
+   "w": 848,
+   "h": 480
+  },
+  "frames": 161,
+  "rate": 16,
+  "stage_id": "stg_387698e9",
+  "camera_id": "cam_ac0ab098",
+  "shot_id": "sht_9c8ebc78",
+  "shot_version": "v1"
+ },
+ "figures": {
+  "fig_7pe3mq4s": {
+   "name": "Nora",
+   "window": [
+    [
+     339.67,
+     118.12,
+     2.28107
+    ],
+    [
+     340.66,
+     116.81,
+     2.28107
+    ],
+    [
+     336.32,
+     109.07,
+     2.1795
+    ],
+    [
+     334.28,
+     106.94,
+     2.13879
+    ],
+    [
+     333.94,
+     108.25,
+     2.13879
+    ],
+    [
+     334.11,
+     109.14,
+     2.13879
+    ],
+    [
+     332.76,
+     108.15,
+     2.12391
+    ],
+    [
+     331.63,
+     108.28,
+     2.12391
+    ],
+    [
+     330.23,
+     108.36,
+     2.12391
+    ],
+    [
+     323.89,
+     101.75,
+     2.03559
+    ],
+    [
+     319.19,
+     99.05,
+     1.97782
+    ],
+    [
+     318.64,
+     101.02,
+     1.97782
+    ],
+    [
+     318.8,
+     101.83,
+     1.97782
+    ],
+    [
+     319.7,
+     102.03,
+     1.97782
+    ],
+    [
+     321.24,
+     101.89,
+     1.97782
+    ],
+    [
+     323.13,
+     101.76,
+     1.97782
+    ],
+    [
+     321.73,
+     98.0,
+     1.92556
+    ],
+    [
+     322.0,
+     99.2,
+     1.90836
+    ],
+    [
+     322.7,
+     100.78,
+     1.90836
+    ],
+    [
+     322.71,
+     100.87,
+     1.90836
+    ],
+    [
+     321.68,
+     100.33,
+     1.90836
+    ],
+    [
+     320.0,
+     99.51,
+     1.90836
+    ],
+    [
+     317.97,
+     98.68,
+     1.90836
+    ],
+    [
+     314.94,
+     98.5,
+     1.89427
+    ],
+    [
+     310.37,
+     96.71,
+     1.85535
+    ],
+    [
+     309.21,
+     97.79,
+     1.85535
+    ],
+    [
+     308.86,
+     97.6,
+     1.85535
+    ],
+    [
+     309.31,
+     96.8,
+     1.85535
+    ],
+    [
+     310.44,
+     95.7,
+     1.85535
+    ],
+    [
+     311.98,
+     94.66,
+     1.85535
+    ],
+    [
+     313.53,
+     95.97,
+     1.85535
+    ],
+    [
+     314.62,
+     98.45,
+     1.85535
+    ],
+    [
+     314.97,
+     99.07,
+     1.85535
+    ],
+    [
+     316.42,
+     101.31,
+     1.88148
+    ],
+    [
+     315.02,
+     99.81,
+     1.88148
+    ],
+    [
+     312.96,
+     98.11,
+     1.88148
+    ],
+    [
+     310.56,
+     96.47,
+     1.88148
+    ],
+    [
+     308.09,
+     97.1,
+     1.88148
+    ],
+    [
+     305.85,
+     99.16,
+     1.88148
+    ],
+    [
+     304.37,
+     99.35,
+     1.88148
+    ],
+    [
+     305.79,
+     102.02,
+     1.91292
+    ],
+    [
+     305.91,
+     100.45,
+     1.91292
+    ],
+    [
+     306.71,
+     98.66,
+     1.91292
+    ],
+    [
+     307.91,
+     96.99,
+     1.91292
+    ],
+    [
+     309.15,
+     97.51,
+     1.91292
+    ],
+    [
+     309.96,
+     99.18,
+     1.91292
+    ],
+    [
+     310.09,
+     99.11,
+     1.91292
+    ],
+    [
+     312.36,
+     102.55,
+     1.9567
+    ],
+    [
+     312.57,
+     103.6,
+     1.98456
+    ],
+    [
+     311.3,
+     103.0,
+     1.99878
+    ],
+    [
+     309.41,
+     101.93,
+     2.00754
+    ],
+    [
+     306.97,
+     101.93,
+     2.00754
+    ],
+    [
+     304.78,
+     103.27,
+     2.00754
+    ],
+    [
+     303.49,
+     103.3,
+     2.01069
+    ],
+    [
+     305.63,
+     107.01,
+     2.06044
+    ],
+    [
+     307.25,
+     108.01,
+     2.08931
+    ],
+    [
+     308.54,
+     107.21,
+     2.10164
+    ],
+    [
+     309.52,
+     105.38,
+     2.10164
+    ],
+    [
+     310.54,
+     105.41,
+     2.10164
+    ],
+    [
+     311.2,
+     106.5,
+     2.10164
+    ],
+    [
+     311.25,
+     106.18,
+     2.10164
+    ],
+    [
+     313.42,
+     109.41,
+     2.15316
+    ],
+    [
+     313.73,
+     110.46,
+     2.18694
+    ],
+    [
+     312.74,
+     110.03,
+     2.20574
+    ],
+    [
+     312.44,
+     111.39,
+     2.24435
+    ],
+    [
+     310.27,
+     111.11,
+     2.24435
+    ],
+    [
+     308.38,
+     112.03,
+     2.24435
+    ],
+    [
+     307.29,
+     111.9,
+     2.24749
+    ],
+    [
+     309.32,
+     114.99,
+     2.3032
+    ],
+    [
+     310.96,
+     115.59,
+     2.33592
+    ],
+    [
+     312.51,
+     115.31,
+     2.35739
+    ],
+    [
+     314.13,
+     114.98,
+     2.37397
+    ],
+    [
+     315.16,
+     113.76,
+     2.37397
+    ],
+    [
+     315.96,
+     113.6,
+     2.37397
+    ],
+    [
+     316.1,
+     113.11,
+     2.37397
+    ],
+    [
+     317.82,
+     115.62,
+     2.42699
+    ],
+    [
+     317.51,
+     115.54,
+     2.45017
+    ],
+    [
+     317.52,
+     116.97,
+     2.49498
+    ],
+    [
+     318.01,
+     119.98,
+     2.56177
+    ],
+    [
+     318.24,
+     123.46,
+     2.62039
+    ],
+    [
+     316.98,
+     124.69,
+     2.63006
+    ],
+    [
+     315.86,
+     125.48,
+     2.63006
+    ],
+    [
+     315.21,
+     125.35,
+     2.63006
+    ],
+    [
+     315.38,
+     124.46,
+     2.63439
+    ],
+    [
+     316.48,
+     124.53,
+     2.65401
+    ],
+    [
+     318.12,
+     125.6,
+     2.68176
+    ],
+    [
+     318.91,
+     125.45,
+     2.68176
+    ],
+    [
+     319.7,
+     125.67,
+     2.68176
+    ],
+    [
+     320.19,
+     125.29,
+     2.68176
+    ],
+    [
+     321.27,
+     126.46,
+     2.7216
+    ],
+    [
+     320.2,
+     125.05,
+     2.7216
+    ],
+    [
+     318.76,
+     123.58,
+     2.7216
+    ],
+    [
+     317.18,
+     122.13,
+     2.7216
+    ],
+    [
+     315.77,
+     121.45,
+     2.7216
+    ],
+    [
+     315.42,
+     122.79,
+     2.74726
+    ],
+    [
+     316.31,
+     125.55,
+     2.79882
+    ],
+    [
+     317.59,
+     128.38,
+     2.85872
+    ],
+    [
+     319.19,
+     130.68,
+     2.92123
+    ],
+    [
+     320.46,
+     130.96,
+     2.9508
+    ],
+    [
+     321.91,
+     130.95,
+     2.97407
+    ],
+    [
+     322.75,
+     130.9,
+     2.97407
+    ],
+    [
+     323.35,
+     131.63,
+     2.97407
+    ],
+    [
+     323.49,
+     131.7,
+     2.97407
+    ],
+    [
+     324.57,
+     133.37,
+     3.02743
+    ],
+    [
+     324.35,
+     133.42,
+     3.05629
+    ],
+    [
+     323.32,
+     132.5,
+     3.06506
+    ],
+    [
+     323.11,
+     133.54,
+     3.11267
+    ],
+    [
+     321.72,
+     132.97,
+     3.11721
+    ],
+    [
+     320.4,
+     133.01,
+     3.11721
+    ],
+    [
+     319.62,
+     132.88,
+     3.11721
+    ],
+    [
+     320.7,
+     134.64,
+     3.17117
+    ],
+    [
+     321.14,
+     134.12,
+     3.17903
+    ],
+    [
+     322.57,
+     134.6,
+     3.21247
+    ],
+    [
+     324.78,
+     136.31,
+     3.27148
+    ],
+    [
+     325.59,
+     136.56,
+     3.27148
+    ],
+    [
+     326.2,
+     137.4,
+     3.27148
+    ],
+    [
+     326.5,
+     138.35,
+     3.27148
+    ],
+    [
+     326.44,
+     138.57,
+     3.27148
+    ],
+    [
+     325.74,
+     138.03,
+     3.27148
+    ],
+    [
+     324.59,
+     137.16,
+     3.27148
+    ],
+    [
+     323.94,
+     137.47,
+     3.3001
+    ],
+    [
+     322.7,
+     137.55,
+     3.3001
+    ],
+    [
+     321.72,
+     138.48,
+     3.3001
+    ],
+    [
+     321.17,
+     138.85,
+     3.3001
+    ],
+    [
+     321.54,
+     139.49,
+     3.32405
+    ],
+    [
+     321.84,
+     138.92,
+     3.32405
+    ],
+    [
+     322.5,
+     138.23,
+     3.32405
+    ],
+    [
+     323.34,
+     137.61,
+     3.32405
+    ],
+    [
+     324.19,
+     137.92,
+     3.32405
+    ],
+    [
+     324.83,
+     138.97,
+     3.32405
+    ],
+    [
+     325.05,
+     139.51,
+     3.32405
+    ],
+    [
+     325.27,
+     140.06,
+     3.34486
+    ],
+    [
+     324.5,
+     139.55,
+     3.34486
+    ],
+    [
+     323.41,
+     138.94,
+     3.34486
+    ],
+    [
+     322.19,
+     138.38,
+     3.34486
+    ],
+    [
+     321.01,
+     138.73,
+     3.34486
+    ],
+    [
+     318.78,
+     137.61,
+     3.28489
+    ],
+    [
+     318.29,
+     138.28,
+     3.28489
+    ],
+    [
+     318.19,
+     138.29,
+     3.28489
+    ],
+    [
+     318.47,
+     137.88,
+     3.28152
+    ],
+    [
+     319.2,
+     137.48,
+     3.28152
+    ],
+    [
+     320.1,
+     137.16,
+     3.28152
+    ],
+    [
+     320.62,
+     137.14,
+     3.26482
+    ],
+    [
+     320.06,
+     136.29,
+     3.20926
+    ],
+    [
+     320.32,
+     137.19,
+     3.20926
+    ],
+    [
+     320.13,
+     137.31,
+     3.20926
+    ],
+    [
+     318.82,
+     136.13,
+     3.18534
+    ],
+    [
+     317.72,
+     135.85,
+     3.18534
+    ],
+    [
+     316.48,
+     135.61,
+     3.18534
+    ],
+    [
+     314.15,
+     134.4,
+     3.13857
+    ],
+    [
+     310.66,
+     131.6,
+     3.03747
+    ],
+    [
+     310.19,
+     132.73,
+     3.03747
+    ],
+    [
+     309.86,
+     132.72,
+     3.02743
+    ],
+    [
+     309.28,
+     131.09,
+     2.98932
+    ],
+    [
+     310.07,
+     131.03,
+     2.98793
+    ],
+    [
+     311.08,
+     131.12,
+     2.98793
+    ],
+    [
+     309.83,
+     128.33,
+     2.90535
+    ],
+    [
+     310.64,
+     129.44,
+     2.90535
+    ],
+    [
+     311.51,
+     129.99,
+     2.90535
+    ],
+    [
+     312.38,
+     129.63,
+     2.90535
+    ],
+    [
+     312.97,
+     128.96,
+     2.90535
+    ]
+   ],
+   "reference": "ast_ab0b90d6",
+   "guide": "ast_1a078589",
+   "seed": 0,
+   "perform": null,
+   "batches": [
+    {
+     "job_id": "job_a197ed7b",
+     "clip_id": "clp_2ac3cbaa",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_ab0b90d6",
+      "end_asset": null,
+      "prompt_text": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 77,
+      "fps": 16,
+      "width": 480,
+      "height": 848,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_1a078589",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": null,
+       "carry": 5,
+       "offset": 0
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 4247837196
+    },
+    {
+     "job_id": "job_2fc65f27",
+     "clip_id": "clp_f502a8d6",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_ab0b90d6",
+      "end_asset": null,
+      "prompt_text": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 77,
+      "fps": 16,
+      "width": 480,
+      "height": 848,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_1a078589",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": "clp_2ac3cbaa",
+       "carry": 5,
+       "offset": 77
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 2027982428
+    },
+    {
+     "job_id": "job_a7d88db3",
+     "clip_id": "clp_09f05da1",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_ab0b90d6",
+      "end_asset": null,
+      "prompt_text": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 17,
+      "fps": 16,
+      "width": 480,
+      "height": 848,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_1a078589",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": "clp_f502a8d6",
+       "carry": 5,
+       "offset": 149
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 4275484592
+    }
+   ]
+  },
+  "fig_uzxq4e4m": {
+   "name": "Man with a newspaper",
+   "window": [],
+   "reference": "ast_2910e700",
+   "guide": "ast_77e1f80d",
+   "seed": 0,
+   "perform": null,
+   "batches": [
+    {
+     "job_id": "job_615f2a58",
+     "clip_id": "clp_0c4302fa",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_2910e700",
+      "end_asset": null,
+      "prompt_text": "Man with a newspaper, a man of about fifty, broad, grey stubble, short grey hair, reading glasses pushed up on his forehead, wearing a grey overcoat, a dark scarf, dark trousers, black shoes, a folded newspaper under his arm, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 77,
+      "fps": 16,
+      "width": 848,
+      "height": 480,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_77e1f80d",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": null,
+       "carry": 5,
+       "offset": 0
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 1238489900
+    },
+    {
+     "job_id": "job_b99105ac",
+     "clip_id": "clp_1f071521",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_2910e700",
+      "end_asset": null,
+      "prompt_text": "Man with a newspaper, a man of about fifty, broad, grey stubble, short grey hair, reading glasses pushed up on his forehead, wearing a grey overcoat, a dark scarf, dark trousers, black shoes, a folded newspaper under his arm, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 77,
+      "fps": 16,
+      "width": 848,
+      "height": 480,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_77e1f80d",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": "clp_0c4302fa",
+       "carry": 5,
+       "offset": 77
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 4257600248
+    },
+    {
+     "job_id": "job_3ec3520d",
+     "clip_id": "clp_8c6df49e",
+     "recipe": {
+      "kind": "i2v",
+      "model_id": "wan22-animate-fp8",
+      "start_asset": "ast_2910e700",
+      "end_asset": null,
+      "prompt_text": "Man with a newspaper, a man of about fifty, broad, grey stubble, short grey hair, reading glasses pushed up on his forehead, wearing a grey overcoat, a dark scarf, dark trousers, black shoes, a folded newspaper under his arm, moving exactly as the pose shows. Plain studio background, static camera.",
+      "negative": null,
+      "frames": 17,
+      "fps": 16,
+      "width": 848,
+      "height": 480,
+      "size_policy": "snap_down",
+      "preset": "draft",
+      "steps": null,
+      "cfg": null,
+      "shift": null,
+      "beats": [],
+      "guide": {
+       "asset_id": "ast_77e1f80d",
+       "kind": "pose",
+       "strength": 1.0
+      },
+      "extend_from": null,
+      "audio": null,
+      "chain": {
+       "clip_id": "clp_1f071521",
+       "carry": 5,
+       "offset": 149
+      },
+      "camera": null,
+      "seeds": [
+       0
+      ],
+      "loras": []
+     },
+     "seed": 3623110616
+    }
+   ]
+  }
+ },
+ "assets": {
+  "ast_ab0b90d6": {
+   "kind": "image",
+   "w": 480,
+   "h": 848,
+   "frames": null,
+   "fps": null,
+   "params": {
+    "final_id": "fin_92d559c1",
+    "layer": "fig_7pe3mq4s",
+    "pass": "reference"
+   }
+  },
+  "ast_1a078589": {
+   "kind": "video",
+   "w": 480,
+   "h": 848,
+   "frames": 161,
+   "fps": 16.0,
+   "params": {
+    "final_id": "fin_92d559c1",
+    "layer": "fig_7pe3mq4s",
+    "pass": "pose-sequence"
+   }
+  },
+  "ast_2910e700": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "frames": null,
+   "fps": null,
+   "params": {
+    "model_id": "klein-9b",
+    "te_id": "qwen3-8b-q4km",
+    "width": 1280,
+    "height": 720,
+    "steps": 4,
+    "guidance": 1.0,
+    "cfg": 1.0,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "turbo": false,
+    "turbo_strength": null,
+    "distilled": true,
+    "negative_used": false,
+    "weight_dtype": "fp8_e4m3fn",
+    "te_device": "default",
+    "base_shift": null,
+    "max_shift": null,
+    "tiled_vae": false,
+    "tile_size": null,
+    "prompt_mode": "text",
+    "word_count": 123,
+    "token_estimate": 180,
+    "refs": 0,
+    "max_refs": 4,
+    "refs_dropped": 0,
+    "ref_notes": 0,
+    "loras": [],
+    "bind_refs": true,
+    "bindings": [],
+    "style_id": null,
+    "style_text": null,
+    "recipe": {
+     "kind": "t2i",
+     "model_id": "klein-9b",
+     "prompt_mode": "text",
+     "prompt_json": null,
+     "prompt_text": "a man of about fifty, broad, grey stubble, short grey hair, reading glasses pushed up on his forehead, wearing a grey overcoat, a dark scarf, dark trousers, black shoes, a folded newspaper under his arm. Full-body character reference, facing the camera, front view, standing in a neutral A-pose with both arms held straight about 30 degrees away from the body, the palms turned toward the camera, the wrists straight, the fingers in line with the forearms and spread apart, clear of the clothes, the feet slightly apart, the whole figure from the top of the head to the feet visible and centred with space around it, on a plain light grey studio background, soft even light, no props, no other people, no text.",
+     "negative": "",
+     "width": 1280,
+     "height": 720,
+     "size_policy": "snap_down",
+     "steps": null,
+     "guidance": null,
+     "cfg": null,
+     "sampler": null,
+     "scheduler": null,
+     "seeds": [
+      1
+     ],
+     "turbo": false,
+     "turbo_strength": 1.0,
+     "weight_dtype": null,
+     "te_device": null,
+     "te_id": null,
+     "base_shift": null,
+     "max_shift": null,
+     "tiled_vae": false,
+     "tile_size": 512,
+     "loras": [],
+     "refs": [],
+     "ref_max_px": 1024,
+     "mentions": [
+      {
+       "group_id": "grp_c7585fb9",
+       "name": "Man with a newspaper",
+       "revision": 0,
+       "asset_ids": [],
+       "profile_id": "prf_1d85b6ff",
+       "version": "v1",
+       "lora": null,
+       "lora_available": null,
+       "subject": null,
+       "skipped": 0,
+       "shot": null,
+       "composed": null,
+       "scene": false,
+       "held_by": null,
+       "figure": null
+      }
+     ],
+     "auto_lora": true,
+     "bind_refs": null,
+     "style_id": null,
+     "style_text": null,
+     "tier": "draft"
+    }
+   }
+  },
+  "ast_77e1f80d": {
+   "kind": "video",
+   "w": 848,
+   "h": 480,
+   "frames": 161,
+   "fps": 16.0,
+   "params": {
+    "final_id": "fin_92d559c1",
+    "layer": "fig_uzxq4e4m",
+    "pass": "pose-sequence"
+   }
+  }
+ }
+}

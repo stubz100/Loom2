@@ -249,7 +249,13 @@ def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
                     p.why = "no estimate here"
                 else:
                     try:
-                        p.cost = ctx.estimate(kind.recipe(props, ins, kind.placeholders(props, ins), ctx.variant))
+                        r = kind.recipe(props, ins, kind.placeholders(props, ins), ctx.variant)
+                        if isinstance(r, list):                                  # K3e: a node of several jobs — their sum
+                            each = [ctx.estimate(x) for x in r]
+                            p.cost = {**each[0], "seconds": round(sum(float(c.get("seconds") or 0) for c in each), 1),
+                                      "vram_gb": max(float(c.get("vram_gb") or 0) for c in each), "jobs": len(each)}
+                        else:
+                            p.cost = ctx.estimate(r)
                     except Exception as e:  # noqa: BLE001
                         p.why = str(e)
         out.append(p)

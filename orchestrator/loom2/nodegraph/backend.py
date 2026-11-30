@@ -39,6 +39,11 @@ class InProcessBackend:
             raise KeyError(f"no asset {asset_id}")
         return Path(self.ws.path) / rec.path
 
+    def job_record(self, job_id: str) -> dict[str, Any] | None:
+        """K3e: a job as the queue keeps it (its recipe as resolved, its drawn seed) — what a starter reads of a performance."""
+        j = self.queue.get(job_id)
+        return j.model_dump() if j is not None else None
+
     def asset_record(self, asset_id: str) -> dict[str, Any]:
         """K3a: the Catalogue's record of an asset (its kind, size, length, rate, the params it was made with)."""
         rec = self.catalogue.get(asset_id)

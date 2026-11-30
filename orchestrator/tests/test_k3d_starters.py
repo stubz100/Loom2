@@ -73,8 +73,9 @@ def test_the_route_s_own_starter(tmp_path: Path):
     with TestClient(_app(tmp_path)) as cl:
         assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
         s = cl.post("/story/shots", json={"name": "Layered"}).json()
-        made = cl.post(f"/story/shots/{s['id']}/versions/v1/draft", json={"starter": "own"}).json()
-        assert cl.get(f"/graphs/{made['versions'][0]['draft_graph_id']}").json()["nodes"] == []                # Layered: none yet (K3e)
+        r = cl.post(f"/story/shots/{s['id']}/versions/v1/draft", json={"starter": "own"})
+        assert r.status_code == 422 and "nothing made" in r.json()["detail"]                                  # nothing made yet: no empty draft by itself
+        assert cl.post(f"/story/shots/{s['id']}/versions/v1/draft", json={"starter": "layered"}).status_code == 422   # no final performed
         s2 = cl.post("/story/shots", json={"name": "Still"}).json()
         made = cl.post(f"/story/shots/{s2['id']}/versions/v1/draft", json={"starter": "from_still"}).json()
         g = cl.get(f"/graphs/{made['versions'][0]['draft_graph_id']}").json()

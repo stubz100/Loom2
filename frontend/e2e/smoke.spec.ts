@@ -4356,6 +4356,9 @@ test("Draft from a starter (K3d, D210 · proto03 13): Process hidden unless Sett
     const clay = page.locator('[data-testid="clay-layer"]')
     await expect(clay).toHaveAttribute('data-mode', 'draft')
     await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
+    await page.locator('[data-testid="draft-none"] button', { hasText: 'Layered' }).click()                  // K3e: offered; no final performed yet — said, no draft made
+    await expect(page.locator('.toast')).toContainText('no final with a figure performed')
+    await expect(page.locator('[data-testid="draft-none"]')).toBeVisible()
     await page.locator('[data-testid="draft-none"] button', { hasText: 'One pass' }).click()
     const stack = page.locator('[data-testid="draft-stack"]')
     await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 90_000 })

@@ -18,15 +18,33 @@ from .compile import fingerprints
 from .kinds import KINDS, PICTURE_TO_CLIP_EXCLUDED, Ctx, OTHER_PASSES, rel
 from .model import Graph, Node, Ref, Take, Value
 
-Starter = Literal["empty", "one_pass", "from_still"]
+Starter = Literal["empty", "one_pass", "from_still", "layered"]
 STARTER_OF_METHOD: dict[str | None, Starter] = {"one_pass": "one_pass", "start_still": "from_still"}
 
 
-def starter_for(method: str | None, v: Any = None) -> Starter | None:
-    """The starter a version's method maps to; a Layered version's (or one with no method) from what it ran — its stills and its guided
-    clips are One pass, its clips from a picture From a still (its layers come with K3e). Speaking stays experimental. None — none yet."""
+def performed(f: Any) -> list[Any]:
+    """K3e: a final's figures performed (their reference and pose sequence kept, their frames made)."""
+    return [x for x in (f.layers if f else []) if x.kind == "figure" and x.status == "done" and x.reference_asset_id and x.guide_asset_id and x.batches]
+
+
+def final_of(ws: Any, shot_id: str | None, v: Any) -> Any:
+    """K3e: the version's Layered final — the latest made for this shot and version (a final from before D125 names no version: the
+    current one's) with a figure performed."""
+    if not shot_id:
+        return None
+    from ..finals import FinalStore
+    fs = [f for f in FinalStore(ws).list() if f.shot_id == shot_id and (f.shot_version or v.id) == v.id and performed(f)]
+    return max(fs, key=lambda f: f.updated_at) if fs else None
+
+
+def starter_for(method: str | None, v: Any = None, final: Any = None) -> Starter | None:
+    """The starter a version's method maps to; a Layered version (or one with no method) is Layered when it has a final with a figure
+    performed (K3e), else what it ran says — its stills and its guided clips One pass, its clips from a picture From a still. Speaking
+    stays experimental. None — none yet."""
     if method in STARTER_OF_METHOD:
         return STARTER_OF_METHOD[method]
+    if method in (None, "layered") and final is not None and performed(final):
+        return "layered"
     if v is None or method == "speaking":
         return None
     clips = _runs(v, "clip", "i2v")
@@ -100,10 +118,50 @@ def _stage_entry(ws: Any, v: Any) -> dict[str, Any] | None:
     return next((p for p in (st.passes if st else []) if p.get("camera_id") == v.camera_id), None)
 
 
-def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "") -> list[Node]:
+def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[tuple[Take, str, bool]]]]:
+    """K3e: a Layered final as nodes — its plate's frames, and each figure performed: its placed reference and pose sequence into Animate
+    figure (the settings its batches ran with), the final's stitched frames kept as the take (made from the node as built)."""
+    from ..finals import FinalStore, PerformSettings
+    store = FinalStore(ws)
+    nodes: list[Node] = []
+    takes: dict[str, list[tuple[Take, str, bool]]] = {}
+    plate = next((x for x in final.layers if x.id == "plate" and x.status == "done"), None)
+    if plate is not None:
+        nodes.append(Node(id="plate", kind="scene_pass", label="the plate", props={"final_id": final.id, "layer": "plate", "pass": "beauty"}, at=[520.0, -160.0]))
+    job = getattr(ctx.backend, "job_record", None)
+    w, h = final.size["w"], final.size["h"]
+    for i, lay in enumerate(performed(final)):
+        first = job(lay.batches[0]["job_id"]) if job else None
+        r0 = (first or {}).get("recipe") or {}
+        s = lay.perform or PerformSettings()
+        y = 220.0 * i
+        nodes.append(Node(id=f"{lay.id}_ref", kind="picture_asset", label=f"{lay.name}'s reference", props={"asset_id": lay.reference_asset_id}, at=[0.0, y]))
+        nodes.append(Node(id=f"{lay.id}_pose", kind="sequence_asset", label=f"{lay.name}'s pose", props={"asset_id": lay.guide_asset_id}, at=[0.0, y + 90]))
+        nodes.append(Node(id=lay.id, kind="animate_figure", label=lay.name, at=[260.0, y], inputs={"reference": Ref(node=f"{lay.id}_ref"), "guide": Ref(node=f"{lay.id}_pose")},
+                          props=_props("animate_figure", {"prompt": r0.get("prompt_text") or "", "preset": s.preset, "pose_strength": s.pose_strength, "seed": lay.seed,
+                                                          "window": lay.window or None, "frame_size": [w, h] if lay.window else None})))
+        out = sorted(store.frames_dir(final.id, lay.id).glob("*.png"))
+        win = sorted(store.pass_dir(final.id, lay.id, "window/frames").glob("*.png")) if lay.window else out
+        if out:
+            meta = {"final_id": final.id, "stage_id": final.stage_id, "camera_id": final.camera_id, "layer": lay.id, "rate": final.rate,
+                    "seed": (first or {}).get("seed"), "clips": [b.get("clip_id") for b in lay.batches]}
+            gw, gh = (r0.get("width") or w, r0.get("height") or h)
+            t = Take(fingerprint="", at=final.updated_at, job_ids=[b["job_id"] for b in lay.batches if b.get("job_id")], seed=(first or {}).get("seed"),
+                     outputs={"out": Value(type="frames", paths=[rel(ctx, x) for x in out], meta={**meta, "size": [w, h]}),
+                              "window": Value(type="frames", paths=[rel(ctx, x) for x in win], meta={**meta, "size": [gw, gh]})})
+            takes[lay.id] = [(t, "performance", True)]
+    return nodes, takes
+
+
+def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: Any = None) -> list[Node]:
     """The starter's nodes for version `v`, filled as the module says; takes carry their fingerprints and the version's own take is held."""
     if starter == "empty":
         return []
+    if starter == "layered":
+        if final is None:
+            raise ValueError("no final with a figure performed for this version — perform it first")
+        nodes, takes = _layered(ws, ctx, final)
+        return _fingerprinted(ctx, nodes, takes, {})
     nodes: list[Node] = []
     takes: dict[str, list[tuple[Take, str, bool]]] = {}
     held: dict[str, str] = {}                                                    # node → the output id it holds
@@ -187,8 +245,11 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "") -> list[
             held[nid] = v.clip_id                                                # the version's clip: what the draft gives
     for n in nodes:                                                              # the editor's places: inputs on the left, the clips on the right
         n.at = PLACES.get(n.id) or ([0.0, 70.0 * PASS_ORDER.index(n.id)] if n.id in PASS_ORDER else None)
+    return _fingerprinted(ctx, nodes, takes, held)
 
-    # the takes: placed, held, and the latest run's fingerprinted as made from the node as built (K3a's parity)
+
+def _fingerprinted(ctx: Ctx, nodes: list[Node], takes: dict[str, list[tuple[Take, str, bool]]], held: dict[str, str]) -> list[Node]:
+    """The takes placed, held, and the latest run's fingerprinted as made from the node as built (K3a's parity)."""
     by = {n.id: n for n in nodes}
     for nid, ts in takes.items():
         by[nid].takes = [t for t, _, _ in ts]

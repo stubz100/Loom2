@@ -17,7 +17,7 @@ describe('K1e: DeclField', () => {
       { key: 'te_device', label: 'encoder on', help: 'Where the text encoder runs.', kind: 'choice', default: null, options: [{ value: 'default', label: 'the GPU', hint: 'as measured' }, { value: 'cpu', label: 'the CPU', hint: 'out of VRAM' }] },
       { key: 'steps', label: 'steps', help: "Blank: the model's.", kind: 'number', default: null, min: 1, max: 200, step: 1 },
       { key: 'max_pixels', label: 'engine size', help: 'In megapixels.', kind: 'number', default: 1048576, min: 65536, max: 4194304, step: 0.25, unit: 'MP', scale: 1 / 1048576 }] } } as unknown as Capabilities })
-    let te: string | number | null = null, steps: string | number | null = 3
+    let te: string | number | boolean | null = null, steps: string | number | boolean | null = 3
     const h = mount(<div><DeclField kind="i2i" k="te_device" value={null} onChange={(v) => { te = v }} />
       <DeclField kind="i2i" k="steps" value={null} onChange={(v) => { steps = v }} />
       <DeclField kind="i2i" k="max_pixels" value={null} onChange={() => undefined} /></div>)

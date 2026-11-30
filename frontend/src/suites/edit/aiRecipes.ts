@@ -47,11 +47,14 @@ export function aiModels({ p, caps }: Pick<AiCtx, 'p' | 'caps'>) {
   const heroFor = (op: AiOp) => op === 'inpaint' ? isHero(inpaintModel) : op === 'outpaint' ? isHero(outpaintModel) : op === 'refine' ? isHero(refineModel) : false
   const outpaintId = outpaintModel
   const teId = (mid: string) => (p.teId && capModels?.[mid]?.te_options?.some((o) => o.id === p.teId) ? p.teId : undefined)   // D31: only where it pairs
+  /** K1f (T8): the encoder in use is a GGUF — it loads on the default device (CLIPLoaderGGUF has no device input): no device is sent. */
+  const teGguf = (mid: string) => { const opts = capModels?.[mid]?.te_options ?? []; const t = teId(mid); return !!(opts.find((o) => (t ? o.id === t : o.default))?.gguf) }
+  const teDevice = (mid: string) => (teGguf(mid) || p.teDevice == null ? undefined : p.teDevice)
   const refsMax = (mid: string) => (flux(mid) ? capModels?.[mid]?.max_refs ?? 0 : 0)      // D152: ReferenceLatent is the FLUX.2 family's
   const instructIds = Object.keys(caps?.instruct?.models ?? {})
   const instructModel = (p.instructModel && instructIds.includes(p.instructModel) ? p.instructModel : caps?.instruct?.default) ?? null   // D151: the build's edit-by-instruction models; D186: a card
   const instructHealth = instructModel ? caps?.instruct?.models?.[instructModel]?.health ?? 'missing' : 'missing'
-  return { contentAware, heroId, mode, inpaintIds, outpaintIds, i2iIds, upIds, inpaintModel, outpaintModel, refineModel, tiledIds, tiledModel, upscaleModel, kleinId, isHero, heroFor, outpaintId, teId, instructIds, instructModel, instructHealth, refsMax }
+  return { contentAware, heroId, mode, inpaintIds, outpaintIds, i2iIds, upIds, inpaintModel, outpaintModel, refineModel, tiledIds, tiledModel, upscaleModel, kleinId, isHero, heroFor, outpaintId, teId, teGguf, teDevice, instructIds, instructModel, instructHealth, refsMax }
 }
 
 /** The candidate count an operation starts with when the tab switches to it (hero models are slow: 2). */
@@ -117,13 +120,13 @@ export function aiRecipe(c: AiCtx, op: AiOp, seeds: number[] = aiSeeds(c.p)): Do
   const base = { seeds, prompt_text: p.prompt }
   const deck = (mid: string) => (m.refsMax(mid) > 0 && p.refs.length ? { refs: p.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), ref_max_px: p.refMaxPx } : {})   // D152
   const lora = (l: AiPanelState['inpaintLoras']) => (l.length ? { loras: l } : {})                     // K1e: the AI tab's LoRA slots
-  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), te_device: set(p.teDevice), max_pixels: set(p.inpaintMaxPx), ...(m.mode === 'quick_remove' ? {} : lora(p.inpaintLoras)), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : deck(m.inpaintModel)), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
-  if (op === 'outpaint') return { kind: 'inpaint', mode: 'outpaint', model_id: m.outpaintId, te_id: m.teId(m.outpaintId), te_device: set(p.teDevice), max_pixels: set(p.inpaintMaxPx), ...lora(p.inpaintLoras), outpaint: p.pad, feather: p.feather, prompt_mode: p.promptMode, ...deck(m.outpaintId), ...base } as DocumentRecipe
-  if (op === 'refine') return { kind: 'i2i', model_id: m.refineModel, te_id: m.teId(m.refineModel), te_device: set(p.teDevice), steps: set(p.refineSteps), ...lora(p.refineLoras), source: p.refineSource, layer_id: activeId, strength: p.strength, margin_pct: p.margin, feather: p.feather, match_colour: p.matchColour, ...deck(m.refineModel), ...base } as DocumentRecipe
+  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), te_device: m.teDevice(m.inpaintModel), max_pixels: set(p.inpaintMaxPx), ...(m.mode === 'quick_remove' ? {} : lora(p.inpaintLoras)), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : deck(m.inpaintModel)), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
+  if (op === 'outpaint') return { kind: 'inpaint', mode: 'outpaint', model_id: m.outpaintId, te_id: m.teId(m.outpaintId), te_device: m.teDevice(m.outpaintId), max_pixels: set(p.inpaintMaxPx), ...lora(p.inpaintLoras), outpaint: p.pad, feather: p.feather, prompt_mode: p.promptMode, ...deck(m.outpaintId), ...base } as DocumentRecipe
+  if (op === 'refine') return { kind: 'i2i', model_id: m.refineModel, te_id: m.teId(m.refineModel), te_device: m.teDevice(m.refineModel), steps: set(p.refineSteps), ...lora(p.refineLoras), source: p.refineSource, layer_id: activeId, strength: p.strength, margin_pct: p.margin, feather: p.feather, match_colour: p.matchColour, ...deck(m.refineModel), ...base } as DocumentRecipe
   if (op === 'instruct') return { kind: 'instruct', model_id: m.instructModel ?? '', source: p.instructSource, layer_id: activeId, max_pixels: set(p.instructMaxPx), ...base } as DocumentRecipe   // D151
   return { kind: 'upscale', model_id: m.upscaleModel, source: p.upscaleSource, layer_id: activeId, as_layer: p.asLayer, seeds: p.refineTiled ? seeds.slice(0, 1) : [0],
     refine: p.refineTiled, refine_model_id: m.tiledModel, te_id: p.refineTiled ? m.teId(m.tiledModel) : undefined,
-    te_device: p.refineTiled ? set(p.teDevice) : undefined, steps: p.refineTiled ? set(p.upscaleSteps) : undefined, strength: p.tiledStrength, tile: p.tile, overlap: p.overlap, prompt_text: p.prompt } as DocumentRecipe
+    te_device: p.refineTiled ? m.teDevice(m.tiledModel) : undefined, steps: p.refineTiled ? set(p.upscaleSteps) : undefined, strength: p.tiledStrength, tile: p.tile, overlap: p.overlap, prompt_text: p.prompt } as DocumentRecipe
 }
 
 /** An AI layer's recipe made runnable again with a new seed (Properties › AI recipe › Re-run): the per-run fields are dropped. */

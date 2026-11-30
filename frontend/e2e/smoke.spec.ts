@@ -5152,15 +5152,24 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   if (await adv.locator('.props-head').getAttribute('aria-expanded') !== 'true') await adv.locator('.props-head').click()
   const steps = adv.locator('[data-decl="i2i.steps"]')
   await expect(steps).toHaveAttribute('placeholder', "the model's")
-  await expect(adv.locator('[data-decl="i2i.te_device"] button.active')).toHaveText('the GPU')
+  const device = adv.locator('[data-decl="i2i.te_device"]')
+  const gguf = (await device.getAttribute('data-fixed')) !== null                                           // T8: a GGUF encoder loads on the default device
+  if (gguf) await expect(device).toContainText('GGUF'); else await expect(device.locator('button.active')).toHaveText('the GPU')
   await expect(adv.locator('.lora-slots h4')).toContainText('LORA SLOTS')
   await steps.fill('12')
-  await adv.locator('[data-decl="i2i.te_device"] button', { hasText: 'the CPU' }).click()
+  if (!gguf) await adv.locator('[data-decl="i2i.te_device"] button', { hasText: 'the CPU' }).click()
   await adv.screenshot({ path: 'node_modules/.e2e/k1e-refine-advanced.png' })
   const refineBefore = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
   await page.locator('button.primary', { hasText: /^AI ▶ Refine/ }).click()
   await expect.poll(async () => (await api<{ items: { id: string; recipe: { kind: string; steps?: number; te_device?: string } }[] }>('GET', '/jobs')).items
-    .filter((j) => !refineBefore.has(j.id) && j.recipe.kind === 'i2i').map((j) => [j.recipe.steps, j.recipe.te_device])[0], { timeout: 30_000 }).toEqual([12, 'cpu'])
+    .filter((j) => !refineBefore.has(j.id) && j.recipe.kind === 'i2i').map((j) => [j.recipe.steps, j.recipe.te_device ?? null])[0], { timeout: 30_000 }).toEqual([12, gguf ? null : 'cpu'])
+  // K1f: Inpaint's Advanced rows are its declarations (each with its ?)
+  await page.getByRole('button', { name: 'Inpaint', exact: true }).click()
+  const iadv = page.locator('#edit-sec-ai .ai-advanced')
+  if (await iadv.locator('.props-head').getAttribute('aria-expanded') !== 'true') await iadv.locator('.props-head').click()
+  await expect(iadv.locator('[data-decl="inpaint.blend"] button.active')).toHaveText('feather')
+  await expect(iadv.locator('[data-decl="inpaint.margin_pct"]')).toBeVisible()
+  await iadv.screenshot({ path: 'node_modules/.e2e/k1f-inpaint-advanced.png' })
 })
 
 test('the licence question at startup (D199): a confirmation not yet answered is asked when the app starts; Later asks again at the next start; ticked and saved it is kept and not asked again', async ({ page }) => {

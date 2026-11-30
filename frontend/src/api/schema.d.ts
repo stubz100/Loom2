@@ -10351,6 +10351,7 @@ export interface components {
             document_id?: string;
             /**
              * Feather
+             * @description On a selection: the result fades in over this many pixels at its edge.
              * @default 8
              */
             feather?: number;
@@ -10372,32 +10373,42 @@ export interface components {
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Margin Pct
+             * @description On a selection: the ring of picture around it the model sees, as a share of its longer side.
              * @default 25
              */
             margin_pct?: number;
             /**
              * Match Colour
+             * @description Undo the refine's colour drift: the result's colour statistics are mapped onto the original's — around the selection, or over the whole image or layer (D48).
              * @default false
              */
             match_colour?: boolean;
             /**
              * Model Id
-             * @description roster id; default: the registry's i2i model (D65)
+             * @description The model that redraws the picture; its tile says how long it takes on this card.
              */
             model_id?: string;
             /**
              * Prompt Text
+             * @description What the picture shows — it keeps the refine on its subject; blank: the source asset's prompt.
              * @default
              */
             prompt_text?: string;
             /**
              * Ref Max Px
+             * @description References are downscaled to fit this square before they go to the model, at their own shape (D194).
              * @default 1024
              */
             ref_max_px?: number;
-            /** Refs */
+            /**
+             * Refs
+             * @description Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.
+             */
             refs?: components["schemas"]["RefImage"][];
-            /** Seeds */
+            /**
+             * Seeds
+             * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
+             */
             seeds?: number[];
             /**
              * Source
@@ -10413,6 +10424,7 @@ export interface components {
             steps?: number | null;
             /**
              * Strength
+             * @description How far the refine moves from the picture (the denoise): low keeps it, high redraws it.
              * @default 0.3
              */
             strength?: number;
@@ -10424,6 +10436,7 @@ export interface components {
             te_device?: string | null;
             /**
              * Te Id
+             * @description The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).
              * @default null
              */
             te_id?: string | null;
@@ -11049,6 +11062,7 @@ export interface components {
         Inpaint: {
             /**
              * Blend
+             * @description How the result joins the picture: faded in over the feather, or seamless — Poisson-cloned onto the plate inside the feather (D47): best for removals and continuing a texture; it pulls an intended colour change towards the old colour near the edge.
              * @default feather
              * @enum {string}
              */
@@ -11060,11 +11074,13 @@ export interface components {
             document_id?: string;
             /**
              * Expand
+             * @description The region grown by this many pixels before it is painted.
              * @default 0
              */
             expand?: number;
             /**
              * Feather
+             * @description The result's layer mask fades over this many pixels at the edge.
              * @default 8
              */
             feather?: number;
@@ -11086,6 +11102,7 @@ export interface components {
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Margin Pct
+             * @description The ring of picture around the region the model sees, as a share of its longer side: more context, a larger image to paint.
              * @default 25
              */
             margin_pct?: number;
@@ -11102,18 +11119,20 @@ export interface components {
             max_pixels?: number;
             /**
              * Min Size
+             * @description A small region is scaled up to at least this on its longer side before it is painted, then scaled back.
              * @default 1024
              */
             min_size?: number;
             /**
              * Mode
+             * @description How the region is painted: Fill paints what the prompt says; Fill-Match continues the texture around it; Remove paints what is behind; Quick remove fills it on the CPU in seconds (best on small or textured areas).
              * @default fill
              * @enum {string}
              */
             mode?: "fill" | "fill_match" | "fill_hero" | "remove" | "outpaint" | "quick_remove";
             /**
              * Model Id
-             * @description roster id; default: the registry's inpaint model (D65)
+             * @description The model that paints; the hero model (FLUX.2 dev) is slow with the best detail, the distilled Kleins run the texture modes.
              */
             model_id?: string;
             /**
@@ -11125,28 +11144,38 @@ export interface components {
             } | null;
             /**
              * Prefill
+             * @description Remove: the hole is content-aware filled (CPU) and the model starts from that instead of a grey hole — try it where Remove leaves an object's ghost (D62).
              * @default false
              */
             prefill?: boolean;
             /**
              * Prompt Mode
+             * @description LanPaint's weighting: image first keeps the surroundings in charge; prompt first follows the words harder (E8b: λ 8).
              * @default image_first
              * @enum {string}
              */
             prompt_mode?: "image_first" | "prompt_first";
             /**
              * Prompt Text
+             * @description What to paint there; Remove takes what is behind instead ("wet cobblestones and a brick wall"). The references follow it.
              * @default
              */
             prompt_text?: string;
             /**
              * Ref Max Px
+             * @description References are downscaled to fit this square before they go to the model, at their own shape (D194).
              * @default 1024
              */
             ref_max_px?: number;
-            /** Refs */
+            /**
+             * Refs
+             * @description Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.
+             */
             refs?: components["schemas"]["RefImage"][];
-            /** Seeds */
+            /**
+             * Seeds
+             * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
+             */
             seeds?: number[];
             /**
              * Te Device
@@ -11156,6 +11185,7 @@ export interface components {
             te_device?: string | null;
             /**
              * Te Id
+             * @description The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).
              * @default null
              */
             te_id?: string | null;
@@ -11206,15 +11236,19 @@ export interface components {
             max_pixels?: number;
             /**
              * Model Id
-             * @description roster id; default: the registry's instruct model (D65)
+             * @description The edit-by-instruction model; its tile says how long a candidate takes.
              */
             model_id?: string;
             /**
              * Prompt Text
+             * @description What to change — the time of day, the weather, a thing in a hand, a costume; for a precise area, Inpaint with a selection does better.
              * @default
              */
             prompt_text?: string;
-            /** Seeds */
+            /**
+             * Seeds
+             * @description The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.
+             */
             seeds?: number[];
             /**
              * Source
@@ -14909,15 +14943,20 @@ export interface components {
              * @default
              */
             document_id?: string;
-            /** @default null */
+            /**
+             * @description Soft, image-aware edges after the mask joins the selection — the Selection panel's Refine edge settings (D45).
+             * @default null
+             */
             edge_refine?: components["schemas"]["RefineEdge"] | null;
             /**
              * Expand
+             * @description The mask grown (more than 0) or shrunk (less) by this many pixels.
              * @default 0
              */
             expand?: number;
             /**
              * Feather
+             * @description The mask's edge softened over this many pixels.
              * @default 0
              */
             feather?: number;
@@ -14937,13 +14976,14 @@ export interface components {
             max_size?: number;
             /**
              * Mode
+             * @description What SAM 3 is told: the main subject, words, points clicked on the canvas or a box dragged on it.
              * @default subject
              * @enum {string}
              */
             mode?: "subject" | "text" | "points" | "box";
             /**
              * Model Id
-             * @description roster id; default: the registry's segment model (D65)
+             * @description The select model: the subject matte (BiRefNet), or SAM 3 by words, points or a box.
              */
             model_id?: string;
             /**
@@ -14966,6 +15006,7 @@ export interface components {
             seeds?: number[];
             /**
              * Text
+             * @description What to select, in words (SAM 3) — empty: the main subject.
              * @default
              */
             text?: string;
@@ -17640,27 +17681,30 @@ export interface components {
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Model Id
-             * @description roster id; default: the registry's upscale model (D65)
+             * @description The upscaler; its tile says its factor and how long it takes on this card.
              */
             model_id?: string;
             /**
              * Overlap
+             * @description How far the tiles overlap, so their seams blend.
              * @default 128
              */
             overlap?: number;
             /**
              * Prompt Text
+             * @description What the image shows — it helps the refine keep its subject.
              * @default
              */
             prompt_text?: string;
             /**
              * Refine
+             * @description Upscale (detailed): every tile of the upscale re-sampled at a low strength — a tiled refine (10 §4).
              * @default false
              */
             refine?: boolean;
             /**
              * Refine Model Id
-             * @description roster id; default: the registry's i2i model (D65)
+             * @description The model that re-samples the tiles; Klein base or FLUX.2 dev (a distilled Klein cannot partial-denoise).
              */
             refine_model_id?: string;
             /** Seeds */
@@ -17679,6 +17723,7 @@ export interface components {
             steps?: number | null;
             /**
              * Strength
+             * @description How far each tile is re-sampled: low adds detail and keeps the picture.
              * @default 0.25
              */
             strength?: number;
@@ -17690,11 +17735,13 @@ export interface components {
             te_device?: string | null;
             /**
              * Te Id
+             * @description The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).
              * @default null
              */
             te_id?: string | null;
             /**
              * Tile
+             * @description The size of each re-sampled tile.
              * @default 1024
              */
             tile?: number;

@@ -5,7 +5,8 @@ Written 2026-11-29 at `b7e5220`, after K0's GO. **K1a and K1b done the same day*
 the audit's ratchet (4 of 136 settings declared; ratchet 132), and the mesh form drawn from `ImageToMesh`'s declarations. **K1c done
 2026-11-30** (journal 08:35): the settings records — the plate's run, a layer's performance and its take's seed, the matte, the set's run, the
 turn test — declared in full and their forms drawn from them. **K1d done 2026-11-30** (journal 08:53): Post's pass request and the render settings declared, their forms drawn from them;
-the voices need nothing (below). **K1e done 2026-11-30** (journal 09:20): the exposure audit's owed list is empty. **Next: K1f.** The wave of [07](07-plan.md): *every recipe field declared once (type, range, default, help,
+the voices need nothing (below). **K1e done 2026-11-30** (journal 09:20): the exposure audit's owed list is empty. **K1f-1 done 2026-11-30** (journal 09:36): Edit's recipes, the mirrors, the movie and enhance
+words declared (73 of 132; ratchet 59). **Next: K1f-2.** The wave of [07](07-plan.md): *every recipe field declared once (type, range, default, help,
 which models); the run forms drawn from them; the exposure audit's owed list empty by construction.* It is the first half of 03 §9.
 
 ## 1. Where it stands
@@ -51,7 +52,9 @@ shows and in what order, never what they are.
 | **K1c** ✓ | the other `RunForm` surfaces: the set's jobs (`SetRun`: the fit, the paint, the loop), the matte (`MatteSettings`), the turn test (`AnimTestSettings`), the plate's run (`PlateRun`), a layer's performance (`PerformSettings` + the take's seed) — settings records, declared like recipes (`params.settings_models`); a form hands in only run-time facts (a model's presets, a placeholder with a name, a note); `none_as` and `scale` for a value shown otherwise than stored | each surface's hand-written `FIELDS` gone |
 | **K1d** ✓ | Post's passes — the pass request (`PassBody`: the tiles with their hints and each pass's own strength as what its choice *sets*, the scope, the mouth, the words, the seed, Repair's area, Face's person and picture), the render (`RenderSettings`, its lists and ticks kept, their labels, choices and help declared); voices (`TTS`): nothing to draw — the recipe's fields are the voice's and the line's (allowed with their reasons), the voice form makes a record, not a run | the passes' and the render's labels, hints, strengths and help no longer in the frontend |
 | **K1e** ✓ | Edit's AI tab (`I2I`, `Inpaint`, `Upscale`, `Segment`, `Instruct`): its 12 owed fields declared and shown in the operations' Advanced folds through `DeclField` (steps blank as the model's, the encoder's device as fixed choices on a text field, the engine sizes in MP, Make's LoRA slots as a shared view); the 4 `Keypoints` fields allowed (a measurement) | the audit's owed list empty ✓ (0 owed; ratchet 116) |
-| **K1f** | Make (`T2I`, `Reangle`) and the clip panel (`I2V`), the largest forms, with the *None = the model's* resolvers | every setting field declared; the ratchet at zero |
+| **K1f-1** ✓ | the rest of Edit's recipes (`I2I`, `Inpaint`, `Upscale`, `Segment`, `Instruct`), the mirrors by `same_as` (`LayerPass` ← the pass request, `MatteSequence` ← the matte, `ImageToSet` ← the set's run), the movie (`Render`), `EnhanceWords`; Edit's one-to-one rows drawn by `DeclField` (`plain`, toggles); T8 fault found by the e2e and fixed: the encoder's device is offered only where the encoder in use can move (a GGUF loads on the default device) | 73 of 132 declared; the ratchet 59 |
+| **K1f-2** | Make (`T2I`, `Reangle`) and Clay's still (`StageShot`), with the *None = the model's* resolvers | their settings declared |
+| **K1f-3** | the clip panel (`I2V`) | every setting field declared; the ratchet at zero |
 
 Each wave moves the help text that is in the form today into the declaration, word for word, unless it is wrong. Nothing the author sees
 changes except where a form lacked a field (the owed list). Screenshots of each touched surface go to the author.

@@ -127,3 +127,28 @@ def test_edit_ai_fields_declared_and_nothing_owed():
     mp = {x.key: x for x in declare("inpaint")}["max_pixels"]
     assert (mp.unit, round(mp.min * mp.scale, 4), round(mp.max * mp.scale, 4)) == ("MP", 0.0625, 4.0)
     assert all(x.role == "allowed" for x in declare("keypoints") if x.key in ("model_id", "boxes", "inset", "matte"))
+
+
+def test_mirrors_take_their_declaration_once():
+    """K1f: a recipe field that mirrors a settings record's (LayerPass ← the pass request, MatteSequence ← the matte, ImageToSet ← the set's
+    run) declares `same_as` and takes its label, help and choices from there — the text is written once."""
+    lp, ps = {x.key: x for x in declare("layer_pass")}, {x.key: x for x in declare("pass")}
+    for k in ("preset", "strength", "mouth", "area", "pick", "ref_asset"):
+        assert lp[k].declared and (lp[k].label, lp[k].help) == (ps[k].label, ps[k].help), k
+    assert [o.label for o in lp["preset"].options] == [o.label for o in ps["preset"].options if o.value in [x.value for x in lp["preset"].options]]
+    ms, mr = {x.key: x for x in declare("matte_sequence")}, {x.key: x for x in declare("matte")}
+    assert (ms["threshold"].help, ms["threshold"].step) == (mr["threshold"].help, mr["threshold"].step)
+    its, sr = {x.key: x for x in declare("image_to_set")}, {x.key: x for x in declare("set_run")}
+    assert (its["lens_deg"].label, its["lens_deg"].none_as, its["relief"].help) == (sr["lens_deg"].label, 0, sr["relief"].help)
+    assert (its["lens_deg"].min, its["lens_deg"].max) == (20, 150)                               # the recipe's own range stays its own
+
+
+def test_edit_recipes_and_the_movie_declared():
+    """K1f-1: Edit's recipes (Refine, Inpaint, Upscale, Select, Instruct), the movie render and enhance words have every setting declared; the
+    ranges are the fields' own as they were (no behaviour change)."""
+    for kind in ("i2i", "inpaint", "upscale", "segment", "instruct", "render", "enhance_words", "layer_pass", "matte_sequence", "image_to_set"):
+        missing = [x.key for x in declare(kind) if x.role == "setting" and not x.declared]
+        assert not missing, f"{kind}: {missing}"
+    up = {x.key: x for x in declare("upscale")}
+    assert (up["strength"].min, up["strength"].max) == (0.05, 0.8)
+    assert {x.key: x for x in declare("inpaint")}["ref_max_px"].min is None

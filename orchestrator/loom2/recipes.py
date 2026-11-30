@@ -21,6 +21,15 @@ def _default(kind: str, help: str | None = None) -> Any:
     return Field(default_factory=lambda: registry.default_model(kind), description=help or f"roster id; default: the registry's {kind} model (D65)",
                  json_schema_extra=p("model") if help else None)
 
+# K1f (D210, proto03 11): the declarations several recipes share — one sentence each, used wherever the field is.
+SEEDS_HELP = "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again."
+TE_ID_HELP = ("The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the "
+              "fp8 encoder makes it stream on a cold engine).")
+REFS_HELP = ("Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a "
+             "note on what it shows.")
+REF_MAX_HELP = "References are downscaled to fit this square before they go to the model, at their own shape (D194)."
+EDIT_PROMPT_HELP = "What to paint there; Remove takes what is behind instead (\"wet cobblestones and a brick wall\"). The references follow it."
+
 PromptMode = Literal["tree", "json", "text"]
 # The pinned engine's own enums (ComfyUI v0.39.0 `comfy.samplers.KSampler.SAMPLERS` / `SCHEDULERS` — unchanged since v0.38.2 — captured in
 # tests/fixtures/object_info.json). `/capabilities` prefers the live engine's lists; "flux2" is loom2's name for the
@@ -130,27 +139,27 @@ class I2I(BaseModel):
     """Refine (10 §4): partial-denoise img2img over the visible composite, the active layer or the selection crop.
     Distilled Klein cannot partial-denoise (04 §4), so the model is Klein base or dev."""
     kind: Literal["i2i"] = "i2i"
-    model_id: str = _default("i2i")
+    model_id: str = _default("i2i", "The model that redraws the picture; its tile says how long it takes on this card.")
     document_id: str = ""
     source: Literal["visible", "active", "selection"] = "visible"
     layer_id: str | None = None                   # for source == active
-    prompt_text: str = ""
-    strength: float = Field(0.3, ge=0.0, le=1.0)  # denoise (schedule semantics exact)
+    prompt_text: str = Field("", description="What the picture shows — it keeps the refine on its subject; blank: the source asset's prompt.", json_schema_extra=p("prompt"))
+    strength: float = Field(0.3, ge=0.0, le=1.0, description="How far the refine moves from the picture (the denoise): low keeps it, high redraws it.", json_schema_extra=p("strength", step=0.01))   # denoise (schedule semantics exact)
     steps: int | None = Field(None, ge=1, le=200, json_schema_extra=p("steps", step=1, more=True),
                               description="The refine's sampling steps. Blank: the model's own for an edit (its preset).")
-    seeds: list[int] = Field(default_factory=lambda: [0])
+    seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
     loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p("LoRA slots", more=True),
         description="LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.")
-    margin_pct: int = Field(25, ge=0, le=200)     # selection source: context ring
-    feather: int = Field(8, ge=0, le=256)         # selection source: paste-back feather
-    match_colour: bool = False                    # D48: undo the refine's colour drift — the result's Lab statistics mapped onto the plate's
-    refs: list[RefImage] = Field(default_factory=list)   # D152: the reference deck (ReferenceLatents after the source's; Klein base and dev)
-    ref_max_px: int = 1024                        # D152: references are downscaled to fit this square
+    margin_pct: int = Field(25, ge=0, le=200, description="On a selection: the ring of picture around it the model sees, as a share of its longer side.", json_schema_extra=p("margin", unit="%", step=1, more=True))   # selection source: context ring
+    feather: int = Field(8, ge=0, le=256, description="On a selection: the result fades in over this many pixels at its edge.", json_schema_extra=p("feather", unit="px", step=1, more=True))   # selection source: paste-back feather
+    match_colour: bool = Field(False, description="Undo the refine's colour drift: the result's colour statistics are mapped onto the original's — around the selection, or over the whole image or layer (D48).", json_schema_extra=p("match colour to the original", more=True))
+    refs: list[RefImage] = Field(default_factory=list, description=REFS_HELP, json_schema_extra=p("references"))   # D152: ReferenceLatents after the source's; Klein base and dev
+    ref_max_px: int = Field(1024, description=REF_MAX_HELP, json_schema_extra=p("reference size", unit="px", step=64, more=True))
                                                   # (on the context ring for a selection, over the whole image / layer otherwise)
     te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
         description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
         "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device
-    te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
+    te_id: str | None = Field(None, description=TE_ID_HELP, json_schema_extra=p("encoder", more=True))   # the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
 
 
 class Inpaint(BaseModel):
@@ -158,33 +167,42 @@ class Inpaint(BaseModel):
     Remove (Klein ICM with the hole neutralised), Outpaint (LanPaint on an edge-padded canvas). The region comes
     from the document's selection (uploaded by the editor) unless the mode is outpaint."""
     kind: Literal["inpaint"] = "inpaint"
-    model_id: str = _default("inpaint")           # fill / outpaint run it; fill_hero runs the hero spec; ICM modes need a distilled model
-    mode: Literal["fill", "fill_match", "fill_hero", "remove", "outpaint", "quick_remove"] = "fill"   # D62: quick_remove = CPU content-aware fill, no engine
+    model_id: str = _default("inpaint", "The model that paints; the hero model (FLUX.2 dev) is slow with the best detail, the distilled Kleins run the texture modes.")   # fill_hero runs the hero spec
+    mode: Literal["fill", "fill_match", "fill_hero", "remove", "outpaint", "quick_remove"] = Field("fill", json_schema_extra=p("mode", choices={   # D62: quick_remove = CPU content-aware fill
+        "fill": ("Fill", "LanPaint on the model picked (the default)"), "fill_match": ("Fill-Match · continues texture", "Klein ICM: continues the surrounding texture"),
+        "remove": ("Remove", "paints what is behind, from a background-only prompt"), "quick_remove": ("Quick remove · CPU", "content-aware fill on the CPU: seconds, no GPU"),
+        "fill_hero": ("Fill Hero", "the hero model (FLUX.2 dev) with LanPaint: slow, the best detail"), "outpaint": ("Outpaint", "the picture grown past its edges")}),
+        description="How the region is painted: Fill paints what the prompt says; Fill-Match continues the texture around it; Remove paints what is "
+        "behind; Quick remove fills it on the CPU in seconds (best on small or textured areas).")
     document_id: str = ""
-    prompt_text: str = ""
-    seeds: list[int] = Field(default_factory=lambda: [0])
+    prompt_text: str = Field("", description=EDIT_PROMPT_HELP, json_schema_extra=p("prompt"))
+    seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
     loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p("LoRA slots", more=True),
         description="LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.")
     # bounds (B4): region maths run on a worker thread the queue cannot interrupt, so every size knob is capped
-    margin_pct: int = Field(25, ge=0, le=200)     # context ring around the mask (% of its longer side)
-    min_size: int = Field(1024, ge=0, le=4096)    # auto-upscale small regions to ≥ this on the longer side
+    margin_pct: int = Field(25, ge=0, le=200, description="The ring of picture around the region the model sees, as a share of its longer side: more context, a larger image to paint.", json_schema_extra=p("margin", unit="%", step=1, more=True))
+    min_size: int = Field(1024, ge=0, le=4096, description="A small region is scaled up to at least this on its longer side before it is painted, then scaled back.", json_schema_extra=p("min size", unit="px", step=64, more=True))
     max_pixels: int = Field(1_048_576, ge=65_536, le=4_194_304, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
                             description="The most the engine paints at, in megapixels — about 1 MP, the headroom this card keeps (a 2 MP paint lost the "
                             "display driver, 2026-10-05); a larger area is painted at this size and scaled back.")   # cap on the engine image
-    feather: int = Field(8, ge=0, le=256)         # paste-back feather on the result's layer mask (px)
-    expand: int = Field(0, ge=0, le=256)          # grow the mask before sampling (px)
-    blend: Literal["feather", "seamless"] = "feather"   # D47: seamless = Poisson-clone onto the plate inside the feathered edge
-    prefill: bool = False                         # D62: Remove — the hole pre-filled by content-aware fill (the reference instead of mid grey)
-    prompt_mode: Literal["image_first", "prompt_first"] = "image_first"   # LanPaint (E8b: prompt_first λ 8)
+    feather: int = Field(8, ge=0, le=256, description="The result's layer mask fades over this many pixels at the edge.", json_schema_extra=p("feather", unit="px", step=1, more=True))
+    expand: int = Field(0, ge=0, le=256, description="The region grown by this many pixels before it is painted.", json_schema_extra=p("expand", unit="px", step=1, more=True))
+    blend: Literal["feather", "seamless"] = Field("feather", json_schema_extra=p("blend", more=True, choices={"feather": ("feather", "the result fades in over the feather"),
+        "seamless": ("seamless", "Poisson-blend the result into the plate: it keeps its texture but takes the plate's colour and light at the seam")}),
+        description="How the result joins the picture: faded in over the feather, or seamless — Poisson-cloned onto the plate inside the feather "
+        "(D47): best for removals and continuing a texture; it pulls an intended colour change towards the old colour near the edge.")
+    prefill: bool = Field(False, description="Remove: the hole is content-aware filled (CPU) and the model starts from that instead of a grey hole — try it where Remove leaves an object's ghost (D62).", json_schema_extra=p("pre-fill the hole (content-aware)"))
+    prompt_mode: Literal["image_first", "prompt_first"] = Field("image_first", json_schema_extra=p("LanPaint", more=True, choices={"image_first": ("image first", None), "prompt_first": ("prompt first", None)}),
+        description="LanPaint's weighting: image first keeps the surroundings in charge; prompt first follows the words harder (E8b: λ 8).")
     outpaint: dict[str, Annotated[int, Field(ge=0, le=4096)]] | None = None   # {left, top, right, bottom} for mode == outpaint
-    refs: list[RefImage] = Field(default_factory=list)   # D152: the reference deck — a character's look, a material — chained after the source's ReferenceLatent
-    ref_max_px: int = 1024                        # D152: references are downscaled to fit this square
+    refs: list[RefImage] = Field(default_factory=list, description=REFS_HELP, json_schema_extra=p("references"))   # D152: chained after the source's ReferenceLatent
+    ref_max_px: int = Field(1024, description=REF_MAX_HELP, json_schema_extra=p("reference size", unit="px", step=64, more=True))
     image_blob: str | None = None                 # 10 §13 shape kept for blob-fed callers; unused with document_id
     mask_blob: str | None = None
     te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
         description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
         "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device (see I2I)
-    te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
+    te_id: str | None = Field(None, description=TE_ID_HELP, json_schema_extra=p("encoder", more=True))
 
 
 class Upscale(BaseModel):
@@ -192,25 +210,25 @@ class Upscale(BaseModel):
     new size (lineage to the document's source) and, optionally, a 1× "detail" layer in the document. With `refine`
     the upscaled image is re-sampled tile by tile at low strength (Klein base / dev; Ultimate-SD-Upscale pattern)."""
     kind: Literal["upscale"] = "upscale"
-    model_id: str = _default("upscale")
+    model_id: str = _default("upscale", "The upscaler; its tile says its factor and how long it takes on this card.")
     document_id: str = ""
     source: Literal["visible", "active"] = "visible"
     layer_id: str | None = None
     as_layer: bool = True
     seeds: list[int] = Field(default_factory=lambda: [0])
     loras: list[LoraRef] = Field(default_factory=list)
-    refine: bool = False                          # tiled refine after the model upscale (10 §4: Klein base, tile 1024, overlap 128, strength 0.25)
-    refine_model_id: str = _default("i2i")
-    strength: float = Field(0.25, ge=0.05, le=0.8)
-    tile: int = Field(1024, ge=256, le=2048)
-    overlap: int = Field(128, ge=0, le=512)
+    refine: bool = Field(False, description="Upscale (detailed): every tile of the upscale re-sampled at a low strength — a tiled refine (10 §4).", json_schema_extra=p("detailed"))
+    refine_model_id: str = _default("i2i", "The model that re-samples the tiles; Klein base or FLUX.2 dev (a distilled Klein cannot partial-denoise).")
+    strength: float = Field(0.25, ge=0.05, le=0.8, description="How far each tile is re-sampled: low adds detail and keeps the picture.", json_schema_extra=p("strength", step=0.01))
+    tile: int = Field(1024, ge=256, le=2048, description="The size of each re-sampled tile.", json_schema_extra=p("tile", unit="px", step=64))
+    overlap: int = Field(128, ge=0, le=512, description="How far the tiles overlap, so their seams blend.", json_schema_extra=p("overlap", unit="px", step=16))
     steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p("steps", step=1, more=True),
                               description="The detailed upscale's sampling steps on each tile. Blank: the model's own for an edit (its preset).")
-    prompt_text: str = ""
+    prompt_text: str = Field("", description="What the image shows — it helps the refine keep its subject.", json_schema_extra=p("prompt"))
     te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
         description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
         "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device for the refine's encoder (see I2I)
-    te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
+    te_id: str | None = Field(None, description=TE_ID_HELP, json_schema_extra=p("encoder", more=True))
 
 
 class RefineEdge(BaseModel):
@@ -228,10 +246,12 @@ class Segment(BaseModel):
     `subject` = BiRefNet matte through the core background-removal nodes; `text` / `points` / `box` = SAM 3
     (core `SAM3_Detect` on the sam3.pt checkpoint). Coordinates are document pixels; the queue scales them."""
     kind: Literal["segment"] = "segment"
-    model_id: str = _default("segment")           # the subject matte, or SAM 3 (the mode picks the model that runs)
+    model_id: str = _default("segment", "The select model: the subject matte (BiRefNet), or SAM 3 by words, points or a box.")   # the mode picks the model that runs
     document_id: str = ""
-    mode: Literal["subject", "text", "points", "box"] = "subject"
-    text: str = ""
+    mode: Literal["subject", "text", "points", "box"] = Field("subject", json_schema_extra=p("prompt", choices={"subject": ("subject", "the main subject"),
+        "text": ("text", "what you describe"), "points": ("points", "click includes, Alt-click excludes"), "box": ("box", "drag a box")}),
+        description="What SAM 3 is told: the main subject, words, points clicked on the canvas or a box dragged on it.")
+    text: str = Field("", description="What to select, in words (SAM 3) — empty: the main subject.", json_schema_extra=p("find"))
     points: list[dict[str, int]] = Field(default_factory=list)   # {x, y, label}: label 1 = include, 0 = exclude
     box: list[int] | None = None                  # [x0, y0, x1, y1]
     threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p("threshold", step=0.05),
@@ -239,9 +259,9 @@ class Segment(BaseModel):
     refine_iterations: int = Field(2, ge=0, le=5, json_schema_extra=p("refine passes", step=1, more=True),
                                    description="How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.")
     op: Literal["replace", "add", "subtract", "intersect"] = "replace"   # how the mask joins the current selection
-    expand: int = Field(0, ge=-256, le=256)       # grow (> 0) or shrink (< 0) the mask, px
-    feather: int = Field(0, ge=0, le=256)
-    edge_refine: RefineEdge | None = None         # D45: refine the joined selection against the document composite afterwards
+    expand: int = Field(0, ge=-256, le=256, description="The mask grown (more than 0) or shrunk (less) by this many pixels.", json_schema_extra=p("expand", unit="px", step=1))   # px
+    feather: int = Field(0, ge=0, le=256, description="The mask's edge softened over this many pixels.", json_schema_extra=p("feather", unit="px", step=1))
+    edge_refine: RefineEdge | None = Field(None, description="Soft, image-aware edges after the mask joins the selection — the Selection panel's Refine edge settings (D45).", json_schema_extra=p("refine edge"))
     max_size: int = Field(1024, ge=256, le=2048, json_schema_extra=p("read at", unit="px", step=64, more=True),   # engine image longer side
                           description="The longer side the picture is read at; both select models work at 1024. Larger finds smaller things and "
                           "takes longer; the mask is scaled back to the picture.")
@@ -380,12 +400,12 @@ class Instruct(BaseModel):
     instruction, the result a new layer the source's size. E8 (04 §4) found 2509 softer than Klein and no remover, so the fills stay Klein's;
     this is for what a mask cannot say — the time of day, the weather, a thing in a hand, a costume."""
     kind: Literal["instruct"] = "instruct"
-    model_id: str = _default("instruct")
+    model_id: str = _default("instruct", "The edit-by-instruction model; its tile says how long a candidate takes.")
     document_id: str = ""
     source: Literal["visible", "active"] = "visible"
     layer_id: str | None = None                   # for source == active
-    prompt_text: str = ""                         # the instruction
-    seeds: list[int] = Field(default_factory=lambda: [0])
+    prompt_text: str = Field("", description="What to change — the time of day, the weather, a thing in a hand, a costume; for a precise area, Inpaint with a selection does better.", json_schema_extra=p("change"))   # the instruction
+    seeds: list[int] = Field(default_factory=lambda: [0], description=SEEDS_HELP, json_schema_extra=p("seed"))
     max_pixels: int = Field(1_048_576, ge=262_144, le=2_097_152, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
                             description="The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the "
                             "picture's size.")   # the engine image
@@ -486,9 +506,9 @@ class ImageToSet(BaseModel):
     kind: Literal["image_to_set"] = "image_to_set"
     asset_id: str                                  # the picture (a Catalogue image)
     model_id: str = _default("set")
-    lens_deg: float | None = Field(None, ge=20, le=150)   # the picture's horizontal field of view when known; None = MoGe's own reading (E30: it wobbles)
-    relief: Literal["cut", "sheet"] = "cut"        # cut at depth jumps (honest holes behind things) or one sheet (smears instead; a smooth place)
-    decimation: int = Field(2, ge=1, le=4)         # the point map's vertex stride (2: a 1280×720 picture is ≈ 230k vertices, 10 MB)
+    lens_deg: float | None = Field(None, ge=20, le=150, json_schema_extra=p(same_as="set_run.lens_deg"))   # the picture's horizontal field of view when known; None = MoGe's own reading (E30: it wobbles)
+    relief: Literal["cut", "sheet"] = Field("cut", json_schema_extra=p(same_as="set_run.relief"))        # cut at depth jumps (honest holes behind things) or one sheet (smears instead; a smooth place)
+    decimation: int = Field(2, ge=1, le=4, json_schema_extra=p(same_as="set_run.decimation"))         # the point map's vertex stride (2: a 1280×720 picture is ≈ 230k vertices, 10 MB)
     stage_id: str | None = None                    # the stage the set lands on, with the picture's camera, when the job finishes
     replace_set_id: str | None = None              # SC3b: the picture set this job rebuilds in place (a corrected lens): its relief, lens and floor, its camera following
 
@@ -500,10 +520,12 @@ class Render(BaseModel):
     kind: Literal["render"] = "render"
     timeline_id: str
     seeds: list[int] = Field(default_factory=lambda: [0])
-    movie: bool = False                            # RC3 (D96, proto01_animate 29): the finished movie — RIFE-conformed, at the cut's size, the voice lane mixed in, an MP4 in the cut's folder
-    delivery: Literal["h264", "prores"] = "h264"   # CE5 (a FilmCraft cut's movie): H.264 to watch (.mp4) or ProRes 422 HQ to finish (.mov)
-    burn_captions: bool = False                    # CE5: the caption track burned into the picture
-    captions_file: Literal["srt", "vtt"] | None = None   # CE5: the captions written beside the movie
+    movie: bool = Field(False, description="The finished movie — conformed to the cut's rate, at the cut's size, the voice lane mixed in — written in the cut's folder (RC3).", json_schema_extra=p("the movie"))
+    delivery: Literal["h264", "prores"] = Field("h264", json_schema_extra=p("movie as", choices={"h264": ("H.264 · to watch", None), "prores": ("ProRes 422 HQ · to finish", None)}),
+        description="The movie FilmCraft renders: H.264 (.mp4) to watch and share, or ProRes 422 HQ (.mov) to finish in Resolve (CE5).")
+    burn_captions: bool = Field(False, description="The caption track burned into the picture (CE5; Captions from the lines makes it).", json_schema_extra=p("burn the captions in"))
+    captions_file: Literal["srt", "vtt"] | None = Field(None, json_schema_extra=p("captions beside", choices={"srt": ("SubRip (.srt)", None), "vtt": ("WebVTT (.vtt)", None)}),
+        description="The captions written beside the movie as SubRip or WebVTT (CE5); none: not written.")
     conform: bool = False                          # U7c: a FilmCraft cut's 16 fps takes conformed to its 24 fps by RIFE and swapped in (one undo step), no render
 
 
@@ -570,8 +592,8 @@ class MatteSequence(BaseModel):
     layer_id: str = ""
     clip_id: str | None = None                     # D174: a clip's master instead of a final's layer (the masks into the clip's matte/)
     mode: Literal["text", "subject"] = "text"
-    text: str = "person"
-    threshold: float = Field(0.4, ge=0.05, le=0.95)
+    text: str = Field("person", json_schema_extra=p(same_as="matte.text"))
+    threshold: float = Field(0.4, ge=0.05, le=0.95, json_schema_extra=p(same_as="matte.threshold"))
     seeds: list[int] = Field(default_factory=lambda: [0])
 
     @model_validator(mode="after")
@@ -654,16 +676,16 @@ class LayerPass(BaseModel):
     kind: Literal["layer_pass"] = "layer_pass"
     final_id: str
     layer_id: str
-    preset: LayerPassPreset = "cleanup"
-    strength: float = Field(0.10, ge=0.02, le=0.9)
+    preset: LayerPassPreset = Field("cleanup", json_schema_extra=p(same_as="pass.preset"))
+    strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=p(same_as="pass.strength"))
     model_id: str
     step: PassStep | None = None                  # AE4c: the face pass's chain position (required for face / lipsync)
     prompt_text: str | None = Field(None, max_length=1000)   # RS6f (B25): the words the pass is told; none: the preset's own sentence (graphs.PASS_PROMPT / FACE_PROMPT / LIPSYNC_PROMPT)
-    mouth: Literal["head", "model"] = "head"      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
+    mouth: Literal["head", "model"] = Field("head", json_schema_extra=p(same_as="pass.mouth"))      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
     scope: Literal["layer", "below"] = "layer"    # AE4e: the layer's own frames, or the stack from this layer down flattened — a processing layer
-    area: list[float] | None = Field(None, min_length=4, max_length=4)   # D207 (PO4a): Repair's still area [x, y, w, h] in the Post's pixels
-    pick: list[float] | None = Field(None, min_length=3, max_length=3)   # D208 (PO5): the face over everything below — its head [x, y, frame] in the Post's pixels
-    ref_asset: str | None = None                  # D208: … the character's picture (a Bin image) the face is made from; none: the person's own face at the pick
+    area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p(same_as="pass.area"))   # D207 (PO4a): Repair's still area [x, y, w, h] in the Post's pixels
+    pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=p(same_as="pass.pick"))   # D208 (PO5): the face over everything below — its head [x, y, frame] in the Post's pixels
+    ref_asset: str | None = Field(None, json_schema_extra=p(same_as="pass.ref_asset"))                  # D208: … the character's picture (a Bin image) the face is made from; none: the person's own face at the pick
     seeds: list[int] = Field(default_factory=lambda: [0])
 
     @model_validator(mode="after")
@@ -697,7 +719,7 @@ class EnhanceWords(BaseModel):
     and the job runs on a short-lived second engine on the plain eager path (`loom2/enhance.py`)."""
     kind: Literal["enhance_words"] = "enhance_words"
     model_id: str = _default("enhance_words")
-    words: str = Field(min_length=1, max_length=4000)
+    words: str = Field(min_length=1, max_length=4000, description="The words to rewrite from the start picture (D201) — the result is shown in the words field before anything runs.", json_schema_extra=p("words"))
     asset_id: str                                 # the start picture the words are read against — required: without it the model invents the subject's look (2026-11-18)
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 

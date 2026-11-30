@@ -18344,3 +18344,23 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   854 passed (3 skipped), lint, typecheck, build and the audits clean. e2e "the model card everywhere (D186…)" alone, extended: Refine's
   Advanced shows steps blank as the model's, the encoder on the GPU, the LoRA slots; steps 12 and the CPU set, AI ▶ Refine queues an i2i job
   with steps 12 and te_device cpu. Screenshot `engine/spikes/out/k1/k1e-refine-advanced.png`. Next: K1f (Make, the clip panel).
+
+## 2026-11-30 09:36 — K1f-1: Edit's recipes, the mirrors and the movie declared; a T8 fault found and fixed (proto03 11)
+
+- Declared on their recipes: the rest of Refine, Inpaint / Outpaint, Upscale, Select and Instruct (models, prompts, seeds, margins, feathers,
+  expand, blend, LanPaint, pre-fill, the reference deck and its size, the encoder, the tiled refine's strength / tile / overlap, Select's
+  mode / words / expand / feather / refine edge), the movie (`Render`: the movie, H.264 / ProRes, captions burned or beside) and
+  `EnhanceWords`. Texts several recipes share are one constant each (`SEEDS_HELP`, `TE_ID_HELP`, `REFS_HELP`, `REF_MAX_HELP`). A recipe
+  field that mirrors a settings record declares `same_as` and takes its label, help and choices (in their order) from there:
+  `LayerPass` ← `pass`, `MatteSequence` ← `matte`, `ImageToSet` ← `set_run`. No range changed (the diff's ranges checked one for one).
+- Edit: the rows that map one-to-one onto a declared field are drawn by `DeclField` (`plain` for values the panel always keeps; toggles;
+  the panel's narrower slider range kept as `min` / `max`) — Inpaint's margin, min size, feather, expand, blend, LanPaint and pre-fill,
+  Refine's strength, feather and match colour, the detailed Upscale's strength, tile and overlap, Select's threshold, expand and feather.
+- **T8 fault found by the e2e and fixed**: K1e's encoder device offered "the CPU" for Refine on Klein 9B, whose encoder is the Q4_K_M GGUF —
+  the job failed ("a GGUF text encoder loads on the default device (CLIPLoaderGGUF has no device input)"). Now `aiModels().teGguf` reads
+  the encoder in use from `/capabilities` (`TeOption.gguf`): no device is sent for it, and the row shows "the GPU — this encoder is a GGUF,
+  it loads on the default device". (K1e's e2e passed because it ended before the job failed; extended, it caught it.)
+- Audit: 73 of 132 settings declared, the ratchet lowered to 59. Tests: Python 10 in test_params_k1 (the mirrors, Edit's recipes, no
+  range moved), Vitest +1 (no device for a GGUF); offline 982 passed, Vitest 855 passed (3 skipped); lint, typecheck, build and the
+  audits clean; e2e "the reference deck (D152…)" and "the model card everywhere (D186…)" (extended: Inpaint's Advanced, the GGUF row) pass
+  alone. Screenshots `engine/spikes/out/k1/k1f-inpaint-advanced.png`, `k1e-refine-advanced.png`. Next: K1f-2 (Make, Clay's still).

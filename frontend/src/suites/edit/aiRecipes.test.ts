@@ -246,3 +246,14 @@ describe('K1e: the fields the AI tab owed, sent only when the author set them', 
     expect(aiRecipe(ctx({ hasSel: true, caps: ca }, { mode: 'quick_remove', inpaintLoras: lora }), 'inpaint')).not.toHaveProperty('loras')   // no model: no LoRA
   })
 })
+
+describe('K1f (T8): no device for a GGUF encoder', () => {
+  it('sends the encoder device only where the encoder in use can move', () => {
+    const withTe = (gguf: boolean) => ({ ...CAPS, models: { ...(CAPS as unknown as { models: Record<string, object> }).models,
+      klein: { ...(CAPS as unknown as { models: Record<string, object> }).models.klein, te_options: [{ id: 'q4', label: 'Q4', name: 'q4', health: 'ok', gguf, default: true }] } } }) as unknown as Capabilities
+    const r = (gguf: boolean) => aiRecipe(ctx({ caps: withTe(gguf) }, { teDevice: 'cpu' }), 'refine') as unknown as Record<string, unknown>
+    expect(r(true).te_device).toBeUndefined()
+    expect(r(false).te_device).toBe('cpu')
+    expect(aiModels({ p: { ...AI_DEFAULT }, caps: withTe(true) }).teGguf('klein')).toBe(true)
+  })
+})

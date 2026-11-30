@@ -56,16 +56,19 @@ ALLOW: dict[str, str] = {
 }
 
 
-def p(label: str, *, step: float | None = None, unit: str | None = None, more: bool = False, keyable: bool = False,
+def p(label: str | None = None, *, step: float | None = None, unit: str | None = None, more: bool = False, keyable: bool = False,
       choices: dict[Any, tuple[str, str | None] | tuple[str, str | None, dict[str, Any]]] | None = None, placeholder: str | None = None, kind: str | None = None,
-      none_as: float | None = None, scale: float | None = None) -> dict[str, Any]:
+      none_as: float | None = None, scale: float | None = None, same_as: str | None = None) -> dict[str, Any]:
     """A field's declaration beyond its type: `Field(default, ge=…, description=help, json_schema_extra=p("label", step=…))`.
     `choices` maps a value to its label, its hint and, third, the defaults picking it sets (a pass's strength), in the order a form shows
     them; `more` puts it behind the form's *more* (rule 11: forms stay clean); `kind` names a
     form kind the type does not (a `str` preset whose choices are the model's: "choice"); `none_as` is the number a form shows for None
     (0: read from the picture); `scale` the factor between the stored value and the one shown (metres stored, centimetres shown: 100) —
-    `step` and `unit` are the shown value's."""
-    out: dict[str, Any] = {"label": label}
+    `step` and `unit` are the shown value's. `same_as` ("pass.strength") takes what is not given here from another declaration — a recipe
+    field that mirrors a settings record's (K1f) says it once."""
+    out: dict[str, Any] = {"label": label} if label else {}
+    if same_as:
+        out["same_as"] = same_as
     for k, v in (("step", step), ("unit", unit), ("placeholder", placeholder), ("kind", kind), ("none_as", none_as), ("scale", scale)):
         if v is not None:
             out[k] = v
@@ -204,13 +207,24 @@ def _declare(kind: str) -> tuple[Param, ...]:
             values = [v for v in hints if v in values] + [v for v in values if v not in hints]          # the declared order first
             options = [Choice(value=v, label=hints.get(v, {}).get("label") or str(v), hint=hints.get(v, {}).get("hint"), sets=hints.get(v, {}).get("sets"))
                        for v in values]
+        if extra.get("same_as"):                                                            # K1f: what is not given here, from the declaration it mirrors
+            other, okey = extra["same_as"].split(".", 1)
+            src = next(x for x in _declare(other) if x.key == okey)
+            extra = {"label": src.label, "step": src.step, "unit": src.unit, "none_as": src.none_as, "scale": src.scale, "placeholder": src.placeholder,
+                     **{k: v for k, v in extra.items() if v is not None}}
+            if options is not None and src.options:
+                have = {o.value: o for o in options}
+                options = [Choice(value=o.value, label=o.label, hint=o.hint, sets=o.sets) for o in src.options if o.value in have] +                     [o for o in options if o.value not in {x.value for x in src.options}]          # the mirrored order, then the recipe's own extra values
+            description = f.description or src.help
+        else:
+            description = f.description
         recipe = kind in recipe_models()                                                    # K1d: STRUCTURAL is the recipes' (a pass's scope is a setting)
         role = "structural" if recipe and key in STRUCTURAL else "allowed" if f"{model.__name__}.{key}" in ALLOW else "setting"
-        out.append(Param(key=key, label=extra.get("label") or _label(key), help=f.description, kind=extra.get("kind") or _kind_of(key, ann), default=default,
+        out.append(Param(key=key, label=extra.get("label") or _label(key), help=description, kind=extra.get("kind") or _kind_of(key, ann), default=default,
                          options=options, min=lo, max=hi, step=extra.get("step"), unit=extra.get("unit"), placeholder=extra.get("placeholder"),
                          none_as=extra.get("none_as"), scale=extra.get("scale"),
                          more=bool(extra.get("more")), keyable=bool(extra.get("keyable")), role=role, reason=ALLOW.get(f"{model.__name__}.{key}"),
-                         declared=role == "setting" and bool(extra.get("label")) and bool(f.description)))
+                         declared=role == "setting" and bool(extra.get("label")) and bool(description)))
     return tuple(out)
 
 

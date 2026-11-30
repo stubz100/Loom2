@@ -12051,6 +12051,13 @@
           },
           "feather": {
             "default": 8,
+            "description": "On a selection: the result fades in over this many pixels at its edge.",
+            "loom": {
+              "label": "feather",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
             "maximum": 256,
             "minimum": 0,
             "title": "Feather",
@@ -12088,6 +12095,13 @@
           },
           "margin_pct": {
             "default": 25,
+            "description": "On a selection: the ring of picture around it the model sees, as a share of its longer side.",
+            "loom": {
+              "label": "margin",
+              "more": true,
+              "step": 1,
+              "unit": "%"
+            },
             "maximum": 200,
             "minimum": 0,
             "title": "Margin Pct",
@@ -12095,34 +12109,61 @@
           },
           "match_colour": {
             "default": false,
+            "description": "Undo the refine's colour drift: the result's colour statistics are mapped onto the original's — around the selection, or over the whole image or layer (D48).",
+            "loom": {
+              "label": "match colour to the original",
+              "more": true
+            },
             "title": "Match Colour",
             "type": "boolean"
           },
           "model_id": {
-            "description": "roster id; default: the registry's i2i model (D65)",
+            "description": "The model that redraws the picture; its tile says how long it takes on this card.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "What the picture shows — it keeps the refine on its subject; blank: the source asset's prompt.",
+            "loom": {
+              "label": "prompt"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "ref_max_px": {
             "default": 1024,
+            "description": "References are downscaled to fit this square before they go to the model, at their own shape (D194).",
+            "loom": {
+              "label": "reference size",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
             "title": "Ref Max Px",
             "type": "integer"
           },
           "refs": {
+            "description": "Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.",
             "items": {
               "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "label": "references"
             },
             "title": "Refs",
             "type": "array"
           },
           "seeds": {
+            "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
             "items": {
               "type": "integer"
+            },
+            "loom": {
+              "label": "seed"
             },
             "title": "Seeds",
             "type": "array"
@@ -12159,6 +12200,11 @@
           },
           "strength": {
             "default": 0.3,
+            "description": "How far the refine moves from the picture (the denoise): low keeps it, high redraws it.",
+            "loom": {
+              "label": "strength",
+              "step": 0.01
+            },
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Strength",
@@ -12204,6 +12250,11 @@
               }
             ],
             "default": null,
+            "description": "The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).",
+            "loom": {
+              "label": "encoder",
+              "more": true
+            },
             "title": "Te Id"
           }
         },
@@ -13777,10 +13828,27 @@
         "properties": {
           "blend": {
             "default": "feather",
+            "description": "How the result joins the picture: faded in over the feather, or seamless — Poisson-cloned onto the plate inside the feather (D47): best for removals and continuing a texture; it pulls an intended colour change towards the old colour near the edge.",
             "enum": [
               "feather",
               "seamless"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the result fades in over the feather",
+                  "label": "feather",
+                  "value": "feather"
+                },
+                {
+                  "hint": "Poisson-blend the result into the plate: it keeps its texture but takes the plate's colour and light at the seam",
+                  "label": "seamless",
+                  "value": "seamless"
+                }
+              ],
+              "label": "blend",
+              "more": true
+            },
             "title": "Blend",
             "type": "string"
           },
@@ -13791,6 +13859,13 @@
           },
           "expand": {
             "default": 0,
+            "description": "The region grown by this many pixels before it is painted.",
+            "loom": {
+              "label": "expand",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
             "maximum": 256,
             "minimum": 0,
             "title": "Expand",
@@ -13798,6 +13873,13 @@
           },
           "feather": {
             "default": 8,
+            "description": "The result's layer mask fades over this many pixels at the edge.",
+            "loom": {
+              "label": "feather",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
             "maximum": 256,
             "minimum": 0,
             "title": "Feather",
@@ -13835,6 +13917,13 @@
           },
           "margin_pct": {
             "default": 25,
+            "description": "The ring of picture around the region the model sees, as a share of its longer side: more context, a larger image to paint.",
+            "loom": {
+              "label": "margin",
+              "more": true,
+              "step": 1,
+              "unit": "%"
+            },
             "maximum": 200,
             "minimum": 0,
             "title": "Margin Pct",
@@ -13869,6 +13958,13 @@
           },
           "min_size": {
             "default": 1024,
+            "description": "A small region is scaled up to at least this on its longer side before it is painted, then scaled back.",
+            "loom": {
+              "label": "min size",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
             "maximum": 4096,
             "minimum": 0,
             "title": "Min Size",
@@ -13876,6 +13972,7 @@
           },
           "mode": {
             "default": "fill",
+            "description": "How the region is painted: Fill paints what the prompt says; Fill-Match continues the texture around it; Remove paints what is behind; Quick remove fills it on the CPU in seconds (best on small or textured areas).",
             "enum": [
               "fill",
               "fill_match",
@@ -13884,11 +13981,49 @@
               "outpaint",
               "quick_remove"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "LanPaint on the model picked (the default)",
+                  "label": "Fill",
+                  "value": "fill"
+                },
+                {
+                  "hint": "Klein ICM: continues the surrounding texture",
+                  "label": "Fill-Match · continues texture",
+                  "value": "fill_match"
+                },
+                {
+                  "hint": "paints what is behind, from a background-only prompt",
+                  "label": "Remove",
+                  "value": "remove"
+                },
+                {
+                  "hint": "content-aware fill on the CPU: seconds, no GPU",
+                  "label": "Quick remove · CPU",
+                  "value": "quick_remove"
+                },
+                {
+                  "hint": "the hero model (FLUX.2 dev) with LanPaint: slow, the best detail",
+                  "label": "Fill Hero",
+                  "value": "fill_hero"
+                },
+                {
+                  "hint": "the picture grown past its edges",
+                  "label": "Outpaint",
+                  "value": "outpaint"
+                }
+              ],
+              "label": "mode"
+            },
             "title": "Mode",
             "type": "string"
           },
           "model_id": {
-            "description": "roster id; default: the registry's inpaint model (D65)",
+            "description": "The model that paints; the hero model (FLUX.2 dev) is slow with the best detail, the distilled Kleins run the texture modes.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
@@ -13911,38 +14046,78 @@
           },
           "prefill": {
             "default": false,
+            "description": "Remove: the hole is content-aware filled (CPU) and the model starts from that instead of a grey hole — try it where Remove leaves an object's ghost (D62).",
+            "loom": {
+              "label": "pre-fill the hole (content-aware)"
+            },
             "title": "Prefill",
             "type": "boolean"
           },
           "prompt_mode": {
             "default": "image_first",
+            "description": "LanPaint's weighting: image first keeps the surroundings in charge; prompt first follows the words harder (E8b: λ 8).",
             "enum": [
               "image_first",
               "prompt_first"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": null,
+                  "label": "image first",
+                  "value": "image_first"
+                },
+                {
+                  "hint": null,
+                  "label": "prompt first",
+                  "value": "prompt_first"
+                }
+              ],
+              "label": "LanPaint",
+              "more": true
+            },
             "title": "Prompt Mode",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "What to paint there; Remove takes what is behind instead (\"wet cobblestones and a brick wall\"). The references follow it.",
+            "loom": {
+              "label": "prompt"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "ref_max_px": {
             "default": 1024,
+            "description": "References are downscaled to fit this square before they go to the model, at their own shape (D194).",
+            "loom": {
+              "label": "reference size",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
             "title": "Ref Max Px",
             "type": "integer"
           },
           "refs": {
+            "description": "Reference pictures (D152) — a character's look, a material — read after the source; the FLUX.2 family takes them, each with a note on what it shows.",
             "items": {
               "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "label": "references"
             },
             "title": "Refs",
             "type": "array"
           },
           "seeds": {
+            "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
             "items": {
               "type": "integer"
+            },
+            "loom": {
+              "label": "seed"
             },
             "title": "Seeds",
             "type": "array"
@@ -13987,6 +14162,11 @@
               }
             ],
             "default": null,
+            "description": "The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).",
+            "loom": {
+              "label": "encoder",
+              "more": true
+            },
             "title": "Te Id"
           }
         },
@@ -14062,18 +14242,29 @@
             "type": "integer"
           },
           "model_id": {
-            "description": "roster id; default: the registry's instruct model (D65)",
+            "description": "The edit-by-instruction model; its tile says how long a candidate takes.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "What to change — the time of day, the weather, a thing in a hand, a costume; for a precise area, Inpaint with a selection does better.",
+            "loom": {
+              "label": "change"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "seeds": {
+            "description": "The seed of each candidate — the count runs one seed after another; a fixed seed makes the same picture again.",
             "items": {
               "type": "integer"
+            },
+            "loom": {
+              "label": "seed"
             },
             "title": "Seeds",
             "type": "array"
@@ -23533,10 +23724,20 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "Soft, image-aware edges after the mask joins the selection — the Selection panel's Refine edge settings (D45).",
+            "loom": {
+              "label": "refine edge"
+            }
           },
           "expand": {
             "default": 0,
+            "description": "The mask grown (more than 0) or shrunk (less) by this many pixels.",
+            "loom": {
+              "label": "expand",
+              "step": 1,
+              "unit": "px"
+            },
             "maximum": 256,
             "minimum": -256,
             "title": "Expand",
@@ -23544,6 +23745,12 @@
           },
           "feather": {
             "default": 0,
+            "description": "The mask's edge softened over this many pixels.",
+            "loom": {
+              "label": "feather",
+              "step": 1,
+              "unit": "px"
+            },
             "maximum": 256,
             "minimum": 0,
             "title": "Feather",
@@ -23578,17 +23785,46 @@
           },
           "mode": {
             "default": "subject",
+            "description": "What SAM 3 is told: the main subject, words, points clicked on the canvas or a box dragged on it.",
             "enum": [
               "subject",
               "text",
               "points",
               "box"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the main subject",
+                  "label": "subject",
+                  "value": "subject"
+                },
+                {
+                  "hint": "what you describe",
+                  "label": "text",
+                  "value": "text"
+                },
+                {
+                  "hint": "click includes, Alt-click excludes",
+                  "label": "points",
+                  "value": "points"
+                },
+                {
+                  "hint": "drag a box",
+                  "label": "box",
+                  "value": "box"
+                }
+              ],
+              "label": "prompt"
+            },
             "title": "Mode",
             "type": "string"
           },
           "model_id": {
-            "description": "roster id; default: the registry's segment model (D65)",
+            "description": "The select model: the subject matte (BiRefNet), or SAM 3 by words, points or a box.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
@@ -23635,6 +23871,10 @@
           },
           "text": {
             "default": "",
+            "description": "What to select, in words (SAM 3) — empty: the main subject.",
+            "loom": {
+              "label": "find"
+            },
             "title": "Text",
             "type": "string"
           },
@@ -30164,12 +30404,21 @@
             "type": "array"
           },
           "model_id": {
-            "description": "roster id; default: the registry's upscale model (D65)",
+            "description": "The upscaler; its tile says its factor and how long it takes on this card.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
           "overlap": {
             "default": 128,
+            "description": "How far the tiles overlap, so their seams blend.",
+            "loom": {
+              "label": "overlap",
+              "step": 16,
+              "unit": "px"
+            },
             "maximum": 512,
             "minimum": 0,
             "title": "Overlap",
@@ -30177,16 +30426,27 @@
           },
           "prompt_text": {
             "default": "",
+            "description": "What the image shows — it helps the refine keep its subject.",
+            "loom": {
+              "label": "prompt"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "refine": {
             "default": false,
+            "description": "Upscale (detailed): every tile of the upscale re-sampled at a low strength — a tiled refine (10 §4).",
+            "loom": {
+              "label": "detailed"
+            },
             "title": "Refine",
             "type": "boolean"
           },
           "refine_model_id": {
-            "description": "roster id; default: the registry's i2i model (D65)",
+            "description": "The model that re-samples the tiles; Klein base or FLUX.2 dev (a distilled Klein cannot partial-denoise).",
+            "loom": {
+              "label": "model"
+            },
             "title": "Refine Model Id",
             "type": "string"
           },
@@ -30228,6 +30488,11 @@
           },
           "strength": {
             "default": 0.25,
+            "description": "How far each tile is re-sampled: low adds detail and keeps the picture.",
+            "loom": {
+              "label": "strength",
+              "step": 0.01
+            },
             "maximum": 0.8,
             "minimum": 0.05,
             "title": "Strength",
@@ -30273,10 +30538,21 @@
               }
             ],
             "default": null,
+            "description": "The text encoder's weights: the preset's, or an alternate (D31: Klein 9B's Q4_K_M GGUF stays resident beside the transformer; the fp8 encoder makes it stream on a cold engine).",
+            "loom": {
+              "label": "encoder",
+              "more": true
+            },
             "title": "Te Id"
           },
           "tile": {
             "default": 1024,
+            "description": "The size of each re-sampled tile.",
+            "loom": {
+              "label": "tile",
+              "step": 64,
+              "unit": "px"
+            },
             "maximum": 2048,
             "minimum": 256,
             "title": "Tile",

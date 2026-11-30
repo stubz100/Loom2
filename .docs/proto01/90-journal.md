@@ -18380,3 +18380,17 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   Vitest moved to find CFG by its declaration key; offline 983 passed, Vitest 855 passed (3 skipped); lint, typecheck, build and the audits
   clean; e2e "World's Make (U3b…)" (extended: the Sampling fold's declared labels, a screenshot), "AN1 step 5 (D95)" and "the model card
   everywhere (D186…)" pass alone. Screenshot `engine/spikes/out/k1/k1f-make-sampling.png`. Next: K1f-3 (the clip panel).
+
+## 2026-11-30 10:14 — K1f-3: the clip panel declared — K1 closed: every setting of every recipe declared once (proto03 11)
+
+- `I2V`'s twenty settings declared on the recipe (the model, words, negative, frames, rate, size, the preset with what each runs, steps,
+  CFG, shift, Wan's split, low CFG and Lightning, beats, the guide, the camera, the seed, the LoRA slots); the panel's own ? texts — the
+  split, Lightning, the camera — moved word for word; the low expert's Lightning is `same_as` the high one's within the recipe (`same_as`
+  now reads a field declared above it in the same kind instead of re-declaring the kind — the first try recursed). No range moved (frames
+  9–257, fps 8–48, split 1–59 …). The clip panel keeps its model-aware controls (the preset's own values from `/capabilities.i2v`, the
+  size that runs from the preview) and takes its labels and ? from the declarations (`DeclLabel` gained children: the prompt's Enhance).
+- **K1 closed:** `exposure_audit` 132 of 132 settings declared, 0 owed, the ratchet 0 — a new recipe or settings field without its
+  declaration fails CI. The rule is `orchestrator/AGENTS.md` rule 9.
+- Tests: Python 12 in test_params_k1 (K1 closed: nothing undeclared, nothing owed); offline 984 passed, Vitest 855 passed (3 skipped);
+  lint, typecheck, build and the audits (settings, exposure, model literals, agent docs) clean; e2e "Sketches' motion test (RS6c…)" alone,
+  extended (the split's ? from its declaration, a screenshot). Screenshot `engine/spikes/out/k1/k1f-clip-panel.png`. Next: K2 (proto03 07).

@@ -4238,6 +4238,9 @@ test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the ske
   await motion.getByLabel(`the experts' split`).fill('3')
   await motion.getByLabel('Lightning on the low expert').uncheck()
   await expect(motion.getByRole('button', { name: `back to the preset's` })).toBeVisible()
+  await expect(motion.locator('[data-decl-label="i2v.split"] [data-help]')).toHaveAttribute('title', /^Wan 2\.2 runs two experts/)   // K1f: I2V's declarations
+  await expect(motion.locator('[data-decl-label="i2v.preset"]')).toBeVisible()
+  await motion.screenshot({ path: 'node_modules/.e2e/k1f-clip-panel.png' })
   // D198: a LoRA slot on Wan, on the low expert
   const slot1 = motion.getByLabel('video LoRA slot 1')
   const loraId = await slot1.locator('option:not([value=""]):not([disabled])').first().getAttribute('value')

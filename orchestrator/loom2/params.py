@@ -209,7 +209,7 @@ def _declare(kind: str) -> tuple[Param, ...]:
                        for v in values]
         if extra.get("same_as"):                                                            # K1f: what is not given here, from the declaration it mirrors
             other, okey = extra["same_as"].split(".", 1)
-            src = next(x for x in _declare(other) if x.key == okey)
+            src = next(x for x in (out if other == kind else _declare(other)) if x.key == okey)   # the same kind: a field declared above it
             extra = {"label": src.label, "step": src.step, "unit": src.unit, "none_as": src.none_as, "scale": src.scale, "placeholder": src.placeholder,
                      **{k: v for k, v in extra.items() if v is not None}}
             if options is not None and src.options:

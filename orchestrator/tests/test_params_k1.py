@@ -169,3 +169,19 @@ def test_make_and_the_still_declared():
     assert Reangle.model_fields["move"].is_required()
     st = {x.key: x for x in declare("stage_shot")}
     assert [o.label for o in st["method"].options] == ["clay", "pose"] and "E10" in st["model_id"].help
+
+
+def test_every_setting_is_declared_k1_closed():
+    """K1f-3: the clip panel's I2V declared (its own ? texts moved word for word: the split, Lightning, the camera; the low expert's
+    Lightning `same_as` the high one's, within the recipe) — every setting of every recipe is declared, nothing is owed, the ratchet is 0."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import exposure_audit
+    assert exposure_audit.UNDECLARED_MAX == 0 and exposure_audit.OWED == {}
+    undeclared = [f"{k}.{x.key}" for k in recipe_models() for x in declare(k) if x.role == "setting" and not x.declared]
+    assert undeclared == []
+    i2v = {x.key: x for x in declare("i2v")}
+    assert i2v["split"].help.startswith("Wan 2.2 runs two experts") and "D156" in i2v["camera"].help
+    assert (i2v["lora_low"].label, i2v["lora_low"].help) == ("Lightning on the low expert", i2v["lora_high"].help)
+    assert [(k, i2v[k].min, i2v[k].max) for k in ("frames", "fps", "split")] == [("frames", 9, 257), ("fps", 8, 48), ("split", 1, 59)]

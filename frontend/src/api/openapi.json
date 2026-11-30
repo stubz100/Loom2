@@ -12276,8 +12276,12 @@
             "default": null
           },
           "beats": {
+            "description": "Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.",
             "items": {
               "$ref": "#/components/schemas/Beat"
+            },
+            "loom": {
+              "label": "beats"
             },
             "title": "Beats",
             "type": "array"
@@ -12291,7 +12295,11 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "This model moves the camera as told (D156): a pan, a tilt, a zoom or a roll at a speed — the prompt alone does not move it. Static holds the camera. The clip's tone is matched to the start image on the way out.",
+            "loom": {
+              "label": "camera"
+            }
           },
           "cfg": {
             "anyOf": [
@@ -12305,6 +12313,12 @@
               }
             ],
             "default": null,
+            "description": "The high-noise expert's CFG (Wan's motion and quality). Blank: the preset's; a distilled expert runs at CFG 1.",
+            "loom": {
+              "label": "CFG",
+              "more": true,
+              "step": 0.5
+            },
             "title": "Cfg"
           },
           "cfg_low": {
@@ -12319,6 +12333,12 @@
               }
             ],
             "default": null,
+            "description": "The low-noise expert's CFG (Wan). Blank: the preset's.",
+            "loom": {
+              "label": "low CFG",
+              "more": true,
+              "step": 0.5
+            },
             "title": "Cfg Low"
           },
           "chain": {
@@ -12357,6 +12377,11 @@
           },
           "fps": {
             "default": 16,
+            "description": "The rate the clip is made at — the model's native one by default; the master keeps it, the cut conforms it to the project's rate.",
+            "loom": {
+              "label": "fps",
+              "step": 1
+            },
             "maximum": 48,
             "minimum": 8,
             "title": "Fps",
@@ -12364,6 +12389,11 @@
           },
           "frames": {
             "default": 81,
+            "description": "The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).",
+            "loom": {
+              "label": "frames",
+              "step": 1
+            },
             "maximum": 257,
             "minimum": 9,
             "title": "Frames",
@@ -12378,10 +12408,20 @@
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "description": "A Stage pass sequence — depth or pose — through the model's IC-LoRA (LTX, ST4): the clip follows the scene's depth or its poses.",
+            "loom": {
+              "label": "guide"
+            }
           },
           "height": {
             "default": 480,
+            "description": "The clip's height, snapped to the model's grid; the panel shows the size that runs.",
+            "loom": {
+              "label": "height",
+              "step": 16,
+              "unit": "px"
+            },
             "maximum": 1920,
             "minimum": 128,
             "title": "Height",
@@ -12403,6 +12443,11 @@
               }
             ],
             "default": null,
+            "description": "The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1.",
+            "loom": {
+              "label": "Lightning",
+              "more": true
+            },
             "title": "Lora High"
           },
           "lora_low": {
@@ -12415,17 +12460,30 @@
               }
             ],
             "default": null,
+            "loom": {
+              "label": "Lightning on the low expert",
+              "more": true,
+              "same_as": "i2v.lora_high"
+            },
             "title": "Lora Low"
           },
           "loras": {
+            "description": "LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.",
             "items": {
               "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "label": "LoRA slots",
+              "more": true
             },
             "title": "Loras",
             "type": "array"
           },
           "model_id": {
-            "description": "roster id; default: the registry's i2v model (D65)",
+            "description": "The video model; its card says its frames, rate and size and what it takes (keyframe beats, a first and last frame, sound).",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
@@ -12439,27 +12497,64 @@
               }
             ],
             "default": null,
+            "description": "What to avoid. Blank: the model's stock list (Wan: the official list; LTX: a short one); it matters only above CFG 1.",
+            "loom": {
+              "label": "negative"
+            },
             "title": "Negative"
           },
           "preset": {
             "default": "draft",
+            "description": "The model's preset — its steps, CFG, shift and LoRAs; the line under it says what this model's preset runs.",
             "enum": [
               "draft",
               "motion",
               "quality",
               "fast"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the model's quickest: Wan's Lightning 2 + 2, LTX's 8 steps, S2V's 20",
+                  "label": "draft",
+                  "value": "draft"
+                },
+                {
+                  "hint": "Wan: the undistilled high expert, the distilled low one; LTX 12 steps",
+                  "label": "motion",
+                  "value": "motion"
+                },
+                {
+                  "hint": "the most steps: Wan 10 + 10 at CFG, LTX 20",
+                  "label": "quality",
+                  "value": "quality"
+                },
+                {
+                  "hint": "S2V: 10 steps",
+                  "label": "fast",
+                  "value": "fast"
+                }
+              ],
+              "label": "preset"
+            },
             "title": "Preset",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "The motion, the camera and the mood — what happens in the clip.",
+            "loom": {
+              "label": "prompt"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "seeds": {
             "items": {
               "type": "integer"
+            },
+            "loom": {
+              "same_as": "i2i.seeds"
             },
             "title": "Seeds",
             "type": "array"
@@ -12476,6 +12571,12 @@
               }
             ],
             "default": null,
+            "description": "The sampling shift (Wan). Blank: the preset's; LTX's scheduler and H3 take none.",
+            "loom": {
+              "label": "shift",
+              "more": true,
+              "step": 0.5
+            },
             "title": "Shift"
           },
           "size_policy": {
@@ -12500,6 +12601,12 @@
               }
             ],
             "default": null,
+            "description": "Wan 2.2 runs two experts: the high-noise one for the first steps, the low-noise one from this step on. Empty: the preset's split, scaled with the steps.",
+            "loom": {
+              "label": "split",
+              "more": true,
+              "step": 1
+            },
             "title": "Split"
           },
           "start_asset": {
@@ -12518,10 +12625,22 @@
               }
             ],
             "default": null,
+            "description": "The steps. Blank: the preset's (Wan's split between the experts scaled in the same ratio).",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
             "title": "Steps"
           },
           "width": {
             "default": 832,
+            "description": "The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.",
+            "loom": {
+              "label": "width",
+              "step": 16,
+              "unit": "px"
+            },
             "maximum": 1920,
             "minimum": 128,
             "title": "Width",

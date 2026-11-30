@@ -4,6 +4,7 @@
 // D121 (proto01_animate 26 §5.3): this suite is Animate's Performance level, a mode of its own — its column (Shot · Performance · Clips ·
 // Selection), the player, and the foot that follows the Performance card (Image to video · Stage clip · Final shot). Clay is the stage
 // suite (StageParts.ClayColumn), Final the final suite (FinalSuite.tsx).
+import { DeclHelp, DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
@@ -86,20 +87,20 @@ function InputsTab() {
     <div className="anim-form">
       <div className="slots full"><Slot which="start" /><span className="slot-swap"><CommandButton id="anim.swap" /></span><Slot which="end" /></div>
       {p.end && cur && !beats && !cur.recipes.flf_holds && <span className="hint full">may morph mid-clip <Help text={`First/last-frame on ${cur.short}: a large pose or composition gap morphs mid-clip — try ${beatModel ? `${beatModel.short} beats` : 'a different end frame'} or a shorter clip when it does (11 §3a).`} /></span>}{/* review K95: rule 11 */}
-      <label>prompt <EnhanceWordsButtons target={I2V_WORDS} /></label>{/* D201: LTX's enhancer where the model names one */}
+      <DeclLabel kind="i2v" k="prompt_text"><EnhanceWordsButtons target={I2V_WORDS} /></DeclLabel>{/* K1f: I2V's declarations */}{/* D201: LTX's enhancer where the model names one */}
       <div>
         <textarea value={p.prompt} onChange={(e) => an().set({ prompt: e.target.value })} placeholder="motion, camera, mood — e.g. she turns toward the window, soft push-in" />
         <div className="chip-row">{MOTION_CHIPS.map((c) => <button key={c} onClick={() => an().set({ prompt: (p.prompt ? p.prompt.replace(/[\s,]*$/, '') + ', ' : '') + c })} title="append to the prompt">{c}</button>)}</div>
       </div>
       {cur?.takes_negative !== false && <>{/* D193: H3 has no negative (no CFG) */}
-        <label>negative</label>
+        <DeclLabel kind="i2v" k="negative" />
         <div>
           <label className="chk"><input type="checkbox" checked={p.use_negative} onChange={(e) => an().set({ use_negative: e.target.checked })} /> write my own</label>
           {p.use_negative ? <textarea value={p.negative} onChange={(e) => an().set({ negative: e.target.value })} placeholder="what to avoid" /> : <span className="hint">stock list <Help text={cur ? `${cur.short} uses its stock negative list${cfgPresets.length ? `; it only matters above CFG 1 (${cfgPresets.join(' / ')})` : ''}.` : 'The model uses its stock negative list.'} /></span>}
         </div>
       </>}
       {beats && <>
-        <label>beats</label>
+        <DeclLabel kind="i2v" k="beats" />
         <div>
           <div className="beats">
             {p.beats.map((b, i) => <div key={i} className="beat">
@@ -131,7 +132,7 @@ function ModelTab() {
   const presetLabel = (k: string) => cur?.presets[k] ?? k
   return (
     <div className="anim-form">
-      <label>model</label>
+      <DeclLabel kind="i2v" k="model_id" />
       <div className="model-grid">
         {models.map(([id, m]) => {
           const r = modelRules(id)
@@ -144,33 +145,32 @@ function ModelTab() {
         })}
         {/* D193: the H3 hero card is listed by the server once Settings › Licences confirms its licence (D17, D192) */}
       </div>
-      <label>preset</label>
+      <DeclLabel kind="i2v" k="preset" />
       <div className="segmented">{modelRules(p.model_id).presets.map((k) => <button key={k} className={p.preset === k ? 'active' : ''} onClick={() => an().set({ preset: k, steps: null, cfg: null, split: null, cfg_low: null, lora_high: null, lora_low: null })} title={presetLabel(k)}>{k}</button>)}</div>
       <span className="hint">{presetLabel(p.preset)}</span>
       {cur?.recipes?.camera && <>
-        <label>camera</label>
+        <DeclLabel kind="i2v" k="camera" />
         <div className="row camera-move">
           <select aria-label="camera move" value={p.camera?.move ?? DEFAULT_CAMERA.move} onChange={(e) => an().set({ camera: { move: e.target.value as CameraMove, speed: p.camera?.speed ?? DEFAULT_CAMERA.speed } })}>
             {CAMERA_MOVES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           <input type="number" aria-label="camera speed" min={0.1} max={3} step={0.1} value={p.camera?.speed ?? DEFAULT_CAMERA.speed} onChange={(e) => an().set({ camera: { move: p.camera?.move ?? DEFAULT_CAMERA.move, speed: Math.min(3, Math.max(0.1, Number(e.target.value) || 1)) } })} />
           <span>× speed</span>
-          <Help text={"This model moves the camera as told (D156): a pan, a tilt, a zoom or a roll at a speed — the prompt alone does not move it. Static holds the camera. The clip's tone is matched to the start image on the way out."} />
         </div>
       </>}
       <h4 className="full sect">advanced</h4>
-      <label>steps</label>
+      <DeclLabel kind="i2v" k="steps" />
       <div className="row"><input type="number" min={1} max={60} placeholder="preset" value={p.steps ?? ''} onChange={(e) => an().set({ steps: e.target.value === '' ? null : Number(e.target.value) })} /><span className="hint" style={{ margin: 0 }}>empty = the preset's steps{pp?.split != null ? ' (split high / low in the same ratio)' : ''}</span></div>
       {pp?.cfg_high != null && <>
-        <label>CFG</label>
+        <DeclLabel kind="i2v" k="cfg" />
         <div className="row"><input type="number" min={1} max={12} step={0.5} placeholder={loraHigh ? `${pp.cfg_high} (distilled)` : String(pp.cfg_high)} value={p.cfg ?? ''} onChange={(e) => an().set({ cfg: e.target.value === '' ? null : Number(e.target.value) })} disabled={loraHigh} /><span className="hint" style={{ margin: 0 }}>high expert only{distilled ? `; ${cap1(distilled[0])} runs at CFG ${distilled[1].cfg_high ?? 1}` : ''}</span></div>
       </>}
       {pp?.split != null && <>{/* RS6i (D197 G2, B13): Wan's two experts — the step the low one takes over, its CFG, the Lightning LoRA on each; blank / unticked as the preset */}
-        <label>split <Help text="Wan 2.2 runs two experts: the high-noise one for the first steps, the low-noise one from this step on. Empty: the preset's split, scaled with the steps." /></label>
+        <DeclLabel kind="i2v" k="split" />
         <div className="row"><input type="number" aria-label="the experts' split" min={1} max={59} placeholder={String(pp.split)} value={p.split ?? ''} onChange={(e) => an().set({ split: e.target.value === '' ? null : Math.max(1, Math.round(Number(e.target.value))) })} /><span className="hint" style={{ margin: 0 }}>the low expert's first step</span></div>
-        <label>low CFG</label>
+        <DeclLabel kind="i2v" k="cfg_low" />
         <div className="row"><input type="number" aria-label="the low expert's CFG" min={1} max={12} step={0.5} placeholder={String(pp.cfg_low ?? 1)} value={p.cfg_low ?? ''} onChange={(e) => an().set({ cfg_low: e.target.value === '' ? null : Number(e.target.value) })} /></div>
-        <label>Lightning <Help text="The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1." /></label>
+        <DeclLabel kind="i2v" k="lora_high" />
         <div className="row">
           <label className="chk"><input type="checkbox" aria-label="Lightning on the high expert" checked={p.lora_high ?? !!pp.lora_high} onChange={(e) => an().set({ lora_high: e.target.checked === !!pp.lora_high ? null : e.target.checked })} /> high</label>
           <label className="chk"><input type="checkbox" aria-label="Lightning on the low expert" checked={p.lora_low ?? !!pp.lora_low} onChange={(e) => an().set({ lora_low: e.target.checked === !!pp.lora_low ? null : e.target.checked })} /> low</label>
@@ -179,7 +179,7 @@ function ModelTab() {
       </>}
       {cur?.lora_slots && <VideoLoraSlots modelId={p.model_id} />}
       {Object.values(cur?.preset_params ?? {}).some((x) => x.shift != null) && <>{/* D193: only where the graph has a shift (Wan); LTX's scheduler and H3 take none */}
-        <label>shift</label>
+        <DeclLabel kind="i2v" k="shift" />
         <div className="row"><input type="number" min={0.5} max={12} step={0.5} placeholder={pp?.shift != null ? String(pp.shift) : 'scheduler'} value={p.shift ?? ''} onChange={(e) => an().set({ shift: e.target.value === '' ? null : Number(e.target.value) })} /></div>
       </>}
     </div>
@@ -215,17 +215,17 @@ function LengthTab() {
       <div className="tiers">{(['draft', 'hd', 'custom'] as const).map((t) => <button key={t} className={p.tier === t ? 'active' : ''} onClick={() => an().setTier(t)} title={t === 'draft' ? `${r.draft[0]}×${r.draft[1]} (D18)` : t === 'hd' ? `${r.hd[0]}×${r.hd[1]} — slow on 16 GB` : r.maxPx ? `type a size (up to ${r.maxPx.toLocaleString()} pixels)` : 'type a size'}>{t === 'hd' ? 'HD' : t}</button>)}</div>
       <label>orientation</label>
       <div className="segmented">{(['landscape', 'portrait', 'square'] as const).map((o) => <button key={o} className={p.orientation === o ? 'active' : ''} onClick={() => an().setTier(p.tier === 'custom' ? 'draft' : p.tier, o)}>{o}</button>)}</div>
-      <label>size</label>
+      <label>size<DeclHelp kind="i2v" k="width" /></label>
       <div className="row">
         <input type="number" min={128} max={1920} step={r.mult} value={p.width} onChange={(e) => an().set({ width: Number(e.target.value) || r.mult * 8, tier: 'custom' })} /> ×
         <input type="number" min={128} max={1920} step={r.mult} value={p.height} onChange={(e) => an().set({ height: Number(e.target.value) || r.mult * 8, tier: 'custom' })} />
         <span className="hint" style={{ margin: 0 }}>snaps to ×{r.mult}</span>
       </div>
-      <label>frames</label>
+      <DeclLabel kind="i2v" k="frames" />
       <div className="row"><input type="number" min={frameMin(r)} max={257} step={r.step} value={p.frames} onChange={num('frames', frameMin(r), 257)} /><span className="hint" style={{ margin: 0 }}>{r.step}n + {r.base} · {(p.frames / p.fps).toFixed(1)} s</span></div>
-      <label>fps</label>
+      <DeclLabel kind="i2v" k="fps" />
       <div className="row"><input type="number" min={8} max={48} value={p.fps} onChange={num('fps', 8, 48)} disabled={r.fpsFixed} title={r.fpsFixed ? `${r.short} runs at ${r.fps} fps (its sound is made at that rate)` : undefined} /><span className="hint" style={{ margin: 0 }}>{r.fpsFixed ? `fixed at ${r.fps}` : <>native {r.fps} <Help text="The master keeps the rate it was made at; conforming to the project's rate is an export step (D27)." /></>}</span></div>
-      <label>seed</label>
+      <DeclLabel kind="i2v" k="seed" />
       <div className="row">
         <div className="segmented">{(['random', 'fixed', 'increment'] as const).map((m) => <button key={m} className={p.seed_mode === m ? 'active' : ''} onClick={() => an().set({ seed_mode: m })}>{m}</button>)}</div>
         {p.seed_mode !== 'random' && <input type="number" min={1} value={p.seed} onChange={num('seed', 1, 2 ** 31)} />}

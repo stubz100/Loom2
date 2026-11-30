@@ -59,7 +59,7 @@ from loom2.params import ALLOW, STRUCTURAL, declare, model_name, recipe_models  
 
 # K1's ratchet: setting fields whose declaration (a label and help on the recipe's field) is not written yet. It may only go down; K1 closes
 # at 0. Lower it when a wave declares more.
-UNDECLARED_MAX = 20
+UNDECLARED_MAX = 0                                   # K1 closed 2026-11-30: every setting is declared — a new one is declared with it
 
 OWED: dict[str, str] = {
     # K1e (2026-11-30): empty — Edit's AI tab shows its twelve through their declarations, the Keypoints four are allowed (params.ALLOW).

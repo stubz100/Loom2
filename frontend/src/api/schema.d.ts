@@ -10450,17 +10450,25 @@ export interface components {
         I2V: {
             /** @default null */
             audio?: components["schemas"]["AudioRef"] | null;
-            /** Beats */
+            /**
+             * Beats
+             * @description Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.
+             */
             beats?: components["schemas"]["Beat"][];
-            /** @default null */
+            /**
+             * @description This model moves the camera as told (D156): a pan, a tilt, a zoom or a roll at a speed — the prompt alone does not move it. Static holds the camera. The clip's tone is matched to the start image on the way out.
+             * @default null
+             */
             camera?: components["schemas"]["Camera"] | null;
             /**
              * Cfg
+             * @description The high-noise expert's CFG (Wan's motion and quality). Blank: the preset's; a distilled expert runs at CFG 1.
              * @default null
              */
             cfg?: number | null;
             /**
              * Cfg Low
+             * @description The low-noise expert's CFG (Wan). Blank: the preset's.
              * @default null
              */
             cfg_low?: number | null;
@@ -10475,18 +10483,24 @@ export interface components {
             extend_from?: components["schemas"]["ExtendFrom"] | null;
             /**
              * Fps
+             * @description The rate the clip is made at — the model's native one by default; the master keeps it, the cut conforms it to the project's rate.
              * @default 16
              */
             fps?: number;
             /**
              * Frames
+             * @description The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).
              * @default 81
              */
             frames?: number;
-            /** @default null */
+            /**
+             * @description A Stage pass sequence — depth or pose — through the model's IC-LoRA (LTX, ST4): the clip follows the scene's depth or its poses.
+             * @default null
+             */
             guide?: components["schemas"]["Guide"] | null;
             /**
              * Height
+             * @description The clip's height, snapped to the model's grid; the panel shows the size that runs.
              * @default 480
              */
             height?: number;
@@ -10498,6 +10512,7 @@ export interface components {
             kind?: "i2v";
             /**
              * Lora High
+             * @description The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1.
              * @default null
              */
             lora_high?: boolean | null;
@@ -10506,26 +10521,32 @@ export interface components {
              * @default null
              */
             lora_low?: boolean | null;
-            /** Loras */
+            /**
+             * Loras
+             * @description LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.
+             */
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Model Id
-             * @description roster id; default: the registry's i2v model (D65)
+             * @description The video model; its card says its frames, rate and size and what it takes (keyframe beats, a first and last frame, sound).
              */
             model_id?: string;
             /**
              * Negative
+             * @description What to avoid. Blank: the model's stock list (Wan: the official list; LTX: a short one); it matters only above CFG 1.
              * @default null
              */
             negative?: string | null;
             /**
              * Preset
+             * @description The model's preset — its steps, CFG, shift and LoRAs; the line under it says what this model's preset runs.
              * @default draft
              * @enum {string}
              */
             preset?: "draft" | "motion" | "quality" | "fast";
             /**
              * Prompt Text
+             * @description The motion, the camera and the mood — what happens in the clip.
              * @default
              */
             prompt_text?: string;
@@ -10533,6 +10554,7 @@ export interface components {
             seeds?: number[];
             /**
              * Shift
+             * @description The sampling shift (Wan). Blank: the preset's; LTX's scheduler and H3 take none.
              * @default null
              */
             shift?: number | null;
@@ -10544,6 +10566,7 @@ export interface components {
             size_policy?: "snap_down" | "snap_up" | "error";
             /**
              * Split
+             * @description Wan 2.2 runs two experts: the high-noise one for the first steps, the low-noise one from this step on. Empty: the preset's split, scaled with the steps.
              * @default null
              */
             split?: number | null;
@@ -10551,11 +10574,13 @@ export interface components {
             start_asset: string;
             /**
              * Steps
+             * @description The steps. Blank: the preset's (Wan's split between the experts scaled in the same ratio).
              * @default null
              */
             steps?: number | null;
             /**
              * Width
+             * @description The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.
              * @default 832
              */
             width?: number;

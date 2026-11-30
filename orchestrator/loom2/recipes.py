@@ -322,33 +322,36 @@ class I2V(BaseModel):
     fp8 with keyframe beats). Sizes and frame counts snap to the model's rule in the compiler (Wan ×16 and 4n+1,
     LTX ×32 and 8n+1); `graphs.i2v_params` shows the UI what will run."""
     kind: Literal["i2v"] = "i2v"
-    model_id: str = _default("i2v")               # Wan 2.2 or LTX-2.3 (the registry's video specs)
+    model_id: str = _default("i2v", "The video model; its card says its frames, rate and size and what it takes (keyframe beats, a first and last frame, sound).")   # Wan 2.2 or LTX-2.3 (the registry's video specs)
     start_asset: str
     end_asset: str | None = None                  # first/last-frame mode
-    prompt_text: str = ""
-    negative: str | None = None                   # None = the model's stock negative (Wan: the official list; LTX: a short one)
-    frames: int = Field(81, ge=9, le=257)
-    fps: int = Field(16, ge=8, le=48)
-    width: int = Field(832, ge=128, le=1920)
-    height: int = Field(480, ge=128, le=1920)
+    prompt_text: str = Field("", description='The motion, the camera and the mood — what happens in the clip.', json_schema_extra=p("prompt"))
+    negative: str | None = Field(None, description="What to avoid. Blank: the model's stock list (Wan: the official list; LTX: a short one); it matters only above CFG 1.", json_schema_extra=p("negative"))                   # None = the model's stock negative (Wan: the official list; LTX: a short one)
+    frames: int = Field(81, ge=9, le=257, description="The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).", json_schema_extra=p("frames", step=1))
+    fps: int = Field(16, ge=8, le=48, description="The rate the clip is made at — the model's native one by default; the master keeps it, the cut conforms it to the project's rate.", json_schema_extra=p("fps", step=1))
+    width: int = Field(832, ge=128, le=1920, description="The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.", json_schema_extra=p("width", unit="px", step=16))
+    height: int = Field(480, ge=128, le=1920, description="The clip's height, snapped to the model's grid; the panel shows the size that runs.", json_schema_extra=p("height", unit="px", step=16))
     size_policy: SizePolicy = "snap_down"     # D65: width, height and frames off the model's grid
-    preset: Literal["draft", "motion", "quality", "fast"] = "draft"   # D88 XL: S2V draft (20) / fast (10); Wan: Lightning 2+2 / undistilled high + distilled low / 10+10; LTX: 8 / 12 / 20 steps
-    steps: int | None = Field(None, ge=1, le=60)  # overrides the preset's step count
-    cfg: float | None = Field(None, ge=1.0, le=12.0)          # Wan high expert CFG (motion / quality); the distilled paths ignore it
-    shift: float | None = Field(None, ge=0.5, le=12.0)
+    preset: Literal["draft", "motion", "quality", "fast"] = Field("draft", json_schema_extra=p("preset", choices={
+        "draft": ("draft", "the model's quickest: Wan's Lightning 2 + 2, LTX's 8 steps, S2V's 20"), "motion": ("motion", "Wan: the undistilled high expert, the distilled low one; LTX 12 steps"),
+        "quality": ("quality", "the most steps: Wan 10 + 10 at CFG, LTX 20"), "fast": ("fast", "S2V: 10 steps")}),
+        description="The model's preset — its steps, CFG, shift and LoRAs; the line under it says what this model's preset runs.")   # D88 XL: S2V draft (20) / fast (10); Wan: Lightning 2+2 / undistilled high + distilled low / 10+10; LTX: 8 / 12 / 20 steps
+    steps: int | None = Field(None, ge=1, le=60, description="The steps. Blank: the preset's (Wan's split between the experts scaled in the same ratio).", json_schema_extra=p("steps", step=1, more=True))  # overrides the preset's step count
+    cfg: float | None = Field(None, ge=1.0, le=12.0, description="The high-noise expert's CFG (Wan's motion and quality). Blank: the preset's; a distilled expert runs at CFG 1.", json_schema_extra=p("CFG", step=0.5, more=True))          # Wan high expert CFG (motion / quality); the distilled paths ignore it
+    shift: float | None = Field(None, ge=0.5, le=12.0, description="The sampling shift (Wan). Blank: the preset's; LTX's scheduler and H3 take none.", json_schema_extra=p("shift", step=0.5, more=True))
     # RS6i (D197 G2, B13): Wan 2.2's preset values the author may change — none: the preset's
-    split: int | None = Field(None, ge=1, le=59)              # the step the low-noise expert takes over at (the preset's, scaled with the steps)
-    cfg_low: float | None = Field(None, ge=1.0, le=12.0)      # the low-noise expert's CFG
-    lora_high: bool | None = None                             # the Lightning LoRA on the high-noise expert
-    lora_low: bool | None = None                              # … on the low-noise expert
-    beats: list[Beat] = Field(default_factory=list)           # LTX only
-    guide: Guide | None = None                                # ST4: a Stage pass sequence through the IC-LoRA (LTX only)
+    split: int | None = Field(None, ge=1, le=59, description="Wan 2.2 runs two experts: the high-noise one for the first steps, the low-noise one from this step on. Empty: the preset's split, scaled with the steps.", json_schema_extra=p("split", step=1, more=True))              # the step the low-noise expert takes over at (the preset's, scaled with the steps)
+    cfg_low: float | None = Field(None, ge=1.0, le=12.0, description="The low-noise expert's CFG (Wan). Blank: the preset's.", json_schema_extra=p("low CFG", step=0.5, more=True))      # the low-noise expert's CFG
+    lora_high: bool | None = Field(None, description='The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1.', json_schema_extra=p("Lightning", more=True))                             # the Lightning LoRA on the high-noise expert
+    lora_low: bool | None = Field(None, json_schema_extra=p("Lightning on the low expert", same_as="i2v.lora_high", more=True))                              # … on the low-noise expert
+    beats: list[Beat] = Field(default_factory=list, description='Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.', json_schema_extra=p("beats"))           # LTX only
+    guide: Guide | None = Field(None, description="A Stage pass sequence — depth or pose — through the model's IC-LoRA (LTX, ST4): the clip follows the scene's depth or its poses.", json_schema_extra=p("guide"))                                # ST4: a Stage pass sequence through the IC-LoRA (LTX only)
     extend_from: ExtendFrom | None = None                     # D88 XE (experimental): continue that clip
     audio: AudioRef | None = None                             # D88 XL (experimental): the line a lip-sync model follows (S2V)
     chain: AnimateChain | None = None                         # D111 (PS5c): Wan Animate in batches (pose-driven models only)
-    camera: Camera | None = None                              # D156 (E41): the camera's move (the camera model only)
-    seeds: list[int] = Field(default_factory=lambda: [0])
-    loras: list[LoraRef] = Field(default_factory=list)
+    camera: Camera | None = Field(None, description="This model moves the camera as told (D156): a pan, a tilt, a zoom or a roll at a speed — the prompt alone does not move it. Static holds the camera. The clip's tone is matched to the start image on the way out.", json_schema_extra=p("camera"))                              # D156 (E41): the camera's move (the camera model only)
+    seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
+    loras: list[LoraRef] = Field(default_factory=list, description='LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.', json_schema_extra=p("LoRA slots", more=True))
 
 
 MOVES = ("left45", "right45", "topdown", "closeup", "wide")

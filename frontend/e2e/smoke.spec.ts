@@ -2687,7 +2687,7 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   await expect(sec.locator('button', { hasText: /^Clean the set picture under them/ })).toHaveCount(0)                    // nothing left to clean: Clean again in its place
   await expect(sec.locator('button', { hasText: /^Clean the set picture again/ })).toBeEnabled()
   await expect(sec.locator('[data-testid="set-fit-form"] [data-field="relief"] button.active')).toHaveText('cut')                 // RS2b–c: the set's run forms
-  await expect(sec.locator('[data-testid="set-paint-form"] [data-field="texel_cm"] input')).toHaveValue('0')
+  await expect(sec.locator('[data-testid="set-paint-form"] [data-field="texel_m"] input')).toHaveValue('0')
   await sec.locator('[data-testid="set-words"] button.link').click()
   await expect(sec.locator('[data-testid="set-words"] [data-word="clean"] textarea')).toHaveValue(/^Remove \{what\}/)
   await page.screenshot({ path: 'node_modules/.e2e/rs2c-set-forms.png' })

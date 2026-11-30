@@ -18293,3 +18293,20 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   drawn from the real server's declarations, the face count changed to 60 000 and the job ran with it — `engine/spikes/out/k1/k1b-model-form.png`.
 - Note: in this session Vitest under the Bash tool failed every file ("failed to find the runner") while the same run from PowerShell
   passed — the hook's environment, not the code. Next: K1c (the set's jobs, the matte, the turn test, the plate's run).
+
+## 2026-11-30 08:35 — K1c: the settings records declared; the plate's run, the performance, the matte, the set's and the turn test's forms drawn from them (proto03 11)
+
+- What the run forms keep on what they make are settings records, not recipes — `PlateRun`, `PerformSettings` (+ the take's seed on
+  `RunBody`), `MatteSettings`, `SetRun`, `AnimTestSettings`. `params.settings_models()` declares them like recipe kinds (served in
+  `/capabilities.params` under `plate_run`, `perform`, `layer_run`, `matte`, `set_run`, `anim_test`); every field now carries its label and
+  help, moved word for word from the forms. New in a declaration: `kind` (a `str` preset whose choices are the model's), `none_as` (the lens
+  shown as 0 when MoGe reads it) and `scale` (the bake's texel stored in metres, shown in centimetres).
+- The forms (`FinalPanel`'s performance and plate's run, the matte's row, `SetRunForms`' fit / paint / loop, `AnimTestForm`) draw their
+  rows with `paramFields(params, keys, over)` — `over` hands in only run-time facts: a model's presets, a placeholder with the character's
+  name or the plate's own sentence, a note ("This layer ran 41."). The frontend's `SET_RUN_DEFAULTS` and `ANIM_TEST_DEFAULTS` went
+  (`declaredDefaults`). The paint form's texel row is keyed `texel_m` like its field (the e2e selector followed).
+- Tests: Python 6 in test_params_k1 (the records declared in full), Vitest +3 (overrides, none_as, scale, declaredDefaults); offline
+  978 passed; Vitest 850 passed (3 skipped); lint, typecheck and the audits clean. e2e: "a final shot (D111…)" and "a plate projected and
+  filled (D135…)" pass; "a place's set (CW6…)" failed once when run with them (its clean under a moving thing waited past 120 s — before
+  the set forms) and passed alone (38 s): the known flake under load. Screenshots: `engine/spikes/out/k1/k1c-perform-form.png`,
+  `k1c-set.png`. The recipe ratchet stays at 4 of 136 (K1c declared records, not recipe fields). Next: K1d (Post's passes, the render, voices).

@@ -35,3 +35,31 @@ describe('K1: paramFields', () => {
     expect(paramDefaults(P, ['resolution', 'faces', 'seed'])).toEqual({ resolution: 1024, faces: 50000, seed: 0 })
   })
 })
+
+describe('K1c: what a form hands in, and a value shown otherwise than stored', () => {
+  const S = [
+    { key: 'preset', label: 'preset', help: "the model's preset", kind: 'choice', default: 'draft' },
+    { key: 'tail', label: 'words', help: 'the words after', kind: 'text', default: 'x' },
+    { key: 'lens_deg', label: 'lens °', kind: 'number', default: null, min: 20, max: 150, step: 1, none_as: 0 },
+    { key: 'texel_m', label: 'bake texel cm', kind: 'number', default: null, min: 0.005, max: 0.2, step: 0.5, none_as: 0, scale: 100 },
+    { key: 'seed', label: 'seed', help: "The take's seed.", kind: 'seed', default: null },
+  ] as unknown as ParamCaps[]
+
+  it('takes run-time options, a placeholder and a note — never the label or the help', () => {
+    const f = paramFields(S, ['preset', 'tail', 'seed'], { preset: { options: [{ value: 'draft', label: 'draft' }, { value: 'quality', label: 'quality' }] },
+      tail: { placeholder: 'Nora walks' }, seed: { note: 'This layer ran 41.' } })
+    expect(f[0].options!.map((o) => o.value)).toEqual(['draft', 'quality'])
+    expect([f[0].label, f[0].help, f[1].placeholder, f[2].help]).toEqual(['preset', "the model's preset", 'Nora walks', "The take's seed. This layer ran 41."])
+  })
+
+  it('a None shown as 0 is in range; a scaled value shows its range scaled', () => {
+    const [lens, texel] = paramFields(S, ['lens_deg', 'texel_m'])
+    expect([lens.min, lens.max, lens.step]).toEqual([0, 150, 1])
+    expect([texel.min, texel.max, texel.step]).toEqual([0, 20, 0.5])
+  })
+
+  it('declaredDefaults gives every declared default', async () => {
+    const { declaredDefaults } = await import('./params')
+    expect(declaredDefaults(S)).toEqual({ preset: 'draft', tail: 'x', lens_deg: null, texel_m: null, seed: null })
+  })
+})

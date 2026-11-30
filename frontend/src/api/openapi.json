@@ -343,17 +343,30 @@
         "properties": {
           "preset": {
             "default": "draft",
+            "description": "The model's preset. Draft is CA0's: the test shows whether the reference animates, not a final look.",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "title": "Preset",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "What the turn is told. Blank: the words shown in the field, with the name.",
+            "loom": {
+              "label": "words"
+            },
             "maxLength": 400,
             "title": "Prompt Text",
             "type": "string"
           },
           "seed": {
             "default": 0,
+            "description": "The seed of the test. 0 is what every test so far ran with.",
+            "loom": {
+              "label": "seed"
+            },
             "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Seed",
@@ -368,17 +381,30 @@
         "properties": {
           "preset": {
             "default": "draft",
+            "description": "The model's preset. Draft is CA0's: the test shows whether the reference animates, not a final look.",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "title": "Preset",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "What the turn is told. Blank: the words shown in the field, with the name.",
+            "loom": {
+              "label": "words"
+            },
             "maxLength": 400,
             "title": "Prompt Text",
             "type": "string"
           },
           "seed": {
             "default": 0,
+            "description": "The seed of the test. 0 is what every test so far ran with.",
+            "loom": {
+              "label": "seed"
+            },
             "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Seed",
@@ -16315,6 +16341,10 @@
         "properties": {
           "text": {
             "default": "person",
+            "description": "What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).",
+            "loom": {
+              "label": "matte"
+            },
             "maxLength": 120,
             "minLength": 1,
             "title": "Text",
@@ -16322,6 +16352,11 @@
           },
           "threshold": {
             "default": 0.4,
+            "description": "How sure SAM 3 must be — 0.4 is E23b's; lower takes more, higher less.",
+            "loom": {
+              "label": "sure",
+              "step": 0.05
+            },
             "maximum": 0.95,
             "minimum": 0.05,
             "title": "Threshold",
@@ -17831,6 +17866,17 @@
             "title": "More",
             "type": "boolean"
           },
+          "none_as": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "None As"
+          },
           "options": {
             "anyOf": [
               {
@@ -17872,6 +17918,17 @@
             "default": "setting",
             "title": "Role",
             "type": "string"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
           },
           "step": {
             "anyOf": [
@@ -18181,6 +18238,11 @@
         "properties": {
           "pose_strength": {
             "default": 1.0,
+            "description": "How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.",
+            "loom": {
+              "label": "pose",
+              "step": 0.05
+            },
             "maximum": 2.0,
             "minimum": 0.2,
             "title": "Pose Strength",
@@ -18188,23 +18250,55 @@
           },
           "preset": {
             "default": "draft",
+            "description": "Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "maxLength": 40,
             "title": "Preset",
             "type": "string"
           },
           "reference": {
             "default": "auto",
+            "description": "Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front.",
             "enum": [
               "auto",
               "front",
               "back",
               "side"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "D158 / D175: the back when most frames face away, the side in profile, else the front",
+                  "label": "by the frames",
+                  "value": "auto"
+                },
+                {
+                  "label": "front",
+                  "value": "front"
+                },
+                {
+                  "label": "back",
+                  "value": "back"
+                },
+                {
+                  "label": "side",
+                  "value": "side"
+                }
+              ],
+              "label": "view"
+            },
             "title": "Reference",
             "type": "string"
           },
           "tail": {
             "default": "moving exactly as the pose shows. Plain studio background, static camera.",
+            "description": "The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.",
+            "loom": {
+              "label": "words"
+            },
             "maxLength": 600,
             "title": "Tail",
             "type": "string"
@@ -18219,6 +18313,11 @@
         "properties": {
           "pose_strength": {
             "default": 1.0,
+            "description": "How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.",
+            "loom": {
+              "label": "pose",
+              "step": 0.05
+            },
             "maximum": 2.0,
             "minimum": 0.2,
             "title": "Pose Strength",
@@ -18226,23 +18325,55 @@
           },
           "preset": {
             "default": "draft",
+            "description": "Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "maxLength": 40,
             "title": "Preset",
             "type": "string"
           },
           "reference": {
             "default": "auto",
+            "description": "Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front.",
             "enum": [
               "auto",
               "front",
               "back",
               "side"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "D158 / D175: the back when most frames face away, the side in profile, else the front",
+                  "label": "by the frames",
+                  "value": "auto"
+                },
+                {
+                  "label": "front",
+                  "value": "front"
+                },
+                {
+                  "label": "back",
+                  "value": "back"
+                },
+                {
+                  "label": "side",
+                  "value": "side"
+                }
+              ],
+              "label": "view"
+            },
             "title": "Reference",
             "type": "string"
           },
           "tail": {
             "default": "moving exactly as the pose shows. Plain studio background, static camera.",
+            "description": "The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.",
+            "loom": {
+              "label": "words"
+            },
             "maxLength": 600,
             "title": "Tail",
             "type": "string"
@@ -19111,6 +19242,11 @@
         "properties": {
           "beat_strength": {
             "default": 1.0,
+            "description": "Along the path: how hard the anchor stills hold the place (D184; 1 as before).",
+            "loom": {
+              "label": "anchors",
+              "step": 0.05
+            },
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Beat Strength",
@@ -19118,6 +19254,11 @@
           },
           "fill_expand": {
             "default": 48,
+            "description": "A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48).",
+            "loom": {
+              "label": "fill grows",
+              "step": 1
+            },
             "maximum": 256.0,
             "minimum": 0.0,
             "title": "Fill Expand",
@@ -19125,6 +19266,11 @@
           },
           "fill_feather": {
             "default": 32,
+            "description": "A keyframe Fill: how soft its edge (px; D135's 32).",
+            "loom": {
+              "label": "fill edge",
+              "step": 1
+            },
             "maximum": 128.0,
             "minimum": 0.0,
             "title": "Fill Feather",
@@ -19140,6 +19286,10 @@
                 "type": "null"
               }
             ],
+            "description": "A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).",
+            "loom": {
+              "label": "fill words"
+            },
             "title": "Fill Lead"
           },
           "path_lead": {
@@ -19152,16 +19302,30 @@
                 "type": "null"
               }
             ],
+            "description": "Along the path: the sentence before the place — blank: the plate's own (shown).",
+            "loom": {
+              "label": "before"
+            },
             "title": "Path Lead"
           },
           "path_preset": {
             "default": "draft",
+            "description": "Along the path: LTX's preset — the guide's measured Draft (D130).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "maxLength": 40,
             "title": "Path Preset",
             "type": "string"
           },
           "path_strength": {
             "default": 1.0,
+            "description": "Along the path: how hard the bare set's depth holds LTX (1 as every generated plate).",
+            "loom": {
+              "label": "depth",
+              "step": 0.05
+            },
             "maximum": 2.0,
             "minimum": 0.2,
             "title": "Path Strength",
@@ -19177,6 +19341,10 @@
                 "type": "null"
               }
             ],
+            "description": "Along the path: the sentence after the place — blank: the plate's own (shown).",
+            "loom": {
+              "label": "after"
+            },
             "title": "Path Tail"
           }
         },
@@ -19189,6 +19357,11 @@
         "properties": {
           "beat_strength": {
             "default": 1.0,
+            "description": "Along the path: how hard the anchor stills hold the place (D184; 1 as before).",
+            "loom": {
+              "label": "anchors",
+              "step": 0.05
+            },
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Beat Strength",
@@ -19196,6 +19369,11 @@
           },
           "fill_expand": {
             "default": 48,
+            "description": "A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48).",
+            "loom": {
+              "label": "fill grows",
+              "step": 1
+            },
             "maximum": 256.0,
             "minimum": 0.0,
             "title": "Fill Expand",
@@ -19203,6 +19381,11 @@
           },
           "fill_feather": {
             "default": 32,
+            "description": "A keyframe Fill: how soft its edge (px; D135's 32).",
+            "loom": {
+              "label": "fill edge",
+              "step": 1
+            },
             "maximum": 128.0,
             "minimum": 0.0,
             "title": "Fill Feather",
@@ -19218,6 +19401,10 @@
                 "type": "null"
               }
             ],
+            "description": "A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).",
+            "loom": {
+              "label": "fill words"
+            },
             "title": "Fill Lead"
           },
           "path_lead": {
@@ -19230,16 +19417,30 @@
                 "type": "null"
               }
             ],
+            "description": "Along the path: the sentence before the place — blank: the plate's own (shown).",
+            "loom": {
+              "label": "before"
+            },
             "title": "Path Lead"
           },
           "path_preset": {
             "default": "draft",
+            "description": "Along the path: LTX's preset — the guide's measured Draft (D130).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "maxLength": 40,
             "title": "Path Preset",
             "type": "string"
           },
           "path_strength": {
             "default": 1.0,
+            "description": "Along the path: how hard the bare set's depth holds LTX (1 as every generated plate).",
+            "loom": {
+              "label": "depth",
+              "step": 0.05
+            },
             "maximum": 2.0,
             "minimum": 0.2,
             "title": "Path Strength",
@@ -19255,6 +19456,10 @@
                 "type": "null"
               }
             ],
+            "description": "Along the path: the sentence after the place — blank: the plate's own (shown).",
+            "loom": {
+              "label": "after"
+            },
             "title": "Path Tail"
           }
         },
@@ -22493,6 +22698,10 @@
                 "type": "null"
               }
             ],
+            "description": "The take's seed. Re-take takes the next one unless one is set here.",
+            "loom": {
+              "label": "seed"
+            },
             "title": "Seed"
           },
           "settings": {
@@ -23876,6 +24085,11 @@
         "properties": {
           "clean_feather": {
             "default": 8,
+            "description": "The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).",
+            "loom": {
+              "label": "clean feather",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Clean Feather",
@@ -23883,6 +24097,11 @@
           },
           "crowd_strength": {
             "default": 0.6,
+            "description": "A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.",
+            "loom": {
+              "label": "refine",
+              "step": 0.05
+            },
             "maximum": 1.0,
             "minimum": 0.05,
             "title": "Crowd Strength",
@@ -23890,6 +24109,11 @@
           },
           "decimation": {
             "default": 2,
+            "description": "Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.",
+            "loom": {
+              "label": "decimation",
+              "step": 1
+            },
             "maximum": 4.0,
             "minimum": 1.0,
             "title": "Decimation",
@@ -23897,6 +24121,11 @@
           },
           "fill_expand": {
             "default": 6,
+            "description": "A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).",
+            "loom": {
+              "label": "Fill expand",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Fill Expand",
@@ -23904,6 +24133,11 @@
           },
           "fill_feather": {
             "default": 8,
+            "description": "A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).",
+            "loom": {
+              "label": "Fill feather",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Fill Feather",
@@ -23920,6 +24154,12 @@
                 "type": "null"
               }
             ],
+            "description": "The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.",
+            "loom": {
+              "label": "lens °",
+              "none_as": 0,
+              "step": 1
+            },
             "title": "Lens Deg"
           },
           "loop_model_id": {
@@ -23931,19 +24171,44 @@
                 "type": "null"
               }
             ],
+            "description": "A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Loop Model Id"
           },
           "loop_preset": {
             "default": "draft",
+            "description": "The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "title": "Loop Preset",
             "type": "string"
           },
           "relief": {
             "default": "cut",
+            "description": "How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.",
             "enum": [
               "cut",
               "sheet"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "torn at depth edges — the default",
+                  "label": "cut",
+                  "value": "cut"
+                },
+                {
+                  "hint": "one sheet, stretched across the edges",
+                  "label": "sheet",
+                  "value": "sheet"
+                }
+              ],
+              "label": "relief"
+            },
             "title": "Relief",
             "type": "string"
           },
@@ -23958,11 +24223,23 @@
                 "type": "null"
               }
             ],
+            "description": "The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.",
+            "loom": {
+              "label": "bake texel cm",
+              "none_as": 0,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
             "title": "Texel M"
           },
           "words": {
             "additionalProperties": {
               "type": "string"
+            },
+            "description": "The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.",
+            "loom": {
+              "label": "the words the jobs add"
             },
             "title": "Words",
             "type": "object"
@@ -23976,6 +24253,11 @@
         "properties": {
           "clean_feather": {
             "default": 8,
+            "description": "The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).",
+            "loom": {
+              "label": "clean feather",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Clean Feather",
@@ -23983,6 +24265,11 @@
           },
           "crowd_strength": {
             "default": 0.6,
+            "description": "A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.",
+            "loom": {
+              "label": "refine",
+              "step": 0.05
+            },
             "maximum": 1.0,
             "minimum": 0.05,
             "title": "Crowd Strength",
@@ -23990,6 +24277,11 @@
           },
           "decimation": {
             "default": 2,
+            "description": "Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.",
+            "loom": {
+              "label": "decimation",
+              "step": 1
+            },
             "maximum": 4.0,
             "minimum": 1.0,
             "title": "Decimation",
@@ -23997,6 +24289,11 @@
           },
           "fill_expand": {
             "default": 6,
+            "description": "A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).",
+            "loom": {
+              "label": "Fill expand",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Fill Expand",
@@ -24004,6 +24301,11 @@
           },
           "fill_feather": {
             "default": 8,
+            "description": "A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).",
+            "loom": {
+              "label": "Fill feather",
+              "step": 1
+            },
             "maximum": 64.0,
             "minimum": 0.0,
             "title": "Fill Feather",
@@ -24020,6 +24322,12 @@
                 "type": "null"
               }
             ],
+            "description": "The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.",
+            "loom": {
+              "label": "lens °",
+              "none_as": 0,
+              "step": 1
+            },
             "title": "Lens Deg"
           },
           "loop_model_id": {
@@ -24031,19 +24339,44 @@
                 "type": "null"
               }
             ],
+            "description": "A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Loop Model Id"
           },
           "loop_preset": {
             "default": "draft",
+            "description": "The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).",
+            "loom": {
+              "kind": "choice",
+              "label": "preset"
+            },
             "title": "Loop Preset",
             "type": "string"
           },
           "relief": {
             "default": "cut",
+            "description": "How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.",
             "enum": [
               "cut",
               "sheet"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "torn at depth edges — the default",
+                  "label": "cut",
+                  "value": "cut"
+                },
+                {
+                  "hint": "one sheet, stretched across the edges",
+                  "label": "sheet",
+                  "value": "sheet"
+                }
+              ],
+              "label": "relief"
+            },
             "title": "Relief",
             "type": "string"
           },
@@ -24058,11 +24391,23 @@
                 "type": "null"
               }
             ],
+            "description": "The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.",
+            "loom": {
+              "label": "bake texel cm",
+              "none_as": 0,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
             "title": "Texel M"
           },
           "words": {
             "additionalProperties": {
               "type": "string"
+            },
+            "description": "The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.",
+            "loom": {
+              "label": "the words the jobs add"
             },
             "title": "Words",
             "type": "object"

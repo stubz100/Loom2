@@ -89,9 +89,8 @@ describe('RS2 (PG22): a reference is framed in Make', () => {
 describe('RS2c: the set\'s sentences and the turn test', () => {
   it("shows each sentence with its default; a rewritten one is kept on the version, emptied it goes back to the default", async () => {
     const { SetWords } = await import('./SetRunForms')
-    const { SET_RUN_DEFAULTS } = await import('./storyStore')
     useSession.setState({ capabilities: { set: { words: [{ key: 'clean', label: 'the clean', default: 'Remove {what}: only what was behind {it} remains.' }] } } as unknown as Capabilities })
-    const place = { id: 'prf_s', name: 'Pier', cls: 'place', current: 'v1', versions: [v({ set_run: { ...SET_RUN_DEFAULTS, words: {} } } as never)], voice_id: null } as unknown as Profile
+    const place = { id: 'prf_s', name: 'Pier', cls: 'place', current: 'v1', versions: [v({ set_run: { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8, texel_m: null, words: {} } } as never)], voice_id: null } as unknown as Profile
     const put = vi.fn(async () => undefined)
     useStory.setState({ putSetRun: put } as never)
     host = document.createElement('div'); document.body.appendChild(host)
@@ -106,7 +105,9 @@ describe('RS2c: the set\'s sentences and the turn test', () => {
 
   it("the turn test's form is the version's draft and the test sends it", async () => {
     const { AnimTestForm } = await import('./AnimTestForm')
-    useSession.setState({ capabilities: { stage: { animate: { model_id: 'wan-animate-test', label: 'Wan Animate', health: 'present', missing: [], seconds: 300, kinds: ['pose'], fps: 16, frame_step: 4, size: [832, 480], approx_gb: 1, frames_max: 77, presets: ['draft', 'motion'] } } } as unknown as Capabilities })
+    useSession.setState({ capabilities: { stage: { animate: { model_id: 'wan-animate-test', label: 'Wan Animate', health: 'present', missing: [], seconds: 300, kinds: ['pose'], fps: 16, frame_step: 4, size: [832, 480], approx_gb: 1, frames_max: 77, presets: ['draft', 'motion'] } },
+      params: { anim_test: [{ key: 'preset', label: 'preset', help: "The model's preset.", kind: 'choice', default: 'draft' },   // K1c: AnimTestSettings' declarations
+        { key: 'seed', label: 'seed', help: 'The seed of the test.', kind: 'seed', default: 0 }, { key: 'prompt_text', label: 'words', help: 'What the turn is told.', kind: 'text', default: '' }] } } as unknown as Capabilities })
     const p = prof(v({ anim_test: null } as never))
     useStory.setState({ profiles: [p], profileId: 'prf_1', versionId: 'v1', testDraft: {} })
     host = document.createElement('div'); document.body.appendChild(host)

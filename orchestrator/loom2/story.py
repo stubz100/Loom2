@@ -35,6 +35,7 @@ from .origin import JobOrigin
 from .recipes import LoraRef
 from .stages import PlaceSet, Pose
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
+from .params import p
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
@@ -199,17 +200,33 @@ class SetRun(BaseModel):
     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57)."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    lens_deg: float | None = Field(None, ge=20.0, le=150.0)   # the fit (the recipe's range, ImageToSet): the picture's horizontal field of view; None = MoGe reads it
-    relief: Literal["cut", "sheet"] = "cut"                  # the fit: the relief torn at depth edges, or one sheet
-    decimation: int = Field(2, ge=1, le=4)                   # the fit: every n-th point of the map (the recipe's range)
-    fill_expand: int = Field(6, ge=0, le=64)                 # a Fill: the selection grown by this many px
-    fill_feather: int = Field(8, ge=0, le=64)                # a Fill: its edge softened over this many px
-    crowd_strength: float = Field(0.6, ge=0.05, le=1.0)      # a crowd's start: how far the refine moves the face
-    loop_model_id: str | None = None                         # a crowd's or walkers' loop: a first-to-last-frame video model; None = the build's default
-    loop_preset: str = "draft"                               # … and its preset
-    clean_feather: int = Field(8, ge=0, le=64)               # the clean under the things: its edge
-    texel_m: float | None = Field(None, ge=0.005, le=0.2)    # RS2c — the bake: a texel's size in metres; None = by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street)
-    words: dict[str, str] = Field(default_factory=dict)      # RS2c — the jobs' sentences the author rewrote (place_sets.SET_WORDS' keys); absent = the default
+    lens_deg: float | None = Field(None, ge=20.0, le=150.0, json_schema_extra=p("lens °", step=1, none_as=0),   # the fit (the recipe's range, ImageToSet)
+        description="The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know "
+        "the lens the picture was made with.")
+    relief: Literal["cut", "sheet"] = Field("cut", json_schema_extra=p("relief", choices={"cut": ("cut", "torn at depth edges — the default"),
+                                                                                         "sheet": ("sheet", "one sheet, stretched across the edges")}),
+        description="How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a "
+        "sheet smears a thing in front across the wall behind it); sheet keeps one surface.")
+    decimation: int = Field(2, ge=1, le=4, json_schema_extra=p("decimation", step=1),   # the fit: every n-th point of the map (the recipe's range)
+        description="Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.")
+    fill_expand: int = Field(6, ge=0, le=64, json_schema_extra=p("Fill expand", step=1),
+        description="A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).")
+    fill_feather: int = Field(8, ge=0, le=64, json_schema_extra=p("Fill feather", step=1),
+        description="A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).")
+    crowd_strength: float = Field(0.6, ge=0.05, le=1.0, json_schema_extra=p("refine", step=0.05),
+        description="A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less "
+        "keeps the face, more changes it. The walkers are painted into their places by a Fill instead.")
+    loop_model_id: str | None = Field(None, json_schema_extra=p("model"),   # None = the build's default
+        description="A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.")
+    loop_preset: str = Field("draft", json_schema_extra=p("preset", kind="choice"),
+        description="The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).")
+    clean_feather: int = Field(8, ge=0, le=64, json_schema_extra=p("clean feather", step=1),
+        description="The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).")
+    texel_m: float | None = Field(None, ge=0.005, le=0.2, json_schema_extra=p("bake texel cm", unit="cm", step=0.5, none_as=0, scale=100),   # RS2c
+        description="The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or "
+        "open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.")
+    words: dict[str, str] = Field(default_factory=dict, json_schema_extra=p("the words the jobs add"),   # RS2c — place_sets.SET_WORDS' keys; absent = the default
+        description="The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.")
 
     @field_validator("words")
     @classmethod
@@ -253,9 +270,11 @@ class AnimTestSettings(BaseModel):
     """RS2c (D197 G2, Q16): what a character version's turn test runs with — its form's fields, kept on the version when it runs. The
     defaults are CA0's: the Draft preset, seed 0, the turn's own words."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    preset: str = "draft"
-    seed: int = Field(0, ge=0, le=2**31 - 1)
-    prompt_text: str = Field("", max_length=400)             # blank: "‹name› turns slowly on the spot, a full turn, arms relaxed, plain background"
+    preset: str = Field("draft", json_schema_extra=p("preset", kind="choice"),
+                        description="The model's preset. Draft is CA0's: the test shows whether the reference animates, not a final look.")
+    seed: int = Field(0, ge=0, le=2**31 - 1, json_schema_extra=p("seed"), description="The seed of the test. 0 is what every test so far ran with.")
+    prompt_text: str = Field("", max_length=400, json_schema_extra=p("words"),   # blank: "‹name› turns slowly on the spot, a full turn, arms relaxed, plain background"
+                             description="What the turn is told. Blank: the words shown in the field, with the name.")
 
 
 def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict[str, Any]:

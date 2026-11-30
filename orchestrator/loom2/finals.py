@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .fsio import atomic_write_json, new_id, plain_name, read_json, utc_now
 from .recipes import RenderSettings
 from .workspace import Workspace
+from .params import p
 
 FINAL_SCHEMA_VERSION = 1
 FINAL_PLATE_SURFACE = "final_plate"               # PS5b: origin.surface of the plate's Stage shot; ref = the final's id
@@ -74,10 +75,17 @@ class PerformSettings(BaseModel):
     mostly face away, the side in profile, else the front) and the words after the character's sheet. Kept on the layer (Q16); none: these
     defaults, which every performance before RS6d ran with."""
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
-    preset: str = Field("draft", max_length=40)
-    pose_strength: float = Field(1.0, ge=0.2, le=2.0)
-    reference: Literal["auto", "front", "back", "side"] = "auto"
-    tail: str = Field(CHARACTER_TAIL, max_length=600)
+    preset: str = Field("draft", max_length=40, json_schema_extra=p("preset", kind="choice"),
+                        description="Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time).")
+    pose_strength: float = Field(1.0, ge=0.2, le=2.0, json_schema_extra=p("pose", step=0.05),
+                                 description="How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.")
+    reference: Literal["auto", "front", "back", "side"] = Field("auto", json_schema_extra=p("view", choices={
+        "auto": ("by the frames", "D158 / D175: the back when most frames face away, the side in profile, else the front"),
+        "front": ("front", None), "back": ("back", None), "side": ("side", None)}),
+        description="Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most "
+        "frames face away, the side view in profile, else the front.")
+    tail: str = Field(CHARACTER_TAIL, max_length=600, json_schema_extra=p("words"),
+                      description="The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.")
 
 
 class PlateRun(BaseModel):
@@ -86,14 +94,21 @@ class PlateRun(BaseModel):
     plate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how
     soft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer."""
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
-    path_preset: str = Field("draft", max_length=40)
-    path_strength: float = Field(1.0, ge=0.2, le=2.0)
-    beat_strength: float = Field(1.0, ge=0.0, le=1.0)
-    path_lead: str | None = Field(None, max_length=600)
-    path_tail: str | None = Field(None, max_length=600)
-    fill_expand: int = Field(48, ge=0, le=256)
-    fill_feather: int = Field(32, ge=0, le=128)
-    fill_lead: str | None = Field(None, max_length=600)
+    path_preset: str = Field("draft", max_length=40, json_schema_extra=p("preset", kind="choice"),
+                             description="Along the path: LTX's preset — the guide's measured Draft (D130).")
+    path_strength: float = Field(1.0, ge=0.2, le=2.0, json_schema_extra=p("depth", step=0.05),
+                                 description="Along the path: how hard the bare set's depth holds LTX (1 as every generated plate).")
+    beat_strength: float = Field(1.0, ge=0.0, le=1.0, json_schema_extra=p("anchors", step=0.05),
+                                 description="Along the path: how hard the anchor stills hold the place (D184; 1 as before).")
+    path_lead: str | None = Field(None, max_length=600, json_schema_extra=p("before"),
+                                  description="Along the path: the sentence before the place — blank: the plate's own (shown).")
+    path_tail: str | None = Field(None, max_length=600, json_schema_extra=p("after"),
+                                  description="Along the path: the sentence after the place — blank: the plate's own (shown).")
+    fill_expand: int = Field(48, ge=0, le=256, json_schema_extra=p("fill grows", step=1),
+                             description="A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48).")
+    fill_feather: int = Field(32, ge=0, le=128, json_schema_extra=p("fill edge", step=1), description="A keyframe Fill: how soft its edge (px; D135's 32).")
+    fill_lead: str | None = Field(None, max_length=600, json_schema_extra=p("fill words"),
+                                  description="A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).")
 
 
 class MatteSettings(BaseModel):
@@ -101,8 +116,10 @@ class MatteSettings(BaseModel):
     at 0.4). The mode is the build's (SAM 3 by text under `full`, BiRefNet's subject matte under `open`). Kept on the layer: its automatic
     matte after a performance and *Matte it again* run it."""
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
-    text: str = Field("person", min_length=1, max_length=120)
-    threshold: float = Field(0.4, ge=0.05, le=0.95)
+    text: str = Field("person", min_length=1, max_length=120, json_schema_extra=p("matte"),
+                      description="What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).")
+    threshold: float = Field(0.4, ge=0.05, le=0.95, json_schema_extra=p("sure", step=0.05),
+                             description="How sure SAM 3 must be — 0.4 is E23b's; lower takes more, higher less.")
 
 
 class FinalLayer(BaseModel):

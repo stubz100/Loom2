@@ -371,6 +371,8 @@ class ParamCaps(Open):
     step: float | None = None
     unit: str | None = None
     placeholder: str | None = None
+    none_as: float | None = None
+    scale: float | None = None
     more: bool = False
     keyable: bool = False
     role: str = "setting"

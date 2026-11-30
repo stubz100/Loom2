@@ -10,6 +10,7 @@ import { markUsed, runCommand } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { showMenu } from '../../frame/ContextMenu'
 import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings, type PlateRunSettings } from './finalShot'
+import { paramFields, paramOf } from '../../frame/params'
 import { RunForm, type RunField } from '../../frame/RunForm'
 import { askConfirm } from '../../store/session'
 import { ModelCards } from '../../frame/ModelCards'
@@ -100,19 +101,13 @@ function LayerIdentity({ l }: { l: FinalLayer }) {
 function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
   const caps = useSession((s) => s.capabilities?.stage?.animate) as ({ model_id: string; label: string; health: string; seconds?: number | null; presets?: string[]; perform?: PerformSettings } | null | undefined)
   const draft = useFinals((s) => s.performDraft[`${f.id}:${l.id}`])
+  const params = useSession((s) => s.capabilities?.params)
   if (!caps) return <span className="hint">No pose-driven model in this build.</span>
   const base = { ...(caps.perform ?? { preset: 'draft', pose_strength: 1, reference: 'auto', tail: '' }), ...((l.perform ?? {}) as Partial<PerformSettings>) } as PerformSettings
   const now = draft ?? { settings: base, seed: null }
   const presets = caps.presets?.length ? caps.presets : ['draft']
-  const fields: RunField[] = [
-    { key: 'preset', label: 'preset', kind: 'choice', options: presets.map((x) => ({ value: x, label: x })), help: "Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time)." },
-    { key: 'pose_strength', label: 'pose', kind: 'number', min: 0.2, max: 2, step: 0.05, help: 'How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.' },
-    { key: 'reference', label: 'view', kind: 'choice', options: [{ value: 'auto', label: 'by the frames', hint: 'D158 / D175: the back when most frames face away, the side in profile, else the front' },
-      { value: 'front', label: 'front' }, { value: 'back', label: 'back' }, { value: 'side', label: 'side' }],
-      help: "Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front." },
-    { key: 'tail', label: 'words', kind: 'text', placeholder: caps.perform?.tail ?? '', help: "The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown." },
-    { key: 'seed', label: 'seed', kind: 'number', min: 0, max: 2147483647, step: 1, help: `The take's seed — this layer ran ${l.seed}; Re-take takes the next one unless one is set here.` },
-  ]
+  const fields: RunField[] = paramFields([...(params?.perform ?? []), ...(params?.layer_run ?? [])], ['preset', 'pose_strength', 'reference', 'tail', 'seed'], {   // K1c: PerformSettings' and RunBody's declarations
+    preset: { options: presets.map((x) => ({ value: x, label: x })) }, tail: { placeholder: caps.perform?.tail ?? '' }, seed: { note: `This layer ran ${l.seed}.` } })
   const values = { ...now.settings, seed: now.seed ?? (l.batches.length ? l.seed + 1 : l.seed) } as unknown as Record<string, number | string>
   const set = (key: string, value: number | string) => useFinals.getState().setPerformDraft(f.id, l.id, key === 'seed' ? { ...now, seed: Number(value) }
     : { ...now, settings: { ...now.settings, [key]: key === 'tail' && !String(value).trim() ? (caps.perform?.tail ?? '') : value } as PerformSettings })
@@ -129,19 +124,14 @@ function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: bool
  *  generated plate or keyframe Fill runs them. */
 function PlateRunForm({ f, l }: { f: Final; l: FinalLayer }) {
   const caps = useSession((s) => (s.capabilities?.stage as { plate_run?: { defaults: PlateRunSettings; path_lead: string; path_tail: string; path_lead_people: string; path_tail_people: string; fill_lead: string } } | undefined)?.plate_run)
+  const params = useSession((s) => s.capabilities?.params?.plate_run)
   if (!caps) return null
   const run = { ...caps.defaults, ...((l.plate_run ?? {}) as Partial<PlateRunSettings>) } as PlateRunSettings
   const people = !!(l.extras as unknown[] | undefined)?.length
   const set = (k: keyof PlateRunSettings, v: number | string) => void useFinals.getState().setPlateRun(f.id, { ...run, [k]: typeof v === 'string' ? (v.trim() || null) : v } as PlateRunSettings)
-  const fields: RunField[] = [
-    { key: 'path_strength', label: 'depth', kind: 'number', min: 0.2, max: 2, step: 0.05, help: "Along the path: how hard the bare set's depth holds LTX (1 as every generated plate)." },
-    { key: 'beat_strength', label: 'anchors', kind: 'number', min: 0, max: 1, step: 0.05, help: 'Along the path: how hard the anchor stills hold the place (D184; 1 as before).' },
-    { key: 'path_lead', label: 'before', kind: 'text', placeholder: people ? caps.path_lead_people : caps.path_lead, help: 'Along the path: the sentence before the place — blank: the plate\'s own (shown).' },
-    { key: 'path_tail', label: 'after', kind: 'text', placeholder: people ? caps.path_tail_people : caps.path_tail, help: 'Along the path: the sentence after the place — blank: the plate\'s own (shown).' },
-    { key: 'fill_expand', label: 'fill grows', kind: 'number', min: 0, max: 256, step: 1, help: "A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48)." },
-    { key: 'fill_feather', label: 'fill edge', kind: 'number', min: 0, max: 128, step: 1, help: "A keyframe Fill: how soft its edge (px; D135's 32)." },
-    { key: 'fill_lead', label: 'fill words', kind: 'text', placeholder: caps.fill_lead, help: 'A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).' },
-  ]
+  const fields = paramFields(params, ['path_strength', 'beat_strength', 'path_lead', 'path_tail', 'fill_expand', 'fill_feather', 'fill_lead'], {   // K1c: PlateRun's declarations
+    path_lead: { placeholder: people ? caps.path_lead_people : caps.path_lead }, path_tail: { placeholder: people ? caps.path_tail_people : caps.path_tail },
+    fill_lead: { placeholder: caps.fill_lead } })
   return <RunForm testId="plate-run-form" models={[]} model={null} onModel={() => undefined} fields={fields}
     values={{ path_strength: run.path_strength, beat_strength: run.beat_strength, path_lead: run.path_lead ?? '', path_tail: run.path_tail ?? '', fill_expand: run.fill_expand, fill_feather: run.fill_feather, fill_lead: run.fill_lead ?? '' }}
     onChange={(k, v) => set(k as keyof PlateRunSettings, v)} />
@@ -150,15 +140,18 @@ function PlateRunForm({ f, l }: { f: Final; l: FinalLayer }) {
 /** RS6g (D197 G2, A32): the layer's matte — what SAM 3 looks for and how sure it must be; kept on the layer (its matte after a performance
  *  runs them), *Matte it again with these* re-runs it. The mode is the build's (SAM 3 by text; BiRefNet's subject matte under open). */
 function MatteFields({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
-  const kept = (l.matte ?? { text: 'person', threshold: 0.4 }) as { text: string; threshold: number }
+  const params = useSession((s) => s.capabilities?.params?.matte)                                   // K1c: MatteSettings' declarations
+  const dt = paramOf(params, 'text'), dth = paramOf(params, 'threshold')
+  const kept = (l.matte ?? { text: String(dt?.default ?? 'person'), threshold: Number(dth?.default ?? 0.4) }) as { text: string; threshold: number }
   const [text, setText] = useState(kept.text)
   const [threshold, setThreshold] = useState(kept.threshold)
+  const lo = dth?.min ?? 0.05, hi = dth?.max ?? 0.95
   return (
     <div className="matte-fields" data-matte-fields>
-      <label className="kv"><span>matte <Help text="What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog) — and how sure it must be (0.4: E23b's; lower takes more, higher less)." /></span>
+      <label className="kv"><span>{dt?.label ?? 'matte'} {dt?.help ? <Help text={dt.help} /> : null}</span>
         <input type="text" aria-label="what the matte looks for" value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <label className="kv"><span>sure</span><input type="number" aria-label="the matte's threshold" min={0.05} max={0.95} step={0.05} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></label>
-      <button type="button" className="quiet" disabled={working || l.frames_done !== f.frames} onClick={() => void useFinals.getState().matte(f.id, l.id, { text: text.trim() || 'person', threshold: Math.min(0.95, Math.max(0.05, threshold || 0.4)) })}>
+      <label className="kv"><span>{dth?.label ?? 'sure'} {dth?.help ? <Help text={dth.help} /> : null}</span><input type="number" aria-label="the matte's threshold" min={lo} max={hi} step={dth?.step ?? 0.05} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></label>
+      <button type="button" className="quiet" disabled={working || l.frames_done !== f.frames} onClick={() => void useFinals.getState().matte(f.id, l.id, { text: text.trim() || String(dt?.default ?? 'person'), threshold: Math.min(hi, Math.max(lo, threshold || Number(dth?.default ?? 0.4))) })}>
         Matte it again with these ▶</button>
     </div>
   )

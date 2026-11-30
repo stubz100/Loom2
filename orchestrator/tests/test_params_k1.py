@@ -60,7 +60,8 @@ def test_served_in_capabilities_and_by_kind(tmp_path: Path):
     app = create_app(state)
     with TestClient(app) as cl:
         caps = cl.get("/capabilities").json()
-        assert set(caps["params"]) == set(recipe_models())
+        from loom2.params import settings_models
+        assert set(caps["params"]) == set(recipe_models()) | set(settings_models())          # K1c: the settings records too
         assert all(x["role"] != "structural" for ps in caps["params"].values() for x in ps)
         mine = all_params()
         assert {k: [x["key"] for x in v] for k, v in caps["params"].items()} == {k: [x["key"] for x in v] for k, v in mine.items()}
@@ -71,3 +72,22 @@ def test_served_in_capabilities_and_by_kind(tmp_path: Path):
         assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds"]
         assert r.json()[0]["role"] == "structural"
         assert cl.get("/params/no_such_kind").status_code == 404
+
+
+def test_settings_records_are_declared_in_full():
+    """K1c: the settings records the run forms keep (the plate's run, a layer's performance and its take's seed, the matte, the set's run,
+    the turn test) are declared like recipes — every field with its label and help."""
+    from loom2.params import settings_models
+    names = set(settings_models())
+    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test"}
+    for n in names:
+        undeclared = [x.key for x in declare(n) if not x.declared]
+        assert not undeclared, f"{n}: {undeclared}"
+    assert [x.key for x in declare("layer_run")] == ["seed"]                                  # a request body: only its setting
+    s = {x.key: x for x in declare("set_run")}
+    assert (s["lens_deg"].none_as, s["lens_deg"].min) == (0, 20)                             # 0 shown for None: MoGe reads the lens
+    assert (s["texel_m"].scale, s["texel_m"].unit, s["texel_m"].min, s["texel_m"].max) == (100, "cm", 0.005, 0.2)
+    assert s["loop_preset"].kind == "choice" and s["loop_model_id"].kind == "model"
+    pr = {x.key: x for x in declare("perform")}
+    assert pr["preset"].kind == "choice" and [o.value for o in pr["reference"].options] == ["auto", "front", "back", "side"]
+    assert set(all_params()) >= names

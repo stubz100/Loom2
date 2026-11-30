@@ -5657,16 +5657,19 @@ export interface components {
         "AnimTestSettings-Input": {
             /**
              * Preset
+             * @description The model's preset. Draft is CA0's: the test shows whether the reference animates, not a final look.
              * @default draft
              */
             preset?: string;
             /**
              * Prompt Text
+             * @description What the turn is told. Blank: the words shown in the field, with the name.
              * @default
              */
             prompt_text?: string;
             /**
              * Seed
+             * @description The seed of the test. 0 is what every test so far ran with.
              * @default 0
              */
             seed?: number;
@@ -5679,16 +5682,19 @@ export interface components {
         "AnimTestSettings-Output": {
             /**
              * Preset
+             * @description The model's preset. Draft is CA0's: the test shows whether the reference animates, not a final look.
              * @default draft
              */
             preset: string;
             /**
              * Prompt Text
+             * @description What the turn is told. Blank: the words shown in the field, with the name.
              * @default
              */
             prompt_text: string;
             /**
              * Seed
+             * @description The seed of the test. 0 is what every test so far ran with.
              * @default 0
              */
             seed: number;
@@ -12141,11 +12147,13 @@ export interface components {
         MatteSettings: {
             /**
              * Text
+             * @description What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).
              * @default person
              */
             text: string;
             /**
              * Threshold
+             * @description How sure SAM 3 must be — 0.4 is E23b's; lower takes more, higher less.
              * @default 0.4
              */
             threshold: number;
@@ -12741,6 +12749,8 @@ export interface components {
              * @default false
              */
             more?: boolean;
+            /** None As */
+            none_as?: number | null;
             /** Options */
             options?: {
                 [key: string]: unknown;
@@ -12754,6 +12764,8 @@ export interface components {
              * @default setting
              */
             role?: string;
+            /** Scale */
+            scale?: number | null;
             /** Step */
             step?: number | null;
             /** Unit */
@@ -12884,22 +12896,26 @@ export interface components {
         "PerformSettings-Input": {
             /**
              * Pose Strength
+             * @description How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.
              * @default 1
              */
             pose_strength?: number;
             /**
              * Preset
+             * @description Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time).
              * @default draft
              */
             preset?: string;
             /**
              * Reference
+             * @description Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front.
              * @default auto
              * @enum {string}
              */
             reference?: "auto" | "front" | "back" | "side";
             /**
              * Tail
+             * @description The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.
              * @default moving exactly as the pose shows. Plain studio background, static camera.
              */
             tail?: string;
@@ -12914,22 +12930,26 @@ export interface components {
         "PerformSettings-Output": {
             /**
              * Pose Strength
+             * @description How hard the pose sequence holds the figure — 1 follows it exactly; lower lets the model move on its own.
              * @default 1
              */
             pose_strength: number;
             /**
              * Preset
+             * @description Wan Animate's preset — Draft is what every performance ran with (E23a: the faithful pose at the least time).
              * @default draft
              */
             preset: string;
             /**
              * Reference
+             * @description Which of the character's views it is performed from. By the frames is the choice made for you: the back view when most frames face away, the side view in profile, else the front.
              * @default auto
              * @enum {string}
              */
             reference: "auto" | "front" | "back" | "side";
             /**
              * Tail
+             * @description The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.
              * @default moving exactly as the pose shows. Plain studio background, static camera.
              */
             tail: string;
@@ -13264,34 +13284,48 @@ export interface components {
         "PlateRun-Input": {
             /**
              * Beat Strength
+             * @description Along the path: how hard the anchor stills hold the place (D184; 1 as before).
              * @default 1
              */
             beat_strength?: number;
             /**
              * Fill Expand
+             * @description A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48).
              * @default 48
              */
             fill_expand?: number;
             /**
              * Fill Feather
+             * @description A keyframe Fill: how soft its edge (px; D135's 32).
              * @default 32
              */
             fill_feather?: number;
-            /** Fill Lead */
+            /**
+             * Fill Lead
+             * @description A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).
+             */
             fill_lead?: string | null;
-            /** Path Lead */
+            /**
+             * Path Lead
+             * @description Along the path: the sentence before the place — blank: the plate's own (shown).
+             */
             path_lead?: string | null;
             /**
              * Path Preset
+             * @description Along the path: LTX's preset — the guide's measured Draft (D130).
              * @default draft
              */
             path_preset?: string;
             /**
              * Path Strength
+             * @description Along the path: how hard the bare set's depth holds LTX (1 as every generated plate).
              * @default 1
              */
             path_strength?: number;
-            /** Path Tail */
+            /**
+             * Path Tail
+             * @description Along the path: the sentence after the place — blank: the plate's own (shown).
+             */
             path_tail?: string | null;
         };
         /**
@@ -13304,34 +13338,48 @@ export interface components {
         "PlateRun-Output": {
             /**
              * Beat Strength
+             * @description Along the path: how hard the anchor stills hold the place (D184; 1 as before).
              * @default 1
              */
             beat_strength: number;
             /**
              * Fill Expand
+             * @description A keyframe Fill: how far (px) past what the still never saw it paints (D135's 48).
              * @default 48
              */
             fill_expand: number;
             /**
              * Fill Feather
+             * @description A keyframe Fill: how soft its edge (px; D135's 32).
              * @default 32
              */
             fill_feather: number;
-            /** Fill Lead */
+            /**
+             * Fill Lead
+             * @description A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).
+             */
             fill_lead: string | null;
-            /** Path Lead */
+            /**
+             * Path Lead
+             * @description Along the path: the sentence before the place — blank: the plate's own (shown).
+             */
             path_lead: string | null;
             /**
              * Path Preset
+             * @description Along the path: LTX's preset — the guide's measured Draft (D130).
              * @default draft
              */
             path_preset: string;
             /**
              * Path Strength
+             * @description Along the path: how hard the bare set's depth holds LTX (1 as every generated plate).
              * @default 1
              */
             path_strength: number;
-            /** Path Tail */
+            /**
+             * Path Tail
+             * @description Along the path: the sentence after the place — blank: the plate's own (shown).
+             */
             path_tail: string | null;
         };
         /** Pose */
@@ -14570,7 +14618,10 @@ export interface components {
              * @default 0
              */
             from_batch?: number;
-            /** Seed */
+            /**
+             * Seed
+             * @description The take's seed. Re-take takes the next one unless one is set here.
+             */
             seed?: number | null;
             settings?: components["schemas"]["PerformSettings-Input"] | null;
             /**
@@ -15147,47 +15198,66 @@ export interface components {
         "SetRun-Input": {
             /**
              * Clean Feather
+             * @description The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).
              * @default 8
              */
             clean_feather?: number;
             /**
              * Crowd Strength
+             * @description A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.
              * @default 0.6
              */
             crowd_strength?: number;
             /**
              * Decimation
+             * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
              * @default 2
              */
             decimation?: number;
             /**
              * Fill Expand
+             * @description A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).
              * @default 6
              */
             fill_expand?: number;
             /**
              * Fill Feather
+             * @description A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).
              * @default 8
              */
             fill_feather?: number;
-            /** Lens Deg */
+            /**
+             * Lens Deg
+             * @description The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.
+             */
             lens_deg?: number | null;
-            /** Loop Model Id */
+            /**
+             * Loop Model Id
+             * @description A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.
+             */
             loop_model_id?: string | null;
             /**
              * Loop Preset
+             * @description The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).
              * @default draft
              */
             loop_preset?: string;
             /**
              * Relief
+             * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
              * @default cut
              * @enum {string}
              */
             relief?: "cut" | "sheet";
-            /** Texel M */
+            /**
+             * Texel M
+             * @description The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.
+             */
             texel_m?: number | null;
-            /** Words */
+            /**
+             * Words
+             * @description The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.
+             */
             words?: {
                 [key: string]: string;
             };
@@ -15202,47 +15272,66 @@ export interface components {
         "SetRun-Output": {
             /**
              * Clean Feather
+             * @description The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).
              * @default 8
              */
             clean_feather: number;
             /**
              * Crowd Strength
+             * @description A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.
              * @default 0.6
              */
             crowd_strength: number;
             /**
              * Decimation
+             * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
              * @default 2
              */
             decimation: number;
             /**
              * Fill Expand
+             * @description A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).
              * @default 6
              */
             fill_expand: number;
             /**
              * Fill Feather
+             * @description A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).
              * @default 8
              */
             fill_feather: number;
-            /** Lens Deg */
+            /**
+             * Lens Deg
+             * @description The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.
+             */
             lens_deg: number | null;
-            /** Loop Model Id */
+            /**
+             * Loop Model Id
+             * @description A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.
+             */
             loop_model_id: string | null;
             /**
              * Loop Preset
+             * @description The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).
              * @default draft
              */
             loop_preset: string;
             /**
              * Relief
+             * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
              * @default cut
              * @enum {string}
              */
             relief: "cut" | "sheet";
-            /** Texel M */
+            /**
+             * Texel M
+             * @description The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.
+             */
             texel_m: number | null;
-            /** Words */
+            /**
+             * Words
+             * @description The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.
+             */
             words: {
                 [key: string]: string;
             };

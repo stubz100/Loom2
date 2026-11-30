@@ -20,6 +20,7 @@ from ..recipes import RenderSettings
 from ..schemas import Deleted
 from ..stages import StageStore
 from .deps import Svc
+from ..params import p
 
 router = APIRouter(tags=["finals"])
 
@@ -464,7 +465,8 @@ async def final_layer_frames(svc: Svc, fid: str, lid: str, body: FramesBody):
 
 
 class RunBody(BaseModel):
-    seed: int | None = None                        # None: the layer's seed (the first run 0; a re-take passes another)
+    seed: int | None = Field(None, json_schema_extra=p("seed"),   # None: the layer's seed (the first run 0; a re-take passes another)
+                             description="The take's seed. Re-take takes the next one unless one is set here.")
     from_batch: int = Field(0, ge=0)               # CA5: re-take from this batch on (the batches before it kept; a new seed unless one is given)
     stage: bool = False                            # CA4: staged in the queue (released by Run staged — an overnight start), not queued
     then_owed: bool = False                        # D164: its face work (the face pass or lip-sync, as owed) queued after its matte

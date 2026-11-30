@@ -68,10 +68,10 @@ export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; f
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
 /** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
 export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; crowd_strength: number; loop_model_id: string | null; loop_preset: string; clean_feather: number; texel_m: number | null; words: Record<string, string> }
-export const SET_RUN_DEFAULTS: SetRun = { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8, texel_m: null, words: {} }
+// K1c: SET_RUN_DEFAULTS went — the declared defaults are the settings record's (`declaredDefaults(capabilities.params.set_run)`)
 /** RS2c (D197 G2): a turn test's settings (the server's `AnimTestSettings`) and CA0's defaults. */
 export type AnimTestSettings = { preset: string; seed: number; prompt_text: string }
-export const ANIM_TEST_DEFAULTS: AnimTestSettings = { preset: 'draft', seed: 0, prompt_text: '' }
+// K1c: ANIM_TEST_DEFAULTS went — the declared defaults are the settings record's (`declaredDefaults(capabilities.params.anim_test)`)
 
 export interface TrainOpts { model_id: string | null; steps: number; rank: number; resolution: number; name: string; setting: string; stage: boolean }
 const DEFAULT_TRAIN: TrainOpts = { model_id: null, steps: 1000, rank: 16, resolution: 512, name: '', setting: '', stage: true }

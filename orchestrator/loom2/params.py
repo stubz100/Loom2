@@ -4,7 +4,9 @@ A recipe's field is declared once, where it is defined (`recipes.py`): its type,
 help, step, choice hints and whether it sits behind the form's *more* are the field's `description` and `json_schema_extra` (`p(...)`).
 What a job acts on (STRUCTURAL) and what is not the author's to set (ALLOW, each with its reason) are declared here, once — the exposure
 audit reads them from here. `declare(kind)` turns a recipe kind into the parameters a run form draws (`RunField` in
-`frontend/src/frame/RunForm.tsx`); a form only says which it shows and in what order.
+`frontend/src/frame/RunForm.tsx`); a form only says which it shows and in what order. K1c: the settings records a run form keeps on the
+thing it makes (the plate's run, a layer's performance, the set's run, the turn test, the matte) are declared the same way (SETTINGS) —
+a form may hand in what only it knows at run time (a model's presets, a placeholder with a name in it), never a label, a help or a range.
 """
 from __future__ import annotations
 
@@ -53,11 +55,15 @@ ALLOW: dict[str, str] = {
 
 
 def p(label: str, *, step: float | None = None, unit: str | None = None, more: bool = False, keyable: bool = False,
-      choices: dict[Any, tuple[str, str | None]] | None = None, placeholder: str | None = None) -> dict[str, Any]:
+      choices: dict[Any, tuple[str, str | None]] | None = None, placeholder: str | None = None, kind: str | None = None,
+      none_as: float | None = None, scale: float | None = None) -> dict[str, Any]:
     """A field's declaration beyond its type: `Field(default, ge=…, description=help, json_schema_extra=p("label", step=…))`.
-    `choices` maps a value to its label and its hint; `more` puts it behind the form's *more* (rule 11: forms stay clean)."""
+    `choices` maps a value to its label and its hint; `more` puts it behind the form's *more* (rule 11: forms stay clean); `kind` names a
+    form kind the type does not (a `str` preset whose choices are the model's: "choice"); `none_as` is the number a form shows for None
+    (0: read from the picture); `scale` the factor between the stored value and the one shown (metres stored, centimetres shown: 100) —
+    `step` and `unit` are the shown value's."""
     out: dict[str, Any] = {"label": label}
-    for k, v in (("step", step), ("unit", unit), ("placeholder", placeholder)):
+    for k, v in (("step", step), ("unit", unit), ("placeholder", placeholder), ("kind", kind), ("none_as", none_as), ("scale", scale)):
         if v is not None:
             out[k] = v
     if more:
@@ -90,6 +96,8 @@ class Param(BaseModel):
     step: float | None = None
     unit: str | None = None
     placeholder: str | None = None
+    none_as: float | None = None                 # the number a form shows for None
+    scale: float | None = None                   # shown = stored × scale; min and max are the stored value's
     more: bool = False
     keyable: bool = False
     role: Literal["setting", "structural", "allowed"] = "setting"
@@ -107,6 +115,23 @@ def recipe_models() -> dict[str, type[BaseModel]]:
     return out
 
 
+def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None]]:
+    """K1c: the settings records run forms keep on what they make — a name → its model and, for a request body, the fields that are
+    settings (the rest are the request's own)."""
+    from .finals import MatteSettings, PerformSettings, PlateRun
+    from .routes.finals import RunBody
+    from .story import AnimTestSettings, SetRun
+    return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
+            "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None)}
+
+
+def _model_of(name: str) -> tuple[type[BaseModel], tuple[str, ...] | None]:
+    kinds = recipe_models()
+    if name in kinds:
+        return kinds[name], None
+    return settings_models()[name]
+
+
 def _unwrap(ann: Any) -> tuple[Any, bool]:
     """The annotation without `| None`, and whether None was allowed."""
     if typing.get_origin(ann) in (typing.Union, types.UnionType):
@@ -119,7 +144,7 @@ def _unwrap(ann: Any) -> tuple[Any, bool]:
 def _kind_of(key: str, ann: Any) -> str:
     if key == "seeds" or key == "seed":
         return "seed"
-    if key == "model_id":
+    if key == "model_id" or key.endswith("_model_id"):
         return "model"
     if typing.get_origin(ann) is Literal:
         return "choice"
@@ -154,10 +179,10 @@ def _label(key: str) -> str:
 
 @lru_cache(maxsize=None)
 def _declare(kind: str) -> tuple[Param, ...]:
-    model = recipe_models()[kind]
+    model, only = _model_of(kind)
     out: list[Param] = []
     for key, f in model.model_fields.items():
-        if key == "kind":
+        if key == "kind" or (only is not None and key not in only):
             continue
         ann, _ = _unwrap(f.annotation)
         extra = ((f.json_schema_extra or {}) if isinstance(f.json_schema_extra, dict) else {}).get("loom", {})
@@ -170,22 +195,24 @@ def _declare(kind: str) -> tuple[Param, ...]:
             hints = {c["value"]: c for c in extra.get("choices", [])}
             options = [Choice(value=v, label=hints.get(v, {}).get("label") or str(v), hint=hints.get(v, {}).get("hint")) for v in typing.get_args(ann)]
         role = "structural" if key in STRUCTURAL else "allowed" if f"{model.__name__}.{key}" in ALLOW else "setting"
-        out.append(Param(key=key, label=extra.get("label") or _label(key), help=f.description, kind=_kind_of(key, ann), default=default,
+        out.append(Param(key=key, label=extra.get("label") or _label(key), help=f.description, kind=extra.get("kind") or _kind_of(key, ann), default=default,
                          options=options, min=lo, max=hi, step=extra.get("step"), unit=extra.get("unit"), placeholder=extra.get("placeholder"),
+                         none_as=extra.get("none_as"), scale=extra.get("scale"),
                          more=bool(extra.get("more")), keyable=bool(extra.get("keyable")), role=role, reason=ALLOW.get(f"{model.__name__}.{key}"),
                          declared=role == "setting" and bool(extra.get("label")) and bool(f.description)))
     return tuple(out)
 
 
 def declare(kind: str) -> list[Param]:
-    """The parameters of a recipe kind, in the recipe's order. KeyError for a kind that is not one."""
+    """The parameters of a recipe kind or a settings record (SETTINGS), in its order. KeyError for a name that is neither."""
     return [x.model_copy(deep=True) for x in _declare(kind)]
 
 
 def model_name(kind: str) -> str:
-    return recipe_models()[kind].__name__
+    return _model_of(kind)[0].__name__
 
 
 def all_params() -> dict[str, list[dict[str, Any]]]:
-    """Every kind's parameters, as `/capabilities.params` serves them (the settings and the allowed; the structural are the server's)."""
-    return {k: [x.model_dump(exclude_none=True) for x in _declare(k) if x.role != "structural"] for k in recipe_models()}
+    """Every recipe kind's and settings record's parameters, as `/capabilities.params` serves them (the settings and the allowed; the
+    structural are the server's)."""
+    return {k: [x.model_dump(exclude_none=True) for x in _declare(k) if x.role != "structural"] for k in [*recipe_models(), *settings_models()]}

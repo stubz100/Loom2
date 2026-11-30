@@ -7,7 +7,7 @@ import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
-import { useClay } from './clayStore'
+import { processShown, useClay } from './clayStore'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
@@ -28,13 +28,18 @@ registerCommands([
   // RS4 (D197 Q9, proto02 01 §5.4–5.6): the shot's modes — its scene, the footage made from it, the composition
   { id: 'clay.mode.scene', scope: 'clay', label: 'Scene', icon: Box, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
     hint: "the shot's scene through its camera: Build arranges it, Record writes the animatic, a still and the passes", run: () => c().setMode('scene') },
-  { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
+  { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && processShown() && !!useStory.getState().shotVersion()?.stage_id,
     hint: "the shot's footage, made from its clay — layered, one pass or from a still; the takes", run: () => c().setMode('process') },
   // K3b (D210, proto03 13): the version's draft graph — the stack beside the viewer, the node editor below (Q6)
   { id: 'clay.mode.draft', scope: 'clay', label: 'Draft', icon: Network, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion(),
     hint: "the shot's draft as nodes: the stack beside the viewer, the node editor below — a node picked in one is picked in the other", run: () => c().setMode('draft') },
-  { id: 'clay.draft.new', scope: 'clay', label: 'Make a draft', icon: SquarePlus, placement: ['panel'], when: () => open() && useStory.getState().shotVersion()?.state === 'open',
-    hint: "a new draft graph for the open version — its nodes added in the node editor", run: () => void import('./draftStore').then((m) => m.useDraft.getState().newDraft()) },
+  // K3d (proto03 13): a draft from a starter — filled from what the version ran, else the scene's renders (made first) and its kept forms
+  { id: 'clay.draft.new.onePass', scope: 'clay', label: 'One pass', icon: Network, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "the scene's passes → Redraw → Clip from depth on the scene's depth sequence (rendered first when missing)", run: () => void d().newDraft('one_pass') },
+  { id: 'clay.draft.new.fromStill', scope: 'clay', label: 'From a still', icon: Film, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "the shot's still → Picture to clip, with Image to video's kept settings", run: () => void d().newDraft('from_still') },
+  { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "a draft with no nodes — add them in the node editor", run: () => void d().newDraft('empty') },
   { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => open() && c().mode === 'draft',
     hint: "every node not made or made from settings since changed, in order — the GPU nodes one job at a time on the queue",
     run: () => void import('./draftStore').then((m) => m.useDraft.getState().run()) },

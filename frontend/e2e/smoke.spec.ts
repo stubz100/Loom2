@@ -4219,7 +4219,7 @@ test("Draft on Clay's shot bench (K3b, D210/D211 · proto03 13): the version's d
   const clay = page.locator('[data-testid="clay-layer"]')
   await expect(clay).toHaveAttribute('data-mode', 'draft')
   await expect(page.locator('[data-testid="clay-shot-modes"] button[data-mode="draft"]')).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('[data-testid="draft-none"] button', { hasText: 'Make a draft' }).click()
+  await page.locator('[data-testid="draft-none"] button', { hasText: 'Empty' }).click()
   await expect(page.locator('[data-testid="draft-empty-graph"]')).toBeVisible()
   const shot = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
   const gid = shot.versions[0].draft_graph_id!
@@ -4341,6 +4341,46 @@ test("Draft, editing (K3c, D210/D211 · proto03 13): a node added from the Add m
   await expect(page.locator('[data-testid="draft-problems"]')).toContainText("its input 'start' is not connected")
   await editor.locator('.d-editor-bar button[aria-label="Up"]').click()
   await expect(editor).toHaveAttribute('data-path', '')
+})
+
+test("Draft from a starter (K3d, D210 · proto03 13): Process hidden unless Settings › Clay shows it (an old link lands in Draft); One pass from the empty state renders the scene's passes and depth sequence, wires the passes → Redraw → Clip from depth and runs; Settings shows Process again", async ({ page }) => {
+  test.setTimeout(240_000)
+  await api('PUT', '/settings', { show_process: false })
+  try {
+    const tag = Date.now().toString(36)
+    const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Start ${tag}`, scene: 'new' })
+    const shot = (await api<{ items: { id: string; versions: { stage_id: string | null; draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
+    const st = await api<Record<string, unknown> & { id: string }>('GET', `/stages/${shot.versions[0].stage_id}`)
+    await api('PUT', `/stages/${st.id}`, { ...st, range: { start: 0, end: 8 } })                              // nine frames: a short depth sequence
+    await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)                                            // an old link to Process
+    const clay = page.locator('[data-testid="clay-layer"]')
+    await expect(clay).toHaveAttribute('data-mode', 'draft')
+    await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
+    await page.locator('[data-testid="draft-none"] button', { hasText: 'One pass' }).click()
+    const stack = page.locator('[data-testid="draft-stack"]')
+    await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 90_000 })
+    for (const id of ['clay_pass', 'depth_pass', 'still', 'depth_sequence']) await expect(stack.locator(`.d-item[data-id="${id}"]`)).toHaveCount(1)
+    await expect(page.locator('[data-testid="draft-problems"]')).toHaveCount(0)
+    const gid = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!.versions[0].draft_graph_id!
+    const g = await api<{ nodes: { id: string; kind: string; inputs: Record<string, { node: string }> }[] }>('GET', `/graphs/${gid}`)
+    const by = Object.fromEntries(g.nodes.map((n) => [n.id, n]))
+    expect([by.still.kind, by.still.inputs.picture.node, by.clip.kind, by.clip.inputs.start.node, by.clip.inputs.guide.node])
+      .toEqual(['redraw', 'clay_pass', 'clip_from_depth', 'still', 'depth_sequence'])
+    await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+    await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 90_000 })
+    await expect(stack.locator('.d-item[data-id="still"]')).toHaveAttribute('data-state', 'done')
+    await page.screenshot({ path: 'node_modules/.e2e/k3d-one-pass.png' })
+    // Settings › Clay: Process shown again beside Draft
+    await page.locator('button[aria-label="app menu"]').click()
+    await page.locator('.menu button', { hasText: /^Settings…/ }).click()
+    const tick = page.getByLabel('show Process')
+    await tick.scrollIntoViewIfNeeded()
+    await expect(tick).not.toBeChecked()
+    await tick.check()
+    await page.locator('.modal .foot button.primary', { hasText: 'Save' }).click()
+    await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)
+    expect((await api<{ show_process: boolean }>('GET', '/settings')).show_process).toBe(true)
+  } finally { await api('PUT', '/settings', { show_process: true }) }
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {

@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 13 · K3: Draft — the node editor and the stack
 
-Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4). **Next: K3d.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5). **Next: K3e.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
 Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
 graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
 the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
@@ -26,7 +26,7 @@ the kind picked per shot version (`v.method`):
 | **K3a · the starters' nodes** ✓ | `picture_to_clip` (From a still: i2v from a picture, its settings the I2V recipe's own declarations — one definition); an `asset` node (a Bin picture or clip as an input); `clip_from_depth` taking a guide that is already a sequence asset (One pass: the client's depth sequence); `redraw` taking the scene's other passes; the kinds' catalogue served (`GET /graphs/kinds`: sockets, GPU, the props declared) | offline: each node's recipe equals the recorded product job's (normalised as the queue parses it, the job's own seed named): the `for_shot` Fun-Camera clip, the `clip` depth clip, the `shot` still |
 | **K3b · Draft, reading** ✓ | Clay's *Process* becomes **Draft** (Q3b): the viewer, the **stack** beside it (Q6: the graph as a list, bottom to top, each item's state, its takes, its cost) and the **node editor** in the bottom area (switchable with the timeline) on the shot's draft graph; *Render the stale ▶* with the plan's minutes, Stop; a node picked in one is picked in the other | Vitest; e2e: a shot with a draft graph shows its nodes, their states and the run's cost; a run from the stack lands takes |
 | **K3c · Draft, editing** ✓ | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
-| **K3d · the shot's draft** | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
+| **K3d · the shot's draft** ✓ | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
 | **K3e · Layered's figures** | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
 | **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
 
@@ -69,3 +69,25 @@ Each wave leaves the app working; Process stays the way it is until K3d hides it
   refit when its nodes changed; a shift-click choice was lost when the layout was recomputed; a double-click on a group never arrived — the
   recomputed nodes had lost their measured size, so xyflow hid them for a frame and the second press fell through.
 - **Not yet:** keyed inputs (pictures held at frames) are wired in the record only; the + port socket is not in the e2e; ungrouping.
+
+## 5. K3d as built
+
+- **Starters** (`nodegraph/starters.py`, `POST /story/shots/{sid}/versions/{vid}/draft` with `starter`: `one_pass` · `from_still` · `empty` ·
+  `own`, the version's): *One pass* — the scene's passes → Redraw → Clip from depth on the depth sequence; *From a still* — the version's
+  still → Picture to clip. Each is filled, in order, from what the version **ran** (its recipe's recorded runs: the nodes' settings are the
+  latest run's, every run's outputs are kept as the node's takes — the latest as made from the node as built (K3a's parity), the earlier
+  stale —, the take the version uses held), else what the **scene rendered** for its camera (the passes entry, the depth sequence), else the
+  version's **kept forms**. A clip made from a picture that is none of the still's takes starts from a picture node of its own (its takes
+  stay true); a version with both kinds of clip gets a From a still branch beside One pass. The nodes get tidy places.
+- **The migration.** Draft opening a version that ran something and has no draft makes its draft (`own`) once — the starter of its
+  method, or, for a Layered version, the one its runs say (stills and guided clips: One pass; clips from a picture: From a still). A final
+  version gets its first draft this way, never another. Layered's own layers wait for K3e.
+- **A fresh version** shows *No draft yet — make one: One pass · From a still · Empty*; One pass renders the still's passes and the depth
+  sequence first when they are missing or stale.
+- **Process** is shown only when Settings › Clay › *Show Process beside Draft* is ticked (`Settings.show_process`, off); otherwise the modes
+  are Scene · Draft and an old link or a way into Process (Post's ◂ Clay, the Shots ledger) lands in Draft. The e2e setup ticks it for the
+  scenarios that still drive Process.
+- **Followed** (E76's copy, dry — `engine/spikes/k3d_followed.py`): the one version that ran something (Shot v2, Layered, 9 runs) migrates
+  to One pass with a From a still branch — its 6 stills, 1 guided clip and 2 clips from a still as takes, the three GPU nodes *made*; its
+  chosen still and clip were made elsewhere (the Layered final), so nothing is held; the three Layered versions with no runs wait for K3e.
+  0 faults.

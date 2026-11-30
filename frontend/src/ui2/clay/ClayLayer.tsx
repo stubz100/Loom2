@@ -129,6 +129,7 @@ function ShotBenchHeader() {
   const v = useStory((st) => st.shotVersion())
   const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
   const mode = useClay((x) => x.mode)
+  const showProcess = useSession((x) => !!x.settings?.show_process)                  // K3d: Process only when Settings › Clay says so
   const scene = useOpenScene()
   const route = useRouteRows()
   const project = useSession((x) => x.project)
@@ -189,7 +190,7 @@ function ShotBenchHeader() {
         {open && <button className="link" title="The shot to the lines' end — the scene lengthened first when they run past it (20 s at most)" onClick={() => void extendRange({ start: mine.range.start, end: need }, liteOf(mine as never))}>Extend to the lines</button>}</span>}
       {node && <input className="c-shot-desc" aria-label="description" placeholder="what happens" value={node.text} onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} />}
       <div className="w-head-row c-shot-modes-row"><div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
-        {SHOT_MODES.map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
+        {SHOT_MODES.filter((m) => m.id !== 'process' || showProcess).map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
           <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
       </div><CommandButton id="clay.toPost" text label="Post ▸" /></div>{/* PO0 (D204): the shot's post-processing, in its own layer */}
     </div>
@@ -280,7 +281,7 @@ function DraftBench() {
   const gid = useDraftOfShot()
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet <CommandButton id="clay.draft.new" text /></div>}</div>
+      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new" text /></div>}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
     {gid ? <DraftInspector /> : <aside className="w-insp" data-testid="draft-inspector" />}{/* K3c: the picked node's settings, from their declarations */}

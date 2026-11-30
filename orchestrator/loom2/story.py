@@ -1560,12 +1560,13 @@ class _ShotMixin:
         return self._change_part(sid, apply)
 
     def set_shot_draft(self, sid: str, vid: str, graph_id: str | None) -> Shot:
-        """K3b: the version's draft graph named (None: none). A final version keeps the draft it was made with."""
+        """K3b: the version's draft graph named (None: none). A final version keeps the draft it was made with — K3d: it gets its first one
+        (the migration: a draft built from what it ran), never another."""
         def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
             v = next((x for x in part.versions if x.id == vid), None)
             if v is None:
                 raise KeyError(f"{sid} has no version {vid}")
-            if v.state != "open":
+            if v.state != "open" and v.draft_graph_id is not None:
                 raise ValueError(f"version {vid} is final — its draft is the one it was made with")
             nv = v.model_copy(update={"draft_graph_id": graph_id})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})

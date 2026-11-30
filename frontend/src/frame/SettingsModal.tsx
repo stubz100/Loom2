@@ -36,7 +36,7 @@ export function SettingsModal() {
     const d = listsInto(draft, texts)                                         // review K72: what is still being typed counts
     try {
       await s.saveSettings({ models_root: d.models_root, mounted_model_trees: d.mounted_model_trees, vram_budget_gb: d.vram_budget_gb, hf_home: d.hf_home,
-        thumbnail_sizes: d.thumbnail_sizes, log_level: d.log_level, samples: d.samples, ...Object.fromEntries(licences.map((l) => [l.flag, !!(d as unknown as Record<string, unknown>)[l.flag]])), motion: d.motion, audio: d.audio, vsthost: { folders: d.vsthost.folders }, engine: { flags: d.engine.flags, restart_every_jobs: d.engine.restart_every_jobs, port: d.engine.port, health_timeout_s: d.engine.health_timeout_s,
+        thumbnail_sizes: d.thumbnail_sizes, log_level: d.log_level, samples: d.samples, show_process: d.show_process, ...Object.fromEntries(licences.map((l) => [l.flag, !!(d as unknown as Record<string, unknown>)[l.flag]])), motion: d.motion, audio: d.audio, vsthost: { folders: d.vsthost.folders }, engine: { flags: d.engine.flags, restart_every_jobs: d.engine.restart_every_jobs, port: d.engine.port, health_timeout_s: d.engine.health_timeout_s,
           stall_timeout_s: d.engine.stall_timeout_s, reserve_vram_gb: d.engine.reserve_vram_gb, vram_headroom_gb: d.engine.vram_headroom_gb } })
       s.openSettings(false)
     } finally { setBusy(false) }
@@ -115,6 +115,9 @@ export function SettingsModal() {
           <input type="text" aria-label="VST3 folders" placeholder="none — the system's folder only" {...listProps('vst')} />
           <h4 id="settings-keyboard">Keyboard</h4>
           <KeyboardSettings />
+          <h4>Clay</h4>
+          <label>Process <Help text="Clay's shot modes before Draft (K3d): Source, Still, Generate and the takes as forms. Draft does what it did as nodes; Process stays one more wave for Layered and as a fallback." /></label>
+          <label className="chk"><input type="checkbox" aria-label="show Process" checked={!!draft.show_process} onChange={(e) => set({ show_process: e.target.checked })} /> Show Process beside Draft</label>
           <h4>Licences</h4>
           {licences.map((l) => <Fragment key={l.flag}>
             <label>{l.model} <Help text={l.help} /></label>

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Graph, GraphKind, GraphPlan } from '../../api/types'
 import { placeOfHash } from './clayStore'
-import { draftWork, nodeAt, shownTake, split } from './draftStore'
+import { draftWork, hasRuns, nodeAt, shownTake, split, starterOf } from './draftStore'
 import { freeId, kindsFor, layoutDraft, socketsOf, wireOk } from './draftLayout'
 
 const take = (aid: string) => ({ fingerprint: 'f', at: '2026-11-30T15:00:00Z', outputs: { out: { type: 'picture', asset_id: aid, paths: [], clip_id: null, meta: {} } }, seconds: 40, job_ids: [], seed: 7, vram_peak_gb: null })
@@ -89,5 +89,12 @@ describe('K3c: editing the draft', () => {
     expect(Object.values(shownTake({ ...n!, picked: 0 })!.outputs)[0].asset_id).toBe('a1')
     expect(shownTake({ ...n!, picked: 5 })).toBe(n!.takes[1])                    // a take that is not there: the latest
     expect(split('grp/inner/a')).toEqual({ path: ['grp', 'inner'], id: 'a' })
+  })
+})
+
+describe('K3d: the starters', () => {
+  it("names a method's starter and sees whether a version ran something", () => {
+    expect([starterOf('one_pass'), starterOf('start_still'), starterOf('layered'), starterOf(null)]).toEqual(['one_pass', 'from_still', null, null])
+    expect([hasRuns(undefined), hasRuns({ recipe: null }), hasRuns({ recipe: { steps: [{ runs: [] }] } }), hasRuns({ recipe: { steps: [{ runs: [] }, { runs: [{}] }] } })]).toEqual([false, false, false, true])
   })
 })

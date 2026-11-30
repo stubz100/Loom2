@@ -23,6 +23,9 @@ export type ClayRail = 'library' | 'shot'
 export type ShotMode = 'scene' | 'process' | 'draft'
 export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }, { id: 'draft', label: 'Draft' }]
 const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process' || x === 'draft'
+/** K3d (proto03 13): Process is shown only when Settings › Clay says so (one wave as a fallback); otherwise its place is Draft's. */
+export const processShown = (): boolean => !!useSession.getState().settings?.show_process
+export const shownMode = (m: ShotMode): ShotMode => (m === 'process' && !processShown() ? 'draft' : m)
 /** RS1: the class of an old Library kind (a link from before the move). */
 const OLD_KIND: Record<string, 'build'> = { figure: 'build', prop: 'build', set: 'build' }
 
@@ -134,7 +137,7 @@ export const useClay = create<ClayState>()((set, get) => ({
     writeHash(`#clay/scene/${stageId}`)
   },
   openShot: async (shotId, mode, opts = {}) => {
-    const m = mode ?? get().mode
+    const m = shownMode(mode ?? get().mode)
     if (!useStory.getState().shots.some((x) => x.id === shotId)) await useStory.getState().loadShots()
     if (useStory.getState().shotId !== shotId || (opts.version && useStory.getState().shotVersionId !== opts.version)) useStory.getState().selectShot(shotId, opts.version)
     const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
@@ -254,7 +257,7 @@ export function startClay(): () => void {
     const c = useClay.getState()
     const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? (c.mode === 'draft' ? 'draft' : 'process') : null   // PO0: the final suite is Post's; K3b: Draft sits on the animate suite too
     if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
-    if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
+    if (c.rail !== 'shot' || c.mode !== shownMode(mode)) useClay.setState({ rail: 'shot', mode: shownMode(mode), view: 'page' })
   })
   let offForms: (() => void) | null = null, gone = false
   void import('./shotSettings').then((m) => { if (!gone) offForms = m.startShotSettings() })   // RS4c: a form changed on the bench is the shot's

@@ -8567,6 +8567,12 @@ export interface components {
         DraftBody: {
             /** Graph Id */
             graph_id?: string | null;
+            /**
+             * Starter
+             * @default empty
+             * @enum {string}
+             */
+            starter?: "empty" | "one_pass" | "from_still" | "own";
         };
         /** DraftVoice */
         DraftVoice: {
@@ -16122,6 +16128,11 @@ export interface components {
              * @default 1
              */
             schema_version: number;
+            /**
+             * Show Process
+             * @default false
+             */
+            show_process: boolean;
             /** Thumbnail Sizes */
             thumbnail_sizes: number[];
             trainer: components["schemas"]["TrainerSettings"];

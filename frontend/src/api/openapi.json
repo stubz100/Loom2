@@ -7184,6 +7184,17 @@
               }
             ],
             "title": "Graph Id"
+          },
+          "starter": {
+            "default": "empty",
+            "enum": [
+              "empty",
+              "one_pass",
+              "from_still",
+              "own"
+            ],
+            "title": "Starter",
+            "type": "string"
           }
         },
         "title": "DraftBody",
@@ -26336,6 +26347,11 @@
             "title": "Schema Version",
             "type": "integer"
           },
+          "show_process": {
+            "default": false,
+            "title": "Show Process",
+            "type": "boolean"
+          },
           "thumbnail_sizes": {
             "items": {
               "type": "integer"
@@ -26383,6 +26399,7 @@
           "thumbnail_sizes",
           "log_level",
           "reopen_last_project",
+          "show_process",
           "licences_answered",
           "h3_licence_confirmed",
           "samples",

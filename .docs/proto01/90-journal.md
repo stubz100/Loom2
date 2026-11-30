@@ -18472,3 +18472,24 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   wire's Add menu, group, open, unwire, up). Offline 1005 passed, Vitest 865 passed, e2e 97/98 alone + the one (the cut from the Flow,
   net::ERR_NO_BUFFER_SPACE) passed on its own; typecheck, lint, audits, agent docs clean; route snapshot + OpenAPI updated. Screenshots
   `k3c-draft-edit.png`, `k3c-draft-group.png`. Next: K3d (the shot's draft from a starter, migration, Process hidden).
+
+## 2026-11-30 21:46 — K3d: the shot's draft — starters filled from what a version ran, the migration on open, Process behind a setting (proto03 13)
+
+- `nodegraph/starters.py` + the draft route's `starter` (`one_pass` · `from_still` · `empty` · `own`): One pass (the scene's passes →
+  Redraw → Clip from depth on the depth sequence) and From a still (the still → Picture to clip), filled from the version's recorded runs
+  (the latest run's settings; every run's outputs kept as takes — the latest as made from the node as built, the rest stale —; the version's
+  own still and clip held), else the stage's renders for its camera, else the version's kept forms. A clip started from a picture that is
+  none of the still's takes gets its own picture node (found on Followed: wiring it to the still would have marked its old takes made); a
+  version with clips from a picture too gets a From a still branch; the nodes get tidy places.
+- The migration: Draft opening a version that ran something makes its draft once (`own` — the method's starter, or for Layered the one its
+  runs say); a final version gets its first draft, never another. A fresh version: *No draft yet — make one: One pass · From a still · Empty*
+  (One pass renders the passes and the depth sequence first when missing or stale).
+- Process only when Settings › Clay › *Show Process beside Draft* is ticked (`Settings.show_process`, off; settings audit: the client's);
+  otherwise Scene · Draft, and every way into Process lands in Draft. The e2e setup ticks it for the scenarios that still drive Process.
+- Followed (E76's copy, dry, `engine/spikes/k3d_followed.py`): Shot v2 (Layered, 9 runs) migrates to One pass + a From a still branch — 6
+  stills, 1 guided clip, 2 clips from a still as takes, the three GPU nodes made; its chosen still and clip came from the Layered final
+  (nothing to hold); the three Layered versions without runs wait for K3e. 0 faults.
+- Tests: `test_k3d_starters.py` 5 (One pass and From a still rebuilt from the recorded jobs give the recorded recipes; the kept forms; the
+  route's `own`; a Layered version's runs), Vitest +1, e2e *Draft from a starter* (an old Process link lands in Draft, One pass renders and
+  runs, Settings shows Process again). Offline 1010 passed, Vitest 866 passed, e2e 99/99 alone; typecheck, lint, audits, agent docs clean;
+  OpenAPI updated. Screenshot `k3d-one-pass.png`. Next: K3e (Layered's figures).

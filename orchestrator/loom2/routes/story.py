@@ -1996,7 +1996,22 @@ async def shot_settings(svc: Svc, sid: str, vid: str, body: dict[str, Any]):
 
 
 class DraftBody(BaseModel):
-    graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new empty one
+    graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new one from `starter`
+    starter: Literal["empty", "one_pass", "from_still", "own"] = "empty"   # K3d: own — the starter of the version's method, filled from what it ran
+
+
+async def _starter_nodes(svc: Svc, ws: Any, s: Any, v: Any, starter: str) -> list[Any]:
+    """K3d: the starter's nodes for the version (`own`: its method's — none yet for Layered or Speaking: an empty draft)."""
+    from ..nodegraph import Ctx
+    from ..nodegraph.backend import InProcessBackend
+    from ..nodegraph.starters import build, starter_for
+    kind = starter_for(v.method, v) if starter == "own" else starter
+    if not kind or kind == "empty":
+        return []
+    _, cat, q = svc.require_project()
+    be = InProcessBackend(ws, cat, q, asyncio.get_running_loop(), "grf_starter")
+    ctx = Ctx(root=ws.path, backend=be, variant=svc.app.settings.variant)
+    return await asyncio.to_thread(build, ws, ctx, v, kind, v.words)
 
 
 @router.post("/story/shots/{sid}/versions/{vid}/draft", response_model=Shot)
@@ -2015,7 +2030,16 @@ async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
             raise HTTPException(404, f"no graph {body.graph_id}")
         gid = body.graph_id
     else:
-        g = await asyncio.to_thread(gs.create, None, name=f"{s.name} · draft")
+        try:
+            v = s.version(vid)
+        except KeyError as e:
+            raise HTTPException(404, str(e.args[0]))
+        if v.state != "open" and v.draft_graph_id is not None:
+            raise HTTPException(422, f"version {vid} is final — its draft is the one it was made with")
+        nodes = await _starter_nodes(svc, ws, s, v, body.starter)
+        from ..fsio import new_id
+        from ..nodegraph import Graph
+        g = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{s.name} · draft", nodes=nodes), name=f"{s.name} · draft")
         gid = g.id
         svc.hub.broadcast("graph.updated", {"id": gid, "event": "created", "revision": g.revision})
     try:

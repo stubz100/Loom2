@@ -91,6 +91,7 @@ def main() -> int:
     weights = fake_models(models)
     settings = Settings().model_dump()
     settings.update(models_root=str(models), mounted_model_trees=[], reopen_last_project=False)
+    settings["show_process"] = True                                   # K3d: the scenarios that drive Process (Layered until K3e) find it; the K3d one turns it off
     from loom2.config import LICENCE_CONFIRMATIONS
     settings["licences_answered"] = [x["flag"] for x in LICENCE_CONFIRMATIONS]   # D199: answered, so the startup question stays away from the scenarios
     # the orchestrator adopts the fake engine listening on that port; should it be down, the "engine" it launches is `python -c …`, which

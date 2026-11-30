@@ -137,6 +137,9 @@ def _model_of(name: str) -> tuple[type[BaseModel], tuple[str, ...] | None]:
     kinds = recipe_models()
     if name in kinds:
         return kinds[name], None
+    if name.startswith("node."):                                       # K3a: a node kind's settings (loom2.nodegraph)
+        from .nodegraph.kinds import KINDS
+        return KINDS[name[5:]].props, None
     return settings_models()[name]
 
 
@@ -207,12 +210,15 @@ def _declare(kind: str) -> tuple[Param, ...]:
             values = [v for v in hints if v in values] + [v for v in values if v not in hints]          # the declared order first
             options = [Choice(value=v, label=hints.get(v, {}).get("label") or str(v), hint=hints.get(v, {}).get("hint"), sets=hints.get(v, {}).get("sets"))
                        for v in values]
+        lent_kind: str | None = None
         if extra.get("same_as"):                                                            # K1f: what is not given here, from the declaration it mirrors
-            other, okey = extra["same_as"].split(".", 1)
+            other, okey = extra["same_as"].rsplit(".", 1)
             src = next(x for x in (out if other == kind else _declare(other)) if x.key == okey)   # the same kind: a field declared above it
             extra = {"label": src.label, "step": src.step, "unit": src.unit, "none_as": src.none_as, "scale": src.scale, "placeholder": src.placeholder,
                      **{k: v for k, v in extra.items() if v is not None}}
-            if options is not None and src.options:
+            if options is None and src.options and src.kind == "choice":                # K3a: a text field that is a choice where it is declared
+                options, lent_kind = [o.model_copy() for o in src.options], "choice"
+            elif options is not None and src.options:
                 have = {o.value: o for o in options}
                 options = [Choice(value=o.value, label=o.label, hint=o.hint, sets=o.sets) for o in src.options if o.value in have] +                     [o for o in options if o.value not in {x.value for x in src.options}]          # the mirrored order, then the recipe's own extra values
             description = f.description or src.help
@@ -220,7 +226,7 @@ def _declare(kind: str) -> tuple[Param, ...]:
             description = f.description
         recipe = kind in recipe_models()                                                    # K1d: STRUCTURAL is the recipes' (a pass's scope is a setting)
         role = "structural" if recipe and key in STRUCTURAL else "allowed" if f"{model.__name__}.{key}" in ALLOW else "setting"
-        out.append(Param(key=key, label=extra.get("label") or _label(key), help=description, kind=extra.get("kind") or _kind_of(key, ann), default=default,
+        out.append(Param(key=key, label=extra.get("label") or _label(key), help=description, kind=extra.get("kind") or lent_kind or _kind_of(key, ann), default=default,
                          options=options, min=lo, max=hi, step=extra.get("step"), unit=extra.get("unit"), placeholder=extra.get("placeholder"),
                          none_as=extra.get("none_as"), scale=extra.get("scale"),
                          more=bool(extra.get("more")), keyable=bool(extra.get("keyable")), role=role, reason=ALLOW.get(f"{model.__name__}.{key}"),

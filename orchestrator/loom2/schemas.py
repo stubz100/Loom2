@@ -413,6 +413,18 @@ class GraphPlan(Open):
     node: str | None = None                        # the node in hand while it runs
 
 
+class GraphKind(Open):
+    """K3a: a node kind as the editor offers it — its sockets and their types, whether it runs on the GPU, its settings declared (K1)."""
+    name: str
+    label: str
+    inputs: dict[str, str]
+    outputs: dict[str, str]
+    optional: list[str]
+    keyed: str | None = None                       # inputs named key:<frame> of this type
+    gpu: bool
+    props: list[ParamCaps]
+
+
 class GraphRun(Open):
     id: str
     running: bool

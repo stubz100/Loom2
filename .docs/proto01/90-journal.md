@@ -18417,3 +18417,20 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   2 (the routes end to end with a CPU run in the background; the backend on the fake engine: a job made and awaited, nothing twice, a
   failing engine stops the run with the take before kept); offline 993 passed; typecheck clean; the agent docs list `params.py` and
   `nodegraph/`. No rig run: the job path is K0's, unchanged. Next: K3 (Draft: the node editor and the stack, the starters and their parity).
+
+## 2026-11-30 15:11 — K3a: the starters' nodes make the jobs the product makes (proto03 13)
+
+- Process today (proto03 13 §1): *One pass* and *From a still* are built in the client, *Layered* on the server; all three have recorded jobs
+  on Followed (E76's copy). Three of them are the parity reference (`orchestrator/tests/fixtures/k3_followed_jobs.json`): From a still's
+  Fun-Camera clip (`for_shot`), One pass's still (`shot`: the clay pass with every other pass named, the references and the mentions as the
+  queue resolved them) and One pass's clip (`clip`: LTX-2.3 on the client's depth sequence).
+- New kinds: `picture_asset` / `sequence_asset` (a Bin picture or sequence as an input, the scene it came from read off its record — a stage
+  pass and a still keep their stage and camera, so a Redraw of one is a picture of the scene, G4); `picture_to_clip` (i2v from a start
+  picture, an end picture and pictures held at frames — its settings model built from the I2V recipe's own fields, so its labels, help
+  and ranges are I2V's declarations, K1); `redraw` takes the scene's other passes (depth, normal, mask, pose); `clip_from_depth` takes a
+  guide that is one sequence asset as it was rendered (not encoded again). Every node kind's setting is declared (`params.declare("node.<kind>")`;
+  `same_as` the recipe field where one says it — and now lending its choices to a plain text field, as the clip's preset); `GET /graphs/kinds`
+  serves the catalogue (sockets, GPU, the settings declared).
+- Parity: the three nodes rebuilt from Bin assets give the recorded recipes exactly, as the queue parses them (both sides "0: a new seed",
+  the job's drawn seed named on both). Tests: `test_k3a_starters.py` 6; offline 999 passed; typecheck, audits, agent docs clean; route
+  snapshot + OpenAPI updated. Next: K3b (Draft, reading — the stack beside the viewer and the node editor below, on the shot's draft graph).

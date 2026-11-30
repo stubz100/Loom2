@@ -1871,6 +1871,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/graphs/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graphs Kinds
+         * @description K3a: the kinds of node the editor offers — sockets, GPU, the settings declared once (`params.declare("node.<kind>")`).
+         */
+        get: operations["graphs_kinds_graphs_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/graphs/{gid}": {
         parameters: {
             query?: never;
@@ -9902,6 +9922,34 @@ export interface components {
             from: string;
             /** To */
             to: string;
+        };
+        /**
+         * GraphKind
+         * @description K3a: a node kind as the editor offers it — its sockets and their types, whether it runs on the GPU, its settings declared (K1).
+         */
+        GraphKind: {
+            /** Gpu */
+            gpu: boolean;
+            /** Inputs */
+            inputs: {
+                [key: string]: string;
+            };
+            /** Keyed */
+            keyed?: string | null;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Optional */
+            optional: string[];
+            /** Outputs */
+            outputs: {
+                [key: string]: string;
+            };
+            /** Props */
+            props: components["schemas"]["ParamCaps"][];
+        } & {
+            [key: string]: unknown;
         };
         /** GraphNode */
         GraphNode: {
@@ -22129,6 +22177,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_kinds_graphs_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphKind"][];
                 };
             };
         };

@@ -1,0 +1,33 @@
+<!-- markdownlint-disable MD013 -->
+# 13 · K3: Draft — the node editor and the stack
+
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11). **Next: K3b.** The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
+graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
+the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
+recipe parity.
+
+## 1. What Process is today
+
+Clay › Process (`fe/ui2/clay/ClayLayer.tsx` mounts `fe/suites/animate/AnimateSuite.tsx` `ProcessColumn`): Source → Still → Generate → Takes,
+the kind picked per shot version (`v.method`):
+
+| Kind | Built by | Its jobs (recorded on Followed, `engine/spikes/out/e76/proj`) |
+| --- | --- | --- |
+| *One pass* | the client (`StageClipCard`, `stageStore`) | `stage_shot` (surface `shot`: Clay's still from the clay pass, every pass named, the references and mentions) → `i2v` (surface `clip`: LTX-2.3 from that still on the scene's depth sequence) |
+| *From a still* | the client (the clip panel, `animateStore`) | `i2v` (surface `for_shot`: from the shot's still — e.g. Wan 2.2 Fun-Camera with its move) |
+| *Layered* | the server (`finals.py`, `routes/finals.py`, the finishers) | the plate (`stage_shot` `final_plate` + `i2v` `final_plate_path`, K0's E77), each figure (`i2v` `final_layer` on its pose in its window, in chained batches), the mattes, the assembly |
+| *Speaking*, *Extend* | the client | experimental (D88) |
+
+## 2. The waves
+
+| Wave | What | Done when |
+| --- | --- | --- |
+| **K3a · the starters' nodes** ✓ | `picture_to_clip` (From a still: i2v from a picture, its settings the I2V recipe's own declarations — one definition); an `asset` node (a Bin picture or clip as an input); `clip_from_depth` taking a guide that is already a sequence asset (One pass: the client's depth sequence); `redraw` taking the scene's other passes; the kinds' catalogue served (`GET /graphs/kinds`: sockets, GPU, the props declared) | offline: each node's recipe equals the recorded product job's (normalised as the queue parses it, the job's own seed named): the `for_shot` Fun-Camera clip, the `clip` depth clip, the `shot` still |
+| **K3b · Draft, reading** | Clay's *Process* becomes **Draft** (Q3b): the viewer, the **stack** beside it (Q6: the graph as a list, bottom to top, each item's state, its takes, its cost) and the **node editor** in the bottom area (switchable with the timeline) on the shot's draft graph; *Render the stale ▶* with the plan's minutes, Stop; a node picked in one is picked in the other | Vitest; e2e: a shot with a draft graph shows its nodes, their states and the run's cost; a run from the stack lands takes |
+| **K3c · Draft, editing** | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
+| **K3d · the shot's draft** | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
+| **K3e · Layered's figures** | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
+| **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
+
+Each wave leaves the app working; Process stays the way it is until K3d hides it.

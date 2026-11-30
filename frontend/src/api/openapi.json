@@ -10808,6 +10808,74 @@
         "title": "GraphEdge",
         "type": "object"
       },
+      "GraphKind": {
+        "additionalProperties": true,
+        "description": "K3a: a node kind as the editor offers it — its sockets and their types, whether it runs on the GPU, its settings declared (K1).",
+        "properties": {
+          "gpu": {
+            "title": "Gpu",
+            "type": "boolean"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "keyed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyed"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "optional": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Optional",
+            "type": "array"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "props": {
+            "items": {
+              "$ref": "#/components/schemas/ParamCaps"
+            },
+            "title": "Props",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "inputs",
+          "outputs",
+          "optional",
+          "gpu",
+          "props"
+        ],
+        "title": "GraphKind",
+        "type": "object"
+      },
       "GraphNode": {
         "properties": {
           "id": {
@@ -38863,6 +38931,32 @@
           }
         },
         "summary": "Graphs Create",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/kinds": {
+      "get": {
+        "description": "K3a: the kinds of node the editor offers — sockets, GPU, the settings declared once (`params.declare(\"node.<kind>\")`).",
+        "operationId": "graphs_kinds_graphs_kinds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GraphKind"
+                  },
+                  "title": "Response Graphs Kinds Graphs Kinds Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Graphs Kinds",
         "tags": [
           "graphs"
         ]

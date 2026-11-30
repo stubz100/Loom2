@@ -87,8 +87,8 @@ must answer cleanly when it is absent; `/capabilities.content_aware.available` t
 7. **IDs** are prefixed (`ast_`, `job_`, `doc_`, `clp_`, `grp_`, `bat_`) via `fsio.new_id`.
 8. **Pixels** never travel as base64 or through Tauri IPC: files over loopback HTTP with `Range` / `ETag`
    (`FileResponse.chunk_size` is set to 4 MiB in `api.py`; 64 KiB caps loopback at ~400 MiB/s — E2), raw RGBA for layers.
-9. **One declaration per parameter (K1, D210).** A new recipe field — or a field of a settings record a run form keeps (`params.settings_models`)
-   — is declared where it is defined: its type, default and range in the `Field`, its help in `description`, its label and the rest in
+9. **One declaration per parameter (K1, D210).** A new recipe field — or a field of a settings record a run form keeps (`params.settings_models`),
+   or a node kind's setting (`params.declare("node.<kind>")`, K3a) — is declared where it is defined: its type, default and range in the `Field`, its help in `description`, its label and the rest in
    `json_schema_extra=p("label", step=…, choices=…, more=…)` (`params.py`); a field that mirrors another says `p(same_as="kind.key")`. What a job
    acts on goes in `params.STRUCTURAL`, what is not the author's to set in `params.ALLOW` with the reason. `scripts/exposure_audit.py`
    fails on an undeclared setting (its ratchet is 0). The forms read the declarations from `/capabilities.params` (`frontend/src/frame/params.ts`,

@@ -68,6 +68,7 @@
  "GET /finals/{fid}/owed",
  "GET /finals/{fid}/plan",
  "GET /graphs",
+ "GET /graphs/kinds",
  "GET /graphs/{gid}",
  "GET /graphs/{gid}/plan",
  "GET /graphs/{gid}/run",

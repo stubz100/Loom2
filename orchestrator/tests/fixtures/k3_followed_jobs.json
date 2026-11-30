@@ -1,0 +1,302 @@
+{
+ "what": "K3a (proto03 13): three jobs the product queued on Followed (E76's copy) — the parity reference of the starters' nodes",
+ "jobs": {
+  "shot": {
+   "job_id": "job_85a5edd2",
+   "seed": 265115284,
+   "recipe": {
+    "kind": "stage_shot",
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "passes": {
+     "clay": "ast_0b756042",
+     "depth": "ast_f3694055",
+     "normal": "ast_bcd0ae96",
+     "mask": "ast_445b16a8",
+     "pose": "ast_f08684f8"
+    },
+    "method": "clay",
+    "prompt_text": "Nora, a young woman in a long green coat with a brown shoulder bag, walks down a cobbled old-town street toward the camera; a man in a grey coat holding a folded newspaper walks away along the left pavement; a woman with shopping bags stands on the right; shop fronts with a striped café awning, a pharmacy and a bookshop; late afternoon",
+    "refs": [
+     {
+      "asset_id": "ast_5a39c904",
+      "blob": null,
+      "note": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand",
+      "mention": "grp_50a44ce6"
+     },
+     {
+      "asset_id": "ast_fc1e72ca",
+      "blob": null,
+      "note": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand",
+      "mention": "grp_50a44ce6"
+     },
+     {
+      "asset_id": "ast_c75c6065",
+      "blob": null,
+      "note": "Nora, a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand",
+      "mention": "grp_50a44ce6"
+     }
+    ],
+    "mentions": [
+     {
+      "group_id": "grp_50a44ce6",
+      "name": "Nora",
+      "revision": 5,
+      "asset_ids": [
+       "ast_5a39c904",
+       "ast_fc1e72ca",
+       "ast_c75c6065"
+      ],
+      "profile_id": "prf_4e491085",
+      "version": "v1",
+      "lora": null,
+      "lora_available": null,
+      "subject": null,
+      "skipped": 1,
+      "shot": null,
+      "composed": "a woman in her early thirties, slim, pale, dark brown hair tied back in a low knot, sharp alert eyes, a straight nose, no make-up, wearing a long dark-green wool coat buttoned up, a cream knitted scarf, dark jeans, flat brown leather ankle boots, a brown leather shoulder bag on a long strap, #2F4F3A wool coat, a thin silver ring on her right hand",
+      "scene": false,
+      "held_by": null,
+      "figure": "fig_7pe3mq4s"
+     },
+     {
+      "group_id": "grp_c7585fb9",
+      "name": "Man with a newspaper",
+      "revision": 0,
+      "asset_ids": [],
+      "profile_id": "prf_1d85b6ff",
+      "version": "v1",
+      "lora": null,
+      "lora_available": null,
+      "subject": null,
+      "skipped": 0,
+      "shot": null,
+      "composed": "a man of about fifty, broad, grey stubble, short grey hair, reading glasses pushed up on his forehead, wearing a grey overcoat, a dark scarf, dark trousers, black shoes, a folded newspaper under his arm",
+      "scene": false,
+      "held_by": null,
+      "figure": "fig_uzxq4e4m"
+     },
+     {
+      "group_id": "grp_cb593099",
+      "name": "Woman with shopping",
+      "revision": 0,
+      "asset_ids": [],
+      "profile_id": "prf_22e5a690",
+      "version": "v1",
+      "lora": null,
+      "lora_available": null,
+      "subject": null,
+      "skipped": 0,
+      "shot": null,
+      "composed": "an elderly woman, small and upright, white hair in a bun, a kind lined face, wearing a red wool coat, a patterned headscarf, sensible brown shoes, a canvas shopping bag in each hand",
+      "scene": false,
+      "held_by": null,
+      "figure": "fig_sacw1gbj"
+     }
+    ],
+    "bind_refs": null,
+    "seeds": [
+     0
+    ],
+    "width": 1280,
+    "height": 720,
+    "te_id": null,
+    "empty": false
+   },
+   "origin": {
+    "suite": "stage",
+    "surface": "shot",
+    "ref": "stg_387698e9",
+    "payload": {
+     "camera_id": "cam_ac0ab098"
+    }
+   }
+  },
+  "clip": {
+   "job_id": "job_6f917f5e",
+   "seed": 290144024,
+   "recipe": {
+    "kind": "i2v",
+    "model_id": "ltx23-distilled-fp8",
+    "start_asset": "ast_1f487c35",
+    "end_asset": null,
+    "prompt_text": "Nora, a young woman in a long green coat with a brown shoulder bag, walks down a cobbled old-town street toward the camera; a man in a grey coat holding a folded newspaper walks away along the left pavement; a woman with shopping bags stands on the right; shop fronts with a striped café awning, a pharmacy and a bookshop; late afternoon",
+    "negative": null,
+    "frames": 241,
+    "fps": 24,
+    "width": 1024,
+    "height": 576,
+    "size_policy": "snap_down",
+    "preset": "draft",
+    "steps": null,
+    "cfg": null,
+    "shift": null,
+    "beats": [],
+    "guide": {
+     "asset_id": "ast_1aab8fc5",
+     "kind": "depth",
+     "strength": 1.0
+    },
+    "extend_from": null,
+    "audio": null,
+    "chain": null,
+    "camera": null,
+    "seeds": [
+     0
+    ],
+    "loras": []
+   },
+   "origin": {
+    "suite": "stage",
+    "surface": "clip",
+    "ref": "stg_387698e9",
+    "payload": {
+     "camera_id": "cam_ac0ab098"
+    }
+   }
+  },
+  "for_shot": {
+   "job_id": "job_c1e21afb",
+   "seed": 2104882496,
+   "recipe": {
+    "kind": "i2v",
+    "model_id": "wan22-fun-camera-high-fp8",
+    "start_asset": "ast_1f487c35",
+    "end_asset": null,
+    "prompt_text": "she walks toward the camera down the street, the passers-by keep walking, the camera tracks forward along the cobbles",
+    "negative": null,
+    "frames": 81,
+    "fps": 16,
+    "width": 832,
+    "height": 480,
+    "size_policy": "snap_down",
+    "preset": "draft",
+    "steps": null,
+    "cfg": null,
+    "shift": null,
+    "beats": [],
+    "guide": null,
+    "extend_from": null,
+    "audio": null,
+    "chain": null,
+    "camera": {
+     "move": "zoom_in",
+     "speed": 1.0
+    },
+    "seeds": [
+     0
+    ],
+    "loras": []
+   },
+   "origin": {
+    "suite": "animate",
+    "surface": "for_shot",
+    "ref": "clp_2709fd56",
+    "payload": {
+     "shot_id": "sht_9c8ebc78",
+     "version": "v2",
+     "node_id": "node_5bbf6e6c"
+    }
+   }
+  }
+ },
+ "assets": {
+  "ast_0b756042": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "clay",
+    "size": {
+     "w": 1280,
+     "h": 720
+    }
+   }
+  },
+  "ast_f3694055": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "depth",
+    "size": {
+     "w": 1280,
+     "h": 720
+    }
+   }
+  },
+  "ast_bcd0ae96": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "normal",
+    "size": {
+     "w": 1280,
+     "h": 720
+    }
+   }
+  },
+  "ast_445b16a8": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "mask",
+    "size": {
+     "w": 1280,
+     "h": 720
+    }
+   }
+  },
+  "ast_f08684f8": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "pose",
+    "size": {
+     "w": 1280,
+     "h": 720
+    }
+   }
+  },
+  "ast_1f487c35": {
+   "kind": "image",
+   "w": 1280,
+   "h": 720,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098"
+   }
+  },
+  "ast_1aab8fc5": {
+   "kind": "video",
+   "w": 1024,
+   "h": 576,
+   "frames": 241,
+   "fps": 24.0,
+   "params": {
+    "stage_id": "stg_387698e9",
+    "camera_id": "cam_ac0ab098",
+    "pass": "depth-sequence",
+    "frames": 241,
+    "fps": 24,
+    "size": {
+     "w": 1024,
+     "h": 576
+    }
+   }
+  }
+ }
+}

@@ -16,7 +16,7 @@ from ..nodegraph import Ctx, Graph, plan, run, validate
 from ..nodegraph.backend import InProcessBackend
 from ..nodegraph.run import Stopped
 from ..nodegraph.store import GraphStore, RevisionConflict
-from ..schemas import GraphPlan, GraphRun, GraphSummary
+from ..schemas import GraphKind, GraphPlan, GraphRun, GraphSummary
 from .deps import Svc
 
 router = APIRouter(tags=["graphs"])
@@ -69,6 +69,15 @@ async def graphs_list(svc: Svc):
     ws, _, _ = svc.require_project()
     gs = await asyncio.to_thread(GraphStore(ws.path).list)
     return [{"id": g.id, "name": g.name, "revision": g.revision, "nodes": len(g.nodes), "running": _running(ws, g.id) is not None} for g in gs]
+
+
+@router.get("/graphs/kinds", response_model=list[GraphKind])
+async def graphs_kinds():
+    """K3a: the kinds of node the editor offers — sockets, GPU, the settings declared once (`params.declare("node.<kind>")`)."""
+    from ..nodegraph import KINDS
+    from ..params import declare
+    return [{"name": k.name, "label": k.label, "inputs": dict(k.inputs), "outputs": dict(k.outputs), "optional": sorted(k.optional), "keyed": k.keyed,
+             "gpu": k.gpu, "props": [x.model_dump(exclude_none=True) for x in declare(f"node.{k.name}")]} for k in KINDS.values()]
 
 
 @router.post("/graphs", response_model=Graph)

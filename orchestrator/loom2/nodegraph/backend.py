@@ -39,6 +39,13 @@ class InProcessBackend:
             raise KeyError(f"no asset {asset_id}")
         return Path(self.ws.path) / rec.path
 
+    def asset_record(self, asset_id: str) -> dict[str, Any]:
+        """K3a: the Catalogue's record of an asset (its kind, size, length, rate, the params it was made with)."""
+        rec = self.catalogue.get(asset_id)
+        if rec is None:
+            raise KeyError(f"no asset {asset_id}")
+        return rec.model_dump()
+
     async def _run(self, recipe: dict[str, Any]) -> dict[str, Any]:
         job = self.queue.submit(recipe, origin=self._origin())[0]
         await self.queue.flush()

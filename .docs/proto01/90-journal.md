@@ -18364,3 +18364,19 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   range moved), Vitest +1 (no device for a GGUF); offline 982 passed, Vitest 855 passed (3 skipped); lint, typecheck, build and the
   audits clean; e2e "the reference deck (D152…)" and "the model card everywhere (D186…)" (extended: Inpaint's Advanced, the GGUF row) pass
   alone. Screenshots `engine/spikes/out/k1/k1f-inpaint-advanced.png`, `k1e-refine-advanced.png`. Next: K1f-2 (Make, Clay's still).
+
+## 2026-11-30 09:49 — K1f-2: Make and Clay's still declared; their labels and ? from the declarations (proto03 11)
+
+- Declared on their recipes: `T2I` (the model, the prompt's form, words, negative, size, steps, guidance, CFG, sampler, scheduler, Turbo and
+  its strength, the weights' type, the shift, the tiled decode, the style, the tier), `Reangle` (the model by the move, the move, the
+  sentence kept) and `StageShot` (the method — clay or the pose pass with the hints the server already gave —, the words, the size, the
+  model on the Still's card with the Still's own ? moved word for word). The fields Make and the still share with Refine (the seed, the
+  encoder and its device, the references and their size, the LoRAs) are `same_as` — one sentence each. No range or required field moved.
+- *None = the model's*: resolved by `/recipes/preview`'s effective parameters (D64), which Make's Sampling and Advanced already show (dev's
+  20 steps, guidance 4, CFG fixed with its reason) — no new route. The forms keep their model-aware controls; their labels and ? come from
+  the declarations (`frame/DeclLabel.tsx`: `DeclLabel`, `DeclHelp`): Make's steps, guidance, CFG, sampler, scheduler, seed, weights, shift,
+  text encoder, tiled VAE and Turbo; the Angle sheet's model and keep; the Still's method, model and prompt.
+- Audit: 112 of 132 settings declared, the ratchet lowered to 20 (left: the clip panel's I2V). Tests: Python 11 in test_params_k1, one
+  Vitest moved to find CFG by its declaration key; offline 983 passed, Vitest 855 passed (3 skipped); lint, typecheck, build and the audits
+  clean; e2e "World's Make (U3b…)" (extended: the Sampling fold's declared labels, a screenshot), "AN1 step 5 (D95)" and "the model card
+  everywhere (D186…)" pass alone. Screenshot `engine/spikes/out/k1/k1f-make-sampling.png`. Next: K1f-3 (the clip panel).

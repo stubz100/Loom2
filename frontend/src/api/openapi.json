@@ -28216,6 +28216,12 @@
               }
             ],
             "default": null,
+            "description": "ModelSamplingFlux's base shift. Both blank: the model's own shift (FLUX.2 2.02); only where the graph has the node.",
+            "loom": {
+              "label": "base shift",
+              "more": true,
+              "step": 0.05
+            },
             "title": "Base Shift"
           },
           "bind_refs": {
@@ -28240,6 +28246,12 @@
               }
             ],
             "default": null,
+            "description": "Classifier-free guidance. Blank: the model's preset (1.0 distilled, 3.5 base); fixed on the distilled models.",
+            "loom": {
+              "label": "CFG",
+              "more": true,
+              "step": 0.1
+            },
             "title": "Cfg"
           },
           "guidance": {
@@ -28252,10 +28264,22 @@
               }
             ],
             "default": null,
+            "description": "FLUX guidance — how closely the picture follows the prompt. Blank: the model's preset; only where the graph has FluxGuidance.",
+            "loom": {
+              "label": "guidance",
+              "more": true,
+              "step": 0.1
+            },
             "title": "Guidance"
           },
           "height": {
             "default": 544,
+            "description": "The picture's height; snapped to the model's grid (the panel shows the size that runs).",
+            "loom": {
+              "label": "height",
+              "step": 16,
+              "unit": "px"
+            },
             "title": "Height",
             "type": "integer"
           },
@@ -28268,6 +28292,9 @@
           "loras": {
             "items": {
               "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "same_as": "i2i.loras"
             },
             "title": "Loras",
             "type": "array"
@@ -28284,6 +28311,12 @@
               }
             ],
             "default": null,
+            "description": "ModelSamplingFlux's max shift. Both blank: the model's own shift.",
+            "loom": {
+              "label": "max shift",
+              "more": true,
+              "step": 0.05
+            },
             "title": "Max Shift"
           },
           "mentions": {
@@ -28294,12 +28327,19 @@
             "type": "array"
           },
           "model_id": {
-            "description": "roster id; default: the registry's t2i model (D65)",
+            "description": "The model that makes the picture; its tile says how long it takes on this card.",
+            "loom": {
+              "label": "model"
+            },
             "title": "Model Id",
             "type": "string"
           },
           "negative": {
             "default": "",
+            "description": "What to keep out of the picture — honoured only by the models with true CFG (Klein base); the others take none.",
+            "loom": {
+              "label": "negative"
+            },
             "title": "Negative",
             "type": "string"
           },
@@ -28318,27 +28358,58 @@
           },
           "prompt_mode": {
             "default": "json",
+            "description": "Which of the three carries the prompt: the tree's fields, the tree as JSON, or plain words.",
             "enum": [
               "tree",
               "json",
               "text"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the prompt in fields: subject, place, light …",
+                  "label": "tree",
+                  "value": "tree"
+                },
+                {
+                  "hint": "the same tree as JSON (BFL's structured prompt)",
+                  "label": "JSON",
+                  "value": "json"
+                },
+                {
+                  "hint": "plain words",
+                  "label": "text",
+                  "value": "text"
+                }
+              ],
+              "label": "prompt as"
+            },
             "title": "Prompt Mode",
             "type": "string"
           },
           "prompt_text": {
             "default": "",
+            "description": "Plain words in text mode; with the tree, an extra lead sentence before it (Klein).",
+            "loom": {
+              "label": "words"
+            },
             "title": "Prompt Text",
             "type": "string"
           },
           "ref_max_px": {
             "default": 1024,
+            "loom": {
+              "same_as": "i2i.ref_max_px"
+            },
             "title": "Ref Max Px",
             "type": "integer"
           },
           "refs": {
             "items": {
               "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "same_as": "i2i.refs"
             },
             "title": "Refs",
             "type": "array"
@@ -28353,6 +28424,12 @@
               }
             ],
             "default": null,
+            "description": "The sampler. Blank: the preset's (euler); the list is the pinned engine's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "sampler",
+              "more": true
+            },
             "title": "Sampler"
           },
           "scheduler": {
@@ -28365,11 +28442,20 @@
               }
             ],
             "default": null,
+            "description": "The scheduler. Blank: the preset's (simple); flux2 is FLUX.2's resolution-shifted sigmas.",
+            "loom": {
+              "kind": "choice",
+              "label": "scheduler",
+              "more": true
+            },
             "title": "Scheduler"
           },
           "seeds": {
             "items": {
               "type": "integer"
+            },
+            "loom": {
+              "same_as": "i2i.seeds"
             },
             "title": "Seeds",
             "type": "array"
@@ -28394,6 +28480,12 @@
               }
             ],
             "default": null,
+            "description": "The sampling steps. Blank: the model's preset (dev 20, Klein 4, Turbo 8); a distilled model's are fixed.",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
             "title": "Steps"
           },
           "style_id": {
@@ -28406,6 +28498,10 @@
               }
             ],
             "default": null,
+            "description": "The World's style the picture carries (D85) — its words are added after the prompt; none: no style.",
+            "loom": {
+              "label": "style"
+            },
             "title": "Style Id"
           },
           "style_text": {
@@ -28430,6 +28526,9 @@
               }
             ],
             "default": null,
+            "loom": {
+              "same_as": "i2i.te_device"
+            },
             "title": "Te Device"
           },
           "te_id": {
@@ -28442,6 +28541,9 @@
               }
             ],
             "default": null,
+            "loom": {
+              "same_as": "i2i.te_id"
+            },
             "title": "Te Id"
           },
           "tier": {
@@ -28454,10 +28556,21 @@
               }
             ],
             "default": null,
+            "description": "The size tier the panel picked (Draft, Full …), kept with the recipe; width and height carry the size that runs.",
+            "loom": {
+              "label": "tier"
+            },
             "title": "Tier"
           },
           "tile_size": {
             "default": 512,
+            "description": "The decode tile's size.",
+            "loom": {
+              "label": "tile",
+              "more": true,
+              "step": 32,
+              "unit": "px"
+            },
             "maximum": 4096,
             "minimum": 64,
             "title": "Tile Size",
@@ -28465,16 +28578,30 @@
           },
           "tiled_vae": {
             "default": false,
+            "description": "The picture decoded in tiles instead of at once — headroom for the Full tier (D13).",
+            "loom": {
+              "label": "tiled VAE",
+              "more": true
+            },
             "title": "Tiled Vae",
             "type": "boolean"
           },
           "turbo": {
             "default": false,
+            "description": "FLUX.2 dev's 8-step Turbo LoRA preset instead of its 20 steps.",
+            "loom": {
+              "label": "8-step Turbo LoRA"
+            },
             "title": "Turbo",
             "type": "boolean"
           },
           "turbo_strength": {
             "default": 1.0,
+            "description": "The Turbo LoRA's strength (0–2).",
+            "loom": {
+              "label": "Turbo strength",
+              "step": 0.05
+            },
             "maximum": 2.0,
             "minimum": 0.0,
             "title": "Turbo Strength",
@@ -28490,10 +28617,22 @@
               }
             ],
             "default": null,
+            "description": "The transformer's weight type. Blank: the preset's; fp8_e4m3fn_fast is the speed candidate on this card.",
+            "loom": {
+              "kind": "choice",
+              "label": "weights",
+              "more": true
+            },
             "title": "Weight Dtype"
           },
           "width": {
             "default": 960,
+            "description": "The picture's width; snapped to the model's grid (the panel shows the size that runs).",
+            "loom": {
+              "label": "width",
+              "step": 16,
+              "unit": "px"
+            },
             "title": "Width",
             "type": "integer"
           }

@@ -55,7 +55,7 @@ describe("K65 the panel's empty model is the default everywhere the column reads
     expect(el.querySelector(`[data-model="${DEF}"]`)?.getAttribute('aria-pressed')).toBe('true')
     expect(el.textContent).toContain('8-step Turbo LoRA')
     expect(recipeFromPanel(useGenerate.getState().panel).turbo).toBe(true)
-    const cfg = [...el.querySelectorAll('label')].find((l) => l.textContent === 'CFG')?.nextElementSibling?.querySelector('input')
+    const cfg = el.querySelector('[data-decl-label="t2i.cfg"]')?.nextElementSibling?.querySelector('input')   // K1f: the label is T2I's declaration
     expect(cfg?.disabled).toBe(true)
   })
 

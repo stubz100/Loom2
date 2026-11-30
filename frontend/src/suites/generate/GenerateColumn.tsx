@@ -5,6 +5,7 @@
 // field's + adds an entry there; a tile's right-click edits it in World), a look without its picture yet shows its field's glyph — never
 // letters — and a subject card picks a Cast character or prop by its hero image. D93 (C6): the scene picks a Cast place the same way (its
 // sheet is the scene, live; a "this shot" line after it), and a subject card can hold a Cast prop ("holds ▸").
+import { DeclHelp, DeclLabel } from '../../frame/DeclLabel'
 import { CaseSensitive, Hand, ImagePlus, Minus, Plus, X } from 'lucide-react'
 import { PosesSection } from './Poses'
 import { useEffect, useRef, type ReactNode } from 'react'
@@ -448,23 +449,23 @@ export function ModelSection() {
     <Section id="model" title="Model">
       {/* D186: the one card (frame/ModelCards) — every model that generates; D89: Refine-only models (SD 3.5) are Edit's */}
       <ModelCards items={imageModelItems(caps, (c) => !!c.recipes.t2i)} value={mid} onPick={(m) => g.setModel(m)} testId="gen-models" />
-      {cap?.turbo && <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={p.turbo} onChange={(e) => g.set({ turbo: e.target.checked, steps: null })} /> 8-step Turbo LoRA{p.turbo && <> · strength <input type="number" step={0.05} min={0} max={2} value={p.turbo_strength} onChange={(e) => g.set({ turbo_strength: Number(e.target.value) })} style={{ width: 64 }} /></>}</label>}
+      {cap?.turbo && <label className="chk" style={{ marginTop: 6 }}><input type="checkbox" checked={p.turbo} onChange={(e) => g.set({ turbo: e.target.checked, steps: null })} /> 8-step Turbo LoRA<DeclHelp kind="t2i" k="turbo" />{p.turbo && <> · strength <input type="number" step={0.05} min={0} max={2} value={p.turbo_strength} onChange={(e) => g.set({ turbo_strength: Number(e.target.value) })} style={{ width: 64 }} /></>}</label>}
       <details className="advanced" open={sampling}>
         <summary>Sampling</summary>
         <div className="gen-form">
-          <label>steps</label>
+          <DeclLabel kind="t2i" k="steps" />{/* K1f: the labels and their ? are T2I's declarations; the values the model's (the preview, D64) */}
           <div><input type="number" min={1} max={200} value={p.steps ?? pv?.steps ?? cap?.steps ?? 20} disabled={!!cap?.distilled} onChange={(e) => g.set({ steps: Number(e.target.value) })} style={{ width: 90 }} />
             {cap?.distilled ? <span className="disabled-why"> fixed at {cap.steps} (distilled)</span> : p.steps !== null && <button className="quiet" onClick={() => g.set({ steps: null })}>reset</button>}</div>
-          {(!cap || cap.guidance_node) && <><label>guidance</label>
+          {(!cap || cap.guidance_node) && <><DeclLabel kind="t2i" k="guidance" />
             <div><input type="number" step={0.1} min={0} max={10} value={p.guidance ?? pv?.guidance ?? cap?.guidance ?? 4} onChange={(e) => g.set({ guidance: Number(e.target.value) })} style={{ width: 90 }} />{p.guidance !== null && <button className="quiet" onClick={() => g.set({ guidance: null })}>reset</button>}</div></>}
-          <label>CFG</label>
+          <DeclLabel kind="t2i" k="cfg" />
           <div><input type="number" step={0.1} min={1} max={10} value={p.cfg ?? pv?.cfg ?? cap?.cfg ?? 1} disabled={!!cap?.distilled || !!cap?.cfg_fixed} onChange={(e) => g.set({ cfg: Number(e.target.value) })} style={{ width: 90 }} />
             {cap?.distilled || cap?.cfg_fixed ? <span className="disabled-why"> {cap?.distilled ? 'fixed (distilled)' : cap?.cfg_note ?? ''}</span> : p.cfg !== null && <button className="quiet" onClick={() => g.set({ cfg: null })}>reset</button>}</div>
-          <label>sampler</label>
+          <DeclLabel kind="t2i" k="sampler" />
           <select value={p.sampler ?? ''} onChange={(e) => g.set({ sampler: e.target.value || null })}><option value="">preset ({cap?.sampler ?? 'euler'})</option>{caps?.samplers.map((x) => <option key={x}>{x}</option>)}</select>
-          <label>scheduler</label>
+          <DeclLabel kind="t2i" k="scheduler" />
           <select value={p.scheduler ?? ''} onChange={(e) => g.set({ scheduler: e.target.value || null })}><option value="">preset ({cap?.scheduler ?? 'simple'})</option>{caps?.schedulers.filter((x) => x !== flux2 || cap?.flux_shift !== false).map((x) => <option key={x} value={x}>{x === flux2 ? `${x} · resolution-shifted sigmas` : x}</option>)}</select>
-          <label>seed</label>
+          <DeclLabel kind="t2i" k="seed" />
           <div><div className="segmented">{(['random', 'fixed', 'increment'] as const).map((m) => <button key={m} className={p.seed_mode === m ? 'active' : ''} onClick={() => g.set({ seed_mode: m })}>{m}</button>)}</div>
             {p.seed_mode !== 'random' && <input type="number" value={p.seed} aria-label="seed" onChange={(e) => g.set({ seed: Number(e.target.value) })} style={{ width: 120, marginLeft: 6 }} />}
             {p.seed_mode !== 'random' && <button className="quiet" title="A new random seed" onClick={() => g.set({ seed: Math.floor(Math.random() * 2 ** 31) })}>new</button>}</div>
@@ -477,18 +478,18 @@ export function ModelSection() {
       <details className="advanced" open={shiftCustom || !!p.weight_dtype || !!p.te_device || !!p.te_id || p.tiled_vae}>
         <summary>Advanced</summary>
         <div className="gen-form">
-          {(!cap || cap.flux_shift !== false) && <><label>shift</label>   {/* D90 (B12): only where the graph has ModelSamplingFlux */}
+          {(!cap || cap.flux_shift !== false) && <><label>shift<DeclHelp kind="t2i" k="base_shift" /></label>   {/* D90 (B12): only where the graph has ModelSamplingFlux */}
             <div>
               <div className="segmented"><button className={!shiftCustom ? 'active' : ''} onClick={() => g.set({ base_shift: null, max_shift: null })}>model ({modelShift})</button><button className={shiftCustom ? 'active' : ''} onClick={() => g.set({ base_shift: nodeDefaults.base, max_shift: nodeDefaults.max })}>custom</button></div>
               {shiftCustom && <span className="disabled-why"> base <input type="number" step={0.05} min={0} max={10} value={p.base_shift ?? nodeDefaults.base} onChange={(e) => g.set({ base_shift: Number(e.target.value) })} style={{ width: 64 }} /> max <input type="number" step={0.05} min={0} max={10} value={p.max_shift ?? nodeDefaults.max} onChange={(e) => g.set({ max_shift: Number(e.target.value) })} style={{ width: 64 }} /></span>}
             </div></>}
-          <label>weights</label>
+          <DeclLabel kind="t2i" k="weight_dtype" />
           <select value={p.weight_dtype ?? ''} onChange={(e) => g.set({ weight_dtype: e.target.value || null })}><option value="">preset ({pv?.weight_dtype ?? 'default'})</option>{caps?.weight_dtypes.map((x) => <option key={x}>{x}</option>)}</select>
-          <label>text encoder</label>
+          <label>text encoder<DeclHelp kind="t2i" k="te_id" /></label>
           <div>{teOpts.length > 1 && <select value={p.te_id ?? ''} title="Which weights encode the prompt (D31)" onChange={(e) => g.set({ te_id: e.target.value || null })}>{teOpts.map((o) => <option key={o.id} value={o.default ? '' : o.id}>{o.default ? `preset · ${o.label}` : o.label}{o.health === 'missing' ? ' (not fetched)' : ''}</option>)}</select>}
             {teOpts.length > 1 && ' '}<select value={p.te_device ?? ''} disabled={teGguf} title={teGguf ? 'a GGUF encoder loads on the GPU' : 'where the encoder runs — the CPU saves VRAM and costs time per new prompt'} onChange={(e) => g.set({ te_device: e.target.value || null })}><option value="">{teGguf ? 'GPU' : 'preset (GPU)'}</option>{!teGguf && caps?.te_devices.filter((x) => x !== 'default').map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
           <label>decode</label>
-          <div><label className="chk"><input type="checkbox" checked={p.tiled_vae} onChange={(e) => g.set({ tiled_vae: e.target.checked })} /> tiled VAE</label>
+          <div><label className="chk"><input type="checkbox" checked={p.tiled_vae} onChange={(e) => g.set({ tiled_vae: e.target.checked })} /> tiled VAE<DeclHelp kind="t2i" k="tiled_vae" /></label>
             {p.tiled_vae && <span className="disabled-why"> · tile <input type="number" step={32} min={64} max={4096} value={p.tile_size} onChange={(e) => g.set({ tile_size: Number(e.target.value) })} style={{ width: 72 }} /> px</span>}</div>
         </div>
       </details>

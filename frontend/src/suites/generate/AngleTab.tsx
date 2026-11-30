@@ -2,6 +2,7 @@
 // Qwen-Image-Edit 2509, the framing moves run Klein with a strict-reference prompt; `auto` picks per move and the preview says which
 // method runs and how long it took on the rig. Mouse-first (D32): every move is a button on the pad; the source arrives by drop, by the
 // Catalogue's "New angle…" or by the loupe's hub.
+import { DeclLabel } from '../../frame/DeclLabel'
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import './generateCommands'
@@ -56,7 +57,7 @@ export function AngleTab() {
       <div className="angle-pad"><PresetIcons label="Camera move" size={48} items={MOVES.map((m) => ({ id: m.id, label: m.label, icon: glyphFor('move', m.id), hint: m.hint }))} selected={a.move} onPick={(id) => runCommand(`gen.angle.${id}`)} /></div>
       <p className="disabled-why">{MOVES.find((m) => m.id === a.move)?.hint}</p>
       <div className="gen-form" style={{ gridTemplateColumns: '84px 1fr' }}>
-        <label>model</label>
+        <DeclLabel kind="reangle" k="method" />{/* K1f: Reangle's declarations */}
         <div>
           {/* D186: the one card — Auto (the model E12 measured best for the move), then each method's model */}
           <ModelCards label="angle model" testId="angle-models" time value={a.method}
@@ -65,7 +66,7 @@ export function AngleTab() {
             onPick={(id) => g.setAngle({ method: id as AngleMethod })} />
           {methodCap && <span className="disabled-why"> {methodCap.hint ?? methodCap.label}{methodCap.moves.includes(a.move) ? '' : ' — not measured for this move'}</span>}
         </div>
-        <label>keep</label>
+        <DeclLabel kind="reangle" k="prompt_text" />
         <input value={a.prompt_text} onChange={(e) => g.setAngle({ prompt_text: e.target.value })} placeholder="optional: what the scene is, what must stay (one sentence)" />
         <label>count</label>
         <div className="angle-count"><button onClick={() => g.setAngle({ count: Math.max(1, a.count - 1) })} disabled={a.count <= 1} title="fewer">−</button><span>{a.count}</span><button onClick={() => g.setAngle({ count: Math.min(4, a.count + 1) })} disabled={a.count >= 4} title="more (up to 4)">+</button></div>

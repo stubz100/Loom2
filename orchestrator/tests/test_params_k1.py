@@ -152,3 +152,20 @@ def test_edit_recipes_and_the_movie_declared():
     up = {x.key: x for x in declare("upscale")}
     assert (up["strength"].min, up["strength"].max) == (0.05, 0.8)
     assert {x.key: x for x in declare("inpaint")}["ref_max_px"].min is None
+
+
+def test_make_and_the_still_declared():
+    """K1f-2: Make (T2I, Reangle) and Clay's still (StageShot) have every setting declared; the fields they share with Refine (the seed,
+    the encoder and its device, the references and their size, the LoRAs) say it once (`same_as`); a required field stays required."""
+    for kind in ("t2i", "reangle", "stage_shot"):
+        missing = [x.key for x in declare(kind) if x.role == "setting" and not x.declared]
+        assert not missing, f"{kind}: {missing}"
+    t2i, i2i = {x.key: x for x in declare("t2i")}, {x.key: x for x in declare("i2i")}
+    for k in ("seeds", "te_device", "te_id", "loras", "refs", "ref_max_px"):
+        assert (t2i[k].label, t2i[k].help) == (i2i[k].label, i2i[k].help), k
+    assert t2i["steps"].default is None and "Blank: the model's preset" in t2i["steps"].help
+    assert (t2i["turbo_strength"].min, t2i["turbo_strength"].max, t2i["tile_size"].min, t2i["tile_size"].max) == (0, 2, 64, 4096)
+    from loom2.recipes import Reangle
+    assert Reangle.model_fields["move"].is_required()
+    st = {x.key: x for x in declare("stage_shot")}
+    assert [o.label for o in st["method"].options] == ["clay", "pose"] and "E10" in st["model_id"].help

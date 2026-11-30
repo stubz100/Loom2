@@ -16681,6 +16681,7 @@ export interface components {
             auto_lora?: boolean;
             /**
              * Base Shift
+             * @description ModelSamplingFlux's base shift. Both blank: the model's own shift (FLUX.2 2.02); only where the graph has the node.
              * @default null
              */
             base_shift?: number | null;
@@ -16691,16 +16692,19 @@ export interface components {
             bind_refs?: boolean | null;
             /**
              * Cfg
+             * @description Classifier-free guidance. Blank: the model's preset (1.0 distilled, 3.5 base); fixed on the distilled models.
              * @default null
              */
             cfg?: number | null;
             /**
              * Guidance
+             * @description FLUX guidance — how closely the picture follows the prompt. Blank: the model's preset; only where the graph has FluxGuidance.
              * @default null
              */
             guidance?: number | null;
             /**
              * Height
+             * @description The picture's height; snapped to the model's grid (the panel shows the size that runs).
              * @default 544
              */
             height?: number;
@@ -16714,6 +16718,7 @@ export interface components {
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Max Shift
+             * @description ModelSamplingFlux's max shift. Both blank: the model's own shift.
              * @default null
              */
             max_shift?: number | null;
@@ -16721,11 +16726,12 @@ export interface components {
             mentions?: components["schemas"]["Mention"][];
             /**
              * Model Id
-             * @description roster id; default: the registry's t2i model (D65)
+             * @description The model that makes the picture; its tile says how long it takes on this card.
              */
             model_id?: string;
             /**
              * Negative
+             * @description What to keep out of the picture — honoured only by the models with true CFG (Klein base); the others take none.
              * @default
              */
             negative?: string;
@@ -16738,12 +16744,14 @@ export interface components {
             } | null;
             /**
              * Prompt Mode
+             * @description Which of the three carries the prompt: the tree's fields, the tree as JSON, or plain words.
              * @default json
              * @enum {string}
              */
             prompt_mode?: "tree" | "json" | "text";
             /**
              * Prompt Text
+             * @description Plain words in text mode; with the tree, an extra lead sentence before it (Klein).
              * @default
              */
             prompt_text?: string;
@@ -16756,11 +16764,13 @@ export interface components {
             refs?: components["schemas"]["RefImage"][];
             /**
              * Sampler
+             * @description The sampler. Blank: the preset's (euler); the list is the pinned engine's own.
              * @default null
              */
             sampler?: string | null;
             /**
              * Scheduler
+             * @description The scheduler. Blank: the preset's (simple); flux2 is FLUX.2's resolution-shifted sigmas.
              * @default null
              */
             scheduler?: string | null;
@@ -16774,11 +16784,13 @@ export interface components {
             size_policy?: "snap_down" | "snap_up" | "error";
             /**
              * Steps
+             * @description The sampling steps. Blank: the model's preset (dev 20, Klein 4, Turbo 8); a distilled model's are fixed.
              * @default null
              */
             steps?: number | null;
             /**
              * Style Id
+             * @description The World's style the picture carries (D85) — its words are added after the prompt; none: no style.
              * @default null
              */
             style_id?: string | null;
@@ -16799,36 +16811,43 @@ export interface components {
             te_id?: string | null;
             /**
              * Tier
+             * @description The size tier the panel picked (Draft, Full …), kept with the recipe; width and height carry the size that runs.
              * @default null
              */
             tier?: string | null;
             /**
              * Tile Size
+             * @description The decode tile's size.
              * @default 512
              */
             tile_size?: number;
             /**
              * Tiled Vae
+             * @description The picture decoded in tiles instead of at once — headroom for the Full tier (D13).
              * @default false
              */
             tiled_vae?: boolean;
             /**
              * Turbo
+             * @description FLUX.2 dev's 8-step Turbo LoRA preset instead of its 20 steps.
              * @default false
              */
             turbo?: boolean;
             /**
              * Turbo Strength
+             * @description The Turbo LoRA's strength (0–2).
              * @default 1
              */
             turbo_strength?: number;
             /**
              * Weight Dtype
+             * @description The transformer's weight type. Blank: the preset's; fp8_e4m3fn_fast is the speed candidate on this card.
              * @default null
              */
             weight_dtype?: string | null;
             /**
              * Width
+             * @description The picture's width; snapped to the model's grid (the panel shows the size that runs).
              * @default 960
              */
             width?: number;

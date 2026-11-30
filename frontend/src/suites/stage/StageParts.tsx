@@ -5,6 +5,7 @@
 // which images are a figure's (the preview's `ref_list`) and how each figure is said in the prompt.
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
+import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
@@ -696,7 +697,7 @@ export function ShotTab() {
         <Help text="A still of the scene through its active camera at the playhead: the method reads the scene from the pass (image 1), the model card says what draws it, the references and the figures' characters give the look. Render frame ▶ in the foot renders the passes first when they are stale. A still lands as the frame of every shot pointing at this camera; the stage's clip and its final shot are Shots › Performance's (D121, D186)." /></div>
       <Step id="frame" title="Frame" state={stills.length ? `${stills.length} rendered` : entry ? 'passes ready' : 'no passes'}
         verb={<CommandButton id="stage.shot.passes" text label={rendering ? 'Rendering…' : 'Render passes'} />}>
-        <div className="kv tall"><span>method</span>
+        <div className="kv tall"><DeclLabel as="span" kind="stage_shot" k="method" />{/* K1f: StageShot's declarations */}
           <div className="method-list">
             {caps && Object.entries(caps.methods).map(([id, m]) => (
               <button key={id} className={`method${sh.method === id ? ' active' : ''}`} onClick={() => st().setShot({ method: id, model_id: null })} title={m.hint ?? m.label}>
@@ -706,7 +707,7 @@ export function ShotTab() {
             ))}
             {!caps && <span className="hint">No Stage method in this build.</span>}
           </div></div>
-        <div className="kv tall"><span>model <Help text="The models this method can run on, the measured one first (E10: Klein 9B keeps the blocking, 10/10). FLUX.2 dev takes image 1 and the references the same way at its Turbo settings and follows the prompt's words more closely, but reads image 1 more loosely: on the walk's shot it drew five people for the three figures blocked (D186, 2026-11-04). A model unmeasured on this method says so." /></span>
+        <div className="kv tall"><DeclLabel as="span" kind="stage_shot" k="model_id" />
           <ModelCards label="still model" testId="still-models" time
             items={(method?.models ?? []).map((m) => ({ id: m.id, label: m.label, hint: m.hint, license: m.license, health: m.health, seconds: m.seconds, measured: m.measured }))}
             value={sh.model_id ?? method?.model_id} onPick={(id) => st().setShot({ model_id: id === method?.model_id ? null : id })} /></div>{/* D186: the one card */}
@@ -752,7 +753,7 @@ export function ShotTab() {
             {sh.method === 'refcontrol' && !sh.refs.length && <p className="disabled-why">Exact pose needs one reference image (image 2): drop a picture from the Bin on the deck.</p>}
           </div></div>
         {sh.refs.map((r, i) => <div key={r.asset_id} className="kv"><span>image {i + 2}</span><input value={r.note ?? ''} placeholder="shows … (one phrase)" onChange={(e) => st().setShot({ refs: sh.refs.map((x) => (x.asset_id === r.asset_id ? { ...x, note: e.target.value } : x)) })} /></div>)}
-        <div className="kv tall"><span>prompt</span><textarea className="shot-prompt" rows={3} value={sh.prompt_text} placeholder="what the scene is — after the method's own sentence about image 1" onChange={(e) => st().setShot({ prompt_text: e.target.value })} /></div>
+        <div className="kv tall"><DeclLabel as="span" kind="stage_shot" k="prompt_text" /><textarea className="shot-prompt" rows={3} value={sh.prompt_text} placeholder="what the scene is — after the method's own sentence about image 1" onChange={(e) => st().setShot({ prompt_text: e.target.value })} /></div>
         <div className="kv"><span>size</span><span className="segmented"><button className={sh.tier === 'draft' ? 'active' : ''} onClick={() => st().setShot({ tier: 'draft' })}>Draft</button><button className={sh.tier === 'full' ? 'active' : ''} onClick={() => st().setShot({ tier: 'full' })}>Full</button><span className="hint"> {w}×{h}</span></span></div>
         <div className="kv"><span>count</span><span className="angle-count"><button onClick={() => st().setShot({ count: Math.max(1, sh.count - 1) })} disabled={sh.count <= 1}>−</button><span>{sh.count}</span><button onClick={() => st().setShot({ count: Math.min(4, sh.count + 1) })} disabled={sh.count >= 4}>+</button></span></div>
         {pv?.params?.prompt ? <div className="kv tall"><span>reads <Help text="The prompt as the method sends it: its own sentence about image 1, then yours." /></span><p className="hint prompt-preview">{String(pv.params.prompt)}</p></div> : null}

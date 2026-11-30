@@ -100,39 +100,41 @@ class Mention(BaseModel):
 
 class T2I(BaseModel):
     kind: Literal["t2i"] = "t2i"
-    model_id: str = _default("t2i")
-    prompt_mode: PromptMode = "json"              # which of the three carries the prompt
+    model_id: str = _default("t2i", "The model that makes the picture; its tile says how long it takes on this card.")
+    prompt_mode: PromptMode = Field("json", json_schema_extra=p("prompt as", choices={"tree": ("tree", "the prompt in fields: subject, place, light …"),
+        "json": ("JSON", "the same tree as JSON (BFL's structured prompt)"), "text": ("text", "plain words")}),
+        description="Which of the three carries the prompt: the tree's fields, the tree as JSON, or plain words.")   # which of the three carries the prompt
     prompt_json: dict[str, Any] | None = None     # the BFL tree (04 §3c) — used by tree and json modes
-    prompt_text: str = ""                         # plain prompt (text mode) or an extra lead sentence for Klein
-    negative: str = ""                            # honoured by CFG-capable variants only (Klein base)
-    width: int = 960
-    height: int = 544
+    prompt_text: str = Field("", description="Plain words in text mode; with the tree, an extra lead sentence before it (Klein).", json_schema_extra=p("words"))   # plain prompt (text mode) or an extra lead sentence for Klein
+    negative: str = Field("", description="What to keep out of the picture — honoured only by the models with true CFG (Klein base); the others take none.", json_schema_extra=p("negative"))
+    width: int = Field(960, description="The picture's width; snapped to the model's grid (the panel shows the size that runs).", json_schema_extra=p("width", unit="px", step=16))
+    height: int = Field(544, description="The picture's height; snapped to the model's grid (the panel shows the size that runs).", json_schema_extra=p("height", unit="px", step=16))
     size_policy: SizePolicy = "snap_down"
-    steps: int | None = None                      # None = the model preset (dev 20, Klein 4, Turbo 8)
-    guidance: float | None = None                 # None = the model preset
-    cfg: float | None = None                      # None = the model preset (1.0 distilled / 3.5 base)
-    sampler: str | None = None                    # None = preset (euler); 09 §3b offers res_multistep
-    scheduler: str | None = None                  # None = preset (simple)
-    seeds: list[int] = Field(default_factory=lambda: [0])
-    turbo: bool = False                           # dev: Turbo LoRA 8-step preset
-    turbo_strength: float = Field(1.0, ge=0.0, le=2.0)   # LoraLoaderModelOnly.strength_model for the Turbo LoRA
+    steps: int | None = Field(None, description="The sampling steps. Blank: the model's preset (dev 20, Klein 4, Turbo 8); a distilled model's are fixed.", json_schema_extra=p("steps", step=1, more=True))   # None = the model preset
+    guidance: float | None = Field(None, description="FLUX guidance — how closely the picture follows the prompt. Blank: the model's preset; only where the graph has FluxGuidance.", json_schema_extra=p("guidance", step=0.1, more=True))   # None = the model preset
+    cfg: float | None = Field(None, description="Classifier-free guidance. Blank: the model's preset (1.0 distilled, 3.5 base); fixed on the distilled models.", json_schema_extra=p("CFG", step=0.1, more=True))   # None = the model preset
+    sampler: str | None = Field(None, description="The sampler. Blank: the preset's (euler); the list is the pinned engine's own.", json_schema_extra=p("sampler", kind="choice", more=True))   # None = preset (euler); 09 §3b offers res_multistep
+    scheduler: str | None = Field(None, description="The scheduler. Blank: the preset's (simple); flux2 is FLUX.2's resolution-shifted sigmas.", json_schema_extra=p("scheduler", kind="choice", more=True))   # None = preset (simple)
+    seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
+    turbo: bool = Field(False, description="FLUX.2 dev's 8-step Turbo LoRA preset instead of its 20 steps.", json_schema_extra=p("8-step Turbo LoRA"))   # dev: Turbo LoRA 8-step preset
+    turbo_strength: float = Field(1.0, ge=0.0, le=2.0, description="The Turbo LoRA's strength (0–2).", json_schema_extra=p("Turbo strength", step=0.05))   # LoraLoaderModelOnly.strength_model for the Turbo LoRA
     # ComfyUI configuration surfaced in M3+ (2026-10-06 audit): None = the model preset's value
-    weight_dtype: str | None = None               # UNETLoader.weight_dtype (fp8_e4m3fn_fast is the speed candidate on gfx1201)
-    te_device: str | None = None                  # CLIPLoader.device: "cpu" saves VRAM, costs ≈ 170 s per new prompt (E0)
-    te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
-    base_shift: float | None = Field(None, ge=0.0, le=100.0)   # ModelSamplingFlux: both None = the model's own shift (FLUX.2 2.02)
-    max_shift: float | None = Field(None, ge=0.0, le=100.0)
-    tiled_vae: bool = False                       # VAEDecodeTiled instead of VAEDecode (Full tier headroom, D13 "tiled VAE")
-    tile_size: int = Field(512, ge=64, le=4096)
-    loras: list[LoraRef] = Field(default_factory=list)
-    refs: list[RefImage] = Field(default_factory=list)   # reference images (FLUX.2 unified editing)
-    ref_max_px: int = 1024                        # references are downscaled to fit this square by default
+    weight_dtype: str | None = Field(None, description="The transformer's weight type. Blank: the preset's; fp8_e4m3fn_fast is the speed candidate on this card.", json_schema_extra=p("weights", kind="choice", more=True))   # UNETLoader.weight_dtype
+    te_device: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_device"))                  # CLIPLoader.device: "cpu" saves VRAM, costs ≈ 170 s per new prompt (E0)
+    te_id: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_id"))                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
+    base_shift: float | None = Field(None, ge=0.0, le=100.0, description="ModelSamplingFlux's base shift. Both blank: the model's own shift (FLUX.2 2.02); only where the graph has the node.", json_schema_extra=p("base shift", step=0.05, more=True))   # ModelSamplingFlux
+    max_shift: float | None = Field(None, ge=0.0, le=100.0, description="ModelSamplingFlux's max shift. Both blank: the model's own shift.", json_schema_extra=p("max shift", step=0.05, more=True))
+    tiled_vae: bool = Field(False, description="The picture decoded in tiles instead of at once — headroom for the Full tier (D13).", json_schema_extra=p("tiled VAE", more=True))   # VAEDecodeTiled instead of VAEDecode
+    tile_size: int = Field(512, ge=64, le=4096, description="The decode tile's size.", json_schema_extra=p("tile", unit="px", step=32, more=True))
+    loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.loras"))
+    refs: list[RefImage] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.refs"))   # reference images (FLUX.2 unified editing)
+    ref_max_px: int = Field(1024, json_schema_extra=p(same_as="i2i.ref_max_px"))                        # references are downscaled to fit this square by default
     mentions: list[Mention] = Field(default_factory=list)   # D73: @mentioned groups ("@hero walks into @tavern")
     auto_lora: bool = True                        # LT3 (18 §3f): a profile mention adds its version's LoRA + trigger when the model takes it; off = this prompt without
     bind_refs: bool | None = None                 # D93 (A3): each linked subject names its own reference images in the prompt; None = the model's spec (inputs.bind_refs)
-    style_id: str | None = None                   # D85: the Story world's style this generation carries (one; None = no style)
+    style_id: str | None = Field(None, description="The World's style the picture carries (D85) — its words are added after the prompt; none: no style.", json_schema_extra=p("style"))   # D85
     style_text: str | None = None                 # D85: its fragment, stamped at submit by story.resolve_style and appended after the prompt; None = unresolved
-    tier: str | None = None
+    tier: str | None = Field(None, description="The size tier the panel picked (Draft, Full …), kept with the recipe; width and height carry the size that runs.", json_schema_extra=p("tier"))
 
 
 class I2I(BaseModel):
@@ -359,11 +361,14 @@ class Reangle(BaseModel):
     specs' `recipes.reangle_moves`. The result is an asset next to the source (lineage `reangle`)."""
     kind: Literal["reangle"] = "reangle"
     asset_id: str
-    move: Move
-    method: Literal["auto", "angles_lora", "klein_prompt"] = "auto"
-    prompt_text: str = ""                         # an extra sentence after the move's instruction (what the scene is, what to keep)
-    seeds: list[int] = Field(default_factory=lambda: [0])
-    te_id: str | None = None                      # Klein's encoder override (D31); the angles LoRA has one encoder
+    move: Move = Field(json_schema_extra=p("move", choices={"left45": ("left 45°", None), "right45": ("right 45°", None), "topdown": ("top-down", None),
+        "closeup": ("close-up", None), "wide": ("wide", None)}), description="The camera's move from the picture: turned 45° left or right, from above, closer or wider.")
+    method: Literal["auto", "angles_lora", "klein_prompt"] = Field("auto", json_schema_extra=p("model", choices={"auto": ("auto", "by the move (E12)"),
+        "angles_lora": ("angles LoRA", "Qwen-Image-Edit 2509 with the angles LoRA — the rotations"), "klein_prompt": ("Klein", "Klein 9B with a strict-reference prompt — the framing moves")}),
+        description="Which model makes the new angle: by the move (E12: the rotations on the angles LoRA, the framing moves on Klein), or one of the two.")
+    prompt_text: str = Field("", description="An extra sentence after the move's instruction — what the scene is, what to keep.", json_schema_extra=p("keep"))
+    seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
+    te_id: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_id"))                      # Klein's encoder override (D31); the angles LoRA has one encoder
 
     @property
     def model_id(self) -> str:
@@ -420,18 +425,23 @@ class StageShot(BaseModel):
     stage_id: str
     camera_id: str
     passes: dict[str, str]                        # pass name → asset id (at least the one the method takes: clay, or pose)
-    method: Literal["clay", "refcontrol"] = "clay"
-    prompt_text: str = ""                         # what the scene is — after the method's own lead sentence
-    refs: list[RefImage] = Field(default_factory=list)   # the reference deck (D73); refcontrol takes the first as image 2
+    method: Literal["clay", "refcontrol"] = Field("clay", json_schema_extra=p("method", choices={
+        "clay": ("clay", "keeps the blocking (E10: 10/10 on the sheet); limbs may drift (PCK 0.60)"),
+        "refcontrol": ("pose", "exact limbs (PCK 0.86) from the pose pass; needs one reference image, ≈ 6× slower")}),
+        description="How the still is drawn from the scene: from the clay pass (Klein redraws the clay as a finished still), or from the pose pass with the "
+        "first reference as the look.")
+    prompt_text: str = Field("", description="What the scene is — after the method's own lead sentence (shown).", json_schema_extra=p("prompt"))   # after the method's own lead sentence
+    refs: list[RefImage] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.refs"))   # the reference deck (D73); refcontrol takes the first as image 2
     mentions: list[Mention] = Field(default_factory=list)   # D93 (C8): the figures bound to Cast characters, in screen order left to right (`figure`)
     bind_refs: bool | None = None                 # D93 (C8): each bound figure names its references in the prompt; None = the method's spec
-    seeds: list[int] = Field(default_factory=lambda: [0])
-    width: int = 1280                             # the project tier (D18: Draft by default)
-    height: int = 720
-    te_id: str | None = None                      # Klein's encoder override (D31)
+    seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
+    width: int = Field(1280, description="The still's width: the project's tier (D18: Draft by default).", json_schema_extra=p("width", unit="px", step=16))   # the project tier
+    height: int = Field(720, description="The still's height: the project's tier.", json_schema_extra=p("height", unit="px", step=16))
+    te_id: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_id"))                      # Klein's encoder override (D31)
     empty: bool = False                           # D111 (PS5b): the bare set, a plate — the lead speaks of the empty space, no mannequins or people
     frame: int | None = Field(None, ge=0)         # D184 (C5): the stage frame the passes were rendered at (the playhead) — a still at a beat anchors the stage clip
-    model_id: str | None = None                   # D186: the model picked on the Still's card (one of stage_models(method)); None = the method's measured default
+    model_id: str | None = Field(None, description=("The models this method can run on, the measured one first (E10: Klein 9B keeps the blocking, 10/10). FLUX.2 dev takes image 1 and the references the same way at its Turbo settings and follows the prompt's words more closely, but reads image 1 more loosely: on the walk's shot it drew five people for the three figures blocked (D186, 2026-11-04). A model unmeasured on this method says so." " Blank: the method's measured default."),
+                                 json_schema_extra=p("model"))   # one of stage_models(method)
 
     @property
     def model(self) -> str:

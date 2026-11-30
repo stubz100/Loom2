@@ -3878,6 +3878,10 @@ test('World\'s Make (U3b, D157 · proto01_UI2 03 §3): the panel is the entity\'
   const label = caps.models[present.id].label
   await make.locator('#gen-sec-model .model-card').filter({ has: page.locator('span', { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).click()   // a model the fixture has weights for (the column's Model section, 2026-10-29)
   await expect(make.locator('#gen-sec-model summary', { hasText: 'Sampling' })).toBeVisible()             // its sampling, LoRAs and advanced settings
+  await make.locator('#gen-sec-model details.advanced').first().evaluate((d) => { (d as HTMLDetailsElement).open = true })   // K1f: the labels and their ? are T2I's declarations
+  await expect(make.locator('[data-decl-label="t2i.steps"] [data-help]')).toHaveAttribute('title', /Blank: the model's preset/)
+  await expect(make.locator('[data-decl-label="t2i.cfg"]')).toHaveText(/^CFG/)
+  await make.locator('#gen-sec-model').screenshot({ path: 'node_modules/.e2e/k1f-make-sampling.png' })
   // the Prompt's JSON (FLUX.2's JSON prompt): the entity's sheet written in; back in Tree the entity is the subject again
   await make.locator('#gen-sec-prompt .segmented button', { hasText: 'JSON' }).click()
   await expect(make.locator('textarea[aria-label="prompt JSON"]')).toHaveValue(/silver hair in a bun/)

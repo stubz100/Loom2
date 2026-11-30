@@ -18310,3 +18310,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   filled (D135…)" pass; "a place's set (CW6…)" failed once when run with them (its clean under a moving thing waited past 120 s — before
   the set forms) and passed alone (38 s): the known flake under load. Screenshots: `engine/spikes/out/k1/k1c-perform-form.png`,
   `k1c-set.png`. The recipe ratchet stays at 4 of 136 (K1c declared records, not recipe fields). Next: K1d (Post's passes, the render, voices).
+
+## 2026-11-30 08:53 — K1d: Post's passes and the render settings drawn from their declarations (proto03 11)
+
+- Declared in full, as settings records (`params.settings_models`): Post's pass request `PassBody` (`pass`) and `RenderSettings`
+  (`render_settings` — `render` is the movie's recipe kind). The pass tiles' names and hover hints, the scope's and the mouth's choices and
+  their help, the words', the seed's, Repair's area's and Face's person's and picture's help moved from `FinalEditor` onto the fields; each
+  pass's own strength (Clean up 0.1, Creative 0.35, Face / Detail / Lip-sync 0.5, Repair 0.1) is what its choice *sets* — new in a
+  declaration (`Choice.sets`), and a declaration's choices now come in the order it lists them. `STRUCTURAL` applies to recipes only (a
+  pass request's scope is a setting; the `layer_pass` recipe's stays structural).
+- Frontend: `PASS_LABEL` and `PASS_STRENGTH` became `passLabel()` / `passStrength()` reading the declarations; the tiles are built from
+  them (where a pass may run stays the form's rule); the render block keeps its lists and ticks, their labels, options and help from the
+  declarations, the Post's size beside Full and the shot's rate as notes. Visible: a ? on each render setting and on the pass's seed, where
+  there was none. Voices: nothing to move — the TTS recipe's fields are the voice's and the line's (allowed with reasons); the voice form
+  makes a record.
+- Tests: Python 7 in test_params_k1, Vitest +1 (`passDecl.test.ts`); offline 979 passed, Vitest 851 passed; lint, typecheck, build and the
+  audits clean; e2e "a final shot (D111…)" (now also checks a tile's declared name and the render's depth choices, and screenshots both) and
+  "a take's composition (RS6a…)" pass alone. Screenshots: `engine/spikes/out/k1/k1d-passes.png`, `k1d-render.png`. Next: K1e (Edit's AI tab,
+  its 16 owed fields).

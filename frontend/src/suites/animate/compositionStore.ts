@@ -33,8 +33,14 @@ export type MaskView = 'lines' | 'fill'
 export type EditorTab = 'props' | 'masks' | 'effects' | 'passes'
 /** D118 (AE4a): a pass on a layer — the preset and its strength; AE4c: Face and Lip-sync (the head as its own layer, E29b; no strength). */
 export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail' | 'repair'   // D206 (PO3): detail; D207 (PO4a): repair
-export const PASS_LABEL: Record<PassPreset, string> = { cleanup: 'Clean up', creative: 'Creative', face: 'Face', lipsync: 'Lip-sync', detail: 'Detail', repair: 'Repair' }
-export const PASS_STRENGTH: Record<PassPreset, number> = { cleanup: 0.1, creative: 0.35, face: 0.5, lipsync: 0.5, detail: 0.5, repair: 0.1 }
+/** K1d (D210, proto03 11): a pass's name, hint and own strength are `PassBody.preset`'s declared choices (orchestrator/loom2/routes/finals.py). */
+type PassChoice = { value: string; label: string; hint?: string | null; sets?: { strength?: number } | null }
+const passChoices = (): PassChoice[] => ((useSession.getState().capabilities?.params?.pass ?? []).find((d) => d.key === 'preset')?.options ?? []) as unknown as PassChoice[]
+export const passLabel = (preset: string): string => passChoices().find((c) => c.value === preset)?.label ?? preset
+export const passStrength = (preset: string): number => {
+  const own = passChoices().find((c) => c.value === preset)?.sets?.strength
+  return own ?? Number((useSession.getState().capabilities?.params?.pass ?? []).find((d) => d.key === 'strength')?.default ?? 0.1)
+}
 export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'
@@ -599,7 +605,7 @@ export const useComposition = create<CompState>((set, get) => {
       return ok
     },
     // ---- D118 (AE4a): passes ----
-    setPass: (preset, strength) => set({ passPreset: preset, passStrength: strength ?? PASS_STRENGTH[preset], ...(preset !== get().passPreset ? { passWords: '' } : {}) }),   // another pass: its own words
+    setPass: (preset, strength) => set({ passPreset: preset, passStrength: strength ?? passStrength(preset), ...(preset !== get().passPreset ? { passWords: '' } : {}) }),   // another pass: its own words
     setPassWords: (passWords) => set({ passWords }),
     setPassSeed: (passSeed) => set({ passSeed }),
     setRepairArea: (repairArea) => set({ repairArea }),
@@ -687,8 +693,8 @@ export const useComposition = create<CompState>((set, get) => {
         ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
       useSession.getState().toast(face ? 'Face queued over the stack from the layer down — the pose read first, then the head in batches; a new step lands above it'
-        : below ? `${PASS_LABEL[s.passPreset]} pass queued over the stack from the layer down — a new step lands above it`
-        : `${PASS_LABEL[s.passPreset]} pass queued on the layer — its take lands as the layer's source`
+        : below ? `${passLabel(s.passPreset)} pass queued over the stack from the layer down — a new step lands above it`
+        : `${passLabel(s.passPreset)} pass queued on the layer — its take lands as the layer's source`
         + (s.passPreset === 'face' || s.passPreset === 'lipsync' ? ' (several jobs: the head in batches, then the paste)' : ''), 'success')
       void get().reload()
       return true

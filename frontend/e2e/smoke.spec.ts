@@ -1516,6 +1516,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(editor.locator('[data-pass-model]')).not.toHaveText('not in this build')                    // RS6f (A33): the model it runs on, said
   await expect(editor.locator(`input[aria-label="the pass's words"]`)).toHaveAttribute('placeholder', /sharp and clean/)   // its own sentence, shown
   await editor.locator(`input[aria-label="the pass's words"]`).fill('the same street, sharp hands')
+  await expect(editor.locator('.pass-tile[data-pass="creative"]')).toHaveText('Creative')                    // K1d: the tiles are PassBody's declared choices
+  await editor.screenshot({ path: 'node_modules/.e2e/k1d-passes.png' })
   await editor.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass').map((j) => j.status).join(','), { timeout: 90_000 }).toBe('done')
   expect((await api<{ items: { kind: string; recipe: { prompt_text?: string } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass')!.recipe.prompt_text).toBe('the same street, sharp hands')
@@ -1598,6 +1600,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await out.getByLabel('render resolution').selectOption('half')
   await out.getByRole('checkbox', { name: 'ProRes 4444 beside it' }).click()
   await expect.poll(async () => (await api<{ render: { resolution: string; prores: boolean } }>('GET', `/finals/${fin.id}`)).render, { timeout: 10_000 }).toMatchObject({ resolution: 'half', prores: true })
+  await expect(out.getByLabel('render depth').locator('option')).toHaveText(['8 bits', '16 bits', '32 bits (float)'])   // K1d: RenderSettings' declared choices
+  await out.screenshot({ path: 'node_modules/.e2e/k1d-render.png' })
   await page.locator('.s-foot button.primary', { hasText: /^Render the finished shot/ }).click()          // D121: the Final level's foot
   await expect.poll(async () => (await api<Comp>('GET', `/finals/${fin.id}/composition`)).clip_id, { timeout: 60_000 }).toBeTruthy()
   type RenderJob = { kind: string; status: string; recipe: { final_id: string; settings: { resolution: string; prores: boolean } }; result: { prores?: string } }

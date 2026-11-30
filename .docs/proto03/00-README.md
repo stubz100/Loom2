@@ -12,7 +12,7 @@ Started 2026-11-29 at `a685edc`. **Status:**
 - **Open:** Q13, Q14 (before K8).
 - **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
   pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). K1 (property declarations,
-  [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c 2026-11-30, **next K1d**.
+  [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c and K1d 2026-11-30, **next K1e**.
 - **Code:** nothing has changed yet.
 
 ## 1. The request

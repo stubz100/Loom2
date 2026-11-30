@@ -12797,38 +12797,57 @@ export interface components {
          *     (the strength unused).
          */
         PassBody: {
-            /** Area */
+            /**
+             * Area
+             * @description The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it was. A long shot runs in pieces of 81 frames, each one continued from the end of the last.
+             */
             area?: number[] | null;
             /**
              * Mouth
+             * @description Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++).
              * @default head
              * @enum {string}
              */
             mouth?: "head" | "model";
-            /** Pick */
+            /**
+             * Pick
+             * @description Click the head of the person whose face to make, at a frame where it shows. The pose reader reads everyone's pose over the shot first; the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches and pasted back over the picture under its own outline: only the head changes.
+             */
             pick?: number[] | null;
             /**
              * Preset
+             * @description A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, and any take can be shown again or dropped. The composition keeps the layer's transforms, masks, effects and keys across a swap. Before compares nothing here: pick Original to see the layer as performed. A pass runs on the GPU like any job, one at a time; the Dock shows it. Face and Lip-sync run as several jobs (the talking head per line, the head in 77-frame batches, then the paste); the take lands after the last.
              * @default cleanup
              * @enum {string}
              */
             preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail" | "repair";
-            /** Ref Asset */
+            /**
+             * Ref Asset
+             * @description Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is.
+             */
             ref_asset?: string | null;
             /**
              * Scope
+             * @description This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up, Creative and Face run both ways (Face over everything below on the person you pick); Detail and Repair only over everything below; Lip-sync needs a character layer.
              * @default layer
              * @enum {string}
              */
             scope?: "layer" | "below";
-            /** Seed */
+            /**
+             * Seed
+             * @description The pass's seed. Blank: the layer's.
+             */
             seed?: number | null;
             /**
              * Strength
+             * @description How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.
              * @default 0.1
              */
             strength?: number;
-            /** Words */
+            /**
+             * Words
+             * @description What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm face for the face pass, the line spoken for lip-sync.
+             */
             words?: string | null;
         };
         /** PassesBody */
@@ -14565,42 +14584,52 @@ export interface components {
         RenderSettings: {
             /**
              * Alpha
+             * @description The master and the ProRes keep the alpha where the layers leave the frame open (straight, conformed with it at F16).
              * @default false
              */
             alpha?: boolean;
             /**
              * Depth
+             * @description The colour depth the composition works at; the PNG master is 8-bit, the ProRes 12-bit.
              * @default 8
              * @enum {integer}
              */
             depth?: 8 | 16 | 32;
             /**
              * Frame Blending
+             * @description Frame blending as the composition's layers ask for it, or off for every layer.
              * @default comp
              * @enum {string}
              */
             frame_blending?: "comp" | "off";
             /**
              * Motion Blur
+             * @description Motion blur as the composition's layers ask for it, or off for every layer.
              * @default comp
              * @enum {string}
              */
             motion_blur?: "comp" | "off";
             /**
              * Prores
+             * @description A ProRes 4444 (10-bit 4:4:4) beside the PNG master in the clip's folder, at the master's rate, for finishing elsewhere.
              * @default false
              */
             prores?: boolean;
             /**
              * Quality
+             * @description EffectCraft's render quality: Best, or Draft for a quick look.
              * @default best
              * @enum {string}
              */
             quality?: "best" | "draft";
-            /** Rate */
+            /**
+             * Rate
+             * @description The finished shot's rate. Blank: the shot's (its scene's); the final is conformed by RIFE to the rate here when they differ (the same span, first to last frame).
+             */
             rate?: number | null;
             /**
              * Resolution
+             * @description The composition's resolution as rendered: Full is the Post's own size, the others a fraction of it.
              * @default full
              * @enum {string}
              */

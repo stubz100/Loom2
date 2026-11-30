@@ -18011,14 +18011,34 @@
                 "type": "null"
               }
             ],
+            "description": "The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it was. A long shot runs in pieces of 81 frames, each one continued from the end of the last.",
+            "loom": {
+              "label": "area"
+            },
             "title": "Area"
           },
           "mouth": {
             "default": "head",
+            "description": "Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++).",
             "enum": [
               "head",
               "model"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "A talking head of the reference speaks the line (S2V) and drives the mouth as Wan Animate's face video (E29b L2h)",
+                  "label": "talking head",
+                  "value": "head"
+                },
+                {
+                  "hint": "LatentSync 1.5 redraws the mouth on the rendered head (E29b L3a: the most natural to the eye)",
+                  "label": "the model",
+                  "value": "model"
+                }
+              ],
+              "label": "mouth"
+            },
             "title": "Mouth",
             "type": "string"
           },
@@ -18036,10 +18056,15 @@
                 "type": "null"
               }
             ],
+            "description": "Click the head of the person whose face to make, at a frame where it shows. The pose reader reads everyone's pose over the shot first; the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches and pasted back over the picture under its own outline: only the head changes.",
+            "loom": {
+              "label": "person"
+            },
             "title": "Pick"
           },
           "preset": {
             "default": "cleanup",
+            "description": "A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, and any take can be shown again or dropped. The composition keeps the layer's transforms, masks, effects and keys across a swap. Before compares nothing here: pick Original to see the layer as performed. A pass runs on the GPU like any job, one at a time; the Dock shows it. Face and Lip-sync run as several jobs (the talking head per line, the head in 77-frame batches, then the paste); the take lands after the last.",
             "enum": [
               "cleanup",
               "creative",
@@ -18048,6 +18073,59 @@
               "detail",
               "repair"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames",
+                  "label": "Clean up",
+                  "sets": {
+                    "strength": 0.1
+                  },
+                  "value": "cleanup"
+                },
+                {
+                  "hint": "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min",
+                  "label": "Creative",
+                  "sets": {
+                    "strength": 0.35
+                  },
+                  "value": "creative"
+                },
+                {
+                  "hint": "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches. Over everything below: the person you click, their pose read from the picture first (D208)",
+                  "label": "Face",
+                  "sets": {
+                    "strength": 0.5
+                  },
+                  "value": "face"
+                },
+                {
+                  "hint": "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about 0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute for a Draft shot",
+                  "label": "Detail",
+                  "sets": {
+                    "strength": 0.5
+                  },
+                  "value": "detail"
+                },
+                {
+                  "hint": "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames",
+                  "label": "Repair",
+                  "sets": {
+                    "strength": 0.1
+                  },
+                  "value": "repair"
+                },
+                {
+                  "hint": "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)",
+                  "label": "Lip-sync",
+                  "sets": {
+                    "strength": 0.5
+                  },
+                  "value": "lipsync"
+                }
+              ],
+              "label": "pass"
+            },
             "title": "Preset",
             "type": "string"
           },
@@ -18060,14 +18138,34 @@
                 "type": "null"
               }
             ],
+            "description": "Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is.",
+            "loom": {
+              "label": "face from"
+            },
             "title": "Ref Asset"
           },
           "scope": {
             "default": "layer",
+            "description": "This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up, Creative and Face run both ways (Face over everything below on the person you pick); Detail and Repair only over everything below; Lip-sync needs a character layer.",
             "enum": [
               "layer",
               "below"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "The pass over this layer's own frames; its take becomes the layer's source",
+                  "label": "this layer",
+                  "value": "layer"
+                },
+                {
+                  "hint": "The pass over the picture as composited from this layer down, frozen as a processing layer above it (stale when a layer below changes)",
+                  "label": "everything below",
+                  "value": "below"
+                }
+              ],
+              "label": "runs over"
+            },
             "title": "Scope",
             "type": "string"
           },
@@ -18080,10 +18178,19 @@
                 "type": "null"
               }
             ],
+            "description": "The pass's seed. Blank: the layer's.",
+            "loom": {
+              "label": "seed"
+            },
             "title": "Seed"
           },
           "strength": {
             "default": 0.1,
+            "description": "How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.",
+            "loom": {
+              "label": "strength",
+              "step": 0.05
+            },
             "maximum": 0.9,
             "minimum": 0.02,
             "title": "Strength",
@@ -18099,6 +18206,10 @@
                 "type": "null"
               }
             ],
+            "description": "What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm face for the face pass, the line spoken for lip-sync.",
+            "loom": {
+              "label": "words"
+            },
             "title": "Words"
           }
         },
@@ -22592,48 +22703,116 @@
         "properties": {
           "alpha": {
             "default": false,
+            "description": "The master and the ProRes keep the alpha where the layers leave the frame open (straight, conformed with it at F16).",
+            "loom": {
+              "label": "keep the alpha"
+            },
             "title": "Alpha",
             "type": "boolean"
           },
           "depth": {
             "default": 8,
+            "description": "The colour depth the composition works at; the PNG master is 8-bit, the ProRes 12-bit.",
             "enum": [
               8,
               16,
               32
             ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "8 bits",
+                  "value": 8
+                },
+                {
+                  "label": "16 bits",
+                  "value": 16
+                },
+                {
+                  "label": "32 bits (float)",
+                  "value": 32
+                }
+              ],
+              "label": "depth"
+            },
             "title": "Depth",
             "type": "integer"
           },
           "frame_blending": {
             "default": "comp",
+            "description": "Frame blending as the composition's layers ask for it, or off for every layer.",
             "enum": [
               "comp",
               "off"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "as the layers ask",
+                  "value": "comp"
+                },
+                {
+                  "label": "off for all",
+                  "value": "off"
+                }
+              ],
+              "label": "frame blending"
+            },
             "title": "Frame Blending",
             "type": "string"
           },
           "motion_blur": {
             "default": "comp",
+            "description": "Motion blur as the composition's layers ask for it, or off for every layer.",
             "enum": [
               "comp",
               "off"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "as the layers ask",
+                  "value": "comp"
+                },
+                {
+                  "label": "off for all",
+                  "value": "off"
+                }
+              ],
+              "label": "motion blur"
+            },
             "title": "Motion Blur",
             "type": "string"
           },
           "prores": {
             "default": false,
+            "description": "A ProRes 4444 (10-bit 4:4:4) beside the PNG master in the clip's folder, at the master's rate, for finishing elsewhere.",
+            "loom": {
+              "label": "ProRes 4444 beside the master"
+            },
             "title": "Prores",
             "type": "boolean"
           },
           "quality": {
             "default": "best",
+            "description": "EffectCraft's render quality: Best, or Draft for a quick look.",
             "enum": [
               "best",
               "draft"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "Best",
+                  "value": "best"
+                },
+                {
+                  "label": "Draft",
+                  "value": "draft"
+                }
+              ],
+              "label": "quality"
+            },
             "title": "Quality",
             "type": "string"
           },
@@ -22648,16 +22827,42 @@
                 "type": "null"
               }
             ],
+            "description": "The finished shot's rate. Blank: the shot's (its scene's); the final is conformed by RIFE to the rate here when they differ (the same span, first to last frame).",
+            "loom": {
+              "label": "rate"
+            },
             "title": "Rate"
           },
           "resolution": {
             "default": "full",
+            "description": "The composition's resolution as rendered: Full is the Post's own size, the others a fraction of it.",
             "enum": [
               "full",
               "half",
               "third",
               "quarter"
             ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "Full",
+                  "value": "full"
+                },
+                {
+                  "label": "Half",
+                  "value": "half"
+                },
+                {
+                  "label": "Third",
+                  "value": "third"
+                },
+                {
+                  "label": "Quarter",
+                  "value": "quarter"
+                }
+              ],
+              "label": "resolution"
+            },
             "title": "Resolution",
             "type": "string"
           }

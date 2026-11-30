@@ -4,6 +4,7 @@
 // (drawn on the frame: rectangle, ellipse, the pen, from the layer's content, EffectCraft's object matte; mode, inverted, feather, opacity,
 // expansion; tracked) and Effects (Effects.tsx). Every action is one engine command on the composition (a mouse home here, the toolbar's
 // commands and the row's right-click menu too, D32); the viewer follows the new revision. Help hides behind ? (D116).
+import { paramOf } from '../../frame/params'
 import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
@@ -14,26 +15,23 @@ import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { fmtTime } from './animateStore'
 import { EffectsBody } from './Effects'
 import { useSession } from '../../store/session'
-import { MASK_MODES, PASS_LABEL, detailSize, postSize, useComposition, type CompLayer, type EditorTab, type FlatProp, type MaskInfo, type PassMouth, type PassPreset, type PropKey, type Take } from './compositionStore'
+import { MASK_MODES, passLabel, passStrength, detailSize, postSize, useComposition, type CompLayer, type EditorTab, type FlatProp, type MaskInfo, type PassMouth, type PassPreset, type PropKey, type Take } from './compositionStore'
 
 const BLEND_MODES = ['Normal', 'Multiply', 'Screen', 'Overlay', 'Add', 'Darken', 'Lighten', 'Soft Light', 'Hard Light', 'Difference']
 const MATTE_KINDS: [string, string][] = [['luma', 'luma'], ['lumaInverted', 'luma inverted'], ['alpha', 'alpha'], ['alphaInverted', 'alpha inverted']]
 const LABELS: Record<string, string> = { 'transform/anchor': 'Anchor', 'transform/position': 'Position', 'transform/scale': 'Scale', 'transform/rotation': 'Rotation', 'transform/opacity': 'Opacity' }
 const TABS: [EditorTab, string, string][] = [['props', 'Properties', 'transform, opacity, keyframes'], ['masks', 'Masks', 'shapes that keep or cut parts of the layer'], ['effects', 'Effects', 'colour, blur, grain, mattes, mood'],
   ['passes', 'Passes', "AI passes over the layer's frames: clean-up, creative, the face pass, lip-sync"]]
-// D118 (AE4a): the passes as tiles; AE4c (E29b): Face and Lip-sync — the head as its own layer, rendered at 512 px and pasted back
-const PASSES: { id: PassPreset; label: string; hint: string; strength: number; head?: boolean; step?: boolean }[] = [   // step: over everything below only (D206)
-  { id: 'cleanup', label: 'Clean up', hint: "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames", strength: 0.1 },
-  { id: 'creative', label: 'Creative', hint: "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", strength: 0.35 },
-  { id: 'face', label: 'Face', hint: "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches. Over everything below: the person you click, their pose read from the picture first (D208)", strength: 0.5, head: true },
-  { id: 'detail', label: 'Detail', hint: "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about 0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute for a Draft shot", strength: 0.5, step: true },
-  { id: 'repair', label: 'Repair', hint: "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames", strength: 0.1, step: true },
-  { id: 'lipsync', label: 'Lip-sync', hint: "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", strength: 0.5, head: true },
-]
-const PASSES_HELP = "A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, "
-  + 'and any take can be shown again or dropped. The composition keeps the layer\'s transforms, masks, effects and keys across a swap. Before compares nothing here: '
-  + 'pick Original to see the layer as performed. A pass runs on the GPU like any job, one at a time; the Dock shows it. Face and Lip-sync run as several jobs '
-  + '(the talking head per line, the head in 77-frame batches, then the paste); the take lands after the last.'
+// D118 (AE4a): the passes as tiles; AE4c (E29b): Face and Lip-sync — the head as its own layer, rendered at 512 px and pasted back. K1d: each
+// tile's name, hint and own strength are PassBody's declared choices; what the form keeps is the rule of where a pass may run.
+const PASS_RULES: Partial<Record<PassPreset, { head?: boolean; step?: boolean }>> = { face: { head: true }, lipsync: { head: true }, detail: { step: true }, repair: { step: true } }   // step: over everything below only (D206)
+type PassTile = { id: PassPreset; label: string; hint: string; strength: number; head?: boolean; step?: boolean }
+function usePassParams() { return useSession((s) => s.capabilities?.params?.pass) }
+function usePasses(): PassTile[] {
+  const params = usePassParams()
+  const d = paramOf(params, 'preset')
+  return ((d?.options ?? []) as unknown as { value: PassPreset; label: string; hint?: string | null }[]).map((o) => ({ id: o.value, label: o.label, hint: o.hint ?? '', strength: passStrength(o.value), ...PASS_RULES[o.value] }))
+}
 const MASK_TOOLS_HELP = 'Rectangle and ellipse: drag on the frame. Pen: click the points of a shape, the first again (or a double-click) closes it, Esc drops it. '
   + "From the layer: what is visible on the layer at the playhead — a character's silhouette, a prop, the shadows — traced into a mask that follows across the shot. "
   + "Object: click a thing on the frame; EffectCraft's Object Matte cuts the layer to it and follows it (an effect, under Effects). "
@@ -151,7 +149,7 @@ function MasksBody() {
 
 // ------------------------------------------------------------------ Passes (D118, AE4a)
 /** A step's name and, where it means something (Clean up, Creative), its strength — Face, Detail and Repair run at their own. */
-const stepName = (p: { preset: string; strength: number }) => `${PASS_LABEL[p.preset as PassPreset] ?? p.preset}${p.preset === 'cleanup' || p.preset === 'creative' ? ` · ${p.strength}` : ''}`
+const stepName = (p: { preset: string; strength: number }) => `${passLabel(p.preset)}${p.preset === 'cleanup' || p.preset === 'creative' ? ` · ${p.strength}` : ''}`
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
 /** AE4e: the Passes part on a processing layer — what it is, whether the layers below changed since, run again (PO2a: a new attempt
@@ -179,18 +177,19 @@ function RepairLine() {
   const area = useComposition((s) => s.repairArea)
   const tool = useComposition((s) => s.maskTool)
   const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { piece?: number | null; seconds_per_frame?: number | null }> } | undefined)?.layer_passes?.repair)
+  const d = paramOf(usePassParams(), 'area')                                                     // K1d: PassBody.area's declaration
   if (!final) return null
   const piece = caps?.piece ?? 81
   const pieces = final.frames <= piece ? 1 : 1 + Math.ceil((final.frames - piece) / (piece - 9))
   return (
     <div className="kv repair-line" data-repair-area={area ? area.map(Math.round).join(',') : undefined}>
-      <span>area</span>
+      <span>{d?.label ?? 'area'}</span>
       <span>{area ? `${Math.round(area[2])}×${Math.round(area[3])} at ${Math.round(area[0])}, ${Math.round(area[1])}` : 'none yet'}
         <button type="button" className={`quiet${tool === 'area' ? ' active' : ''}`} data-draw-area aria-pressed={tool === 'area'} title="Drag a box on the frame around what should go"
           onClick={() => cp().setMaskTool(tool === 'area' ? 'off' : 'area')}>{area ? 'Draw again' : 'Draw the area'}</button>
         {area && <button type="button" className="quiet" title="Forget the area" onClick={() => cp().setRepairArea(null)}>Clear</button>}
         {caps?.seconds_per_frame ? <span className="hint"> · {pieces} piece{pieces === 1 ? '' : 's'} · about {Math.round(pieces * piece * caps.seconds_per_frame)} s</span> : null}
-        <Help text="The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it was. A long shot runs in pieces of 81 frames, each one continued from the end of the last." /></span>
+        {d?.help ? <Help text={d.help} /> : null}</span>
     </div>
   )
 }
@@ -203,6 +202,8 @@ function FaceLine() {
   const ref = useComposition((s) => s.faceRef)
   const tool = useComposition((s) => s.maskTool)
   const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { reader_label?: string | null; read_seconds_per_frame?: number | null }> } | undefined)?.layer_passes?.face)
+  const params = usePassParams()
+  const dp = paramOf(params, 'pick'), dr = paramOf(params, 'ref_asset')                                // K1d: PassBody's declarations
   const { ref: dropRef, over } = useDropTarget((p) => onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image',
     (p) => cp().setFaceRef({ id: p.items[0].id, label: p.label ?? p.items[0].id, thumb: p.thumb }),
     (p) => (onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image' ? { ok: true, label: 'Their face from this picture' } : { ok: false, reason: 'One picture of the character' }))
@@ -210,20 +211,20 @@ function FaceLine() {
   return (
     <div className="face-line">
       <div className="kv" data-face-pick={pick ? pick.map(Math.round).join(',') : undefined}>
-        <span>person</span>
+        <span>{dp?.label ?? 'person'}</span>
         <span>{pick ? `picked at frame ${pick[2]}` : 'none yet'}
           <button type="button" className={`quiet${tool === 'pick' ? ' active' : ''}`} data-pick-person aria-pressed={tool === 'pick'} title="Then click the person's head on the frame"
             onClick={() => cp().setMaskTool(tool === 'pick' ? 'off' : 'pick')}>{pick ? 'Pick again' : 'Pick the person'}</button>
           {pick && <button type="button" className="quiet" title="Go to the frame they were picked at" onClick={() => cp().setFrame(pick[2])}>go to</button>}
           {pick && <button type="button" className="quiet" title="Forget the person" onClick={() => cp().setFacePick(null)}>Clear</button>}
           {caps?.read_seconds_per_frame ? <span className="hint"> · the read about {Math.round(final.frames * caps.read_seconds_per_frame)} s</span> : null}
-          <Help text={`Click the head of the person whose face to make, at a frame where it shows. ${caps?.reader_label ?? 'SDPose'} reads everyone's pose over the shot first; the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches and pasted back over the picture under its own outline: only the head changes.`} /></span>
+          {dp?.help ? <Help text={`${dp.help}${caps?.reader_label ? ` The pose reader here: ${caps.reader_label}.` : ''}`} /> : null}</span>
       </div>
       <div ref={dropRef} className={`kv face-ref${over ? ' drop-over' : ''}`} data-face-ref={ref?.id}>
-        <span>face from</span>
+        <span>{dr?.label ?? 'face from'}</span>
         <span>{ref ? <>{ref.thumb && <img className="face-ref-thumb" src={ref.thumb} alt="" />}{ref.label}
           <button type="button" className="quiet" title="Their own face instead" onClick={() => cp().setFaceRef(null)}>Clear</button></> : 'their own face'}
-          <Help text="Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is." /></span>
+          {dr?.help ? <Help text={dr.help} /> : null}</span>
       </div>
     </div>
   )
@@ -254,13 +255,15 @@ function PassRunFields({ preset }: { preset: string }) {
   const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { label: string | null; words: string }> } | undefined)?.layer_passes?.[preset])
   const words = useComposition((s) => s.passWords)
   const seed = useComposition((s) => s.passSeed)
+  const params = usePassParams()
+  const dw = paramOf(params, 'words'), ds = paramOf(params, 'seed')                                  // K1d: PassBody's declarations
   if (!caps) return null
   return (
     <div className="pass-run" data-pass-run={preset}>
       <div className="kv"><span>model</span><span className="w-val" data-pass-model>{caps.label ?? 'not in this build'}</span></div>
-      <label className="kv"><span>words <Help text="What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm face for the face pass, the line spoken for lip-sync." /></span>
+      <label className="kv"><span>{dw?.label ?? 'words'} {dw?.help ? <Help text={dw.help} /> : null}</span>
         <input type="text" aria-label="the pass's words" placeholder={caps.words} value={words} onChange={(e) => cp().setPassWords(e.target.value)} /></label>
-      <label className="kv"><span>seed</span>
+      <label className="kv"><span>{ds?.label ?? 'seed'} {ds?.help ? <Help text={ds.help} /> : null}</span>
         <input type="number" aria-label="the pass's seed" min={0} placeholder="the layer's" value={seed ?? ''} onChange={(e) => cp().setPassSeed(e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} /></label>
     </div>
   )
@@ -284,6 +287,11 @@ function PassesBody() {
   const hasLine = useComposition((s) => !!s.comp?.audio.some((a) => a.final_layer === s.finalLayerId()))
   const mouth = useComposition((s) => s.passMouth)
   const mm = useSession((s) => (s.capabilities?.experimental as { mouth_model?: { available: boolean; why: string | null; seconds_per_77: number; licence: string } } | undefined)?.mouth_model)
+  const PASSES = usePasses()
+  const params = usePassParams()
+  const dPre = paramOf(params, 'preset'), dScope = paramOf(params, 'scope'), dMouth = paramOf(params, 'mouth'), dStr = paramOf(params, 'strength')   // K1d
+  const hint = (d: typeof dScope, v: string) => ((d?.options ?? []) as unknown as { value: string; label: string; hint?: string | null }[]).find((o) => o.value === v)
+  const lo = dStr?.min ?? 0.02, hi = dStr?.max ?? 0.9
   if (!point) return <span className="hint">Not on this layer. <Help text="A pass runs on a character layer or the plate, or over the stack from any layer down (a processing layer) — a matte is made with its character, the shadows come from the Stage." /></span>
   const below = scope === 'below' || !!proc                          // PO2a (R3): from a step, the next step is over everything below
   const takes = (!below && layer ? (layer.takes ?? []) : []) as unknown as Take[]
@@ -296,10 +304,10 @@ function PassesBody() {
     <div className="comp-passes" data-layer={below ? point : target ?? point} data-scope={below ? 'below' : scope} data-next-step={proc ? 'true' : undefined}>
       {proc ? <h4 className="next-step">A next step from here <Help text="A pass over this step and everything under it, as a new layer above — a chain of steps, each one hideable." /></h4> : <div className="pass-scope">
         <span className="segmented" role="group" aria-label="what the pass runs over" data-scope={scope}>
-          <button type="button" className={!below ? 'active' : ''} aria-pressed={!below} title="The pass over this layer's own frames; its take becomes the layer's source" onClick={() => cp().setScope('layer')}>this layer</button>
-          <button type="button" className={below ? 'active' : ''} aria-pressed={below} title={`The pass over the picture as composited from ${pointLayer?.name ?? 'this layer'} down, frozen as a processing layer above it (stale when a layer below changes)`} onClick={() => cp().setScope('below')}>everything below</button>
+          <button type="button" className={!below ? 'active' : ''} aria-pressed={!below} title={hint(dScope, 'layer')?.hint ?? undefined} onClick={() => cp().setScope('layer')}>{hint(dScope, 'layer')?.label ?? 'this layer'}</button>
+          <button type="button" className={below ? 'active' : ''} aria-pressed={below} title={`${hint(dScope, 'below')?.hint ?? ''}${pointLayer?.name ? ` — from ${pointLayer.name} down` : ''}`} onClick={() => cp().setScope('below')}>{hint(dScope, 'below')?.label ?? 'everything below'}</button>
         </span>
-        <Help text="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up, Creative and Face run both ways (Face over everything below on the person you pick); Detail and Repair only over everything below; Lip-sync needs a character layer." />
+        {dScope?.help ? <Help text={dScope.help} /> : null}
       </div>}
       <div className="pass-tiles" role="radiogroup" aria-label="the pass">
         {PASSES.map((p) => <button key={p.id} type="button" className={`pass-tile${preset === p.id ? ' active' : ''}`} role="radio" aria-checked={preset === p.id} disabled={off(p)} data-pass={p.id}
@@ -307,24 +315,24 @@ function PassesBody() {
           onClick={() => !off(p) && cp().setPass(p.id, p.strength)}>{p.label}</button>)}
       </div>
       {preset === 'lipsync' && !below && <div className="pass-mouth">
-        <span className="hint">mouth</span>
+        <span className="hint">{dMouth?.label ?? 'mouth'}</span>
         <span className="segmented" role="group" aria-label="the mouth" data-mouth={mouth}>
-          <button type="button" className={mouth === 'head' ? 'active' : ''} aria-pressed={mouth === 'head'} title="A talking head of the reference speaks the line (S2V) and drives the mouth as Wan Animate's face video (E29b L2h)" onClick={() => cp().setMouth('head')}>talking head</button>
+          <button type="button" className={mouth === 'head' ? 'active' : ''} aria-pressed={mouth === 'head'} title={hint(dMouth, 'head')?.hint ?? undefined} onClick={() => cp().setMouth('head')}>{hint(dMouth, 'head')?.label ?? 'talking head'}</button>
           <button type="button" className={mouth === 'model' ? 'active' : ''} aria-pressed={mouth === 'model'} disabled={!mm?.available}
-            title={mm?.available ? `LatentSync 1.5 redraws the mouth on the rendered head (E29b L3a: the most natural to the eye) — about ${Math.round(mm.seconds_per_77)} s per 77 frames, the engine stopped meanwhile. ${mm.licence}` : (mm?.why ?? 'the lip-sync model is not set up (scripts/lipsync-setup.ps1)')}
-            onClick={() => mm?.available && cp().setMouth('model')}>the model</button>
+            title={mm?.available ? `${hint(dMouth, 'model')?.hint ?? ''} — about ${Math.round(mm.seconds_per_77)} s per 77 frames, the engine stopped meanwhile. ${mm.licence}` : (mm?.why ?? 'the lip-sync model is not set up (scripts/lipsync-setup.ps1)')}
+            onClick={() => mm?.available && cp().setMouth('model')}>{hint(dMouth, 'model')?.label ?? 'the model'}</button>
         </span>
-        <Help text="Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++)." />
+        {dMouth?.help ? <Help text={dMouth.help} /> : null}
       </div>}
       <PassRunFields preset={preset} />
       {below && preset === 'detail' && <DetailLine />}
       {below && preset === 'repair' && <RepairLine />}
       {below && preset === 'face' && <FaceLine />}
       <div className="verbs">
-        {!head && preset !== 'detail' && preset !== 'repair' && <label title="How much the pass is let change the picture (0.02–0.9)">strength <NumField key={`s:${strength}`} value={strength} step={0.05} onCommit={(v) => cp().setPass(preset, Math.max(0.02, Math.min(0.9, v)))} label="pass strength" /></label>}
+        {!head && preset !== 'detail' && preset !== 'repair' && <label title={dStr?.help ?? undefined}>{dStr?.label ?? 'strength'} <NumField key={`s:${strength}`} value={strength} step={dStr?.step ?? 0.05} onCommit={(v) => cp().setPass(preset, Math.max(lo, Math.min(hi, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
-        <Help text={PASSES_HELP} />
+        {dPre?.help ? <Help text={dPre.help} /> : null}
       </div>
       {below && existing && <span className="hint" data-existing-processing={existing.id}>A step from here exists ({stepName(existing)}); this run adds another above it.</span>}
       {!below && <ul className="take-list">
@@ -334,7 +342,7 @@ function PassesBody() {
         </li>
         {takes.map((t) => (
           <li key={t.id} className={`take${source === t.id ? ' shown' : ''}`} data-take={t.id} data-stale={t.stale ? 'true' : undefined}>
-            <span className="name">{PASS_LABEL[t.preset as PassPreset] ?? t.preset} <span className="hint">· {t.head ? (t.lines?.length ? `${t.lines.length} line${t.lines.length === 1 ? '' : 's'}${(t.mouth as PassMouth | undefined) === 'model' ? ', the model' : ''}` : (t.mouth as PassMouth | undefined) === 'model' ? "the model's mouth" : 'the head') : t.strength} · {when(t.made_at)}</span>
+            <span className="name">{passLabel(t.preset)} <span className="hint">· {t.head ? (t.lines?.length ? `${t.lines.length} line${t.lines.length === 1 ? '' : 's'}${(t.mouth as PassMouth | undefined) === 'model' ? ', the model' : ''}` : (t.mouth as PassMouth | undefined) === 'model' ? "the model's mouth" : 'the head') : t.strength} · {when(t.made_at)}</span>
               {t.stale && <span className="hint" title="Made on the layer's earlier performance: the layer was performed again since (D164)"> · an earlier performance</span>}</span>
             {source !== t.id ? <button type="button" className="quiet" title="Show this take" disabled={busy} onClick={() => void cp().useTake(t.id)}>✓ show</button> : <span className="hint">shown</span>}
             <button type="button" className="quiet danger" title="Drop this take (its frames too)" disabled={busy} onClick={() => void cp().dropTake(t.id)}>×</button>

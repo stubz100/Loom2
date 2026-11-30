@@ -584,14 +584,24 @@ class RenderSettings(BaseModel):
     """AE5 (03 §AE5): the finished shot's render settings and output modules — EffectCraft's render queue item (quality, resolution, motion
     blur, frame blending, the working colour depth; proxies never used) and what is written: the PNG master always (the take's clip, its
     H.264 proxy beside it), with its alpha kept (straight) or not, and a ProRes 4444 beside it on request. The defaults are AE1's render."""
-    quality: Literal["best", "draft"] = "best"
-    resolution: Literal["full", "half", "third", "quarter"] = "full"
-    motion_blur: Literal["comp", "off"] = "comp"           # as the composition's switches (the layers that ask for it), or off for all
-    frame_blending: Literal["comp", "off"] = "comp"
-    depth: Literal[8, 16, 32] = 8                          # bits per channel while compositing; the PNG master is 8-bit, the ProRes 12-bit
-    alpha: bool = False                                    # the master and the ProRes keep the alpha (where the layers leave the frame open)
-    prores: bool = False                                   # a ProRes 4444 beside the master, at the master's rate
-    rate: int | None = Field(None, ge=8, le=60)            # RS6e (D197 P16, A43): the finished shot's rate — none: the shot's (its scene's); RIFE conforms to it
+    quality: Literal["best", "draft"] = Field("best", json_schema_extra=p("quality", choices={"best": ("Best", None), "draft": ("Draft", None)}),
+                                              description="EffectCraft's render quality: Best, or Draft for a quick look.")
+    resolution: Literal["full", "half", "third", "quarter"] = Field("full", json_schema_extra=p("resolution", choices={
+        "full": ("Full", None), "half": ("Half", None), "third": ("Third", None), "quarter": ("Quarter", None)}),
+        description="The composition's resolution as rendered: Full is the Post's own size, the others a fraction of it.")
+    motion_blur: Literal["comp", "off"] = Field("comp", json_schema_extra=p("motion blur", choices={"comp": ("as the layers ask", None), "off": ("off for all", None)}),
+                                                description="Motion blur as the composition's layers ask for it, or off for every layer.")
+    frame_blending: Literal["comp", "off"] = Field("comp", json_schema_extra=p("frame blending", choices={"comp": ("as the layers ask", None), "off": ("off for all", None)}),
+                                                   description="Frame blending as the composition's layers ask for it, or off for every layer.")
+    depth: Literal[8, 16, 32] = Field(8, json_schema_extra=p("depth", choices={8: ("8 bits", None), 16: ("16 bits", None), 32: ("32 bits (float)", None)}),
+                                      description="The colour depth the composition works at; the PNG master is 8-bit, the ProRes 12-bit.")
+    alpha: bool = Field(False, json_schema_extra=p("keep the alpha"),
+                        description="The master and the ProRes keep the alpha where the layers leave the frame open (straight, conformed with it at F16).")
+    prores: bool = Field(False, json_schema_extra=p("ProRes 4444 beside the master"),
+                         description="A ProRes 4444 (10-bit 4:4:4) beside the PNG master in the clip's folder, at the master's rate, for finishing elsewhere.")
+    rate: int | None = Field(None, ge=8, le=60, json_schema_extra=p("rate"),   # RS6e (D197 P16, A43)
+                             description="The finished shot's rate. Blank: the shot's (its scene's); the final is conformed by RIFE to the rate here when they "
+                             "differ (the same span, first to last frame).")
 
 
 class CompRender(BaseModel):

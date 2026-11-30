@@ -79,7 +79,7 @@ def test_settings_records_are_declared_in_full():
     the turn test) are declared like recipes — every field with its label and help."""
     from loom2.params import settings_models
     names = set(settings_models())
-    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test"}
+    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings"}   # K1d: + the pass, the render
     for n in names:
         undeclared = [x.key for x in declare(n) if not x.declared]
         assert not undeclared, f"{n}: {undeclared}"
@@ -91,3 +91,19 @@ def test_settings_records_are_declared_in_full():
     pr = {x.key: x for x in declare("perform")}
     assert pr["preset"].kind == "choice" and [o.value for o in pr["reference"].options] == ["auto", "front", "back", "side"]
     assert set(all_params()) >= names
+
+
+def test_post_pass_and_render_settings_are_declared():
+    """K1d: Post's pass request (PassBody) and the render settings are declared in full — the tiles in the form's order, each pass's own
+    strength as what its choice sets, the scope a setting here (STRUCTURAL is the recipes'), the render's choices with their labels."""
+    ps = {x.key: x for x in declare("pass")}
+    assert all(x.declared and x.role == "setting" for x in ps.values())
+    assert [(o.value, o.label, (o.sets or {}).get("strength")) for o in ps["preset"].options] == [
+        ("cleanup", "Clean up", 0.1), ("creative", "Creative", 0.35), ("face", "Face", 0.5), ("detail", "Detail", 0.5), ("repair", "Repair", 0.1),
+        ("lipsync", "Lip-sync", 0.5)]
+    assert (ps["strength"].min, ps["strength"].max, ps["strength"].step) == (0.02, 0.9, 0.05)
+    assert [o.label for o in ps["scope"].options] == ["this layer", "everything below"]
+    assert declare("layer_pass")[[x.key for x in declare("layer_pass")].index("scope")].role == "structural"   # the recipe's scope stays structural
+    rs = {x.key: x for x in declare("render_settings")}
+    assert all(x.declared for x in rs.values())
+    assert [o.label for o in rs["depth"].options] == ["8 bits", "16 bits", "32 bits (float)"] and rs["alpha"].kind == "toggle"

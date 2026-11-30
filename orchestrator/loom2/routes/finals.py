@@ -1088,15 +1088,51 @@ class MatteBody(BaseModel):
 class PassBody(BaseModel):
     """D118 (AE4a): a pass on the layer — the preset and its strength; a seed given is a re-run with another. AE4c: `face` and `lipsync`
     (the strength unused)."""
-    preset: Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"] = "cleanup"   # D206 (PO3): detail; D207 (PO4a): repair
-    area: list[float] | None = Field(None, min_length=4, max_length=4)   # D207: Repair's box [x, y, w, h] in the Post's pixels
-    strength: float = Field(0.10, ge=0.02, le=0.9)
-    seed: int | None = None
-    mouth: Literal["head", "model"] = "head"       # AE4d (lipsync): the S2V talking head drives the mouth, or the lip-sync model redraws it
-    scope: Literal["layer", "below"] = "layer"     # AE4e: this layer's frames, or the stack from this layer down (a processing layer)
-    words: str | None = Field(None, max_length=1000)   # RS6f (B25): what the pass is told; blank: the pass's own sentence (/capabilities.stage.passes)
-    pick: list[float] | None = Field(None, min_length=3, max_length=3)   # D208 (PO5b): Face over everything below — the head clicked [x, y, frame] in the Post's pixels
-    ref_asset: str | None = None                   # D208: … the character's picture from the Bin; none: the person's own face
+    preset: Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"] = Field(   # D206 (PO3): detail; D207 (PO4a): repair
+        "cleanup", description="A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, and any take can be shown again or dropped. The composition keeps the layer's transforms, masks, effects and keys across a swap. Before compares nothing here: pick Original to see the layer as performed. A pass runs on the GPU like any job, one at a time; the Dock shows it. Face and Lip-sync run as several jobs (the talking head per line, the head in 77-frame batches, then the paste); the take lands after the last.", json_schema_extra=p("pass", choices={   # K1d: the tiles, their hints and each pass's own strength
+            "cleanup": ("Clean up", "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames", {"strength": 0.1}),
+            "creative": ("Creative", "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", {"strength": 0.35}),
+            "face": ("Face", "The head tracked from the Stage's keypoints, rendered at 512 px by Wan Animate from the character's reference and pasted back under a "
+                     "grown, feathered mask: a sharp, recognisable face (E29b); the layer's matte follows; about 5 min for 77 frames, in batches. Over everything "
+                     "below: the person you click, their pose read from the picture first (D208)", {"strength": 0.5}),
+            "detail": ("Detail", "LTX-2.5's DFR detail stage over the picture from this layer down (E70): the motion kept, finer faces, hands and textures at about "
+                       "0.9 MP — the first time the Post grows to that size; generative, it can change a small design detail: compare it, hide it; about a minute "
+                       "for a Draft shot", {"strength": 0.5}),
+            "repair": ("Repair", "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there "
+                       "instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames", {"strength": 0.1}),
+            "lipsync": ("Lip-sync", "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; "
+                        "about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", {"strength": 0.5})}))
+    area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p("area"),   # D207: Repair's box [x, y, w, h] in the Post's pixels
+        description="The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is "
+        "there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it "
+        "was. A long shot runs in pieces of 81 frames, each one continued from the end of the last.")
+    strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=p("strength", step=0.05),
+                            description="How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.")
+    seed: int | None = Field(None, json_schema_extra=p("seed"), description="The pass's seed. Blank: the layer's.")
+    mouth: Literal["head", "model"] = Field("head", json_schema_extra=p("mouth", choices={   # AE4d (lipsync)
+        "head": ("talking head", "A talking head of the reference speaks the line (S2V) and drives the mouth as Wan Animate's face video (E29b L2h)"),
+        "model": ("the model", "LatentSync 1.5 redraws the mouth on the rendered head (E29b L3a: the most natural to the eye)")}),
+        description="Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the "
+        "mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool "
+        "in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++).")
+    scope: Literal["layer", "below"] = Field("layer", json_schema_extra=p("runs over", choices={   # AE4e: this layer's frames, or the stack from this layer down
+        "layer": ("this layer", "The pass over this layer's own frames; its take becomes the layer's source"),
+        "below": ("everything below", "The pass over the picture as composited from this layer down, frozen as a processing layer above it (stale when a layer below changes)")}),
+        description="This layer: the pass reads the layer's frames and writes a take it shows. Everything below: the composition is rendered with only this "
+        "layer and the ones under it, the pass runs over that picture, and the result sits above this layer as a step (a layer of its own) — the layers "
+        "below stay editable, the step reads stale when one of them changes. Each run is a new step; the earlier ones are kept, switched off. Clean up, "
+        "Creative and Face run both ways (Face over everything below on the person you pick); Detail and Repair only over everything below; Lip-sync needs "
+        "a character layer.")
+    words: str | None = Field(None, max_length=1000, json_schema_extra=p("words"),   # RS6f (B25); blank: the pass's own sentence (/capabilities.stage.passes)
+        description="What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm "
+        "face for the face pass, the line spoken for lip-sync.")
+    pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=p("person"),   # D208 (PO5b): the head clicked [x, y, frame]
+        description="Click the head of the person whose face to make, at a frame where it shows. The pose reader reads everyone's pose over the shot first; "
+        "the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches "
+        "and pasted back over the picture under its own outline: only the head changes.")
+    ref_asset: str | None = Field(None, json_schema_extra=p("face from"),   # D208: the character's picture from the Bin; none: the person's own face
+        description="Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's "
+        "reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is.")
 
 
 class SourceBody(BaseModel):

@@ -55,10 +55,11 @@ ALLOW: dict[str, str] = {
 
 
 def p(label: str, *, step: float | None = None, unit: str | None = None, more: bool = False, keyable: bool = False,
-      choices: dict[Any, tuple[str, str | None]] | None = None, placeholder: str | None = None, kind: str | None = None,
+      choices: dict[Any, tuple[str, str | None] | tuple[str, str | None, dict[str, Any]]] | None = None, placeholder: str | None = None, kind: str | None = None,
       none_as: float | None = None, scale: float | None = None) -> dict[str, Any]:
     """A field's declaration beyond its type: `Field(default, ge=…, description=help, json_schema_extra=p("label", step=…))`.
-    `choices` maps a value to its label and its hint; `more` puts it behind the form's *more* (rule 11: forms stay clean); `kind` names a
+    `choices` maps a value to its label, its hint and, third, the defaults picking it sets (a pass's strength), in the order a form shows
+    them; `more` puts it behind the form's *more* (rule 11: forms stay clean); `kind` names a
     form kind the type does not (a `str` preset whose choices are the model's: "choice"); `none_as` is the number a form shows for None
     (0: read from the picture); `scale` the factor between the stored value and the one shown (metres stored, centimetres shown: 100) —
     `step` and `unit` are the shown value's."""
@@ -71,7 +72,7 @@ def p(label: str, *, step: float | None = None, unit: str | None = None, more: b
     if keyable:
         out["keyable"] = True
     if choices:
-        out["choices"] = [{"value": k, "label": lab, "hint": hint} for k, (lab, hint) in choices.items()]
+        out["choices"] = [{"value": k, "label": c[0], "hint": c[1], **({"sets": c[2]} if len(c) > 2 else {})} for k, c in choices.items()]
     return {"loom": out}
 
 
@@ -80,6 +81,7 @@ class Choice(BaseModel):
     value: int | float | str | bool
     label: str
     hint: str | None = None
+    sets: dict[str, Any] | None = None           # picking it sets these defaults (K1d: a pass's own strength)
 
 
 class Param(BaseModel):
@@ -119,10 +121,11 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     """K1c: the settings records run forms keep on what they make — a name → its model and, for a request body, the fields that are
     settings (the rest are the request's own)."""
     from .finals import MatteSettings, PerformSettings, PlateRun
-    from .routes.finals import RunBody
+    from .recipes import RenderSettings
+    from .routes.finals import PassBody, RunBody
     from .story import AnimTestSettings, SetRun
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
-            "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None)}
+            "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None)}
 
 
 def _model_of(name: str) -> tuple[type[BaseModel], tuple[str, ...] | None]:
@@ -193,8 +196,12 @@ def _declare(kind: str) -> tuple[Param, ...]:
         options = None
         if typing.get_origin(ann) is Literal:
             hints = {c["value"]: c for c in extra.get("choices", [])}
-            options = [Choice(value=v, label=hints.get(v, {}).get("label") or str(v), hint=hints.get(v, {}).get("hint")) for v in typing.get_args(ann)]
-        role = "structural" if key in STRUCTURAL else "allowed" if f"{model.__name__}.{key}" in ALLOW else "setting"
+            values = list(typing.get_args(ann))
+            values = [v for v in hints if v in values] + [v for v in values if v not in hints]          # the declared order first
+            options = [Choice(value=v, label=hints.get(v, {}).get("label") or str(v), hint=hints.get(v, {}).get("hint"), sets=hints.get(v, {}).get("sets"))
+                       for v in values]
+        recipe = kind in recipe_models()                                                    # K1d: STRUCTURAL is the recipes' (a pass's scope is a setting)
+        role = "structural" if recipe and key in STRUCTURAL else "allowed" if f"{model.__name__}.{key}" in ALLOW else "setting"
         out.append(Param(key=key, label=extra.get("label") or _label(key), help=f.description, kind=extra.get("kind") or _kind_of(key, ann), default=default,
                          options=options, min=lo, max=hi, step=extra.get("step"), unit=extra.get("unit"), placeholder=extra.get("placeholder"),
                          none_as=extra.get("none_as"), scale=extra.get("scale"),

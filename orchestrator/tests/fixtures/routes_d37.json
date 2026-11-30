@@ -281,6 +281,7 @@
  "POST /story/shots",
  "POST /story/shots/{sid}/versions",
  "POST /story/shots/{sid}/versions/{vid}/animatic",
+ "POST /story/shots/{sid}/versions/{vid}/draft",
  "POST /story/shots/{sid}/versions/{vid}/finalize",
  "POST /story/shots/{sid}/versions/{vid}/lipsync",
  "POST /story/shots/{sid}/versions/{vid}/own-stage",

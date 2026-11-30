@@ -4195,7 +4195,7 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('From the still')             // the shot's method, kept
   await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
     { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
-  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                         // PO0 (D204): Scene · Process — Final is Post
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)                         // PO0 (D204): Scene · Process (K3b: · Draft) — Final is Post
   await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Post ▸' }).click()
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect(page.locator('nav.tabs button.tab.active')).toHaveAttribute('data-layer', 'post')
@@ -4207,6 +4207,52 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await openShell(page, `clay/shot/${a.shot_id}/final`)                                                        // an old link to Clay's Final lands in Post
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
+})
+
+test("Draft on Clay's shot bench (K3b, D210/D211 · proto03 13): the version's draft graph — made from the bench, its nodes in the stack and the node editor with their states and the run's cost, one pick for both; Render the stale ▶ lands the takes and the viewer shows them", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Draft ${tag}`, scene: 'new' })
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  const clay = page.locator('[data-testid="clay-layer"]')
+  await expect(clay).toHaveAttribute('data-mode', 'draft')
+  await expect(page.locator('[data-testid="clay-shot-modes"] button[data-mode="draft"]')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('[data-testid="draft-none"] button', { hasText: 'Make a draft' }).click()
+  await expect(page.locator('[data-testid="draft-empty-graph"]')).toBeVisible()
+  const shot = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
+  const gid = shot.versions[0].draft_graph_id!
+  const g = await api<{ name: string; revision: number }>('GET', `/graphs/${gid}`)
+  expect(g.name).toBe(`Draft ${tag} · draft`)
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('PUT', `/graphs/${gid}`, { base: g.revision, graph: { ...g, nodes: [
+    { id: 'still', kind: 'picture_asset', props: { asset_id: pic } },
+    { id: 'clip', kind: 'picture_to_clip', label: 'The move', props: { model_id: caps.defaults.i2v, width: 832, height: 480, frames: 9, fps: 16, prompt_text: `drift ${tag}` }, inputs: { start: { node: 'still', out: 'out' } } },
+  ] } })
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item')).toHaveCount(2)                                                       // graph.updated: the stack follows the edit
+  await expect(stack.locator('.d-item').first()).toHaveAttribute('data-id', 'clip')                          // bottom to top: the draft's end on top
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed')
+  await expect(stack.locator('.d-item[data-id="clip"] .d-cost')).toContainText('min')                        // the queue's estimate (K2c)
+  await expect(page.locator('[data-testid="draft-foot"]')).toContainText('Render the stale ▶ · 2 nodes')
+  const editor = page.locator('[data-testid="draft-editor"]')
+  await expect(editor.locator('.d-node')).toHaveCount(2)
+  await expect(editor.locator('.react-flow__edge')).toHaveCount(1)
+  await editor.locator('.d-node[data-id="clip"]').click()                                                   // a pick in the editor is the stack's
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('[data-testid="draft-viewer"]')).toContainText('Not made yet')
+  await stack.locator('.d-item[data-id="still"]').click()                                                    // and the stack's in the editor
+  await expect(editor.locator('.d-node[data-id="still"]')).toHaveClass(/picked/)
+  await page.screenshot({ path: 'node_modules/.e2e/k3b-draft-before.png' })
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+  await expect(stack.locator('.d-item[data-id="clip"] .d-takes')).toHaveText('1 take')
+  await expect(page.locator('[data-testid="draft-picture"]')).toBeVisible()                                   // the still's take
+  await stack.locator('.d-item[data-id="clip"]').click()
+  await expect(page.locator('[data-testid="draft-video"]')).toBeVisible()                                     // the clip's take plays
+  await expect(page.locator('[data-testid="draft-foot"]')).toContainText('Render the stale ▶')
+  await expect(page.locator('[data-testid="draft-foot"]')).not.toContainText('node')
+  await page.screenshot({ path: 'node_modules/.e2e/k3b-draft.png' })
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {

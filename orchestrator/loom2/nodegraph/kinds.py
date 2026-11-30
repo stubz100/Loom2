@@ -290,7 +290,8 @@ def _clip_land_from(ctx: Ctx, p: Any, inputs: dict[str, Value], job: dict[str, A
     src = inputs.get("guide") or inputs["start"]
     meta = {**{k: v for k, v in src.meta.items() if k in ("final_id", "stage_id", "camera_id")},
             "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
-    return {"out": Value(type="clip", clip_id=cid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
+    aid = (job["result"].get("asset_ids") or [None])[0]                   # K3b: the clip's video asset — what Draft's viewer plays
+    return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
 
 
 def _clip_land(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
@@ -298,7 +299,8 @@ def _clip_land(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], job: d
     r = job["recipe"]
     meta = {**{k: v for k, v in inputs["guide"].meta.items() if k in ("final_id", "stage_id", "camera_id")},
             "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
-    return {"out": Value(type="clip", clip_id=cid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
+    aid = (job["result"].get("asset_ids") or [None])[0]
+    return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
 
 
 # ---- Matte (GPU, matte_sequence): what is in front, on every frame of a clip --------------------------------------------------------------

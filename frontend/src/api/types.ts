@@ -90,6 +90,15 @@ export type ShotCard = S['ShotCard']                          // RC2b: a Shot ca
 export type SceneOut = S['SceneOut']                          // RC2c: a scene group and its member nodes
 export type ShotTemplate = S['ShotTemplate']                  // RC2e: a Shot kept to start others from (World › Presets)
 export type ShotVersion = S['ShotVersion']
+// K2 / K3b (D210, proto03 12–13): the node graphs — the record (a group holds a graph), the plan, the run, the kinds' catalogue
+export type Graph = S['Graph-Output']
+export type GraphNode = S['Node-Output']
+export type GraphTake = S['Take-Output']
+export type GraphPlan = S['GraphPlan']
+export type GraphPlanNode = S['GraphPlanNode']
+export type GraphRun = S['GraphRun']
+export type GraphKind = S['GraphKind']
+export type GraphUpdated = S['GraphUpdated']
 export type ShotPrompt = S['ShotPrompt']                      // U4d (D157, G13): the words of a shot's pictures, part by part with their sources
 export type CastUse = S['CastUse']                            // D125 (S5): a shot that uses a Cast profile, how and its route
 export type CastReadiness = S['CastReadiness']

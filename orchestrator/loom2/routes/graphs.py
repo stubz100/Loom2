@@ -140,7 +140,7 @@ async def graphs_plan(svc: Svc, gid: str):
     if problems:
         return out
     be = InProcessBackend(ws, cat, q, asyncio.get_running_loop(), gid)
-    ctx = Ctx(root=ws.path, variant=svc.app.settings.variant, estimate=be.estimate_from_thread)
+    ctx = Ctx(root=ws.path, backend=be, variant=svc.app.settings.variant, estimate=be.estimate_from_thread)   # K3b: a Bin asset's dry reads its record
     planned = await asyncio.to_thread(plan, g, ctx, costs=True)
     for p in planned:
         out["nodes"].append({"id": p.node.id, "kind": p.node.kind, "label": p.node.label, "state": "running" if live and live.node == p.node.id else p.state,

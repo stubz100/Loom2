@@ -567,6 +567,7 @@ class ShotVersion(BaseModel):
     stamps_revision: int | None = None
     animatic: Animatic | None = None              # C3 (D181, §4.6, Q6): the lit clay recorded through the camera, a clip under the shot's home
     settings: ShotSettings | None = None          # RS4c (D197, PG9): the Still's, the stage clip's and Image to video's forms, kept on the version
+    draft_graph_id: str | None = None             # K3b (D210, proto03 13): the version's draft — a node graph of the project's (`graphs/<id>.json`)
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -1555,6 +1556,18 @@ class _ShotMixin:
             cur = v.settings.model_dump() if v.settings else {}
             merged = ShotSettings.model_validate({**cur, **{k: getattr(checked, k).model_dump() if getattr(checked, k) is not None else None for k in parts}})
             nv = v.model_copy(update={"settings": None if merged == ShotSettings() else merged})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
+
+    def set_shot_draft(self, sid: str, vid: str, graph_id: str | None) -> Shot:
+        """K3b: the version's draft graph named (None: none). A final version keeps the draft it was made with."""
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            v = next((x for x in part.versions if x.id == vid), None)
+            if v is None:
+                raise KeyError(f"{sid} has no version {vid}")
+            if v.state != "open":
+                raise ValueError(f"version {vid} is final — its draft is the one it was made with")
+            nv = v.model_copy(update={"draft_graph_id": graph_id})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
         return self._change_part(sid, apply)
 

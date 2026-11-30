@@ -1,7 +1,7 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, Box, Clapperboard, Copy, FilePlus, Film, Hammer, Layers, Library, Pencil, Save, SaveAll, SquarePlus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Box, Clapperboard, Copy, FilePlus, Film, Hammer, Layers, Library, Network, Pencil, Play, Save, SaveAll, Square, SquarePlus, Trash2 } from 'lucide-react'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
@@ -21,6 +21,16 @@ registerCommands([
     hint: "the shot's scene through its camera: Build arranges it, Record writes the animatic, a still and the passes", run: () => c().setMode('scene') },
   { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id,
     hint: "the shot's footage, made from its clay — layered, one pass or from a still; the takes", run: () => c().setMode('process') },
+  // K3b (D210, proto03 13): the version's draft graph — the stack beside the viewer, the node editor below (Q6)
+  { id: 'clay.mode.draft', scope: 'clay', label: 'Draft', icon: Network, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion(),
+    hint: "the shot's draft as nodes: the stack beside the viewer, the node editor below — a node picked in one is picked in the other", run: () => c().setMode('draft') },
+  { id: 'clay.draft.new', scope: 'clay', label: 'Make a draft', icon: SquarePlus, placement: ['panel'], when: () => open() && useStory.getState().shotVersion()?.state === 'open',
+    hint: "a new draft graph for the open version — its nodes added in the node editor", run: () => void import('./draftStore').then((m) => m.useDraft.getState().newDraft()) },
+  { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => open() && c().mode === 'draft',
+    hint: "every node not made or made from settings since changed, in order — the GPU nodes one job at a time on the queue",
+    run: () => void import('./draftStore').then((m) => m.useDraft.getState().run()) },
+  { id: 'clay.draft.stop', scope: 'clay', label: 'Stop', icon: Square, placement: ['panel'], when: () => open() && c().mode === 'draft',
+    hint: 'the run stops after the node in hand; what it made stays', run: () => void import('./draftStore').then((m) => m.useDraft.getState().stop()) },
   // PO0 (D204): the compositor is the Post layer — the shot opened there (Clay keeps Scene · Process)
   { id: 'clay.toPost', scope: 'global', label: 'Post', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
     hint: "the shot's post-processing: its draft as layers — passes, effects, the voice, the output; Render the finished shot ▶",

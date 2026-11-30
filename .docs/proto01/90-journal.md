@@ -18434,3 +18434,22 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Parity: the three nodes rebuilt from Bin assets give the recorded recipes exactly, as the queue parses them (both sides "0: a new seed",
   the job's drawn seed named on both). Tests: `test_k3a_starters.py` 6; offline 999 passed; typecheck, audits, agent docs clean; route
   snapshot + OpenAPI updated. Next: K3b (Draft, reading — the stack beside the viewer and the node editor below, on the shot's draft graph).
+
+## 2026-11-30 15:49 — K3b: Draft, reading — the shot's draft graph as the stack, the viewer and the node editor (proto03 13)
+
+- The link: `ShotVersion.draft_graph_id` names the version's draft, a graph of the project's; `POST /story/shots/{sid}/versions/{vid}/draft`
+  names one or (none given) makes "‹shot› · draft" empty and names it; an unknown graph is 404, a final version keeps the draft it was made
+  with (422). Until K3c's Add menu and K3d's starters the nodes come through `PUT /graphs/{gid}`.
+- Clay's shot modes are Scene · Process · **Draft** (`#clay/shot/<sid>/draft`, no scene needed); Process stays until K3d hides it. Draft
+  sits on the animate suite like Process, so the bench's navigate no longer turns it back into Process (found by the e2e).
+- Q6, both at once: the left column is the **stack** (the plan's nodes bottom to top, a group's nodes under its name, each node's state,
+  takes and — a GPU node not made — the queue's estimate or why there is none) with the foot *Render the stale ▶ · n nodes · ≈ m min on the
+  GPU* / *Stop*; the centre is the **viewer** (the picked node's latest take, a picture or a playing clip) over the **node editor** (@xyflow/react,
+  reading: the top level in columns by depth, the kind's sockets coloured by type, a group's state the worst of its nodes'). One pick for
+  both. `graph.updated` is a typed frame (`GraphUpdatedEvent`), fetched once per burst; a clip node's value carries its video asset.
+- Fault found by the e2e and fixed: the plan's context had no backend, so a Bin picture's dry value failed and a clip fed by it was not
+  costed ("after what feeds it is known") — the plan now reads the asset's record.
+- Tests: `test_k3b_draft.py` 2, `draft.test.ts` 4 (+ post.test's modes, the Process e2e's three modes), e2e *Draft on Clay's shot bench*
+  (made from the bench, nodes, states and cost, one pick, a run landing a picture's and a clip's take). Offline 1001 passed, Vitest 859
+  passed, e2e 97/97 alone; typecheck, lint, audits, agent docs clean; route snapshot + OpenAPI updated. Screenshots `k3b-draft-before.png`,
+  `k3b-draft.png`. Next: K3c (Draft, editing).

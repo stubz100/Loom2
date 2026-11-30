@@ -18,10 +18,11 @@ import { useStory } from '../../suites/story/storyStore'
 import type { AnimRef } from '../../suites/stage/animationBench'
 
 export type ClayRail = 'library' | 'shot'
-/** RS4 (Q9): the open shot's modes. PO0 (D204): Scene and Process — the compositor (once the third mode, Final) is the Post layer. */
-export type ShotMode = 'scene' | 'process'
-export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }]
-const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process'
+/** RS4 (Q9): the open shot's modes. PO0 (D204): Scene and Process — the compositor (once the third mode, Final) is the Post layer.
+ *  K3b (D210, proto03 13): Draft — the version's draft graph (the stack, the viewer, the node editor); Process stays until K3d hides it. */
+export type ShotMode = 'scene' | 'process' | 'draft'
+export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }, { id: 'draft', label: 'Draft' }]
+const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process' || x === 'draft'
 /** RS1: the class of an old Library kind (a link from before the move). */
 const OLD_KIND: Record<string, 'build'> = { figure: 'build', prop: 'build', set: 'build' }
 
@@ -251,7 +252,7 @@ export function startClay(): () => void {
   window.addEventListener('hashchange', onHash)
   const offNav = onNavigate((p) => {                                       // the editor, Performance or Final opened from anywhere shows under Shot
     const c = useClay.getState()
-    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? 'process' : null   // PO0: the final suite is Post's
+    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? (c.mode === 'draft' ? 'draft' : 'process') : null   // PO0: the final suite is Post's; K3b: Draft sits on the animate suite too
     if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
     if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
   })

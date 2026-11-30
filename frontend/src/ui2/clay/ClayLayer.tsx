@@ -6,6 +6,8 @@
 import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
+import { DraftCentre, DraftFoot, DraftStack } from './DraftView'
+import { useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
 import { useSession } from '../../store/session'
@@ -235,7 +237,8 @@ function ShotBench() {
   const graph = useSession((x) => !!x.ui.graph)
   const sceneRev = useOpenScene()?.revision ?? null
   useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the rail's shots and their nodes
-  const m = staged ? mode : 'scene'
+  const m = staged || mode === 'draft' ? mode : 'scene'                        // K3b: a draft needs no scene
+  if (shot && m === 'draft') return <DraftBench />
   if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
     <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div>
@@ -272,6 +275,17 @@ function ShotBench() {
   </>
 }
 
+/** K3b (D210, proto03 13): Draft — the stack and its foot in the left column, the viewer over the node editor in the centre. */
+function DraftBench() {
+  const gid = useDraftOfShot()
+  return <>
+    <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
+      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet <CommandButton id="clay.draft.new" text /></div>}</div>
+      {gid && <DraftFoot />}</section>
+    <section className="w-centre c-wide">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
+  </>
+}
+
 export function ClayLayer() {
   const rail = useClay((s) => s.rail)
   const mode = useClay((s) => s.mode)
@@ -279,9 +293,9 @@ export function ClayLayer() {
   const project = useSession((s) => s.project)
   useEffect(() => startClay(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>
-  const wide = rail === 'shot' && (!staged || mode !== 'scene')                // Process (and a shot with no scene) has no Inspector
+  const wide = rail === 'shot' && (!staged || mode !== 'scene')                // Process, Draft (and a shot with no scene) have no Inspector
   return (
-    <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged ? mode : 'scene') : undefined}>
+    <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged || mode === 'draft' ? mode : 'scene') : undefined}>
       <ShotRail />
       <div className={`w-layer c-layer s-body${wide ? ' no-insp' : ''}`}>
         <Rail />

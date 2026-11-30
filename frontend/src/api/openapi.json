@@ -7171,6 +7171,24 @@
         "title": "DocumentPutReply",
         "type": "object"
       },
+      "DraftBody": {
+        "properties": {
+          "graph_id": {
+            "anyOf": [
+              {
+                "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Id"
+          }
+        },
+        "title": "DraftBody",
+        "type": "object"
+      },
       "DraftVoice": {
         "additionalProperties": true,
         "properties": {
@@ -7682,6 +7700,9 @@
           },
           {
             "$ref": "#/components/schemas/PresetIconsChangedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/GraphUpdatedEvent"
           }
         ],
         "title": "EventFrame"
@@ -11196,6 +11217,91 @@
           "running"
         ],
         "title": "GraphSummary",
+        "type": "object"
+      },
+      "GraphUpdated": {
+        "additionalProperties": true,
+        "description": "K2b / K3b: a graph moved — made, edited, deleted, a node in hand or made, a run ended (`event`).",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Node"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "id",
+          "event"
+        ],
+        "title": "GraphUpdated",
+        "type": "object"
+      },
+      "GraphUpdatedEvent": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GraphUpdated"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "t": {
+            "default": 0,
+            "title": "T",
+            "type": "number"
+          },
+          "type": {
+            "const": "graph.updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "t",
+          "type",
+          "data"
+        ],
+        "title": "GraphUpdatedEvent",
         "type": "object"
       },
       "GroupChanged": {
@@ -27011,6 +27117,17 @@
             ],
             "title": "Derived From"
           },
+          "draft_graph_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Graph Id"
+          },
           "finalized_at": {
             "anyOf": [
               {
@@ -27177,7 +27294,8 @@
           "stage_stamps",
           "stamps_revision",
           "animatic",
-          "settings"
+          "settings",
+          "draft_graph_id"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -47521,6 +47639,68 @@
           }
         },
         "summary": "Shot Animatic",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/draft": {
+      "post": {
+        "description": "K3b (D210, proto03 13): the version's draft — a graph of the project's named, or (none given) a new empty one made and named; Clay's\nDraft shows it.",
+        "operationId": "shot_draft_story_shots__sid__versions__vid__draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Draft",
         "tags": [
           "story"
         ]

@@ -1489,6 +1489,20 @@ class StoryChanged(Out):
     id: str | None = None
 
 
+class GraphUpdated(Open):
+    """K2b / K3b: a graph moved — made, edited, deleted, a node in hand or made, a run ended (`event`)."""
+    id: str
+    event: str
+    node: str | None = None
+    revision: int | None = None
+    error: str | None = None
+
+
+class GraphUpdatedEvent(_Frame):
+    type: Literal["graph.updated"]
+    data: GraphUpdated
+
+
 class StoryChangedEvent(_Frame):
     type: Literal["story.changed"]
     data: StoryChanged
@@ -1551,5 +1565,5 @@ class HelloEvent(_Frame):
 
 EVENT_FRAMES = (JobEvent, JobProgressEvent, JobDeletedEvent, QueueStateEvent, EngineStateEvent, AssetEvent, AssetDeletedEvent,
                 CatalogueChangedEvent, GroupChangedEvent, DocumentChangedEvent, StoryChangedEvent, LoraChangedEvent, ClipReadyEvent, ClipUpdatedEvent, ModelFetchEvent,
-                TimelineUpdatedEvent, ProjectOpenedEvent, ProjectClosedEvent, HelloEvent, VramPressureEvent, PresetIconsChangedEvent)
+                TimelineUpdatedEvent, ProjectOpenedEvent, ProjectClosedEvent, HelloEvent, VramPressureEvent, PresetIconsChangedEvent, GraphUpdatedEvent)
 EVENT_TYPES = sorted({t for frame in EVENT_FRAMES for t in frame.model_fields["type"].annotation.__args__})

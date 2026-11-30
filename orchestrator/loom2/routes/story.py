@@ -1995,6 +1995,39 @@ async def shot_settings(svc: Svc, sid: str, vid: str, body: dict[str, Any]):
     return s.model_dump()
 
 
+class DraftBody(BaseModel):
+    graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new empty one
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/draft", response_model=Shot)
+async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
+    """K3b (D210, proto03 13): the version's draft — a graph of the project's named, or (none given) a new empty one made and named; Clay's
+    Draft shows it."""
+    from ..nodegraph.store import GraphStore
+    ws, _, _ = svc.require_project()
+    store = StoryStore(ws)
+    s = await asyncio.to_thread(store.shot, sid)
+    if s is None:
+        raise HTTPException(404, f"no shot {sid}")
+    gs = GraphStore(ws.path)
+    if body.graph_id:
+        if await asyncio.to_thread(gs.get, body.graph_id) is None:
+            raise HTTPException(404, f"no graph {body.graph_id}")
+        gid = body.graph_id
+    else:
+        g = await asyncio.to_thread(gs.create, None, name=f"{s.name} · draft")
+        gid = g.id
+        svc.hub.broadcast("graph.updated", {"id": gid, "event": "created", "revision": g.revision})
+    try:
+        s = await asyncio.to_thread(store.set_shot_draft, sid, vid, gid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
 @router.put("/story/shots/{sid}/versions/{vid}/template", response_model=Shot)
 async def shot_template(svc: Svc, sid: str, vid: str, body: TemplateBody):
     ws, _, _ = svc.require_project()

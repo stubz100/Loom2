@@ -20,7 +20,7 @@ describe('PO0: the Post layer', () => {
     expect([shotOfHash('#post/sht_1'), shotOfHash('#post'), shotOfHash('#clay/shot/sht_1')]).toEqual(['sht_1', null, undefined])
   })
   it("leaves Clay two modes; an old link to Clay's Final opens Post", () => {
-    expect(SHOT_MODES.map((m) => m.id)).toEqual(['scene', 'process'])
+    expect(SHOT_MODES.map((m) => m.id)).toEqual(['scene', 'process', 'draft'])   // K3b: Draft beside Process until K3d
     expect(placeOfHash('#clay/shot/sht_1/final')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'scene', post: true })
     expect(placeOfHash('#clay/shot/sht_1/process')).toMatchObject({ shot: 'sht_1', mode: 'process' })
     expect(placeOfHash('#clay/shot/sht_1/process')?.post).toBeUndefined()

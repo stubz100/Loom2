@@ -4886,6 +4886,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Draft
+         * @description K3b (D210, proto03 13): the version's draft — a graph of the project's named, or (none given) a new empty one made and named; Clay's
+         *     Draft shows it.
+         */
+        post: operations["shot_draft_story_shots__sid__versions__vid__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/finalize": {
         parameters: {
             query?: never;
@@ -8521,6 +8542,11 @@ export interface components {
              */
             w: number;
         };
+        /** DraftBody */
+        DraftBody: {
+            /** Graph Id */
+            graph_id?: string | null;
+        };
         /** DraftVoice */
         DraftVoice: {
             /** Id */
@@ -8703,7 +8729,7 @@ export interface components {
             [key: string]: unknown;
         };
         /** EventFrame */
-        EventFrame: components["schemas"]["JobEvent"] | components["schemas"]["JobProgressEvent"] | components["schemas"]["JobDeletedEvent"] | components["schemas"]["QueueStateEvent"] | components["schemas"]["EngineStateEvent"] | components["schemas"]["AssetEvent"] | components["schemas"]["AssetDeletedEvent"] | components["schemas"]["CatalogueChangedEvent"] | components["schemas"]["GroupChangedEvent"] | components["schemas"]["DocumentChangedEvent"] | components["schemas"]["StoryChangedEvent"] | components["schemas"]["LoraChangedEvent"] | components["schemas"]["ClipReadyEvent"] | components["schemas"]["ClipUpdatedEvent"] | components["schemas"]["ModelFetchEvent"] | components["schemas"]["TimelineUpdatedEvent"] | components["schemas"]["ProjectOpenedEvent"] | components["schemas"]["ProjectClosedEvent"] | components["schemas"]["HelloEvent"] | components["schemas"]["VramPressureEvent"] | components["schemas"]["PresetIconsChangedEvent"];
+        EventFrame: components["schemas"]["JobEvent"] | components["schemas"]["JobProgressEvent"] | components["schemas"]["JobDeletedEvent"] | components["schemas"]["QueueStateEvent"] | components["schemas"]["EngineStateEvent"] | components["schemas"]["AssetEvent"] | components["schemas"]["AssetDeletedEvent"] | components["schemas"]["CatalogueChangedEvent"] | components["schemas"]["GroupChangedEvent"] | components["schemas"]["DocumentChangedEvent"] | components["schemas"]["StoryChangedEvent"] | components["schemas"]["LoraChangedEvent"] | components["schemas"]["ClipReadyEvent"] | components["schemas"]["ClipUpdatedEvent"] | components["schemas"]["ModelFetchEvent"] | components["schemas"]["TimelineUpdatedEvent"] | components["schemas"]["ProjectOpenedEvent"] | components["schemas"]["ProjectClosedEvent"] | components["schemas"]["HelloEvent"] | components["schemas"]["VramPressureEvent"] | components["schemas"]["PresetIconsChangedEvent"] | components["schemas"]["GraphUpdatedEvent"];
         /** ExpandBody */
         ExpandBody: {
             /**
@@ -10068,6 +10094,49 @@ export interface components {
             running: boolean;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * GraphUpdated
+         * @description K2b / K3b: a graph moved — made, edited, deleted, a node in hand or made, a run ended (`event`).
+         */
+        GraphUpdated: {
+            /**
+             * Error
+             * @default null
+             */
+            error?: string | null;
+            /** Event */
+            event: string;
+            /** Id */
+            id: string;
+            /**
+             * Node
+             * @default null
+             */
+            node?: string | null;
+            /**
+             * Revision
+             * @default null
+             */
+            revision?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** GraphUpdatedEvent */
+        GraphUpdatedEvent: {
+            data: components["schemas"]["GraphUpdated"];
+            /** Seq */
+            seq: number;
+            /**
+             * T
+             * @default 0
+             */
+            t: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "graph.updated";
         };
         /** GroupChanged */
         GroupChanged: {
@@ -16344,6 +16413,8 @@ export interface components {
             created_at: string;
             /** Derived From */
             derived_from: string | null;
+            /** Draft Graph Id */
+            draft_graph_id: string | null;
             /** Finalized At */
             finalized_at: string | null;
             /** Frame Asset Id */
@@ -28116,6 +28187,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnimaticIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_draft_story_shots__sid__versions__vid__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftBody"];
             };
         };
         responses: {

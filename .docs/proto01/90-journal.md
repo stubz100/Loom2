@@ -18328,3 +18328,19 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   audits clean; e2e "a final shot (D111…)" (now also checks a tile's declared name and the render's depth choices, and screenshots both) and
   "a take's composition (RS6a…)" pass alone. Screenshots: `engine/spikes/out/k1/k1d-passes.png`, `k1d-render.png`. Next: K1e (Edit's AI tab,
   its 16 owed fields).
+
+## 2026-11-30 09:20 — K1e: Edit's AI tab shows the fields it owed, from their declarations — the exposure audit's owed list is empty (proto03 11)
+
+- Declared on their recipes (`recipes.py`): Refine's `steps`, `loras`, `te_device`; Inpaint's (and Outpaint's) `loras`, `max_pixels`,
+  `te_device`; the detailed Upscale's `steps`, `te_device`; Select's `threshold`, `refine_iterations`, `max_size`; Instruct's `max_pixels`.
+  New in a declaration: fixed choices on a text field (the encoder's device: the GPU · the CPU) and the engine sizes shown in MP (`scale`).
+  The four `Keypoints` fields (the body fit's reader) are allowed: a measurement with the measured settings, not a picture the author makes.
+- Edit: `DeclField` draws one declared row in the AI grid (label and ?, range, step, unit, choices; a number with no default blank as
+  "the model's"; setting the default stores nothing); the rows sit in each operation's Advanced fold (rule 11), Instruct and Select gaining
+  one. Make's LoRA slots became `LoraSlotsView` + `useLoraOptions` (Make's wrapper unchanged in behaviour), used by Inpaint / Outpaint and
+  Refine. `aiRecipes` sends each new field only when set — left alone, the server runs the declared default (T8).
+- Audit: `exposure_audit` 132 shown, 0 owed (was 16), 36 allowed; K1's ratchet lowered to 116 (16 of 132 settings declared).
+- Tests: Python +1 (owed empty, the declarations), Vitest +3 (the recipes send only what is set, `DeclField`); offline 980 passed, Vitest
+  854 passed (3 skipped), lint, typecheck, build and the audits clean. e2e "the model card everywhere (D186…)" alone, extended: Refine's
+  Advanced shows steps blank as the model's, the encoder on the GPU, the LoRA slots; steps 12 and the CPU set, AI ▶ Refine queues an i2i job
+  with steps 12 and te_device cpu. Screenshot `engine/spikes/out/k1/k1e-refine-advanced.png`. Next: K1f (Make, the clip panel).

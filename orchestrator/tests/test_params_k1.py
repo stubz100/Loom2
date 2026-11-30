@@ -107,3 +107,23 @@ def test_post_pass_and_render_settings_are_declared():
     rs = {x.key: x for x in declare("render_settings")}
     assert all(x.declared for x in rs.values())
     assert [o.label for o in rs["depth"].options] == ["8 bits", "16 bits", "32 bits (float)"] and rs["alpha"].kind == "toggle"
+
+
+def test_edit_ai_fields_declared_and_nothing_owed():
+    """K1e: Edit's AI tab's twelve owed fields are declared (the encoder's device as fixed choices, the engine sizes shown in MP) and the
+    Keypoints four allowed — the exposure audit's owed list is empty."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import exposure_audit
+    assert exposure_audit.OWED == {}
+    for kind, keys in (("i2i", ("steps", "loras", "te_device")), ("inpaint", ("loras", "max_pixels", "te_device")), ("upscale", ("steps", "te_device")),
+                       ("segment", ("threshold", "refine_iterations", "max_size")), ("instruct", ("max_pixels",))):
+        ps = {x.key: x for x in declare(kind)}
+        for k in keys:
+            assert ps[k].declared, f"{kind}.{k}"
+    te = {x.key: x for x in declare("i2i")}["te_device"]
+    assert te.kind == "choice" and [o.value for o in te.options] == ["default", "cpu"]
+    mp = {x.key: x for x in declare("inpaint")}["max_pixels"]
+    assert (mp.unit, round(mp.min * mp.scale, 4), round(mp.max * mp.scale, 4)) == ("MP", 0.0625, 4.0)
+    assert all(x.role == "allowed" for x in declare("keypoints") if x.key in ("model_id", "boxes", "inset", "matte"))

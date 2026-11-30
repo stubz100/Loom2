@@ -10365,7 +10365,10 @@ export interface components {
              * @default null
              */
             layer_id?: string | null;
-            /** Loras */
+            /**
+             * Loras
+             * @description LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.
+             */
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Margin Pct
@@ -10404,6 +10407,7 @@ export interface components {
             source?: "visible" | "active" | "selection";
             /**
              * Steps
+             * @description The refine's sampling steps. Blank: the model's own for an edit (its preset).
              * @default null
              */
             steps?: number | null;
@@ -10414,6 +10418,7 @@ export interface components {
             strength?: number;
             /**
              * Te Device
+             * @description Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.
              * @default null
              */
             te_device?: string | null;
@@ -11074,7 +11079,10 @@ export interface components {
              * @constant
              */
             kind?: "inpaint";
-            /** Loras */
+            /**
+             * Loras
+             * @description LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.
+             */
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Margin Pct
@@ -11088,6 +11096,7 @@ export interface components {
             mask_blob?: string | null;
             /**
              * Max Pixels
+             * @description The most the engine paints at, in megapixels — about 1 MP, the headroom this card keeps (a 2 MP paint lost the display driver, 2026-10-05); a larger area is painted at this size and scaled back.
              * @default 1048576
              */
             max_pixels?: number;
@@ -11141,6 +11150,7 @@ export interface components {
             seeds?: number[];
             /**
              * Te Device
+             * @description Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.
              * @default null
              */
             te_device?: string | null;
@@ -11190,6 +11200,7 @@ export interface components {
             layer_id?: string | null;
             /**
              * Max Pixels
+             * @description The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the picture's size.
              * @default 1048576
              */
             max_pixels?: number;
@@ -14920,6 +14931,7 @@ export interface components {
             loras?: components["schemas"]["LoraRef"][];
             /**
              * Max Size
+             * @description The longer side the picture is read at; both select models work at 1024. Larger finds smaller things and takes longer; the mask is scaled back to the picture.
              * @default 1024
              */
             max_size?: number;
@@ -14946,6 +14958,7 @@ export interface components {
             }[];
             /**
              * Refine Iterations
+             * @description How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.
              * @default 2
              */
             refine_iterations?: number;
@@ -14958,6 +14971,7 @@ export interface components {
             text?: string;
             /**
              * Threshold
+             * @description How sure SAM 3 must be of what it finds — lower takes more, higher less.
              * @default 0.5
              */
             threshold?: number;
@@ -17659,6 +17673,7 @@ export interface components {
             source?: "visible" | "active";
             /**
              * Steps
+             * @description The detailed upscale's sampling steps on each tile. Blank: the model's own for an edit (its preset).
              * @default null
              */
             steps?: number | null;
@@ -17669,6 +17684,7 @@ export interface components {
             strength?: number;
             /**
              * Te Device
+             * @description Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.
              * @default null
              */
             te_device?: string | null;

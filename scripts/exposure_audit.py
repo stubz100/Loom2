@@ -59,25 +59,11 @@ from loom2.params import ALLOW, STRUCTURAL, declare, model_name, recipe_models  
 
 # K1's ratchet: setting fields whose declaration (a label and help on the recipe's field) is not written yet. It may only go down; K1 closes
 # at 0. Lower it when a wave declares more.
-UNDECLARED_MAX = 132
+UNDECLARED_MAX = 116
 
 OWED: dict[str, str] = {
-    "Keypoints.model_id": "RS9 — the body fit's form, or allowed as a measurement",
-    "Keypoints.boxes": "RS9 — as above",
-    "Keypoints.inset": "RS9 — as above",
-    "Keypoints.matte": "RS9 — as above",
-    "I2I.steps": "RS9 — Edit's AI tab",
-    "I2I.loras": "RS9 — Edit's AI tab (Make has the slots)",
-    "I2I.te_device": "RS9 — Edit's AI tab (Make has it)",
-    "Inpaint.loras": "RS9 — Edit's AI tab",
-    "Inpaint.te_device": "RS9 — Edit's AI tab",
-    "Upscale.steps": "RS9 — Edit's Upscale (the refine pass)",
-    "Upscale.te_device": "RS9 — Edit's Upscale",
-    "Segment.max_size": "RS9 — Edit's Select",
-    "Inpaint.max_pixels": "RS9 — Edit's AI tab",
-    "Instruct.max_pixels": "RS9 — Edit's AI tab",
-    "Segment.threshold": "RS9 — Edit's Select",
-    "Segment.refine_iterations": "RS9 — Edit's Select",
+    # K1e (2026-11-30): empty — Edit's AI tab shows its twelve through their declarations, the Keypoints four are allowed (params.ALLOW).
+    # The list only shrinks: a new hidden field is given a form, a reason or a wave.
 }
 
 # jobs the server builds with fixed values (proto02 05 §A) — printed, struck as their run forms land

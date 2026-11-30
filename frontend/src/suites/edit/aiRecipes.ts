@@ -57,6 +57,10 @@ export function aiModels({ p, caps }: Pick<AiCtx, 'p' | 'caps'>) {
 /** The candidate count an operation starts with when the tab switches to it (hero models are slow: 2). */
 export const opCandidates = (c: Pick<AiCtx, 'p' | 'caps'>, op: AiOp): number => op === 'inpaint' || op === 'outpaint' || op === 'refine' ? (aiModels(c).heroFor(op) ? 2 : 4) : op === 'instruct' ? 2 : 1   // D151: ≈ 32 s a candidate
 
+/** K1e (D210, G2): the declared fields a run sends only when the author set them — absent, the server runs the declared default. */
+const set = <T,>(v: T | null | undefined) => (v == null ? undefined : v)
+const segTuning = (p: AiPanelState) => ({ refine_iterations: set(p.selRefineIter), max_size: set(p.selMaxSize) })
+
 /** AI Select with the panel's tool and prompt (D63 / D65): the subject matte by default, a prompted tool (text / points / box) where offered. */
 export function selectPlan(c: AiCtx) {
   const { p, caps, aiPrompt } = c
@@ -69,7 +73,7 @@ export function selectPlan(c: AiCtx) {
     : sam && p.selMode === 'text' && !p.selText.trim() ? 'type what to select in find' : sam && p.selMode === 'points' && !pos ? 'click the subject on the canvas (Alt-click excludes)'
     : sam && p.selMode === 'box' && !aiPrompt.box ? 'drag a box on the canvas' : null
   const recipe = (): DocumentRecipe => ({ kind: 'segment', model_id: toolId, mode: sam ? p.selMode : 'subject', text: p.selText, points: aiPrompt.points, box: aiPrompt.box,
-    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0] }) as DocumentRecipe
+    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0], ...segTuning(p) }) as DocumentRecipe
   return { subjectId, promptId, toolId, toolModes, sam, reason, recipe }
 }
 
@@ -79,7 +83,7 @@ export function subjectPlan(c: AiCtx) {
   const toolId = segmentTool('subject', c.caps) ?? ''
   const reason = !c.doc ? 'no document' : !toolId ? 'no subject matte offered' : c.health(toolId) === 'missing' ? `weights missing: fetch ${toolId} in Models` : null
   const recipe = (): DocumentRecipe => ({ kind: 'segment', model_id: toolId, mode: 'subject', text: '', points: [], box: null,
-    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0] }) as DocumentRecipe
+    threshold: p.selThreshold, op: p.selOp, expand: p.selExpand, feather: p.selFeather, edge_refine: p.selRefine ? c.refineParams() : null, seeds: [0], ...segTuning(p) }) as DocumentRecipe
   return { toolId, reason, recipe }
 }
 
@@ -112,12 +116,14 @@ export function aiRecipe(c: AiCtx, op: AiOp, seeds: number[] = aiSeeds(c.p)): Do
   const m = aiModels(c)
   const base = { seeds, prompt_text: p.prompt }
   const deck = (mid: string) => (m.refsMax(mid) > 0 && p.refs.length ? { refs: p.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), ref_max_px: p.refMaxPx } : {})   // D152
-  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : deck(m.inpaintModel)), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
-  if (op === 'outpaint') return { kind: 'inpaint', mode: 'outpaint', model_id: m.outpaintId, te_id: m.teId(m.outpaintId), outpaint: p.pad, feather: p.feather, prompt_mode: p.promptMode, ...deck(m.outpaintId), ...base } as DocumentRecipe
-  if (op === 'refine') return { kind: 'i2i', model_id: m.refineModel, te_id: m.teId(m.refineModel), source: p.refineSource, layer_id: activeId, strength: p.strength, margin_pct: p.margin, feather: p.feather, match_colour: p.matchColour, ...deck(m.refineModel), ...base } as DocumentRecipe
-  if (op === 'instruct') return { kind: 'instruct', model_id: m.instructModel ?? '', source: p.instructSource, layer_id: activeId, ...base } as DocumentRecipe   // D151
+  const lora = (l: AiPanelState['inpaintLoras']) => (l.length ? { loras: l } : {})                     // K1e: the AI tab's LoRA slots
+  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), te_device: set(p.teDevice), max_pixels: set(p.inpaintMaxPx), ...(m.mode === 'quick_remove' ? {} : lora(p.inpaintLoras)), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : deck(m.inpaintModel)), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
+  if (op === 'outpaint') return { kind: 'inpaint', mode: 'outpaint', model_id: m.outpaintId, te_id: m.teId(m.outpaintId), te_device: set(p.teDevice), max_pixels: set(p.inpaintMaxPx), ...lora(p.inpaintLoras), outpaint: p.pad, feather: p.feather, prompt_mode: p.promptMode, ...deck(m.outpaintId), ...base } as DocumentRecipe
+  if (op === 'refine') return { kind: 'i2i', model_id: m.refineModel, te_id: m.teId(m.refineModel), te_device: set(p.teDevice), steps: set(p.refineSteps), ...lora(p.refineLoras), source: p.refineSource, layer_id: activeId, strength: p.strength, margin_pct: p.margin, feather: p.feather, match_colour: p.matchColour, ...deck(m.refineModel), ...base } as DocumentRecipe
+  if (op === 'instruct') return { kind: 'instruct', model_id: m.instructModel ?? '', source: p.instructSource, layer_id: activeId, max_pixels: set(p.instructMaxPx), ...base } as DocumentRecipe   // D151
   return { kind: 'upscale', model_id: m.upscaleModel, source: p.upscaleSource, layer_id: activeId, as_layer: p.asLayer, seeds: p.refineTiled ? seeds.slice(0, 1) : [0],
-    refine: p.refineTiled, refine_model_id: m.tiledModel, te_id: p.refineTiled ? m.teId(m.tiledModel) : undefined, strength: p.tiledStrength, tile: p.tile, overlap: p.overlap, prompt_text: p.prompt } as DocumentRecipe
+    refine: p.refineTiled, refine_model_id: m.tiledModel, te_id: p.refineTiled ? m.teId(m.tiledModel) : undefined,
+    te_device: p.refineTiled ? set(p.teDevice) : undefined, steps: p.refineTiled ? set(p.upscaleSteps) : undefined, strength: p.tiledStrength, tile: p.tile, overlap: p.overlap, prompt_text: p.prompt } as DocumentRecipe
 }
 
 /** An AI layer's recipe made runnable again with a new seed (Properties › AI recipe › Re-run): the per-run fields are dropped. */

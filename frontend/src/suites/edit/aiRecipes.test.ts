@@ -216,3 +216,33 @@ describe('the reference deck (D152)', () => {
     expect(isEnabled(command('edit.ai.clearRefs')!)).toBe(false)
   })
 })
+
+describe('K1e: the fields the AI tab owed, sent only when the author set them', () => {
+  it('sends nothing new by default — the server runs the declared defaults', () => {
+    const json = (op: AiOp, p: Partial<AiPanelState> = {}) => JSON.parse(JSON.stringify(aiRecipe(ctx({ hasSel: true }, p), op))) as Record<string, unknown>
+    for (const op of ['inpaint', 'outpaint', 'refine', 'upscale', 'instruct'] as AiOp[]) {
+      const r = json(op, { pad: { left: 0, top: 0, right: 64, bottom: 0 }, refineTiled: true })
+      for (const k of ['te_device', 'steps', 'loras', 'max_pixels']) expect(r[k], `${op}.${k}`).toBeUndefined()
+    }
+    const s = JSON.parse(JSON.stringify(selectPlan(ctx()).recipe())) as Record<string, unknown>
+    expect([s.refine_iterations, s.max_size]).toEqual([undefined, undefined])
+  })
+
+  it('sends each when set', () => {
+    const lora = [{ model_id: 'my-lora', strength: 0.8 }]
+    const inp = aiRecipe(ctx({ hasSel: true }, { teDevice: 'cpu', inpaintMaxPx: 2_097_152, inpaintLoras: lora }), 'inpaint') as unknown as Record<string, unknown>
+    expect([inp.te_device, inp.max_pixels, inp.loras]).toEqual(['cpu', 2_097_152, lora])
+    const ref = aiRecipe(ctx({}, { refineSteps: 12, refineLoras: lora }), 'refine') as unknown as Record<string, unknown>
+    expect([ref.steps, ref.loras]).toEqual([12, lora])
+    const up = aiRecipe(ctx({}, { refineTiled: true, upscaleSteps: 6, teDevice: 'cpu' }), 'upscale') as unknown as Record<string, unknown>
+    expect([up.steps, up.te_device]).toEqual([6, 'cpu'])
+    const upPlain = JSON.parse(JSON.stringify(aiRecipe(ctx({}, { refineTiled: false, upscaleSteps: 6 }), 'upscale'))) as Record<string, unknown>
+    expect(upPlain.steps).toBeUndefined()                                                               // no detailed pass: no steps
+    const ins = aiRecipe(ctx({}, { instructMaxPx: 524_288, prompt: 'dusk' }), 'instruct') as unknown as Record<string, unknown>
+    expect(ins.max_pixels).toBe(524_288)
+    const seg = selectPlan(ctx({}, { selRefineIter: 4, selMaxSize: 2048 })).recipe() as unknown as Record<string, unknown>
+    expect([seg.refine_iterations, seg.max_size]).toEqual([4, 2048])
+    const ca = { ...CAPS, content_aware: { available: true } } as unknown as Capabilities                 // Quick remove exists only with the content-aware tool
+    expect(aiRecipe(ctx({ hasSel: true, caps: ca }, { mode: 'quick_remove', inpaintLoras: lora }), 'inpaint')).not.toHaveProperty('loras')   // no model: no LoRA
+  })
+})

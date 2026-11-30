@@ -5147,6 +5147,20 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   await page.getByRole('button', { name: 'Refine', exact: true }).click()
   await expect(page.locator('[data-testid="ai-refine-models"] .model-card.active')).toHaveCount(1)
   await page.screenshot({ path: 'node_modules/.e2e/d186-cards.png' })
+  // K1e (D210, G2): Refine's Advanced shows the fields it owed, from their declarations; set, they reach the job
+  const adv = page.locator('#edit-sec-ai .ai-advanced')
+  if (await adv.locator('.props-head').getAttribute('aria-expanded') !== 'true') await adv.locator('.props-head').click()
+  const steps = adv.locator('[data-decl="i2i.steps"]')
+  await expect(steps).toHaveAttribute('placeholder', "the model's")
+  await expect(adv.locator('[data-decl="i2i.te_device"] button.active')).toHaveText('the GPU')
+  await expect(adv.locator('.lora-slots h4')).toContainText('LORA SLOTS')
+  await steps.fill('12')
+  await adv.locator('[data-decl="i2i.te_device"] button', { hasText: 'the CPU' }).click()
+  await adv.screenshot({ path: 'node_modules/.e2e/k1e-refine-advanced.png' })
+  const refineBefore = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
+  await page.locator('button.primary', { hasText: /^AI ▶ Refine/ }).click()
+  await expect.poll(async () => (await api<{ items: { id: string; recipe: { kind: string; steps?: number; te_device?: string } }[] }>('GET', '/jobs')).items
+    .filter((j) => !refineBefore.has(j.id) && j.recipe.kind === 'i2i').map((j) => [j.recipe.steps, j.recipe.te_device])[0], { timeout: 30_000 }).toEqual([12, 'cpu'])
 })
 
 test('the licence question at startup (D199): a confirmation not yet answered is asked when the app starts; Later asks again at the next start; ticked and saved it is kept and not asked again', async ({ page }) => {

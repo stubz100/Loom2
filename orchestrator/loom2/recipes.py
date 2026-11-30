@@ -136,16 +136,20 @@ class I2I(BaseModel):
     layer_id: str | None = None                   # for source == active
     prompt_text: str = ""
     strength: float = Field(0.3, ge=0.0, le=1.0)  # denoise (schedule semantics exact)
-    steps: int | None = Field(None, ge=1, le=200)
+    steps: int | None = Field(None, ge=1, le=200, json_schema_extra=p("steps", step=1, more=True),
+                              description="The refine's sampling steps. Blank: the model's own for an edit (its preset).")
     seeds: list[int] = Field(default_factory=lambda: [0])
-    loras: list[LoraRef] = Field(default_factory=list)
+    loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p("LoRA slots", more=True),
+        description="LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.")
     margin_pct: int = Field(25, ge=0, le=200)     # selection source: context ring
     feather: int = Field(8, ge=0, le=256)         # selection source: paste-back feather
     match_colour: bool = False                    # D48: undo the refine's colour drift — the result's Lab statistics mapped onto the plate's
     refs: list[RefImage] = Field(default_factory=list)   # D152: the reference deck (ReferenceLatents after the source's; Klein base and dev)
     ref_max_px: int = 1024                        # D152: references are downscaled to fit this square
                                                   # (on the context ring for a selection, over the whole image / layer otherwise)
-    te_device: str | None = None                  # CLIPLoader.device: "cpu" keeps the 8 GB encoder out of VRAM (2026-10-07 DynamicVRAM measurements)
+    te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
+        description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
+        "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device
     te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
 
 
@@ -159,11 +163,14 @@ class Inpaint(BaseModel):
     document_id: str = ""
     prompt_text: str = ""
     seeds: list[int] = Field(default_factory=lambda: [0])
-    loras: list[LoraRef] = Field(default_factory=list)
+    loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p("LoRA slots", more=True),
+        description="LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.")
     # bounds (B4): region maths run on a worker thread the queue cannot interrupt, so every size knob is capped
     margin_pct: int = Field(25, ge=0, le=200)     # context ring around the mask (% of its longer side)
     min_size: int = Field(1024, ge=0, le=4096)    # auto-upscale small regions to ≥ this on the longer side
-    max_pixels: int = Field(1_048_576, ge=65_536, le=4_194_304)   # cap on the engine image (≈ 1 MP; VRAM headroom on 16 GB, TDR 2026-10-05)
+    max_pixels: int = Field(1_048_576, ge=65_536, le=4_194_304, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
+                            description="The most the engine paints at, in megapixels — about 1 MP, the headroom this card keeps (a 2 MP paint lost the "
+                            "display driver, 2026-10-05); a larger area is painted at this size and scaled back.")   # cap on the engine image
     feather: int = Field(8, ge=0, le=256)         # paste-back feather on the result's layer mask (px)
     expand: int = Field(0, ge=0, le=256)          # grow the mask before sampling (px)
     blend: Literal["feather", "seamless"] = "feather"   # D47: seamless = Poisson-clone onto the plate inside the feathered edge
@@ -174,7 +181,9 @@ class Inpaint(BaseModel):
     ref_max_px: int = 1024                        # D152: references are downscaled to fit this square
     image_blob: str | None = None                 # 10 §13 shape kept for blob-fed callers; unused with document_id
     mask_blob: str | None = None
-    te_device: str | None = None                  # CLIPLoader.device (see I2I)
+    te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
+        description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
+        "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device (see I2I)
     te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
 
 
@@ -195,9 +204,12 @@ class Upscale(BaseModel):
     strength: float = Field(0.25, ge=0.05, le=0.8)
     tile: int = Field(1024, ge=256, le=2048)
     overlap: int = Field(128, ge=0, le=512)
-    steps: int | None = Field(None, ge=1, le=100)
+    steps: int | None = Field(None, ge=1, le=100, json_schema_extra=p("steps", step=1, more=True),
+                              description="The detailed upscale's sampling steps on each tile. Blank: the model's own for an edit (its preset).")
     prompt_text: str = ""
-    te_device: str | None = None                  # CLIPLoader.device for the refine's encoder (see I2I)
+    te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),
+        description="Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a "
+        "large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.")   # CLIPLoader.device for the refine's encoder (see I2I)
     te_id: str | None = None                      # text encoder override: the preset's encoder or one of /capabilities.te_alternates (a .gguf loads through CLIPLoaderGGUF)
 
 
@@ -222,13 +234,17 @@ class Segment(BaseModel):
     text: str = ""
     points: list[dict[str, int]] = Field(default_factory=list)   # {x, y, label}: label 1 = include, 0 = exclude
     box: list[int] | None = None                  # [x0, y0, x1, y1]
-    threshold: float = Field(0.5, ge=0.0, le=1.0)
-    refine_iterations: int = Field(2, ge=0, le=5)
+    threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p("threshold", step=0.05),
+                             description="How sure SAM 3 must be of what it finds — lower takes more, higher less.")
+    refine_iterations: int = Field(2, ge=0, le=5, json_schema_extra=p("refine passes", step=1, more=True),
+                                   description="How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.")
     op: Literal["replace", "add", "subtract", "intersect"] = "replace"   # how the mask joins the current selection
     expand: int = Field(0, ge=-256, le=256)       # grow (> 0) or shrink (< 0) the mask, px
     feather: int = Field(0, ge=0, le=256)
     edge_refine: RefineEdge | None = None         # D45: refine the joined selection against the document composite afterwards
-    max_size: int = Field(1024, ge=256, le=2048)  # engine image longer side (both models work at 1024)
+    max_size: int = Field(1024, ge=256, le=2048, json_schema_extra=p("read at", unit="px", step=64, more=True),   # engine image longer side
+                          description="The longer side the picture is read at; both select models work at 1024. Larger finds smaller things and "
+                          "takes longer; the mask is scaled back to the picture.")
     seeds: list[int] = Field(default_factory=lambda: [0])
     loras: list[LoraRef] = Field(default_factory=list)
 
@@ -370,7 +386,9 @@ class Instruct(BaseModel):
     layer_id: str | None = None                   # for source == active
     prompt_text: str = ""                         # the instruction
     seeds: list[int] = Field(default_factory=lambda: [0])
-    max_pixels: int = Field(1_048_576, ge=262_144, le=2_097_152)   # the engine image (E12: 1 MP is the model's size); the result comes back at the source's
+    max_pixels: int = Field(1_048_576, ge=262_144, le=2_097_152, json_schema_extra=p("engine size", unit="MP", step=0.25, scale=1 / 1_048_576, more=True),
+                            description="The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the "
+                            "picture's size.")   # the engine image
 
 
 class StageShot(BaseModel):

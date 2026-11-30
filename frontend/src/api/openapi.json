@@ -12075,8 +12075,13 @@
             "title": "Layer Id"
           },
           "loras": {
+            "description": "LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.",
             "items": {
               "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "label": "LoRA slots",
+              "more": true
             },
             "title": "Loras",
             "type": "array"
@@ -12144,6 +12149,12 @@
               }
             ],
             "default": null,
+            "description": "The refine's sampling steps. Blank: the model's own for an edit (its preset).",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
             "title": "Steps"
           },
           "strength": {
@@ -12163,6 +12174,24 @@
               }
             ],
             "default": null,
+            "description": "Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.",
+            "loom": {
+              "choices": [
+                {
+                  "hint": "as measured — the default",
+                  "label": "the GPU",
+                  "value": "default"
+                },
+                {
+                  "hint": "keeps the text encoder out of VRAM; slower to encode",
+                  "label": "the CPU",
+                  "value": "cpu"
+                }
+              ],
+              "kind": "choice",
+              "label": "encoder on",
+              "more": true
+            },
             "title": "Te Device"
           },
           "te_id": {
@@ -13793,8 +13822,13 @@
             "type": "string"
           },
           "loras": {
+            "description": "LoRAs loaded after the model (D25), up to four, each with its strength — the picker lists the ones that fit the model.",
             "items": {
               "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "label": "LoRA slots",
+              "more": true
             },
             "title": "Loras",
             "type": "array"
@@ -13820,6 +13854,14 @@
           },
           "max_pixels": {
             "default": 1048576,
+            "description": "The most the engine paints at, in megapixels — about 1 MP, the headroom this card keeps (a 2 MP paint lost the display driver, 2026-10-05); a larger area is painted at this size and scaled back.",
+            "loom": {
+              "label": "engine size",
+              "more": true,
+              "scale": 9.5367431640625e-07,
+              "step": 0.25,
+              "unit": "MP"
+            },
             "maximum": 4194304,
             "minimum": 65536,
             "title": "Max Pixels",
@@ -13915,6 +13957,24 @@
               }
             ],
             "default": null,
+            "description": "Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.",
+            "loom": {
+              "choices": [
+                {
+                  "hint": "as measured — the default",
+                  "label": "the GPU",
+                  "value": "default"
+                },
+                {
+                  "hint": "keeps the text encoder out of VRAM; slower to encode",
+                  "label": "the CPU",
+                  "value": "cpu"
+                }
+              ],
+              "kind": "choice",
+              "label": "encoder on",
+              "more": true
+            },
             "title": "Te Device"
           },
           "te_id": {
@@ -13988,6 +14048,14 @@
           },
           "max_pixels": {
             "default": 1048576,
+            "description": "The size the edit model redraws at, in megapixels — 1 MP is its own (E12); the result comes back at the picture's size.",
+            "loom": {
+              "label": "engine size",
+              "more": true,
+              "scale": 9.5367431640625e-07,
+              "step": 0.25,
+              "unit": "MP"
+            },
             "maximum": 2097152,
             "minimum": 262144,
             "title": "Max Pixels",
@@ -23496,6 +23564,13 @@
           },
           "max_size": {
             "default": 1024,
+            "description": "The longer side the picture is read at; both select models work at 1024. Larger finds smaller things and takes longer; the mask is scaled back to the picture.",
+            "loom": {
+              "label": "read at",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
             "maximum": 2048,
             "minimum": 256,
             "title": "Max Size",
@@ -23540,6 +23615,12 @@
           },
           "refine_iterations": {
             "default": 2,
+            "description": "How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.",
+            "loom": {
+              "label": "refine passes",
+              "more": true,
+              "step": 1
+            },
             "maximum": 5,
             "minimum": 0,
             "title": "Refine Iterations",
@@ -23559,6 +23640,11 @@
           },
           "threshold": {
             "default": 0.5,
+            "description": "How sure SAM 3 must be of what it finds — lower takes more, higher less.",
+            "loom": {
+              "label": "threshold",
+              "step": 0.05
+            },
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Threshold",
@@ -30132,6 +30218,12 @@
               }
             ],
             "default": null,
+            "description": "The detailed upscale's sampling steps on each tile. Blank: the model's own for an edit (its preset).",
+            "loom": {
+              "label": "steps",
+              "more": true,
+              "step": 1
+            },
             "title": "Steps"
           },
           "strength": {
@@ -30151,6 +30243,24 @@
               }
             ],
             "default": null,
+            "description": "Where the text encoder runs: on the GPU as every preset was measured, or on the CPU — the 8 GB encoder kept out of VRAM beside a large model (2026-10-07's DynamicVRAM measurements), the prompt slower to encode.",
+            "loom": {
+              "choices": [
+                {
+                  "hint": "as measured — the default",
+                  "label": "the GPU",
+                  "value": "default"
+                },
+                {
+                  "hint": "keeps the text encoder out of VRAM; slower to encode",
+                  "label": "the CPU",
+                  "value": "cpu"
+                }
+              ],
+              "kind": "choice",
+              "label": "encoder on",
+              "more": true
+            },
             "title": "Te Device"
           },
           "te_id": {

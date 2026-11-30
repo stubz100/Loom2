@@ -3,6 +3,7 @@
 // chosen is remembered in this browser (a per-viewer convenience; nothing breaks without it).
 import { create } from 'zustand'
 import { DEV_HOOKS } from '../../devHooks'
+import type { LoraRef } from '../generate/LoraSlots'
 
 export type AiOp = 'select' | 'inpaint' | 'refine' | 'upscale' | 'outpaint' | 'instruct'
 export type SelMode = 'subject' | 'text' | 'points' | 'box'
@@ -32,6 +33,12 @@ export interface AiPanelState {
   instructModel: string | null               // D186: the edit-by-instruction model's card (null = the build's default)
   refs: AiRef[]                              // D152: the reference deck — sent with inpaint / outpaint / refine where the model takes references
   refMaxPx: number                           // D152: references are downscaled to fit this square before upload
+  // K1e (D210, proto03 11): the fields the tab owed (G2), each declared on its recipe; null = the declared default (or the model's)
+  teDevice: string | null                    // where the text encoder runs (Inpaint, Outpaint, Refine, the detailed Upscale)
+  refineSteps: number | null; upscaleSteps: number | null
+  inpaintLoras: LoraRef[]; refineLoras: LoraRef[]
+  inpaintMaxPx: number | null; instructMaxPx: number | null
+  selRefineIter: number | null; selMaxSize: number | null
 }
 
 export const AI_DEFAULT: AiPanelState = {
@@ -41,6 +48,7 @@ export const AI_DEFAULT: AiPanelState = {
   refineTiled: false, tiledModel: '', tiledStrength: 0.25, tile: 1024, overlap: 128,
   pad: { left: 0, top: 0, right: 256, bottom: 0 }, teId: null,
   selModel: null, selMode: 'subject', selText: '', selThreshold: 0.5, selOp: 'replace', selExpand: 0, selFeather: 2, selRefine: false, blend: 'feather', matchColour: false, prefill: false, instructSource: 'visible', instructModel: null, refs: [], refMaxPx: 1024,
+  teDevice: null, refineSteps: null, upscaleSteps: null, inpaintLoras: [], refineLoras: [], inpaintMaxPx: null, instructMaxPx: null, selRefineIter: null, selMaxSize: null,
 }
 
 const OP_KEY = 'loom2.edit.aiOp'

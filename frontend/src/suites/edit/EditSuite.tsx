@@ -1,5 +1,8 @@
 // Edit suite (10): toolbox and tool options in the Panel, zoom/overlay strip, PixiJS stage, inspector with
 // Layers / Properties / History / Info; Save (the document and a Catalogue version, D95) · Export as the pinned primary actions.
+import { DeclField } from './DeclField'
+import { LoraSlotsView, useLoraOptions, type LoraRef } from '../generate/LoraSlots'
+import { paramOf } from '../../frame/params'
 import { Ellipsis, Eye, EyeOff, Link2, Lock, LockOpen, SlidersHorizontal, Sparkles, Trash2, Unlink2, X } from 'lucide-react'
 import { Help } from '../../frame/Help'
 import { PresetPanel } from '../../frame/PresetPanel'
@@ -470,6 +473,10 @@ function SelectControls({ compact = false }: { compact?: boolean }) {
       <Slider label="expand" value={p.selExpand} min={-64} max={64} step={1} unit="px" onChange={(v) => setP({ selExpand: v })} />
       <Slider label="feather" value={p.selFeather} min={0} max={64} step={1} unit="px" onChange={(v) => setP({ selFeather: v })} />
       <label /><label className="chk" title="soft, image-aware edges after the mask joins the selection — the Selection panel's Refine edge settings"><input type="checkbox" checked={p.selRefine} onChange={(e) => setP({ selRefine: e.target.checked })} /> refine edge</label>
+      <div className="full ai-advanced"><Section id="ai-advanced-select" title="Advanced" defaultOpen={false}><div className="tool-opts">{/* K1e: Segment's declared fields */}
+        {sam && <DeclField kind="segment" k="refine_iterations" value={p.selRefineIter} onChange={(v) => setP({ selRefineIter: v as number | null })} />}
+        <DeclField kind="segment" k="max_size" value={p.selMaxSize} onChange={(v) => setP({ selMaxSize: v as number | null })} />
+      </div></Section></div>
       <label /><div style={{ display: 'flex', gap: 6 }}><AiRunButton id="edit.ai.select" reason={reason} className="primary" title="AI Select">Select ▶</AiRunButton>{!compact && <AiRunButton id="edit.ai.stage" reason={reason} title="add to the queue and run it later — Run now in the Dock">Queue</AiRunButton>}</div>
       {reason && <span className="hint full">{reason}</span>}
       <Help className="full" text={sam ? 'A tool on the canvas: click adds an include point, Alt-click an exclude point, drag draws a box · the mask joins the selection as chosen (SAM 3 ≈ 3 s warm)' : 'BiRefNet matte of the main subject (≈ 2 s warm) · for a background swap: Select, then invert the selection (Selection panel) and Inpaint'} />
@@ -556,6 +563,9 @@ function AiTab() {
 </>}
           {advanced('inpaint', <>
           {mode !== 'quick_remove' && <EncoderPick model={inpaintModel} />}
+          {mode !== 'quick_remove' && <DeclField kind="inpaint" k="te_device" value={p.teDevice} onChange={(v) => setP({ teDevice: v as string | null })} />}
+          {mode !== 'quick_remove' && <DeclField kind="inpaint" k="max_pixels" value={p.inpaintMaxPx} onChange={(v) => setP({ inpaintMaxPx: v as number | null })} />}
+          {mode !== 'quick_remove' && <div className="full"><AiLoraSlots kind="inpaint" model={inpaintModel} loras={p.inpaintLoras} onChange={(l) => setP({ inpaintLoras: l })} /></div>}
           {p.mode !== 'fill_match' && p.mode !== 'remove' && p.mode !== 'quick_remove' && <><label>LanPaint</label><div className="segmented"><button className={p.promptMode === 'image_first' ? 'active' : ''} onClick={() => setP({ promptMode: 'image_first' })}>image first</button><button className={p.promptMode === 'prompt_first' ? 'active' : ''} onClick={() => setP({ promptMode: 'prompt_first' })}>prompt first</button></div></>}
           <Slider label="margin" value={p.margin} min={0} max={100} step={1} unit="%" onChange={(v) => setP({ margin: v })} />
           <Slider label="min size" value={p.minSize} min={512} max={2048} step={64} unit="px" onChange={(v) => setP({ minSize: v })} />
@@ -572,6 +582,9 @@ function AiTab() {
           <label>model</label><ModelCards label="outpaint model" testId="ai-outpaint-models" items={cards(outpaintIds)} value={outpaintModel} onPick={(id) => setP({ outpaintModel: id, candidates: candidatesFor(id) })} />{/* D186: LanPaint on the card's model; the hero (dev) is slow, best detail */}
           {advanced('outpaint', <>
           <EncoderPick model={outpaintModel} />
+          <DeclField kind="inpaint" k="te_device" value={p.teDevice} onChange={(v) => setP({ teDevice: v as string | null })} />
+          <DeclField kind="inpaint" k="max_pixels" value={p.inpaintMaxPx} onChange={(v) => setP({ inpaintMaxPx: v as number | null })} />
+          <div className="full"><AiLoraSlots kind="inpaint" model={outpaintModel} loras={p.inpaintLoras} onChange={(l) => setP({ inpaintLoras: l })} /></div>
           <Slider label="feather" value={p.feather} min={0} max={64} step={1} unit="px" onChange={(v) => setP({ feather: v })} />
           </>)}
         </>}
@@ -583,6 +596,9 @@ function AiTab() {
           <RefSlotsAi model={refineModel} />
           {advanced('refine', <>
           <EncoderPick model={refineModel} />
+          <DeclField kind="i2i" k="steps" value={p.refineSteps} onChange={(v) => setP({ refineSteps: v as number | null })} />
+          <DeclField kind="i2i" k="te_device" value={p.teDevice} onChange={(v) => setP({ teDevice: v as string | null })} />
+          <div className="full"><AiLoraSlots kind="i2i" model={refineModel} loras={p.refineLoras} onChange={(l) => setP({ refineLoras: l })} /></div>
           {p.refineSource === 'selection' && <Slider label="feather" value={p.feather} min={0} max={64} step={1} unit="px" onChange={(v) => setP({ feather: v })} />}
           <label /><label className="chk" title="undo the refine's colour drift: the result's colour statistics are mapped onto the original's — around the selection, or over the whole image / layer"><input type="checkbox" checked={p.matchColour} onChange={(e) => setP({ matchColour: e.target.checked })} /> match colour to the original</label>
           </>)}
@@ -591,6 +607,7 @@ function AiTab() {
           <label>model</label><ModelCards label="instruct model" testId="ai-instruct-models" time items={cards(instructIds, (id) => caps?.instruct?.models?.[id]?.label.split(' · ')[0] ?? id)} value={instructModel} onPick={(id) => setP({ instructModel: id })} />{/* D186 */}
           <label>on</label><div className="segmented">{(['visible', 'active'] as const).map((s) => <button key={s} className={p.instructSource === s ? 'active' : ''} onClick={() => setP({ instructSource: s })}>{s}</button>)}</div>
           <label>change</label><textarea value={p.prompt} rows={3} placeholder={'what to change: "make it dusk, the lamps lit", "snow on the street", "a lantern in her hand"'} onChange={(e) => setP({ prompt: e.target.value })} />
+          {advanced('instruct', <DeclField kind="instruct" k="max_pixels" value={p.instructMaxPx} onChange={(v) => setP({ instructMaxPx: v as number | null })} />)}
           <Help className="full" text={`${caps?.instruct?.models?.[caps.instruct.default ?? '']?.label ?? 'The edit model'} redraws the whole picture (or the active layer) from your instruction at about 1 megapixel and lands it as a new layer, ${caps?.instruct?.models?.[caps.instruct.default ?? '']?.seconds ?? 32} s a candidate. It follows meaning a mask cannot say — the time of day, the weather, a thing in a hand, a costume — and keeps the composition; for a precise area, Inpaint with a selection does better, and it does not remove things (Remove does).`} />
         </>}
         {p.op === 'upscale' && <>
@@ -601,6 +618,8 @@ function AiTab() {
           {p.refineTiled && <>
             <label>model</label><ModelCards label="tiled refine model" testId="ai-tiled-models" items={cards(tiledIds, (id) => i2iName(id, true))} value={tiledModel} onPick={(id) => setP({ tiledModel: id })} />{/* D186 */}
             <EncoderPick model={tiledModel} />
+            <DeclField kind="upscale" k="steps" value={p.upscaleSteps} onChange={(v) => setP({ upscaleSteps: v as number | null })} />
+            <DeclField kind="upscale" k="te_device" value={p.teDevice} onChange={(v) => setP({ teDevice: v as string | null })} />
             <Slider label="strength" value={p.tiledStrength} min={0.05} max={0.6} step={0.01} onChange={(v) => setP({ tiledStrength: v })} />
             <Slider label="tile" value={p.tile} min={512} max={2048} step={64} unit="px" onChange={(v) => setP({ tile: v })} />
             <Slider label="overlap" value={p.overlap} min={0} max={256} step={16} unit="px" onChange={(v) => setP({ overlap: v })} />
@@ -681,6 +700,13 @@ function DocumentsTab() {
       </div>
     </div>
   )
+}
+
+/** K1e (D210, G2): the AI tab's LoRA slots — Make's view on the operation's own list; the title's help is the recipe field's declaration. */
+function AiLoraSlots({ kind, model, loras, onChange }: { kind: string; model: string; loras: LoraRef[]; onChange: (l: LoraRef[]) => void }) {
+  const opts = useLoraOptions(model)
+  const d = paramOf(useSession((s) => s.capabilities?.params?.[kind]), 'loras')
+  return <LoraSlotsView opts={opts} loras={loras} onChange={onChange} title={(d?.label ?? 'LoRA slots').toUpperCase()} help={d?.help} />
 }
 
 /** D31: the text encoder behind a Klein 9B recipe — rendered only where the model has an alternate (Q4_K_M GGUF default, fp8). */

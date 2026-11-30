@@ -49,6 +49,8 @@ ALLOW: dict[str, str] = {
     "TTS.seeds": "a voiced line has no seed today — the queue's batch seam",
     "TTS.tier": "the voice's own tier (draft / cloning), set when the voice is made (VoicesBlock)",
     "TTS.language": "the voice's own language, set when the voice is made",
+    **{f"Keypoints.{f}": "K1e — the body fit and the rig's pictures are read with the measured settings (RG1 / E62: boxes, the inset, the matte) by "
+       "the build's one reader (SDPose): a measurement, not a picture the author makes" for f in ("model_id", "boxes", "inset", "matte")},
     **{f"TrainLora.{f}": "LoRA training was taken out (D157); its recipe is removed with its leftovers in RS8 (proto02 Q21)"
        for f in ("model_id", "steps", "rank", "resolution", "lr", "seed", "trigger", "name", "setting", "seeds")},
 }
@@ -194,6 +196,8 @@ def _declare(kind: str) -> tuple[Param, ...]:
         if key == "seeds" and isinstance(default, list):
             default = default[0] if default else 0
         options = None
+        if typing.get_origin(ann) is not Literal and extra.get("kind") == "choice" and extra.get("choices"):    # K1e: a text field's fixed choices
+            options = [Choice(value=c["value"], label=c["label"], hint=c.get("hint"), sets=c.get("sets")) for c in extra["choices"]]
         if typing.get_origin(ann) is Literal:
             hints = {c["value"]: c for c in extra.get("choices", [])}
             values = list(typing.get_args(ann))

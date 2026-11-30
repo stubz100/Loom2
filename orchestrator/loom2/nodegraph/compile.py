@@ -1,17 +1,105 @@
 """Checking, ordering and fingerprinting a graph (proto03 03 §4). A node's fingerprint is its kind, its properties (defaults filled) and the
 fingerprints of what feeds it — so a change anywhere upstream changes every fingerprint below it, and those nodes show stale (D178, made
-general) while everything else keeps its take. Nothing here runs anything."""
+general) while everything else keeps its take. Nothing here runs anything.
+
+K2a (proto03 12): groups. A graph is flattened before it is checked, planned or run — a group's nodes take the ids `group/inner`, its
+`group_input` ports become what feeds the group, its `group_output` ports what the group gives — so a node inside a group keeps its own
+takes (the flat node shares them) and a fingerprint does not depend on where a node sits. K2c: the plan also says what each GPU node costs."""
 from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 from pydantic import ValidationError
 
 from .kinds import KINDS, Ctx, props_key
-from .model import FEEDS, Graph, Node, Take
+from .model import FEEDS, Graph, Node, Ref, Take, Value
+
+GROUP, GROUP_IN, GROUP_OUT = "group", "group_input", "group_output"
+STRUCTURE = (GROUP, GROUP_IN, GROUP_OUT)
+
+
+def _ports(n: Node) -> dict[str, str]:
+    """A group_input's ports (name → type), from its properties."""
+    p = n.props.get("ports") or {}
+    return {str(k): str(v) for k, v in p.items()} if isinstance(p, dict) else {}
+
+
+def _structure(g: Graph, where: str = "") -> list[str]:
+    """What flattening needs to be true: a group holds a graph, its inputs are ports its group_input declares, a reference to a group's
+    output names a port its group_output takes, a group_input's references name its ports."""
+    out: list[str] = []
+    by = {n.id: n for n in g.nodes}
+    for n in g.nodes:
+        name = f"{where}{n.id}"
+        if n.kind == GROUP:
+            if n.graph is None:
+                out.append(f"{name}: a group holds a graph")
+                continue
+            gin = [x for x in n.graph.nodes if x.kind == GROUP_IN]
+            gout = [x for x in n.graph.nodes if x.kind == GROUP_OUT]
+            if len(gin) > 1 or len(gout) > 1:
+                out.append(f"{name}: a group has at most one group_input and one group_output")
+            ports = _ports(gin[0]) if gin else {}
+            for port in n.inputs:
+                if port not in ports:
+                    out.append(f"{name}: the group has no input port {port!r}")
+            for port, typ in ports.items():
+                if typ not in FEEDS:
+                    out.append(f"{name}: the port {port!r} has no type {typ!r}")
+            out += _structure(n.graph, f"{name}/")
+        for k, r in n.inputs.items():
+            up = by.get(r.node)
+            if up is None:
+                continue                                                          # validate names it, on the flat graph
+            if up.kind == GROUP and up.graph is not None:
+                gout = next((x for x in up.graph.nodes if x.kind == GROUP_OUT), None)
+                if gout is None or r.out not in gout.inputs:
+                    out.append(f"{name}.{k}: the group {up.id} gives no {r.out!r}")
+            if up.kind == GROUP_IN and r.out not in _ports(up):
+                out.append(f"{name}.{k}: the group's input has no port {r.out!r}")
+    return out
+
+
+def flatten(g: Graph) -> Graph:
+    """The graph with every group opened: its nodes as `group/inner`, wired to what feeds the group and to what it feeds. The flat nodes
+    are shallow copies — they share their `takes` with the record's, so a take made on one is the record's."""
+    flat: list[Node] = []
+
+    def level(nodes: list[Node], prefix: str, outer: dict[str, Ref | None], seen: tuple[str, ...]) -> dict[str, Ref]:
+        by = {n.id: n for n in nodes}
+        given: dict[str, dict[str, Ref]] = {}
+
+        def opened(n: Node) -> dict[str, Ref]:
+            if n.id not in given:
+                if prefix + n.id in seen:
+                    raise ValueError(f"a loop through the group {prefix + n.id}")
+                given[n.id] = level(n.graph.nodes if n.graph else [], f"{prefix}{n.id}/", {p: src(r) for p, r in n.inputs.items()}, (*seen, prefix + n.id))
+            return given[n.id]
+
+        def src(r: Ref) -> Ref | None:
+            up = by.get(r.node)
+            if up is None:
+                return Ref(node=prefix + r.node, out=r.out)                        # dangling: validate names it
+            if up.kind == GROUP_IN:
+                return outer.get(r.out)
+            if up.kind == GROUP:
+                return opened(up).get(r.out)
+            return Ref(node=prefix + up.id, out=r.out)
+
+        for n in nodes:
+            if n.kind == GROUP:
+                opened(n)
+            elif n.kind not in (GROUP_IN, GROUP_OUT):
+                ins = {k: s for k, r in n.inputs.items() if (s := src(r)) is not None}
+                flat.append(n.model_copy(update={"id": prefix + n.id, "inputs": ins}))
+        gout = next((x for x in nodes if x.kind == GROUP_OUT), None)
+        return {p: s for p, r in (gout.inputs.items() if gout else []) if (s := src(r)) is not None}
+
+    level(g.nodes, "", {}, ())
+    return Graph.model_construct(schema_version=g.schema_version, id=g.id, name=g.name, nodes=flat, revision=g.revision)
 
 
 def _input_type(node: Node, name: str) -> str | None:
@@ -25,8 +113,7 @@ def _input_type(node: Node, name: str) -> str | None:
     return kind.inputs.get(name)
 
 
-def validate(g: Graph) -> list[str]:
-    """Every fault, in words; empty when the graph can be planned."""
+def _validate_flat(g: Graph) -> list[str]:
     out: list[str] = []
     ids = [n.id for n in g.nodes]
     if len(ids) != len(set(ids)):
@@ -65,6 +152,17 @@ def validate(g: Graph) -> list[str]:
     return out
 
 
+def validate(g: Graph) -> list[str]:
+    """Every fault, in words; empty when the graph can be planned. A node inside a group is named `group/inner`."""
+    out = _structure(g)
+    if out:
+        return out
+    try:
+        return _validate_flat(flatten(g))
+    except ValueError as e:
+        return [str(e)]
+
+
 def order(g: Graph) -> list[Node]:
     """The nodes, each after everything that feeds it (Kahn's, in the record's order where free)."""
     by = {n.id: n for n in g.nodes}
@@ -81,7 +179,7 @@ def order(g: Graph) -> list[Node]:
     return done
 
 
-def fingerprints(g: Graph, ctx: Ctx) -> dict[str, str]:
+def _fingerprints_flat(g: Graph, ctx: Ctx) -> dict[str, str]:
     fps: dict[str, str] = {}
     for n in order(g):
         kind = KINDS[n.kind]
@@ -91,6 +189,11 @@ def fingerprints(g: Graph, ctx: Ctx) -> dict[str, str]:
     return fps
 
 
+def fingerprints(g: Graph, ctx: Ctx) -> dict[str, str]:
+    """Every node's fingerprint, the flat ids (`group/inner` inside a group)."""
+    return _fingerprints_flat(flatten(g), ctx)
+
+
 @dataclass
 class Planned:
     node: Node
@@ -98,17 +201,47 @@ class Planned:
     state: Literal["done", "stale", "owed"]
     gpu: bool
     take: Take | None
+    cost: dict[str, Any] | None = None            # K2c: a GPU node not done — the queue's estimate of its recipe (seconds, vram_gb, source)
+    why: str | None = None                        # K2c: why no cost could be said (an input not known yet, the estimate refused)
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
-def plan(g: Graph, ctx: Ctx) -> list[Planned]:
-    """Each node's state: done (a take made from exactly this), stale (takes, none from this — something it reads changed), owed (none)."""
+def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
+    """Each node's state: done (a take made from exactly this), stale (takes, none from this — something it reads changed), owed (none).
+    With `costs` (and `ctx.estimate`), a GPU node not done also says what it would cost: its inputs are carried forward as what they will
+    be (a take's outputs, else the kind's `dry` outputs — no files made, no job queued) and its recipe is estimated by the queue."""
     problems = validate(g)
     if problems:
         raise ValueError("; ".join(problems))
-    fps = fingerprints(g, ctx)
-    out = []
-    for n in order(g):
+    flat = flatten(g)
+    fps = _fingerprints_flat(flat, ctx)
+    out: list[Planned] = []
+    values: dict[str, dict[str, Value]] = {}
+    for n in order(flat):
+        kind = KINDS[n.kind]
         take = next((t for t in reversed(n.takes) if t.fingerprint == fps[n.id]), None)
         state = "done" if take else "stale" if n.takes else "owed"
-        out.append(Planned(n, fps[n.id], state, KINDS[n.kind].gpu, take))
+        p = Planned(n, fps[n.id], state, kind.gpu, take)
+        if costs:
+            ins = {k: values[r.node][r.out] for k, r in n.inputs.items() if r.node in values and r.out in values[r.node]}
+            known = len(ins) == len(n.inputs)
+            props = kind.props.model_validate(n.props)
+            if take is not None:
+                values[n.id] = take.outputs
+            elif known and kind.dry is not None:
+                try:
+                    values[n.id] = kind.dry(ctx, props, ins)
+                except Exception as e:  # noqa: BLE001 — a plan says why, it does not fail
+                    p.why = str(e)
+            if take is None and kind.gpu:
+                if not known:
+                    p.why = p.why or "after what feeds it is known"
+                elif ctx.estimate is None:
+                    p.why = "no estimate here"
+                else:
+                    try:
+                        p.cost = ctx.estimate(kind.recipe(props, ins, kind.placeholders(props, ins), ctx.variant))
+                    except Exception as e:  # noqa: BLE001
+                        p.why = str(e)
+        out.append(p)
     return out

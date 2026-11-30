@@ -6458,19 +6458,6 @@
         "title": "CutUndo",
         "type": "object"
       },
-      "Deleted": {
-        "properties": {
-          "deleted": {
-            "title": "Deleted",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deleted"
-        ],
-        "title": "Deleted",
-        "type": "object"
-      },
       "DocList": {
         "properties": {
           "items": {
@@ -10702,6 +10689,107 @@
         "title": "GitInfo",
         "type": "object"
       },
+      "Graph-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/Node-Input"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "nodes"
+        ],
+        "title": "Graph",
+        "type": "object"
+      },
+      "Graph-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/Node-Output"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "name",
+          "nodes",
+          "revision"
+        ],
+        "title": "Graph",
+        "type": "object"
+      },
+      "GraphCreate": {
+        "properties": {
+          "graph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Graph-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "default": "a graph",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "title": "GraphCreate",
+        "type": "object"
+      },
       "GraphEdge": {
         "properties": {
           "from": {
@@ -10806,6 +10894,240 @@
           "seconds"
         ],
         "title": "GraphNode",
+        "type": "object"
+      },
+      "GraphPlan": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphPlanNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "vram_gb": {
+            "title": "Vram Gb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "problems",
+          "nodes",
+          "seconds",
+          "vram_gb",
+          "running"
+        ],
+        "title": "GraphPlan",
+        "type": "object"
+      },
+      "GraphPlanNode": {
+        "additionalProperties": true,
+        "description": "K2c: a node of the plan — flat id (`group/inner` inside a group), state, and what a GPU node not done costs (or why it cannot say).",
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "gpu": {
+            "title": "Gpu",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "takes": {
+            "title": "Takes",
+            "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "gpu",
+          "fingerprint",
+          "takes"
+        ],
+        "title": "GraphPlanNode",
+        "type": "object"
+      },
+      "GraphPut": {
+        "properties": {
+          "base": {
+            "minimum": 0.0,
+            "title": "Base",
+            "type": "integer"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph-Input"
+          }
+        },
+        "required": [
+          "graph",
+          "base"
+        ],
+        "title": "GraphPut",
+        "type": "object"
+      },
+      "GraphRun": {
+        "additionalProperties": true,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made": {
+            "default": 0,
+            "title": "Made",
+            "type": "integer"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "running"
+        ],
+        "title": "GraphRun",
+        "type": "object"
+      },
+      "GraphSummary": {
+        "additionalProperties": true,
+        "description": "K2b (D210, proto03 12): a graph in the project's list.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "integer"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "nodes",
+          "running"
+        ],
+        "title": "GraphSummary",
         "type": "object"
       },
       "GroupChanged": {
@@ -17904,6 +18226,131 @@
         "title": "MotionSettings",
         "type": "object"
       },
+      "Node-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "graph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Graph-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Ref-Input"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "props": {
+            "additionalProperties": true,
+            "title": "Props",
+            "type": "object"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/Take-Input"
+            },
+            "title": "Takes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "Node",
+        "type": "object"
+      },
+      "Node-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "graph": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Graph-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Ref-Output"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "props": {
+            "additionalProperties": true,
+            "title": "Props",
+            "type": "object"
+          },
+          "takes": {
+            "items": {
+              "$ref": "#/components/schemas/Take-Output"
+            },
+            "title": "Takes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "props",
+          "inputs",
+          "takes",
+          "graph"
+        ],
+        "title": "Node",
+        "type": "object"
+      },
       "NodeCreate": {
         "properties": {
           "beat_id": {
@@ -22825,6 +23272,47 @@
           }
         },
         "title": "Redraft",
+        "type": "object"
+      },
+      "Ref-Input": {
+        "additionalProperties": false,
+        "description": "A wire, seen from the input it ends at: the node and the output it comes from.",
+        "properties": {
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "out": {
+            "default": "out",
+            "title": "Out",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "title": "Ref",
+        "type": "object"
+      },
+      "Ref-Output": {
+        "additionalProperties": false,
+        "description": "A wire, seen from the input it ends at: the node and the output it comes from.",
+        "properties": {
+          "node": {
+            "title": "Node",
+            "type": "string"
+          },
+          "out": {
+            "default": "out",
+            "title": "Out",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "out"
+        ],
+        "title": "Ref",
         "type": "object"
       },
       "RefImage": {
@@ -29086,6 +29574,146 @@
         "title": "TagList",
         "type": "object"
       },
+      "Take-Input": {
+        "additionalProperties": false,
+        "description": "One making of a node: what it was made from (its fingerprint), what it made, and what it cost. Takes are kept — a new run adds one.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Job Ids",
+            "type": "array"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Value-Input"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "vram_peak_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Peak Gb"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "outputs",
+          "at"
+        ],
+        "title": "Take",
+        "type": "object"
+      },
+      "Take-Output": {
+        "additionalProperties": false,
+        "description": "One making of a node: what it was made from (its fingerprint), what it made, and what it cost. Takes are kept — a new run adds one.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "job_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Job Ids",
+            "type": "array"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Value-Output"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "vram_peak_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vram Peak Gb"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "outputs",
+          "at",
+          "seconds",
+          "job_ids",
+          "seed",
+          "vram_peak_gb"
+        ],
+        "title": "Take",
+        "type": "object"
+      },
       "TakeBody": {
         "properties": {
           "id": {
@@ -30860,6 +31488,120 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Value-Input": {
+        "additionalProperties": false,
+        "description": "An output once made: files under the project (paths relative to its root), an asset, a clip; `meta` is what later nodes read of it\n(the scene it came from, its rate, its size, the seed that made it).",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "frames",
+              "picture",
+              "clip",
+              "mask"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Value",
+        "type": "object"
+      },
+      "Value-Output": {
+        "additionalProperties": false,
+        "description": "An output once made: files under the project (paths relative to its root), an asset, a clip; `meta` is what later nodes read of it\n(the scene it came from, its rate, its size, the seed that made it).",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "frames",
+              "picture",
+              "clip",
+              "mask"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "paths",
+          "asset_id",
+          "clip_id",
+          "meta"
+        ],
+        "title": "Value",
+        "type": "object"
+      },
       "Variant": {
         "properties": {
           "asset_id": {
@@ -31968,6 +32710,19 @@
         "title": "SourceBody",
         "type": "object"
       },
+      "loom2__routes__graphs__Deleted": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "Deleted",
+        "type": "object"
+      },
       "loom2__routes__ideas__Kept": {
         "properties": {
           "idea": {
@@ -32010,6 +32765,19 @@
           }
         },
         "title": "SourceBody",
+        "type": "object"
+      },
+      "loom2__schemas__Deleted": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "Deleted",
         "type": "object"
       }
     }
@@ -33469,7 +34237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -34634,7 +35402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -35656,7 +36424,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -38036,6 +38804,371 @@
         ]
       }
     },
+    "/graphs": {
+      "get": {
+        "operationId": "graphs_list_graphs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GraphSummary"
+                  },
+                  "title": "Response Graphs List Graphs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Graphs List",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "post": {
+        "operationId": "graphs_create_graphs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Create",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/{gid}": {
+      "delete": {
+        "operationId": "graphs_delete_graphs__gid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loom2__routes__graphs__Deleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Delete",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "get": {
+        "operationId": "graphs_get_graphs__gid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Get",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "put": {
+        "operationId": "graphs_put_graphs__gid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Put",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/{gid}/plan": {
+      "get": {
+        "description": "Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why.",
+        "operationId": "graphs_plan_graphs__gid__plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Plan",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/{gid}/run": {
+      "get": {
+        "operationId": "graphs_run_state_graphs__gid__run_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Run State",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "post": {
+        "description": "Makes what is owed or stale, in the background: a node at a time, a GPU node as a job behind the queue's others.",
+        "operationId": "graphs_run_graphs__gid__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Run",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/{gid}/stop": {
+      "post": {
+        "description": "Stops after the node in hand — a GPU node's job is cancelled; what was made is kept.",
+        "operationId": "graphs_stop_graphs__gid__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Stop",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
     "/groups": {
       "post": {
         "operationId": "groups_create_groups_post",
@@ -38877,7 +40010,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -39594,7 +40727,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -40820,7 +41953,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -41610,7 +42743,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -42293,7 +43426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -42889,7 +44022,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -43074,7 +44207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -45526,7 +46659,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -45735,7 +46868,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -45962,7 +47095,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -46986,7 +48119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },
@@ -47289,7 +48422,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Deleted"
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
                 }
               }
             },

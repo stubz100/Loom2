@@ -1,5 +1,6 @@
 """The graph's record (rule 4: a file, a schema version, written atomically by its owner). Wires are kept on the input side, as a node's
-`inputs` naming the node and the output that feeds each one."""
+`inputs` naming the node and the output that feeds each one. K2a: a node of kind `group` holds a graph of its own (`graph`); inside it a
+`group_input` node gives the group's inputs (its `ports`: name → type) and a `group_output` node takes its outputs."""
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -16,7 +17,7 @@ FEEDS: dict[str, frozenset[str]] = {"frames": frozenset({"frames"}), "picture": 
 
 class Ref(BaseModel):
     """A wire, seen from the input it ends at: the node and the output it comes from."""
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     node: str
     out: str = "out"
 
@@ -24,7 +25,7 @@ class Ref(BaseModel):
 class Value(BaseModel):
     """An output once made: files under the project (paths relative to its root), an asset, a clip; `meta` is what later nodes read of it
     (the scene it came from, its rate, its size, the seed that made it)."""
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     type: Socket
     paths: list[str] = Field(default_factory=list)
     asset_id: str | None = None
@@ -34,7 +35,7 @@ class Value(BaseModel):
 
 class Take(BaseModel):
     """One making of a node: what it was made from (its fingerprint), what it made, and what it cost. Takes are kept — a new run adds one."""
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     fingerprint: str
     outputs: dict[str, Value]
     at: str
@@ -45,24 +46,29 @@ class Take(BaseModel):
 
 
 class Node(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
     kind: str
     label: str | None = None
     props: dict[str, Any] = Field(default_factory=dict)
     inputs: dict[str, Ref] = Field(default_factory=dict)
     takes: list[Take] = Field(default_factory=list)
+    graph: "Graph | None" = None                  # K2a: a group's own graph
 
 
 class Graph(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     schema_version: int = SCHEMA_VERSION
     id: str = Field(pattern=r"^grf_[A-Za-z0-9_]{1,40}$")
     name: str
     nodes: list[Node]
+    revision: int = 0                             # K2b: bumped by every write; a PUT names the revision it was made from
 
     def node(self, nid: str) -> Node:
         for n in self.nodes:
             if n.id == nid:
                 return n
         raise KeyError(nid)
+
+
+Node.model_rebuild()

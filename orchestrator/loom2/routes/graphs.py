@@ -1,0 +1,201 @@
+"""K2b / K2c (D210; proto03 12): the project's node graphs — list, make, read, edit (an edit names the revision it was made from), delete,
+the plan (each node's state and what a GPU node not done costs), run and stop. A run is the graph's runner in a thread, its GPU nodes jobs on
+the project's queue (one at a time, rule 10); the graph is held while it runs (an edit or a delete is refused), its takes are written as
+they land and `graph.updated` says so."""
+from __future__ import annotations
+
+import asyncio
+import threading
+from dataclasses import dataclass, field
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from ..nodegraph import Ctx, Graph, plan, run, validate
+from ..nodegraph.backend import InProcessBackend
+from ..nodegraph.run import Stopped
+from ..nodegraph.store import GraphStore, RevisionConflict
+from ..schemas import GraphPlan, GraphRun, GraphSummary
+from .deps import Svc
+
+router = APIRouter(tags=["graphs"])
+
+
+@dataclass
+class _Run:
+    task: asyncio.Task | None = None
+    stop: threading.Event = field(default_factory=threading.Event)
+    backend: InProcessBackend | None = None
+    node: str | None = None
+    error: str | None = None
+    made: int = 0
+
+
+_RUNS: dict[tuple[str, str], _Run] = {}
+
+
+def _key(ws: Any, gid: str) -> tuple[str, str]:
+    return (str(ws.path), gid)
+
+
+def _running(ws: Any, gid: str) -> _Run | None:
+    r = _RUNS.get(_key(ws, gid))
+    return r if r and r.task and not r.task.done() else None
+
+
+def _state(ws: Any, gid: str) -> dict[str, Any]:
+    r = _RUNS.get(_key(ws, gid))
+    live = bool(r and r.task and not r.task.done())
+    return {"id": gid, "running": live, "node": r.node if r and live else None, "error": r.error if r else None, "made": r.made if r else 0}
+
+
+class GraphCreate(BaseModel):
+    name: str = Field("a graph", min_length=1, max_length=200)
+    graph: Graph | None = None                     # a graph to keep as it is (its id kept unless taken); none: an empty one
+
+
+class GraphPut(BaseModel):
+    graph: Graph
+    base: int = Field(ge=0)                        # the revision the edit was made from
+
+
+class Deleted(BaseModel):
+    deleted: bool
+
+
+@router.get("/graphs", response_model=list[GraphSummary])
+async def graphs_list(svc: Svc):
+    ws, _, _ = svc.require_project()
+    gs = await asyncio.to_thread(GraphStore(ws.path).list)
+    return [{"id": g.id, "name": g.name, "revision": g.revision, "nodes": len(g.nodes), "running": _running(ws, g.id) is not None} for g in gs]
+
+
+@router.post("/graphs", response_model=Graph)
+async def graphs_create(svc: Svc, body: GraphCreate):
+    ws, _, _ = svc.require_project()
+    g = await asyncio.to_thread(GraphStore(ws.path).create, body.graph.model_copy(update={"name": body.graph.name or body.name}) if body.graph else None, name=body.name)
+    svc.hub.broadcast("graph.updated", {"id": g.id, "event": "created", "revision": g.revision})
+    return g
+
+
+def _get(ws: Any, gid: str) -> Graph:
+    g = GraphStore(ws.path).get(gid)
+    if g is None:
+        raise HTTPException(404, f"no graph {gid}")
+    return g
+
+
+@router.get("/graphs/{gid}", response_model=Graph)
+async def graphs_get(svc: Svc, gid: str):
+    ws, _, _ = svc.require_project()
+    return await asyncio.to_thread(_get, ws, gid)
+
+
+@router.put("/graphs/{gid}", response_model=Graph)
+async def graphs_put(svc: Svc, gid: str, body: GraphPut):
+    ws, _, _ = svc.require_project()
+    if body.graph.id != gid:
+        raise HTTPException(422, "the graph's id is not the one in the path")
+    if _running(ws, gid):
+        raise HTTPException(409, "the graph is running — stop it or wait for it before editing")
+    try:
+        g = await asyncio.to_thread(GraphStore(ws.path).put, body.graph, body.base)
+    except RevisionConflict as e:
+        raise HTTPException(409, str(e))
+    svc.hub.broadcast("graph.updated", {"id": gid, "event": "edited", "revision": g.revision})
+    return g
+
+
+@router.delete("/graphs/{gid}", response_model=Deleted)
+async def graphs_delete(svc: Svc, gid: str):
+    ws, _, _ = svc.require_project()
+    if _running(ws, gid):
+        raise HTTPException(409, "the graph is running")
+    ok = await asyncio.to_thread(GraphStore(ws.path).delete, gid)
+    if ok:
+        _RUNS.pop(_key(ws, gid), None)
+        svc.hub.broadcast("graph.updated", {"id": gid, "event": "deleted"})
+    return {"deleted": ok}
+
+
+@router.get("/graphs/{gid}/plan", response_model=GraphPlan)
+async def graphs_plan(svc: Svc, gid: str):
+    """Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why."""
+    ws, cat, q = svc.require_project()
+    g = await asyncio.to_thread(_get, ws, gid)
+    problems = await asyncio.to_thread(validate, g)
+    live = _running(ws, gid)
+    out: dict[str, Any] = {"id": gid, "revision": g.revision, "problems": problems, "nodes": [], "seconds": 0.0, "vram_gb": 0.0,
+                           "running": live is not None, "node": live.node if live else None}
+    if problems:
+        return out
+    be = InProcessBackend(ws, cat, q, asyncio.get_running_loop(), gid)
+    ctx = Ctx(root=ws.path, variant=svc.app.settings.variant, estimate=be.estimate_from_thread)
+    planned = await asyncio.to_thread(plan, g, ctx, costs=True)
+    for p in planned:
+        out["nodes"].append({"id": p.node.id, "kind": p.node.kind, "label": p.node.label, "state": "running" if live and live.node == p.node.id else p.state,
+                             "gpu": p.gpu, "fingerprint": p.fingerprint, "takes": len(p.node.takes), "cost": p.cost, "why": p.why})
+        if p.cost:
+            out["seconds"] += float(p.cost.get("seconds") or 0)
+            out["vram_gb"] = max(out["vram_gb"], float(p.cost.get("vram_gb") or 0))
+    out["seconds"] = round(out["seconds"], 1)
+    return out
+
+
+@router.get("/graphs/{gid}/run", response_model=GraphRun)
+async def graphs_run_state(svc: Svc, gid: str):
+    ws, _, _ = svc.require_project()
+    return _state(ws, gid)
+
+
+@router.post("/graphs/{gid}/run", response_model=GraphRun)
+async def graphs_run(svc: Svc, gid: str):
+    """Makes what is owed or stale, in the background: a node at a time, a GPU node as a job behind the queue's others."""
+    ws, cat, q = svc.require_project()
+    if _running(ws, gid):
+        raise HTTPException(409, "the graph is already running")
+    g = await asyncio.to_thread(_get, ws, gid)
+    problems = await asyncio.to_thread(validate, g)
+    if problems:
+        raise HTTPException(422, "; ".join(problems))
+    loop = asyncio.get_running_loop()
+    r = _Run()
+    r.backend = InProcessBackend(ws, cat, q, loop, gid)
+    store = GraphStore(ws.path)
+    ctx = Ctx(root=ws.path, backend=r.backend, variant=svc.app.settings.variant)
+
+    def event(kind: str, data: dict[str, Any]) -> None:
+        if kind == "node.making":
+            r.node = data.get("node")
+        elif kind == "node.made":
+            r.node, r.made = None, r.made + 1
+        svc.hub.broadcast("graph.updated", {"id": gid, "event": kind, **data})     # thread-safe: the hub queues onto the loop
+
+    async def go() -> None:
+        try:
+            await asyncio.to_thread(run, g, ctx, store.save_run, should_stop=r.stop.is_set, on_event=event, log=lambda s: None)
+        except Stopped:
+            r.error = "stopped"
+        except Exception as e:  # noqa: BLE001 — a run's failure is said, not raised: the queue already holds the job's own error
+            r.error = str(e)
+        finally:
+            r.node = None
+            svc.hub.broadcast("graph.updated", {"id": gid, "event": "run.ended", "error": r.error, "made": r.made})
+
+    r.task = asyncio.create_task(go())
+    _RUNS[_key(ws, gid)] = r
+    return _state(ws, gid)
+
+
+@router.post("/graphs/{gid}/stop", response_model=GraphRun)
+async def graphs_stop(svc: Svc, gid: str):
+    """Stops after the node in hand — a GPU node's job is cancelled; what was made is kept."""
+    ws, _, q = svc.require_project()
+    r = _running(ws, gid)
+    if r is None:
+        return _state(ws, gid)
+    r.stop.set()
+    if r.backend and r.backend.current_job:
+        await q.cancel(r.backend.current_job)
+    return _state(ws, gid)

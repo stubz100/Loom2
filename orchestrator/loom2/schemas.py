@@ -380,6 +380,47 @@ class ParamCaps(Open):
     declared: bool = False
 
 
+class GraphSummary(Open):
+    """K2b (D210, proto03 12): a graph in the project's list."""
+    id: str
+    name: str
+    revision: int
+    nodes: int
+    running: bool
+
+
+class GraphPlanNode(Open):
+    """K2c: a node of the plan — flat id (`group/inner` inside a group), state, and what a GPU node not done costs (or why it cannot say)."""
+    id: str
+    kind: str
+    label: str | None = None
+    state: str                                     # done · stale · owed · running
+    gpu: bool
+    fingerprint: str
+    takes: int
+    cost: dict[str, Any] | None = None
+    why: str | None = None
+
+
+class GraphPlan(Open):
+    id: str
+    revision: int
+    problems: list[str]                            # the graph cannot be planned: why (empty when it can)
+    nodes: list[GraphPlanNode]
+    seconds: float                                 # the run's sum: every GPU node not done
+    vram_gb: float                                 # the most any of them needs
+    running: bool
+    node: str | None = None                        # the node in hand while it runs
+
+
+class GraphRun(Open):
+    id: str
+    running: bool
+    node: str | None = None
+    error: str | None = None                       # the last run's end: why it stopped ("stopped" when asked to)
+    made: int = 0
+
+
 class MeshCaps(Open):
     """P18 (D84): the image → mesh model of this build, or why there is none."""
     model_id: str | None = None

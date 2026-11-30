@@ -29,6 +29,7 @@ class Ctx:
     root: Path                                   # the project folder
     backend: Backend | None = None               # None: nothing can run on the GPU (a plan, a CPU-only run)
     variant: str = "full"
+    estimate: Callable[[dict[str, Any]], dict[str, Any]] | None = None   # K2c: a recipe's cost (the queue's estimate: seconds, vram_gb)
 
 
 Outputs = dict[str, Value]
@@ -50,6 +51,8 @@ class NodeKind:
     prepare: Callable[..., dict[str, Any]] | None = None      # GPU: (ctx, props, inputs, here) → the assets the recipe names
     recipe: Callable[..., dict[str, Any]] | None = None       # GPU: (props, inputs, prepared, variant) → the recipe (pure)
     land: Callable[..., tuple[Outputs, Info]] | None = None   # GPU: (ctx, props, inputs, job, here) → outputs
+    dry: Callable[..., Outputs] | None = None    # K2c: (ctx, props, inputs) → the outputs as they will be — no file made, no job queued
+    placeholders: Callable[..., dict[str, Any]] = lambda p, i: {}   # K2c: GPU — the assets `prepare` would make, for an estimate
 
 
 def rel(ctx: Ctx, p: Path) -> str:
@@ -60,11 +63,23 @@ def files(ctx: Ctx, v: Value) -> list[Path]:
     return [ctx.root / p for p in v.paths]
 
 
+_FILE_HASH: dict[tuple[str, int, int], str] = {}                # K2c: a file's content hash, kept while its size and time stand
+
+
+def _file_hash(p: Path) -> str:
+    st = p.stat()
+    key = (str(p), st.st_size, st.st_mtime_ns)
+    if key not in _FILE_HASH:
+        _FILE_HASH[key] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return _FILE_HASH[key]
+
+
 def content_hash(paths: list[Path]) -> str:
+    """The files' contents (a plan asks often: each file is read once while it stands, a copied project is not stale)."""
     h = hashlib.sha256()
     for p in paths:
         h.update(p.name.encode())
-        h.update(p.read_bytes())
+        h.update(_file_hash(p).encode())
     return h.hexdigest()
 
 
@@ -351,20 +366,57 @@ def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple
     return {"out": Value(type="frames", paths=po, meta=meta), "cut": Value(type="frames", paths=pc, meta=meta)}, {}
 
 
+# ---- K2c: what each kind will give, before it runs (for the plan's costs) ---------------------------------------------------------------
+
+PLAN_ASSET, PLAN_CLIP = "ast_plan", "clp_plan"
+
+
+def _dry_redraw(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value]) -> Outputs:
+    meta = inputs["picture"].meta
+    w, h = (p.width, p.height) if p.width and p.height else still_size(*meta.get("size", [1280, 720]))
+    return {"out": Value(type="picture", asset_id=PLAN_ASSET, meta={**meta, "size": [w, h]})}
+
+
+def _dry_clip(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value]) -> Outputs:
+    _, w, h, frames, fps = _clip_geometry(p, inputs["guide"], ctx.variant)
+    meta = {k: v for k, v in inputs["guide"].meta.items() if k in ("final_id", "stage_id", "camera_id")}
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * frames, meta={**meta, "rate": fps, "size": [w, h]})}
+
+
+def _dry_matte(ctx: Ctx, p: MatteProps, inputs: dict[str, Value]) -> Outputs:
+    return {"out": Value(type="mask", paths=[""] * len(inputs["clip"].paths), meta=dict(inputs["clip"].meta))}
+
+
+def _dry_mask(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value]) -> Outputs:
+    return {"out": Value(type="mask", paths=[""] * len(inputs["depth"].paths), meta=dict(inputs["depth"].meta))}
+
+
+def _dry_over(ctx: Ctx, p: OverProps, inputs: dict[str, Value]) -> Outputs:
+    n = min(len(inputs["bg"].paths), len(inputs["fg"].paths))
+    meta = dict(inputs["bg"].meta)
+    return {"out": Value(type="frames", paths=[""] * n, meta=meta), "cut": Value(type="frames", paths=[""] * n, meta=meta)}
+
+
+def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
+    """A CPU kind that writes nothing (a pass read, a frame picked) is its own dry run."""
+    return lambda ctx, p, inputs: make(ctx, p, inputs, ctx.root)[0]
+
+
 # ---- the catalogue ---------------------------------------------------------------------------------------------------------------------
 
 KINDS: dict[str, NodeKind] = {k.name: k for k in [
-    NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass),
-    NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame),
+    NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass, dry=_cheap(_scene_pass)),
+    NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame, dry=_cheap(_frame)),
     NodeKind("redraw", "Redraw", {"picture": "picture"}, {"out": "picture"}, RedrawProps, gpu=True,
-             prepare=_redraw_prepare, recipe=redraw_recipe, land=_redraw_land),
+             prepare=_redraw_prepare, recipe=redraw_recipe, land=_redraw_land, dry=_dry_redraw, placeholders=lambda p, i: {"picture": PLAN_ASSET}),
     NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
-             keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land),
+             keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip,
+             placeholders=lambda p, i: {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f, _ in _keys(i)}}),
     NodeKind("matte", "Matte", {"clip": "clip"}, {"out": "mask"}, MatteProps, gpu=True, prepare=_matte_prepare, recipe=matte_recipe,
-             land=_matte_land),
-    NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth),
+             land=_matte_land, dry=_dry_matte),
+    NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),
     NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,
-             optional=frozenset({"region"}), make=_over),
+             optional=frozenset({"region"}), make=_over, dry=_dry_over),
 ]}
 
 

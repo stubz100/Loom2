@@ -48,6 +48,8 @@ line that the Tauri shell (`frontend/src-tauri/src/lib.rs`) parses for the port 
 | `tools/` | `facesim.py` (advisory identity), `fetch.py` (weights), `pngmeta.py` (import metadata), `outline.py` (a mask's outline as a polygon, D116), `upright.py` (a model's turn from its reference view undone, D109) |
 | `models/` | D65: `spec.py` (`ModelSpec`, what loom2 knows about a model, as data) and `registry.py` (the specs loaded from `specs/*.toml`, validated against the roster; `default_model`, `image_specs`, `video_specs`, `offered`) |
 | `native.py`, `heal.py` | D62: the optional PhotoCraft extension (content-aware fill, PatchMatch) and Spot Healing on top of it |
+| `params.py` | K1 (D210): one declaration per parameter — `declare(kind)` for a recipe kind or a settings record (`settings_models`), `p(...)`, `STRUCTURAL` / `ALLOW`, `/capabilities.params` (rule 9) |
+| `nodegraph/` | K0 / K2 (D210, D211; proto03 12): the node graph — `model.py` (the record: nodes with typed wires and kept takes, a `group` holding a graph), `kinds.py` (the capabilities: a GPU kind makes one recipe of today's kinds, `dry` / `placeholders` for the plan's costs), `compile.py` (`flatten` — a group's nodes as `group/inner`, sharing their takes —, `validate`, fingerprints, `plan` with costs), `run.py` (the runner: kept or made, one job at a time, stop between nodes), `store.py` (`graphs/<id>.json`, revision → 409), `backend.py` (the in-process backend: a job on the project's queue awaited on the loop from the runner's thread); routes in `routes/graphs.py` (a run is a background task; `graph.updated` events) |
 
 ## Native extension (D62)
 

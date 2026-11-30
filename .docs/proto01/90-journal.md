@@ -18394,3 +18394,26 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Tests: Python 12 in test_params_k1 (K1 closed: nothing undeclared, nothing owed); offline 984 passed, Vitest 855 passed (3 skipped);
   lint, typecheck, build and the audits (settings, exposure, model literals, agent docs) clean; e2e "Sketches' motion test (RS6c…)" alone,
   extended (the split's ? from its declaration, a screenshot). Screenshot `engine/spikes/out/k1/k1f-clip-panel.png`. Next: K2 (proto03 07).
+
+## 2026-11-30 14:46 — K2: graphs, takes and the cache in the product — groups, the store and routes, the plan's costs (proto03 12)
+
+- K2a groups: a node of kind `group` holds a graph (`Node.graph`); `group_input` declares its ports and their types, `group_output` takes
+  its outputs. `compile.flatten` opens every group before a graph is checked, fingerprinted, planned or run — the inside's nodes as
+  `group/inner`, wired to what feeds the group and what it feeds — as shallow copies that share the record's `takes`, so a take made inside a
+  group lands on the record's node, and a node moved into a group keeps its fingerprint (its takes still match). Groups nest; a port the group
+  does not declare, an output it does not give, a group without a graph and a loop through groups are named.
+- K2b in the product: `GraphStore` (`graphs/<id>.json`, fsio, a revision — a PUT names the one it was made from, an older one is 409; a run
+  writes its takes without asking); `routes/graphs.py` — list, make, read, edit, delete, the plan, run, stop and the run's state; a run is a
+  background task: the runner in a thread, its GPU nodes jobs on the project's queue through `InProcessBackend` (submitted and awaited on
+  the loop — the queue is not thread-safe —, origin `stage` / `graph`, a file it hands over catalogued on the `stage-pass` shelf), stop
+  between nodes (the job in hand cancelled), the first failure ends it and says why, `graph.updated` after each take; an edit or a delete is
+  refused while it runs. The records declare `json_schema_serialization_defaults_required` (D38); the route snapshot gained the nine routes.
+- K2c the plan: each node's state and, for a GPU node not done, its cost — the queue's own estimate of the recipe it will make, its inputs
+  carried forward as they will be (a take's outputs, else each kind's new `dry` outputs: no file made, no job queued; `placeholders` stand
+  for the assets `prepare` would make); a scene pass's content hash is cached per file while its size and time stand (a plan is asked
+  often). E77's graph plans five GPU nodes with costs (the clip's 161 frames at 1024×576 and its two held stills carried forward, dry).
+- Moved to K3: the starters' parity (One pass and From a still are built in the frontend today, Layered on the server) — with the starters.
+- Tests: `test_nodegraph_k2.py` 7 (groups, fingerprints kept, staleness through a group, a nested run, faults, costs), `test_graphs_k2b.py`
+  2 (the routes end to end with a CPU run in the background; the backend on the fake engine: a job made and awaited, nothing twice, a
+  failing engine stops the run with the take before kept); offline 993 passed; typecheck clean; the agent docs list `params.py` and
+  `nodegraph/`. No rig run: the job path is K0's, unchanged. Next: K3 (Draft: the node editor and the stack, the starters and their parity).

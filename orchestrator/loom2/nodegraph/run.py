@@ -1,6 +1,7 @@
 """Running a graph (proto03 03 §4, Q7): the nodes in order; a node whose take matches its fingerprint is kept, any other is made — a CPU
 node here, a GPU node as one job through the backend, one at a time (rule 10). The record is saved after every take, so a stop keeps what
-was made. The first failure stops the run (a faulted GPU gets nothing more)."""
+was made. The first failure stops the run (a faulted GPU gets nothing more). K2a: the graph is run flat — a node inside a group makes its
+take on the record's node (they share their takes). K2b: a run can be asked to stop between nodes, and says what it does as it goes."""
 from __future__ import annotations
 
 import time
@@ -25,9 +26,15 @@ def save_graph(root: Path, g: Graph) -> None:
     atomic_write_json(graph_path(root, g.id), g.model_dump(mode="json", exclude_none=True))
 
 
+class Stopped(Exception):
+    """The run was asked to stop; what was made is kept."""
+
+
 def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu: bool = True,
-        log: Callable[[str], None] = print) -> list[dict[str, Any]]:
-    """Make what is owed or stale. `gpu=False` makes only the CPU nodes it can (a GPU node owed is left, and what it feeds waits)."""
+        log: Callable[[str], None] = print, should_stop: Callable[[], bool] = lambda: False,
+        on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None) -> list[dict[str, Any]]:
+    """Make what is owed or stale. `gpu=False` makes only the CPU nodes it can (a GPU node owed is left, and what it feeds waits).
+    `should_stop` is asked before each node (Stopped is raised); `on_event` hears ("node.making" | "node.made", {node, …})."""
     save = save or (lambda x: save_graph(ctx.root, x))
     values: dict[str, dict[str, Value]] = {}
     report: list[dict[str, Any]] = []
@@ -43,11 +50,14 @@ def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu:
         if kind.gpu and (not gpu or ctx.backend is None):
             report.append({"node": n.id, "state": p.state})
             continue
+        if should_stop():
+            raise Stopped(n.id)
         inputs = {name: values[r.node][r.out] for name, r in n.inputs.items()}
         here = Path(ctx.root) / "graphs" / g.id / n.id / p.fingerprint[:12]
         props = kind.props.model_validate(n.props)
         t0 = time.time()
         log(f"{n.id} ({kind.label}): {p.state}, making")
+        on_event("node.making", {"node": n.id, "kind": n.kind, "gpu": kind.gpu})
         if kind.gpu:
             prepared = kind.prepare(ctx, props, inputs, here)
             recipe = kind.recipe(props, inputs, prepared, ctx.variant)
@@ -61,5 +71,6 @@ def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu:
         save(g)
         values[n.id] = outputs
         report.append({"node": n.id, "state": "made", "seconds": take.seconds, **{k: v for k, v in info.items() if v is not None}})
+        on_event("node.made", {"node": n.id, "seconds": take.seconds, **{k: v for k, v in info.items() if v is not None}})
         log(f"{n.id}: made in {take.seconds} s")
     return report

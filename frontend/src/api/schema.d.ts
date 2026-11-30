@@ -1853,6 +1853,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/graphs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graphs List */
+        get: operations["graphs_list_graphs_get"];
+        put?: never;
+        /** Graphs Create */
+        post: operations["graphs_create_graphs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/graphs/{gid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graphs Get */
+        get: operations["graphs_get_graphs__gid__get"];
+        /** Graphs Put */
+        put: operations["graphs_put_graphs__gid__put"];
+        post?: never;
+        /** Graphs Delete */
+        delete: operations["graphs_delete_graphs__gid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/graphs/{gid}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graphs Plan
+         * @description Each node's state, a GPU node's cost where it is not done, the run's sum; a graph that cannot be planned says why.
+         */
+        get: operations["graphs_plan_graphs__gid__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/graphs/{gid}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graphs Run State */
+        get: operations["graphs_run_state_graphs__gid__run_get"];
+        put?: never;
+        /**
+         * Graphs Run
+         * @description Makes what is owed or stale, in the background: a node at a time, a GPU node as a job behind the queue's others.
+         */
+        post: operations["graphs_run_graphs__gid__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/graphs/{gid}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Graphs Stop
+         * @description Stops after the node in hand — a GPU node's job is cancelled; what was made is kept.
+         */
+        post: operations["graphs_stop_graphs__gid__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -8108,11 +8206,6 @@ export interface components {
             /** Revision */
             revision?: number | null;
         };
-        /** Deleted */
-        Deleted: {
-            /** Deleted */
-            deleted: string;
-        };
         /** DocList */
         DocList: {
             /** Items */
@@ -9756,6 +9849,53 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Graph */
+        "Graph-Input": {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nodes */
+            nodes: components["schemas"]["Node-Input"][];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision?: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+        };
+        /** Graph */
+        "Graph-Output": {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nodes */
+            nodes: components["schemas"]["Node-Output"][];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+        };
+        /** GraphCreate */
+        GraphCreate: {
+            graph?: components["schemas"]["Graph-Input"] | null;
+            /**
+             * Name
+             * @default a graph
+             */
+            name?: string;
+        };
         /** GraphEdge */
         GraphEdge: {
             /** From */
@@ -9789,6 +9929,97 @@ export interface components {
             sub: string | null;
             /** Thumb */
             thumb: string | null;
+        };
+        /** GraphPlan */
+        GraphPlan: {
+            /** Id */
+            id: string;
+            /** Node */
+            node?: string | null;
+            /** Nodes */
+            nodes: components["schemas"]["GraphPlanNode"][];
+            /** Problems */
+            problems: string[];
+            /** Revision */
+            revision: number;
+            /** Running */
+            running: boolean;
+            /** Seconds */
+            seconds: number;
+            /** Vram Gb */
+            vram_gb: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GraphPlanNode
+         * @description K2c: a node of the plan — flat id (`group/inner` inside a group), state, and what a GPU node not done costs (or why it cannot say).
+         */
+        GraphPlanNode: {
+            /** Cost */
+            cost?: {
+                [key: string]: unknown;
+            } | null;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Gpu */
+            gpu: boolean;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label?: string | null;
+            /** State */
+            state: string;
+            /** Takes */
+            takes: number;
+            /** Why */
+            why?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** GraphPut */
+        GraphPut: {
+            /** Base */
+            base: number;
+            graph: components["schemas"]["Graph-Input"];
+        };
+        /** GraphRun */
+        GraphRun: {
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Made
+             * @default 0
+             */
+            made?: number;
+            /** Node */
+            node?: string | null;
+            /** Running */
+            running: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GraphSummary
+         * @description K2b (D210, proto03 12): a graph in the project's list.
+         */
+        GraphSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nodes */
+            nodes: number;
+            /** Revision */
+            revision: number;
+            /** Running */
+            running: boolean;
+        } & {
+            [key: string]: unknown;
         };
         /** GroupChanged */
         GroupChanged: {
@@ -12664,6 +12895,46 @@ export interface components {
              */
             starter_dir: string;
         };
+        /** Node */
+        "Node-Input": {
+            graph?: components["schemas"]["Graph-Input"] | null;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs?: {
+                [key: string]: components["schemas"]["Ref-Input"];
+            };
+            /** Kind */
+            kind: string;
+            /** Label */
+            label?: string | null;
+            /** Props */
+            props?: {
+                [key: string]: unknown;
+            };
+            /** Takes */
+            takes?: components["schemas"]["Take-Input"][];
+        };
+        /** Node */
+        "Node-Output": {
+            graph: components["schemas"]["Graph-Output"] | null;
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: components["schemas"]["Ref-Output"];
+            };
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string | null;
+            /** Props */
+            props: {
+                [key: string]: unknown;
+            };
+            /** Takes */
+            takes: components["schemas"]["Take-Output"][];
+        };
         /** NodeCreate */
         NodeCreate: {
             /** Beat Id */
@@ -14535,6 +14806,32 @@ export interface components {
         Redraft: {
             /** Clip Id */
             clip_id?: string | null;
+        };
+        /**
+         * Ref
+         * @description A wire, seen from the input it ends at: the node and the output it comes from.
+         */
+        "Ref-Input": {
+            /** Node */
+            node: string;
+            /**
+             * Out
+             * @default out
+             */
+            out?: string;
+        };
+        /**
+         * Ref
+         * @description A wire, seen from the input it ends at: the node and the output it comes from.
+         */
+        "Ref-Output": {
+            /** Node */
+            node: string;
+            /**
+             * Out
+             * @default out
+             */
+            out: string;
         };
         /** RefImage */
         RefImage: {
@@ -17002,6 +17299,50 @@ export interface components {
             /** Items */
             items: components["schemas"]["TagCount"][];
         };
+        /**
+         * Take
+         * @description One making of a node: what it was made from (its fingerprint), what it made, and what it cost. Takes are kept — a new run adds one.
+         */
+        "Take-Input": {
+            /** At */
+            at: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Job Ids */
+            job_ids?: string[];
+            /** Outputs */
+            outputs: {
+                [key: string]: components["schemas"]["Value-Input"];
+            };
+            /** Seconds */
+            seconds?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Vram Peak Gb */
+            vram_peak_gb?: number | null;
+        };
+        /**
+         * Take
+         * @description One making of a node: what it was made from (its fingerprint), what it made, and what it cost. Takes are kept — a new run adds one.
+         */
+        "Take-Output": {
+            /** At */
+            at: string;
+            /** Fingerprint */
+            fingerprint: string;
+            /** Job Ids */
+            job_ids: string[];
+            /** Outputs */
+            outputs: {
+                [key: string]: components["schemas"]["Value-Output"];
+            };
+            /** Seconds */
+            seconds: number | null;
+            /** Seed */
+            seed: number | null;
+            /** Vram Peak Gb */
+            vram_peak_gb: number | null;
+        };
         /** TakeBody */
         TakeBody: {
             /** Id */
@@ -17803,6 +18144,50 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * Value
+         * @description An output once made: files under the project (paths relative to its root), an asset, a clip; `meta` is what later nodes read of it
+         *     (the scene it came from, its rate, its size, the seed that made it).
+         */
+        "Value-Input": {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Clip Id */
+            clip_id?: string | null;
+            /** Meta */
+            meta?: {
+                [key: string]: unknown;
+            };
+            /** Paths */
+            paths?: string[];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "frames" | "picture" | "clip" | "mask";
+        };
+        /**
+         * Value
+         * @description An output once made: files under the project (paths relative to its root), an asset, a clip; `meta` is what later nodes read of it
+         *     (the scene it came from, its rate, its size, the seed that made it).
+         */
+        "Value-Output": {
+            /** Asset Id */
+            asset_id: string | null;
+            /** Clip Id */
+            clip_id: string | null;
+            /** Meta */
+            meta: {
+                [key: string]: unknown;
+            };
+            /** Paths */
+            paths: string[];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "frames" | "picture" | "clip" | "mask";
+        };
         /** Variant */
         Variant: {
             /** Asset Id */
@@ -18258,6 +18643,11 @@ export interface components {
             /** Take */
             take?: string | null;
         };
+        /** Deleted */
+        loom2__routes__graphs__Deleted: {
+            /** Deleted */
+            deleted: boolean;
+        };
         /** Kept */
         loom2__routes__ideas__Kept: {
             idea: components["schemas"]["Idea"];
@@ -18269,6 +18659,11 @@ export interface components {
             camera_id?: string | null;
             /** Stage Id */
             stage_id?: string | null;
+        };
+        /** Deleted */
+        loom2__schemas__Deleted: {
+            /** Deleted */
+            deleted: string;
         };
     };
     responses: never;
@@ -18693,7 +19088,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -19558,7 +19953,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -20220,7 +20615,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -21685,6 +22080,280 @@ export interface operations {
             };
         };
     };
+    graphs_list_graphs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphSummary"][];
+                };
+            };
+        };
+    };
+    graphs_create_graphs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GraphCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_get_graphs__gid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_put_graphs__gid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GraphPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_delete_graphs__gid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["loom2__routes__graphs__Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_plan_graphs__gid__plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_run_state_graphs__gid__run_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_run_graphs__gid__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_stop_graphs__gid__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphRun"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     groups_create_groups_post: {
         parameters: {
             query?: never;
@@ -22304,7 +22973,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -22824,7 +23493,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -23887,7 +24556,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -24339,7 +25008,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -24868,7 +25537,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -25281,7 +25950,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -25427,7 +26096,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -26857,7 +27526,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -27013,7 +27682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -27218,7 +27887,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -27855,7 +28524,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */
@@ -28129,7 +28798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deleted"];
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
                 };
             };
             /** @description Validation Error */

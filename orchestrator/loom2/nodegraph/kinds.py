@@ -769,16 +769,23 @@ def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
 # of them, Creative is locked to the depth given. Face and Lip-sync come with K4c-2.
 
 class VideoPassProps(_Props):
-    preset: Literal["cleanup", "creative", "detail", "repair"] = Field("detail", json_schema_extra=decl(same_as="pass.preset"))
+    preset: Literal["cleanup", "creative", "detail", "repair", "face"] = Field("detail", json_schema_extra=decl(same_as="pass.preset"))
     strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=decl(same_as="pass.strength"))
     words: str | None = Field(None, max_length=1000, json_schema_extra=decl(same_as="pass.words"))
     area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=decl(same_as="pass.area"))
+    pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=decl(same_as="pass.pick"))       # K4c-2: Face's person [x, y, frame]
+    ref_asset: str | None = Field(None, json_schema_extra=decl(same_as="pass.ref_asset"))                                 # K4c-2: … made from this picture
     seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
 
 
 def pass_model(preset: str, variant: str):
-    """The pass's model, as Post's route picks it (routes/finals.py final_layer_pass)."""
+    """The pass's model, as Post's route picks it (routes/finals.py final_layer_pass) — for Face, its first step's: the pose reader (D208)."""
     from ..models import registry
+    if preset == "face":
+        spec = next((s for s in registry.SPECS.values() if s.recipes.keypoints and s.roles.extra.get("detector") and registry.offered(s, variant)), None)
+        if spec is None or not any(registry.offered(s, variant) for s in registry.animate_specs()):
+            raise ValueError("the face over frames needs SDPose and Wan Animate in this build")
+        return spec
     if preset == "detail":
         spec = next((s for s in registry.SPECS.values() if s.recipes.detail and registry.offered(s, variant)), None)
     elif preset == "repair":
@@ -820,6 +827,10 @@ def _pass_prepare(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: P
                     x, y = (big.width - sw) // 2, (big.height - sh) // 2
                     big.crop((x, y, x + sw, y + sh)).save(out / f"{i:04d}.png")
                 paths.append(rel(ctx, out / f"{i:04d}.png"))
+    if p.preset == "face":                                               # D208: the person picked by a click on their head
+        w, h = _frames_size(ctx, v)
+        if not p.pick or not (0 <= p.pick[0] < w and 0 <= p.pick[1] < h and 0 <= p.pick[2] < max(1, len(v.paths))):
+            raise ValueError("pick the person first: click their head on the frame")
     if p.preset == "repair":
         w, h = _frames_size(ctx, v)
         x, y, aw, ah = p.area or (0.0, 0.0, 0.0, 0.0)
@@ -839,9 +850,36 @@ def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dic
         r["area"] = list(p.area or [])
     if p.preset == "creative":
         r["depth"] = prepared.get("depth")
+    if p.preset == "face":                                               # D208 (PO5b): the read first; its finisher queues the head batches, then the paste
+        r |= {"scope": "below", "strength": 0.10, "step": {"take_id": "take_node", "stage": "read", "k": 0},
+              "pick": [float(p.pick[0]), float(p.pick[1]), int(p.pick[2])] if p.pick else None, "ref_asset": p.ref_asset}
     if p.words and p.words.strip():
         r["prompt_text"] = p.words.strip()
     return r
+
+
+def video_pass_recipes(p: VideoPassProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> list[dict[str, Any]]:
+    """Every job the pass makes, for the plan's cost: one; Face's read and its head batches (finals.plan_batches)."""
+    first = video_pass_recipe(p, inputs, prepared, variant)
+    if p.preset != "face":
+        return [first]
+    from ..finals import plan_batches
+    animate = animate_spec(None, variant)
+    n = len(prepared.get("frames") or [])
+    return [first, *({**first, "model_id": animate.id, "step": {"take_id": "take_node", "stage": "head", "k": k}} for k in range(len(plan_batches(max(1, n)))))]
+
+
+def _pass_perform(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    """The pass's first job, then — Face — each step its finisher queued (`next_job_id`), awaited in turn, one at a time; the last one's
+    frames taken."""
+    prepared = _pass_prepare(ctx, p, inputs, here)
+    job = ctx.backend.run_job(video_pass_recipe(p, inputs, prepared, ctx.variant))
+    jobs = [job["id"]]
+    while (job.get("result") or {}).get("next_job_id"):
+        job = ctx.backend.wait_job(job["result"]["next_job_id"])
+        jobs.append(job["id"])
+    outputs, _ = _pass_land(ctx, p, inputs, job, here)
+    return outputs, {"job_ids": jobs, "seed": job.get("seed")}
 
 
 def _pass_land(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
@@ -958,7 +996,7 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("shade", "Shade (lit over unlit)", {"picture": "frames", "lit": "frames", "unlit": "frames", "actors": "mask"}, {"out": "frames"}, ShadeProps,
              optional=frozenset({"actors"}), make=_shade, dry=lambda ctx, p, i: {"out": Value(type="frames", paths=[""] * len(i["picture"].paths), meta=dict(i["picture"].meta))}),
     NodeKind("video_pass", "A pass over frames", {"frames": "frames", "depth": "frames"}, {"out": "frames"}, VideoPassProps, gpu=True, optional=frozenset({"depth"}),
-             prepare=_pass_prepare, recipe=video_pass_recipe, land=_pass_land, dry=_dry_pass, placeholders=_pass_placeholders),
+             prepare=_pass_prepare, recipe=video_pass_recipes, land=_pass_land, perform=_pass_perform, dry=_dry_pass, placeholders=_pass_placeholders),
     NodeKind("graph_output", "From another graph", {}, {"picture": "picture", "clip": "clip", "frames": "frames", "mask": "mask"}, GraphOutputProps,
              salt=_graph_output_salt, make=_graph_output, dry=_cheap(_graph_output)),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),

@@ -1245,8 +1245,16 @@ class LayerPassFinisher:
         from ..finals import FinalStore
         from ..fsio import new_id
         paths = [p for p in (output_path(q, f) for f in sorted((x for x in files if x.get("filename")), key=lambda x: x["filename"])) if p.is_file()]   # D208: the read's text beside
-        if recipe.frames:                                                # K4c (proto03 14): a node's frames — the result beside the job, no Final
+        if recipe.frames and recipe.preset != "face":                    # K4c (proto03 14): a node's frames — the result beside the job, no Final
             await finish_frames_pass(job, recipe, paths, sub, q)
+            return
+        if recipe.frames:                                                # K4c-2: the face chain over a node's frames — its place, no Final
+            from .pipeline import FramesPlace
+            place = FramesPlace(q.ws, recipe)
+            if recipe.step is not None and recipe.step.stage == "read":
+                await _finish_face_read(job, recipe, files, paths, sub, q, place, place.f)
+            else:
+                await _finish_face_step(job, recipe, paths, q, place, place.f)
             return
         store = FinalStore(q.ws)
         f = store.get(recipe.final_id)
@@ -1383,9 +1391,11 @@ async def _queue_face_step(job: JobRecord, recipe: LayerPass, q: JobQueue, store
     nj = q.submit({**recipe.model_dump(), "model_id": model, "step": nxt, "seeds": [job.seed]},
                   origin=JobOrigin(**job.origin.model_dump()) if job.origin else None)[0]
     job.result["final_id"], job.result["layer_id"], job.result["take_id"], job.result["next_job_id"] = f.id, recipe.layer_id, nxt["take_id"], nj.id
+    job.log_tail.append(f"next: {nxt['stage']} {nxt['k'] + 1} ({nj.id})")
+    if recipe.frames:                                                 # K4c-2: a node's chain — no Final to tell; the node follows next_job_id
+        return nj
     if any(x.id == recipe.layer_id for x in f.layers):
         f = await asyncio.to_thread(store.add_job, f.id, recipe.layer_id, nj.id)
-    job.log_tail.append(f"next: {nxt['stage']} {nxt['k'] + 1} ({nj.id})")
     q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
     return nj
 
@@ -1455,7 +1465,7 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
     take_dir, work = face_dirs(store, f, recipe)
     try:
         texts = {str(x.get("node") or ""): x["text"] for x in files if "text" in x}
-        frames = sorted((take_dir / "in").glob("*.png"))
+        frames = getattr(store, "frames", None) or sorted((take_dir / "in").glob("*.png"))   # K4c-2: the node's frames
         if len(frames) != f.frames:
             raise ValueError(f"the stack below has {len(frames)} frames, the final {f.frames}")
         ref_src = work / "ref_src.png" if recipe.ref_asset else None
@@ -1466,7 +1476,7 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
                             f"the head {min(b[2] for b in plan['boxes'])}–{max(b[2] for b in plan['boxes'])} px, the face from the {plan['ref']}")
         await _queue_face_step(job, recipe, q, store, f, {"take_id": step.take_id, "stage": "head", "k": 0}, _animate_model(q))
     except Exception:
-        shutil.rmtree(take_dir, ignore_errors=True)
+        shutil.rmtree(work if recipe.frames else take_dir, ignore_errors=True)   # K4c-2: the node's folder is the node's — only the work goes
         raise
 
 
@@ -1477,12 +1487,13 @@ async def finish_face_below(job: JobRecord, recipe: LayerPass, q: JobQueue, stor
     from ..finals import ProcessingLayer
     from ..heads import BELOW_GROW, BELOW_SOFT, paste_head
     proc = plan.get("processing") or {}
-    base = sorted((take_dir / "in").glob("*.png"))
+    frames_mode = bool(recipe.frames)                                  # K4c-2: over a node's frames — its folder, no processing layer
+    base = list(store.frames) if frames_mode else sorted((take_dir / "in").glob("*.png"))
     boxes = [tuple(int(v) for v in b) for b in plan["boxes"]]
     n = f.frames
     if len(base) != n or len(heads) < n:
         raise ValueError(f"the face's paste has {len(base)} frames below and {len(heads)} heads for {n}")
-    out_dir = take_dir / "frames"
+    out_dir = store.out if frames_mode else take_dir / "frames"
 
     def paste_all() -> None:
         shutil.rmtree(out_dir, ignore_errors=True)
@@ -1491,9 +1502,15 @@ async def finish_face_below(job: JobRecord, recipe: LayerPass, q: JobQueue, stor
             with Image.open(base[i]) as b_, Image.open(heads[i]) as h_:
                 frame, _, _ = paste_head(np.asarray(b_.convert("RGB")), h_.convert("RGBA"), boxes[i], None, BELOW_GROW, BELOW_SOFT)  # type: ignore[arg-type]
             Image.fromarray(frame).save(out_dir / f"{i:04d}.png")
-        shutil.rmtree(take_dir / "in", ignore_errors=True)
+        if not frames_mode:
+            shutil.rmtree(take_dir / "in", ignore_errors=True)
         shutil.rmtree(work, ignore_errors=True)
     await asyncio.to_thread(paste_all)
+    if frames_mode:
+        job.result["frames"] = [(out_dir / f"{i:04d}.png").relative_to(q.ws.path).as_posix() for i in range(n)]
+        job.result["size"] = [f.size["w"], f.size["h"]]
+        job.log_tail.append(f"face over {n} frames: {n} heads pasted back → {recipe.into}/")
+        return
     pid = take_dir.name
     rec = ProcessingLayer(id=pid, above=recipe.layer_id, preset="face", strength=recipe.strength, model_id=recipe.model_id, job_id=job.id, frames=n, made_at=utc_now(),
                           signature=str(proc.get("signature") or ""), below=[int(x) for x in proc.get("below") or []], pick=list(recipe.pick or []) or None,
@@ -1578,7 +1595,7 @@ async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path]
                     return
         await _queue_face_step(job, recipe, q, store, f, nxt, model)
     except Exception:
-        shutil.rmtree(take_dir, ignore_errors=True)
+        shutil.rmtree(work if recipe.frames else take_dir, ignore_errors=True)
         raise
 
 

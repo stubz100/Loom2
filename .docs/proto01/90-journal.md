@@ -18583,3 +18583,15 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Parity: three jobs recorded on Followed (Creative on the plate, Detail at 1216×704, Repair in three pieces) — the node's recipe compiles to
   the very ComfyUI graph each ran (`test_k4c_passes.py`, 6). Offline 1032 passed, e2e 100/100 alone, typecheck/audits/agent docs clean,
   OpenAPI updated. Next: K4c-2 (Face, Lip-sync as nodes).
+
+## 2026-12-01 11:52 — K4c-2: Face as a node — the face chain over a node's frames, the node following it (proto03 14 §6)
+
+- `pipeline.FramesPlace`: what the Final gave the face chain (D208), from the recipe — the frames, their size/rate/count, the node's folder
+  (`work/` beside the result). The read uploads the frames as they are; the head batches queue each other as before; the paste writes into the
+  node's `into` (`result.frames`) — no processing layer, no Final; on a failure only `work/` goes. Lip-sync over frames still refused (Post's
+  PO5c first).
+- A pass over frames gains Face (pick, the character's picture — Passes' declarations): the node sends the read, then awaits each step its
+  finisher queued (`next_job_id`, `InProcessBackend.wait_job`), one at a time; the plan counts the read and the head batches.
+- Parity: Face over everything below on Nora (Followed) — the node's read compiles to the read graph that ran, the head batch it queues to the
+  first head graph that ran; the whole chain over a node's frames on the fake engine (`test_k4c2_face.py`, 3). Offline 1035 passed, e2e
+  100/100 alone, audits/agent docs clean. K4c done. Next: K4d (the composition from the graph).

@@ -893,11 +893,31 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     return frames, {"pid": pid, "below": below, "signature": signature}
 
 
+class FramesPlace:
+    """K4c-2 (proto03 14): what the Final and its store give the face chain, for a node's frames — the frames, their size, rate and count, the
+    node's folder (`into`'s parent: `work/` beside the result). Nothing of a Final is read or written."""
+
+    def __init__(self, ws: Any, recipe: LayerPass) -> None:
+        from types import SimpleNamespace
+        self.ws = ws
+        self.frames = [ws.path / p for p in recipe.frames or []]
+        missing = [p for p in self.frames if not p.is_file()]
+        if missing:
+            raise ValueError(f"{len(missing)} of the face's {len(self.frames)} frames are not in the project")
+        with Image.open(self.frames[0]) as im:
+            w, h = im.size
+        self.dir = (ws.path / (recipe.into or "")).parent
+        self.out = ws.path / (recipe.into or "")
+        self.f = SimpleNamespace(id="frames", size={"w": w, "h": h}, frames=len(self.frames), rate=int(recipe.rate or 16), layers=[], processing=[], revision=0)
+
+
 def face_dirs(store: Any, f: Any, recipe: LayerPass) -> tuple[Path, Path]:
     """The face pass's take folder and its work folder: on a character layer `passes/<take>/` (AE4c); over everything below (D208) the
-    step's own processing folder, named after the take (`proc_<take's hex>`)."""
+    step's own processing folder, named after the take (`proc_<take's hex>`); K4c-2: over a node's frames, the node's folder."""
     step = recipe.step
     assert step is not None
+    if isinstance(store, FramesPlace):
+        return store.dir, store.dir / "work"
     if recipe.scope == "below":
         d = store.processing_dir(f.id, "proc_" + step.take_id.split("_", 1)[-1])
     else:
@@ -915,7 +935,10 @@ async def _prepare_face_read(job: JobRecord, recipe: LayerPass, q: JobQueue, sto
     pid = face_dirs(store, f, recipe)[0].name
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
-    frames, extra = await render_below(job, recipe, q, store, f, pid)
+    if isinstance(store, FramesPlace):                                 # K4c-2: the node's frames are the picture
+        frames, extra = store.frames, {}
+    else:
+        frames, extra = await render_below(job, recipe, q, store, f, pid)
     with Image.open(frames[0]) as im:
         w, h = im.size
     tmp = q.ws.temp_dir / "passes" / f"{recipe.final_id}-faceread-{job.id}"
@@ -952,19 +975,26 @@ async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> d
     step = recipe.step
     if step is None:
         raise ValueError("the face pass runs in steps")
-    store = FinalStore(q.ws)
-    f = store.get(recipe.final_id)
-    if f is None:
-        raise ValueError(f"the final {recipe.final_id} is not in the project")
-    layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
-    below = recipe.scope == "below"                                   # D208 (PO5b): over everything below, on the person picked
-    if layer is None and not (below and any(p.id == recipe.layer_id for p in f.processing)):
-        raise ValueError(f"the final has no layer {recipe.layer_id}")
-    name = layer.name if layer is not None else "the step below"
-    root = store.folder(f.id)
-    work = face_dirs(store, f, recipe)[1]
-    if below and step.stage == "read":
-        return await _prepare_face_read(job, recipe, q, store, f, work)
+    if recipe.frames:                                                  # K4c-2: over a node's frames — the node's folder, no Final
+        place = FramesPlace(q.ws, recipe)
+        store, f, layer, below, name = place, place.f, None, True, "the frames"
+        work = face_dirs(place, f, recipe)[1]
+        if step.stage == "read":
+            return await _prepare_face_read(job, recipe, q, place, f, work)
+    else:
+        store = FinalStore(q.ws)
+        f = store.get(recipe.final_id)
+        if f is None:
+            raise ValueError(f"the final {recipe.final_id} is not in the project")
+        layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
+        below = recipe.scope == "below"                                   # D208 (PO5b): over everything below, on the person picked
+        if layer is None and not (below and any(p.id == recipe.layer_id for p in f.processing)):
+            raise ValueError(f"the final has no layer {recipe.layer_id}")
+        name = layer.name if layer is not None else "the step below"
+        work = face_dirs(store, f, recipe)[1]
+        if below and step.stage == "read":
+            return await _prepare_face_read(job, recipe, q, store, f, work)
+    root = store.dir if isinstance(store, FramesPlace) else store.folder(f.id)
     work.mkdir(parents=True, exist_ok=True)
     plan_p = work / "plan.json"
     if not plan_p.is_file():

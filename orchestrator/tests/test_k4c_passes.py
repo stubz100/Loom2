@@ -75,8 +75,8 @@ def test_the_node_compiles_to_the_recorded_graph(jid: str, tmp_path: Path):
 def test_its_settings_are_passes_own():
     d = {x.key: x for x in declare("node.video_pass")}
     p = {x.key: x for x in declare("pass")}
-    assert [o.value for o in d["preset"].options] == ["cleanup", "creative", "detail", "repair"]   # Face and Lip-sync come with K4c-2
-    assert all((d[k].label, d[k].help) == (p[k].label, p[k].help) for k in ("preset", "strength", "area", "words"))
+    assert [o.value for o in d["preset"].options] == ["cleanup", "creative", "face", "detail", "repair"]   # K4c-2: Face; Lip-sync not (Post's PO5c)
+    assert all((d[k].label, d[k].help) == (p[k].label, p[k].help) for k in ("preset", "strength", "area", "words", "pick", "ref_asset"))
 
 
 def test_a_pass_over_frames_needs_them_and_creative_its_depth():
@@ -88,8 +88,10 @@ def test_a_pass_over_frames_needs_them_and_creative_its_depth():
         LayerPass.model_validate({"kind": "layer_pass", "preset": "cleanup", "model_id": "m"})
     with pytest.raises(ValueError, match="depth"):
         LayerPass.model_validate({**base, "preset": "creative"})
-    with pytest.raises(ValueError, match="K4c-2"):
-        LayerPass.model_validate({**base, "preset": "face", "step": {"take_id": "t", "stage": "head", "k": 0}})
+    with pytest.raises(ValueError, match="person picked"):
+        LayerPass.model_validate({**base, "preset": "face", "scope": "below", "step": {"take_id": "t", "stage": "read", "k": 0}})
+    with pytest.raises(ValueError, match="PO5c"):
+        LayerPass.model_validate({**base, "preset": "lipsync", "step": {"take_id": "t", "stage": "head", "k": 0}})
 
 
 async def test_the_engine_runs_a_pass_over_frames(tmp_path: Path, object_info: dict):

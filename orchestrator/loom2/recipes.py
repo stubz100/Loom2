@@ -712,8 +712,10 @@ class LayerPass(BaseModel):
         if self.frames is not None:
             if not self.frames or not self.rate or not self.into or ".." in self.into.split("/"):
                 raise ValueError("a pass over frames names them, their rate and the folder its result goes to (inside the project)")
-            if self.preset in ("face", "lipsync"):
-                raise ValueError("Face and Lip-sync over a node's frames come next (K4c-2): run them in Post's composition for now")
+            if self.preset == "lipsync":
+                raise ValueError("Lip-sync over frames comes with Post's (PO5c): run it on a character layer for now")
+            if self.preset == "face" and (self.scope != "below" or not self.pick):   # K4c-2: the face over the frames, on the person picked (D208)
+                raise ValueError("the face over frames is on a person picked: click their head first")
             if self.preset == "creative" and (not self.depth or len(self.depth) != len(self.frames)):
                 raise ValueError("Creative over frames is locked to their depth: give it a depth sequence of as many frames")
         if self.preset in ("face", "lipsync") and self.step is None:

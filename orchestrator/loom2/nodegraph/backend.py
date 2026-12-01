@@ -54,19 +54,26 @@ class InProcessBackend:
     async def _run(self, recipe: dict[str, Any]) -> dict[str, Any]:
         job = self.queue.submit(recipe, origin=self._origin())[0]
         await self.queue.flush()
-        self.current_job = job.id
+        return await self._wait(job.id, str(recipe.get("kind")))
+
+    async def _wait(self, job_id: str, kind: str = "job") -> dict[str, Any]:
+        self.current_job = job_id
         try:
             while True:
-                j = self.queue.get(job.id)
+                j = self.queue.get(job_id)
                 if j is None:
-                    raise JobFailed(f"{recipe.get('kind')} {job.id} is gone")
+                    raise JobFailed(f"{kind} {job_id} is gone")
                 if j.status in DONE:
                     return j.model_dump()
                 if j.status in FAILED:
-                    raise JobFailed(f"{recipe.get('kind')} {job.id} {j.status}: {j.error or 'no reason given'}")
+                    raise JobFailed(f"{kind} {job_id} {j.status}: {j.error or 'no reason given'}")
                 await asyncio.sleep(self.poll_s)
         finally:
             self.current_job = None
+
+    def wait_job(self, job_id: str) -> dict[str, Any]:
+        """K4c-2: a job the node did not submit — the next step of a chain its first job queued (the face's head batches) — awaited."""
+        return asyncio.run_coroutine_threadsafe(self._wait(job_id), self.loop).result()
 
     def run_job(self, recipe: dict[str, Any]) -> dict[str, Any]:
         """From the runner's thread: the job queued and awaited on the loop."""

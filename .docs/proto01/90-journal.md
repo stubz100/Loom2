@@ -18714,3 +18714,25 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   - *the drawer* (D95): a tile dragged onto a reference slot not taken within 15 s.
   The suite flakes under load (CLAUDE.md).
 - Next: K5d (the sketch pass and its reader).
+
+## 2026-12-01 20:27 — K5d: the sketch pass and its reader — the strokes black on white, read by Redraw as E81's Klein job; *From a sketch* (proto03 15 §7)
+
+- `sketch` is the sixth pass: the strokes that show at the frame alone, black on white, through the shot's camera at the pass's size.
+  - Clay's passes include it when strokes show at the playhead.
+  - A final's plate gets it per frame when the scene has strokes; it is not a required plate pass, and a Scene pass node reads it as `sketch`.
+- Redraw reads the picture's record. A sketch pass becomes E81's job (D212): t2i on the clay method's measured model (Klein 9B), the sketch as
+  image 1, `STAGE_SKETCH_LEAD` (E81's words) then the node's words.
+  - Refused by name: another model, and the clay-only settings (people, figures — T8).
+  - The still it makes drops `pass`.
+  - A clay pass still makes the Stage shot.
+- The starter *From a sketch* (`from_sketch`, in Draft's empty state): the sketch pass → Redraw → Picture to clip, the scene's passes rendered
+  first when stale; no strokes, no draft, said.
+- Done when (offline): `e81_scribble.reader_recipe("klein", …)` and Redraw's recipe on the same sketch picture parse equal and compile to the
+  same ComfyUI graph and prompt.
+- Tests:
+  - offline 1045 passed;
+  - Vitest 874;
+  - e2e 104/104 alone (first full run) — the new scenario: six passes, the sketch pass more than 90 % white with dark strokes and no colour, the wiring, the
+    still's job a t2i with the sketch as image 1 and the lead, then the clip;
+  - typecheck, lint, audits and agent docs clean; OpenAPI updated (the starter).
+- Next: K5e (the rig: a shot boarded with strokes only, its sketch pass read on the GPU, then its clip).

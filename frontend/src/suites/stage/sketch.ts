@@ -134,3 +134,8 @@ export function withKeyMoved(layers: readonly SketchLayer[], layerId: string, fr
   })
 }
 
+/** K5d: whether the scene has a stroke to show on any frame (a shown layer with a key that holds one) — the plate's sketch pass is rendered then. */
+export function hasStrokes(layers: readonly SketchLayer[] | null | undefined): boolean {
+  return (layers ?? []).some((l) => l.shown && l.keys.some((k) => k.strokes.length > 0))
+}
+

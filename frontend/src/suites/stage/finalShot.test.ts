@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import type { Final, StageDoc, StageObject } from '../../api/types'
 import { useSession } from '../../store/session'
-import { batchCount, batchOf, bodyStamp, cameraTravel, framesAt, hasPictureSet, keysFrom, matteWarning, neverSeen, newestFinal, nextFinalStep, performedText, picturePlate, planFinal, plateChoice, shotRange, skeletonChange, useFinals } from './finalShot'
+import { batchCount, batchOf, passesOf, bodyStamp, cameraTravel, framesAt, hasPictureSet, keysFrom, matteWarning, neverSeen, newestFinal, nextFinalStep, performedText, picturePlate, planFinal, plateChoice, shotRange, skeletonChange, useFinals } from './finalShot'
 import { useStage } from './stageStore'
 
 const obj = (id: string, kind: StageObject['kind'], extra: Partial<StageObject> = {}): StageObject => ({ id, kind, name: id, preset: null, asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
@@ -192,5 +192,14 @@ describe('RS6e: the delivery rate', () => {
     expect(deliveryRate(f, { id: 'stg_b', size: { fps: 25 } })).toBe(24)                     // another scene open: not this final's
     expect(deliveryRate({ stage_id: 'stg_a', render: { rate: 30 } } as never, { id: 'stg_a', size: { fps: 25 } })).toBe(30)
     expect(deliveryRate(f, null)).toBe(24)
+  })
+})
+
+describe('K5d the sketch pass of a final', () => {
+  it("renders the plate's sketch when the scene has strokes, and only then (a Scene pass node reads it as `sketch`)", () => {
+    const plate = { id: 'plate', kind: 'plate' as const, name: 'Plate', object_id: null, profile_id: null, version: null }
+    expect(passesOf(plate).map((p) => p.name)).toEqual(['depth', 'clay'])
+    expect(passesOf(plate, true).map((p) => [p.name, p.kind, p.keep])).toEqual([['depth', 'depth', 'none'], ['clay', 'clay', 'none'], ['sketch', 'sketch', 'none']])
+    expect(passesOf({ ...plate, id: 'fig', kind: 'figure', object_id: 'fig_m' }, true).map((p) => p.name)).toEqual(['pose', 'depth'])   // the plate's alone
   })
 })

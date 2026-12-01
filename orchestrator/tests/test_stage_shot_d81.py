@@ -158,7 +158,7 @@ def test_capabilities_describe_the_methods(tmp_path: Path):
         _pin_review().full_roster(tmp_path / variant / "models")
         with TestClient(create_app(state)) as cl:
             sc = cl.get("/capabilities").json()["stage"]
-            assert set(sc["methods"]) == methods and sc["default"] == "clay" and sc["passes"] == ["clay", "depth", "normal", "pose", "mask"]
+            assert set(sc["methods"]) == methods and sc["default"] == "clay" and sc["passes"] == ["clay", "depth", "normal", "pose", "mask", "sketch"]   # K5d: the sketch, the sixth
             assert sc["methods"]["clay"]["model_id"] == model and sc["methods"]["clay"]["image1"] == "clay" and sc["methods"]["clay"]["max_refs"] == 3
             assert sc["methods"]["clay"]["measured"] == (variant == "full")
             if variant == "full":

@@ -1,7 +1,7 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split } from './draftStore'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
@@ -38,6 +38,9 @@ registerCommands([
     hint: "the scene's passes → Redraw → Clip from depth on the scene's depth sequence (rendered first when missing)", run: () => void d().newDraft('one_pass') },
   { id: 'clay.draft.new.fromStill', scope: 'clay', label: 'From a still', icon: Film, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's still → Picture to clip, with Image to video's kept settings", run: () => void d().newDraft('from_still') },
+  // K5d (proto03 15, D212): the strokes drawn on the scene, read as a picture by Klein 9B, then a clip from it
+  { id: 'clay.draft.new.fromSketch', scope: 'clay', label: 'From a sketch', icon: PenLine, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "the scene's sketch pass (its strokes, black on white, through the shot's camera) → Redraw, which reads it as a sketch → Picture to clip; the passes rendered first when stale", run: () => void d().newDraft('from_sketch') },
   { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
   { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,

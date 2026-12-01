@@ -18,7 +18,7 @@ import { freeId, GROUP, GROUP_IN, GROUP_OUT, levelOf, NEW_PORT } from './draftLa
 
 export type Pos = { x: number; y: number }
 /** K3d (proto03 13): a draft's starter — `own` is the version's method's (One pass, From a still), filled from what it ran. */
-export type Starter = 'empty' | 'one_pass' | 'from_still' | 'layered' | 'own'   // K3e: layered — the version's final, its figures performed
+export type Starter = 'empty' | 'one_pass' | 'from_still' | 'layered' | 'from_sketch' | 'own'   // K3e: layered — the version's final, its figures performed; K5d: from_sketch
 /** The starter a version's method has (Layered comes with K3e, Speaking stays experimental). */
 export const starterOf = (method: string | null | undefined): 'one_pass' | 'from_still' | null => (method === 'one_pass' ? 'one_pass' : method === 'start_still' ? 'from_still' : null)
 /** The version ran something (its recipe has runs): a draft can be made from it without asking. */
@@ -123,6 +123,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       try {
         const kind = starter === 'own' ? starterOf(v.method) : starter
         if (kind === 'one_pass' && !hasRuns(v)) await renderScene()                     // nothing ran: the scene's passes and depth sequence first
+        if (kind === 'from_sketch') await renderStill()                                  // K5d: the sketch pass as the scene shows now
         const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: { starter } }))
         await st.loadShots()
         const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
@@ -226,6 +227,13 @@ async function renderScene(): Promise<void> {
   if (!sg.passesEntry() || sg.passesStale()) await sg.renderPasses()
   if (useStage.getState().guideKind !== 'depth') useStage.getState().setGuideKind('depth')
   if (useStage.getState().guideStale()) await useStage.getState().renderGuide()
+}
+
+/** K5d: the scene's still passes (the sketch among them) rendered when missing or stale. */
+async function renderStill(): Promise<void> {
+  const { useStage } = await import('../../suites/stage/stageStore')
+  const sg = useStage.getState()
+  if (sg.current && (!sg.passesEntry() || sg.passesStale())) await sg.renderPasses()
 }
 
 /** K3d: versions a draft was made for without asking in this session (the migration happens once). */

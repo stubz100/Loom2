@@ -1230,8 +1230,8 @@ export class StageEngine {
    *  Lambert — image planes become grey cards, D81), depth (linear disparity around the subject), normals, the object-ID masks (a flat
    *  colour per object, the legend returned) and the pose (every figure's COCO-18 in OpenPose colours). Helpers, pickers and the gizmo
    *  stay out; hidden objects too. The viewport's own renderer and state are untouched. */
-  renderPasses(cam: StageCamera, w: number, h: number): Promise<RenderedPasses> { return this.working(() => this.passesNow(cam, w, h)) }   // review K62
-  private async passesNow(cam: StageCamera, w: number, h: number): Promise<RenderedPasses> {
+  renderPasses(cam: StageCamera, w: number, h: number, frame?: number): Promise<RenderedPasses> { return this.working(() => this.passesNow(cam, w, h, frame ?? this.viewFrame)) }   // review K62
+  private async passesNow(cam: StageCamera, w: number, h: number, frame: number): Promise<RenderedPasses> {
     await this.settled()                                                            // SC3e: no stand-in in a pass
     const r = this.passRenderer(w, h)
     const camera = this.shotCamera(cam, w / h)
@@ -1259,6 +1259,8 @@ export class StageEngine {
       swapped.length = 0
       const keypoints = this.keypoints(camera, w, h)
       blobs.pose = await toBlob(drawPose(keypoints, w, h, this.wholebody(camera, w, h)))   // D101: a Detailed figure's hands and feet
+      const sketch = drawingAt(this.sketchLayers, frame).filter((x) => x.key.strokes.length)       // K5d: the sketch, when strokes show at the frame
+      if (sketch.length) blobs.sketch = await this.sketchShot(r, camera, w, h, this.sketchLayers, frame)
       return { size: { w, h }, blobs: blobs as Record<PassName, Blob>, keypoints, legend }
     } finally {
       for (const [mesh, mat] of swapped) mesh.material = mat
@@ -1283,11 +1285,11 @@ export class StageEngine {
   /** ST4 (16 §8): one pass per frame of an animated range — the scene synced to each frame's sampled document and camera (anim.ts),
    *  the depth (the IC-LoRA guide, D76) or the pose sequence, with every frame's COCO-18 keypoints for the rig's scoring. The scene
    *  is left at `restoreDoc` (the frame the viewport shows). */
-  renderSequence(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty', restoreDoc: StageDoc,
+  renderSequence(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'sketch', restoreDoc: StageDoc,
                  onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     return this.working(() => this.sequenceNow(frames, w, h, kind, restoreDoc, onProgress, depth))                                  // review K62
   }
-  private async sequenceNow(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty', restoreDoc: StageDoc,
+  private async sequenceNow(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'sketch', restoreDoc: StageDoc,
                             onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     if (frames.length) { this.sync(frames[0].doc); await this.settled() }          // SC3e: what the frames show, loaded
     this.depthShared = depth ?? null                                                 // D167: the final's one range, every layer's depth alike
@@ -1303,6 +1305,11 @@ export class StageEngine {
       const wholebody: (WholeBody | null)[][] = []                                   // CA1b: the hands and feet the pose pass draws, for measuring
       for (let i = 0; i < frames.length; i++) {
         const { cam, doc, frame } = frames[i]
+        if (kind === 'sketch') {                                                     // K5d: the strokes alone at the frame — no scene to sync
+          blobs.push(await this.sketchShot(r, this.shotCamera(cam, w / h), w, h, (doc as { sketch?: SketchLayer[] }).sketch ?? [], frame ?? this.viewFrame))
+          keypoints.push([]); wholebody.push([])
+          onProgress?.(i + 1, frames.length); continue
+        }
         this.sync(doc)
         if (this.loading.size) await this.settled()                                 // CS3: a skeleton key rebuilt a figure (its mannequin and shell load again)
         if (frame !== undefined && this.crowds.size) await this.seekCrowds(frame)   // D173: the faces' crowds at this frame
@@ -1492,6 +1499,21 @@ export class StageEngine {
     return toBlob(r.domElement)
   }
   private whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  /** K5d (proto03 15): the sketch pass — the strokes that show at `frame` (each shown layer's holding key) alone, black on white, through the
+   *  camera at the pass's size; a stroke's width is in the pass's pixels. A scene of its own: nothing else of the stage is in it. */
+  private sketchShot(r: THREE.WebGLRenderer, camera: THREE.Camera, w: number, h: number, layers: readonly SketchLayer[], frame: number): Promise<Blob> {
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color(0xffffff)
+    for (const { key } of drawingAt(layers, frame)) for (const st of key.strokes) {
+      const line = this.lineOf(st.points, st.width, '#000000')
+      ;(line.material as LineMaterial).resolution.set(w, h)
+      scene.add(line)
+    }
+    try {
+      r.render(scene, camera)
+      return toBlob(r.domElement)
+    } finally { for (const c of [...scene.children]) disposeObject(c) }
+  }
   private shotWith(r: THREE.WebGLRenderer, camera: THREE.Camera, material: THREE.Material | null, bg: number, showProxies = false, env: THREE.Texture | null = null): Promise<Blob> {
     this.scene.overrideMaterial = material; this.scene.background = new THREE.Color(bg)
     // D110: the viewport's environment lives in the viewport's GL context; a pass renderer gets its own (the beauty pass) or none

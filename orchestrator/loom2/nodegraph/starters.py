@@ -1,5 +1,6 @@
 """K3d (D210, proto03 13): a shot version's draft from a starter — *One pass* (the scene's passes → Redraw → Clip from depth on the scene's
-depth sequence) or *From a still* (the version's still → Picture to clip) — filled from what the version already holds, in this order:
+depth sequence) or *From a still* (the version's still → Picture to clip); K5d: *From a sketch* (the scene's sketch pass → Redraw, which
+reads it as a sketch (D212) → Picture to clip) — filled from what the version already holds, in this order:
 
 1. what it ran (its recipe's recorded runs — RC0 keeps each job's resolved recipe and its outputs): the nodes' settings are the latest run's
    (K3a: a node rebuilt from a run makes that run's recipe), every run's outputs are kept as the node's takes — the latest run's as made from
@@ -18,7 +19,7 @@ from .compile import fingerprints
 from .kinds import KINDS, PICTURE_TO_CLIP_EXCLUDED, Ctx, OTHER_PASSES, rel
 from .model import Graph, Node, Ref, Take, Value
 
-Starter = Literal["empty", "one_pass", "from_still", "layered"]
+Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch"]
 STARTER_OF_METHOD: dict[str | None, Starter] = {"one_pass": "one_pass", "start_still": "from_still"}
 
 
@@ -54,7 +55,7 @@ def starter_for(method: str | None, v: Any = None, final: Any = None) -> Starter
 
 
 PASS_ORDER = [f"{x}_pass" for x in ("clay", *OTHER_PASSES)]
-PLACES: dict[str, list[float]] = {"still": [260.0, 0.0], "depth_sequence": [260.0, 180.0], "clip_start": [260.0, 260.0], "still_start": [260.0, 340.0],
+PLACES: dict[str, list[float]] = {"sketch_pass": [0.0, 0.0], "still": [260.0, 0.0], "depth_sequence": [260.0, 180.0], "clip_start": [260.0, 260.0], "still_start": [260.0, 340.0],
                                   "clip": [520.0, 0.0], "clip_from_still": [520.0, 200.0]}
 
 
@@ -271,7 +272,17 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             nodes.append(Node(id=own, kind="picture_asset", label="the picture it starts from", props={"asset_id": aid}))
         return own
 
-    if starter == "one_pass":
+    if starter == "from_sketch":                                                 # K5d (proto03 15): the strokes read as a picture, then a clip
+        aid = ((entry or {}).get("assets") or {}).get("sketch")
+        if not aid:
+            raise ValueError("the scene has no sketch pass for this camera — draw on the scene in Clay (Draw) and render its passes")
+        nodes.append(Node(id="sketch_pass", kind="picture_asset", label="the sketch pass", props={"asset_id": aid}))
+        s = settings.still if settings and settings.still else None
+        red = {"prompt": (s.prompt_text if s else "") or words, "refs": [r.model_dump() for r in s.refs] if s else [], "te_id": s.te_id if s else None}
+        nodes.append(Node(id="still", kind="redraw", label="the still", props=_props("redraw", red), inputs={"picture": Ref(node="sketch_pass")}))
+        nodes.append(Node(id="clip", kind="picture_to_clip", label="the clip", props=_props("picture_to_clip", _kept_i2v(settings, red["prompt"])),
+                          inputs={"start": Ref(node="still")}))
+    elif starter == "one_pass":
         frame_runs = _runs(v, "frame", "stage_shot")
         last = frame_runs[-1].settings if frame_runs else None
         passes = dict(last.get("passes") or {}) if last else dict((entry or {}).get("assets") or {})
@@ -324,14 +335,7 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
         start = (last or {}).get("start_asset") or v.frame_asset_id
         if start:
             nodes.append(Node(id="still", kind="picture_asset", label="the still", props={"asset_id": start}))
-        if last:
-            ptc = {k: x for k, x in last.items() if k not in PICTURE_TO_CLIP_EXCLUDED}
-        else:
-            i = settings.i2v if settings and settings.i2v else None
-            ptc = {"prompt_text": (i.prompt if i else "") or words, **({"negative": i.negative} if i and i.use_negative and i.negative else {}),
-                   **({k: getattr(i, k) for k in ("model_id", "preset", "steps", "cfg", "shift", "split", "cfg_low", "lora_high", "lora_low", "width", "height", "frames", "fps")
-                       if getattr(i, k) not in (None, "")} if i else {}),
-                   **({"camera": i.camera.model_dump()} if i and i.camera else {}), **({"loras": [x.model_dump() for x in i.loras]} if i and i.loras else {})}
+        ptc = {k: x for k, x in last.items() if k not in PICTURE_TO_CLIP_EXCLUDED} if last else _kept_i2v(settings, words)
         cin2 = ({"start": Ref(node="still")} if start else {}) | (held_at(last, "clip", ptc) if last else {})
         nodes.append(Node(id="clip", kind="picture_to_clip", label="the clip", props=_props("picture_to_clip", ptc), inputs=cin2))
         takes["clip"] = _takes(plain, lambda cid: _clip(ctx, cid, None))
@@ -341,6 +345,15 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
     for n in nodes:                                                              # the editor's places: inputs on the left, the clips on the right
         n.at = PLACES.get(n.id) or ([0.0, 70.0 * PASS_ORDER.index(n.id)] if n.id in PASS_ORDER else None)
     return _fingerprinted(ctx, nodes, takes, held)
+
+
+def _kept_i2v(settings: Any, words: str) -> dict[str, Any]:
+    """Picture to clip's settings from the version's kept Image to video form (its words, else `words`)."""
+    i = settings.i2v if settings and settings.i2v else None
+    return {"prompt_text": (i.prompt if i else "") or words, **({"negative": i.negative} if i and i.use_negative and i.negative else {}),
+            **({k: getattr(i, k) for k in ("model_id", "preset", "steps", "cfg", "shift", "split", "cfg_low", "lora_high", "lora_low", "width", "height", "frames", "fps")
+                if getattr(i, k) not in (None, "")} if i else {}),
+            **({"camera": i.camera.model_dump()} if i and i.camera else {}), **({"loras": [x.model_dump() for x in i.loras]} if i and i.loras else {})}
 
 
 def _fingerprinted(ctx: Ctx, nodes: list[Node], takes: dict[str, list[tuple[Take, str, bool]]], held: dict[str, str]) -> list[Node]:

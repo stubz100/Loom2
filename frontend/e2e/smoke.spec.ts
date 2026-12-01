@@ -4552,6 +4552,60 @@ test("the sketch layer (K5b–K5c, proto03 15): Draw drags a stroke over the sce
   await page.screenshot({ path: 'node_modules/.e2e/k5c-sketch-keys.png' })
 })
 
+test("the sketch pass and its reader (K5d, D212 · proto03 15): Draft's From a sketch renders the scene's passes — the sketch among them, its strokes black on white through the shot's camera — and wires the sketch pass → Redraw → Picture to clip; Redraw runs E81's Klein job on it (t2i, the sketch as image 1, the sketch lead)", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Board ${tag}`, scene: 'new' })
+  const sid = (await api<{ versions: { stage_id: string }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0].stage_id
+  type St = Record<string, unknown> & { cameras: { id: string; target: number[] }[]; passes: { camera_id: string; assets: Record<string, string> }[] }
+  const st = await api<St>('GET', `/stages/${sid}`)
+  const [tx, ty, tz] = st.cameras[0].target                                                                    // strokes where the shot's camera looks
+  const line = (dy: number) => ({ points: [[tx - 0.8, ty + dy, tz], [tx, ty + dy + 0.3, tz], [tx + 0.8, ty + dy, tz]], width: 4, colour: '#e8a33d' })
+  await api('PUT', `/stages/${sid}`, { ...st, range: { start: 0, end: 8 }, sketch: [{ id: 'sk1', name: 'Board', colour: '#e8a33d', shown: true, keys: [{ frame: 0, strokes: [line(0), line(-0.5)] }] }] })
+  await openShell(page, `shots/${a.shot_id}/clay`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  await page.locator('[data-testid="clay-shot-modes"] button', { hasText: 'Draft' }).click()
+  await page.locator('[data-testid="draft-none"] button', { hasText: 'From a sketch' }).click()
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 60_000 })
+  for (const id of ['sketch_pass', 'still']) await expect(stack.locator(`.d-item[data-id="${id}"]`)).toHaveCount(1)
+  await expect(page.locator('[data-testid="draft-problems"]')).toHaveCount(0)
+  const entry = (await api<St>('GET', `/stages/${sid}`)).passes.find((p) => p.camera_id === st.cameras[0].id)!
+  expect(Object.keys(entry.assets).sort()).toEqual(['clay', 'depth', 'mask', 'normal', 'pose', 'sketch'])          // the sixth pass, as strokes show
+  const ink = await page.evaluate(async ([port, token, aid]) => {                                              // black on white, whatever the strokes' colour
+    const bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${port}/assets/${aid}/file`, { headers: { 'X-Loom-Token': token } })).blob())
+    const c = new OffscreenCanvas(bmp.width, bmp.height); const g = c.getContext('2d')!; g.drawImage(bmp, 0, 0)
+    const px = g.getImageData(0, 0, bmp.width, bmp.height).data
+    let white = 0, dark = 0, coloured = 0
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, gr, b] = [px[i], px[i + 1], px[i + 2]]
+      if (Math.max(r, gr, b) - Math.min(r, gr, b) > 40) coloured++
+      else if (r > 240) white++
+      else if (r < 80) dark++
+    }
+    const n = px.length / 4
+    return { white: white / n, dark: dark / n, coloured: coloured / n }
+  }, [env().port, env().token, entry.assets.sketch] as const)
+  expect(ink.white).toBeGreaterThan(0.9)
+  expect(ink.dark).toBeGreaterThan(0.002)
+  expect(ink.coloured).toBe(0)
+  const gid = (await api<{ versions: { draft_graph_id: string | null }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0].draft_graph_id!
+  type N = { id: string; kind: string; props: Record<string, unknown>; inputs: Record<string, { node: string }>; takes: { job_ids: string[] }[] }
+  const by = Object.fromEntries((await api<{ nodes: N[] }>('GET', `/graphs/${gid}`)).nodes.map((n) => [n.id, n]))
+  expect([by.sketch_pass.props.asset_id, by.still.kind, by.still.inputs.picture.node, by.clip.kind, by.clip.inputs.start.node])
+    .toEqual([entry.assets.sketch, 'redraw', 'sketch_pass', 'picture_to_clip', 'still'])
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="still"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+  await stack.locator('.d-item[data-id="sketch_pass"]').click()                                                 // the pass in the viewer: the strokes, black on white
+  await expect(page.locator('[data-testid="draft-picture"]')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/k5d-from-a-sketch.png' })
+  const still = (await api<{ nodes: N[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'still')!
+  const job = await api<{ recipe: { kind: string; refs: { asset_id: string }[]; prompt_text: string } }>('GET', `/jobs/${still.takes.at(-1)!.job_ids[0]}`)
+  expect([job.recipe.kind, job.recipe.refs[0].asset_id]).toEqual(['t2i', entry.assets.sketch])                   // E81's Klein job: the sketch as image 1
+  expect(job.recipe.prompt_text).toMatch(/^Image 1 is a rough sketch of this exact shot/)
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 90_000 })
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

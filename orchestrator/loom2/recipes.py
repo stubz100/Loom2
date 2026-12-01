@@ -399,7 +399,7 @@ def reangle_model_id(recipe: Reangle, variant: str = "full") -> str:
 
 
 STAGE_METHODS = ("clay", "refcontrol")
-STAGE_PASSES = ("clay", "depth", "normal", "pose", "mask")
+STAGE_PASSES = ("clay", "depth", "normal", "pose", "mask", "sketch")   # K5d: the sketch — the strokes alone, black on white, when the scene has some
 
 
 class Instruct(BaseModel):

@@ -8656,7 +8656,7 @@ export interface components {
              * @default empty
              * @enum {string}
              */
-            starter?: "empty" | "one_pass" | "from_still" | "layered" | "own";
+            starter?: "empty" | "one_pass" | "from_still" | "layered" | "from_sketch" | "own";
         };
         /** DraftVoice */
         DraftVoice: {

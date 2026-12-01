@@ -161,6 +161,13 @@ def cmd_make() -> None:
 
 # ---- the jobs -------------------------------------------------------------------------------------------------------------------------
 
+def reader_recipe(how: str, sketch_asset: str, words: str, seed: int) -> dict:
+    """The t2i job a reader ran (klein, flux2) on a sketch asset — K5d's parity test compares Redraw's job on a sketch pass with klein's."""
+    return {"kind": "t2i", "model_id": "klein-9b" if how == "klein" else "flux2-dev-fp8mixed", "prompt_mode": "text",
+            "prompt_text": f"{LEAD} {words}", "width": W, "height": H, "seeds": [seed], "refs": [{"asset_id": sketch_asset}],
+            **({"turbo": True} if how == "flux2" else {})}
+
+
 def cmd_run() -> None:
     import e28_props as P
     from k0_graph import HttpBackend
@@ -184,9 +191,7 @@ def cmd_run() -> None:
                         flat = P.api("POST", f"/documents/{doc['id']}/flatten", {"to_catalogue": True, "name": f"e81 {name} qwen {seed}"})
                         aid = flat.get("asset_id") or (flat.get("asset") or {}).get("id")
                     else:
-                        rec = {"kind": "t2i", "model_id": "klein-9b" if how == "klein" else "flux2-dev-fp8mixed", "prompt_mode": "text",
-                               "prompt_text": f"{LEAD} {words}", "width": W, "height": H, "seeds": [seed], "refs": [{"asset_id": src["id"]}],
-                               **({"turbo": True} if how == "flux2" else {})}
+                        rec = reader_recipe(how, src["id"], words, seed)
                         j = be.run_job(rec)
                         aid = (j.get("result") or {}).get("asset_ids", [None])[0]
                     path = PROJ / P.api("GET", f"/assets/{aid}")["path"]

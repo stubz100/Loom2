@@ -1997,7 +1997,7 @@ async def shot_settings(svc: Svc, sid: str, vid: str, body: dict[str, Any]):
 
 class DraftBody(BaseModel):
     graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new one from `starter`
-    starter: Literal["empty", "one_pass", "from_still", "layered", "own"] = "empty"   # K3d: own — the version's method's, filled from what it ran; K3e: layered
+    starter: Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "own"] = "empty"   # K3d: own — the version's method's, filled from what it ran; K3e: layered; K5d: from_sketch
 
 
 async def _starter_nodes(svc: Svc, ws: Any, s: Any, v: Any, starter: str) -> list[Any]:

@@ -101,7 +101,7 @@ class _Props(BaseModel):
 class ScenePassProps(_Props):
     final_id: str = Field(description="The final whose passes are read (K0: the passes Clay rendered for a final).", json_schema_extra=decl("final"))
     layer: str = Field(description="The final's layer: the plate, a figure, a prop.", json_schema_extra=decl("layer"))
-    name: Literal["beauty", "clay", "depth", "pose", "mask"] = Field("beauty", alias="pass", description="Which render: the lit picture, the clay, the depth, the pose or the masks.",
+    name: Literal["beauty", "clay", "depth", "pose", "mask", "sketch"] = Field("beauty", alias="pass", description="Which render: the lit picture, the clay, the depth, the pose, the masks or the sketch (the plate's strokes, black on white — K5d).",
                                                                     json_schema_extra=decl("pass"))
 
 
@@ -184,6 +184,28 @@ def _redraw_prepare(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], here: Pa
     return {"picture": clay, "passes": {"clay": clay, **{k: _asset_of(ctx, inputs[k]) for k in OTHER_PASSES if k in inputs}}}
 
 
+def sketch_model(model_id: str | None, variant: str = "full") -> str:
+    """K5d (D212): the model a sketch is read by — the clay method's measured one (Klein 9B; E81: the sticks kept in place and size, the fewest
+    strokes left as lines). FLUX.2 dev drew the people larger and nearer (E81), so a pick of another model is refused by name."""
+    from ..recipes import stage_spec
+    spec = stage_spec("clay", variant)
+    if spec is None:
+        raise ValueError("no model in this build reads a sketch")
+    if model_id and model_id != spec.id:
+        raise ValueError(f"a sketch is read by {spec.short or spec.label} (D212, E81) — {model_id!r} is not offered for it")
+    return spec.id
+
+
+def sketch_recipe(p: RedrawProps, picture: str, w: int, h: int, variant: str = "full") -> dict[str, Any]:
+    """K5d (D212): E81's Klein job — t2i, the sketch as image 1 (the first reference), the sketch lead then the words, the deck after it."""
+    from ..engine.graphs import STAGE_SKETCH_LEAD
+    if p.people != "clay" or p.mentions:                                        # T8: nothing set that the job would not run
+        raise ValueError("a sketch is read as drawn — its people and figures are the clay's settings: clear them (D212)")
+    words = p.prompt.strip()
+    return {"kind": "t2i", "model_id": sketch_model(p.model_id, variant), "prompt_mode": "text", "prompt_text": f"{STAGE_SKETCH_LEAD} {words}" if words else STAGE_SKETCH_LEAD,
+            "width": w, "height": h, "seeds": [p.seed], "refs": [{"asset_id": picture}, *p.refs], **({"te_id": p.te_id} if p.te_id else {})}
+
+
 def redraw_recipe(p: RedrawProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     meta = inputs["picture"].meta
     st, cam = meta.get("stage_id") or p.stage_id, meta.get("camera_id") or p.camera_id
@@ -192,6 +214,8 @@ def redraw_recipe(p: RedrawProps, inputs: dict[str, Value], prepared: dict[str, 
     if (p.stage_id and meta.get("stage_id") and p.stage_id != meta["stage_id"]) or (p.camera_id and meta.get("camera_id") and p.camera_id != meta["camera_id"]):
         raise ValueError("the picture is of another scene than the one named (G4)")
     w, h = (p.width, p.height) if p.width and p.height else still_size(*meta.get("size", [1280, 720]))
+    if meta.get("pass") == "sketch":                                            # K5d: the picture says it is a sketch — read as E81 read it (D212)
+        return sketch_recipe(p, prepared["picture"], w, h, variant)
     return {"kind": "stage_shot", "stage_id": st, "camera_id": cam, "passes": prepared.get("passes") or {"clay": prepared["picture"]},
             "method": "clay", "empty": p.people == "none", "prompt_text": p.prompt, "refs": list(p.refs), "mentions": list(p.mentions),
             "seeds": [p.seed], "width": w, "height": h, "model_id": p.model_id, "te_id": p.te_id}
@@ -200,7 +224,7 @@ def redraw_recipe(p: RedrawProps, inputs: dict[str, Value], prepared: dict[str, 
 def _redraw_land(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
     aid = job["result"]["asset_ids"][0]
     path = ctx.backend.asset_path(aid) if ctx.backend else None
-    meta = {**inputs["picture"].meta, "seed": job["seed"]}
+    meta = {**{k: v for k, v in inputs["picture"].meta.items() if k != "pass"}, "seed": job["seed"]}   # K5d: a still, no longer the pass it was drawn from
     return {"out": Value(type="picture", asset_id=aid, paths=[rel(ctx, path)] if path else [], meta=meta)}, {}
 
 
@@ -724,7 +748,7 @@ PLAN_ASSET, PLAN_CLIP = "ast_plan", "clp_plan"
 
 
 def _dry_redraw(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value]) -> Outputs:
-    meta = inputs["picture"].meta
+    meta = {k: v for k, v in inputs["picture"].meta.items() if k != "pass"}
     w, h = (p.width, p.height) if p.width and p.height else still_size(*meta.get("size", [1280, 720]))
     return {"out": Value(type="picture", asset_id=PLAN_ASSET, meta={**meta, "size": [w, h]})}
 

@@ -14,7 +14,8 @@ import type { Keypoint } from './passes'
 import { forLabel, useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
 import { bodyHash, keyframesOf, sampleDoc, withKey, type SkeletonKey } from './anim'
-import { st, stillTe, type SequenceRenderer } from './stageStore'
+import { sketchOf, st, stillTe, type SequenceRenderer } from './stageStore'
+import { hasStrokes } from './sketch'
 import { navigate } from '../../frame/router'
 import type { components } from '../../api/schema'
 export type PerformSettings = components['schemas']['PerformSettings-Output']
@@ -114,9 +115,10 @@ function only(d: StageDoc, keep: string[]): StageDoc {
   return { ...d, objects: d.objects.map((o) => (isActor(o) && !keep.includes(o.id) ? { ...o, visible: false } : o)) }
 }
 
-/** The renders each layer needs, in order (finals.py LAYER_PASSES). */
-function passesOf(l: PlanLayer): { name: string; kind: 'depth' | 'clay' | 'pose' | 'beauty'; keep: 'none' | 'self' | 'all' }[] {
-  if (l.kind === 'plate') return [{ name: 'depth', kind: 'depth', keep: 'none' }, { name: 'clay', kind: 'clay', keep: 'none' }]
+/** The renders each layer needs, in order (finals.py LAYER_PASSES); K5d: the plate's sketch too when the scene has strokes (a Scene pass
+ *  node reads it as `sketch`). */
+export function passesOf(l: PlanLayer, sketched = false): { name: string; kind: 'depth' | 'clay' | 'pose' | 'beauty' | 'sketch'; keep: 'none' | 'self' | 'all' }[] {
+  if (l.kind === 'plate') return [{ name: 'depth', kind: 'depth', keep: 'none' }, { name: 'clay', kind: 'clay', keep: 'none' }, ...(sketched ? [{ name: 'sketch', kind: 'sketch' as const, keep: 'none' as const }] : [])]
   if (l.kind === 'shadows') return [{ name: 'clay', kind: 'clay', keep: 'all' }]
   if (l.kind === 'figure') return [{ name: 'pose', kind: 'pose', keep: 'self' }, { name: 'depth', kind: 'depth', keep: 'self' }]
   return [{ name: 'beauty', kind: 'beauty', keep: 'self' }, { name: 'depth', kind: 'depth', keep: 'self' }]
@@ -145,7 +147,7 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
   const depth = (await st().depthRanger?.(sampled, sampleDoc(doc, st().frame))) ?? null   // D167: one range for every depth pass of the final
   const extras = plan.extras.map((l) => l.object_id!)                                               // D184 (C5): on the plate, in its passes and the shadows'
   const actors = [...plan.layers.filter((l) => l.object_id).map((l) => l.object_id!), ...extras]
-  const todo = plan.layers.flatMap((l) => passesOf(l).map((p) => ({ l, p })))
+  const todo = plan.layers.flatMap((l) => passesOf(l, hasStrokes(sketchOf(doc))).map((p) => ({ l, p })))
   const uploaded = new Set<string>()
   const layers: Record<string, { passes: Record<string, string[]>; keypoints?: unknown[]; wholebody?: unknown[] }> = {}
   let done = 0
@@ -178,9 +180,9 @@ export const neverSeen = (frames: Keypoint[][]): boolean => frames.every((k) => 
 
 /** One pass of a layer over the final's frames — rendered with only `keep`'s actors, each frame uploaded once (by its hash). */
 async function renderPass(render: SequenceRenderer, sampled: { cam: NonNullable<StageDoc['cameras'][number]>; doc: StageDoc }[], keep: string[], w: number, h: number,
-                          kind: 'depth' | 'clay' | 'pose' | 'beauty', doc: StageDoc, uploaded: Set<string>, onProgress?: (n: number) => void,
+                          kind: 'depth' | 'clay' | 'pose' | 'beauty' | 'sketch', doc: StageDoc, uploaded: Set<string>, onProgress?: (n: number) => void,
                           depth?: { near: number; far: number } | null): Promise<{ shas: string[]; keypoints: unknown[]; wholebody: unknown[] }> {
-  const frames = sampled.map((f) => ({ cam: f.cam, doc: only(f.doc, keep) }))
+  const frames = sampled.map((f) => ({ cam: f.cam, doc: only(f.doc, keep), ...(kind === 'sketch' ? { frame: (f as { frame?: number }).frame } : {}) }))   // K5d: the key that holds at each frame
   const out = await render(frames, w, h, kind, sampleDoc(doc, st().frame), onProgress, depth)
   const shas: string[] = []
   for (const blob of out.blobs) {

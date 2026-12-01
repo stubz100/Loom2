@@ -7,7 +7,7 @@ Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a n
 models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
 mouse-first drawing (no pen, D19).*
 
-**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b and K5c done the same day** (§5, §6). **Next: K5d** (the sketch pass and its reader).
+**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b, K5c and K5d done the same day** (§5–§7). **Next: K5e** (the rig).
 
 ## 1. What exists
 
@@ -73,7 +73,7 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
 | **K5a · the study** ✓ | E81 (§2) → D212 | a reader chosen by measure |
 | **K5b · the sketch in the scene** ✓ | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the sketch bar; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
 | **K5c · keyed on the timeline** ✓ | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
-| **K5d · the sketch pass and its reader** | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
+| **K5d · the sketch pass and its reader** ✓ | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
 | **K5e · the rig** | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |
 
 ## 5. K5b as built (2026-12-01)
@@ -124,3 +124,34 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
 - Tests: `sketch.test.ts` +1 (a key copies, a stroke goes into the key that holds, the hold rule, a blank key, moved, refused, removed). The
   e2e *the sketch layer* goes on: frame 24, *Key the drawing here* → keys 0 and 24 with a stroke each; a stroke drawn at 24 goes into it (0
   untouched); the lane shows two diamonds; at 10 the bar says the key at 0 holds. Screenshot `k5c-sketch-keys.png`.
+
+## 7. K5d as built (2026-12-01)
+
+- **The sketch pass.** `sketch` is the sixth pass (`passes.ts` `PASS_NAMES`, `recipes.STAGE_PASSES`). The engine's `sketchShot` draws the
+  strokes that show at the frame (each shown layer's holding key) alone in a scene of their own, black on white, through the camera at the
+  pass's size, a stroke's width in the pass's pixels. Clay's passes (`renderPasses`, at the playhead) include it only when strokes show
+  there; it is uploaded like the others (`POST /stages/{id}/passes`, a `stage-pass` asset whose record says `pass: sketch`).
+- **Per frame, in a final.** When the scene has strokes, the plate layer of a final also gets a `sketch` pass over the final's frames (the
+  key that holds at each frame — `finalShot.passesOf`, the sequence kind `sketch`). It is not one of the plate's required passes
+  (`LAYER_PASSES`), and a *Scene pass* node reads it as `sketch`.
+- **Its reader.** Redraw reads the picture's own record: a picture whose `pass` is `sketch` is read as E81 read it (D212). The job is a t2i of
+  the clay method's measured model (Klein 9B; `kinds.sketch_model`), `prompt_mode` text, the sketch lead (`graphs.STAGE_SKETCH_LEAD`, E81's
+  words) then the node's words. The sketch is image 1 (the first reference) and the deck follows it. The size is the node's, else the still
+  size at the pass's aspect.
+  - Another model is refused by name. FLUX.2 drew the people larger and nearer in E81; Qwen, the literal alternative, is not wired.
+  - People and figures, which are the clay's settings, are refused too (T8): the job would not run them.
+  - A clay pass still makes the Stage shot.
+  - The still Redraw makes is no longer a pass (`pass` dropped from its meta), so a Redraw after it reads it as a still.
+- **The starter.** *From a sketch* (`from_sketch`; `clay.draft.new.fromSketch` in Draft's empty state, `PenLine`) wires the scene's sketch pass
+  (a picture from the Bin) → Redraw (the version's words, its Still form's deck and encoder) → Picture to clip (the version's Image to video
+  form, as From a still). The scene's passes are rendered first when missing or stale. Without strokes for the camera it says so and makes
+  no draft.
+- **Done when:** the compiled Redraw job equals E81's Klein job for the same picture (offline: `test_k5d_sketch_pass.py`). The spike's own
+  `reader_recipe` and Redraw's recipe are equal as the queue parses them, and both compile to the same ComfyUI graph and prompt; the lead is
+  E81's word for word.
+- Tests: offline 1045 passed (`test_k5d_sketch_pass.py` 4: the parity, the clay pass and the refusals, the pass names, the starter). Vitest 874
+  (`sketch.test.ts` +1 `hasStrokes`, `finalShot.test.ts` +1 the plate's sketch pass).
+- e2e *the sketch pass and its reader*: a scene with two strokes where its camera looks; Draft's *From a sketch* renders six passes; the
+  sketch pass is more than 90 % white with dark strokes and no colour (the strokes are orange in the scene); the wiring is sketch_pass →
+  still → clip; *Render the stale* runs the still as a t2i with the sketch as image 1 and the sketch lead, then the clip. Screenshot
+  `k5d-from-a-sketch.png`.

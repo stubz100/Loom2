@@ -16,7 +16,7 @@ export function ensureHeadless(): boolean {
   engine ??= new StageEngine(document.createElement('canvas'), { onPick: () => undefined, onTransformed: () => undefined, onPosed: () => undefined })
   const e = engine
   useStage.setState({
-    passRenderer: (cam, w, h) => { const s = useStage.getState(); if (s.current) e.sync(sampleDoc(s.current, s.frame)); return e.renderPasses(cam, w, h) },   // V80: the document at the playhead, as the viewport shows it
+    passRenderer: (cam, w, h) => { const s = useStage.getState(); if (s.current) e.sync(sampleDoc(s.current, s.frame)); return e.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // V80: the document at the playhead, as the viewport shows it
     sequenceRenderer: (fr, w, h, kind, restore, on, depth) => e.renderSequence(fr, w, h, kind, restore, on, depth),
     depthRanger: (fr, restore) => e.depthRangeOf(fr, restore),
     plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => e.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage),

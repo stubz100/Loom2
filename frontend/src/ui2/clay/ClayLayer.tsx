@@ -282,7 +282,7 @@ function DraftBench() {
   useEffect(() => setActiveGraph(useDraft), [])                                  // K4b: the commands act on Draft's graph here
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>
+      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.fromSketch" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
     {gid ? <DraftInspector /> : <aside className="w-insp" data-testid="draft-inspector" />}{/* K3c: the picked node's settings, from their declarations */}

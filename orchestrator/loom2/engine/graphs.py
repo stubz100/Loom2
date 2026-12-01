@@ -1124,6 +1124,10 @@ STAGE_POSE_LEAD = "apply pose from image 1 with reference from image 2."
 STAGE_SET_LEAD = ("Image 1 is a grey clay blocking of an empty set: the grey surfaces stand for the place described below. Render it as a finished "
                   "cinematic still of the empty place: keep image 1's camera, framing and composition exactly, and replace the clay with the real "
                   "surfaces. There are no people, no figures and no objects in it; nothing stays grey.")
+# K5d (D212, E81): a sketch pass read by Klein 9B — t2i with the sketch as image 1 (a reference latent) and this lead, E81's own words
+STAGE_SKETCH_LEAD = ("Image 1 is a rough sketch of this exact shot, drawn with a mouse: black lines on white. Render it as a finished cinematic photograph: "
+                     "keep image 1's camera, framing, composition, perspective and every figure's place and pose; the lines are outlines, not objects — "
+                     "draw no lines, no paper and no pencil marks.")
 STAGE_NEG = "blurry, low quality, deformed, extra limbs, text, watermark"
 STAGE_HINTS = {"clay": "keeps the blocking (E10: 10/10 on the sheet); limbs may drift (PCK 0.60)",
                "refcontrol": "exact limbs (PCK 0.86) from the pose pass; needs one reference image, ≈ 6× slower"}

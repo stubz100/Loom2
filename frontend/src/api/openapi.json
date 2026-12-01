@@ -7251,6 +7251,7 @@
               "one_pass",
               "from_still",
               "layered",
+              "from_sketch",
               "own"
             ],
             "title": "Starter",

@@ -3,7 +3,7 @@
 // mask colours with their legend. The engine renders with them (engine.ts renderPasses); the maths is tested here (passes.test.ts).
 import * as THREE from 'three'
 
-export const PASS_NAMES = ['clay', 'depth', 'normal', 'pose', 'mask'] as const
+export const PASS_NAMES = ['clay', 'depth', 'normal', 'pose', 'mask', 'sketch'] as const   // K5d: the sketch only when strokes show
 export type PassName = (typeof PASS_NAMES)[number]
 /** One keypoint: x, y in pass pixels and 1 when it is in front of the camera and inside the frame. */
 export type Keypoint = [number, number, number]

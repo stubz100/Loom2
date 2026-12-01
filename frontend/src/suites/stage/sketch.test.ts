@@ -1,6 +1,6 @@
 // K5b (proto03 15): the sketch's pure parts — the mouse's points thinned, the plane they land on, the key that holds, the edits.
 import { describe, expect, it } from 'vitest'
-import { distToLine, drawingAt, keyAt, layerPatched, newLayerId, onPlane, simplify, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer, type SketchStroke } from './sketch'
+import { distToLine, drawingAt, hasStrokes, keyAt, layerPatched, newLayerId, onPlane, simplify, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer, type SketchStroke } from './sketch'
 
 const s = (x: number): SketchStroke => ({ points: [[x, 0, 0], [x + 1, 0, 0]], width: 3, colour: '#111111' })
 
@@ -53,6 +53,14 @@ describe('the sketch', () => {
     expect(withKeyMoved(layers, 'sk1', 48, 60)[0].keys.map((k) => k.frame)).toEqual([0, 24, 60])
     expect(withKeyMoved(layers, 'sk1', 48, 24)[0].keys.map((k) => k.frame)).toEqual([0, 24, 48])   // onto a key: refused
     expect(withoutKeyAt(layers, 'sk1', 24)[0].keys.map((k) => k.frame)).toEqual([0, 48])
+  })
+
+  it('says when the scene has strokes for the sketch pass (K5d)', () => {
+    const l: SketchLayer = { id: 'sk1', name: 'Sketch', colour: '#111111', shown: true, keys: [{ frame: 0, strokes: [] }] }
+    expect(hasStrokes(undefined)).toBe(false)
+    expect(hasStrokes([l])).toBe(false)                                     // a blank key draws nothing
+    expect(hasStrokes([{ ...l, keys: [...l.keys, { frame: 12, strokes: [s(0)] }] }])).toBe(true)
+    expect(hasStrokes([{ ...l, shown: false, keys: [{ frame: 0, strokes: [s(0)] }] }])).toBe(false)   // a hidden layer is not in the pass
   })
 
   it('lays the pointer on the drawing plane and measures the eraser', () => {

@@ -1245,6 +1245,9 @@ class LayerPassFinisher:
         from ..finals import FinalStore
         from ..fsio import new_id
         paths = [p for p in (output_path(q, f) for f in sorted((x for x in files if x.get("filename")), key=lambda x: x["filename"])) if p.is_file()]   # D208: the read's text beside
+        if recipe.frames:                                                # K4c (proto03 14): a node's frames — the result beside the job, no Final
+            await finish_frames_pass(job, recipe, paths, sub, q)
+            return
         store = FinalStore(q.ws)
         f = store.get(recipe.final_id)
         if f is None:
@@ -1303,6 +1306,45 @@ class LayerPassFinisher:
         job.result["final_id"], job.result["layer_id"], job.result["take_id"] = f.id, recipe.layer_id, take_id
         job.log_tail.append(f"{recipe.preset} pass at {recipe.strength:g}: {len(paths)} frames → take {take_id} of {recipe.layer_id}, now its source")
         q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+
+
+async def finish_frames_pass(job: JobRecord, recipe: LayerPass, paths: list[Path], sub: Submission, q: JobQueue) -> None:
+    """K4c: a pass over a node's frames — the padding trimmed, Detail at its size, Repair's area back over the frames it read, feathered —
+    written to the node's folder (`into`); `result.frames` names them, project-relative."""
+    from .pipeline import frames_pass_dir
+    src = [q.ws.path / p for p in recipe.frames or []]
+    with Image.open(src[0]) as im:
+        w, h = im.size
+    n = len(src)
+    summ = sub.compiled.summary or {}
+    if recipe.preset == "detail":
+        paths = paths[: int(summ.get("keep") or n)]
+        w, h = int(summ.get("width") or w), int(summ.get("height") or h)
+    if recipe.preset == "repair":
+        paths = paths[: int(summ.get("keep") or n)]
+        paths = await asyncio.to_thread(repair_composite, paths, src, [float(v) for v in summ.get("area") or recipe.area or [0, 0, w, h]], (w, h),
+                                        frames_pass_dir(q, job.id) / "repaired")
+    if len(paths) != n:
+        raise ValueError(f"the pass returned {len(paths)} frames for {n}")
+    out = (q.ws.path / (recipe.into or "")).resolve()                 # the node's folder — the job's own work folder is swept after it
+    if not out.is_relative_to(q.ws.path.resolve()):
+        raise ValueError("the pass's result goes inside the project")
+
+    def write() -> list[str]:
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        rel = []
+        for i, p in enumerate(paths):
+            with Image.open(p) as im:
+                im = im.convert("RGB")
+                if im.size != (w, h):
+                    im = im.crop((0, 0, w, h)) if im.width >= w and im.height >= h else im.resize((w, h), Image.BILINEAR)
+                im.save(out / f"{i:04d}.png")
+            rel.append((out / f"{i:04d}.png").relative_to(q.ws.path).as_posix())
+        return rel
+    job.result["frames"] = await asyncio.to_thread(write)
+    job.result["size"] = [w, h]
+    job.log_tail.append(f"{recipe.preset} pass at {recipe.strength:g} over {n} frames: {len(paths)} frames at {w}×{h} → {recipe.into}/")
 
 
 async def finish_face_take(job: JobRecord, recipe: LayerPass, q: JobQueue, store: Any, f: Any, layer: Any, take_dir: Path, work: Path, plan: dict, heads: list[Path],

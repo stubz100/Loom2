@@ -687,8 +687,8 @@ class LayerPass(BaseModel):
     layer: an S2V talking head of the reference per line window as Animate's face video. `model_id` is this step's model (the S2V spec for
     a `face_video` step, else the pass's video model), picked by the route and the finisher for the preset."""
     kind: Literal["layer_pass"] = "layer_pass"
-    final_id: str
-    layer_id: str
+    final_id: str = ""                            # the final's layer the pass runs over (or from) — K4c: none when `frames` names the frames
+    layer_id: str = ""
     preset: LayerPassPreset = Field("cleanup", json_schema_extra=p(same_as="pass.preset"))
     strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=p(same_as="pass.strength"))
     model_id: str
@@ -700,9 +700,22 @@ class LayerPass(BaseModel):
     pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=p(same_as="pass.pick"))   # D208 (PO5): the face over everything below — its head [x, y, frame] in the Post's pixels
     ref_asset: str | None = Field(None, json_schema_extra=p(same_as="pass.ref_asset"))                  # D208: … the character's picture (a Bin image) the face is made from; none: the person's own face at the pick
     seeds: list[int] = Field(default_factory=lambda: [0])
+    frames: list[str] | None = Field(None, max_length=2000)   # K4c (proto03 14): a node's frames (project-relative) — the pass over them, no Final
+    rate: int | None = Field(None, ge=1, le=120)               # K4c: their rate
+    depth: list[str] | None = Field(None, max_length=2000)    # K4c: Creative's depth lock, frame for frame (project-relative)
+    into: str | None = Field(None, max_length=400, pattern=r"^[A-Za-z0-9_./-]+$")   # K4c: the folder the result goes to (project-relative; the node's)
 
     @model_validator(mode="after")
     def _face_has_step(self) -> "LayerPass":
+        if self.frames is None and not (self.final_id and self.layer_id):
+            raise ValueError("a pass runs over a final's layer (final_id, layer_id) or over frames")
+        if self.frames is not None:
+            if not self.frames or not self.rate or not self.into or ".." in self.into.split("/"):
+                raise ValueError("a pass over frames names them, their rate and the folder its result goes to (inside the project)")
+            if self.preset in ("face", "lipsync"):
+                raise ValueError("Face and Lip-sync over a node's frames come next (K4c-2): run them in Post's composition for now")
+            if self.preset == "creative" and (not self.depth or len(self.depth) != len(self.frames)):
+                raise ValueError("Creative over frames is locked to their depth: give it a depth sequence of as many frames")
         if self.preset in ("face", "lipsync") and self.step is None:
             raise ValueError("the face pass runs in steps: give it its first step (the route does)")
         if self.preset not in ("face", "lipsync") and self.step is not None:

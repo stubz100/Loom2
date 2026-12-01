@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 14 · K4: Post, the second graph
 
-Written 2026-12-01 at `f79a794`, after K3 closed. **K4a and K4b done the same day** (§3, §4). **Next: K4c.** The wave of [07](07-plan.md): *Post as its
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b and K4c-1 done the same day** (§3–§5). **Next: K4c-2** (Face and Lip-sync as nodes). The wave of [07](07-plan.md): *Post as its
 own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
 items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
 as they are.*
@@ -27,7 +27,7 @@ Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its b
 | --- | --- | --- |
 | **K4a · one graph reads another** ✓ | `graph_output`: a node of another graph read where it is — its held take, or the one made from it as it stands; a sockets per type (a clip is also its frames); its fingerprint the other node's now, so a change in Clay marks the reader and all it feeds stale at once; a ring of graphs reading each other named (the plan's problem) | offline: no copy, stale at once, the new take after the Draft renders, a held take read, a ring named |
 | **K4b · the shot's Post graph** ✓ | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
-| **K4c · the steps as nodes** | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
+| **K4c · the steps as nodes** (K4c-1 ✓: Detail, Repair, Clean up, Creative; K4c-2: Face, Lip-sync) | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
 | **K4d · the composition from the graph** | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
 | **K4e · existing finals** | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
 | **K4f · the rig** | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
@@ -62,3 +62,19 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
   draft shows Post's reader stale at once.
 - Tests: `test_k4b_post.py` 3, Vitest +1, e2e *Post's graph* (made from Post's Graph view; rendered — its take the draft's file, not a copy;
   a change in the draft shows it stale; the composition still there). Screenshot `k4b-post-graph.png`.
+
+## 5. K4c-1 as built (2026-12-01)
+
+- **The engine takes frames.** `layer_pass` names either a final's layer (as Post does) or a node's frames: `frames` (project-relative),
+  their `rate`, Creative's `depth`, and `into`, the node's folder its result goes to (the job's own work folder is swept after it; a path
+  outside the project refused). `pipeline.prepare_frames_pass` reads them — Detail and Repair as over the stack below, Clean up and Creative
+  as over a layer — and `finishers.finish_frames_pass` writes the result there, Repair's area composited back over the frames it read; no
+  Final is made or touched. Face and Lip-sync over frames say they come with K4c-2.
+- **A pass over frames** (`video_pass`, GPU): Clean up · Creative · Detail · Repair, their settings Passes' own (`same_as pass.*` —
+  preset, strength, area, words; the preset's options narrowed to these four by the field's type, so Face and Lip-sync are not offered, T8);
+  the model the route's for the preset (`pass_model`), Detail's strength its IC-LoRA's; Detail first brings the frames to the detail size
+  (covering it, centred — as Post grows its composition); Creative locked to its `depth` input.
+- **Parity** (`test_k4c_passes.py`, `fixtures/k4c_post_passes.json` — three jobs recorded on Followed: Creative on the plate's frames,
+  Detail over everything below at 1216×704, Repair of an area at 832×480 in three pieces): the node's recipe compiles to the very ComfyUI
+  graph each recorded job ran, given the same uploads. The engine runs a pass over a node's frames on the fake engine and the node takes it.
+- **Owed:** K4c-2 (Face, Lip-sync — chains of jobs bound to the Final today), the rig run (K4f).

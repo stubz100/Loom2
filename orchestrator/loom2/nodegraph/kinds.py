@@ -763,6 +763,111 @@ def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
     return lambda ctx, p, inputs: make(ctx, p, inputs, ctx.root)[0]
 
 
+# ---- A pass over frames (GPU, layer_pass over a node's frames): Post's steps as a node — K4c ------------------------------------------------
+# Detail, Repair, Clean up and Creative over a sequence (D206, D207, D118): the engine's own pass (`layer_pass` with `frames`), its model the
+# route's for the preset; Detail first brings the frames to the detail size (as Post grows its composition), Repair paints its area out
+# of them, Creative is locked to the depth given. Face and Lip-sync come with K4c-2.
+
+class VideoPassProps(_Props):
+    preset: Literal["cleanup", "creative", "detail", "repair"] = Field("detail", json_schema_extra=decl(same_as="pass.preset"))
+    strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=decl(same_as="pass.strength"))
+    words: str | None = Field(None, max_length=1000, json_schema_extra=decl(same_as="pass.words"))
+    area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=decl(same_as="pass.area"))
+    seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
+
+
+def pass_model(preset: str, variant: str):
+    """The pass's model, as Post's route picks it (routes/finals.py final_layer_pass)."""
+    from ..models import registry
+    if preset == "detail":
+        spec = next((s for s in registry.SPECS.values() if s.recipes.detail and registry.offered(s, variant)), None)
+    elif preset == "repair":
+        spec = next((s for s in registry.SPECS.values() if s.recipes.repair and registry.offered(s, variant)), None)
+    else:
+        graph = "wan22" if preset == "cleanup" else "ltx23"
+        spec = next((s for s in registry.video_specs() if s.graph == graph and registry.offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)
+    if spec is None:
+        raise ValueError(f"the {preset} pass's model is not in this build")
+    return spec
+
+
+def _frames_size(ctx: Ctx, v: Value) -> tuple[int, int]:
+    size = v.meta.get("size")
+    if size:
+        return int(size[0]), int(size[1])
+    with Image.open(files(ctx, v)[0]) as im:
+        return im.size
+
+
+def _pass_prepare(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    v = inputs["frames"]
+    paths = list(v.paths)
+    if p.preset == "detail":                                             # the frames at the detail size (D206: Post grows to it first)
+        from ..compositions import detail_size
+        spec = pass_model("detail", ctx.variant)
+        w, h = _frames_size(ctx, v)
+        size = detail_size(w, h, int(spec.recipes.detail_px or 901120))
+        if (w, h) != size:
+            out = here / "in"
+            shutil.rmtree(out, ignore_errors=True)
+            out.mkdir(parents=True)
+            paths = []
+            for i, src in enumerate(files(ctx, v)):
+                with Image.open(src) as im:
+                    sw, sh = size
+                    k = max(sw / im.width, sh / im.height)            # cover the detail frame, the least cropped (as the composition's grow)
+                    big = im.convert("RGB").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+                    x, y = (big.width - sw) // 2, (big.height - sh) // 2
+                    big.crop((x, y, x + sw, y + sh)).save(out / f"{i:04d}.png")
+                paths.append(rel(ctx, out / f"{i:04d}.png"))
+    if p.preset == "repair":
+        w, h = _frames_size(ctx, v)
+        x, y, aw, ah = p.area or (0.0, 0.0, 0.0, 0.0)
+        if min(aw, w - x) < 8 or min(ah, h - y) < 8 or x < 0 or y < 0:
+            raise ValueError("draw the area to repair first (at least 8 px a side, inside the picture)")
+    depth = list(inputs["depth"].paths) if "depth" in inputs else None
+    return {"frames": paths, "depth": depth, "rate": int(v.meta.get("rate") or 16), "into": rel(ctx, here / "out") if here.is_relative_to(ctx.root) else "plan/out"}
+
+
+def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    spec = pass_model(p.preset, variant)
+    strength = float(spec.recipes.detail_strength or 0.5) if p.preset == "detail" else p.strength   # Detail's IC-LoRA strength is its own (D206)
+    r: dict[str, Any] = {"kind": "layer_pass", "preset": p.preset, "strength": strength, "model_id": spec.id, "seeds": [p.seed],
+                         "scope": "below" if p.preset in ("detail", "repair") else "layer", "frames": prepared["frames"], "rate": prepared["rate"],
+                         "into": prepared.get("into") or "plan/out"}
+    if p.preset == "repair":
+        r["area"] = list(p.area or [])
+    if p.preset == "creative":
+        r["depth"] = prepared.get("depth")
+    if p.words and p.words.strip():
+        r["prompt_text"] = p.words.strip()
+    return r
+
+
+def _pass_land(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
+    paths = list(job["result"].get("frames") or [])                     # written into the node's own folder by the engine (`into`)
+    if not paths or not all((ctx.root / x).is_file() for x in paths):
+        raise ValueError("the pass left no frames")
+    meta = {**{k: x for k, x in inputs["frames"].meta.items() if k in ("final_id", "stage_id", "camera_id", "layer", "rate")},
+            "size": job["result"].get("size") or inputs["frames"].meta.get("size"), "seed": job.get("seed")}
+    return {"out": Value(type="frames", paths=paths, meta=meta)}, {}
+
+
+def _dry_pass(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value]) -> Outputs:
+    v = inputs["frames"]
+    meta = dict(v.meta)
+    if p.preset == "detail" and v.meta.get("size"):
+        from ..compositions import detail_size
+        meta["size"] = list(detail_size(int(v.meta["size"][0]), int(v.meta["size"][1])))
+    return {"out": Value(type="frames", paths=[""] * len(v.paths), meta=meta)}
+
+
+def _pass_placeholders(p: VideoPassProps, inputs: dict[str, Value]) -> dict[str, Any]:
+    n = len(inputs["frames"].paths)
+    return {"frames": [f"plan/{i:04d}.png" for i in range(n)], "depth": [f"plan/d{i:04d}.png" for i in range(n)] if "depth" in inputs else None,
+            "rate": int(inputs["frames"].meta.get("rate") or 16), "into": "plan/out"}
+
+
 # ---- From another graph (CPU): a node's output in another graph, read where it is — K4a ---------------------------------------------------
 # Post reads its shot's Draft (D204: one way, Clay → Post). Nothing is copied: the value is the other node's take, its files where they are.
 # The fingerprint is that node's fingerprint now, so a change on the other side marks this one and all it feeds stale at once — before the
@@ -852,6 +957,8 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("mask_union", "Union of masks", {"a": "mask", "b": "mask"}, {"out": "mask"}, NoProps, make=_mask_union, dry=_dry_two("mask_union", "mask", "a", "b")),
     NodeKind("shade", "Shade (lit over unlit)", {"picture": "frames", "lit": "frames", "unlit": "frames", "actors": "mask"}, {"out": "frames"}, ShadeProps,
              optional=frozenset({"actors"}), make=_shade, dry=lambda ctx, p, i: {"out": Value(type="frames", paths=[""] * len(i["picture"].paths), meta=dict(i["picture"].meta))}),
+    NodeKind("video_pass", "A pass over frames", {"frames": "frames", "depth": "frames"}, {"out": "frames"}, VideoPassProps, gpu=True, optional=frozenset({"depth"}),
+             prepare=_pass_prepare, recipe=video_pass_recipe, land=_pass_land, dry=_dry_pass, placeholders=_pass_placeholders),
     NodeKind("graph_output", "From another graph", {}, {"picture": "picture", "clip": "clip", "frames": "frames", "mask": "mask"}, GraphOutputProps,
              salt=_graph_output_salt, make=_graph_output, dry=_cheap(_graph_output)),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),

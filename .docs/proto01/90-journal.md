@@ -18571,3 +18571,15 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Tests: `test_k4b_post.py` 3, Vitest +1 (readsOf), e2e *Post's graph* (made, rendered — the draft's file, no copy —, stale on a draft
   change, the composition still there). Offline 1026 passed, e2e 100/100 alone, typecheck/lint/audits/agent docs clean; route snapshot +
   OpenAPI updated. Screenshot `k4b-post-graph.png`. Next: K4c (Post's steps as nodes over frames).
+
+## 2026-12-01 07:42 — K4c-1: Post's passes as a node — A pass over frames (Detail, Repair, Clean up, Creative); the engine takes a node's frames (proto03 14 §5)
+
+- `layer_pass` over a node's frames: `frames` / `rate` / `depth` / `into` (declared as the node's, K1); `pipeline.prepare_frames_pass`
+  and `finishers.finish_frames_pass` — no Final made or touched, the result written into the node's folder (the queue sweeps a job's own
+  work folder after it — found by the fake-engine test), Repair's area composited back over the frames read. Face / Lip-sync over frames:
+  K4c-2.
+- `video_pass` (A pass over frames): its settings Passes' own (same_as, the preset narrowed to the four by its type — Face and Lip-sync not
+  offered); the route's model per preset; Detail brings the frames to the detail size first; Creative on its depth input.
+- Parity: three jobs recorded on Followed (Creative on the plate, Detail at 1216×704, Repair in three pieces) — the node's recipe compiles to
+  the very ComfyUI graph each ran (`test_k4c_passes.py`, 6). Offline 1032 passed, e2e 100/100 alone, typecheck/audits/agent docs clean,
+  OpenAPI updated. Next: K4c-2 (Face, Lip-sync as nodes).

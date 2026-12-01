@@ -88,7 +88,7 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
         needs.append("source")
     if isinstance(recipe, (MatteSequence, AssembleFinal, CompRender, LayerPass)):
-        needs.append("clip" if isinstance(recipe, MatteSequence) and recipe.clip_id else "final")
+        needs.append("clip" if isinstance(recipe, MatteSequence) and recipe.clip_id else "frames" if isinstance(recipe, LayerPass) and recipe.frames else "final")
     if isinstance(recipe, T2I):
         params = effective_params(recipe)
         est = estimate_seconds(recipe, history)
@@ -639,6 +639,8 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
     from ..stages import encode_guide
     if recipe.preset in ("face", "lipsync"):
         return await prepare_face_pass(job, recipe, q)
+    if recipe.frames:                                                  # K4c (proto03 14): a node's frames, no Final
+        return await prepare_frames_pass(job, recipe, q)
     store = FinalStore(q.ws)
     f = store.get(recipe.final_id)
     if f is None:
@@ -714,6 +716,60 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
     job.log_tail.append(f"{len(frames)} frames of {'the stack from ' + name + ' down' if recipe.scope == 'below' else name} uploaded for the {recipe.preset} pass at {recipe.strength:g}"
                         + (f" (padded {px}×{py})" if px or py else ""))
     return inputs
+
+
+async def prepare_frames_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> dict[str, Any]:
+    """K4c (proto03 14): a pass over a node's frames — Detail and Repair as over the stack below (the frames are that picture), Clean up and
+    Creative as over a layer (Creative locked to the depth the node was given); the size and rate the frames'. The finisher writes the result
+    beside the job (`frames_pass_dir`), not into a Final."""
+    from types import SimpleNamespace
+    import numpy as np
+    from ..stages import encode_guide
+    frames = [q.ws.path / p for p in recipe.frames or []]
+    missing = [p for p in frames if not p.is_file()]
+    if missing:
+        raise ValueError(f"{len(missing)} of the pass's {len(frames)} frames are not in the project (the first: {missing[0].name})")
+    with Image.open(frames[0]) as im:
+        w, h = im.size
+    f = SimpleNamespace(id=f"frames-{job.id}", size={"w": w, "h": h}, frames=len(frames), rate=int(recipe.rate or 16))
+    if recipe.preset == "detail":
+        return await _prepare_detail(job, recipe, q, f, frames, {})
+    if recipe.preset == "repair":
+        return await _prepare_repair(job, recipe, q, f, frames, {})
+    spec = registry.get(recipe.model_id)
+    mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
+    px, py = (-w) % mult, (-h) % mult
+    tmp = frames_pass_dir(q, job.id)
+    tmp.mkdir(parents=True, exist_ok=True)
+
+    def padded(paths: list[Path], sub: str, mode: str = "RGB") -> list[Path]:
+        if not (px or py):
+            return paths
+        d = tmp / sub
+        d.mkdir(exist_ok=True)
+        out = []
+        for i, p in enumerate(paths):
+            with Image.open(p) as im:
+                a = np.asarray(im.convert(mode))
+            q_ = d / f"{i:04d}.png"
+            Image.fromarray(_pad_rows_cols(a, py, px)).save(q_)
+            out.append(q_)
+        return out
+    rgb = await asyncio.to_thread(padded, frames, "rgb")
+    await asyncio.to_thread(encode_guide, rgb, tmp / "in.mp4", f.rate)
+    inputs: dict[str, Any] = {"video": await q.engine.client.upload_image(tmp / "in.mp4"), "first": await q.engine.client.upload_image(rgb[0]),
+                              "w": w + px, "h": h + py, "frames": len(frames), "fps": f.rate, "pad": [px, py]}
+    if recipe.preset == "creative":
+        depth = await asyncio.to_thread(padded, [q.ws.path / p for p in recipe.depth or []], "depth")
+        await asyncio.to_thread(encode_guide, depth, tmp / "depth.mp4", f.rate)
+        inputs["depth"] = await q.engine.client.upload_image(tmp / "depth.mp4")
+    job.log_tail.append(f"{len(frames)} frames at {w}×{h} uploaded for the {recipe.preset} pass at {recipe.strength:g}" + (f" (padded {px}×{py})" if px or py else ""))
+    return inputs
+
+
+def frames_pass_dir(q: JobQueue, job_id: str) -> Path:
+    """K4c: where a pass over a node's frames works and leaves its result (`out/`), for the node to take."""
+    return q.ws.temp_dir / "passes" / f"frames-{job_id}"
 
 
 def repair_work_size(w: int, h: int, px: int) -> tuple[int, int]:

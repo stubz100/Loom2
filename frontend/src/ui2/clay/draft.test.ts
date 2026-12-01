@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Graph, GraphKind, GraphPlan } from '../../api/types'
 import { placeOfHash } from './clayStore'
-import { draftWork, hasRuns, nodeAt, shownTake, split, starterOf } from './draftStore'
+import { draftWork, hasRuns, nodeAt, readsOf, shownTake, split, starterOf } from './draftStore'
 import { freeId, kindsFor, layoutDraft, socketsOf, wireOk } from './draftLayout'
 
 const take = (aid: string) => ({ fingerprint: 'f', at: '2026-11-30T15:00:00Z', outputs: { out: { type: 'picture', asset_id: aid, paths: [], clip_id: null, meta: {} } }, seconds: 40, job_ids: [], seed: 7, vram_peak_gb: null })
@@ -96,5 +96,15 @@ describe('K3d: the starters', () => {
   it("names a method's starter and sees whether a version ran something", () => {
     expect([starterOf('one_pass'), starterOf('start_still'), starterOf('layered'), starterOf(null)]).toEqual(['one_pass', 'from_still', null, null])
     expect([hasRuns(undefined), hasRuns({ recipe: null }), hasRuns({ recipe: { steps: [{ runs: [] }] } }), hasRuns({ recipe: { steps: [{ runs: [] }, { runs: [{}] }] } })]).toEqual([false, false, false, true])
+  })
+})
+
+describe('K4b: Post reads its draft', () => {
+  it('knows the graphs a record reads, inside its groups too', () => {
+    const g = { id: 'grf_p', name: 'p', revision: 1, nodes: [
+      { id: 'draft', kind: 'graph_output', props: { graph_id: 'grf_d' }, inputs: {}, takes: [], graph: null },
+      { id: 'grp', kind: 'group', props: {}, inputs: {}, takes: [], graph: { nodes: [{ id: 'x', kind: 'graph_output', props: { graph_id: 'grf_e' }, inputs: {}, takes: [], graph: null }] } }] } as never
+    expect(readsOf(g).sort()).toEqual(['grf_d', 'grf_e'])
+    expect(readsOf(null)).toEqual([])
   })
 })

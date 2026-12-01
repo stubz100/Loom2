@@ -5,7 +5,10 @@
 // someone or a run wrote since, and the draft is read again); packing a selection into a group is the server's (POST /graphs/{gid}/pack).
 // The editor shows one level (`path`: the groups opened, from the top); `chosen` is the editor's selection at that level, `target` what a
 // right-click or a dropped wire is about.
-import { useEffect } from 'react'
+// K4b (proto03 14): the same store twice — Draft's (`useDraft`) and Post's (`usePost`, the shot's Post graph reading the draft's output);
+// the views take theirs from `GraphStoreCtx`, the commands act on the one on screen (`activeGraph`). Post follows the graphs it reads: a
+// `graph.updated` of the draft refreshes it (its reader turns stale at once, K4a).
+import { createContext, useContext, useEffect } from 'react'
 import { create } from 'zustand'
 import { http, unwrap } from '../../api/client'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
@@ -23,6 +26,8 @@ export const hasRuns = (v: { recipe?: { steps?: { runs?: unknown[] }[] } | null 
 export interface DraftTarget { node?: string; edge?: { node: string; input: string }; at?: Pos; take?: number }
 
 export interface DraftState {
+  role: 'draft' | 'post'                        // K4b: the shot's draft, or its Post
+  reads: string[]                               // K4b: the graphs its From another graph nodes read (their updates refresh it)
   gid: string | null
   graph: Graph | null
   plan: GraphPlan | null
@@ -55,19 +60,29 @@ export interface DraftState {
   up: (depth?: number) => void
   setChosen: (ids: string[]) => void
   setTarget: (t: DraftTarget | null) => void
+  setOutput: (flat: string | null) => Promise<boolean>   // K4b: the graph's result — what another graph reads of it
 }
-
-let timer: ReturnType<typeof setTimeout> | null = null
 
 const msg = (e: unknown) => String((e as { detail?: string })?.detail ?? (e as Error)?.message ?? e)
 const toast = (t: string) => useSession.getState().toast(t, 'error')
 export const flatOf = (path: readonly string[], id: string) => [...path, id].join('/')
 
-export const useDraft = create<DraftState>()((set, get) => {
+/** The graphs a record's From another graph nodes read, inside its groups too. */
+export function readsOf(g: Graph | null): string[] {
+  const out = new Set<string>()
+  const walk = (nodes: GraphNode[]) => { for (const n of nodes) { if (n.kind === 'graph_output' && typeof n.props?.graph_id === 'string') out.add(n.props.graph_id as string); if (n.graph) walk(n.graph.nodes as GraphNode[]) } }
+  if (g) walk(g.nodes as GraphNode[])
+  return [...out]
+}
+
+function makeGraphStore(role: 'draft' | 'post') {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const what = role === 'draft' ? 'Draft' : 'Post'
+  return create<DraftState>()((set, get) => {
   /** The level's node (at the editor's level) in a copy being edited. */
   const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
   return {
-    gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null,
+    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null,
     load: async (gid) => {
       if (gid === get().gid && get().graph) return
       set({ gid, graph: null, plan: null, selected: null, path: [], chosen: [], target: null, error: null })
@@ -81,14 +96,14 @@ export const useDraft = create<DraftState>()((set, get) => {
         const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid } } }))])
         if (get().gid !== gid) return                                            // the shot moved on meanwhile
         const path = keepPath(graph, get().path)
-        set({ graph, plan, path, error: null })
+        set({ graph, plan, path, error: null, reads: readsOf(graph) })
       } catch (e) { set({ error: msg(e) }) }
     },
     select: (id) => set({ selected: id, target: null }),
     run: async () => {
       const gid = get().gid
       if (!gid) return
-      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`Draft: ${msg(e)}`) }
+      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`${what}: ${msg(e)}`) }
     },
     stop: async () => {
       const gid = get().gid
@@ -97,6 +112,14 @@ export const useDraft = create<DraftState>()((set, get) => {
     newDraft: async (starter = 'empty', quiet = false) => {
       const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
       if (!s || !v) return
+      if (role === 'post') {                                                          // K4b: the Post graph — the draft's output at its bottom
+        try {
+          const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/post', { params: { path: { sid: s.id, vid: v.id } }, body: {} }))
+          await st.loadShots()
+          await get().load(shot.versions.find((x) => x.id === v.id)?.post_graph_id ?? null)
+        } catch (e) { if (!quiet) toast(`New Post: ${msg(e)}`) }
+        return
+      }
       try {
         const kind = starter === 'own' ? starterOf(v.method) : starter
         if (kind === 'one_pass' && !hasRuns(v)) await renderScene()                     // nothing ran: the scene's passes and depth sequence first
@@ -107,7 +130,7 @@ export const useDraft = create<DraftState>()((set, get) => {
       } catch (e) { if (!quiet) toast(`New draft: ${msg(e)}`) }   // K3e: the migration on open says nothing when there is nothing to make it from
     },
     onGraphUpdated: (d) => {
-      if (!d.id || d.id !== get().gid) return
+      if (!d.id || (d.id !== get().gid && !get().reads.includes(d.id))) return   // K4b: a graph it reads moved — its reader may be stale
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
     },
@@ -115,13 +138,13 @@ export const useDraft = create<DraftState>()((set, get) => {
       const { gid, graph, path } = get()
       if (!gid || !graph) return false
       const copy = structuredClone(graph) as Graph
-      try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`Draft: ${msg(e)}`); return false }
+      try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`${what}: ${msg(e)}`); return false }
       try {
         const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid } }, body: { graph: copy as never, base: graph.revision } }))
         set({ graph: g })
         void get().refresh()
         return true
-      } catch (e) { toast(`Draft: ${msg(e)}`); void get().refresh(); return false }
+      } catch (e) { toast(`${what}: ${msg(e)}`); void get().refresh(); return false }
     },
     addNode: async (kind, pos, wire) => {
       let id: string | null = null
@@ -178,8 +201,21 @@ export const useDraft = create<DraftState>()((set, get) => {
     up: (depth) => { const p = get().path; set({ path: p.slice(0, depth ?? Math.max(0, p.length - 1)), chosen: [], target: null }) },
     setChosen: (ids) => { const c = get().chosen; if (ids.length !== c.length || ids.some((x, i) => x !== c[i])) set({ chosen: ids }) },
     setTarget: (t) => set({ target: t }),
+    setOutput: (flat) => get().edit((_nodes, g) => { g.output = flat }, []),
   }
-})
+  })
+}
+
+export const useDraft = makeGraphStore('draft')
+export const usePost = makeGraphStore('post')
+export type GraphStore = typeof useDraft
+/** K4b: the store a view shows (Draft's unless a Post view provides Post's). */
+export const GraphStoreCtx = createContext<GraphStore>(useDraft)
+export const useG = (): GraphStore => useContext(GraphStoreCtx)
+let active: GraphStore = useDraft
+/** K4b: the graph store on screen — what the commands act on (set by the view mounted last). */
+export const activeGraph = (): GraphStore => active
+export function setActiveGraph(s: GraphStore): void { active = s }
 
 /** K3d: One pass's inputs — the still's passes and the depth sequence through the shot's camera, rendered when missing or stale (the
  *  stage's own renders, as the Still and the stage clip make them). */
@@ -262,5 +298,12 @@ export function useDraftOfShot(): string | null {
       void useDraft.getState().newDraft('own', true)
     }
   }, [gid, key])
+  return gid
+}
+
+/** K4b: the open version's Post graph loaded into Post's store. */
+export function usePostOfShot(): string | null {
+  const gid = useStory((st) => st.shotVersion()?.post_graph_id ?? null)
+  useEffect(() => { void usePost.getState().load(gid) }, [gid])
   return gid
 }

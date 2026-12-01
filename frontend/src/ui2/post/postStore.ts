@@ -1,10 +1,14 @@
 // PO0 (D204, proto02 08 §3, §7): the Post layer's place — the shot open in it, kept in the hash (#post/<shot>). Post opens the shot's scene
 // document (no editor: its rate is the delivery's) and the shot's composition; the compositor's own state is the composition store's.
 // One-way (D204): nothing here writes the scene.
+import { create } from 'zustand'
 import { navigate } from '../../frame/router'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { useLayer } from '../layers'
+
+/** K4b (proto03 14): what Post's body shows — the compositor (the Final's composition, as built by PO0–PO5) or the shot's Post graph. */
+export const usePostView = create<{ view: 'composition' | 'graph'; setView: (v: 'composition' | 'graph') => void }>()((set) => ({ view: 'composition', setView: (view) => set({ view }) }))
 
 /** The shot a Post hash names: `#post/<shot>` → the id, `#post` → null, another layer's hash → undefined. */
 export function shotOfHash(hash: string): string | null | undefined {

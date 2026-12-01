@@ -17,7 +17,7 @@ import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
 import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
 import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
-import { draftWork, nodeAt, shownTake, useDraft } from './draftStore'
+import { draftWork, nodeAt, shownTake, useG } from './draftStore'
 import './draft.css'
 
 const minutes = (s: number) => `≈ ${Math.max(1, Math.round(s / 60))} min`
@@ -29,7 +29,7 @@ function costOf(n: GraphPlanNode): string | null {
 
 /** The stack: the plan's nodes bottom to top (the inputs at the foot, the draft's end on top), a group's nodes under its name. */
 export function DraftStack() {
-  const { graph, plan, kinds, selected, select, error } = useDraft()
+  const { graph, plan, kinds, selected, select, error } = useG()()
   if (error) return <div className="w-empty">The draft could not be read: {error}</div>
   if (!graph || !plan) return <div className="w-empty">Reading the draft…</div>
   if (!plan.nodes.length) return <div className="w-empty" data-testid="draft-empty-graph">No nodes yet <CommandButton id="clay.draft.add" text /></div>
@@ -47,7 +47,7 @@ export function DraftStack() {
           head && <div key={`g:${g}`} className="d-group" data-group={g}>{head}</div>,
           <button key={n.id} type="button" role="option" aria-selected={selected === n.id} className={`d-item ${n.state}${selected === n.id ? ' picked' : ''}${g ? ' inner' : ''}`}
             data-id={n.id} data-state={n.state} title={n.why ?? undefined} onClick={() => select(n.id)}>
-            <span className="d-name">{n.label ?? kindLabel(kinds, n.kind)}</span>
+            <span className="d-name">{n.label ?? kindLabel(kinds, n.kind)}{graph.output === n.id && <small className="d-out" title="the graph's output — what another graph reads of it"> · output</small>}</span>
             <span className="d-kind">{n.gpu ? 'GPU' : ''}</span>
             <span className={`badge ${n.state}`}>{STATE_LABEL[n.state] ?? n.state}</span>
             <span className="d-takes" data-takes={n.takes}>{n.takes ? `${n.takes} take${n.takes === 1 ? '' : 's'}${held != null ? ` · take ${held + 1} held` : ''}` : ''}</span>
@@ -61,7 +61,7 @@ export function DraftStack() {
 
 /** The foot: Render the stale ▶ with what the plan says it costs, Stop while it runs. */
 export function DraftFoot() {
-  const plan = useDraft((x) => x.plan)
+  const plan = useG()((x) => x.plan)
   const w = draftWork(plan)
   return (
     <div className="s-foot d-foot" data-testid="draft-foot">
@@ -109,7 +109,7 @@ function Card({ data }: NodeProps<CardT>) {
 const nodeTypes = { draft: Card }
 
 function Editor({ graph, plan }: { graph: Graph; plan: GraphPlan }) {
-  const { kinds, selected, path, chosen, select, connect, openGroup, setChosen, edit } = useDraft()
+  const { kinds, selected, path, chosen, select, connect, openGroup, setChosen, edit } = useG()()
   const rf = useReactFlow()
   useEffect(() => { setToFlow((p) => rf.screenToFlowPosition(p)); return () => setToFlow(null) }, [rf])
   const laid = useMemo(() => layoutDraft(graph, plan, kinds, selected, path), [graph, plan, kinds, selected, path])
@@ -146,7 +146,7 @@ function Editor({ graph, plan }: { graph: Graph; plan: GraphPlan }) {
 
 /** The node editor: the path of groups opened (each a way back), the level's commands, the level's nodes. */
 export function DraftEditor() {
-  const { graph, plan, path, up } = useDraft()
+  const { graph, plan, path, up } = useG()()
   if (!graph || !plan) return null
   const names = path.map((_, i) => levelOf(graph, path.slice(0, i)).find((n) => n.id === path[i])?.label ?? path[i])
   return (
@@ -165,7 +165,7 @@ export function DraftEditor() {
 
 /** The centre: the viewer above, the node editor in the bottom area. */
 export function DraftCentre() {
-  const { graph, plan, selected } = useDraft()
+  const { graph, plan, selected } = useG()()
   if (!graph || !plan) return <div className="w-empty">Reading the draft…</div>
   return (
     <div className="d-centre" data-testid="clay-draft">
@@ -234,7 +234,8 @@ function Prop({ d, value, onSet }: { d: ParamCaps; value: V; onSet: (v: V) => vo
 function TakeThumb({ n, i, flat }: { n: GraphNode; i: number; flat: string }) {
   const t = n.takes[i], v = Object.values(t.outputs)[0]
   const held = n.picked === i
-  const act = () => { useDraft.getState().setTarget({ node: flat, take: i }); runCommand('clay.draft.pick') }
+  const S = useG()
+  const act = () => { S.getState().setTarget({ node: flat, take: i }); runCommand('clay.draft.pick') }
   return (
     <button type="button" className={`d-take${held ? ' held' : ''}${shownTake(n) === t ? ' shown' : ''}`} data-take={i} aria-pressed={held}
       title={`take ${i + 1}${t.seed != null ? ` · seed ${t.seed}` : ''}${held ? ' — held' : ' — click: hold this take'}`} onClick={act}>
@@ -245,7 +246,7 @@ function TakeThumb({ n, i, flat }: { n: GraphNode; i: number; flat: string }) {
 
 /** The picked node: its name, its settings (declared), what feeds it, its takes (one held, or the latest), Remove. */
 export function DraftInspector() {
-  const { graph, kinds, selected, setProp, setLabel, setTarget } = useDraft()
+  const { graph, kinds, selected, setProp, setLabel, setTarget } = useG()()
   const node = nodeAt(graph, selected)
   const [name, setName] = useState<string | null>(null)
   if (!graph || !selected || !node) return <aside className="w-insp d-insp" data-testid="draft-inspector"><div className="w-empty">Pick a node</div></aside>

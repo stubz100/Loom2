@@ -10741,6 +10741,17 @@
             "title": "Nodes",
             "type": "array"
           },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
           "revision": {
             "default": 0,
             "title": "Revision",
@@ -10779,6 +10790,17 @@
             "title": "Nodes",
             "type": "array"
           },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
           "revision": {
             "default": 0,
             "title": "Revision",
@@ -10795,7 +10817,8 @@
           "id",
           "name",
           "nodes",
-          "revision"
+          "revision",
+          "output"
         ],
         "title": "Graph",
         "type": "object"
@@ -20927,6 +20950,24 @@
         "title": "PoseLibrary",
         "type": "object"
       },
+      "PostBody": {
+        "properties": {
+          "graph_id": {
+            "anyOf": [
+              {
+                "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Id"
+          }
+        },
+        "title": "PostBody",
+        "type": "object"
+      },
       "PresetIcon": {
         "properties": {
           "asset_id": {
@@ -27285,6 +27326,17 @@
             ],
             "title": "Method"
           },
+          "post_graph_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Graph Id"
+          },
           "range": {
             "anyOf": [
               {
@@ -27409,7 +27461,8 @@
           "stamps_revision",
           "animatic",
           "settings",
-          "draft_graph_id"
+          "draft_graph_id",
+          "post_graph_id"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -48034,6 +48087,68 @@
           }
         },
         "summary": "Shot Own Stage",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/post": {
+      "post": {
+        "description": "K4b (D210, D204; proto03 14): the version's Post graph — named, or (none given) made: From another graph on the draft's output, the\nbottom of Post's stack, nothing copied; Post's steps go above it. The draft comes first.",
+        "operationId": "shot_post_story_shots__sid__versions__vid__post_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Post",
         "tags": [
           "story"
         ]

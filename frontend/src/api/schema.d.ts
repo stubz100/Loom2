@@ -4990,6 +4990,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Post
+         * @description K4b (D210, D204; proto03 14): the version's Post graph — named, or (none given) made: From another graph on the draft's output, the
+         *     bottom of Post's stack, nothing copied; Post's steps go above it. The draft comes first.
+         */
+        post: operations["shot_post_story_shots__sid__versions__vid__post_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/prompt": {
         parameters: {
             query?: never;
@@ -9930,6 +9951,8 @@ export interface components {
             name: string;
             /** Nodes */
             nodes: components["schemas"]["Node-Input"][];
+            /** Output */
+            output?: string | null;
             /**
              * Revision
              * @default 0
@@ -9949,6 +9972,8 @@ export interface components {
             name: string;
             /** Nodes */
             nodes: components["schemas"]["Node-Output"][];
+            /** Output */
+            output: string | null;
             /**
              * Revision
              * @default 0
@@ -14004,6 +14029,11 @@ export interface components {
              */
             schema_version?: number;
         };
+        /** PostBody */
+        PostBody: {
+            /** Graph Id */
+            graph_id?: string | null;
+        };
         /** PresetIcon */
         PresetIcon: {
             /** Asset Id */
@@ -16480,6 +16510,8 @@ export interface components {
             id: string;
             /** Method */
             method: ("layered" | "one_pass" | "start_still" | "speaking") | null;
+            /** Post Graph Id */
+            post_graph_id: string | null;
             /** Range */
             range: {
                 [key: string]: number;
@@ -28417,6 +28449,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_post_story_shots__sid__versions__vid__post_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -2,7 +2,7 @@
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
 import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink } from 'lucide-react'
-import { flatOf, nodeAt, split, useDraft } from './draftStore'
+import { activeGraph, flatOf, nodeAt, split } from './draftStore'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
@@ -12,8 +12,8 @@ import { processShown, useClay } from './clayStore'
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
 // K3c: Draft's targets — a right-clicked node or wire (`target`, flat ids), else the editor's selection (its level), else the node picked
-const d = () => useDraft.getState()
-const drafting = () => open() && c().mode === 'draft' && !!d().graph
+const d = () => activeGraph().getState()
+const drafting = () => open() && !!d().graph && (d().role === 'post' || c().mode === 'draft')   // K4b: Post's graph view too
 const nodeTarget = () => d().target?.node ?? d().selected
 const chosenFlat = () => d().chosen.map((id) => flatOf(d().path, id))
 const removable = () => { const t = d().target?.node, ch = chosenFlat(); return t ? (ch.includes(t) ? ch : [t]) : ch.length ? ch : d().selected ? [d().selected!] : [] }
@@ -42,11 +42,11 @@ registerCommands([
     hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
   { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "a draft with no nodes — add them in the node editor", run: () => void d().newDraft('empty') },
-  { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => open() && c().mode === 'draft',
+  { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => drafting(),
     hint: "every node not made or made from settings since changed, in order — the GPU nodes one job at a time on the queue",
-    run: () => void import('./draftStore').then((m) => m.useDraft.getState().run()) },
-  { id: 'clay.draft.stop', scope: 'clay', label: 'Stop', icon: Square, placement: ['panel'], when: () => open() && c().mode === 'draft',
-    hint: 'the run stops after the node in hand; what it made stays', run: () => void import('./draftStore').then((m) => m.useDraft.getState().stop()) },
+    run: () => void d().run() },
+  { id: 'clay.draft.stop', scope: 'clay', label: 'Stop', icon: Square, placement: ['panel'], when: () => drafting(),
+    hint: 'the run stops after the node in hand; what it made stays', run: () => void d().stop() },
   // K3c (proto03 13): editing the draft — they act on what was right-clicked (`target`), else the editor's selection or the node picked
   { id: 'clay.draft.add', scope: 'clay', label: 'Add a node…', icon: Plus, placement: ['panel', 'context'], when: drafting,
     hint: 'a node of any kind, at the pointer — drag a wire from a socket onto empty space for the kinds that take it',
@@ -59,7 +59,9 @@ registerCommands([
     hint: "the chosen nodes into a group: the wires through it become its ports, nothing turns stale (shift-click or drag a box to choose several)",
     run: () => void d().pack(groupable()) },
   { id: 'clay.draft.open', scope: 'clay', label: 'Open the group', icon: FolderOpen, placement: ['context', 'inspector'], when: () => drafting() && !!groupTarget(),
-    hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); useDraft.setState({ path }); d().openGroup(id) } } },
+    hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); activeGraph().setState({ path }); d().openGroup(id) } } },
+  { id: 'clay.draft.output', scope: 'clay', label: "Use as the graph's output", icon: Network, placement: ['context', 'inspector'], when: () => drafting() && !!nodeTarget() && d().graph?.output !== nodeTarget(),
+    hint: "what another graph reads of this one — Post reads its draft's output", run: () => { const n = nodeTarget(); if (n) void d().setOutput(n) } },
   { id: 'clay.draft.up', scope: 'clay', label: 'Up', icon: ArrowUpLeft, placement: ['panel'], when: () => drafting() && d().path.length > 0,
     hint: 'out of the group, to the level that holds it', run: () => d().up() },
   { id: 'clay.draft.pick', scope: 'clay', label: 'Pick this take', icon: Pin, placement: ['inspector'], when: () => drafting() && d().target?.take != null && !!nodeTarget(),

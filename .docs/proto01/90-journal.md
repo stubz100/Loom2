@@ -18557,3 +18557,17 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   reader and all it feeds stale at once, and Post takes the new take once the Draft is rendered; a ring of graphs reading each other named —
   the plan route now reports what another graph says as the plan's problem.
 - Tests: `test_k4a_graph_output.py` 3. Offline 1023 passed, e2e 99/99 alone, audits and agent docs clean. Next: K4b (the shot's Post graph).
+
+## 2026-12-01 07:11 — K4b: the shot's Post graph — a graph's output, Post reading the draft, Post's Graph view (proto03 14 §4)
+
+- `Graph.output` (the node that is the graph's result): the starters name it (`starters.output_of`: Layered's composed shot, else the clip, else
+  the last thing made); *Use as the graph's output* (right-click, Inspector); the stack marks it. From another graph with no node reads the
+  other graph's output (a draft from before K4b: the starters' rule).
+- `ShotVersion.post_graph_id` + `POST /story/shots/{sid}/versions/{vid}/post`: the Post graph made with From another graph on the draft's
+  output at its bottom (the draft first, 422).
+- Post's header: *Composition | Graph* (`post.view.*`). Graph: Draft's views on Post's store (the store a factory — `useDraft`, `usePost`;
+  `GraphStoreCtx` for the views, `activeGraph` for the commands); *Make the Post graph*. Post refreshes on the updates of the graphs it reads:
+  a change in the draft shows Post stale at once. Composition stays the compositor of PO0–PO5.
+- Tests: `test_k4b_post.py` 3, Vitest +1 (readsOf), e2e *Post's graph* (made, rendered — the draft's file, no copy —, stale on a draft
+  change, the composition still there). Offline 1026 passed, e2e 100/100 alone, typecheck/lint/audits/agent docs clean; route snapshot +
+  OpenAPI updated. Screenshot `k4b-post-graph.png`. Next: K4c (Post's steps as nodes over frames).

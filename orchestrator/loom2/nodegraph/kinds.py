@@ -770,7 +770,8 @@ def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
 
 class GraphOutputProps(_Props):
     graph_id: str = Field(pattern=r"^grf_[A-Za-z0-9_]{1,40}$", description="The graph read — a shot's draft.", json_schema_extra=decl("graph"))
-    node: str = Field(min_length=1, max_length=200, description="Its node whose output is read (inside a group: group/inner).", json_schema_extra=decl("node"))
+    node: str | None = Field(None, min_length=1, max_length=200, description="Its node whose output is read (inside a group: group/inner); blank: the graph's output.",
+                             json_schema_extra=decl("node"))
     out: str = Field("out", min_length=1, max_length=40, description="Which of the node's outputs.", json_schema_extra=decl("output", more=True))
 
 
@@ -788,10 +789,18 @@ def _other(ctx: Ctx, p: GraphOutputProps) -> tuple[Node, str, Any]:
             g = load_graph(ctx.root, p.graph_id)
         except Exception as e:  # noqa: BLE001 — a graph gone is said, by name
             raise ValueError(f"no graph {p.graph_id}") from e
-        n = next((x for x in flatten(g).nodes if x.id == p.node), None)
+        flat = flatten(g)
+        if not (p.node or g.output):                                       # a draft from before K4b names none: the starters' rule
+            from .starters import output_of
+            nid = output_of(flat.nodes)
+        else:
+            nid = p.node or g.output
+        if not nid:
+            raise ValueError(f"{p.graph_id} names no output — pick its node, or name the graph's output")
+        n = next((x for x in flat.nodes if x.id == nid), None)
         if n is None:
-            raise ValueError(f"{p.graph_id} has no node {p.node}")
-        fp = fingerprints(g, ctx)[p.node]
+            raise ValueError(f"{p.graph_id} has no node {nid}")
+        fp = fingerprints(g, ctx)[nid]
     finally:
         _READING.pop()
     take = held(n) or next((t for t in reversed(n.takes) if t.fingerprint == fp), None)
@@ -801,9 +810,9 @@ def _other(ctx: Ctx, p: GraphOutputProps) -> tuple[Node, str, Any]:
 def _graph_output(ctx: Ctx, p: GraphOutputProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
     n, _, take = _other(ctx, p)
     if take is None:
-        raise ValueError(f"{p.node} of {p.graph_id} is not made as it stands — render that graph first")
+        raise ValueError(f"{n.id} of {p.graph_id} is not made as it stands — render that graph first")
     if p.out not in take.outputs:
-        raise ValueError(f"{p.node} of {p.graph_id} gives no {p.out!r} (it gives {', '.join(take.outputs)})")
+        raise ValueError(f"{n.id} of {p.graph_id} gives no {p.out!r} (it gives {', '.join(take.outputs)})")
     v = take.outputs[p.out]
     outs: Outputs = {v.type: v}
     if v.type == "clip":                                               # a clip is also its frames

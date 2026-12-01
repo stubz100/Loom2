@@ -74,7 +74,7 @@ function route(f: RecordFrame): void {
       if (f.type === 'asset.deleted')
         void import('../suites/stage/stageStore').then((m) => m.useStage.getState().onAssetDeleted(String((f.data as { id?: string } | null)?.id ?? '')))
       return
-    case 'graph.updated': void import('../ui2/clay/draftStore').then((m) => m.useDraft.getState().onGraphUpdated(f.data as { id?: string; event?: string })); return   // K3b: Draft's graph moved
+    case 'graph.updated': void import('../ui2/clay/draftStore').then((m) => { for (const s of [m.useDraft, m.usePost]) s.getState().onGraphUpdated(f.data as { id?: string; event?: string }) }); return   // K3b: Draft's graph moved; K4b: Post's, or one it reads
     case 'clip.updated': void import('../suites/animate/animateStore').then((m) => m.useAnimate.getState().onClipUpdated(f.data)); return
     case 'timeline.updated': void import('../suites/story/episode/sequenceStore').then((m) => m.onTimelineUpdated(f.data)); return
     case 'clip.ready': void import('../suites/animate/animateStore').then((m) => m.useAnimate.getState().onClipReady(f.data)); return

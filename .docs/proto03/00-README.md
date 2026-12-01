@@ -15,7 +15,7 @@ Started 2026-11-29 at `a685edc`. **Status:**
   [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c–K1f 2026-11-30 — **K1 closed**: every setting of every recipe declared once (132 of 132), nothing owed. **K2 done 2026-11-30** (groups, the graphs in the
   product, the plan's costs — [12](12-k2-graphs.md)). **K3 closed 2026-12-01** (Draft — reading, editing, the starters and the migration,
   Layered's figures and assembly as nodes, the rig: [13](13-k3-draft.md)). K4 (Post, [14](14-k4-post.md)) under way: K4a (one graph reads
-  another) done 2026-12-01. **Next: K4b** (the shot's Post graph).
+  another) and K4b (the shot's Post graph, Post's Graph view) done 2026-12-01. **Next: K4c** (the steps as nodes).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

@@ -7,7 +7,7 @@ import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from './DraftView'
-import { useDraftOfShot } from './draftStore'
+import { setActiveGraph, useDraft, useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
 import { useSession } from '../../store/session'
@@ -279,6 +279,7 @@ function ShotBench() {
 /** K3b (D210, proto03 13): Draft — the stack and its foot in the left column, the viewer over the node editor in the centre. */
 function DraftBench() {
   const gid = useDraftOfShot()
+  useEffect(() => setActiveGraph(useDraft), [])                                  // K4b: the commands act on Draft's graph here
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
       <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>

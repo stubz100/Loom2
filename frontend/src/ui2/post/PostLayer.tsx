@@ -6,7 +6,7 @@
 // Clay draft and never writes the scene.
 import { lazy, Suspense, useEffect } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
-import type { MenuItem } from '../../frame/commands'
+import { runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
@@ -14,7 +14,9 @@ import { NoProject } from '../NoProject'
 import { Part } from '../Part'
 import { ShotRail } from '../clay/ShotRail'
 import { useRouteRows } from '../shots/scene'
-import { openPost, startPost } from './postStore'
+import { openPost, startPost, usePostView } from './postStore'
+import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from '../clay/DraftView'
+import { GraphStoreCtx, setActiveGraph, useDraft, usePost, usePostOfShot } from '../clay/draftStore'
 import './postCommands'
 import '../shots/shots.css'
 import '../world/world.css'
@@ -45,7 +47,36 @@ function PostHeader() {
         <CommandButton id="shots.graph" />
         <CommandButton id="post.toClay" text label="◂ Clay" />
       </div>
+      <div className="w-head-row"><PostViews /></div>
     </div>
+  )
+}
+
+/** K4b: Composition | Graph — the compositor, or the shot's Post graph. */
+function PostViews() {
+  const view = usePostView((x) => x.view)
+  return (
+    <div className="segmented" role="group" aria-label="Post's view" data-testid="post-views">
+      {(['composition', 'graph'] as const).map((v) => <button key={v} type="button" data-view={v} className={view === v ? 'active' : ''} aria-pressed={view === v}
+        onClick={() => runCommand(`post.view.${v}`)}>{v === 'composition' ? 'Composition' : 'Graph'}</button>)}
+    </div>
+  )
+}
+
+/** K4b (proto03 14): the shot's Post graph — Draft's stack, viewer, node editor and Inspector on Post's store; its bottom reads the draft. */
+function PostGraphBench() {
+  const gid = usePostOfShot()
+  useEffect(() => { setActiveGraph(usePost); return () => setActiveGraph(useDraft) }, [])
+  return (
+    <GraphStoreCtx.Provider value={usePost}>
+      <section className="w-left p-left" data-testid="post-shot">
+        <PostHeader />
+        <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="post-graph-none">No Post graph yet <CommandButton id="post.graph.new" text /></div>}</div>
+        {gid && <DraftFoot />}
+      </section>
+      <section className="w-centre p-centre" data-testid="post-graph">{gid ? <DraftCentre /> : <div className="w-empty">No Post graph yet</div>}</section>
+      {gid ? <DraftInspector /> : <aside className="w-insp p-insp" />}
+    </GraphStoreCtx.Provider>
   )
 }
 
@@ -54,13 +85,15 @@ export function PostLayer() {
   const shot = useStory((s) => s.shotId)
   const graph = useSession((s) => !!s.ui.graph)
   const tab = useRailState((r) => r.active.final) ?? 'shot'
+  const view = usePostView((x) => x.view)
   useEffect(() => startPost(), [])
   useEffect(() => { if (project?.open) { void useStory.getState().loadShots(); void useStory.getState().loadFlow() } }, [project?.open, project?.path])   // the rail's shots and their nodes, once the project (and the API's address) is there
   if (!project?.open) return <div className="w-layer"><section className="w-centre wide"><NoProject /></section></div>
   return (
     <div className="s-layer p-layer" data-testid="post-layer">
       <ShotRail open={shot} onPick={(id) => void openPost(id)} testId="post-shot-rail" />
-      <div className="p-body">
+      <div className="p-body" data-view={view}>
+        {view === 'graph' && shot ? <PostGraphBench /> : <>
         <section className="w-left p-left" data-testid="post-shot">
           <PostHeader />
           <div className="w-panel">{shot ? <Suspense fallback={null}><PostColumn tab={tab} /></Suspense> : null}</div>
@@ -75,6 +108,7 @@ export function PostLayer() {
         <Part label="The layer" quiet="hide" fallback={<aside className="w-insp p-insp" />}>
           <aside className="w-insp p-insp" data-testid="post-inspector">{shot ? <Suspense fallback={null}><PostInspector /></Suspense> : null}</aside>
         </Part>
+        </>}
       </div>
     </div>
   )

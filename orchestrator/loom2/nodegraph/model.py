@@ -66,6 +66,7 @@ class Graph(BaseModel):
     name: str
     nodes: list[Node]
     revision: int = 0                             # K2b: bumped by every write; a PUT names the revision it was made from
+    output: str | None = None                     # K4b: the node that is the graph's result (a flat id) — what another graph reads of it (Post of Draft)
 
     def node(self, nid: str) -> Node:
         for n in self.nodes:

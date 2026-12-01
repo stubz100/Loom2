@@ -4386,6 +4386,41 @@ test("Draft from a starter (K3d, D210 · proto03 13): Process hidden unless Sett
   } finally { await api('PUT', '/settings', { show_process: true }) }
 })
 
+test("Post's graph (K4b, D210/D204 · proto03 14): made from Post's Graph view on the shot's draft — its bottom reads the draft's output (the draft's file, nothing copied), rendered; a change in the draft shows Post stale at once", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const [p1, p2] = [await freePicture(`${tag}a`), await freePicture(`${tag}b`)]
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Post ${tag}`, scene: 'new' })
+  const made = await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})
+  const gid = made.versions[0].draft_graph_id
+  const g0 = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, output: 'still', nodes: [{ id: 'still', kind: 'picture_asset', props: { asset_id: p1 } }] } })
+  await api('POST', `/graphs/${gid}/run`)
+  await expect.poll(async () => (await api<{ nodes: { takes: unknown[] }[] }>('GET', `/graphs/${gid}`)).nodes[0].takes.length, { timeout: 20_000 }).toBe(1)
+  await page.goto(`${appUrl()}#post/${a.shot_id}`)
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
+  await page.locator('[data-testid="post-views"] button[data-view="graph"]').click()
+  await page.locator('[data-testid="post-graph-none"] button', { hasText: 'Make the Post graph' }).click()
+  const stack = page.locator('[data-testid="post-layer"] [data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item[data-id="draft"]')).toHaveAttribute('data-state', 'owed')
+  await expect(stack.locator('.d-item[data-id="draft"] .d-out')).toHaveCount(1)                                        // Post's output: the draft read
+  await page.locator('[data-testid="post-layer"] [data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="draft"]')).toHaveAttribute('data-state', 'done', { timeout: 20_000 })
+  await expect(page.locator('[data-testid="post-layer"] [data-testid="draft-picture"]')).toBeVisible()
+  const shot = (await api<{ items: { id: string; versions: { post_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
+  type Take = { outputs: Record<string, { paths: string[]; asset_id: string | null }> }
+  const post = await api<{ nodes: { takes: Take[] }[] }>('GET', `/graphs/${shot.versions[0].post_graph_id}`)
+  const draft = await api<{ revision: number; nodes: { takes: Take[] }[] }>('GET', `/graphs/${gid}`)
+  expect(post.nodes[0].takes[0].outputs.picture.paths).toEqual(draft.nodes[0].takes[0].outputs.out.paths)            // the draft's file, not a copy
+  await page.screenshot({ path: 'node_modules/.e2e/k4b-post-graph.png' })
+  // a change in Clay: Post's reader stale at once (graph.updated of the draft refreshes Post)
+  const d1 = await api<Record<string, unknown> & { revision: number; nodes: Record<string, unknown>[] }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: d1.revision, graph: { ...d1, nodes: [{ ...d1.nodes[0], props: { asset_id: p2 } }] } })
+  await expect(stack.locator('.d-item[data-id="draft"]')).toHaveAttribute('data-state', 'stale', { timeout: 10_000 })
+  await page.locator('[data-testid="post-views"] button[data-view="composition"]').click()                             // the compositor as it was
+  await expect(page.locator('[data-testid="post-viewer"]')).toBeVisible()
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

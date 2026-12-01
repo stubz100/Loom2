@@ -219,6 +219,18 @@ def _nearness(store: Any, final: Any, lid: str) -> float:
     return float(np.median(dep[m])) if m.any() else 0.0
 
 
+def output_of(nodes: list[Node]) -> str | None:
+    """K4b: the starter's result — the composed shot (Layered's last Over), else the clip, else the last figure or picture made."""
+    by = {n.id: n for n in nodes}
+    overs = [n.id for n in nodes if n.kind == "over"]
+    if overs:
+        return overs[-1]
+    if "clip" in by:
+        return "clip"
+    made = [n.id for n in nodes if n.kind in ("animate_figure", "redraw", "picture_to_clip", "clip_from_depth")]
+    return made[-1] if made else None
+
+
 def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: Any = None) -> list[Node]:
     """The starter's nodes for version `v`, filled as the module says; takes carry their fingerprints and the version's own take is held."""
     if starter == "empty":

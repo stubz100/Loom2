@@ -4,7 +4,7 @@
 import { showMenu, useMenu } from '../../frame/ContextMenu'
 import type { MenuItem } from '../../frame/commands'
 import { kindsFor } from './draftLayout'
-import { useDraft, type Pos } from './draftStore'
+import { activeGraph, type Pos } from './draftStore'
 
 type Screen = { clientX: number; clientY: number }
 /** The editor's screen → flow position (set by the editor while it is shown). */
@@ -23,7 +23,7 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
   const box = document.querySelector('[data-testid="draft-editor"]')?.getBoundingClientRect()
   const scr = at ?? (box ? { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 } : { clientX: 200, clientY: 200 })
   const pos = at ? toFlow?.({ x: at.clientX, y: at.clientY }) : undefined                 // from a button: laid out by depth beside the others
-  const st = useDraft.getState()
+  const st = activeGraph().getState()
   const fits = kindsFor(st.kinds, wire && { from: wire.from, type: wire.type })
   const items: MenuItem[] = [{ heading: wire ? `Add — ${wire.from === 'out' ? 'takes' : 'gives'} ${wire.type}` : 'Add' }]
   if (!fits.length) items.push({ label: `No kind ${wire?.from === 'in' ? 'gives' : 'takes'} ${wire?.type}`, run: () => undefined, disabled: true })
@@ -34,17 +34,17 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
 }
 
 export function nodeMenu(e: Screen & { preventDefault?: () => void }, flat: string, isGroup: boolean): void {
-  useDraft.getState().setTarget({ node: flat })
-  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }] : []), { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
+  activeGraph().getState().setTarget({ node: flat })
+  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }] : []), { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
 }
 
 export function edgeMenu(e: Screen, node: string, input: string): void {
-  useDraft.getState().setTarget({ edge: { node, input } })
+  activeGraph().getState().setTarget({ edge: { node, input } })
   showMenu(e as never, [{ cmd: 'clay.draft.unwire' }])
 }
 
 export function paneMenu(e: Screen): void {
-  useDraft.getState().setTarget(null)
+  activeGraph().getState().setTarget(null)
   pending = { at: { clientX: e.clientX, clientY: e.clientY }, t: Date.now() }                 // Add a node… from this menu: where it was opened
   showMenu(e as never, [{ cmd: 'clay.draft.add' }, { cmd: 'clay.draft.group' }, { cmd: 'clay.draft.up' }])
 }

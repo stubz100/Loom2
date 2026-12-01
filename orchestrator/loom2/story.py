@@ -568,6 +568,7 @@ class ShotVersion(BaseModel):
     animatic: Animatic | None = None              # C3 (D181, §4.6, Q6): the lit clay recorded through the camera, a clip under the shot's home
     settings: ShotSettings | None = None          # RS4c (D197, PG9): the Still's, the stage clip's and Image to video's forms, kept on the version
     draft_graph_id: str | None = None             # K3b (D210, proto03 13): the version's draft — a node graph of the project's (`graphs/<id>.json`)
+    post_graph_id: str | None = None              # K4b (D210, D204; proto03 14): the version's Post — a graph reading the draft's output (one way)
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -1569,6 +1570,16 @@ class _ShotMixin:
             if v.state != "open" and v.draft_graph_id is not None:
                 raise ValueError(f"version {vid} is final — its draft is the one it was made with")
             nv = v.model_copy(update={"draft_graph_id": graph_id})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
+
+    def set_shot_post(self, sid: str, vid: str, graph_id: str | None) -> Shot:
+        """K4b: the version's Post graph named (None: none)."""
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            v = next((x for x in part.versions if x.id == vid), None)
+            if v is None:
+                raise KeyError(f"{sid} has no version {vid}")
+            nv = v.model_copy(update={"post_graph_id": graph_id})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
         return self._change_part(sid, apply)
 

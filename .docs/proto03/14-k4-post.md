@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 14 · K4: Post, the second graph
 
-Written 2026-12-01 at `f79a794`, after K3 closed. **K4a done the same day** (§3). **Next: K4b.** The wave of [07](07-plan.md): *Post as its
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a and K4b done the same day** (§3, §4). **Next: K4c.** The wave of [07](07-plan.md): *Post as its
 own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
 items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
 as they are.*
@@ -26,7 +26,7 @@ Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its b
 | Wave | What | Done when |
 | --- | --- | --- |
 | **K4a · one graph reads another** ✓ | `graph_output`: a node of another graph read where it is — its held take, or the one made from it as it stands; a sockets per type (a clip is also its frames); its fingerprint the other node's now, so a change in Clay marks the reader and all it feeds stale at once; a ring of graphs reading each other named (the plan's problem) | offline: no copy, stale at once, the new take after the Draft renders, a held take read, a ring named |
-| **K4b · the shot's Post graph** | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
+| **K4b · the shot's Post graph** ✓ | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
 | **K4c · the steps as nodes** | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
 | **K4d · the composition from the graph** | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
 | **K4e · existing finals** | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
@@ -45,3 +45,20 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
 - **A ring** (two graphs reading each other) is named; the plan route reports it, and anything another graph says (a graph gone), as the
   plan's problem instead of failing.
 - Tests: `test_k4a_graph_output.py` 3.
+
+## 4. K4b as built (2026-12-01)
+
+- **A graph names its output** (`Graph.output`, a flat id — Blender's Group Output): the starters name theirs (Layered's composed shot, else
+  the clip, else the last thing made — `starters.output_of`); *Use as the graph's output* on a node's right-click and in the Inspector; the
+  stack marks it. From another graph with no node reads the other graph's output — a draft from before K4b, naming none, read by the
+  starters' rule.
+- **The shot's Post graph** (`ShotVersion.post_graph_id`, `POST /story/shots/{sid}/versions/{vid}/post`): made with From another graph on
+  the draft's output at its bottom, named its output; the draft first (422 says so).
+- **Post's Graph view.** Post's header: *Composition | Graph* (commands `post.view.*`). Graph shows Draft's own views on Post's store — the
+  stack and its foot, the viewer, the node editor, the Inspector (the store a factory: `useDraft`, `usePost`; the views take theirs from
+  `GraphStoreCtx`, the commands act on the one on screen). *Make the Post graph* when there is none. Composition stays the compositor as built
+  by PO0–PO5.
+- **Following the draft.** Post's store refreshes on its own graph's `graph.updated` and on those of the graphs it reads: a change in the
+  draft shows Post's reader stale at once.
+- Tests: `test_k4b_post.py` 3, Vitest +1, e2e *Post's graph* (made from Post's Graph view; rendered — its take the draft's file, not a copy;
+  a change in the draft shows it stale; the composition still there). Screenshot `k4b-post-graph.png`.

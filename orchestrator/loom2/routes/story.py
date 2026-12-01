@@ -2045,7 +2045,8 @@ async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
             raise HTTPException(422, str(e))
         from ..fsio import new_id
         from ..nodegraph import Graph
-        g = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{s.name} · draft", nodes=nodes), name=f"{s.name} · draft")
+        from ..nodegraph.starters import output_of
+        g = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{s.name} · draft", nodes=nodes, output=output_of(nodes)), name=f"{s.name} · draft")
         gid = g.id
         svc.hub.broadcast("graph.updated", {"id": gid, "event": "created", "revision": g.revision})
     try:
@@ -2054,6 +2055,47 @@ async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:
         raise HTTPException(422, str(e))
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
+class PostBody(BaseModel):
+    graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new one reading the draft
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/post", response_model=Shot)
+async def shot_post(svc: Svc, sid: str, vid: str, body: PostBody):
+    """K4b (D210, D204; proto03 14): the version's Post graph — named, or (none given) made: From another graph on the draft's output, the
+    bottom of Post's stack, nothing copied; Post's steps go above it. The draft comes first."""
+    from ..fsio import new_id
+    from ..nodegraph import Graph
+    from ..nodegraph.store import GraphStore
+    ws, _, _ = svc.require_project()
+    store = StoryStore(ws)
+    s = await asyncio.to_thread(store.shot, sid)
+    if s is None:
+        raise HTTPException(404, f"no shot {sid}")
+    try:
+        v = s.version(vid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    gs = GraphStore(ws.path)
+    if body.graph_id:
+        if await asyncio.to_thread(gs.get, body.graph_id) is None:
+            raise HTTPException(404, f"no graph {body.graph_id}")
+        gid = body.graph_id
+    else:
+        if not v.draft_graph_id:
+            raise HTTPException(422, "make the shot's draft first — Post reads it")
+        nodes = [{"id": "draft", "kind": "graph_output", "label": "the draft", "props": {"graph_id": v.draft_graph_id}, "at": [0, 0]}]
+        g = await asyncio.to_thread(gs.create, Graph.model_validate({"id": new_id("grf"), "name": f"{s.name} · post", "nodes": nodes, "output": "draft"}),
+                                    name=f"{s.name} · post")
+        gid = g.id
+        svc.hub.broadcast("graph.updated", {"id": gid, "event": "created", "revision": g.revision})
+    try:
+        s = await asyncio.to_thread(store.set_shot_post, sid, vid, gid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
     _shot_changed(svc, s)
     return s.model_dump()
 

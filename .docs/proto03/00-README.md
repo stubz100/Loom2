@@ -17,7 +17,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   Layered's figures and assembly as nodes, the rig: [13](13-k3-draft.md)). K4 (Post, [14](14-k4-post.md)) under way: K4a (one graph reads
   another), K4b (the shot's Post graph, Post's Graph view), K4c (Detail, Repair, Clean up, Creative, Face as a node) and K4d (the
   composition written from the graph: a layer per step, nothing copied, the edits kept across a rewrite) and K4e (existing finals open as
-  they are; *Make it a graph* converts one in place — Followed's shot 2 pixel-identical) done 2026-12-01. **Next: K4f** (the rig).
+  they are; *Make it a graph* converts one in place — Followed's shot 2 pixel-identical) done 2026-12-01; K4f (the rig: Followed's Post steps
+  as nodes, the same prompts, Repair and Detail bit-identical warm) — **K4 closed 2026-12-01**. **Next: K5** (the sketch layer).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

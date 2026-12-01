@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 14 · K4: Post, the second graph
 
-Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b, K4c-1, K4c-2, K4d and K4e done the same day** (§3–§8). **Next: K4f** (the rig: Post's steps as nodes against the recorded ones). The wave of [07](07-plan.md): *Post as its
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a–K4f done the same day** (§3–§9) — **K4 closed**. Next in [07](07-plan.md): K5 (the sketch layer). The wave of [07](07-plan.md): *Post as its
 own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
 items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
 as they are.*
@@ -30,7 +30,7 @@ Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its b
 | **K4c · the steps as nodes** ✓ (K4c-1: Detail, Repair, Clean up, Creative; K4c-2: Face — Lip-sync waits for Post's own, PO5c) | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
 | **K4d · the composition from the graph** ✓ | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
 | **K4e · existing finals** ✓ | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
-| **K4f · the rig** | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
+| **K4f · the rig** ✓ | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
 
 Each wave leaves the app working; Post as it is stays until K4e decides the old finals.
 
@@ -77,7 +77,7 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
 - **Parity** (`test_k4c_passes.py`, `fixtures/k4c_post_passes.json` — three jobs recorded on Followed: Creative on the plate's frames,
   Detail over everything below at 1216×704, Repair of an area at 832×480 in three pieces): the node's recipe compiles to the very ComfyUI
   graph each recorded job ran, given the same uploads. The engine runs a pass over a node's frames on the fake engine and the node takes it.
-- **Owed:** the rig run (K4f).
+- The rig: K4f (§9).
 
 ## 6. K4c-2 as built (2026-12-01)
 
@@ -163,3 +163,27 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
   the edits kept, the draft graph's output in the footage's place with the steps kept; a step's settings from its job). e2e *Make it a graph*
   (offered on a take's Post, asked first; the composition's revision and layers unchanged; the Post graph made). Screenshot
   `k4e-made-a-graph.png`.
+
+## 9. K4f — the rig (2026-12-01)
+
+`engine/spikes/k4f_rig.py`, on a copy of E76's project (the pictures hard-linked), a private orchestrator and the engine on 8188, one GPU
+job at a time; Followed's shot 2 Post (`fin_3dfcdecf`), the three steps it shows, each over everything from Nora down.
+
+- **The input is November's.** The stack below rendered now (`below_copy` + `effectcraft-cli render`, as `pipeline.render_below` does) has
+  the signature every recorded step was made with: engine layers `[75, 51, 27, 3]`, `d4409f36…`.
+- **One session, each step twice — Post's way (the route, the recorded settings and seed), then as a node** (A pass over frames with the
+  settings *Make it a graph* reads from the job, reading that stack through a node):
+
+| Step | Jobs | Recipes and ComfyUI prompts | Node vs Post today | Post today vs November |
+| --- | --- | --- | --- | --- |
+| Detail (LTX-2.5 DFR) | 1 | equal | mean 0.77 (see below) → **identical 161/161** warm | mean 1.27 |
+| Repair (Wan 2.2 Fun VACE) | 1 | equal | **identical 161/161** | mean 0.72 |
+| Face (SDPose read + 3 Wan Animate head batches) | 4 | equal, every job | mean 0.005, max 101 (the head only) | mean 0.008 |
+
+- **Detail, measured** (`k4f_rig.py detail`, the same session order: Post, node, Post again; the files each job uploaded kept): all three
+  uploaded the very same `in.mp4` (`c69659bf…`, also the first run's), the node equals the second Post run on every frame (max 0), and the
+  first Post run of the session differs from both by the same mean 0.75. It is the session's first LTX-2.5 Detail job drawing another
+  picture from the same job (as K3f found for LTX-2.3: one of two pictures per session, and the first job is the cold one), not the node.
+- Face differs inside the head boxes only (Wan Animate run to run, K3f); Post today against November differs as much as the node does.
+- Times, Post's way / node: Detail 165 / 139 s (warm 144 / 139), Repair 418 / 387 s, Face 793 / 767 s. Nothing faulted.
+- Done when *the same prompts, the same pixels (or the difference measured)*: met. Sheet `out/k4f/k4f_sheet.png`.

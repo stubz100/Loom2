@@ -18642,3 +18642,24 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Tests: `test_k4e_make_graph.py` 2; e2e *Make it a graph*. Offline 1040 passed, Vitest 867, e2e 102/102 alone, typecheck, lint, audits and
   agent docs clean; route snapshot and OpenAPI updated. Next: K4f (Post's steps run as nodes against the recorded ones, one engine
   session).
+
+## 2026-12-01 14:21 — K4f: the rig — Followed's Post steps as nodes against Post's own runs, one engine session; K4 closed (proto03 14 §9)
+
+- `engine/spikes/k4f_rig.py` ran on a copy of E76's project (pictures hard-linked), with a private orchestrator, the engine on 8188 and one
+  GPU job at a time. It covered Followed's shot 2 Post (`fin_3dfcdecf`), its three shown steps over everything from Nora down.
+- The input is November's: the stack below rendered now has the recorded signature (`[75, 51, 27, 3]`, `d4409f36…`).
+- Each step ran Post's way (the route, the recorded settings and seed), then as a node (the settings *Make it a graph* reads from the job):
+  - Recipes and ComfyUI prompts equal for all six job pairs (Detail 1, Repair 1, Face 4: the read and three head batches).
+  - Repair: node = Post, 161/161 identical.
+  - Face: mean 0.005 (the head boxes, Wan Animate run to run).
+  - Detail: mean 0.77 on the first run.
+- Detail measured (`detail`: Post, node, Post again, the uploads kept):
+  - All three jobs uploaded the same `in.mp4`.
+  - The node equals the second Post run, 161/161 identical.
+  - The first Post run of the session differs from both by the same mean 0.75.
+  - So it is the session's first LTX-2.5 job drawing another picture (K3f's finding for LTX-2.3), not the node.
+- Times (Post / node): Detail 165 / 139 s, Repair 418 / 387 s, Face 793 / 767 s; no fault.
+- Two rig-script faults fixed on the way:
+  - a held pass node with no wired input is refused by validation (the rig's own frames kind instead);
+  - the upload check by file name saw nothing, since the engine reuses names (now by time and size).
+- K4 closed (K4a–K4f). Next: K5 (the sketch layer).

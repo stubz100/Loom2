@@ -2,6 +2,7 @@
 // document (no editor: its rate is the delivery's) and the shot's composition; the compositor's own state is the composition store's.
 // One-way (D204): nothing here writes the scene.
 import { create } from 'zustand'
+import { http } from '../../api/client'
 import { navigate } from '../../frame/router'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
@@ -9,6 +10,23 @@ import { useLayer } from '../layers'
 
 /** K4b (proto03 14): what Post's body shows — the compositor (the Final's composition, as built by PO0–PO5) or the shot's Post graph. */
 export const usePostView = create<{ view: 'composition' | 'graph'; setView: (v: 'composition' | 'graph') => void }>()((set) => ({ view: 'composition', setView: (view) => set({ view }) }))
+
+/** K4d (proto03 14): the shot's composition written from its Post graph — the first time a final with a step layer per node (the draft at
+ *  the bottom, nothing copied), then that final brought up to the graph in place (each layer's edits kept) — and the Composition view
+ *  opened on it. */
+export async function composeFromGraph(): Promise<boolean> {
+  const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
+  if (!s || !v) return false
+  const r = await http.POST('/story/shots/{sid}/versions/{vid}/post/compose', { params: { path: { sid: s.id, vid: v.id } } })
+  if (r.error || !r.data) { useSession.getState().toast(`The composition: ${(r.error as { detail?: string } | undefined)?.detail ?? 'refused'}`, 'error'); return false }
+  const [{ useFinals }, { useComposition }] = await Promise.all([import('../../suites/stage/finalShot'), import('../../suites/animate/compositionStore')])
+  await useFinals.getState().load()
+  await useComposition.getState().open(r.data.final.id)
+  usePostView.getState().setView('composition')
+  const behind = r.data.composition?.graph_behind?.length ?? 0
+  useSession.getState().toast(behind ? `The composition is the graph's — ${behind} step${behind === 1 ? '' : 's'} made on an earlier draft` : "The composition is the graph's", behind ? 'info' : 'success')
+  return true
+}
 
 /** The shot a Post hash names: `#post/<shot>` → the id, `#post` → null, another layer's hash → undefined. */
 export function shotOfHash(hash: string): string | null | undefined {

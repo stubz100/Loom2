@@ -5011,6 +5011,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/post/compose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Post Compose
+         * @description K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node
+         *     of the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the
+         *     graph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,
+         *     a step added or gone followed. One Post per shot version.
+         */
+        post: operations["shot_post_compose_story_shots__sid__versions__vid__post_compose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/prompt": {
         parameters: {
             query?: never;
@@ -7554,6 +7577,10 @@ export interface components {
              * @default 0
              */
             final_revision: number;
+            /** Graph Behind */
+            graph_behind: string[];
+            /** Graph Id */
+            graph_id: string | null;
             /** Layers */
             layers: components["schemas"]["CompositionLayer"][];
             /** Made At */
@@ -7624,6 +7651,8 @@ export interface components {
          * @description The lineage: a final layer and what it became in the composition.
          */
         CompositionLayer: {
+            /** Fingerprint */
+            fingerprint: string | null;
             /** Id */
             id: string;
             /** Kind */
@@ -7636,6 +7665,8 @@ export interface components {
             name: string;
             /** Offset Px */
             offset_px: number[];
+            /** Size */
+            size: number[] | null;
         };
         /** CompositionLayers */
         CompositionLayers: {
@@ -9112,6 +9143,8 @@ export interface components {
             frames: number;
             /** From Clip */
             from_clip: string | null;
+            /** From Graph */
+            from_graph: string | null;
             /** Id */
             id: string;
             /** Layers */
@@ -9251,6 +9284,8 @@ export interface components {
              * @default 0
              */
             frames_done: number;
+            /** Frames From */
+            frames_from: string | null;
             /** Guide Asset Id */
             guide_asset_id: string | null;
             /** Head Keys */
@@ -9279,7 +9314,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "plate" | "figure" | "prop" | "shadows" | "footage";
+            kind: "plate" | "figure" | "prop" | "shadows" | "footage" | "step";
             matte: components["schemas"]["MatteSettings"] | null;
             /** Matte Check */
             matte_check: {
@@ -9294,7 +9329,7 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "projected" | "generated" | "filled" | "picture" | "set" | "move" | "rendered" | "drawn" | "stage" | "take";
+            method: "projected" | "generated" | "filled" | "picture" | "set" | "move" | "rendered" | "drawn" | "stage" | "take" | "graph";
             /** Model Id */
             model_id: string | null;
             /** Name */
@@ -9320,6 +9355,8 @@ export interface components {
             seed: number;
             /** Source */
             source: string | null;
+            /** State */
+            state: string | null;
             /**
              * Status
              * @default passes
@@ -28493,6 +28530,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_post_compose_story_shots__sid__versions__vid__post_compose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinalAndComposition"];
                 };
             };
             /** @description Validation Error */

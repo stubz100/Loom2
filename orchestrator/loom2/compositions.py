@@ -4,6 +4,9 @@ the composition footage the assembly wrote under `comp/`) through the EffectCraf
 footage paths relative, so the project directory moves as one (EffectCraft finds relative footage next to the project file; no `..`: the
 composition sits at the final's root and its footage below it). An edit is an engine command; each is saved through a copy and an atomic
 replace (house rule 4), and the revision counts them. *Make again* writes it from the layers afresh, dropping the edits.
+K4d (D210, proto03 14): a final written from a Post graph — a layer per node of the graph's chain, each showing the node's frames where the
+graph keeps them (`../../graphs/…`, relative: the project still moves as one; nothing copied); written again, each layer is found by its
+node and pointed at the node's take now, its edits kept.
 """
 from __future__ import annotations
 
@@ -40,6 +43,8 @@ class CompositionLayer(BaseModel):
     layer: int                                     # EffectCraft's layer id
     matte: int | None = None                       # a character's matte layer (a luma track matte parented to her)
     offset_px: list[float] = Field(default_factory=lambda: [0.0, 0.0])   # D107: her contact offset, the layer's position from the centre
+    size: list[int] | None = None                  # K4d: a step's frames' size as last pointed at (its scale covers the composition)
+    fingerprint: str | None = None                 # K4d: the node's take it shows
 
 
 class AudioLayer(BaseModel):
@@ -74,6 +79,9 @@ class Composition(BaseModel):
     processing: dict[str, int] = Field(default_factory=dict)       # D118 (AE4e): per processing layer (the final's record), its engine layer
     processing_jobs: dict[str, str] = Field(default_factory=dict)  # … and the job whose frames its footage shows (another job: replace)
     processing_stale: dict[str, bool] = Field(default_factory=dict)   # computed on read: the layers below changed since it was rendered
+    graph_id: str | None = None                    # K4d: the Post graph it was written from
+    graph_behind: list[str] = Field(default_factory=list)   # computed on read: the graph's nodes it no longer shows as they stand (a new take,
+                                                   #   a step added or gone, the draft rendered again) — written again, they come in
     size: dict[str, int] | None = None             # D206 (PO3): the Post's size when it grew past the draft's for Detail (None: the draft's)
     scale: float = 1.0                             # … how much the draft's layers were scaled when it grew (about the centre)
     clip_id: str | None = None                     # the finished shot: the last `comp_render` (the final's clip too)
@@ -130,13 +138,18 @@ def pinned_version() -> str:
         return "?"
 
 
-def relativise(text: str, root: Path) -> str:
-    """The project's footage paths under `root` made relative to it (forward slashes), the rest left as they are."""
+def relativise(text: str, root: Path, within: Path | None = None) -> str:
+    """The project's footage paths under `root` made relative to it (forward slashes), the rest left as they are. K4d: with `within` (the
+    project), a path elsewhere in the project too — `../../graphs/…` (EffectCraft folds `..` against the project file's folder)."""
     base = os.path.normcase(str(root.resolve())) + os.sep
+    outer = os.path.normcase(str(within.resolve())) + os.sep if within is not None else None
+    start = str(root.resolve())
 
     def rel(s: str) -> str:
         if isinstance(s, str) and os.path.normcase(s).startswith(base):
             return s[len(base):].replace("\\", "/")
+        if isinstance(s, str) and outer and os.path.normcase(s).startswith(outer):
+            return os.path.relpath(s, start).replace("\\", "/")
         return s
 
     def walk(v: Any, depth: int) -> Any:
@@ -189,6 +202,8 @@ class CompositionStore:
             return None
         c = Composition.model_validate(read_json(p))
         c.stale = c.final_revision != f.revision
+        if f.from_graph:                                                  # K4d: what of the graph it no longer shows
+            c.graph_behind = self.graph_behind(f, c)
         if f.processing:
             try:
                 sigs = self.below_signatures(f, [(rec.id, rec.below) for rec in f.processing])
@@ -198,7 +213,19 @@ class CompositionStore:
         return c
 
     def save(self, c: Composition) -> None:
-        atomic_write_json(self.record(c.final_id), c.model_dump(exclude={"stale", "processing_stale"}))
+        atomic_write_json(self.record(c.final_id), c.model_dump(exclude={"stale", "processing_stale", "graph_behind"}))
+
+    def graph_behind(self, f: Final, c: Composition) -> list[str]:
+        """K4d: the chain's nodes the composition does not show as they stand — a take other than the one shown, a node not there yet, a
+        layer whose node left the chain; the graph unreadable (its bottom not made): every layer."""
+        from .nodegraph.chain import chain
+        try:
+            now = {x.node: x for x in chain(self.ws.path, f.from_graph or "")}
+        except (OSError, ValueError, KeyError):
+            return [cl.id for cl in c.layers if cl.kind == "step"]
+        shown = {cl.id: cl for cl in c.layers if cl.kind == "step"}
+        out = [nid for nid, x in now.items() if nid not in shown or shown[nid].fingerprint != x.fingerprint or x.state != "done"]
+        return out + [nid for nid in shown if nid not in now]
 
     # ---- D118 (AE4e): the stack below a layer, rendered apart; what it looked like ----------------------------------------
     @staticmethod
@@ -399,7 +426,8 @@ class CompositionStore:
         draft = [x for x in draft if x in live]
         if draft:
             ec.command("layer.timing", {"layers": draft, "start": 0.0, "in": 0.0, "out": dur})
-        self._rescale_draft(f, ec, c, [cl.layer for cl in c.layers if cl.kind != "processing"])
+        if not f.from_graph:                                              # K4d: a graph's steps have their own sizes (written again, they cover)
+            self._rescale_draft(f, ec, c, [cl.layer for cl in c.layers if cl.kind != "processing"])
         c = self._edited(f, ec, c)
         return self._sync_processing(f, ec, c)
 
@@ -413,6 +441,8 @@ class CompositionStore:
             self.snapshot(f, ec, "before making the composition again")
         if f.from_clip:
             return self._make_from_take(f, ec)
+        if f.from_graph:
+            return self._make_from_graph(f, ec)
         if not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
             raise ValueError("assemble the shot first: the composition is written from the assembly's result")
         w, h, rate = f.size["w"], f.size["h"], f.rate
@@ -479,6 +509,137 @@ class CompositionStore:
         self.save(c)
         return c
 
+    # ---- K4d (D210): the composition from the Post graph ---------------------------------------------------------------------------------
+    def _step_first(self, f: Final, lid: str) -> tuple[Path, tuple[int, int]]:
+        """A step layer's first frame where its graph keeps it, and the frames' size."""
+        d = FinalStore(self.ws).frames_dir(f.id, lid)
+        files = sorted(d.glob("*.png"))
+        if not files:
+            raise ValueError(f"the frames of {lid} are gone from {d.relative_to(self.ws.path).as_posix()} — run Post again")
+        with Image.open(files[0]) as im:
+            return files[0], (int(im.size[0]), int(im.size[1]))
+
+    @staticmethod
+    def _cover(W: int, H: int, size: tuple[int, int] | list[int]) -> float:
+        return max(W / float(size[0]), H / float(size[1]))
+
+    def _step_placed(self, ec: EffectCraft, lid: int, k: float, W: int, H: int, dur: float) -> None:
+        """A step's new layer: in the middle, scaled to cover the composition, over its own length."""
+        ec.tool("set_property", {"layer": lid, "path": "transform/position", "value": [W / 2, H / 2]})
+        if abs(k - 1.0) > 1e-6:
+            ec.tool("set_property", {"layer": lid, "path": "transform/scale", "value": [100.0 * k, 100.0 * k]})
+        ec.command("layer.timing", {"layers": [lid], "start": 0.0, "in": 0.0, "out": dur})
+
+    def _step_imported(self, ec: EffectCraft, first: Path, rate: int, name: str, index: int | None = None) -> int:
+        r = ec.command("file.import", {"paths": [str(first)], "sequence": True, "frameRate": rate})
+        if r.get("errors"):
+            raise ValueError(f"import {name}: {'; '.join(map(str, r['errors']))}")
+        lid = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0, **({"index": int(index)} if index else {})})["layer"])
+        ec.command("layer.rename", {"layer": lid, "name": name})
+        return lid
+
+    def _make_from_graph(self, f: Final, ec: EffectCraft) -> Composition:
+        """K4d: the composition of a final written from a Post graph — a layer per step, the draft at the bottom, each one's footage its
+        node's frames where the graph keeps them; the composition the size of the graph's output (Detail grows it: the layers below are
+        scaled to cover it)."""
+        firsts = [(x, *self._step_first(f, x.id)) for x in f.layers]
+        W, H = firsts[-1][2]
+        rate = f.rate
+        ec.new_project()
+        ec.command("comp.new", {"name": COMP_NAME, "width": W, "height": H, "frameRate": rate, "duration": f.frames / rate})
+        layers: list[CompositionLayer] = []
+        for x, first, size in firsts:                                     # bottom first: each new layer goes on top
+            lid = self._step_imported(ec, first, rate, x.name)
+            self._step_placed(ec, lid, self._cover(W, H, size), W, H, x.frames_done / float(rate))
+            layers.append(CompositionLayer(id=x.id, kind="step", name=x.name, layer=lid, size=[size[0], size[1]], fingerprint=None))
+        c = Composition(final_id=f.id, effectcraft=pinned_version(), assembled_at=f.assembled_at, final_revision=f.revision, stack=[], layers=layers,
+                        sources={}, graph_id=f.from_graph, size={"w": W, "h": H})
+        self._fingerprints(f, c)
+        self._write(f, ec, c, save_as=True)
+        self.save(c)
+        c.graph_behind = self.graph_behind(f, c)
+        return c
+
+    def _fingerprints(self, f: Final, c: Composition) -> None:
+        """The takes the layers show, as the chain names them now (the final was just brought up to it)."""
+        from .nodegraph.chain import chain
+        try:
+            fps = {x.node: x.fingerprint for x in chain(self.ws.path, f.from_graph or "")}
+        except (OSError, ValueError, KeyError):
+            return
+        for cl in c.layers:
+            if cl.kind == "step" and cl.id in fps:
+                cl.fingerprint = fps[cl.id]
+
+    @_held
+    def regraph(self, f: Final, ec: EffectCraft) -> Composition:
+        """K4d: the composition brought up to its Post graph (the final brought up first: FinalStore.set_graph) — each step's layer found by
+        its node and its footage pointed at the node's frames now (`replaceFootage` keeps the layer's transforms, masks, effects and keys),
+        scaled when its frames' size changed; a step new to the chain added right above the step below it; a layer whose node left the chain
+        taken out; the layers added by hand, the processing layers and the lines stay. The composition takes the output's size (everything
+        scaled about the centre when it changes) and the draft's rate and length. A snapshot is kept first."""
+        self.snapshot(f, ec, "before the Post graph came in again")
+        c = self._open(f, ec)
+        rate = f.rate
+        dur = f.frames / float(rate)
+        firsts = {x.id: (x, *self._step_first(f, x.id)) for x in f.layers}
+        W, H = firsts[f.layers[-1].id][2]
+        cw, ch = self.post_size(f, c)
+        kc = 1.0
+        if (W, H) != (cw, ch):
+            kc = max(W / cw, H / ch)
+            ec.command("comp.settings", {"width": W, "height": H, "frameRate": float(rate), "duration": dur, "anchor": 4})
+            self._scale_layers(ec, self._top_layers(ec, c), kc, (W / 2, H / 2))
+        else:
+            ec.command("comp.settings", {"frameRate": float(rate), "duration": dur})
+        kept: list[CompositionLayer] = []
+        for cl in c.layers:
+            if cl.kind != "step":
+                kept.append(cl)
+                continue
+            got = firsts.get(cl.id)
+            if got is None:                                                   # its node left the chain: its layer goes
+                ec.command("layer.select", {"layers": [cl.layer]})
+                ec.command("edit.clear", {})
+                continue
+            x, first, size = got
+            item = self.item_of(f, c, cl.id)
+            if item is None:
+                raise KeyError(f"the composition has no footage for the step {cl.id}")
+            ec.command("file.replaceFootage", {"item": item, "path": str(first), "sequence": True})
+            ec.command("file.interpretFootage", {"items": [item], "frameRate": float(rate)})
+            was = self._cover(cw, ch, cl.size or size) * kc                    # its scale as it covers the composition now
+            k = self._cover(W, H, size)
+            if abs(k / was - 1.0) > 1e-6:
+                self._scale_layers(ec, [cl.layer], k / was, (W / 2, H / 2))
+            ec.command("layer.timing", {"layers": [cl.layer], "start": 0.0, "in": 0.0, "out": x.frames_done / float(rate)})
+            kept.append(cl.model_copy(update={"name": x.name, "size": [size[0], size[1]]}))
+        engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        have = {cl.id: cl for cl in kept if cl.kind == "step"}
+        order = [x.id for x in f.layers]
+        for i, nid in enumerate(order):                                       # bottom first: a new step goes right above the step below it
+            if nid in have:
+                continue
+            x, first, size = firsts[nid]
+            below = next((have[order[j]] for j in range(i - 1, -1, -1) if order[j] in have), None)
+            index = engine.get(below.layer, {}).get("index") if below is not None else len(engine) + 1   # none below: the bottom
+            lid = self._step_imported(ec, first, rate, x.name, int(index) if index else None)
+            self._step_placed(ec, lid, self._cover(W, H, size), W, H, x.frames_done / float(rate))
+            have[nid] = CompositionLayer(id=nid, kind="step", name=x.name, layer=lid, size=[size[0], size[1]])
+            kept.append(have[nid])
+            engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        steps = [have[nid] for nid in order]                                  # the record keeps the chain's order, the rest after
+        c.layers = steps + [cl for cl in kept if cl.kind != "step"]
+        c.size, c.graph_id = {"w": W, "h": H}, f.from_graph
+        self._fingerprints(f, c)
+        c = self._edited(f, ec, c)
+        c.final_revision, c.stale, c.assembled_at = f.revision, False, f.assembled_at
+        self.save(c)
+        ec.project = None                                                 # read afresh
+        ec.open(self.ecproj(f.id))
+        c.graph_behind = self.graph_behind(f, c)
+        return c
+
     def _write(self, f: Final, ec: EffectCraft, c: Composition, save_as: bool = False) -> None:
         """The session's project to `comp.ecproj`: a copy to a temp name, its footage paths made relative, then the atomic replace; the
         session then holds the written file."""
@@ -488,7 +649,7 @@ class CompositionStore:
             ec.tool("save_project", {"path": str(tmp)})
         else:
             ec.save_copy(tmp)
-        text = relativise(tmp.read_text(encoding="utf-8"), root)
+        text = relativise(tmp.read_text(encoding="utf-8"), root, self.ws.path)
         atomic_write_text(final, text)
         tmp.unlink(missing_ok=True)
         if save_as:

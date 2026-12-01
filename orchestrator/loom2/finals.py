@@ -10,7 +10,7 @@ import functools
 import shutil
 import threading
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,8 +36,8 @@ PLATE_PATH_MAX = 257                               # CA3: LTX-2.3's longest clip
 FILL_LEAD = ("Continue the surrounding surfaces seamlessly with the same materials and the same light; add nothing that is not already "
              "there. The place:")                  # PF1 (D135, E35d): a keyframe's Fill continues the place's surfaces, it does not re-describe it
 KEY_FILL_MIN = 0.002                               # PF1: a keyframe whose bad share is below this is the keyframe as projected (no Fill)
-LayerKind = Literal["plate", "figure", "prop", "shadows", "footage"]     # RS6a: `footage` — a final made from one take
-LayerMethod = Literal["projected", "generated", "filled", "picture", "set", "move", "rendered", "drawn", "stage", "take"]
+LayerKind = Literal["plate", "figure", "prop", "shadows", "footage", "step"]   # RS6a: `footage` — a final made from one take; K4d: `step` — a Post graph's node
+LayerMethod = Literal["projected", "generated", "filled", "picture", "set", "move", "rendered", "drawn", "stage", "take", "graph"]
 LayerStatus = Literal["passes", "queued", "running", "done", "failed"]
 MAX_FRAMES = 721                                   # 30 s at 24 fps (D96: ≈ 30 s a Shot, a warning beyond)
 # the passes each kind of layer brings from Stage (PS5a); a pass with one frame is a still (the plate's frame-0 render)
@@ -47,8 +47,9 @@ LAYER_PASSES: dict[str, tuple[str, ...]] = {
     "prop": ("beauty", "depth"),                   # the prop alone (with the set): its 3D model rendered (R1), and its depth
     "shadows": ("clay",),                          # everything, lit: the shadows over the bare set's lit clay
     "footage": (),                                 # RS6a: a take's own frames, nothing from Stage
+    "step": (),                                    # K4d: a Post graph node's frames, where the graph keeps them
 }
-DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage", "footage": "take"}
+DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage", "footage": "take", "step": "graph"}
 TAKE_RATES = (16, 24)                              # RS6a: the rates a final is made at (F16 is conformed to 24 at the render)
 
 
@@ -163,6 +164,8 @@ class FinalLayer(BaseModel):
     head_keys: list[dict[str, float]] | None = None     # D165: the author's head-box keys {frame, cx, cy, side}; None tracked, [] none (no face work)
     window_sig: str | None = None                  # D165: the windows its performance was made in (boxes.sig) — a window changed since says so
     matte_retry: bool = False                      # D164: its matte strayed and was made once more by the other model (the better one kept)
+    frames_from: str | None = None                 # K4d: a step's frames where its graph keeps them (a folder relative to the project — never copied)
+    state: str | None = None                       # K4d: a step's take as its graph stands — done, or stale (something it reads changed since)
 
 
 class ProcessingLayer(BaseModel):
@@ -205,6 +208,8 @@ class Final(BaseModel):
     clip_id: str | None = None                     # PS5e: the assembled shot
     from_clip: str | None = None                   # RS6a (D197, PG12): made from one take (a One pass, image-to-video or Speaking clip) — its one
                                                    #   `footage` layer is that clip's frames; no plate, no shadows, nothing to perform or assemble
+    from_graph: str | None = None                  # K4d (D210): written from this Post graph — a `step` layer per node of its chain, the draft at the
+                                                   #   bottom, each showing its node's frames where the graph keeps them (no copy)
     assembly: dict[str, Any] | None = None         # PS5e: what the assembly did (offsets, occlusions, time, the conform)
     assembled_at: str | None = None
     render: RenderSettings = Field(default_factory=RenderSettings)   # AE5: the finished shot's render settings and output modules
@@ -244,8 +249,16 @@ def check(f: Final) -> None:
         if [(x.id, x.kind) for x in f.layers] != [("footage", "footage")]:
             raise ValueError("a final made from a take has one layer: its footage")
         return
-    if any(x.kind == "footage" for x in f.layers):
-        raise ValueError("a footage layer is a final made from a take's own")
+    if f.from_graph:                                                        # K4d: a step per node of the Post graph's chain
+        if not f.layers or any(x.kind != "step" for x in f.layers):
+            raise ValueError("a final written from a graph has a step layer per node of its chain")
+        for x in f.layers:
+            d = PurePosixPath(x.frames_from or "")
+            if not x.frames_from or d.is_absolute() or ".." in d.parts or ":" in x.frames_from:
+                raise ValueError(f"layer {x.id}: its frames are a folder inside the project")
+        return
+    if any(x.kind in ("footage", "step") for x in f.layers):
+        raise ValueError("a footage layer is a final made from a take's own, a step layer a graph's")
     for kind in ("plate", "shadows"):
         if sum(1 for x in f.layers if x.kind == kind) != 1:
             raise ValueError(f"a final has one {kind} layer")
@@ -761,6 +774,8 @@ class FinalStore:
         """D118: where the layer's frames are — a take's `passes/<id>/` when one is its source, else its own `frames/`."""
         f = self.get(fid)
         layer = next((x for x in f.layers if x.id == lid), None) if f else None
+        if layer is not None and layer.frames_from:                         # K4d: where its graph keeps them (check: inside the project)
+            return self.ws.path / layer.frames_from
         if layer is not None and layer.source and any(t.get("id") == layer.source for t in layer.takes):
             return self.pass_dir(fid, lid, f"passes/{layer.source}")
         return self.pass_dir(fid, lid, "frames")
@@ -1112,6 +1127,54 @@ class FinalStore:
         except Exception:
             shutil.rmtree(self.folder(f.id), ignore_errors=True)
             raise
+        return f
+
+    @staticmethod
+    def _graph_layers(chain: list[Any]) -> list[FinalLayer]:
+        return [FinalLayer(id=x.node, kind="step", name=x.name, method="graph", frames_from=x.dir, frames_done=x.frames, status="done", state=x.state)
+                for x in chain]
+
+    def create_from_graph(self, data: dict[str, Any], chain: list[Any]) -> Final:
+        """K4d (D210): a final written from a Post graph — a step layer per node of its chain (nodegraph.chain), the draft at the bottom; its
+        size, rate and length the draft's. Nothing is copied: the layers show the graph's own frames."""
+        if not chain:
+            raise ValueError("the Post graph has nothing to compose")
+        base = chain[0]
+        if base.rate not in TAKE_RATES:
+            raise ValueError(f"the draft runs at {base.rate} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
+        f = Final.model_validate({**data, "id": new_id("fin"), "schema_version": FINAL_SCHEMA_VERSION, "revision": 0, "created_at": utc_now(), "updated_at": utc_now(),
+                                  "rate": base.rate, "size": {"w": base.size[0], "h": base.size[1]}, "frames": base.frames,
+                                  "layers": [x.model_dump() for x in self._graph_layers(chain)]})
+        f.assembly, f.assembled_at = {"stack": [], "from_graph": f.from_graph}, utc_now()
+        check(f)
+        self.save(f)
+        return f
+
+    @_locked
+    def set_graph(self, fid: str, chain: list[Any]) -> Final:
+        """K4d: a graph final brought up to its graph as it stands — its layers the chain's now (a step added, one gone, each one's frames,
+        their state), its size, rate and length the draft's; `draft_rev` moves when the draft's frames changed."""
+        f = self.get(fid)
+        if f is None:
+            raise KeyError(fid)
+        if not f.from_graph:
+            raise ValueError("only a final written from a graph follows its graph")
+        if not chain:
+            raise ValueError("the Post graph has nothing to compose")
+        base = chain[0]
+        if base.rate not in TAKE_RATES:
+            raise ValueError(f"the draft runs at {base.rate} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
+        was = {x.id: (x.frames_from, x.frames_done) for x in f.layers}
+        new = self._graph_layers(chain)
+        if was.get(new[0].id) != (new[0].frames_from, new[0].frames_done) or (f.rate, f.frames) != (base.rate, base.frames):
+            f.draft_rev += 1
+        f.layers = new
+        f.rate, f.frames, f.size = base.rate, base.frames, {"w": base.size[0], "h": base.size[1]}   # type: ignore[assignment]
+        f.assembly, f.assembled_at = {"stack": [], "from_graph": f.from_graph}, utc_now()
+        check(f)
+        f.revision += 1
+        f.updated_at = utc_now()
+        self.save(f)
         return f
 
     @_locked

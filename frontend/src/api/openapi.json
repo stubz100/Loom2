@@ -4581,6 +4581,24 @@
             "title": "Final Revision",
             "type": "integer"
           },
+          "graph_behind": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Graph Behind",
+            "type": "array"
+          },
+          "graph_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Id"
+          },
           "layers": {
             "items": {
               "$ref": "#/components/schemas/CompositionLayer"
@@ -4707,6 +4725,8 @@
           "processing",
           "processing_jobs",
           "processing_stale",
+          "graph_id",
+          "graph_behind",
           "size",
           "scale",
           "clip_id",
@@ -4755,6 +4775,17 @@
       "CompositionLayer": {
         "description": "The lineage: a final layer and what it became in the composition.",
         "properties": {
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -4788,6 +4819,20 @@
             },
             "title": "Offset Px",
             "type": "array"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
           }
         },
         "required": [
@@ -4796,7 +4841,9 @@
           "name",
           "layer",
           "matte",
-          "offset_px"
+          "offset_px",
+          "size",
+          "fingerprint"
         ],
         "title": "CompositionLayer",
         "type": "object"
@@ -8462,6 +8509,17 @@
             ],
             "title": "From Clip"
           },
+          "from_graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Graph"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -8582,6 +8640,7 @@
           "processing",
           "clip_id",
           "from_clip",
+          "from_graph",
           "assembly",
           "assembled_at",
           "render",
@@ -8828,6 +8887,17 @@
             "title": "Frames Done",
             "type": "integer"
           },
+          "frames_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frames From"
+          },
           "guide_asset_id": {
             "anyOf": [
               {
@@ -8891,7 +8961,8 @@
               "figure",
               "prop",
               "shadows",
-              "footage"
+              "footage",
+              "step"
             ],
             "title": "Kind",
             "type": "string"
@@ -8934,7 +9005,8 @@
               "rendered",
               "drawn",
               "stage",
-              "take"
+              "take",
+              "graph"
             ],
             "title": "Method",
             "type": "string"
@@ -9040,6 +9112,17 @@
               }
             ],
             "title": "Source"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
           },
           "status": {
             "default": "passes",
@@ -9173,7 +9256,9 @@
           "window_keys",
           "head_keys",
           "window_sig",
-          "matte_retry"
+          "matte_retry",
+          "frames_from",
+          "state"
         ],
         "title": "FinalLayer",
         "type": "object"
@@ -48151,6 +48236,58 @@
         "summary": "Shot Post",
         "tags": [
           "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/post/compose": {
+      "post": {
+        "description": "K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node\nof the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the\ngraph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,\na step added or gone followed. One Post per shot version.",
+        "operationId": "shot_post_compose_story_shots__sid__versions__vid__post_compose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalAndComposition"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Post Compose",
+        "tags": [
+          "finals"
         ]
       }
     },

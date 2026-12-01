@@ -41,6 +41,8 @@ function DraftLine() {
   }, [take])
   if (!final || !comp) return null
   const from = (final as { from_clip?: string | null }).from_clip ?? null
+  const graph = (final as { from_graph?: string | null }).from_graph ?? null
+  if (graph) return <GraphDraftLine />                                                              // K4d: a final written from the Post graph
   const newer = !!from && !!take && take !== from && kind?.id === take && kind.model !== 'composition'   // a render of this Post is no draft
   const assembled = (final as { assembled_at?: string | null }).assembled_at ?? null
   const rebuilt = !from && !!assembled && assembled !== comp.assembled_at                           // PO1b: the layered build assembled again
@@ -58,6 +60,28 @@ function DraftLine() {
         <button type="button" className="primary" data-redraft disabled={busy} title="The rebuilt layers into this Post — in place: each layer's footage replaced (its edits kept), a new figure added over her matte, a layer gone taken out; the steps made on the old frames marked stale"
           onClick={() => void useComposition.getState().redraft()}>Bring the new build in ▶</button></span></div>}
       {!!owing && <div className="kv"><span>Clay</span><span className="hint" data-owing>the layers are being made again — Assemble in Clay › Process</span></div>}
+      {stale > 0 && <div className="kv"><span>stale</span><span className="stale" data-stale-steps={stale}>{stale} step{stale === 1 ? '' : 's'} made on an earlier draft</span></div>}
+    </div>
+  )
+}
+
+/** K4d: a final written from the Post graph — its steps over the draft; the graph moved on (a new take of a step, the draft rendered again, a
+ *  step added or gone): written again in place. */
+function GraphDraftLine() {
+  const final = useComposition((s) => s.final)
+  const comp = useComposition((s) => s.comp)
+  const busy = useComposition((s) => s.busy)
+  if (!final || !comp) return null
+  const steps = final.layers.length - 1
+  const behind = comp.graph_behind ?? []
+  const stale = final.layers.filter((l) => (l as { state?: string | null }).state === 'stale').length
+  return (
+    <div className="final-draft" data-testid="post-draft" data-graph="true" data-newer={behind.length ? 'true' : undefined}>
+      <div className="kv"><span>draft</span><span>the Post graph · {steps} step{steps === 1 ? '' : 's'} · {final.frames} f @ {final.rate} · {final.size.w}×{final.size.h}
+        <Help text="Written from the shot's Post graph: the draft at the bottom, a layer per step above it, each showing its node's frames where the graph keeps them (nothing copied). Written again, each layer keeps its edits." /></span></div>
+      {behind.length > 0 && <div className="kv final-draft-newer"><span>graph</span><span data-behind={behind.length}>{behind.length} changed
+        <button type="button" className="primary" data-redraft disabled={busy} title="The Post graph as it stands into this composition — in place: each layer pointed at its node's frames now (its edits kept), a step added or gone followed"
+          onClick={() => void import('../../ui2/post/postStore').then((m) => m.composeFromGraph())}>Write it again ▶</button></span></div>}
       {stale > 0 && <div className="kv"><span>stale</span><span className="stale" data-stale-steps={stale}>{stale} step{stale === 1 ? '' : 's'} made on an earlier draft</span></div>}
     </div>
   )

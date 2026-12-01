@@ -907,7 +907,7 @@ async def final_owed(svc: Svc, fid: str):
     f = await asyncio.to_thread(FinalStore(ws).get, fid)
     if f is None:
         raise HTTPException(404, "final not found")
-    if f.from_clip:                                                   # RS6a: a take's final owes nothing — it is the take
+    if f.from_clip or f.from_graph:                                   # RS6a: a take's final owes nothing — it is the take; K4d: a graph's, its graph
         return FinalOwed(final_id=fid, items=[], seconds=0.0, band=list(FACE_BAND)).model_dump()
     plan = await final_plan(svc, fid)
     items = await asyncio.to_thread(owed_work, ws, svc.queue, f, {x["id"]: x["seconds_owed"] for x in plan["layers"]})
@@ -1142,6 +1142,46 @@ class SourceBody(BaseModel):
 class FinalAndComposition(BaseModel):
     final: Final
     composition: Composition | None = None
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/post/compose", response_model=FinalAndComposition)
+async def shot_post_compose(svc: Svc, sid: str, vid: str):
+    """K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node
+    of the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the
+    graph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,
+    a step added or gone followed. One Post per shot version."""
+    from ..nodegraph.chain import chain
+    from ..story import StoryStore
+    ws, _, _ = svc.require_project()
+    store, cs = FinalStore(ws), CompositionStore(ws)
+
+    def run() -> tuple[Final, bool]:
+        s = StoryStore(ws).shot(sid)
+        if s is None:
+            raise KeyError(f"no shot {sid}")
+        v = s.version(vid)
+        if not v.post_graph_id:
+            raise ValueError("the shot has no Post graph yet — make it first")
+        layers = chain(ws.path, v.post_graph_id)
+        f = next((x for x in store.list() if x.from_graph == v.post_graph_id and x.shot_id == sid), None)
+        if f is not None:
+            return store.set_graph(f.id, layers), False
+        stage = StageStore(ws).get(v.stage_id) if v.stage_id else None
+        data = {"name": f"{s.name} · post", "stage_id": v.stage_id or "", "camera_id": v.camera_id or "", "stage_revision": stage.revision if stage else 0,
+                "range": stage.range.model_dump() if stage else {"start": 0, "end": 0}, "shot_id": s.id, "shot_version": v.id, "from_graph": v.post_graph_id}
+        return store.create_from_graph(data, layers), True
+    try:
+        f, new = await asyncio.to_thread(run)
+        has = (await asyncio.to_thread(cs.get, f)) is not None
+        c = await asyncio.to_thread(cs.regraph if has and not new else cs.make, f, svc.effectcraft)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except EffectCraftError as e:
+        raise _ec_error(e)
+    svc.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
+    return {"final": f.model_dump(), "composition": c.model_dump()}
 
 
 class FinalLine(BaseModel):
@@ -1380,6 +1420,9 @@ async def final_redraft(svc: Svc, fid: str, body: Redraft):
         f = store.get(fid)
         if f is None:
             raise KeyError(f"final {fid} not found")
+        if f.from_graph:                                                   # K4d: a graph's final follows its Post graph as it stands
+            from ..nodegraph.chain import chain
+            return store.set_graph(fid, chain(ws.path, f.from_graph)), None
         if not f.from_clip:                                                # PO1b: a layered build is brought in as it was assembled
             if not f.assembled_at:
                 raise ValueError("the layered build is not assembled yet — Clay › Process assembles it")
@@ -1402,7 +1445,7 @@ async def final_redraft(svc: Svc, fid: str, body: Redraft):
     c = await asyncio.to_thread(cs.get, f)
     if c is not None:
         try:
-            c = await asyncio.to_thread(cs.redraft if f.from_clip else cs.relayer, f, svc.effectcraft)
+            c = await asyncio.to_thread(cs.regraph if f.from_graph else cs.redraft if f.from_clip else cs.relayer, f, svc.effectcraft)
         except EffectCraftError as e:
             raise _ec_error(e)
         except (KeyError, ValueError) as e:

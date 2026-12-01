@@ -27,3 +27,6 @@
 .final-lanes .lane-sw .sw:not(.on) { opacity: .45; }   /* an off switch reads off (the lock is an emoji: its colour never changes) */
 .final-lanes .lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .final-lanes .stale { color: var(--warn, var(--accent)); font-size: 10px; flex: none; }
+
+/* K4d: Write the composition, under the Post graph's stack */
+.p-compose { flex: none; display: flex; justify-content: flex-end; padding: 4px 8px; border-top: 1px solid var(--line, #333); }

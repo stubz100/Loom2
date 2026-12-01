@@ -72,6 +72,7 @@ function PostGraphBench() {
       <section className="w-left p-left" data-testid="post-shot">
         <PostHeader />
         <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="post-graph-none">No Post graph yet <CommandButton id="post.graph.new" text /></div>}</div>
+        {gid && <div className="p-compose"><CommandButton id="post.graph.compose" text label="Write the composition ▶" /></div>}
         {gid && <DraftFoot />}
       </section>
       <section className="w-centre p-centre" data-testid="post-graph">{gid ? <DraftCentre /> : <div className="w-empty">No Post graph yet</div>}</section>

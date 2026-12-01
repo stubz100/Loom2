@@ -18595,3 +18595,24 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Parity: Face over everything below on Nora (Followed) — the node's read compiles to the read graph that ran, the head batch it queues to the
   first head graph that ran; the whole chain over a node's frames on the fake engine (`test_k4c2_face.py`, 3). Offline 1035 passed, e2e
   100/100 alone, audits/agent docs clean. K4c done. Next: K4d (the composition from the graph).
+
+## 2026-12-01 12:32 — K4d: the composition written from the Post graph — a layer per step over the draft, nothing copied, the edits kept by node (proto03 14 §7)
+
+- `nodegraph/chain.py`: the Post graph's chain from its output down through the `frames` inputs. Each node is a layer whose frames stay
+  where the graph keeps them, with the take it shows, `done` or `stale`; the bottom is read live (the draft's output now).
+- `Final.from_graph` + `step` layers with `frames_from` (inside the project); `FinalStore.create_from_graph` and `set_graph`. One final per
+  shot version; nothing owed.
+- `CompositionStore`:
+  - `_make_from_graph`: a layer per step, each covering the output's size.
+  - `regraph`: each layer re-pointed by node id with `replaceFootage` (edits kept); a new step goes right above the one below it, a step
+    gone is taken out; hand-made layers, processing layers and lines stay; resized about the centre when the output's size changes.
+  - `graph_behind` is computed on read.
+  - `relativise(…, within=project)` writes `../../graphs/…`. I read EffectCraft's docpath, which folds `..` lexically, so the project still
+    moves as one.
+- Route `POST /story/shots/{sid}/versions/{vid}/post/compose`; `/finals/{fid}/draft` on a graph's final rewrites it the same way.
+- UI: Post › Graph has *Write the composition ▶* (`post.graph.compose`); the Composition view's draft line names the graph and offers
+  *N changed — Write it again ▶*; `graph.updated` refreshes the open composition.
+- The G7 test caught a variable named `walk` in the node package (renamed).
+- Tests: `test_k4d_compose.py` 3; e2e *Post's composition from the graph*. Offline 1038 passed, Vitest 867, e2e 101/101 alone, typecheck,
+  lint, audits and agent docs clean; route snapshot and OpenAPI updated. Next: K4e (existing finals open as they are; *Make it a graph*
+  offered).

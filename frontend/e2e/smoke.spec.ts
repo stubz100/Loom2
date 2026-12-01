@@ -4421,6 +4421,48 @@ test("Post's graph (K4b, D210/D204 · proto03 14): made from Post's Graph view o
   await expect(page.locator('[data-testid="post-viewer"]')).toBeVisible()
 })
 
+test("Post's composition from the graph (K4d, D210 · proto03 14): Write the composition — a layer per step over the draft, the draft's own frames (nothing copied); the draft rendered again shows the composition behind, Write it again keeps the final and its edits", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Compose ${tag}`, scene: 'new' })
+  const gid = (await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})).versions[0].draft_graph_id
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const clip = (prompt: string) => ({ id: 'clip', kind: 'picture_to_clip', props: { model_id: caps.defaults.i2v, width: 832, height: 480, frames: 9, fps: 16, prompt_text: prompt }, inputs: { start: { node: 'still', out: 'out' } } })
+  type G = Record<string, unknown> & { revision: number; nodes: { id: string; takes: unknown[] }[] }
+  const g0 = await api<G>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, output: 'clip', nodes: [{ id: 'still', kind: 'picture_asset', props: { asset_id: pic } }, clip(`drift ${tag}`)] } })
+  await api('POST', `/graphs/${gid}/run`)
+  const made = async (n: number) => expect.poll(async () => (await api<G>('GET', `/graphs/${gid}`)).nodes.find((x) => x.id === 'clip')!.takes.length, { timeout: 60_000 }).toBe(n)
+  await made(1)
+  const pid = (await api<{ versions: { post_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/post`, {})).versions[0].post_graph_id
+  await page.goto(`${appUrl()}#post/${a.shot_id}`)
+  await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
+  await page.locator('[data-testid="post-views"] button[data-view="graph"]').click()
+  await page.locator('[data-testid="post-layer"] button', { hasText: 'Write the composition' }).click()
+  const line = page.locator('[data-testid="post-draft"]')
+  await expect(line).toHaveAttribute('data-graph', 'true', { timeout: 20_000 })                                       // the Composition view, on the graph's final
+  await expect(page.locator('[data-testid="post-views"] button[data-view="composition"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(line).toContainText('the Post graph · 0 steps · 9 f @ 16 · 832×480')
+  type F = { id: string; shot_id: string | null; from_graph: string | null; layers: { id: string; frames_from: string | null }[] }
+  const fin = (await api<{ items: F[] }>('GET', '/finals')).items.find((x) => x.shot_id === a.shot_id)!
+  expect(fin.from_graph).toBe(pid)
+  expect(fin.layers.map((x) => x.id)).toEqual(['draft'])
+  expect(fin.layers[0].frames_from).toMatch(/^clips\//)                                                              // the draft's own frames
+  await page.screenshot({ path: 'node_modules/.e2e/k4d-composition.png' })
+  // the draft made again: the composition says the graph moved on; written again, the same final
+  const g1 = await api<G>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g1.revision, graph: { ...g1, nodes: [g1.nodes[0], { ...clip(`drift further ${tag}`), takes: g1.nodes[1].takes }] } })
+  await api('POST', `/graphs/${gid}/run`)
+  await made(2)
+  await expect(line.locator('[data-behind]')).toHaveText(/1 changed/, { timeout: 20_000 })
+  await line.locator('button', { hasText: 'Write it again' }).click()
+  await expect(line.locator('[data-behind]')).toHaveCount(0, { timeout: 20_000 })
+  const again = (await api<{ items: F[] }>('GET', '/finals')).items.filter((x) => x.shot_id === a.shot_id)
+  expect(again.map((x) => x.id)).toEqual([fin.id])                                                                  // one Post per version
+  expect(again[0].layers[0].frames_from).not.toBe(fin.layers[0].frames_from)
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

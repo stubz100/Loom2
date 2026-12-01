@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 14 · K4: Post, the second graph
 
-Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b, K4c-1 and K4c-2 done the same day** (§3–§6). **Next: K4d** (the composition from the graph). The wave of [07](07-plan.md): *Post as its
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b, K4c-1, K4c-2 and K4d done the same day** (§3–§7). **Next: K4e** (existing finals). The wave of [07](07-plan.md): *Post as its
 own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
 items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
 as they are.*
@@ -28,7 +28,7 @@ Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its b
 | **K4a · one graph reads another** ✓ | `graph_output`: a node of another graph read where it is — its held take, or the one made from it as it stands; a sockets per type (a clip is also its frames); its fingerprint the other node's now, so a change in Clay marks the reader and all it feeds stale at once; a ring of graphs reading each other named (the plan's problem) | offline: no copy, stale at once, the new take after the Draft renders, a held take read, a ring named |
 | **K4b · the shot's Post graph** ✓ | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
 | **K4c · the steps as nodes** ✓ (K4c-1: Detail, Repair, Clean up, Creative; K4c-2: Face — Lip-sync waits for Post's own, PO5c) | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
-| **K4d · the composition from the graph** | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
+| **K4d · the composition from the graph** ✓ | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
 | **K4e · existing finals** | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
 | **K4f · the rig** | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
 
@@ -93,3 +93,38 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
 - **Parity** (`test_k4c2_face.py`, `fixtures/k4c2_face.json` — Face over everything below on Nora, recorded on Followed): the node's read
   compiles to the read graph that ran (with the character's picture), and the head batch it queues to the first head graph that ran. On the
   fake engine the whole chain runs over a node's frames to the paste.
+
+## 7. K4d as built (2026-12-01)
+
+- **The chain** (`nodegraph/chain.py`): from the Post graph's output down through each node's `frames` input to the bottom. Each node is a
+  layer, the bottom first, with its frames where the graph keeps them (one numbered folder inside the project) and its size, rate and length.
+  It also records the take it shows and whether that take is the node's as it stands (`done`) or an older one (`stale`). The bottom (From
+  another graph) is read live: the draft's output as it is now, nothing to make and nothing copied. A node never made is refused by name.
+- **A final written from a graph.** `Final.from_graph` names the Post graph. It has a `step` layer per node of the chain, and its
+  `frames_from` is that folder (`FinalStore.frames_dir` honours it; `check` keeps it inside the project). Its size, rate and length are the
+  draft's. `create_from_graph` makes it once per shot version; `set_graph` brings it up to the graph as it stands (`draft_rev` moves when the
+  draft's frames changed). It owes nothing (its graph owes it).
+- **The composition.** It has a layer per step over the draft, each scaled to cover the composition, which takes the size of the graph's
+  output (Detail grows it). The footage paths are relative even outside the final's folder (`relativise(…, within=project)`:
+  `../../graphs/…`, `../../clips/…`), and EffectCraft folds `..` against the project file's folder, so the project still moves as one.
+  Nothing is copied under `finals/`.
+- **Written again** (`CompositionStore.regraph`, after a snapshot):
+  - Each step's layer is found by its node id and pointed at the node's frames now (`replaceFootage`: its transforms, masks, effects and keys
+    kept) and scaled when its frames' size changed.
+  - A step new to the chain is added right above the step below it (the bottom when there is none). A layer whose node left the chain is
+    taken out.
+  - Layers added by hand, processing layers and lines stay.
+  - When the output's size changes, the composition is resized about its centre with everything in it.
+- **What moved on.** `Composition.graph_behind` is computed on read. It lists the chain's nodes the composition does not show as they stand:
+  a new take, the draft rendered again, a step added or gone, a step whose take is stale.
+- **Route and UI.**
+  - `POST /story/shots/{sid}/versions/{vid}/post/compose` makes the final and its composition the first time and rewrites them after that;
+    `POST /finals/{fid}/draft` on a graph's final does the same.
+  - Post's Graph view has *Write the composition ▶* (`post.graph.compose`), which opens the Composition view on it.
+  - In the Composition view, the draft line reads *the Post graph · N steps*. When the graph moved on it shows *N changed — Write it again ▶*,
+    and it counts the stale steps. A graph's `graph.updated` refreshes the open composition.
+- Tests: `test_k4d_compose.py` 3 (written, edited, the draft changed and rendered → the same final, the draft's layer on the new frames, the
+  mask kept, the step stale; Post run again → nothing behind, the same engine layers; a step added at twice the size → the composition grows
+  and the steps below scale to cover it; a step gone → its layer out; the checks; relative paths). e2e *Post's composition from the graph*
+  (written from the Graph view on a clip's draft, the draft rendered again → *1 changed*, *Write it again* → the same final on the new
+  frames). Screenshot `k4d-composition.png`.

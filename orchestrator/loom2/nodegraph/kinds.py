@@ -763,6 +763,58 @@ def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
     return lambda ctx, p, inputs: make(ctx, p, inputs, ctx.root)[0]
 
 
+# ---- From another graph (CPU): a node's output in another graph, read where it is — K4a ---------------------------------------------------
+# Post reads its shot's Draft (D204: one way, Clay → Post). Nothing is copied: the value is the other node's take, its files where they are.
+# The fingerprint is that node's fingerprint now, so a change on the other side marks this one and all it feeds stale at once — before the
+# other graph is rendered again; then the node says the other side is not made as it stands.
+
+class GraphOutputProps(_Props):
+    graph_id: str = Field(pattern=r"^grf_[A-Za-z0-9_]{1,40}$", description="The graph read — a shot's draft.", json_schema_extra=decl("graph"))
+    node: str = Field(min_length=1, max_length=200, description="Its node whose output is read (inside a group: group/inner).", json_schema_extra=decl("node"))
+    out: str = Field("out", min_length=1, max_length=40, description="Which of the node's outputs.", json_schema_extra=decl("output", more=True))
+
+
+_READING: list[str] = []                         # the graphs being read now, outermost first — a ring of graphs reading each other is named
+
+
+def _other(ctx: Ctx, p: GraphOutputProps) -> tuple[Node, str, Any]:
+    from .compile import flatten, fingerprints, held
+    from .run import load_graph
+    if p.graph_id in _READING:
+        raise ValueError(f"graphs read each other in a ring: {' → '.join([*_READING, p.graph_id])}")
+    _READING.append(p.graph_id)
+    try:
+        try:
+            g = load_graph(ctx.root, p.graph_id)
+        except Exception as e:  # noqa: BLE001 — a graph gone is said, by name
+            raise ValueError(f"no graph {p.graph_id}") from e
+        n = next((x for x in flatten(g).nodes if x.id == p.node), None)
+        if n is None:
+            raise ValueError(f"{p.graph_id} has no node {p.node}")
+        fp = fingerprints(g, ctx)[p.node]
+    finally:
+        _READING.pop()
+    take = held(n) or next((t for t in reversed(n.takes) if t.fingerprint == fp), None)
+    return n, fp, take
+
+
+def _graph_output(ctx: Ctx, p: GraphOutputProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    n, _, take = _other(ctx, p)
+    if take is None:
+        raise ValueError(f"{p.node} of {p.graph_id} is not made as it stands — render that graph first")
+    if p.out not in take.outputs:
+        raise ValueError(f"{p.node} of {p.graph_id} gives no {p.out!r} (it gives {', '.join(take.outputs)})")
+    v = take.outputs[p.out]
+    outs: Outputs = {v.type: v}
+    if v.type == "clip":                                               # a clip is also its frames
+        outs["frames"] = Value(type="frames", paths=list(v.paths), meta=dict(v.meta))
+    return outs, {}
+
+
+def _graph_output_salt(ctx: Ctx, p: GraphOutputProps) -> str:
+    return _other(ctx, p)[1]
+
+
 # ---- the catalogue ---------------------------------------------------------------------------------------------------------------------
 
 KINDS: dict[str, NodeKind] = {k.name: k for k in [
@@ -791,6 +843,8 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("mask_union", "Union of masks", {"a": "mask", "b": "mask"}, {"out": "mask"}, NoProps, make=_mask_union, dry=_dry_two("mask_union", "mask", "a", "b")),
     NodeKind("shade", "Shade (lit over unlit)", {"picture": "frames", "lit": "frames", "unlit": "frames", "actors": "mask"}, {"out": "frames"}, ShadeProps,
              optional=frozenset({"actors"}), make=_shade, dry=lambda ctx, p, i: {"out": Value(type="frames", paths=[""] * len(i["picture"].paths), meta=dict(i["picture"].meta))}),
+    NodeKind("graph_output", "From another graph", {}, {"picture": "picture", "clip": "clip", "frames": "frames", "mask": "mask"}, GraphOutputProps,
+             salt=_graph_output_salt, make=_graph_output, dry=_cheap(_graph_output)),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),
     NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,
              optional=frozenset({"region"}), make=_over, dry=_dry_over),

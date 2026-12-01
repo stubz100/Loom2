@@ -1,0 +1,47 @@
+<!-- markdownlint-disable MD013 -->
+# 14 · K4: Post, the second graph
+
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a done the same day** (§3). **Next: K4b.** The wave of [07](07-plan.md): *Post as its
+own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
+items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
+as they are.*
+
+## 1. What Post is today (PO0–PO5, D203–D208)
+
+| Part | Where | What it holds |
+| --- | --- | --- |
+| **The Final record** | `finals.py`, `finals/<id>/final.json` | the draft as layers: a take's *footage* layer (its frames **copied** into the final, PO1a replaces them in place), or the Layered build (plate, figures over mattes, shadows, props); each layer's *takes* (a pass on its own frames: Face, Clean up …); `processing` — the steps over everything below; `draft_rev` |
+| **The composition** | `compositions.py`, the EffectCraft `.ecproj` beside the final | the compositor's edits: layers, transforms, masks, effects, keys, added layers (adjustment, solid, clip), the voice; snapshots before every rebuild |
+| **A step over everything below** | `routes/finals.py` `final_layer_pass` (scope `below`), recipe `layer_pass` | the composition rendered from a layer down (EffectCraft), the pass (Detail · Repair · Face · Clean up · Creative) over that picture, the result a processing layer above it; stale by a signature of the layers below and `draft_rev` |
+| **A Clay change** | *Bring the new take / build in ▶* (PO1a–b) | the bottom layers re-pointed in place, the steps above kept and read stale |
+
+The steps are bound to the Final: the engine renders "everything below" from the composition and writes the result into the final's folder.
+That is why a step cannot simply become a node: a node reads values and writes takes; the composition is the Final's.
+
+## 2. The target and the waves
+
+Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its bottom is **From another graph** reading the Draft's last node
+(no copy, the fingerprint the Draft node's, K4a); its steps are nodes over frames; the composition is written from it.
+
+| Wave | What | Done when |
+| --- | --- | --- |
+| **K4a · one graph reads another** ✓ | `graph_output`: a node of another graph read where it is — its held take, or the one made from it as it stands; a sockets per type (a clip is also its frames); its fingerprint the other node's now, so a change in Clay marks the reader and all it feeds stale at once; a ring of graphs reading each other named (the plan's problem) | offline: no copy, stale at once, the new take after the Draft renders, a held take read, a ring named |
+| **K4b · the shot's Post graph** | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
+| **K4c · the steps as nodes** | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
+| **K4d · the composition from the graph** | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
+| **K4e · existing finals** | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
+| **K4f · the rig** | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
+
+Each wave leaves the app working; Post as it is stays until K4e decides the old finals.
+
+## 3. K4a as built (2026-12-01)
+
+- **From another graph** (`graph_output`, CPU): `graph_id`, `node` (a flat id), `out`. The value is the other node's take — the one it
+  holds (K3c), else the one made from it as it stands — its files where they are. Sockets for every type (`picture`, `clip`, `frames`,
+  `mask`), each filled when the value can feed it (a clip also as frames).
+- **Its fingerprint is the other node's fingerprint now** (the kind's salt), so a change in Clay marks the reader and everything below it in
+  Post stale at once, before the Draft is rendered again; run then, the reader says the other side is not made as it stands; rendered, Post
+  takes the new take.
+- **A ring** (two graphs reading each other) is named; the plan route reports it, and anything another graph says (a graph gone), as the
+  plan's problem instead of failing.
+- Tests: `test_k4a_graph_output.py` 3.

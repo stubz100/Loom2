@@ -13,9 +13,10 @@ Started 2026-11-29 at `a685edc`. **Status:**
 - **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
   pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). K1 (property declarations,
   [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c–K1f 2026-11-30 — **K1 closed**: every setting of every recipe declared once (132 of 132), nothing owed. **K2 done 2026-11-30** (groups, the graphs in the
-  product, the plan's costs — [12](12-k2-graphs.md)). K3 (Draft, [13](13-k3-draft.md)) under way: K3a (the
-  starters' nodes, equal to the product's recorded jobs) done 2026-11-30. **Next: K3b** (Draft, reading).
-- **Code:** nothing has changed yet.
+  product, the plan's costs — [12](12-k2-graphs.md)). **K3 closed 2026-12-01** (Draft — reading, editing, the starters and the migration,
+  Layered's figures and assembly as nodes, the rig: [13](13-k3-draft.md)). K4 (Post, [14](14-k4-post.md)) under way: K4a (one graph reads
+  another) done 2026-12-01. **Next: K4b** (the shot's Post graph).
+- **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request
 
@@ -78,6 +79,7 @@ recommended.
 | 11 | [K1: one declaration per parameter](11-k1-declarations.md) | where parameters live today, the declaration (`params.py`, `p(...)`), the waves K1a–K1f |
 | 12 | [K2: graphs, takes and the cache](12-k2-graphs.md) | groups, the graphs in the product (store, routes, the in-process backend), the plan's costs; the starters' parity moved to K3 |
 | 13 | [K3: Draft — the node editor and the stack](13-k3-draft.md) | what Process is today, the waves K3a–K3f: the starters' nodes, Draft reading and editing, the shot's draft and the migration, Layered's figures, the rig |
+| 14 | [K4: Post, the second graph](14-k4-post.md) | what Post is today, the waves K4a–K4f: one graph reads another, the shot's Post graph, the steps as nodes, the composition from the graph, existing finals, the rig |
 
 ## 4. Conventions
 

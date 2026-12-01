@@ -18545,3 +18545,15 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   changes a picture; the engine's nondeterminism does. Open (the engine's): what picks the LTX encode path per session.
 - Offline 1020 passed, e2e 99/99 alone, audits clean, the API unchanged. Sheet `engine/spikes/out/k3f/k3f-sheet.png`. K3 closed; next in
   proto03 07: K4.
+
+## 2026-12-01 06:52 — K4a: one graph reads another — From another graph; the K4 waves written (proto03 14)
+
+- proto03 14 (K4, Post as the second graph): what Post is today — the Final with the draft's layers (a take's footage **copied** in, PO1a
+  swapping it), the EffectCraft composition, the steps over everything below bound to the Final (`layer_pass` scope `below`: the engine
+  renders the composition, writes into the final) — and the waves K4a–K4f: one graph reads another, the shot's Post graph, the steps as
+  nodes over frames (the recipes gain a frames source), the composition written from the graph, existing finals as they are, the rig.
+- K4a built: `graph_output` (From another graph, CPU) — another graph's node read where it is (its held take, else the one made from it
+  as it stands; nothing copied); a socket per type, a clip also as frames; its fingerprint the other node's now, so a change in Clay marks the
+  reader and all it feeds stale at once, and Post takes the new take once the Draft is rendered; a ring of graphs reading each other named —
+  the plan route now reports what another graph says as the plan's problem.
+- Tests: `test_k4a_graph_output.py` 3. Offline 1023 passed, e2e 99/99 alone, audits and agent docs clean. Next: K4b (the shot's Post graph).

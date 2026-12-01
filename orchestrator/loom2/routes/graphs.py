@@ -168,6 +168,13 @@ async def graphs_plan(svc: Svc, gid: str):
     live = _running(ws, gid)
     out: dict[str, Any] = {"id": gid, "revision": g.revision, "problems": problems, "nodes": [], "seconds": 0.0, "vram_gb": 0.0,
                            "running": live is not None, "node": live.node if live else None}
+    if not problems:                                                              # K4a: what another graph says (a ring, a graph gone) is a problem here
+        try:
+            from ..nodegraph.compile import fingerprints as _fps
+            await asyncio.to_thread(_fps, g, Ctx(root=ws.path))
+        except ValueError as e:
+            problems = [str(e)]
+            out["problems"] = problems
     if problems:                                                                  # K3c: still every node, waiting for the fault to be put right
         from ..nodegraph import KINDS
         from ..nodegraph.compile import flatten

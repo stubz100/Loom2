@@ -93,3 +93,39 @@ def test_a_layered_version_s_runs_migrate():
     assert by["clip"].inputs["start"].node == "clip_start" and by["clip_start"].props["asset_id"] == clip["start_asset"]   # not the still's take
     assert by["still"].picked is None and by["clip_from_still"].kind == "picture_to_clip"
     assert by["still"].at == [260.0, 0.0] and by["clay_pass"].at == [0.0, 0.0]
+
+
+def test_k3f_a_still_from_a_picture_from_elsewhere_names_its_scene():
+    """K3f (found on Followed): the latest still was made from a clay pass whose record names no scene — the run did; the starter names it
+    on Redraw, and a scene named against the picture's own is refused (G4)."""
+    import pytest
+    from loom2.nodegraph import KINDS, Ctx
+    from test_k3a_starters import Assets
+
+    class Bare(Assets):                                                           # a picture brought in from elsewhere: its record names no scene
+        def asset_record(self, aid: str) -> dict:
+            return {"id": aid, "kind": "image", "w": 1280, "h": 720, "params": {}, "path": "x.png"} if aid == "ast_bare" else super().asset_record(aid)
+
+    ctx = Ctx(root=Path("."), backend=Bare())
+    shot = dict(FX["jobs"]["shot"]["recipe"])
+    run = {**shot, "passes": {"clay": "ast_bare"}}
+    by = {n.id: n for n in build(None, ctx, _version("one_pass", {"frame": [("job_s", run, [])]}), "one_pass")}
+    assert (by["still"].props["stage_id"], by["still"].props["camera_id"]) == (shot["stage_id"], shot["camera_id"])
+    pic = KINDS["picture_asset"].make(ctx, KINDS["picture_asset"].props.model_validate({"asset_id": "ast_bare"}), {}, Path("."))[0]["out"]
+    mine = _rebuilt("redraw", by["still"].props, {"picture": pic})
+    assert (mine["stage_id"], mine["camera_id"], mine["passes"]) == (shot["stage_id"], shot["camera_id"], {"clay": "ast_bare"})
+    with pytest.raises(ValueError, match="another scene"):
+        _rebuilt("redraw", {**by["still"].props, "stage_id": "stg_other"}, {"picture": _value("picture_asset", shot["passes"]["clay"])})
+
+
+def test_k3f_the_stills_a_clip_held_at_frames_are_wired():
+    """K3f (found on Followed): a guided clip that held stills at frames (D184's beats) — each a picture node on a `key:<frame>` input; the
+    rebuilt recipe names them as the run did."""
+    clip = dict(FX["jobs"]["clip"]["recipe"])
+    pics = [a for a, r in FX["assets"].items() if r.get("kind") == "image"][:2]
+    clip["beats"] = [{"frame": 120, "asset_id": pics[0], "strength": 0.8}, {"frame": 200, "asset_id": pics[1], "strength": 0.8}]
+    nodes = build(None, CTX, _version("one_pass", {"clip": [("job_c", clip, [])]}), "one_pass")
+    by = {n.id: n for n in nodes}
+    assert {k: r.node for k, r in by["clip"].inputs.items() if k.startswith("key:")} == {"key:120": "clip_at_120", "key:200": "clip_at_200"}
+    mine = _rebuilt("clip_from_depth", by["clip"].props, _inputs(nodes, "clip"))
+    assert _normal(mine, FX["jobs"]["clip"]["seed"]) == _normal(clip, FX["jobs"]["clip"]["seed"])

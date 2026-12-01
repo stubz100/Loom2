@@ -18527,3 +18527,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Not in the nodes yet: a nearer prop hiding a figure (Followed has none), the composition's footage for Post.
 - Offline 1018 passed, e2e 99/99 alone; audits and agent docs clean; the API unchanged. Next: K3f (the rig — Followed's drafts rendered
   through Draft against their Process jobs, one GPU job at a time).
+
+## 2026-12-01 06:32 — K3f: the rig — Followed's shots through Draft against Process, one GPU job at a time; K3 closed (proto03 13 §8)
+
+- `engine/spikes/k3f_rig.py` (plan · rig · check · again · alone · warm · files · sheet) on E76's copy through a private orchestrator, the
+  engine on 8188, one job at a time. Drafts by the starters: Shot v2's One pass (still, guided clip, clip from a still) and fin_f12cbf31's
+  Layered (figure, matte, composed).
+- Two migration faults found by `plan` and fixed before the GPU: a still made from a clay pass whose record names no scene (Redraw's new
+  optional `stage_id` / `camera_id`, the run's scene named by the starter, a contradiction refused — G4); a guided clip's held stills (D184
+  beats) dropped by the starter (now picture nodes on `key:<frame>`). Then all five recipes equal the recorded jobs'.
+- GPU: 5 jobs in 12 min, no fault. The still (Klein) identical to November's, its ComfyUI prompt equal. The guided clip (LTX-2.3) mean 12.75
+  off November's; Fun-Camera 6.70; the figure (Wan Animate) 0.26 (0.016 in the frame); its matte 0.023; the composed shot vs the assembly
+  0.014.
+- Measured where it comes from (4 more GPU runs, ≈ 32 min): Draft's LTX job equals Process's (recipe, seed, prompt, input files hashed);
+  LTX lands on one of two stable pictures per engine session (Gemma's encode 2.9 s or 9.8 s — DynamicVRAM's path); Draft then Process in
+  one session: bit-identical, 241 / 241. Fun-Camera and Animate differ Process-to-Process as much as Draft-to-Process. Nothing in Draft
+  changes a picture; the engine's nondeterminism does. Open (the engine's): what picks the LTX encode path per session.
+- Offline 1020 passed, e2e 99/99 alone, audits clean, the API unchanged. Sheet `engine/spikes/out/k3f/k3f-sheet.png`. K3 closed; next in
+  proto03 07: K4.

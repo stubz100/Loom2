@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 13 · K3: Draft — the node editor and the stack
 
-Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5), **K3e done** (§6) and **K3e-2 done** (§7): a Layered draft composes the assembly's shot. **Next: K3f** (the rig). The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
+Written 2026-11-30 at `5a33afd`, after K2. **K3a done the same day** (journal 15:11), **K3b done** (§3), **K3c done** (§4), **K3d done** (§5), **K3e done** (§6) and **K3e-2 done** (§7): a Layered draft composes the assembly's shot. **K3f done** (§8, 2026-12-01): K3 is closed. The wave of [07](07-plan.md): *the node editor at the Draft level (typed sockets, the filtered
 Add menu, groups, open a group and back) and the stack panel beside the viewer (Q6: both at once); One pass, From a still, Layered as starter
 graphs; existing shots migrated to the starter matching their method and settings. Done when Followed's shots render the same drafts through
 the new editor as through Process (rig, journal); Process hidden, kept one wave as a fallback.* With K2's move, it also carries the starters'
@@ -28,7 +28,7 @@ the kind picked per shot version (`v.method`):
 | **K3c · Draft, editing** ✓ | the Inspector draws the picked node's properties from their declarations; the *Add* menu filtered to what a dropped wire's type takes; wires drawn and removed; a node deleted; a take picked (a node's output is its picked take); a selection packed into a group, a group opened and left (the breadcrumb) | e2e: a node added, wired, set and run; a group made and opened |
 | **K3d · the shot's draft** ✓ | each shot version names its draft graph; *New draft* from a starter (One pass, From a still — the scene's passes, the shot's still and words filled in); existing shots migrated (their method and settings → the starter's graph, their takes kept as takes); *Process* hidden behind a setting for one wave | Followed opens in Draft with its shots' drafts; Process reachable from Settings only |
 | **K3e · Layered's figures** ✓ (+ K3e-2: matte, shade, over — the assembly's pixels) | `animate_figure` (a figure performed on its pose in its window, the batches chained in one node), the matte on a figure, `over_by_depth`, the shadows' ratio; the *Layered* starter; parity with the recorded `final_layer` jobs | offline parity as K3a; Layered offered as a starter |
-| **K3f · the rig** | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
+| **K3f · the rig** ✓ | Followed's shots rendered through Draft against their Process drafts, one GPU job at a time | the same prompts, the same pixels (or the difference said and measured), journal and screenshots |
 
 Each wave leaves the app working; Process stays the way it is until K3d hides it.
 
@@ -132,3 +132,37 @@ Each wave leaves the app working; Process stays the way it is until K3d hides it
   0.000; Nora's feet moved by (0, −21) as the assembly's; the same far-to-near order.
 - **Not in the nodes yet**: a nearer *prop* hiding a figure (the assembly cuts her alpha where a prop is nearer; Followed has no props) and
   the composition's footage for Post (`comp_dir`). Both stay with the assembly until a wave needs them.
+
+## 8. K3f — the rig (2026-12-01)
+
+`engine/spikes/k3f_rig.py` on E76's copy of Followed, through a private orchestrator, one GPU job at a time (rule 10). Two drafts built by
+the starters from what the versions made: Shot v2's One pass draft and the other shot's Layered draft (fin_f12cbf31). `plan` (no GPU):
+each GPU node's recipe against its recorded job's.
+
+**Two migration faults the plan found, fixed before any GPU job:**
+
+- Shot v2's latest still was made from a clay pass whose Bin record names no scene (a picture from elsewhere; the run named the scene).
+  Redraw refused it (G4). Redraw now takes an optional `stage_id` / `camera_id` — used only when its picture does not say, refused when it
+  says another scene — and the starter names the run's scene there.
+- The guided clip held two stills at frames 120 and 240 (D184's beats); the starter dropped them. Each beat is now a picture node on a
+  `key:<frame>` input (Clip from depth, Picture to clip), the strength the run's.
+
+After them, all five recipes equal the recorded jobs'. Then the GPU (5 jobs, 12 min, no fault), each against what Process made in November:
+
+| Node | Model | Draft vs November | Process today vs November | Draft vs Process, same session |
+| --- | --- | --- | --- | --- |
+| the still | Klein (stage_shot) | identical, the ComfyUI prompt equal | — | — |
+| the guided clip | LTX-2.3 + depth, 241 f | mean 12.75 | identical (one session), mean 12.75 (another) | **identical**, inputs byte-equal |
+| the clip from a still | Wan 2.2 Fun-Camera, 81 f | mean 6.70 | mean 6.35 | — |
+| the figure | Wan Animate, 65 f | mean 0.26 (0.016 laid in the frame) | mean 0.26 | — |
+| its matte | SAM 3 by text | mean 0.023 | — | — |
+| the composed shot | the K3e-2 nodes | vs the assembly mean 0.014 | — | — |
+
+**What the differences are.** Draft's jobs are Process's jobs: the same recipe, the same drawn seed, the same ComfyUI prompt (only the
+output prefix differs), the same input files (hashed). Klein is deterministic and comes back identical. LTX-2.3 falls into one of two
+stable pictures per engine session — its Gemma text encode runs 2.9 s in one, 9.8 s in the other (DynamicVRAM's path) — and in one session
+Draft's and Process's clips are bit-identical. Wan Fun-Camera and Wan Animate differ run to run by as much between two Process runs as
+between Draft and Process. So nothing in Draft changes a picture; what differs is the engine's own nondeterminism, measured here.
+
+Open, the engine's: why an LTX session takes one encode path or the other (not Draft's to settle; it would matter to any A/B on LTX — compare
+inside one session).

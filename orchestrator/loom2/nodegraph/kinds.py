@@ -157,6 +157,9 @@ class RedrawProps(_Props):
     seed: int = Field(0, json_schema_extra=decl(same_as="stage_shot.seeds"))                   # 0: a new seed each run (the take records it)
     model_id: str | None = Field(None, json_schema_extra=decl(same_as="stage_shot.model_id"))  # None: the clay method's measured default (D186)
     te_id: str | None = Field(None, json_schema_extra=decl(same_as="stage_shot.te_id"))
+    stage_id: str | None = Field(None, description="The scene drawn, when the picture does not say (a picture from elsewhere its run named the scene for — K3f).",
+                                 json_schema_extra=decl("scene", more=True))
+    camera_id: str | None = Field(None, description="The camera of that scene, when the picture does not say.", json_schema_extra=decl("camera", more=True))
 
 
 def still_size(w: int, h: int) -> tuple[int, int]:
@@ -183,10 +186,13 @@ def _redraw_prepare(ctx: Ctx, p: RedrawProps, inputs: dict[str, Value], here: Pa
 
 def redraw_recipe(p: RedrawProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     meta = inputs["picture"].meta
-    if not (meta.get("stage_id") and meta.get("camera_id")):
-        raise ValueError("Redraw draws a picture of a scene — feed it a frame of a scene pass (G4)")
+    st, cam = meta.get("stage_id") or p.stage_id, meta.get("camera_id") or p.camera_id
+    if not (st and cam):
+        raise ValueError("Redraw draws a picture of a scene — feed it a frame of a scene pass, or name the scene (G4)")
+    if (p.stage_id and meta.get("stage_id") and p.stage_id != meta["stage_id"]) or (p.camera_id and meta.get("camera_id") and p.camera_id != meta["camera_id"]):
+        raise ValueError("the picture is of another scene than the one named (G4)")
     w, h = (p.width, p.height) if p.width and p.height else still_size(*meta.get("size", [1280, 720]))
-    return {"kind": "stage_shot", "stage_id": meta["stage_id"], "camera_id": meta["camera_id"], "passes": prepared.get("passes") or {"clay": prepared["picture"]},
+    return {"kind": "stage_shot", "stage_id": st, "camera_id": cam, "passes": prepared.get("passes") or {"clay": prepared["picture"]},
             "method": "clay", "empty": p.people == "none", "prompt_text": p.prompt, "refs": list(p.refs), "mentions": list(p.mentions),
             "seeds": [p.seed], "width": w, "height": h, "model_id": p.model_id, "te_id": p.te_id}
 

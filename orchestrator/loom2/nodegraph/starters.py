@@ -238,6 +238,18 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
     def outs(nid: str) -> set[str]:
         return {oid for _, oid, _ in takes.get(nid, [])}
 
+    def held_at(run: dict[str, Any] | None, clip: str, props: dict[str, Any]) -> dict[str, Ref]:
+        """K3f: the pictures a run held at frames (its `beats`) as `key:<frame>` inputs, each a picture node of its own; their strength the
+        clip's `key_strength` (one for all — the product sends one)."""
+        ins: dict[str, Ref] = {}
+        for b in (run or {}).get("beats") or []:
+            nid = f"{clip}_at_{int(b['frame'])}"
+            if not any(n.id == nid for n in nodes):
+                nodes.append(Node(id=nid, kind="picture_asset", label=f"held at frame {int(b['frame'])}", props={"asset_id": b["asset_id"]}))
+            ins[f"key:{int(b['frame'])}"] = Ref(node=nid)
+            props["key_strength"] = b.get("strength", 1.0)
+        return ins
+
     def start_node(aid: str, own: str) -> str:
         """The node a clip starts from: the still's take it was made from (held — one take per node), else a picture of its own."""
         if aid in outs("still") and held.get("still") in (None, aid):
@@ -255,7 +267,9 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             if isinstance(passes.get(name), str) and passes[name].startswith("ast_"):
                 nodes.append(Node(id=f"{name}_pass", kind="picture_asset", label=f"the {name} pass", props={"asset_id": passes[name]}))
         if last:
-            red = {"prompt": last.get("prompt_text") or "", "refs": last.get("refs") or [], "mentions": last.get("mentions") or [], "width": last.get("width"),
+            clay_meta = (_picture(ctx, passes["clay"]) or Value(type="picture")).meta if isinstance(passes.get("clay"), str) else {}
+            named = {} if clay_meta.get("stage_id") else {"stage_id": last.get("stage_id"), "camera_id": last.get("camera_id")}   # K3f: a pass from elsewhere — the run named the scene
+            red = {**named, "prompt": last.get("prompt_text") or "", "refs": last.get("refs") or [], "mentions": last.get("mentions") or [], "width": last.get("width"),
                    "height": last.get("height"), "model_id": last.get("model_id"), "te_id": last.get("te_id"), "people": "none" if last.get("empty") else "clay",
                    "seed": ((last.get("seeds") or [0])[0] or 0) if len(last.get("seeds") or []) == 1 else 0}
         else:
@@ -281,14 +295,16 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             cin["start"] = Ref(node=start_node(g["start_asset"], "clip_start"))
         elif v.frame_asset_id and v.frame_asset_id in outs("still"):
             held["still"] = v.frame_asset_id
+        cin.update(held_at(g, "clip", cl))                                       # K3f: the stills it held at frames (D184's beats)
         nodes.append(Node(id="clip", kind="clip_from_depth", label="the clip", props=_props("clip_from_depth", cl), inputs=cin))
         takes["clip"] = _takes(guided, lambda cid: _clip(ctx, cid, None))
         plain = [r for r in clip_runs if not r.settings.get("guide")]
         if plain:                                                                # clips made from a picture too: a From a still branch beside it
             last_p = plain[-1].settings
             pin = {"start": Ref(node=start_node(last_p["start_asset"], "still_start"))} if last_p.get("start_asset") else {}
-            nodes.append(Node(id="clip_from_still", kind="picture_to_clip", label="the clip from a still",
-                              props=_props("picture_to_clip", {k: x for k, x in last_p.items() if k not in PICTURE_TO_CLIP_EXCLUDED}), inputs=pin))
+            pp = {k: x for k, x in last_p.items() if k not in PICTURE_TO_CLIP_EXCLUDED}
+            pin.update(held_at(last_p, "clip_from_still", pp))
+            nodes.append(Node(id="clip_from_still", kind="picture_to_clip", label="the clip from a still", props=_props("picture_to_clip", pp), inputs=pin))
             takes["clip_from_still"] = _takes(plain, lambda cid: _clip(ctx, cid, None))
     else:                                                                        # from a still
         plain = [r for r in clip_runs if not r.settings.get("guide")]
@@ -304,7 +320,8 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
                    **({k: getattr(i, k) for k in ("model_id", "preset", "steps", "cfg", "shift", "split", "cfg_low", "lora_high", "lora_low", "width", "height", "frames", "fps")
                        if getattr(i, k) not in (None, "")} if i else {}),
                    **({"camera": i.camera.model_dump()} if i and i.camera else {}), **({"loras": [x.model_dump() for x in i.loras]} if i and i.loras else {})}
-        nodes.append(Node(id="clip", kind="picture_to_clip", label="the clip", props=_props("picture_to_clip", ptc), inputs={"start": Ref(node="still")} if start else {}))
+        cin2 = ({"start": Ref(node="still")} if start else {}) | (held_at(last, "clip", ptc) if last else {})
+        nodes.append(Node(id="clip", kind="picture_to_clip", label="the clip", props=_props("picture_to_clip", ptc), inputs=cin2))
         takes["clip"] = _takes(plain, lambda cid: _clip(ctx, cid, None))
     for nid in ("clip", "clip_from_still"):
         if v.clip_id and v.clip_id in outs(nid):

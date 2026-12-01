@@ -7,7 +7,7 @@ Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a n
 models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
 mouse-first drawing (no pen, D19).*
 
-**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b, K5c and K5d done the same day** (§5–§7). **Next: K5e** (the rig).
+**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b–K5e done the same day** (§5–§8) — **K5 closed 2026-12-01**: a shot boarded with strokes only became a still and a clip on the rig. The author's look owed.
 
 ## 1. What exists
 
@@ -74,7 +74,7 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
 | **K5b · the sketch in the scene** ✓ | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the sketch bar; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
 | **K5c · keyed on the timeline** ✓ | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
 | **K5d · the sketch pass and its reader** ✓ | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
-| **K5e · the rig** | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |
+| **K5e · the rig** ✓ | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |
 
 ## 5. K5b as built (2026-12-01)
 
@@ -155,3 +155,37 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
   sketch pass is more than 90 % white with dark strokes and no colour (the strokes are orange in the scene); the wiring is sketch_pass →
   still → clip; *Render the stale* runs the still as a t2i with the sketch as image 1 and the sketch lead, then the clip. Screenshot
   `k5d-from-a-sketch.png`.
+
+## 8. K5e — the rig (2026-12-01)
+
+`engine/spikes/k5e_rig.py` (with its browser half `frontend/e2e/spikes/k5e.run.mjs`). A fresh project runs on a private orchestrator with the
+engine on 8188, and the e2e build is served on 1420. Headless Edge draws on SwiftShader: the driver checks that WebGL is not the card's
+before it starts (rule 10).
+
+**The steps, all through the product:**
+
+1. Open the shot's Clay (a new scene: no objects, one camera) and look through its camera.
+2. Pick *Draw*, set the width to 4, and drag E81's board with the mouse inside the camera's frame. This is 42 strokes and 792 points: the
+   street, the shop fronts with windows and awnings, three stick figures, the same wobble as E81's (seed 7).
+3. In Draft, pick *From a sketch*, write the words into the still's prompt and the clip's in the Inspector, and press *Render the stale*.
+
+Two runs, each with a fresh project and a cold engine; one job at a time, no fault:
+
+| Run | Drawn | The still (Klein 9B t2i, 1280×720, the sketch as image 1) | The clip (Wan 2.2 i2v, 832×480, 81 frames) |
+| --- | --- | --- | --- |
+| 1 | 42 strokes kept in 29 s | 54.5 s (seed 2117600720) | 138 s (seed 808283772) |
+| 2 | 42 strokes kept in 29 s | 38.5 s, 7.34 GB at its peak (seed 2009169716) | 176 s, 8.67 GB (seed 1856560652) |
+
+The VRAM peaks come from the engine's system_stats, sampled every second while each job runs (run 2; run 1 had no sampler).
+
+**By eye** (`out/k5e/k5e_sheet.png`, `out/k5e/run1/k5e_sheet.png`), both runs:
+
+- The three people stand where the sticks stand, at their sizes, the old man with his newspaper, the green coat and the red coat as the
+  words say.
+- The street keeps the drawn one-point perspective and the drawn boxes became shop fronts with windows. No stroke was left as a drawn line.
+- The clips walk the three towards the camera, and the camera holds as told.
+
+**Found and fixed:** the viewport's *Empty stage* hint showed over a board of strokes. A scene with strokes is not empty now
+(`hasStrokes`, e2e *the sketch layer*).
+
+Screenshots: `k5e-board.png` (the board in Clay through the camera), `k5e-sketch-pass.png`, `k5e-still.png`, `k5e-clip.png`, and the sheets.

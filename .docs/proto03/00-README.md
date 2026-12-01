@@ -21,7 +21,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   as nodes, the same prompts, Repair and Detail bit-identical warm) — **K4 closed 2026-12-01**. K5 (the sketch layer, [15](15-k5-sketch.md))
   under way: K5a (E81 → D212: Klein 9B reads a mouse sketch) and K5b (the sketch in the scene: layers, keys and strokes, Draw / Erase in
   Clay's viewport) and K5c (keyed on the timeline: the Sketch lanes, Key the drawing here, Blank key here) and K5d (the sketch pass, black on
-  white; Redraw reads it as E81's Klein job; the starter *From a sketch*) done 2026-12-01. **Next: K5e** (the rig).
+  white; Redraw reads it as E81's Klein job; the starter *From a sketch*) and K5e (the rig: a board drawn with the mouse → Klein 9B's still in
+  39–55 s at 7.3 GB → Wan's clip) done 2026-12-01 — **K5 closed 2026-12-01**; the author's look owed.
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

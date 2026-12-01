@@ -31,7 +31,7 @@ import { HAND_PRESETS, type HandPreset } from './detailed'
 import { useStageActive } from '../../frame/stageKeep'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { sketchOf } from './stageStore'
-import { keyAt, SKETCH_COLOUR } from './sketch'
+import { hasStrokes, keyAt, SKETCH_COLOUR } from './sketch'
 import { BenchChip } from './ShotStepper'
 import { presetDrop } from './placement'
 import { useMotion } from './motion/motionStore'
@@ -1400,7 +1400,7 @@ function Viewport() {
       {current && pipRect && view === 'free' && !rec && <button type="button" className="pip-frame" style={{ left: pipRect.x, top: pipRect.y, width: pipRect.w, height: pipRect.h }}
         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => runCommand('stage.view.camera')}
         title="The active camera's picture — a click looks through it"><span>{shotCam?.name} · {shotCam?.focal_mm} mm</span></button>}
-      {current && !current.objects.length && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><CommandButton id="stage.add.set.room" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
+      {current && !current.objects.length && !hasStrokes(sketchOf(current)) && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><CommandButton id="stage.add.set.room" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
     </div>
   )
 }

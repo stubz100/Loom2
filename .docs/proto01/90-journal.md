@@ -18736,3 +18736,30 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
     still's job a t2i with the sketch as image 1 and the lead, then the clip;
   - typecheck, lint, audits and agent docs clean; OpenAPI updated (the starter).
 - Next: K5e (the rig: a shot boarded with strokes only, its sketch pass read on the GPU, then its clip).
+
+## 2026-12-01 22:09 — K5e: the sketch layer's rig — a board drawn with the mouse in Clay, read by Klein 9B, then its clip; K5 closed (proto03 15 §8)
+
+- `engine/spikes/k5e_rig.py` + `frontend/e2e/spikes/k5e.run.mjs`. Setup:
+  - a fresh project on a private orchestrator (8792), the engine on 8188, the e2e build on 1420;
+  - headless Edge on SwiftShader (checked before drawing: `ANGLE … SwiftShader driver`), so the browser never shares the card (rule 10).
+- The driver works the product with the mouse:
+  1. the shot's Clay (a new scene: no objects, one camera), looked at through the camera;
+  2. *Draw*, width 4, then E81's board dragged stroke by stroke inside the camera's frame: 42 strokes, 792 points, all kept with the scene
+     in 29 s;
+  3. Draft › *From a sketch*, the words typed into the still's and the clip's prompts, *Render the stale*.
+  The first-run Licences ask (D193) is answered *Later*.
+- Results, two runs, each with a fresh project and a cold engine, one job at a time, no fault:
+  - run 1: still (Klein 9B t2i 1280×720, image 1 the sketch pass, STAGE_SKETCH_LEAD + the words) 54.5 s; clip (Wan 2.2 i2v 832×480,
+    81 frames) 138 s;
+  - run 2: still 38.5 s, 7.34 GB peak; clip 176 s, 8.67 GB peak (system_stats each second while each job runs).
+- By eye, both runs (`engine/spikes/out/k5e/k5e_sheet.png`, `run1/`):
+  - the three people stand where the sticks stand, at their sizes, dressed as the words say;
+  - the street keeps the drawn perspective and the boxes became shop fronts; no stroke was left as a line;
+  - the clip walks them towards the camera, and the camera holds.
+- Found and fixed: the *Empty stage* hint lay over a board of strokes; a scene with strokes is no longer empty (StageParts, `hasStrokes`;
+  e2e *the sketch layer* checks the hint before and after the first stroke).
+- Rig fixes on the way:
+  - the preview server's process tree is killed (npx's node child held 1420 after the first attempt);
+  - a picture node shows once it is run (the sketch pass screenshot is taken after the still).
+- Tests: Vitest 874, e2e 104/104 alone; typecheck and lint clean.
+- **K5 closed.** D212 held on the rig; the author's look owed (the sheets and screenshots sent). Next per 07-plan: K6 (nodes on every level).

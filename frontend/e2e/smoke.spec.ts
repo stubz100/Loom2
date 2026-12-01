@@ -4503,6 +4503,7 @@ test("the sketch layer (K5b–K5c, proto03 15): Draw drags a stroke over the sce
   const strokes = async () => (await api<S>('GET', `/stages/${stage}`)).sketch[0]?.keys[0]?.strokes.length ?? 0
   await page.locator('.gizmo-bar').getByRole('button', { name: /^Draw/ }).click()
   await expect(page.locator('[data-testid="sketch-bar"]')).toBeVisible()
+  await expect(page.locator('.stage-empty')).toBeVisible()                                                // nothing in the scene yet
   const box = (await page.locator('canvas.stage-canvas').boundingBox())!
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2
   const at = (i: number) => ({ x: cx - 100 + i * 10, y: cy + Math.sin(i / 3) * 24 })
@@ -4511,6 +4512,7 @@ test("the sketch layer (K5b–K5c, proto03 15): Draw drags a stroke over the sce
   for (let i = 1; i <= 20; i++) await page.mouse.move(at(i).x, at(i).y)
   await page.mouse.up()
   await expect.poll(strokes, { timeout: 10_000 }).toBe(1)
+  await expect(page.locator('.stage-empty')).toHaveCount(0)                                               // K5e: a board of strokes is not an empty scene
   const sk = (await api<S>('GET', `/stages/${stage}`)).sketch[0]
   expect(sk.id).toBe('sk1')
   expect(sk.keys.map((k) => k.frame)).toEqual([0])                                                       // a key at the playhead

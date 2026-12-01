@@ -2,6 +2,7 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
+import { Eraser, PenLine } from 'lucide-react'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
@@ -67,6 +68,9 @@ registerCommands([
         .then((ok) => { if (ok) void st().destroy() }) } },
   tool('select', 'Select', MousePointer2, 'W'), tool('move', 'Move', Move3d, 'G'), tool('rotate', 'Rotate', Rotate3d, 'R'), tool('scale', 'Scale', Scaling, 'S'),
   tool('path', 'Path (click the floor to add to the figure\'s path)', Route, 'P'),                                           // CA1
+  tool('draw', 'Draw (drag over the scene: a sketch stroke)', PenLine, 'D'), tool('erase', 'Erase (click or drag across a stroke)', Eraser, 'E'),   // K5b (proto03 15)
+  { id: 'stage.sketch.layer.add', scope: 'stage', label: 'New sketch layer', icon: Plus, placement: ['panel', 'context'], when: hasStage,
+    hint: 'a layer of its own for the strokes drawn next', run: () => st().addSketchLayer() },
   { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length, run: () => st().clearPath(sel()!.id) },
   { id: 'stage.snap', scope: 'stage', label: 'Snap (0.25 m · 15°)', icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
   { id: 'stage.view.free', scope: 'stage', label: 'Free view', icon: Eye, placement: ['toolbar'], when: hasStage, run: () => st().setView('free') },
@@ -264,7 +268,7 @@ export function viewportMenu(onObject: boolean): MenuItem[] {
       ...(sel()?.kind === 'set' && sel()?.profile_id ? [{ cmd: 'stage.figure.openInCast' }, { cmd: 'stage.set.things' }] : []),   // CW7: a bound set's way to its place; D180: its things
       ...(sel()?.kind === 'set' && sel()?.preset === 'image' ? [{ cmd: 'stage.set.toPlace' }] : []),
       { cmd: 'stage.anim.keyObject' }, sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
-    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
+    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
       { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
       { cmd: 'stage.undo' }, { cmd: 'stage.redo' }, sep, { label: 'Stage', icon: Frame, items: [{ cmd: 'stage.rename' }, { cmd: 'stage.delete' }, sep, { cmd: 'stage.new' }] }]
 }

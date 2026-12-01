@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .body import Body
 from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
@@ -350,6 +350,50 @@ class MotionBlock(BaseModel):
     length: int = Field(0, ge=0)
 
 
+HEX = r"^#[0-9a-fA-F]{6}$"
+
+
+class SketchStroke(BaseModel):
+    """K5b (proto03 15, D212): one stroke as the mouse drew it — its points in the scene (world space, as Grease Pencil keeps them), laid on
+    the plane facing the camera it was drawn through; its width in the pass's pixels; its colour."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    points: list[list[float]] = Field(min_length=2, max_length=4000)
+    width: float = Field(3.0, ge=0.5, le=48.0)
+    colour: str = Field("#e8a33d", pattern=HEX)
+
+    @field_validator("points")
+    @classmethod
+    def _xyz(cls, v: list[list[float]]) -> list[list[float]]:
+        if any(len(p) != 3 or not all(math.isfinite(x) for x in p) for p in v):
+            raise ValueError("a stroke's points are x, y, z in the scene")
+        return v
+
+
+class SketchKey(BaseModel):
+    """K5c: a layer's drawing from a frame on — it holds until the layer's next key (Grease Pencil's rule)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    frame: int = Field(0, ge=0)
+    strokes: list[SketchStroke] = Field(default_factory=list, max_length=2000)
+
+
+class SketchLayer(BaseModel):
+    """K5b: a sketch layer of the scene — its name, colour and whether it shows; its keys in frame order."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
+    name: str = Field("Sketch", min_length=1, max_length=80)
+    colour: str = Field("#e8a33d", pattern=HEX)
+    shown: bool = True
+    keys: list[SketchKey] = Field(default_factory=list, max_length=2000)
+
+    @field_validator("keys")
+    @classmethod
+    def _order(cls, v: list[SketchKey]) -> list[SketchKey]:
+        frames = [k.frame for k in v]
+        if len(set(frames)) != len(frames):
+            raise ValueError("a sketch layer has one key per frame")
+        return sorted(v, key=lambda k: k.frame)
+
+
 class Stage(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = STAGE_SCHEMA_VERSION
@@ -367,6 +411,7 @@ class Stage(BaseModel):
     length: int = Field(0, ge=0)                                                               # C3 (D181, Q4): the scene's length in frames — the timeline is 0 … length − 1 and the ranges lie inside; 0: a scene from before C3 (scene_length reads it)
     passes: list[dict[str, Any]] = Field(default_factory=list)                                 # ST3: {camera_id, revision, size, assets, keypoints, legend, rendered_at}
     ambient: float | None = Field(None, ge=0.0, le=5.0)                                        # D110 (PS4): the sky light's strength; None = 0.85 with lights, 1.1 without
+    sketch: list[SketchLayer] = Field(default_factory=list, max_length=32)                     # K5b (proto03 15): the strokes drawn over the blocking, layer by layer, keyed
     group_id: str | None = None                                                                # ST3: the album page the passes and shots are placed on (server-set)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
@@ -691,7 +736,7 @@ class StageStore:
             base = data.get("revision")
             if base is not None and int(base) != cur.revision:
                 raise StaleStage(f"the stage is at revision {cur.revision}, the change is based on {base} — reload it first")
-            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient")
+            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch")   # K5b: the sketch
             merged = {**cur.model_dump(), **{k: v for k, v in data.items() if k in keep}, "id": st_id, "schema_version": STAGE_SCHEMA_VERSION,
                       "revision": cur.revision + 1, "created_at": cur.created_at, "updated_at": utc_now()}
             alive = {o.get("id") for o in merged.get("objects") or [] if isinstance(o, dict)}

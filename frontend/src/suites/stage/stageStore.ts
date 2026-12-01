@@ -9,6 +9,7 @@ import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
 import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, sampleDoc, withKey, withoutKey, type CameraKey, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
+import { layerPatched, SKETCH_WIDTH, withLayer, withoutLayer, withoutStrokes, withStroke, type SketchLayer } from './sketch'
 import { mirrorJoints, type Chain } from './ik'
 import { lensGuess, parseLens } from './lens'
 import { figureMentions, prebind as prebindOf } from './figures'
@@ -150,7 +151,7 @@ export function effectiveJoints(o: StageObject): Record<string, number[]> {
   return out
 }
 
-export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'path'                        // CA1: path — clicks on the floor add to the selected figure's path
+export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'path' | 'draw' | 'erase'   // K5b: draw and erase the sketch                        // CA1: path — clicks on the floor add to the selected figure's path
 export type View = 'free' | 'camera'
 export type Kind = StageObject['kind']
 export interface Transform { pos: number[]; rot: number[]; scale: number[] }
@@ -323,6 +324,18 @@ interface StageState {
   selectLine: (index: number | null) => void
   moveCamera: (id: string, pos: number[]) => void           // D119 (SC1): the camera's body dragged — its target follows by the same move
   setTool: (t: Tool) => void
+  // K5b (proto03 15): the sketch — the layer drawn on, the width a new stroke takes; each edit one undo step
+  sketchLayer: string | null
+  sketchWidth: number
+  setSketchLayer: (id: string | null) => void
+  setSketchWidth: (w: number) => void
+  /** A stroke drawn at the playhead on the layer drawn on (a layer made when the scene has none). */
+  addSketchStroke: (points: number[][]) => void
+  /** Strokes erased from a layer's key (their indexes in it). */
+  eraseSketchStrokes: (layer: string, frame: number, indexes: number[]) => void
+  addSketchLayer: () => void
+  patchSketchLayer: (id: string, patch: Partial<Pick<SketchLayer, 'name' | 'colour' | 'shown'>>) => void
+  removeSketchLayer: (id: string) => void
   setSnap: (on: boolean) => void
   setView: (v: View) => void
   setGuides: (on: boolean) => void
@@ -529,6 +542,9 @@ export function takeRendered(next: StageDoc, rendered: StageDoc, get: () => Stag
 function synced(o: StageObject): StageObject {
   return o.kind === 'mannequin' && o.profile_id ? withBody(o, castBody(o.profile_id, o.version)) : o.kind === 'set' ? withPlaceSet(o) : withModel(o)
 }
+/** K5b: the scene's sketch layers (none before K5). */
+export const sketchOf = (d: StageDoc): SketchLayer[] => ((d as { sketch?: SketchLayer[] }).sketch ?? [])
+
 /** review K58: an undo (or redo) step's document with what no step owns carried from the document as it is now — the server's record of the
  *  renders (the passes and their guides, the album page) and the revision, and the bodies, shells, models and sets Cast gave the bound things
  *  (V86). The whole snapshot came back before: after a render, Ctrl+Z of an earlier edit wiped the passes record on the server. */
@@ -576,6 +592,7 @@ export const useStage = create<StageState>()((set, get) => ({
   stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
+  sketchLayer: null, sketchWidth: SKETCH_WIDTH,
   frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', clipPreset: 'draft', clipStrength: 1, clipSeed: 0, shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
   meshes: [],
 
@@ -1066,6 +1083,36 @@ export const useStage = create<StageState>()((set, get) => ({
     get().updateCamera(id, { pos: pos.map((v) => +v.toFixed(4)), target: c.target.map((v, i) => +(v + d[i]).toFixed(4)) })
   },
   setTool: (tool) => set({ tool }),
+  setSketchLayer: (sketchLayer) => set({ sketchLayer }),
+  setSketchWidth: (w) => set({ sketchWidth: Math.max(0.5, Math.min(48, w)) }),
+  addSketchStroke: (points) => {
+    const cur = get().current
+    if (!cur || points.length < 2) return
+    let layers = sketchOf(cur)
+    let id = get().sketchLayer && layers.some((l) => l.id === get().sketchLayer) ? get().sketchLayer! : layers[layers.length - 1]?.id
+    if (!id) { layers = withLayer(layers); id = layers[layers.length - 1].id }
+    const colour = layers.find((l) => l.id === id)!.colour
+    const next = withStroke(layers, id, get().frame, { points, width: get().sketchWidth, colour })
+    if (get().sketchLayer !== id) set({ sketchLayer: id })
+    get().apply((d) => ({ ...d, sketch: next } as StageDoc), 'draw a stroke')
+  },
+  eraseSketchStrokes: (layer, frame, indexes) => {
+    const cur = get().current
+    if (!cur || !indexes.length) return
+    get().apply((d) => ({ ...d, sketch: withoutStrokes(sketchOf(d), layer, frame, indexes) } as StageDoc), 'erase')
+  },
+  addSketchLayer: () => {
+    const cur = get().current
+    if (!cur) return
+    const layers = withLayer(sketchOf(cur))
+    get().apply((d) => ({ ...d, sketch: layers } as StageDoc), 'add a sketch layer')
+    set({ sketchLayer: layers[layers.length - 1].id })
+  },
+  patchSketchLayer: (id, patch) => get().apply((d) => ({ ...d, sketch: layerPatched(sketchOf(d), id, patch) } as StageDoc), 'sketch layer'),
+  removeSketchLayer: (id) => {
+    get().apply((d) => ({ ...d, sketch: withoutLayer(sketchOf(d), id) } as StageDoc), 'remove a sketch layer')
+    if (get().sketchLayer === id) set({ sketchLayer: null })
+  },
   setSnap: (snap) => set({ snap }),
   setView: (view) => set(get().mode === 'record' ? { view: 'camera' } : { view }),   // C1: Record stays through the camera
   setGuides: (guides) => set({ guides }),

@@ -4495,6 +4495,45 @@ test("Make it a graph (K4e, D210 · proto03 14): a Post made before the graphs o
   await expect(page.locator('[data-testid="post-layer"] [data-testid="draft-stack"] .d-item[data-id="draft"]')).toBeVisible()
 })
 
+test("the sketch layer (K5b, proto03 15): Draw drags a stroke over the scene with the mouse — kept with the scene in a key at the playhead; Erase takes it away with a drag across it, Undo brings it back; the sketch comes back after a reload", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const { stage } = await clayShot(page, `Sketch ${tag}`)
+  type S = { sketch: { id: string; keys: { frame: number; strokes: { points: number[][]; width: number }[] }[] }[] }
+  const strokes = async () => (await api<S>('GET', `/stages/${stage}`)).sketch[0]?.keys[0]?.strokes.length ?? 0
+  await page.locator('.gizmo-bar').getByRole('button', { name: /^Draw/ }).click()
+  await expect(page.locator('[data-testid="sketch-bar"]')).toBeVisible()
+  const box = (await page.locator('canvas.stage-canvas').boundingBox())!
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+  const at = (i: number) => ({ x: cx - 100 + i * 10, y: cy + Math.sin(i / 3) * 24 })
+  await page.mouse.move(at(0).x, at(0).y)
+  await page.mouse.down()
+  for (let i = 1; i <= 20; i++) await page.mouse.move(at(i).x, at(i).y)
+  await page.mouse.up()
+  await expect.poll(strokes, { timeout: 10_000 }).toBe(1)
+  const sk = (await api<S>('GET', `/stages/${stage}`)).sketch[0]
+  expect(sk.id).toBe('sk1')
+  expect(sk.keys.map((k) => k.frame)).toEqual([0])                                                       // a key at the playhead
+  expect(sk.keys[0].strokes[0].points.length).toBeGreaterThan(3)                                         // a wavy line, thinned, still a curve
+  expect(sk.keys[0].strokes[0].points.length).toBeLessThan(21)
+  await expect(page.locator('[data-testid="sketch-bar"] .chip[data-layer="sk1"]')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/k5b-sketch.png' })
+  // Erase: a drag across the stroke
+  await page.locator('.gizmo-bar').getByRole('button', { name: /^Erase/ }).click()
+  await page.mouse.move(at(10).x, at(10).y - 40)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at(10).x, at(10).y - 40 + i * 10)
+  await page.mouse.up()
+  await expect.poll(strokes, { timeout: 10_000 }).toBe(0)
+  await page.locator('.gizmo-bar').getByRole('button', { name: /^Undo/ }).click()                          // the stage's own undo
+  await expect.poll(strokes, { timeout: 10_000 }).toBe(1)
+  await page.reload()
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  await page.locator('.gizmo-bar').getByRole('button', { name: /^Draw/ }).click()
+  await expect(page.locator('[data-testid="sketch-bar"] .chip[data-layer="sk1"]')).toBeVisible()          // kept with the scene
+  expect(await strokes()).toBe(1)
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

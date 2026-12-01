@@ -27617,6 +27617,113 @@
         "title": "ShuttingDown",
         "type": "object"
       },
+      "SketchKey": {
+        "description": "K5c: a layer's drawing from a frame on — it holds until the layer's next key (Grease Pencil's rule).",
+        "properties": {
+          "frame": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "strokes": {
+            "items": {
+              "$ref": "#/components/schemas/SketchStroke"
+            },
+            "maxItems": 2000,
+            "title": "Strokes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frame",
+          "strokes"
+        ],
+        "title": "SketchKey",
+        "type": "object"
+      },
+      "SketchLayer": {
+        "description": "K5b: a sketch layer of the scene — its name, colour and whether it shows; its keys in frame order.",
+        "properties": {
+          "colour": {
+            "default": "#e8a33d",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/SketchKey"
+            },
+            "maxItems": 2000,
+            "title": "Keys",
+            "type": "array"
+          },
+          "name": {
+            "default": "Sketch",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shown": {
+            "default": true,
+            "title": "Shown",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour",
+          "shown",
+          "keys"
+        ],
+        "title": "SketchLayer",
+        "type": "object"
+      },
+      "SketchStroke": {
+        "description": "K5b (proto03 15, D212): one stroke as the mouse drew it — its points in the scene (world space, as Grease Pencil keeps them), laid on\nthe plane facing the camera it was drawn through; its width in the pass's pixels; its colour.",
+        "properties": {
+          "colour": {
+            "default": "#e8a33d",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4000,
+            "minItems": 2,
+            "title": "Points",
+            "type": "array"
+          },
+          "width": {
+            "default": 3.0,
+            "maximum": 48.0,
+            "minimum": 0.5,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "points",
+          "width",
+          "colour"
+        ],
+        "title": "SketchStroke",
+        "type": "object"
+      },
       "SnapshotList": {
         "properties": {
           "items": {
@@ -27849,6 +27956,14 @@
             "title": "Size",
             "type": "object"
           },
+          "sketch": {
+            "items": {
+              "$ref": "#/components/schemas/SketchLayer"
+            },
+            "maxItems": 32,
+            "title": "Sketch",
+            "type": "array"
+          },
           "tracks": {
             "additionalProperties": {
               "items": {
@@ -27880,6 +27995,7 @@
           "length",
           "passes",
           "ambient",
+          "sketch",
           "group_id",
           "revision",
           "created_at",

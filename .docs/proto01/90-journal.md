@@ -18683,3 +18683,18 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - D212: Redraw reads a sketch with Klein 9B and a sketch lead; Qwen in reach as the literal alternative.
 - proto03 15 written (what exists, E81, the design: `Stage.sketch` layers / keys / strokes in world space, Draw / Erase in Clay's viewport,
   the Sketch lane, the sketch pass, Redraw's sketch lead; waves K5b–K5e). Next: K5b.
+
+## 2026-12-01 17:13 — K5b: the sketch in the scene — layers, keys and strokes kept with it; Draw / Erase in Clay's viewport (proto03 15 §5)
+
+- `Stage.sketch`: layers (name, colour, shown), keys in frame order (a key holds until the next), strokes as points in the scene with a width
+  and a colour, with sizes bounded. The stage save keeps it (`StageStore.put`'s kept fields; found by the test: it was dropped silently).
+- `sketch.ts` (pure, tested): the thinning, the hold rule, the edits, the drawing plane, the eraser's distance.
+- The engine draws the strokes at the frame as fat lines, keeps them out of the other passes, lays a stroke on the plane facing the camera
+  through the orbit's point, and finds a stroke under the pointer.
+- The store: the `draw` / `erase` tools, the layer drawn on and the width, each edit one undo step.
+- The viewport: *Draw* (D) / *Erase* (E) on the gizmo bar and the right-click, *Erase this stroke* on a stroke, the sketch bar (layers, add,
+  rename / remove on their right-click, width, colour).
+- Two fixes from the first e2e screenshot: the drag selected the page's text (now no selection under a press), and a near-black stroke was
+  hard to see on the dark viewport (the layers default to a warm orange; the pass will draw them black).
+- Tests: Vitest 871 (+4), offline 1041 (+1), e2e 103/103 alone (+1: *the sketch layer*), typecheck, lint and the audits clean, OpenAPI updated.
+  Next: K5c (keyed on the timeline).

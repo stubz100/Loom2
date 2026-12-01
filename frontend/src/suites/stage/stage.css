@@ -33,6 +33,15 @@
 .stage-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .stage-canvas-holder { width: 100%; height: 100%; }                 /* U0 (F34): the viewport's own canvas, made per mount */
 .gizmo-bar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 4px; padding: 4px; background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); backdrop-filter: blur(4px); }
+/* K5b (proto03 15): the sketch bar — under the gizmo bar while Draw or Erase is on */
+.sketch-bar { position: absolute; left: 10px; top: 52px; z-index: 2; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 20px); padding: 4px 6px; font-size: 12px; background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); backdrop-filter: blur(4px); }
+.sketch-bar .label { color: var(--fg2); display: inline-flex; align-items: center; gap: 4px; }
+.sketch-bar .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); }
+.sketch-bar .chip.active { border-color: var(--accent); }
+.sketch-bar .chip button { padding: 2px 6px; }
+.sketch-bar label { display: inline-flex; align-items: center; gap: 4px; color: var(--fg2); }
+.sketch-bar input[type='number'] { width: 52px; }
+.sketch-bar input[type='color'] { width: 28px; height: 20px; padding: 0; border: none; background: none; }
 .frame-guides { position: absolute; pointer-events: none; box-shadow: 0 0 0 1px var(--accent), 0 0 0 9999px color-mix(in srgb, var(--bg0) 55%, transparent); }
 .frame-guides .thirds { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.333% - .5px), var(--fg3) calc(33.333% - .5px), var(--fg3) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--fg3) calc(66.667% - .5px), var(--fg3) calc(66.667% + .5px), transparent calc(66.667% + .5px)), linear-gradient(180deg, transparent calc(33.333% - .5px), var(--fg3) calc(33.333% - .5px), var(--fg3) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--fg3) calc(66.667% - .5px), var(--fg3) calc(66.667% + .5px), transparent calc(66.667% + .5px)); opacity: .45; }
 .frame-guides .centre { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 1px solid var(--fg3); border-radius: 50%; opacity: .6; }

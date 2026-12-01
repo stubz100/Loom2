@@ -8,6 +8,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { Line2 } from 'three/examples/jsm/lines/Line2.js'
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
 import { api } from '../../api/client'
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { applyPose, clay, JOINTS, mannequin, POSES, prop, set as buildSet, setMaterial, vfovFor, type Body, type Joint, type Mannequin } from './builders'
@@ -24,6 +27,7 @@ import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, ty
 import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, View } from './stageStore'
 import { sizedExtent } from './meshSize'
+import { distToLine, drawingAt, onPlane, rounded, simplify, type Pt, type SketchLayer } from './sketch'
 import { disposeObject } from './gpu'
 
 export interface EngineHooks {
@@ -86,6 +90,11 @@ export class StageEngine {
   private w = 1
   private h = 1
   private clayMat = clay()
+  // K5b (proto03 15): the sketch — the strokes showing at the frame, the one being drawn
+  private sketchGroup = new THREE.Group()
+  private sketchLayers: SketchLayer[] = []
+  private sketchSig = ''
+  private drawing: { screen: Pt[]; world: number[][]; plane: { p: number[]; n: number[] }; width: number; colour: string; line: Line2 } | null = null
   /** D183 (C2c): a character's figure before its shell lands — the mannequin in x-ray, grey ("shell on its way"); the viewport only: the
    *  passes override or swap every material, and the shell takes over when it arrives (dressShell gives the hands clay back). */
   private ghostMat = new THREE.MeshLambertMaterial({ color: 0x9a9ca3, transparent: true, opacity: 0.38, depthWrite: false })
@@ -146,6 +155,9 @@ export class StageEngine {
     this.grid = new THREE.GridHelper(40, 40, 0x555a66, 0x33363d); this.grid.position.y = 0.001; this.scene.add(this.grid)
     this.selection.visible = false
     this.scene.add(this.selection)
+    this.sketchGroup.name = 'sketch'
+    this.sketchGroup.renderOrder = 10
+    this.scene.add(this.sketchGroup)
     this.free.position.set(5, 3.5, 7)
     this.orbit = new OrbitControls(this.free, canvas)
     this.orbit.target.set(0, 1, 0)
@@ -177,6 +189,7 @@ export class StageEngine {
   resize(w: number, h: number): void {
     this.w = Math.max(1, w); this.h = Math.max(1, h)
     this.renderer.setSize(this.w, this.h, false)
+    this.sketchResolution()
     this.free.aspect = this.w / this.h
     this.free.updateProjectionMatrix()
     this.dirty = true
@@ -608,8 +621,122 @@ export class StageEngine {
   /** The viewport's centre on the floor — where "Add" puts things. */
   centre(): number[] { const r = this.canvas.getBoundingClientRect(); return this.place(r.left + r.width / 2, r.top + r.height / 2) ?? [0, 0, 0] }
 
+  // ---- K5b (proto03 15, D212): the sketch ------------------------------------------------------------------------------------------
+  /** The scene's sketch as the document has it now; drawn when what shows at the frame changed. */
+  setSketch(layers: readonly SketchLayer[] | null | undefined): void {
+    this.sketchLayers = (layers ?? []) as SketchLayer[]
+    this.renderSketch()
+  }
+  private lineOf(points: number[][], width: number, colour: string): Line2 {
+    const g = new LineGeometry()
+    g.setPositions(points.flat())
+    const m = new LineMaterial({ color: new THREE.Color(colour).getHex(), linewidth: width, worldUnits: false, depthTest: false, transparent: true })
+    m.resolution.set(this.w, this.h)
+    const l = new Line2(g, m)
+    l.computeLineDistances()
+    l.renderOrder = 10
+    return l
+  }
+  private sketchResolution(): void {
+    this.sketchGroup.traverse((o) => { const m = (o as Line2).material as LineMaterial | undefined; if (m && 'resolution' in m) m.resolution.set(this.w, this.h) })
+    if (this.drawing) (this.drawing.line.material as LineMaterial).resolution.set(this.w, this.h)
+  }
+  /** The strokes that show at the viewport's frame (each shown layer's holding key), drawn over everything as screen-wide lines. */
+  private renderSketch(): void {
+    const shown = drawingAt(this.sketchLayers, this.viewFrame)
+    const sig = JSON.stringify(shown.map((x) => [x.layer.id, x.layer.colour, x.key.frame, x.key.strokes]))
+    if (sig === this.sketchSig) return
+    this.sketchSig = sig
+    for (const c of [...this.sketchGroup.children]) { this.sketchGroup.remove(c); disposeObject(c) }
+    for (const { layer, key } of shown) for (const st of key.strokes) this.sketchGroup.add(this.lineOf(st.points, st.width, st.colour || layer.colour))
+    this.dirty = true
+  }
+  /** Where a stroke is laid: the plane facing the camera looked through, through the point it orbits (free view) or aims at (its camera). */
+  private drawingPlane(): { p: number[]; n: number[] } {
+    const cam = this.camera() as THREE.PerspectiveCamera
+    const n = new THREE.Vector3()
+    cam.getWorldDirection(n)
+    let p: THREE.Vector3
+    if (this.view === 'camera' && this.activeCam) p = new THREE.Vector3(...(this.activeCam.target as [number, number, number]))
+    else p = this.orbit.target.clone()
+    if (p.clone().sub(cam.position).dot(n) < 0.2) p = cam.position.clone().add(n.clone().multiplyScalar(5))   // the target behind: 5 m ahead
+    return { p: [p.x, p.y, p.z], n: [-n.x, -n.y, -n.z] }
+  }
+  private onDrawingPlane(x: number, y: number, plane: { p: number[]; n: number[] }): number[] | null {
+    this.ray.setFromCamera(this.ndc(x, y), this.camera())
+    const o = this.ray.ray.origin, d = this.ray.ray.direction
+    return onPlane([o.x, o.y, o.z], [d.x, d.y, d.z], plane.p, plane.n)
+  }
+  /** A stroke begins under the pointer (Draw): the orbit held while it is drawn. */
+  beginStroke(x: number, y: number, width: number, colour: string): boolean {
+    const plane = this.drawingPlane()
+    const at = this.onDrawingPlane(x, y, plane)
+    if (!at) return false
+    const line = this.lineOf([at, at], width, colour)
+    this.scene.add(line)
+    this.drawing = { screen: [[x, y]], world: [at], plane, width, colour, line }
+    this.orbit.enabled = false
+    this.dirty = true
+    return true
+  }
+  extendStroke(x: number, y: number): void {
+    const d = this.drawing
+    if (!d) return
+    const last = d.screen[d.screen.length - 1]
+    if (Math.hypot(x - last[0], y - last[1]) < 1.5) return
+    const at = this.onDrawingPlane(x, y, d.plane)
+    if (!at) return
+    d.screen.push([x, y]); d.world.push(at)
+    const g = new LineGeometry()
+    g.setPositions(d.world.length > 1 ? d.world.flat() : [...at, ...at])
+    d.line.geometry.dispose(); d.line.geometry = g
+    d.line.computeLineDistances()
+    this.dirty = true
+  }
+  /** The stroke ends: its points thinned as the screen saw them, in the scene (null when it is a click, not a line). */
+  endStroke(): number[][] | null {
+    const d = this.drawing
+    this.drawing = null
+    this.orbit.enabled = this.view === 'free'
+    if (!d) return null
+    this.scene.remove(d.line); disposeObject(d.line)
+    this.dirty = true
+    if (d.screen.length < 2) return null
+    const kept = simplify(d.screen, 1.2)
+    const idx = new Map(d.screen.map((p, i) => [p, i]))
+    const world = kept.map((p) => d.world[idx.get(p)!])
+    return world.length >= 2 ? rounded(world) : null
+  }
+  get isDrawing(): boolean { return !!this.drawing }
+  /** The stroke under the pointer that shows now (within `tol` px of its line): its layer, its key's frame and its index there. */
+  strokeAt(x: number, y: number, tol = 8): { layer: string; frame: number; index: number } | null {
+    const cam = this.camera()
+    const r = this.canvas.getBoundingClientRect()
+    const f = this.view === 'camera' ? this.frameRect() : { x: 0, y: 0, w: this.w, h: this.h }
+    const v = new THREE.Vector3()
+    let best: { layer: string; frame: number; index: number } | null = null, bestD = tol
+    for (const { layer, key } of drawingAt(this.sketchLayers, this.viewFrame)) {
+      key.strokes.forEach((st, index) => {
+        const line: Pt[] = st.points.map((p) => { v.set(p[0], p[1], p[2]).project(cam); return [r.left + f.x + ((v.x + 1) / 2) * f.w, r.top + f.y + ((1 - v.y) / 2) * f.h] })
+        const dd = distToLine([x, y], line)
+        if (dd <= bestD) { bestD = dd; best = { layer: layer.id, frame: key.frame, index } }
+      })
+    }
+    return best
+  }
+  /** K5b (a dev hook's check): a stroke's points as the screen shows them now. */
+  strokeOnScreen(layer: string, frame: number, index: number): Pt[] | null {
+    const k = this.sketchLayers.find((l) => l.id === layer)?.keys.find((x) => x.frame === frame)
+    const st = k?.strokes[index]
+    if (!st) return null
+    const cam = this.camera(), r = this.canvas.getBoundingClientRect(), v = new THREE.Vector3()
+    const f = this.view === 'camera' ? this.frameRect() : { x: 0, y: 0, w: this.w, h: this.h }
+    return st.points.map((p) => { v.set(p[0], p[1], p[2]).project(cam); return [r.left + f.x + ((v.x + 1) / 2) * f.w, r.top + f.y + ((1 - v.y) / 2) * f.h] as Pt })
+  }
+
   // ---- the document → the scene ---------------------------------------------------------------------------------------------------
   sync(doc: StageDoc): void {
+    this.setSketch((doc as { sketch?: SketchLayer[] }).sketch)                    // K5b: the strokes at the frame
     const seen = new Set<string>()
     let rebuilt = false
     for (const o of doc.objects) {
@@ -1071,6 +1198,7 @@ export class StageEngine {
   /** D173: the viewport's frame — its crowds follow it. */
   setFrame(frame: number): void {
     this.viewFrame = frame
+    this.renderSketch()
     if (this.crowds.size) void this.seekCrowds(frame).then(() => { this.dirty = true })
   }
   /** CW4 (a dev hook's check): an object's height as drawn, in metres (its box in the world); null before it is built. */
@@ -1270,7 +1398,7 @@ export class StageEngine {
     const hidden: THREE.Object3D[] = []
     const hide = (o: THREE.Object3D | undefined) => { if (o && o.visible) { o.visible = false; hidden.push(o) } }
     for (const [k, x] of this.entries) if (k !== id) { hide(x.holder); x.proxy?.meshes.forEach(hide) }
-    hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); e.pickers?.forEach(hide)
+    hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup); e.pickers?.forEach(hide)
     for (const h of this.camHelpers.values()) hide(h)
     for (const p of this.paths.values()) hide(p.obj)
     const bg = this.scene.background
@@ -1333,7 +1461,7 @@ export class StageEngine {
   private hideHelpers(camera: THREE.Camera): () => void {
     const hidden: THREE.Object3D[] = []
     const hide = (o: THREE.Object3D | undefined) => { if (o && o.visible) { o.visible = false; hidden.push(o) } }
-    hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper())
+    hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup)
     for (const e of this.entries.values()) if (e.doc.kind === 'light') hide(e.body)                  // E23c: a light's marker is a guide
     for (const p of this.paths.values()) hide(p.obj)                                  // CA1: the floor paths are a guide
     for (const l of this.lights.values()) hide(l.aim)                                 // D110: a light's aim line is a guide

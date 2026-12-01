@@ -16630,6 +16630,63 @@ export interface components {
             /** Shutting Down */
             shutting_down: boolean;
         };
+        /**
+         * SketchKey
+         * @description K5c: a layer's drawing from a frame on — it holds until the layer's next key (Grease Pencil's rule).
+         */
+        SketchKey: {
+            /**
+             * Frame
+             * @default 0
+             */
+            frame: number;
+            /** Strokes */
+            strokes: components["schemas"]["SketchStroke"][];
+        };
+        /**
+         * SketchLayer
+         * @description K5b: a sketch layer of the scene — its name, colour and whether it shows; its keys in frame order.
+         */
+        SketchLayer: {
+            /**
+             * Colour
+             * @default #e8a33d
+             */
+            colour: string;
+            /** Id */
+            id: string;
+            /** Keys */
+            keys: components["schemas"]["SketchKey"][];
+            /**
+             * Name
+             * @default Sketch
+             */
+            name: string;
+            /**
+             * Shown
+             * @default true
+             */
+            shown: boolean;
+        };
+        /**
+         * SketchStroke
+         * @description K5b (proto03 15, D212): one stroke as the mouse drew it — its points in the scene (world space, as Grease Pencil keeps them), laid on
+         *     the plane facing the camera it was drawn through; its width in the pass's pixels; its colour.
+         */
+        SketchStroke: {
+            /**
+             * Colour
+             * @default #e8a33d
+             */
+            colour: string;
+            /** Points */
+            points: number[][];
+            /**
+             * Width
+             * @default 3
+             */
+            width: number;
+        };
         /** SnapshotList */
         SnapshotList: {
             /** Items */
@@ -16743,6 +16800,8 @@ export interface components {
             size: {
                 [key: string]: number;
             };
+            /** Sketch */
+            sketch: components["schemas"]["SketchLayer"][];
             /** Tracks */
             tracks: {
                 [key: string]: components["schemas"]["MotionBlock"][];

@@ -30,6 +30,8 @@ import { MotionLibrary } from './motion/MotionLibrary'
 import { HAND_PRESETS, type HandPreset } from './detailed'
 import { useStageActive } from '../../frame/stageKeep'
 import { askConfirm, askText, useSession } from '../../store/session'
+import { sketchOf } from './stageStore'
+import { SKETCH_COLOUR } from './sketch'
 import { BenchChip } from './ShotStepper'
 import { presetDrop } from './placement'
 import { useMotion } from './motion/motionStore'
@@ -1275,10 +1277,24 @@ function Viewport() {
       eng!.beginPathDrag(); e.currentTarget.setPointerCapture(e.pointerId); down.current = null
       return
     }
+    const s0 = st()
+    if (eng && s0.mode !== 'record' && (s0.tool === 'draw' || s0.tool === 'erase')) {               // K5b: the sketch's tools take the press
+      const layer = sketchOf(s0.current!).find((l) => l.id === s0.sketchLayer) ?? sketchOf(s0.current!).at(-1)
+      e.preventDefault()                                                                          // no text selected under the drag
+      if (s0.tool === 'draw') eng.beginStroke(e.clientX, e.clientY, s0.sketchWidth, layer?.colour ?? SKETCH_COLOUR)
+      else { erasing.current = true; eng.holdOrbit(); eraseAt(e.clientX, e.clientY) }
+      e.currentTarget.setPointerCapture(e.pointerId); down.current = null
+      return
+    }
     down.current = { x: e.clientX, y: e.clientY, t: Date.now(), hot: hot && !yielded.current, picker: onPicker.current }   // on a gizmo handle: the click is the gizmo's
   }
+  const erasing = useRef(false)
+  /** K5b: the stroke under the pointer erased (one undo step each). */
+  const eraseAt = (x: number, y: number) => { const hit = engineRef.current?.strokeAt(x, y); if (hit) st().eraseSketchStrokes(hit.layer, hit.frame, [hit.index]) }
   const onMove = (e: ReactPointerEvent) => {
     lastPointer.current = { x: e.clientX, y: e.clientY }
+    if (engineRef.current?.isDrawing) { engineRef.current.extendStroke(e.clientX, e.clientY); return }   // K5b
+    if (erasing.current) { eraseAt(e.clientX, e.clientY); return }
     const d = pathDrag.current, eng = engineRef.current
     if (!d || !eng) return
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true
@@ -1286,6 +1302,13 @@ function Viewport() {
     if (at && d.moved) eng.movePathPointTo(d.id, d.index, at[0], at[2])
   }
   const onUp = (e: ReactPointerEvent) => {
+    if (engineRef.current?.isDrawing || erasing.current) {                                       // K5b: the stroke kept, the eraser let go
+      const pts = engineRef.current?.isDrawing ? engineRef.current.endStroke() : null
+      if (erasing.current) erasing.current = false                                                  // holdOrbit lets go on the pointer-up itself
+      try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* released */ }
+      if (pts) st().addSketchStroke(pts)
+      return
+    }
     const pd = pathDrag.current
     if (pd) {                                                                                                     // C2 (P9): the point let go — written where the floor is under the pointer
       pathDrag.current = null
@@ -1332,6 +1355,8 @@ function Viewport() {
     const eng = engineRef.current
     const p = eng ? eng.pick(e.clientX, e.clientY) : { id: null }
     if (p.camera) { st().selectCamera(p.camera); showMenu(e, cameraMenu()); return }
+    const stroke = eng?.strokeAt(e.clientX, e.clientY)                                   // K5b: a stroke under the right-click
+    if (stroke) { showMenu(e, [{ label: 'Erase this stroke', danger: true, run: () => st().eraseSketchStrokes(stroke.layer, stroke.frame, [stroke.index]) }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.sketch.layer.add' }]); return }
     if (p.pathPoint !== undefined && p.id) { const id = p.id, i = p.pathPoint; st().select(id); showMenu(e, [{ label: `Remove point ${i + 1}`, danger: true, run: () => st().removePathPoint(id, i) }, { cmd: 'stage.path.clear' }]); return }   // C2 (P9)
     const s = st()
     const floor = !!p.id && s.object(p.id)?.kind === 'set' && s.selected !== p.id       // C1 (P11): a set's floor under the right-click is the floor, not a thing to select — its row selects it
@@ -1352,8 +1377,9 @@ function Viewport() {
         <CommandButton id="stage.frame.make" text label="Capture a still ▸" /><CommandButton id="stage.shot.passes" text label="Render the passes ▶" />
         <Help text="Record: the scene through the shot's camera over its range, the editing chrome away. Record ▶ writes the animatic — the lit clay frame by frame on the CPU, a clip under the shot that the storyboard plays and Episode cuts until a performance replaces it. Capture a still opens the Still section: a picture of this frame by the model on its card (D186); the passes — clay, depth, pose, masks — are what the performances use." />
       </div>}
+      {current && !rec && (tool === 'draw' || tool === 'erase') && <SketchBar />}
       {current && !rec && <div className="gizmo-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-        <CommandRow ids={['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.tool.path', 'gap', 'stage.snap', 'gap', 'stage.undo', 'stage.redo']} active={`stage.tool.${tool}`} />
+        <CommandRow ids={['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.tool.path', 'gap', 'stage.tool.draw', 'stage.tool.erase', 'gap', 'stage.snap', 'gap', 'stage.undo', 'stage.redo']} active={`stage.tool.${tool}`} />
         {snap && <span className="hint">snap</span>}
       </div>}
       {current && figure && !rec && <div className="pose-pill" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>{/* D121: pose mode by the figure, ArtCraft's Enter Pose Mode / Done */}
@@ -1424,4 +1450,38 @@ function CameraShotVerb({ text = true }: { text?: boolean }) {
   useStory((s) => s.shots)                                            // linked meanwhile: the verb's state follows
   const f = shotForCamera()
   return f ? <CommandButton id="stage.camera.useForShot" text={text} label={`Use this camera for ${f.name}`} /> : null   // RS3: no shot from another shot's camera
+}
+
+/** K5b (proto03 15): the sketch bar over the viewport while Draw or Erase is on — the layers (the one drawn on picked, each shown or hidden,
+ *  added, renamed and removed from its right-click), the width a new stroke takes and the layer's colour. */
+function SketchBar() {
+  const current = useStage((s) => s.current)
+  const active = useStage((s) => s.sketchLayer)
+  const width = useStage((s) => s.sketchWidth)
+  const layers = current ? sketchOf(current) : []
+  const on = layers.find((l) => l.id === active) ?? layers.at(-1)
+  const menu = (e: React.MouseEvent, id: string, name: string) => {
+    e.preventDefault()
+    showMenu(e, [
+      { label: 'Rename…', run: () => void askText({ title: 'Rename the sketch layer', initial: name, okLabel: 'Rename' }).then((v) => { if (v?.trim()) st().patchSketchLayer(id, { name: v.trim() }) }) },
+      { label: 'Remove the layer', danger: true, run: () => void askConfirm({ title: `Remove ${name}?`, okLabel: 'Remove', danger: true, text: 'Its strokes on every key go with it (Undo brings them back).' }).then((ok) => { if (ok) st().removeSketchLayer(id) }) },
+    ])
+  }
+  return (
+    <div className="sketch-bar" data-testid="sketch-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+      <span className="label">Sketch <Help text="Drag over the scene to draw: each stroke lies on the plane facing the camera you look through, through the point the view turns about, and goes on the layer picked here, in its key at the playhead. Erase takes a stroke away with a click or a drag across it. The strokes are a pass of their own for a still." /></span>
+      {layers.map((l) => (
+        <span key={l.id} className={`chip${on?.id === l.id ? ' active' : ''}`} data-layer={l.id} onContextMenu={(e) => menu(e, l.id, l.name)}>
+          <button type="button" className="quiet" title={l.shown ? 'Hide this layer' : 'Show this layer'} aria-label={`${l.shown ? 'hide' : 'show'} ${l.name}`}
+            onClick={() => st().patchSketchLayer(l.id, { shown: !l.shown })}>{l.shown ? <Eye size={13} /> : <EyeOff size={13} />}</button>
+          <button type="button" className="quiet" title="Draw on this layer (right-click: rename, remove)" onClick={() => st().setSketchLayer(l.id)}>{l.name}</button>
+        </span>
+      ))}
+      <CommandButton id="stage.sketch.layer.add" />
+      <label title="The width a new stroke takes, in pixels at the picture's size">width
+        <input type="number" min={0.5} max={48} step={0.5} value={width} aria-label="stroke width" onChange={(e) => st().setSketchWidth(Number(e.target.value) || 3)} /></label>
+      {on && <label title="The layer's colour (a new stroke takes it)">colour
+        <input type="color" value={on.colour} aria-label="layer colour" onChange={(e) => st().patchSketchLayer(on.id, { colour: e.target.value })} /></label>}
+    </div>
+  )
 }

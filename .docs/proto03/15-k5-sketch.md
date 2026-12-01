@@ -7,7 +7,7 @@ Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a n
 models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
 mouse-first drawing (no pen, D19).*
 
-**K5a (the study, E81) done 2026-12-01 → D212** (§2). **Next: K5b** (the sketch in the scene).
+**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b done the same day** (§5). **Next: K5c** (keyed on the timeline).
 
 ## 1. What exists
 
@@ -54,7 +54,9 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
   - Press and drag draws a stroke: the mouse's points are simplified and laid on the drawing plane, which faces the camera looked through
     and passes through the point the view orbits.
   - A stroke is erased by a click or a drag across it; Delete and a right-click menu on a stroke do the same.
-  - The Inspector's *Sketch* section holds the layers: add, rename, hide, colour, remove.
+  - The *sketch bar* over the viewport (shown with Draw and Erase) holds the layers: pick the one drawn on, show or hide, add, rename and
+    remove (its right-click), the colour, and the width a new stroke takes. It sits where the tools are, not in the Inspector, which shows the
+    selection.
 - **Keyed on the timeline.** A *Sketch* lane in Clay's timeline shows each layer's keys as diamonds. *Key the drawing here* copies what shows at
   the playhead into a new key, and *Blank key here* starts an empty one; both are on the lane's right-click menu and buttons. A stroke drawn
   goes into the key showing at the playhead (a key at frame 0 is made when the layer has none).
@@ -69,7 +71,39 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
 | Wave | What | Done when |
 | --- | --- | --- |
 | **K5a · the study** ✓ | E81 (§2) → D212 | a reader chosen by measure |
-| **K5b · the sketch in the scene** | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the Inspector's *Sketch* section; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
+| **K5b · the sketch in the scene** ✓ | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the sketch bar; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
 | **K5c · keyed on the timeline** | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
 | **K5d · the sketch pass and its reader** | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
 | **K5e · the rig** | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |
+
+## 5. K5b as built (2026-12-01)
+
+- **The record.** `stages.py`: `Stage.sketch` holds up to 32 layers, each `SketchLayer` (id, name, colour, shown, keys up to 2000). The keys
+  are kept in frame order, one per frame. A `SketchKey` holds up to 2000 strokes. A `SketchStroke` is 2–4000 points, each x, y, z in the scene,
+  with a width of 0.5–48 px and a colour. The stage save keeps `sketch` with the rest (`StageStore.put`'s kept fields); a scene from before
+  reads as none.
+- **The pure parts.** `frontend/src/suites/stage/sketch.ts`:
+  - `simplify` (Ramer–Douglas–Peucker over the screen points), `keyAt` / `drawingAt` (a key holds until the next, nothing before the first);
+  - the edits: `withStroke` (into the key that holds, else a key at the playhead), `withoutStrokes`, `withLayer`, `layerPatched`,
+    `withoutLayer`;
+  - `onPlane` (the drawing plane) and `distToLine` (the eraser's reach).
+- **The engine.**
+  - The strokes showing at the frame are drawn as fat lines (three's `Line2`, the width in pixels), over everything, kept out of the other
+    passes (`hideHelpers`).
+  - `beginStroke` / `extendStroke` / `endStroke` lay the mouse's points on the plane facing the camera looked through, through the point the
+    free view orbits (the shot camera's target in the camera view; 5 m ahead when that is behind). The points are thinned as the screen saw them
+    and kept to the millimetre.
+  - `strokeAt` finds the stroke under the pointer (within 8 px of its line on the screen).
+- **The store.** The tools `draw` and `erase`, the layer drawn on and the width. Each edit is one undo step: a stroke drawn (a layer made when
+  the scene has none, the key at the playhead), strokes erased, a layer added, changed or removed.
+- **The viewport.**
+  - *Draw* (`D`) and *Erase* (`E`) sit on the gizmo bar and in the right-click menu.
+  - With Draw, a press-drag draws; the press selects no text, and the orbit is held.
+  - With Erase, a click or a drag across takes strokes away; a right-click on a stroke offers *Erase this stroke*.
+  - The sketch bar is shown with these tools.
+  - The default colour is a warm orange, legible on the viewport's dark grey; the sketch pass will draw every stroke black on white (K5d).
+- Tests: `sketch.test.ts` 4 (the thinning, the hold rule, drawing into keys, the plane and the eraser); `test_k5b_sketch.py` 1 (kept through a
+  save in frame order, a point that is not x, y, z / two keys at one frame / a colour that is not one / a one-point stroke refused). e2e *the
+  sketch layer*: a wavy stroke dragged with the mouse is kept in a key at frame 0, thinned but still a curve, erased by a drag across it,
+  brought back by Undo, and there after a reload. Screenshot `k5b-sketch.png`: the stroke in the viewport and, from its own angle, in the
+  camera's corner picture.

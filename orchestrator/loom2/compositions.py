@@ -32,6 +32,7 @@ from .workspace import Workspace
 
 COMPOSITION_SCHEMA_VERSION = 1
 COMP_NAME = "Final"
+DRAFT_KINDS = ("plate", "shadows", "figure", "prop", "footage")   # K4e: a final's draft as layers (kept from before it was made a graph)
 
 
 class CompositionLayer(BaseModel):
@@ -220,7 +221,7 @@ class CompositionStore:
         layer whose node left the chain; the graph unreadable (its bottom not made): every layer."""
         from .nodegraph.chain import chain
         try:
-            now = {x.node: x for x in chain(self.ws.path, f.from_graph or "")}
+            now = {x.node: x for x in chain(self.ws.path, f.from_graph or "", above_draft=f.draft_kept)}
         except (OSError, ValueError, KeyError):
             return [cl.id for cl in c.layers if cl.kind == "step"]
         shown = {cl.id: cl for cl in c.layers if cl.kind == "step"}
@@ -439,10 +440,10 @@ class CompositionStore:
         RS6a: a final made from a take — its footage alone, the frame filled. PO2d: made again, the one there is kept as a snapshot first."""
         if self.get(f) is not None:
             self.snapshot(f, ec, "before making the composition again")
+        if f.from_graph:                                                  # K4e: before from_clip — a take's final made a graph keeps its clip
+            return self._make_from_graph(f, ec)
         if f.from_clip:
             return self._make_from_take(f, ec)
-        if f.from_graph:
-            return self._make_from_graph(f, ec)
         if not f.assembly or f.assembly.get("stack") is None or not (self.footage(f.id) / "shadow").is_dir():
             raise ValueError("assemble the shot first: the composition is written from the assembly's result")
         w, h, rate = f.size["w"], f.size["h"], f.rate
@@ -542,6 +543,8 @@ class CompositionStore:
         """K4d: the composition of a final written from a Post graph — a layer per step, the draft at the bottom, each one's footage its
         node's frames where the graph keeps them; the composition the size of the graph's output (Detail grows it: the layers below are
         scaled to cover it)."""
+        if f.draft_kept:
+            raise ValueError("this composition's draft is still the layers from before — use the draft graph's output first, then make it again")
         firsts = [(x, *self._step_first(f, x.id)) for x in f.layers]
         W, H = firsts[-1][2]
         rate = f.rate
@@ -564,7 +567,7 @@ class CompositionStore:
         """The takes the layers show, as the chain names them now (the final was just brought up to it)."""
         from .nodegraph.chain import chain
         try:
-            fps = {x.node: x.fingerprint for x in chain(self.ws.path, f.from_graph or "")}
+            fps = {x.node: x.fingerprint for x in chain(self.ws.path, f.from_graph or "", above_draft=f.draft_kept)}
         except (OSError, ValueError, KeyError):
             return
         for cl in c.layers:
@@ -572,19 +575,30 @@ class CompositionStore:
                 cl.fingerprint = fps[cl.id]
 
     @_held
-    def regraph(self, f: Final, ec: EffectCraft) -> Composition:
+    def regraph(self, f: Final, ec: EffectCraft, rebase: bool = False) -> Composition:
         """K4d: the composition brought up to its Post graph (the final brought up first: FinalStore.set_graph) — each step's layer found by
         its node and its footage pointed at the node's frames now (`replaceFootage` keeps the layer's transforms, masks, effects and keys),
         scaled when its frames' size changed; a step new to the chain added right above the step below it; a layer whose node left the chain
         taken out; the layers added by hand, the processing layers and the lines stay. The composition takes the output's size (everything
-        scaled about the centre when it changes) and the draft's rate and length. A snapshot is kept first."""
-        self.snapshot(f, ec, "before the Post graph came in again")
+        scaled about the centre when it changes) and the draft's rate and length. A snapshot is kept first. K4e: a final whose draft is
+        still its layers from before keeps them (a step new to the chain with none below goes right above them); with `rebase` (the final
+        already brought up: FinalStore.set_graph) they are taken out and the draft graph's output goes in at the bottom."""
+        self.snapshot(f, ec, "before the Post graph came in again" if not rebase else "before the draft graph's output took the old layers' place")
         c = self._open(f, ec)
         rate = f.rate
         dur = f.frames / float(rate)
-        firsts = {x.id: (x, *self._step_first(f, x.id)) for x in f.layers}
-        W, H = firsts[f.layers[-1].id][2]
+        if rebase:                                                            # K4e: the draft's layers from before go (a figure's matte with her)
+            gone = [x for cl in c.layers if cl.kind in DRAFT_KINDS for x in (cl.layer, cl.matte) if x is not None]
+            live = {int(l["id"]) for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+            if [x for x in gone if x in live]:
+                ec.command("layer.select", {"layers": [x for x in gone if x in live]})
+                ec.command("edit.clear", {})
+            c.layers = [cl for cl in c.layers if cl.kind not in DRAFT_KINDS]
+            c.sources, c.stack = {}, []
+        steps = [x for x in f.layers if x.kind == "step"]
+        firsts = {x.id: (x, *self._step_first(f, x.id)) for x in steps}
         cw, ch = self.post_size(f, c)
+        W, H = firsts[steps[-1].id][2] if steps and not f.draft_kept else (cw, ch)   # K4e: a kept draft keeps the composition's size
         kc = 1.0
         if (W, H) != (cw, ch):
             kc = max(W / cw, H / ch)
@@ -616,20 +630,20 @@ class CompositionStore:
             kept.append(cl.model_copy(update={"name": x.name, "size": [size[0], size[1]]}))
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
         have = {cl.id: cl for cl in kept if cl.kind == "step"}
-        order = [x.id for x in f.layers]
+        order = [x.id for x in steps]
         for i, nid in enumerate(order):                                       # bottom first: a new step goes right above the step below it
             if nid in have:
                 continue
             x, first, size = firsts[nid]
             below = next((have[order[j]] for j in range(i - 1, -1, -1) if order[j] in have), None)
-            index = engine.get(below.layer, {}).get("index") if below is not None else len(engine) + 1   # none below: the bottom
+            drafts = [engine[cl.layer]["index"] for cl in kept if cl.kind in DRAFT_KINDS and cl.layer in engine and engine[cl.layer].get("index")]
+            index = engine.get(below.layer, {}).get("index") if below is not None else min(drafts) if drafts else len(engine) + 1   # none below: over the kept draft, else the bottom
             lid = self._step_imported(ec, first, rate, x.name, int(index) if index else None)
             self._step_placed(ec, lid, self._cover(W, H, size), W, H, x.frames_done / float(rate))
             have[nid] = CompositionLayer(id=nid, kind="step", name=x.name, layer=lid, size=[size[0], size[1]])
             kept.append(have[nid])
             engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
-        steps = [have[nid] for nid in order]                                  # the record keeps the chain's order, the rest after
-        c.layers = steps + [cl for cl in kept if cl.kind != "step"]
+        c.layers = [cl for cl in kept if cl.kind in DRAFT_KINDS] + [have[nid] for nid in order] + [cl for cl in kept if cl.kind not in DRAFT_KINDS + ("step",)]
         c.size, c.graph_id = {"w": W, "h": H}, f.from_graph
         self._fingerprints(f, c)
         c = self._edited(f, ec, c)

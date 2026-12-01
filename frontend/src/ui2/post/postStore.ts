@@ -4,7 +4,7 @@
 import { create } from 'zustand'
 import { http } from '../../api/client'
 import { navigate } from '../../frame/router'
-import { useSession } from '../../store/session'
+import { askConfirm, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { useLayer } from '../layers'
 
@@ -14,10 +14,10 @@ export const usePostView = create<{ view: 'composition' | 'graph'; setView: (v: 
 /** K4d (proto03 14): the shot's composition written from its Post graph — the first time a final with a step layer per node (the draft at
  *  the bottom, nothing copied), then that final brought up to the graph in place (each layer's edits kept) — and the Composition view
  *  opened on it. */
-export async function composeFromGraph(): Promise<boolean> {
+export async function composeFromGraph(rebase = false): Promise<boolean> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return false
-  const r = await http.POST('/story/shots/{sid}/versions/{vid}/post/compose', { params: { path: { sid: s.id, vid: v.id } } })
+  const r = await http.POST('/story/shots/{sid}/versions/{vid}/post/compose', { params: { path: { sid: s.id, vid: v.id } }, body: { rebase } })
   if (r.error || !r.data) { useSession.getState().toast(`The composition: ${(r.error as { detail?: string } | undefined)?.detail ?? 'refused'}`, 'error'); return false }
   const [{ useFinals }, { useComposition }] = await Promise.all([import('../../suites/stage/finalShot'), import('../../suites/animate/compositionStore')])
   await useFinals.getState().load()
@@ -26,6 +26,31 @@ export async function composeFromGraph(): Promise<boolean> {
   const behind = r.data.composition?.graph_behind?.length ?? 0
   useSession.getState().toast(behind ? `The composition is the graph's — ${behind} step${behind === 1 ? '' : 's'} made on an earlier draft` : "The composition is the graph's", behind ? 'info' : 'success')
   return true
+}
+
+/** K4e (proto03 14): the open final, made before K4, converted in place — asked first; nothing re-run, the composition the same file. */
+export async function makeItAGraph(): Promise<boolean> {
+  const { useComposition } = await import('../../suites/animate/compositionStore')
+  const fid = useComposition.getState().finalId
+  if (!fid) return false
+  const ok = await askConfirm({ title: 'Make this Post a graph?', okLabel: 'Make it a graph',
+    text: "Its steps become nodes of the shot's Post graph, each holding what it made (the earlier attempts as its earlier takes) — nothing is run again. The composition stays as it is, every edit kept; the draft stays its layers until you use the draft graph's output. A snapshot is kept first." })
+  if (!ok) return false
+  const r = await http.POST('/finals/{fid}/graph', { params: { path: { fid } } })
+  if (r.error || !r.data) { useSession.getState().toast(`Make it a graph: ${(r.error as { detail?: string } | undefined)?.detail ?? 'refused'}`, 'error'); return false }
+  await useComposition.getState().reload()
+  void import('../../suites/stage/finalShot').then((m) => m.useFinals.getState().load())
+  void useStory.getState().loadShots()
+  const left = r.data.left?.length ?? 0
+  useSession.getState().toast(left ? `A graph now — ${left} Lip-sync step${left === 1 ? '' : 's'} left as a layer` : "A graph now: its steps are the Post graph's nodes", 'success')
+  return true
+}
+
+/** K4e: a converted final's draft layers from before swapped for the draft graph's output — asked first. */
+export async function takeDraftOutput(): Promise<boolean> {
+  const ok = await askConfirm({ title: "Use the draft graph's output?", okLabel: 'Use the draft', danger: true,
+    text: "The layers kept from before (the take's footage, or the plate, the figures and the shadows) and their edits are taken out; the draft graph's output goes in at the bottom. The steps, the layers added by hand and the lines stay. A snapshot is kept first." })
+  return ok ? composeFromGraph(true) : false
 }
 
 /** The shot a Post hash names: `#post/<shot>` → the id, `#post` → null, another layer's hash → undefined. */

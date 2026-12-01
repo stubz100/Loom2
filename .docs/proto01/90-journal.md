@@ -18616,3 +18616,29 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Tests: `test_k4d_compose.py` 3; e2e *Post's composition from the graph*. Offline 1038 passed, Vitest 867, e2e 101/101 alone, typecheck,
   lint, audits and agent docs clean; route snapshot and OpenAPI updated. Next: K4e (existing finals open as they are; *Make it a graph*
   offered).
+
+## 2026-12-01 13:02 — K4e: existing finals open as they are; *Make it a graph* converts one in place (proto03 14 §8)
+
+- `post_graph.make_graph` and `POST /finals/{fid}/graph` (offered beside the draft line of a final made before K4, asked first, a snapshot
+  with `final.json` kept):
+  - The steps over everything below become nodes of the version's Post graph, chained in stack order over the draft, with their settings
+    from the jobs. The earlier attempts (switched off by PO2a) become each node's earlier takes, the shown one picked; nothing re-run,
+    nothing copied.
+  - The final gets `from_graph` + `draft_kept` (its draft still its layers), and its step layers point at the frames where the final keeps
+    them. The composition record names the steps' layers by node, the earlier attempts' as `kept`, the processing map emptied (else the sync
+    would drop them).
+  - A version without a draft graph gets its own method's starter (else an empty one), then a Post graph.
+- A kept draft written again: the chain above the draft (`chain(above_draft=True)`), the bottom opaque in the fingerprints when the draft graph
+  names no output yet. The composition keeps its size. A new step with nothing below goes right above the kept layers, and *Make again* is
+  refused.
+- *Use the draft graph's output…* (the compose route's `rebase`): the kept layers out (with a figure's matte), the draft's frames in at the
+  bottom, the steps kept.
+- Found in the test: a take's final made a graph keeps `from_clip`, so `check` and `make` now test `from_graph` first.
+- Rig (`engine/spikes/k4e_rig.py`, a copy of E76's project with the pictures hard-linked, the real EffectCraft, one render at a time),
+  Followed's shot 2 Post `fin_3dfcdecf` (Detail ×2, Repair, Face ×2, an adjustment layer):
+  - Made a graph, the `.ecproj` bytes are unchanged.
+  - The nodes are draft → Detail (2 takes, #2 picked) → Repair (area + words from its job) → Face (2 takes, #2 picked).
+  - Frames 0/80/160 before, after the conversion and after *Write it again*: max diff 0, 0, 0.
+- Tests: `test_k4e_make_graph.py` 2; e2e *Make it a graph*. Offline 1040 passed, Vitest 867, e2e 102/102 alone, typecheck, lint, audits and
+  agent docs clean; route snapshot and OpenAPI updated. Next: K4f (Post's steps run as nodes against the recorded ones, one engine
+  session).

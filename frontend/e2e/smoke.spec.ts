@@ -4463,6 +4463,38 @@ test("Post's composition from the graph (K4d, D210 · proto03 14): Write the com
   expect(again[0].layers[0].frames_from).not.toBe(fin.layers[0].frames_from)
 })
 
+test("Make it a graph (K4e, D210 · proto03 14): a Post made before the graphs opens as it is and offers Make it a graph… — asked first; made a graph, the composition is the same (its revision unchanged), the draft is the layers from before and the shot has a Post graph", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Convert ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `take ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null; post_graph_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  const fin = await api<{ id: string }>('POST', '/finals/from-take', { shot_id: a.shot_id, version: 'v1' })
+  await api('POST', `/finals/${fin.id}/composition`)
+  const before = await api<{ revision: number; layers: { id: string; layer: number }[] }>('GET', `/finals/${fin.id}/composition`)
+  await openShell(page, `post/${a.shot_id}`)
+  const line = page.locator('[data-testid="post-draft"]')
+  await expect(line).toContainText('made before the graphs', { timeout: 20_000 })                                     // opens as it is, the offer beside it
+  await expect(line).not.toHaveAttribute('data-graph', 'true')
+  await line.locator('button', { hasText: 'Make it a graph' }).click()
+  await page.locator('.modal.ask button', { hasText: 'Make it a graph' }).click()                                      // asked first
+  await expect(line).toHaveAttribute('data-graph', 'true', { timeout: 20_000 })
+  await expect(line.locator('[data-kept]')).toContainText('the layers from before')
+  await expect(line.locator('button', { hasText: "Use the draft graph's output" })).toBeVisible()
+  const after = await api<{ revision: number; graph_id: string | null; layers: { id: string; layer: number }[] }>('GET', `/finals/${fin.id}/composition`)
+  expect(after.revision).toBe(before.revision)                                                                       // the same composition: no edit made
+  expect(after.layers.map((x) => x.layer)).toEqual(before.layers.map((x) => x.layer))
+  const pid = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].post_graph_id
+  expect(after.graph_id).toBe(pid)
+  await page.screenshot({ path: 'node_modules/.e2e/k4e-made-a-graph.png' })
+  await page.locator('[data-testid="post-views"] button[data-view="graph"]').click()                                   // the Post graph: the draft at its bottom
+  await expect(page.locator('[data-testid="post-layer"] [data-testid="draft-stack"] .d-item[data-id="draft"]')).toBeVisible()
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

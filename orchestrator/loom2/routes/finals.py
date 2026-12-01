@@ -1144,13 +1144,19 @@ class FinalAndComposition(BaseModel):
     composition: Composition | None = None
 
 
+class ComposeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rebase: bool = False                           # K4e: the draft graph's output in place of the layers kept from before
+
+
 @router.post("/story/shots/{sid}/versions/{vid}/post/compose", response_model=FinalAndComposition)
-async def shot_post_compose(svc: Svc, sid: str, vid: str):
+async def shot_post_compose(svc: Svc, sid: str, vid: str, body: ComposeBody | None = None):
     """K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node
     of the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the
     graph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,
-    a step added or gone followed. One Post per shot version."""
+    a step added or gone followed. One Post per shot version. K4e: a final made a graph from before keeps its draft's layers until `rebase`."""
     from ..nodegraph.chain import chain
+    rebase = bool(body and body.rebase)
     from ..story import StoryStore
     ws, _, _ = svc.require_project()
     store, cs = FinalStore(ws), CompositionStore(ws)
@@ -1162,10 +1168,12 @@ async def shot_post_compose(svc: Svc, sid: str, vid: str):
         v = s.version(vid)
         if not v.post_graph_id:
             raise ValueError("the shot has no Post graph yet — make it first")
-        layers = chain(ws.path, v.post_graph_id)
         f = next((x for x in store.list() if x.from_graph == v.post_graph_id and x.shot_id == sid), None)
+        layers = chain(ws.path, v.post_graph_id, above_draft=bool(f and f.draft_kept and not rebase))
         if f is not None:
-            return store.set_graph(f.id, layers), False
+            return store.set_graph(f.id, layers, rebase=rebase), False
+        if rebase:
+            raise ValueError("the shot has no Post written from its graph yet")
         stage = StageStore(ws).get(v.stage_id) if v.stage_id else None
         data = {"name": f"{s.name} · post", "stage_id": v.stage_id or "", "camera_id": v.camera_id or "", "stage_revision": stage.revision if stage else 0,
                 "range": stage.range.model_dump() if stage else {"start": 0, "end": 0}, "shot_id": s.id, "shot_version": v.id, "from_graph": v.post_graph_id}
@@ -1173,7 +1181,7 @@ async def shot_post_compose(svc: Svc, sid: str, vid: str):
     try:
         f, new = await asyncio.to_thread(run)
         has = (await asyncio.to_thread(cs.get, f)) is not None
-        c = await asyncio.to_thread(cs.regraph if has and not new else cs.make, f, svc.effectcraft)
+        c = await (asyncio.to_thread(cs.regraph, f, svc.effectcraft, rebase) if has and not new else asyncio.to_thread(cs.make, f, svc.effectcraft))
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:
@@ -1182,6 +1190,64 @@ async def shot_post_compose(svc: Svc, sid: str, vid: str):
         raise _ec_error(e)
     svc.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
     return {"final": f.model_dump(), "composition": c.model_dump()}
+
+
+class MadeGraph(BaseModel):
+    final: Final
+    composition: Composition | None = None
+    graph_id: str
+    left: list[str] = Field(default_factory=list)  # steps left as they were (no node for them yet: Lip-sync)
+
+
+@router.post("/finals/{fid}/graph", response_model=MadeGraph)
+async def final_make_graph(svc: Svc, fid: str):
+    """K4e (D210, proto03 14): *Make it a graph* — a final made before K4 converted in place, offered and never forced: its steps over
+    everything below become nodes of its shot version's Post graph (each holding what it made, the earlier attempts its earlier takes, the
+    settings from the jobs that made them), chained in the stack's order over the draft; the composition stays the file it is (every edit,
+    every layer, the same pixels); the draft stays its layers until the draft graph's output is asked for. The version's draft and Post
+    graphs are made when it has none. A snapshot (with the final's record) is kept first."""
+    from ..post_graph import make_graph
+    from ..story import StoryStore
+    from .story import DraftBody, PostBody, shot_draft, shot_post
+    ws, _, _ = svc.require_project()
+    f = await asyncio.to_thread(FinalStore(ws).get, fid)
+    if f is None:
+        raise HTTPException(404, "final not found")
+    if not f.shot_id:
+        raise HTTPException(422, "this final is no shot's — a graph is a shot version's")
+    s = await asyncio.to_thread(StoryStore(ws).shot, f.shot_id)
+    if s is None:
+        raise HTTPException(404, "the final's shot is gone")
+    vid = f.shot_version or s.current
+    try:
+        v = s.version(vid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    if not v.post_graph_id:
+        if not v.draft_graph_id:
+            try:
+                await shot_draft(svc, s.id, vid, DraftBody(starter="own"))
+            except HTTPException:
+                await shot_draft(svc, s.id, vid, DraftBody(starter="empty"))
+        made = await shot_post(svc, s.id, vid, PostBody())
+        gid = next(x["post_graph_id"] for x in made["versions"] if x["id"] == vid)
+    else:
+        gid = v.post_graph_id
+
+    def job_of(jid: str) -> dict[str, Any] | None:
+        j = svc.queue.get(jid) if svc.queue is not None else None
+        return j.model_dump() if j is not None else None
+    try:
+        f2, c, g, left = await asyncio.to_thread(make_graph, ws, svc.effectcraft, f, lambda: gid, job_of)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except EffectCraftError as e:
+        raise _ec_error(e)
+    svc.hub.broadcast("final.updated", {"id": f2.id, "revision": f2.revision})
+    svc.hub.broadcast("graph.updated", {"id": g.id, "event": "updated", "revision": g.revision})
+    return {"final": f2.model_dump(), "composition": c.model_dump() if c else None, "graph_id": g.id, "left": left}
 
 
 class FinalLine(BaseModel):
@@ -1422,7 +1488,7 @@ async def final_redraft(svc: Svc, fid: str, body: Redraft):
             raise KeyError(f"final {fid} not found")
         if f.from_graph:                                                   # K4d: a graph's final follows its Post graph as it stands
             from ..nodegraph.chain import chain
-            return store.set_graph(fid, chain(ws.path, f.from_graph)), None
+            return store.set_graph(fid, chain(ws.path, f.from_graph, above_draft=f.draft_kept)), None
         if not f.from_clip:                                                # PO1b: a layered build is brought in as it was assembled
             if not f.assembled_at:
                 raise ValueError("the layered build is not assembled yet — Clay › Process assembles it")

@@ -1,11 +1,14 @@
 // PO0 (D204): Post's own verbs (rule 3: each with a mouse home) — the way back to the shot's Clay. Post's compositor verbs are Final's
 // (anim.final.*, animateCommands.ts); the recipe graph's toggle is Shots' (shots.graph).
-import { FileOutput, Layers, Network, Shapes, SquarePlus } from 'lucide-react'
+import { FileOutput, Layers, Network, Replace, Shapes, SquarePlus, Workflow } from 'lucide-react'
 import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import '../shots/shotsCommands'
-import { composeFromGraph, usePostView } from './postStore'
+import { composeFromGraph, makeItAGraph, takeDraftOutput, usePostView } from './postStore'
+import { useComposition } from '../../suites/animate/compositionStore'
+
+const openFinal = () => useComposition.getState().final as ({ shot_id?: string | null; from_graph?: string | null; draft_kept?: boolean } | null)
 
 const shotOpen = () => !!useSession.getState().project?.open && !!useStory.getState().shot()
 
@@ -29,4 +32,12 @@ registerCommands([
     why: () => (useStory.getState().shotVersion()?.post_graph_id ? null : 'the shot has no Post graph yet'),
     hint: "the Post graph as the shot's composition: a layer per step over the draft, nothing copied — written again, each layer's edits are kept",
     run: () => void composeFromGraph() },
+  // K4e: a final made before K4 — offered, never forced; a converted one's draft layers swapped for the draft graph's output when asked
+  { id: 'post.makeGraph', scope: 'global', label: 'Make it a graph…', icon: Workflow, placement: ['panel'],
+    when: () => shotOpen() && !!useComposition.getState().comp && !!openFinal()?.shot_id && !openFinal()?.from_graph,
+    hint: "this Post's steps as nodes of the shot's Post graph, each keeping what it made — the composition stays as it is (asks first)",
+    run: () => void makeItAGraph() },
+  { id: 'post.graph.useDraft', scope: 'global', label: "Use the draft graph's output…", icon: Replace, placement: ['panel'],
+    when: () => shotOpen() && !!openFinal()?.draft_kept,
+    hint: "the layers kept from before out, the draft graph's output in at the bottom — the steps stay (asks first)", run: () => void takeDraftOutput() },
 ])

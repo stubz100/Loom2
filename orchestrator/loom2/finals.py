@@ -208,6 +208,8 @@ class Final(BaseModel):
     clip_id: str | None = None                     # PS5e: the assembled shot
     from_clip: str | None = None                   # RS6a (D197, PG12): made from one take (a One pass, image-to-video or Speaking clip) — its one
                                                    #   `footage` layer is that clip's frames; no plate, no shadows, nothing to perform or assemble
+    draft_kept: bool = False                       # K4e: made a graph from a final made before K4 — its draft is still the layers it had (the plate,
+                                                   #   the figures, the shadows … or the take's footage), until the draft graph's output takes their place
     from_graph: str | None = None                  # K4d (D210): written from this Post graph — a `step` layer per node of its chain, the draft at the
                                                    #   bottom, each showing its node's frames where the graph keeps them (no copy)
     assembly: dict[str, Any] | None = None         # PS5e: what the assembly did (offsets, occlusions, time, the conform)
@@ -245,17 +247,19 @@ def check(f: Final) -> None:
     ids = [x.id for x in f.layers]
     if len(set(ids)) != len(ids):
         raise ValueError("layer ids must be unique")
-    if f.from_clip:                                                         # RS6a: one footage layer, the take's frames
-        if [(x.id, x.kind) for x in f.layers] != [("footage", "footage")]:
-            raise ValueError("a final made from a take has one layer: its footage")
-        return
     if f.from_graph:                                                        # K4d: a step per node of the Post graph's chain
-        if not f.layers or any(x.kind != "step" for x in f.layers):
+        if not f.draft_kept and (not f.layers or any(x.kind != "step" for x in f.layers)):
             raise ValueError("a final written from a graph has a step layer per node of its chain")
         for x in f.layers:
+            if x.kind != "step":                                            # K4e: the draft's layers kept from before
+                continue
             d = PurePosixPath(x.frames_from or "")
             if not x.frames_from or d.is_absolute() or ".." in d.parts or ":" in x.frames_from:
                 raise ValueError(f"layer {x.id}: its frames are a folder inside the project")
+        return
+    if f.from_clip:                                                         # RS6a: one footage layer, the take's frames
+        if [(x.id, x.kind) for x in f.layers] != [("footage", "footage")]:
+            raise ValueError("a final made from a take has one layer: its footage")
         return
     if any(x.kind in ("footage", "step") for x in f.layers):
         raise ValueError("a footage layer is a final made from a take's own, a step layer a graph's")
@@ -1151,25 +1155,32 @@ class FinalStore:
         return f
 
     @_locked
-    def set_graph(self, fid: str, chain: list[Any]) -> Final:
+    def set_graph(self, fid: str, chain: list[Any], rebase: bool = False) -> Final:
         """K4d: a graph final brought up to its graph as it stands — its layers the chain's now (a step added, one gone, each one's frames,
-        their state), its size, rate and length the draft's; `draft_rev` moves when the draft's frames changed."""
+        their state), its size, rate and length the draft's; `draft_rev` moves when the draft's frames changed. K4e: a final whose draft is
+        kept from before keeps those layers and its size, rate and length (the chain then starts above the draft); with `rebase` the draft
+        graph's output takes their place."""
         f = self.get(fid)
         if f is None:
             raise KeyError(fid)
         if not f.from_graph:
             raise ValueError("only a final written from a graph follows its graph")
-        if not chain:
+        if rebase:
+            f.draft_kept = False
+        if not chain and not f.draft_kept:
             raise ValueError("the Post graph has nothing to compose")
-        base = chain[0]
-        if base.rate not in TAKE_RATES:
-            raise ValueError(f"the draft runs at {base.rate} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
-        was = {x.id: (x.frames_from, x.frames_done) for x in f.layers}
         new = self._graph_layers(chain)
-        if was.get(new[0].id) != (new[0].frames_from, new[0].frames_done) or (f.rate, f.frames) != (base.rate, base.frames):
-            f.draft_rev += 1
-        f.layers = new
-        f.rate, f.frames, f.size = base.rate, base.frames, {"w": base.size[0], "h": base.size[1]}   # type: ignore[assignment]
+        if f.draft_kept:
+            f.layers = [x for x in f.layers if x.kind != "step"] + new
+        else:
+            base = chain[0]
+            if base.rate not in TAKE_RATES:
+                raise ValueError(f"the draft runs at {base.rate} fps; a final is made at {' or '.join(map(str, TAKE_RATES))}")
+            was = {x.id: (x.frames_from, x.frames_done) for x in f.layers}
+            if rebase or was.get(new[0].id) != (new[0].frames_from, new[0].frames_done) or (f.rate, f.frames) != (base.rate, base.frames):
+                f.draft_rev += 1
+            f.layers = new
+            f.rate, f.frames, f.size = base.rate, base.frames, {"w": base.size[0], "h": base.size[1]}   # type: ignore[assignment]
         f.assembly, f.assembled_at = {"stack": [], "from_graph": f.from_graph}, utc_now()
         check(f)
         f.revision += 1

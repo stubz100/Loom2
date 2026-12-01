@@ -1423,6 +1423,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Final Make Graph
+         * @description K4e (D210, proto03 14): *Make it a graph* — a final made before K4 converted in place, offered and never forced: its steps over
+         *     everything below become nodes of its shot version's Post graph (each holding what it made, the earlier attempts its earlier takes, the
+         *     settings from the jobs that made them), chained in the stack's order over the draft; the composition stays the file it is (every edit,
+         *     every layer, the same pixels); the draft stays its layers until the draft graph's output is asked for. The version's draft and Post
+         *     graphs are made when it has none. A snapshot (with the final's record) is kept first.
+         */
+        post: operations["final_make_graph_finals__fid__graph_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/layers/plate/heal": {
         parameters: {
             query?: never;
@@ -5025,7 +5049,7 @@ export interface paths {
          * @description K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node
          *     of the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the
          *     graph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,
-         *     a step added or gone followed. One Post per shot version.
+         *     a step added or gone followed. One Post per shot version. K4e: a final made a graph from before keeps its draft's layers until `rebase`.
          */
         post: operations["shot_post_compose_story_shots__sid__versions__vid__post_compose_post"];
         delete?: never;
@@ -7553,6 +7577,14 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ComposeBody */
+        ComposeBody: {
+            /**
+             * Rebase
+             * @default false
+             */
+            rebase?: boolean;
+        };
         /** Composition */
         Composition: {
             /** Assembled At */
@@ -9134,6 +9166,11 @@ export interface components {
             depth: {
                 [key: string]: number;
             } | null;
+            /**
+             * Draft Kept
+             * @default false
+             */
+            draft_kept: boolean;
             /**
              * Draft Rev
              * @default 0
@@ -12575,6 +12612,15 @@ export interface components {
             prompt: string;
             /** Seed */
             seed: number | null;
+        };
+        /** MadeGraph */
+        MadeGraph: {
+            composition?: components["schemas"]["Composition"] | null;
+            final: components["schemas"]["Final"];
+            /** Graph Id */
+            graph_id: string;
+            /** Left */
+            left?: string[];
         };
         /** MakeBody */
         MakeBody: {
@@ -21605,6 +21651,37 @@ export interface operations {
             };
         };
     };
+    final_make_graph_finals__fid__graph_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MadeGraph"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     final_plate_heal_finals__fid__layers_plate_heal_put: {
         parameters: {
             query?: never;
@@ -28553,7 +28630,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ComposeBody"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD013 -->
 # 14 · K4: Post, the second graph
 
-Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b, K4c-1, K4c-2 and K4d done the same day** (§3–§7). **Next: K4e** (existing finals). The wave of [07](07-plan.md): *Post as its
+Written 2026-12-01 at `f79a794`, after K3 closed. **K4a, K4b, K4c-1, K4c-2, K4d and K4e done the same day** (§3–§8). **Next: K4f** (the rig: Post's steps as nodes against the recorded ones). The wave of [07](07-plan.md): *Post as its
 own graph reading Draft's output (Q10, D204's one-way flow): Detail, Repair, Face, Lip-sync, Clean up, Creative, the effects as nodes / stack
 items; the `.ecproj` written from it. Done when a new final has no frozen copy; a change in Clay marks Post's nodes stale; existing finals open
 as they are.*
@@ -29,7 +29,7 @@ Post becomes a graph of its own beside the shot's Draft (Q10: two stacks). Its b
 | **K4b · the shot's Post graph** ✓ | `ShotVersion.post_graph_id`; the Post starter: From another graph on the Draft's last node (the shot's Layered composite, or its clip); Post opens on it (the stack, the viewer, the node editor — Draft's views, Q6); a new Post never copies the draft | a new shot's Post shows the Draft's output; a Clay change shows Post stale |
 | **K4c · the steps as nodes** ✓ (K4c-1: Detail, Repair, Clean up, Creative; K4c-2: Face — Lip-sync waits for Post's own, PO5c) | Detail, Repair, Face, Lip-sync, Clean up, Creative as GPU kinds over frames (the engine's recipes gain a frames source beside the final's layer — the job code reads a sequence, not a Final); their settings declared once (`pass.*` K1) | offline parity: each step's recipe and ComfyUI prompt equal Post's recorded jobs on Followed shot 2 (Detail, Repair, Face) given the same frames |
 | **K4d · the composition from the graph** ✓ | the `.ecproj` written from Post's graph: the bottom the Draft's frames (paths, not copies), each step a layer, the compositor's edits (transforms, masks, effects, keys, added layers) kept by node id across a rewrite | a Post edited in the compositor, the Draft changed and rendered: the edits kept, the steps stale, nothing copied |
-| **K4e · existing finals** | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
+| **K4e · existing finals** ✓ | a Final made before K4 opens as it is (its composition, its steps, its copied footage); *Make it a graph* offered, not forced | Followed's shot 2 Post opens unchanged; a converted copy equals it |
 | **K4f · the rig** | Followed's Post steps run as nodes against the recorded ones, one GPU job at a time; in one engine session (LTX's two encode paths, K3f) | the same prompts, the same pixels (or the difference measured) |
 
 Each wave leaves the app working; Post as it is stays until K4e decides the old finals.
@@ -128,3 +128,38 @@ Each wave leaves the app working; Post as it is stays until K4e decides the old 
   and the steps below scale to cover it; a step gone → its layer out; the checks; relative paths). e2e *Post's composition from the graph*
   (written from the Graph view on a clip's draft, the draft rendered again → *1 changed*, *Write it again* → the same final on the new
   frames). Screenshot `k4d-composition.png`.
+
+## 8. K4e as built (2026-12-01)
+
+- **Opens as it is.** A final made before K4 is read and shown as before: no record is changed by opening it. Its draft line offers *Make it a
+  graph…* (`post.makeGraph`) beside a short "made before the graphs"; nothing is forced.
+- **Made a graph, in place** (`post_graph.make_graph`, `POST /finals/{fid}/graph`; asks first, a snapshot kept with the final's record
+  beside it):
+  - Each step over everything below becomes a node of the version's Post graph (A pass over frames). Its settings come from the job that
+    made it (strength, area, words, seed; Face's pick and picture from the record), and Lip-sync is left a layer (Post's PO5c first).
+  - The earlier attempts of a step (the same point, the same preset — the ones PO2a switched off) become the node's earlier takes; the one
+    shown is its picked take. Nothing is run again and nothing copied: the takes are the frames where the final keeps them.
+  - The nodes are chained in the composition's stack order over the draft. A step over everything below read its point down, not the steps
+    beside it, so a node run again reads the step below it (K4d's meaning).
+  - The composition stays the same file (its bytes unchanged); its record names each shown step's layer by its node, and the earlier
+    attempts' layers become `kept`; the processing map is emptied, so a later sync leaves them alone.
+  - The final names its graph and keeps its draft as the layers it had (`draft_kept`: plate, figures over their mattes, shadows, props, or a
+    take's footage).
+  - When the version has no draft graph, the starter of its own method makes one, else an empty one; then the Post graph is made on it.
+- **A kept draft written again.** The chain starts above the draft (`chain(…, above_draft=True)`; when the draft graph cannot be read yet —
+  it names no output — the bottom counts as opaque in the fingerprints, `fingerprints(…, opaque=…)`). The composition keeps its own size,
+  and a new step with nothing below it goes right above the kept layers. *Make again* is refused until the draft is the graph's.
+- **The draft graph's output in their place** — *Use the draft graph's output…* (`post.graph.useDraft`, asks first; the compose route's
+  `rebase`). The kept layers (and a figure's matte) are taken out and the draft's frames go in at the bottom; the steps, the layers added by
+  hand and the lines stay. From then on Clay's changes come in as in K4d.
+- **The rig** (`engine/spikes/k4e_rig.py`, on a copy of E76's project, the real EffectCraft, one render at a time): Followed's shot 2 Post
+  (`fin_3dfcdecf`: plate, Nora, shadows; Detail ×2, Repair, Face ×2, an adjustment layer by hand).
+  - Made a graph, the composition file's bytes are unchanged.
+  - The graph is the draft → Detail (2 takes, #2 picked) → Repair (its area and words from its job) → Face (2 takes, #2 picked; Nora's pick
+    and picture).
+  - Frames 0, 80 and 160 rendered before, after the conversion and after *Write it again*: max difference **0** everywhere.
+- Tests: `test_k4e_make_graph.py` 2 (a take's final with two Detail attempts and a Repair, a mask and an adjustment layer: the same bytes,
+  the nodes and their takes, nothing copied, a second conversion refused, a sync leaving the steps, *Make again* refused, written again with
+  the edits kept, the draft graph's output in the footage's place with the steps kept; a step's settings from its job). e2e *Make it a graph*
+  (offered on a take's Post, asked first; the composition's revision and layers unchanged; the Post graph made). Screenshot
+  `k4e-made-a-graph.png`.

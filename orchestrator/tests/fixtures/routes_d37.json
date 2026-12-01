@@ -183,6 +183,7 @@
  "POST /finals/{fid}/composition/snapshots/{sid}/restore",
  "POST /finals/{fid}/composition/sync",
  "POST /finals/{fid}/draft",
+ "POST /finals/{fid}/graph",
  "POST /finals/{fid}/layers/{lid}/matte",
  "POST /finals/{fid}/layers/{lid}/pass",
  "POST /finals/{fid}/layers/{lid}/run",

@@ -8,6 +8,7 @@ import { command, handleKeysAt, isEnabled, markUsed, runCommand } from '../../fr
 import { useStory } from '../story/storyStore'
 import { http, unwrap } from '../../api/client'
 import { inField } from '../../frame/fieldKeys'
+import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { askConfirm, useSession } from '../../store/session'
 import { deliveryRate, postOf, rendering, useFinals, useFinalsPoll } from '../stage/finalShot'
@@ -49,6 +50,7 @@ function DraftLine() {
   const owing = !from && !assembled && (final as { draft_rev?: number }).draft_rev                  // … being made again in Clay
   const stale = (final.layers.flatMap((l) => (l as { takes?: { stale?: boolean }[] }).takes ?? []).filter((t) => t.stale).length)
     + Object.values(comp.processing_stale ?? {}).filter(Boolean).length
+  const convertible = !!(final as { shot_id?: string | null }).shot_id
   return (
     <div className="final-draft" data-testid="post-draft" data-newer={newer || rebuilt ? 'true' : undefined}>
       <div className="kv"><span>draft</span><span>{from ? 'the take' : 'the layered build'} · {final.frames} f @ {final.rate} · {final.size.w}×{final.size.h}
@@ -61,6 +63,8 @@ function DraftLine() {
           onClick={() => void useComposition.getState().redraft()}>Bring the new build in ▶</button></span></div>}
       {!!owing && <div className="kv"><span>Clay</span><span className="hint" data-owing>the layers are being made again — Assemble in Clay › Process</span></div>}
       {stale > 0 && <div className="kv"><span>stale</span><span className="stale" data-stale-steps={stale}>{stale} step{stale === 1 ? '' : 's'} made on an earlier draft</span></div>}
+      {convertible && <div className="kv"><span>graph</span><span>made before the graphs <CommandButton id="post.makeGraph" text />
+        <Help text="Offered, never forced: this Post opens as it is. Made a graph, its steps become nodes of the shot's Post graph (nothing run again) and the composition stays the same file." /></span></div>}
     </div>
   )
 }
@@ -72,13 +76,16 @@ function GraphDraftLine() {
   const comp = useComposition((s) => s.comp)
   const busy = useComposition((s) => s.busy)
   if (!final || !comp) return null
-  const steps = final.layers.length - 1
+  const kept = !!(final as { draft_kept?: boolean }).draft_kept
+  const steps = final.layers.filter((l) => l.kind === 'step' && l.id !== 'draft').length
   const behind = comp.graph_behind ?? []
   const stale = final.layers.filter((l) => (l as { state?: string | null }).state === 'stale').length
   return (
     <div className="final-draft" data-testid="post-draft" data-graph="true" data-newer={behind.length ? 'true' : undefined}>
       <div className="kv"><span>draft</span><span>the Post graph · {steps} step{steps === 1 ? '' : 's'} · {final.frames} f @ {final.rate} · {final.size.w}×{final.size.h}
         <Help text="Written from the shot's Post graph: the draft at the bottom, a layer per step above it, each showing its node's frames where the graph keeps them (nothing copied). Written again, each layer keeps its edits." /></span></div>
+      {kept && <div className="kv" data-kept="true"><span>bottom</span><span>the layers from before <CommandButton id="post.graph.useDraft" text />
+        <Help text="Made a graph from a Post made before the graphs: its draft is still the layers it had, with their edits. The draft graph's output can take their place; Clay's changes then come in here." /></span></div>}
       {behind.length > 0 && <div className="kv final-draft-newer"><span>graph</span><span data-behind={behind.length}>{behind.length} changed
         <button type="button" className="primary" data-redraft disabled={busy} title="The Post graph as it stands into this composition — in place: each layer pointed at its node's frames now (its edits kept), a step added or gone followed"
           onClick={() => void import('../../ui2/post/postStore').then((m) => m.composeFromGraph())}>Write it again ▶</button></span></div>}

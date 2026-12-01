@@ -4528,6 +4528,18 @@
         "title": "CompareReply",
         "type": "object"
       },
+      "ComposeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "rebase": {
+            "default": false,
+            "title": "Rebase",
+            "type": "boolean"
+          }
+        },
+        "title": "ComposeBody",
+        "type": "object"
+      },
       "Composition": {
         "properties": {
           "assembled_at": {
@@ -8489,6 +8501,11 @@
             ],
             "title": "Depth"
           },
+          "draft_kept": {
+            "default": false,
+            "title": "Draft Kept",
+            "type": "boolean"
+          },
           "draft_rev": {
             "default": 0,
             "title": "Draft Rev",
@@ -8640,6 +8657,7 @@
           "processing",
           "clip_id",
           "from_clip",
+          "draft_kept",
           "from_graph",
           "assembly",
           "assembled_at",
@@ -17218,6 +17236,40 @@
           "for_idea"
         ],
         "title": "MadeFrom",
+        "type": "object"
+      },
+      "MadeGraph": {
+        "properties": {
+          "composition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Composition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "final": {
+            "$ref": "#/components/schemas/Final"
+          },
+          "graph_id": {
+            "title": "Graph Id",
+            "type": "string"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Left",
+            "type": "array"
+          }
+        },
+        "required": [
+          "final",
+          "graph_id"
+        ],
+        "title": "MadeGraph",
         "type": "object"
       },
       "MakeBody": {
@@ -38086,6 +38138,49 @@
         ]
       }
     },
+    "/finals/{fid}/graph": {
+      "post": {
+        "description": "K4e (D210, proto03 14): *Make it a graph* — a final made before K4 converted in place, offered and never forced: its steps over\neverything below become nodes of its shot version's Post graph (each holding what it made, the earlier attempts its earlier takes, the\nsettings from the jobs that made them), chained in the stack's order over the draft; the composition stays the file it is (every edit,\nevery layer, the same pixels); the draft stays its layers until the draft graph's output is asked for. The version's draft and Post\ngraphs are made when it has none. A snapshot (with the final's record) is kept first.",
+        "operationId": "final_make_graph_finals__fid__graph_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeGraph"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final Make Graph",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
     "/finals/{fid}/layers/plate/heal": {
       "put": {
         "description": "PF1 (Q29): the filled plate's in-between heal on or off — kept on the layer; Stage heals the frames between keyframes when it is on\n(the next time it fills the plate: *Project and fill* again).",
@@ -48241,7 +48336,7 @@
     },
     "/story/shots/{sid}/versions/{vid}/post/compose": {
       "post": {
-        "description": "K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node\nof the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the\ngraph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,\na step added or gone followed. One Post per shot version.",
+        "description": "K4d (D210, proto03 14): the version's composition written from its Post graph — the final made the first time (a step layer per node\nof the graph's chain, the draft at the bottom, nothing copied) and its composition with it; after that the same final brought up to the\ngraph as it stands and its composition rewritten in place: each step's layer pointed at its node's frames now, the edits on it kept,\na step added or gone followed. One Post per shot version. K4e: a final made a graph from before keeps its draft's layers until `rebase`.",
         "operationId": "shot_post_compose_story_shots__sid__versions__vid__post_compose_post",
         "parameters": [
           {
@@ -48263,6 +48358,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ComposeBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

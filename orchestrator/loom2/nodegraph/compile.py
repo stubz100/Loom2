@@ -184,9 +184,12 @@ def held(n: Node) -> Take | None:
     return n.takes[n.picked] if n.picked is not None and n.picked < len(n.takes) else None
 
 
-def _fingerprints_flat(g: Graph, ctx: Ctx) -> dict[str, str]:
+def _fingerprints_flat(g: Graph, ctx: Ctx, opaque: frozenset[str] = frozenset()) -> dict[str, str]:
     fps: dict[str, str] = {}
     for n in order(g):
+        if n.id in opaque:                                                        # K4e: a node not read (a draft kept as layers from before)
+            fps[n.id] = f"opaque:{n.id}"
+            continue
         if (t := held(n)) is not None:
             fps[n.id] = t.fingerprint                                             # K3c: a held take — what it feeds was made from it
             continue
@@ -197,9 +200,9 @@ def _fingerprints_flat(g: Graph, ctx: Ctx) -> dict[str, str]:
     return fps
 
 
-def fingerprints(g: Graph, ctx: Ctx) -> dict[str, str]:
-    """Every node's fingerprint, the flat ids (`group/inner` inside a group)."""
-    return _fingerprints_flat(flatten(g), ctx)
+def fingerprints(g: Graph, ctx: Ctx, opaque: frozenset[str] = frozenset()) -> dict[str, str]:
+    """Every node's fingerprint, the flat ids (`group/inner` inside a group). K4e: the `opaque` nodes stand for themselves (not read)."""
+    return _fingerprints_flat(flatten(g), ctx, opaque)
 
 
 @dataclass

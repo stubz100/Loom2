@@ -60,9 +60,10 @@ def _frames_of(root: Path, n: Node, v: Value) -> tuple[str, int, tuple[int, int]
     return d, len(v.paths), (int(size[0]), int(size[1]))
 
 
-def chain(root: Path, gid: str) -> list[ChainLayer]:
+def chain(root: Path, gid: str, above_draft: bool = False) -> list[ChainLayer]:
     """The graph's chain, bottom first. Raises ValueError when there is nothing to compose: no output named, the bottom not made (the draft
-    not rendered as it stands), a node of the chain never made, frames not one numbered folder."""
+    not rendered as it stands), a node of the chain never made, frames not one numbered folder. K4e: `above_draft` leaves the bottom out
+    (From another graph — a final whose draft is still the layers it had before it was made a graph)."""
     g = load_graph(root, gid)
     flat = flatten(g)
     by = {n.id: n for n in flat.nodes}
@@ -73,7 +74,12 @@ def chain(root: Path, gid: str) -> list[ChainLayer]:
     if not top or top not in by:
         raise ValueError("the Post graph names no output — Use as the graph's output on its last step")
     ctx = Ctx(root=Path(root))
-    fps = fingerprints(g, ctx)
+    try:
+        fps = fingerprints(g, ctx)
+    except ValueError:                                                    # K4e: a kept draft needs nothing of the draft graph (it may name no output)
+        if not above_draft:
+            raise
+        fps = fingerprints(g, ctx, frozenset(n.id for n in flat.nodes if n.kind == "graph_output"))
     down: list[tuple[Node, str]] = []                                     # the node and which of its outputs the one above reads
     nid, out, seen = top, "out", set()
     while nid is not None:
@@ -87,6 +93,8 @@ def chain(root: Path, gid: str) -> list[ChainLayer]:
     down.reverse()
     layers: list[ChainLayer] = []
     rate = 16
+    if above_draft and down and down[0][0].kind == "graph_output":
+        down = down[1:]
     for i, (n, out) in enumerate(down):
         take = held(n) or next((t for t in reversed(n.takes) if t.fingerprint == fps[n.id]), None)
         state = "done"
@@ -99,7 +107,7 @@ def chain(root: Path, gid: str) -> list[ChainLayer]:
         elif n.takes:                                                    # an older take: shown, said stale
             outputs, fp, state = n.takes[-1].outputs, n.takes[-1].fingerprint, "stale"
         else:
-            raise ValueError(f"{_name(n)} ({n.id}) is not made yet — run Post first" if i else f"the bottom ({n.id}) is not made yet")
+            raise ValueError(f"{_name(n)} ({n.id}) is not made yet — run Post first" if n.kind != "graph_output" else f"the bottom ({n.id}) is not made yet")
         v = outputs.get(out) or outputs.get("frames") or next((x for x in outputs.values() if x.type in ("frames", "clip")), None)
         if v is None:
             raise ValueError(f"{n.id} gives no frames to show")

@@ -1,0 +1,75 @@
+<!-- markdownlint-disable MD013 -->
+# 15 · K5: the sketch layer
+
+Written 2026-12-01 at `0cdff09`, after K4 closed. The wave of [07](07-plan.md), asked for by the author at Q11 (*"I would do that sooner than K7, but
+not now"*, [09](09-answers.md)): *strokes drawn in Clay's viewport over the blocking, kept in the scene and keyed on its timeline (Grease
+Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a node can read as a scribble guide. A short study first (which
+models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
+mouse-first drawing (no pen, D19).*
+
+**K5a (the study, E81) done 2026-12-01 → D212** (§2). **Next: K5b** (the sketch in the scene).
+
+## 1. What exists
+
+| Part | Where | What it gives the sketch |
+| --- | --- | --- |
+| **The scene** | `stages.py` `Stage` (objects, cameras, keyframes, tracks, the length), Clay's viewport (`frontend/src/suites/stage/engine.ts`, three.js) | the place the strokes live and are drawn; the timeline the keys sit on |
+| **The passes** | `engine.renderPasses` (clay, depth, normal, mask, pose — `passes.ts` `PASS_NAMES`), uploaded as `stage-pass` assets (`POST /stages/{id}/passes`) and, per frame, into a final's layers | the route a sketch pass takes: rendered from the shot camera, uploaded like the others |
+| **The readers** | Draft's Scene pass and Redraw (K3a: Klein 9B, image 1 the clay with the clay lead, `STAGE_CLAY_LEAD`); picture to clip after it | what reads the sketch: Redraw with a sketch lead in place of the clay one |
+
+## 2. K5a — E81: which installed model reads a mouse sketch (2026-12-01)
+
+`engine/spikes/e81_scribble.py`; three sketches at the Draft size, black strokes on white, drawn by code the way a mouse draws (the lines
+wobble, one width): *traced* at frames 0 and 80 of Followed's shot 2 (the set's outlines from its clay pass, Nora as a stick figure from her
+keypoints) and a *board* of strokes only (a street in perspective, the shop fronts, three stick figures). Three readers, two seeds each,
+through the product's own jobs (18 jobs, one at a time, no fault):
+
+| Reader | How | Warm time | Peak VRAM | Follows the board (stroke pixels with an edge within 8 px; chance 0.80) | Strokes left as drawn lines |
+| --- | --- | --- | --- | --- | --- |
+| **Klein 9B** | t2i, the sketch as image 1, a sketch lead (as the stage still reads the clay) | **7.8 s** | 9.0 GB | 0.84 | **15 %** |
+| FLUX.2 dev (Turbo) | the same | 49 s | 9.1 GB | 0.68 | 39 % |
+| Qwen-Image-Edit 2509 | edit by instruction on the sketch (Instruct) | 16 s | 9.1 GB | 0.85 | 27 % |
+
+By eye (`out/e81/e81_sheet.png`):
+- **Klein 9B:** the three people stand where the sticks stand, at their size; the street's perspective is kept; the boxes become real shop
+  fronts.
+- **FLUX.2 dev:** draws the people larger and nearer than the sticks.
+- **Qwen:** keeps the drawn geometry most literally, but makes a bare, plain street of it.
+
+On the traced sketches every reader puts Nora where her stick is and lets the faint outlines go (the words carry the place).
+
+The edge score is weak: a picture made from another sketch scores almost as high, since dense street pictures have an edge near most strokes.
+The verdict is by eye, the score only says FLUX.2 drifts.
+
+**→ D212: the sketch is read by Klein 9B** — Redraw with the sketch as image 1 and the sketch lead (E81's), Qwen kept in reach as the literal
+alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for it.
+
+## 3. The design
+
+- **The record.** `Stage.sketch`: layers (id, name, colour, shown), each with **keys** (a frame and its strokes); a stroke is its points in the
+  scene (world space, as Grease Pencil keeps them), its width in pixels and its colour. A key holds until the next one (Grease Pencil's rule);
+  before a layer's first key it shows nothing. Written with the stage (house rule 4), its revision moving.
+- **Drawing, mouse-first** (rule 3, D19):
+  - *Draw* and *Erase* are tools on Clay's viewport toolbar (buttons with their accelerators in the tooltips).
+  - Press and drag draws a stroke: the mouse's points are simplified and laid on the drawing plane, which faces the camera looked through
+    and passes through the point the view orbits.
+  - A stroke is erased by a click or a drag across it; Delete and a right-click menu on a stroke do the same.
+  - The Inspector's *Sketch* section holds the layers: add, rename, hide, colour, remove.
+- **Keyed on the timeline.** A *Sketch* lane in Clay's timeline shows each layer's keys as diamonds. *Key the drawing here* copies what shows at
+  the playhead into a new key, and *Blank key here* starts an empty one; both are on the lane's right-click menu and buttons. A stroke drawn
+  goes into the key showing at the playhead (a key at frame 0 is made when the layer has none).
+- **The sketch pass.** The strokes alone, black on white, from the shot camera at the frame (the key that holds there), at the pass's size.
+  It is a sixth pass beside clay, depth, normal, mask and pose, rendered and uploaded the same way when the scene has strokes, and read by a
+  Scene pass node as `sketch`.
+- **Its reader.** Redraw takes a sketch picture with the sketch lead in place of the clay lead (D212), told by the picture's own meta (the pass
+  it came from). Draft's stack shows it like any still; a clip follows from it as from any still.
+
+## 4. The waves
+
+| Wave | What | Done when |
+| --- | --- | --- |
+| **K5a · the study** ✓ | E81 (§2) → D212 | a reader chosen by measure |
+| **K5b · the sketch in the scene** | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the Inspector's *Sketch* section; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
+| **K5c · keyed on the timeline** | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
+| **K5d · the sketch pass and its reader** | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
+| **K5e · the rig** | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |

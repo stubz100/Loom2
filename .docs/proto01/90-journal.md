@@ -18663,3 +18663,23 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   - a held pass node with no wired input is refused by validation (the rig's own frames kind instead);
   - the upload check by file name saw nothing, since the engine reuses names (now by time and size).
 - K4 closed (K4a–K4f). Next: K5 (the sketch layer).
+
+## 2026-12-01 16:46 — K5a: E81 — which installed model reads a mouse sketch → D212 Klein 9B (proto03 15 §2)
+
+- `engine/spikes/e81_scribble.py`: three sketches at 848×480, black strokes on white drawn by code the way a mouse draws:
+  - traced at frames 0 and 80 of Followed's shot 2 (the clay's outlines, Nora as a stick figure from her keypoints);
+  - a board of strokes only (a street in perspective, shop fronts, three stick figures).
+- Each was read by Klein 9B (t2i, the sketch as image 1, a sketch lead), FLUX.2 dev Turbo (the same) and Qwen-Image-Edit 2509 (Instruct),
+  two seeds, through a private orchestrator: 18 jobs one at a time, no fault.
+- Warm times: Klein 7.8 s, Qwen 16 s, FLUX.2 49 s; peaks 6.9–9.1 GB.
+- The board, by eye (sheet `out/e81/e81_sheet.png`):
+  - Klein puts the three people where the sticks stand at their size, keeps the perspective and makes the boxes shop fronts.
+  - FLUX.2 draws them larger.
+  - Qwen keeps the geometry literally but makes a bare street.
+- Strokes left as drawn lines: Klein 15 %, Qwen 27 %, FLUX.2 39 %.
+- Stroke pixels with an edge within 8 px: Klein 0.84, Qwen 0.85, FLUX.2 0.68, against a chance level of 0.80. The edge measure barely
+  separates them (dense street pictures have edges everywhere); the verdict is by eye.
+- On the traced sketches every reader keeps Nora at her stick and lets the faint outlines go.
+- D212: Redraw reads a sketch with Klein 9B and a sketch lead; Qwen in reach as the literal alternative.
+- proto03 15 written (what exists, E81, the design: `Stage.sketch` layers / keys / strokes in world space, Draw / Erase in Clay's viewport,
+  the Sketch lane, the sketch pass, Redraw's sketch lead; waves K5b–K5e). Next: K5b.

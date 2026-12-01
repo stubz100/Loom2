@@ -31,7 +31,7 @@ import { HAND_PRESETS, type HandPreset } from './detailed'
 import { useStageActive } from '../../frame/stageKeep'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { sketchOf } from './stageStore'
-import { SKETCH_COLOUR } from './sketch'
+import { keyAt, SKETCH_COLOUR } from './sketch'
 import { BenchChip } from './ShotStepper'
 import { presetDrop } from './placement'
 import { useMotion } from './motion/motionStore'
@@ -1012,6 +1012,7 @@ function Timeline() {
   const playing = useStage((s) => s.playing)
   const selected = useStage((s) => s.selected)
   const selectedCamera = useStage((s) => s.selectedCamera)
+  const sketchLayer = useStage((s) => s.sketchLayer)
   const k = keyframesOf(current)                                                  // derived from `current` (subscribed): a selector must not return a fresh object
   const keyed = keyedFramesOf(k, current.active_camera)
   const { start, end } = current.range
@@ -1024,7 +1025,7 @@ function Timeline() {
   const skeletons = current.objects.filter((o) => (k.skeleton?.[o.id] ?? []).length > 0)        // CS3: the figures with skeleton keys
   const blockEnd = (b: MotionBlock) => b.start + Math.max(1, b.length) - 1
   const span = stageSpan(Math.max(end, sceneLength(current) - 1), [...camKeys, ...objects.flatMap((o) => (k.objects[o.id] ?? []).map((x) => x.frame)), ...objects.flatMap((o) => (tracks[o.id] ?? []).map(blockEnd)),
-    ...skeletons.flatMap((o) => k.skeleton![o.id].map((x) => x.frame + x.transition))])
+    ...skeletons.flatMap((o) => k.skeleton![o.id].map((x) => x.frame + x.transition)), ...sketchOf(current).flatMap((l) => l.keys.map((x) => x.frame))])
   markUsed('stage.anim.keyCamera'); markUsed('stage.anim.keyObject'); markUsed('stage.anim.removeKey')
   const row = (id: string, label: string, frames: number[], sel: boolean, onSelect: () => void, onKey?: () => void): TLRow => {   // C1 (P11): the row's own key
     const { runs, singles } = keyRuns(frames)
@@ -1059,6 +1060,13 @@ function Timeline() {
     rows.push({ id: `skl:${o.id}`, label: `${o.name} · skeleton`, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'skl' },
       bars: ks.filter((x) => x.transition > 0).map((x) => ({ id: `t${x.frame}`, from: x.frame, to: x.frame + x.transition, label: x.body ? '→ held' : '→ Cast', className: 'transition', title: `frames ${x.frame}–${x.frame + x.transition}: ${what(x)}` })),
       keys: ks.map((x) => ({ frame: x.frame, title: `skeleton key at frame ${x.frame}: ${what(x)} — right-click: its transition, held or Cast's, remove it` })) })
+  }
+  // K5c (proto03 15): each sketch layer's lane — its keys (each holds until the next), its own key button a copy of the drawing here
+  for (const l of sketchOf(current)) {
+    rows.push({ id: `skt:${l.id}`, label: `sketch · ${l.name}${l.shown ? '' : ' (hidden)'}`, selected: sketchLayer === l.id, data: { kind: 'skt' },
+      onSelect: () => st().setSketchLayer(l.id), onKey: () => st().keySketch(true, l.id), keyTitle: `Key the drawing of ${l.name} at frame ${frame}`,
+      onMenu: (e) => { e.preventDefault(); st().setSketchLayer(l.id); showMenu(e, [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }]) },
+      keys: l.keys.map((x) => ({ frame: x.frame, title: `${l.name}'s key at frame ${x.frame} (${x.strokes.length} stroke${x.strokes.length === 1 ? '' : 's'}; it holds until the next) — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) })
   }
   // U5d (04 §3.2): the open shot's lines, read-only, at their place on the scene's timeline; F42: a figure's back to the camera, marked
   for (const r of extraRows) rows.push(r)
@@ -1458,8 +1466,11 @@ function SketchBar() {
   const current = useStage((s) => s.current)
   const active = useStage((s) => s.sketchLayer)
   const width = useStage((s) => s.sketchWidth)
+  const frame = useStage((s) => s.frame)
   const layers = current ? sketchOf(current) : []
   const on = layers.find((l) => l.id === active) ?? layers.at(-1)
+  const held = on ? keyAt(on, frame) : null                                    // K5c: the key a new stroke goes into
+  const keyWord = !on ? '' : !held ? `no key before ${frame}: a stroke makes one here` : held.frame === frame ? `key at ${frame}` : `drawing into the key at ${held.frame}`
   const menu = (e: React.MouseEvent, id: string, name: string) => {
     e.preventDefault()
     showMenu(e, [
@@ -1478,6 +1489,10 @@ function SketchBar() {
         </span>
       ))}
       <CommandButton id="stage.sketch.layer.add" />
+      <span className="sep" />
+      <CommandButton id="stage.sketch.key.here" />
+      <CommandButton id="stage.sketch.key.blank" />
+      <span className="hint" data-sketch-key>{keyWord}</span>
       <label title="The width a new stroke takes, in pixels at the picture's size">width
         <input type="number" min={0.5} max={48} step={0.5} value={width} aria-label="stroke width" onChange={(e) => st().setSketchWidth(Number(e.target.value) || 3)} /></label>
       {on && <label title="The layer's colour (a new stroke takes it)">colour

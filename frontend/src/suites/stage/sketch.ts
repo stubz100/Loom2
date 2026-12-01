@@ -110,3 +110,27 @@ export function onPlane(o: number[], d: number[], p: number[], n: number[]): num
 
 /** A stroke's points rounded to the millimetre (what the record keeps). */
 export const rounded = (pts: number[][]): number[][] => pts.map((p) => p.map((v) => Math.round(v * 1000) / 1000))
+
+/** K5c: a key at `frame` — a copy of the drawing that holds there (`copy`), else blank; none when the layer has one at that frame already. */
+export function withKeyHere(layers: readonly SketchLayer[], layerId: string, frame: number, copy: boolean): SketchLayer[] {
+  return layers.map((l) => {
+    if (l.id !== layerId || l.keys.some((k) => k.frame === frame)) return l
+    const from = copy ? keyAt(l, frame) : null
+    const strokes = from ? from.strokes.map((st) => ({ ...st, points: st.points.map((p) => [...p]) })) : []
+    return { ...l, keys: sorted([...l.keys, { frame, strokes }]) }
+  })
+}
+
+/** K5c: a layer's key taken away (the one before it holds on). */
+export function withoutKeyAt(layers: readonly SketchLayer[], layerId: string, frame: number): SketchLayer[] {
+  return layers.map((l) => (l.id !== layerId ? l : { ...l, keys: l.keys.filter((k) => k.frame !== frame) }))
+}
+
+/** K5c: a layer's key moved to another frame (refused onto a frame that has one: the layer keeps one key per frame). */
+export function withKeyMoved(layers: readonly SketchLayer[], layerId: string, from: number, to: number): SketchLayer[] {
+  return layers.map((l) => {
+    if (l.id !== layerId || to < 0 || from === to || l.keys.some((k) => k.frame === to) || !l.keys.some((k) => k.frame === from)) return l
+    return { ...l, keys: sorted(l.keys.map((k) => (k.frame === from ? { ...k, frame: to } : k))) }
+  })
+}
+

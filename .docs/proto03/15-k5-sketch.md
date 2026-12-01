@@ -7,7 +7,7 @@ Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a n
 models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
 mouse-first drawing (no pen, D19).*
 
-**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b done the same day** (§5). **Next: K5c** (keyed on the timeline).
+**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b and K5c done the same day** (§5, §6). **Next: K5d** (the sketch pass and its reader).
 
 ## 1. What exists
 
@@ -72,7 +72,7 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
 | --- | --- | --- |
 | **K5a · the study** ✓ | E81 (§2) → D212 | a reader chosen by measure |
 | **K5b · the sketch in the scene** ✓ | `Stage.sketch` (layers, keys, strokes); the engine draws the strokes; *Draw* / *Erase* in Clay's viewport; the sketch bar; the stage's undo | strokes drawn with the mouse are kept with the scene and come back on open (Vitest: the simplify, the plane, the key at a frame; e2e: a stroke drawn, saved, reloaded) |
-| **K5c · keyed on the timeline** | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
+| **K5c · keyed on the timeline** ✓ | the *Sketch* lane, its keys, *Key the drawing here* / *Blank key here*, the hold rule in the viewport | a drawing changes at its keys while the playhead moves |
 | **K5d · the sketch pass and its reader** | `sketch` among the passes, rendered and uploaded; Scene pass `sketch`; Redraw's sketch lead; a starter *From a sketch* (the sketch pass → Redraw → Picture to clip) | the compiled Redraw job equals E81's Klein job for the same picture (offline) |
 | **K5e · the rig** | a shot boarded with strokes only — no figures, no set — drawn through the product with the mouse, its sketch pass read by Redraw on the rig, then its clip | the still and the clip on the rig, screenshots to the author |
 
@@ -107,3 +107,20 @@ alternative (a model card on Redraw, as D186 puts them), FLUX.2 not offered for 
   sketch layer*: a wavy stroke dragged with the mouse is kept in a key at frame 0, thinned but still a curve, erased by a drag across it,
   brought back by Undo, and there after a reload. Screenshot `k5b-sketch.png`: the stroke in the viewport and, from its own angle, in the
   camera's corner picture.
+
+## 6. K5c as built (2026-12-01)
+
+- **The lanes.** Clay's timeline has a lane per sketch layer (`skt:<id>`, *sketch · ‹name›*, *(hidden)* when it is). Its keys are diamonds,
+  each titled with its stroke count and the hold rule. A click goes there, a drag moves the key (refused onto a frame that has one), and a
+  right-click moves it to the playhead or removes it, through the timeline's own `moveKey` / `removeRowKey`. Picking a lane picks the layer
+  drawn on. The lane's own key button keys the drawing there, and the lane's right-click offers both kinds of key and the tools.
+- **The keys.** *Key the drawing here* (`stage.sketch.key.here`) makes a key at the playhead as a copy of the drawing that shows there (its
+  own copy: an edit after leaves the earlier key alone). *Blank key here* (`stage.sketch.key.blank`) makes an empty one. Both are on the
+  sketch bar and the lane's right-click; a key already there makes nothing. The pure parts are `withKeyHere`, `withoutKeyAt` and
+  `withKeyMoved` (`sketch.ts`).
+- **What is drawn into.** The sketch bar says which key a new stroke goes into: *key at 24*, *drawing into the key at 0* (the one that holds
+  at the playhead), *no key before 3: a stroke makes one here*. The viewport shows the holding keys as the playhead moves (K5b's
+  `drawingAt`).
+- Tests: `sketch.test.ts` +1 (a key copies, a stroke goes into the key that holds, the hold rule, a blank key, moved, refused, removed). The
+  e2e *the sketch layer* goes on: frame 24, *Key the drawing here* → keys 0 and 24 with a stroke each; a stroke drawn at 24 goes into it (0
+  untouched); the lane shows two diamonds; at 10 the bar says the key at 0 holds. Screenshot `k5c-sketch-keys.png`.

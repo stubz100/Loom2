@@ -9,7 +9,7 @@ import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
 import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, sampleDoc, withKey, withoutKey, type CameraKey, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
-import { layerPatched, SKETCH_WIDTH, withLayer, withoutLayer, withoutStrokes, withStroke, type SketchLayer } from './sketch'
+import { layerPatched, SKETCH_WIDTH, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer } from './sketch'
 import { mirrorJoints, type Chain } from './ik'
 import { lensGuess, parseLens } from './lens'
 import { figureMentions, prebind as prebindOf } from './figures'
@@ -336,6 +336,8 @@ interface StageState {
   addSketchLayer: () => void
   patchSketchLayer: (id: string, patch: Partial<Pick<SketchLayer, 'name' | 'colour' | 'shown'>>) => void
   removeSketchLayer: (id: string) => void
+  /** K5c: a key at the playhead on the layer drawn on — the drawing that shows there copied (`copy`), else blank (a layer made when none). */
+  keySketch: (copy: boolean, layer?: string) => void
   setSnap: (on: boolean) => void
   setView: (v: View) => void
   setGuides: (on: boolean) => void
@@ -703,7 +705,8 @@ export const useStage = create<StageState>()((set, get) => ({
   setSkeletonKeys: (id, keys, label) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: [...keys].sort((a, b) => a.frame - b.frame) } } } }, label),
   moveKey: (row, from, to) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
-    if (from === to || to < 0 || (kind !== 'cam' && kind !== 'obj' && kind !== 'skl')) return
+    if (from === to || to < 0 || (kind !== 'cam' && kind !== 'obj' && kind !== 'skl' && kind !== 'skt')) return
+    if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withKeyMoved(sketchOf(d), id, from, to) } as StageDoc), 'move key'); return }   // K5c
     get().apply((d) => {
       const k = keyframesOf(d)
       if (kind === 'skl') { const ks = k.skeleton?.[id] ?? []; const key = ks.find((x) => x.frame === from); return key ? { ...d, keyframes: { ...k, skeleton: { ...k.skeleton, [id]: withKey(withoutKey(ks, from), { ...key, frame: to }) } } } : d }
@@ -714,6 +717,7 @@ export const useStage = create<StageState>()((set, get) => ({
   },
   removeRowKey: (row, frame) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
+    if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withoutKeyAt(sketchOf(d), id, frame) } as StageDoc), 'remove key'); return }   // K5c
     get().apply((d) => {
       const k = keyframesOf(d)
       const drop = <T extends { frame: number }>(rec: Record<string, T[]>) => { const ks = withoutKey(rec[id], frame); const out = { ...rec }; if (ks.length) out[id] = ks; else delete out[id]; return out }
@@ -1109,6 +1113,17 @@ export const useStage = create<StageState>()((set, get) => ({
     set({ sketchLayer: layers[layers.length - 1].id })
   },
   patchSketchLayer: (id, patch) => get().apply((d) => ({ ...d, sketch: layerPatched(sketchOf(d), id, patch) } as StageDoc), 'sketch layer'),
+  keySketch: (copy, layer) => {
+    const cur = get().current
+    if (!cur) return
+    let layers = sketchOf(cur)
+    let id = layer ?? (get().sketchLayer && layers.some((l) => l.id === get().sketchLayer) ? get().sketchLayer! : layers[layers.length - 1]?.id)
+    if (!id) { layers = withLayer(layers); id = layers[layers.length - 1].id }
+    if (get().sketchLayer !== id) set({ sketchLayer: id })
+    if (layers.find((l) => l.id === id)?.keys.some((k) => k.frame === get().frame)) return          // a key here already: nothing to make
+    const next = withKeyHere(layers, id, get().frame, copy)
+    get().apply((d) => ({ ...d, sketch: next } as StageDoc), copy ? 'key the drawing here' : 'blank key here')
+  },
   removeSketchLayer: (id) => {
     get().apply((d) => ({ ...d, sketch: withoutLayer(sketchOf(d), id) } as StageDoc), 'remove a sketch layer')
     if (get().sketchLayer === id) set({ sketchLayer: null })

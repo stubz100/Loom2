@@ -4495,7 +4495,7 @@ test("Make it a graph (K4e, D210 · proto03 14): a Post made before the graphs o
   await expect(page.locator('[data-testid="post-layer"] [data-testid="draft-stack"] .d-item[data-id="draft"]')).toBeVisible()
 })
 
-test("the sketch layer (K5b, proto03 15): Draw drags a stroke over the scene with the mouse — kept with the scene in a key at the playhead; Erase takes it away with a drag across it, Undo brings it back; the sketch comes back after a reload", async ({ page }) => {
+test("the sketch layer (K5b–K5c, proto03 15): Draw drags a stroke over the scene with the mouse — kept with the scene in a key at the playhead; Erase takes it away with a drag across it, Undo brings it back; the sketch comes back after a reload; a key at 24 copies the drawing, a stroke there goes into it, the key at 0 holds before it", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
   const { stage } = await clayShot(page, `Sketch ${tag}`)
@@ -4532,6 +4532,24 @@ test("the sketch layer (K5b, proto03 15): Draw drags a stroke over the scene wit
   await page.locator('.gizmo-bar').getByRole('button', { name: /^Draw/ }).click()
   await expect(page.locator('[data-testid="sketch-bar"] .chip[data-layer="sk1"]')).toBeVisible()          // kept with the scene
   expect(await strokes()).toBe(1)
+  // K5c: keyed on the timeline — a key at 24 copies the drawing there; a stroke drawn at 24 goes into it; at 10 the key at 0 holds
+  const keysOf = async () => (await api<S>('GET', `/stages/${stage}`)).sketch[0].keys.map((k) => [k.frame, k.strokes.length])
+  const tl = page.locator('.stage-timeline')
+  await expect(tl.locator('[data-row="skt:sk1"] .tl-key')).toHaveCount(1)
+  await tl.locator('.frame-field').fill('24'); await tl.locator('.frame-field').dispatchEvent('change')
+  await page.locator('[data-testid="sketch-bar"]').getByRole('button', { name: 'Key the drawing here' }).click()
+  await expect.poll(keysOf, { timeout: 10_000 }).toEqual([[0, 1], [24, 1]])
+  await page.mouse.move(at(0).x, at(0).y + 80)
+  await page.mouse.down()
+  for (let i = 1; i <= 12; i++) await page.mouse.move(at(i).x, at(i).y + 80)
+  await page.mouse.up()
+  await expect.poll(keysOf, { timeout: 10_000 }).toEqual([[0, 1], [24, 2]])                             // into the key at 24, the one at 0 untouched
+  await expect(tl.locator('[data-row="skt:sk1"] .tl-key')).toHaveCount(2)
+  await expect(page.locator('[data-testid="sketch-bar"] [data-sketch-key]')).toHaveText('key at 24')
+  await tl.locator('.frame-field').fill('10'); await tl.locator('.frame-field').dispatchEvent('change')
+  await expect(page.locator('[data-testid="sketch-bar"] [data-sketch-key]')).toHaveText('drawing into the key at 0')   // the key at 0 holds at 10
+  await tl.locator('.frame-field').fill('30'); await tl.locator('.frame-field').dispatchEvent('change')
+  await page.screenshot({ path: 'node_modules/.e2e/k5c-sketch-keys.png' })
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {

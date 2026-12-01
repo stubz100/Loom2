@@ -1,6 +1,6 @@
 // K5b (proto03 15): the sketch's pure parts — the mouse's points thinned, the plane they land on, the key that holds, the edits.
 import { describe, expect, it } from 'vitest'
-import { distToLine, drawingAt, keyAt, layerPatched, newLayerId, onPlane, simplify, withLayer, withoutLayer, withoutStrokes, withStroke, type SketchLayer, type SketchStroke } from './sketch'
+import { distToLine, drawingAt, keyAt, layerPatched, newLayerId, onPlane, simplify, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer, type SketchStroke } from './sketch'
 
 const s = (x: number): SketchStroke => ({ points: [[x, 0, 0], [x + 1, 0, 0]], width: 3, colour: '#111111' })
 
@@ -36,6 +36,23 @@ describe('the sketch', () => {
     expect(newLayerId(withLayer(layers))).toBe('sk3')
     expect(layerPatched(layers, 'sk1', { shown: false })[0].shown).toBe(false)
     expect(withoutLayer(layers, 'sk1')).toEqual([])
+  })
+
+  it('keys the drawing on the timeline (K5c)', () => {
+    let layers = withStroke(withLayer([]), 'sk1', 0, s(0))
+    layers = withKeyHere(layers, 'sk1', 24, true)                         // a copy of what shows at 24 (the key at 0)
+    expect(layers[0].keys.map((k) => [k.frame, k.strokes.length])).toEqual([[0, 1], [24, 1]])
+    expect(layers[0].keys[1].strokes[0].points).not.toBe(layers[0].keys[0].strokes[0].points)   // its own copy: an edit at 24 leaves 0 alone
+    layers = withStroke(layers, 'sk1', 30, s(5))                          // drawn at 30: into the key at 24
+    expect(layers[0].keys.map((k) => k.strokes.length)).toEqual([1, 2])
+    expect(drawingAt(layers, 12)[0].key.frame).toBe(0)                    // the hold rule as the playhead moves
+    expect(drawingAt(layers, 40)[0].key.strokes.length).toBe(2)
+    layers = withKeyHere(layers, 'sk1', 48, false)                        // a blank key: nothing shows from 48
+    expect(drawingAt(layers, 50)[0].key.strokes).toEqual([])
+    expect(withKeyHere(layers, 'sk1', 48, true)).toEqual(layers)          // a key there already
+    expect(withKeyMoved(layers, 'sk1', 48, 60)[0].keys.map((k) => k.frame)).toEqual([0, 24, 60])
+    expect(withKeyMoved(layers, 'sk1', 48, 24)[0].keys.map((k) => k.frame)).toEqual([0, 24, 48])   // onto a key: refused
+    expect(withoutKeyAt(layers, 'sk1', 24)[0].keys.map((k) => k.frame)).toEqual([0, 48])
   })
 
   it('lays the pointer on the drawing plane and measures the eraser', () => {

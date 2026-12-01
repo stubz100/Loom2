@@ -2,7 +2,7 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { Eraser, PenLine } from 'lucide-react'
+import { Eraser, PenLine, SquareDashed, SquarePen } from 'lucide-react'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
@@ -71,6 +71,11 @@ registerCommands([
   tool('draw', 'Draw (drag over the scene: a sketch stroke)', PenLine, 'D'), tool('erase', 'Erase (click or drag across a stroke)', Eraser, 'E'),   // K5b (proto03 15)
   { id: 'stage.sketch.layer.add', scope: 'stage', label: 'New sketch layer', icon: Plus, placement: ['panel', 'context'], when: hasStage,
     hint: 'a layer of its own for the strokes drawn next', run: () => st().addSketchLayer() },
+  // K5c (proto03 15): the sketch keyed on the timeline — a key holds until the next
+  { id: 'stage.sketch.key.here', scope: 'stage', label: 'Key the drawing here', icon: SquarePen, placement: ['panel', 'context'], when: hasStage,
+    hint: 'a key at the playhead on the layer drawn on, starting as a copy of the drawing that shows there — change it from here on', run: () => st().keySketch(true) },
+  { id: 'stage.sketch.key.blank', scope: 'stage', label: 'Blank key here', icon: SquareDashed, placement: ['panel', 'context'], when: hasStage,
+    hint: 'an empty key at the playhead on the layer drawn on — nothing shows from here until you draw', run: () => st().keySketch(false) },
   { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length, run: () => st().clearPath(sel()!.id) },
   { id: 'stage.snap', scope: 'stage', label: 'Snap (0.25 m · 15°)', icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
   { id: 'stage.view.free', scope: 'stage', label: 'Free view', icon: Eye, placement: ['toolbar'], when: hasStage, run: () => st().setView('free') },

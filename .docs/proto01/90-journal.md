@@ -18698,3 +18698,19 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   hard to see on the dark viewport (the layers default to a warm orange; the pass will draw them black).
 - Tests: Vitest 871 (+4), offline 1041 (+1), e2e 103/103 alone (+1: *the sketch layer*), typecheck, lint and the audits clean, OpenAPI updated.
   Next: K5c (keyed on the timeline).
+
+## 2026-12-01 17:26 — K5c: the sketch keyed on the timeline — a lane per layer, Key the drawing here, Blank key here (proto03 15 §6)
+
+- Clay's timeline: a lane per sketch layer (`skt:`) with its keys as diamonds. They are moved by a drag or to the playhead and removed from
+  the right-click through the timeline's own key handling (refused onto a frame that has a key). The lane's key button and right-click make
+  keys, and picking a lane picks the layer drawn on.
+- `stage.sketch.key.here` copies the drawing that shows at the playhead into a new key (its own copy); `stage.sketch.key.blank` makes an empty
+  key. Both are on the sketch bar and the lane's right-click; with a key already there, nothing (no empty undo step).
+- The sketch bar names the key a stroke goes into (the one that holds, or one to be made).
+- Tests: Vitest 872 (+1), e2e 103/103 alone on the third full run; typecheck and lint clean.
+- Two full runs before that each failed once, on a different scenario. Neither touches the sketch, and each passed alone:
+  - K3c's *Draft, editing*: a revision conflict, an Inspector edit sent while a run's save moved the graph (noted: Draft's edits could retry on
+    a 409 after a run's save);
+  - *the drawer* (D95): a tile dragged onto a reference slot not taken within 15 s.
+  The suite flakes under load (CLAUDE.md).
+- Next: K5d (the sketch pass and its reader).

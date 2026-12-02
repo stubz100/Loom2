@@ -15524,6 +15524,75 @@ export interface components {
             schema_version: number;
         };
         /**
+         * ScatterEntity
+         * @description K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its
+         *     shell copied when picked, kept in step by the client as a bound figure's are).
+         */
+        ScatterEntity: {
+            body: components["schemas"]["Body-Output"] | null;
+            /** Detail */
+            detail: ("male" | "female") | null;
+            /** Profile Id */
+            profile_id: string;
+            /** Shell */
+            shell: string | null;
+            /** Version */
+            version: string | null;
+        };
+        /**
+         * ScatterSpec
+         * @description K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the
+         *     actions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into
+         *     whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.
+         */
+        ScatterSpec: {
+            /** Actions */
+            actions: components["schemas"]["BlockSource"][];
+            /**
+             * Count
+             * @default 6
+             */
+            count: number;
+            /** Entities */
+            entities: components["schemas"]["ScatterEntity"][];
+            /**
+             * Foot Lock
+             * @default true
+             */
+            foot_lock: boolean;
+            /**
+             * Heading
+             * @default towards
+             * @enum {string}
+             */
+            heading: "path" | "towards" | "away" | "across";
+            /**
+             * Offset
+             * @default 24
+             */
+            offset: number;
+            /** Points */
+            points: number[][];
+            /**
+             * Seed
+             * @default 1
+             */
+            seed: number;
+            /** Speed */
+            speed: number[];
+            /**
+             * Spread
+             * @default 20
+             */
+            spread: number;
+            /**
+             * Where
+             * @default area
+             * @enum {string}
+             */
+            where: "area" | "path";
+        };
+        /**
          * SceneBody
          * @description U4 (D157, 04 §2.1): an open version's scene.
          */
@@ -17121,7 +17190,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "mannequin" | "set" | "prop" | "plane" | "mesh" | "light";
+            kind: "mannequin" | "set" | "prop" | "plane" | "mesh" | "light" | "scatter";
             /** Lens Deg */
             lens_deg: number | null;
             /** Level */
@@ -17152,6 +17221,7 @@ export interface components {
             preset: string | null;
             /** Profile Id */
             profile_id: string | null;
+            scatter: components["schemas"]["ScatterSpec"] | null;
             /** Shadow Proxy */
             shadow_proxy: string | null;
             /** Things */

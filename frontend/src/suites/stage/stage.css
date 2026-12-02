@@ -262,3 +262,5 @@
 /* RS6d (A31): a character layer's performance form, folded under its row */
 .final-section li .perform-settings.active { border-color: var(--accent); }
 .final-section li .perform-form-wrap { flex-basis: 100%; width: 100%; margin-top: 4px; }
+.scatter-fields input[type='checkbox'] { width: auto; justify-self: start; }   /* K7b: a tick, not a field */
+.scatter-fields input[type='number'] { width: 72px; }

@@ -5,6 +5,7 @@
 // CS3 (proto01_UIcast 06 §2.10, D136 U19): `keyframes.skeleton[objId]` — skeleton keys: from a key's frame the figure's body is the key's
 // (or, with none, the figure's own: Cast's), reached over the key's transition from the body before it; before the first key its own.
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
+import { expanded } from './scatter'
 
 export type Ease = 'linear' | 'ease'
 export interface CameraKey { frame: number; ease: Ease; pos: number[]; target: number[]; focal_mm: number }
@@ -164,6 +165,7 @@ export function bodyHash(body: unknown): string {
 
 /** The document as it stands at a frame: keyed cameras and objects sampled (CS3: the figures' bodies too), the rest as they are. */
 export function sampleDoc(doc: StageDoc, frame: number): StageDoc {
+  doc = expanded(doc)                                                   // K7b: a scatter's instances are figures like any other
   const k = keyframesOf(doc), sk = k.skeleton ?? {}
   const tracks = Object.keys(doc.tracks ?? {})                          // U5: a figure with clip blocks and no keys moves too
   if (!Object.keys(k.camera).length && !Object.keys(k.objects).length && !Object.keys(sk).length && !tracks.length) return doc
@@ -175,6 +177,7 @@ export function sampleDoc(doc: StageDoc, frame: number): StageDoc {
  *  (the timeline's back-to-camera rows sampled every object and camera at every frame of the range, per figure, on every edit). The figure's
  *  place, turn and pose as sampleDoc gives them (its skeleton keys aside); null when there is no such object. */
 export function objectSampler(doc: StageDoc, objectId: string): ((frame: number) => StageObject) | null {
+  doc = expanded(doc)                                                   // K7b
   const o = doc.objects.find((x) => x.id === objectId)
   if (!o) return null
   const layer = keyframesOf(doc).objects[objectId]

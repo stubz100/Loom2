@@ -17,6 +17,7 @@ import { bodyHash, keyframesOf, sampleDoc, withKey, type SkeletonKey } from './a
 import { sketchOf, st, stillTe, type SequenceRenderer } from './stageStore'
 import { hasStrokes } from './sketch'
 import { inMain, objectsOf, viewLayersOf } from './viewLayers'
+import { expanded } from './scatter'
 import { navigate } from '../../frame/router'
 import type { components } from '../../api/schema'
 export type PerformSettings = components['schemas']['PerformSettings-Output']
@@ -105,6 +106,7 @@ export function shotRange(doc: StageDoc, shot: { shot_id?: string | null; versio
 /** The layers of a scene: the plate (the sets), each visible figure, each visible prop (a 3D model, a stand-in or an image plane), the shadows;
  *  K7a: Main's only — each other view layer with something visible is one layer of its own (its objects alone). */
 export function planFinal(doc: StageDoc, rate: Rate, range: { start: number; end: number } = doc.range): FinalPlan {
+  doc = expanded(doc)                                                                                // K7b: a scatter's instances are figures
   const sets = doc.objects.filter((o) => o.kind === 'set' && o.visible && inMain(o, doc))
   const layers: PlanLayer[] = [{ id: 'plate', kind: 'plate', name: sets.map((o) => o.name).join(' + ') || 'the set', object_id: null, profile_id: null, version: null }]
   const extras: PlanLayer[] = []

@@ -30,7 +30,7 @@ import { MotionLibrary } from './motion/MotionLibrary'
 import { HAND_PRESETS, type HandPreset } from './detailed'
 import { useStageActive } from '../../frame/stageKeep'
 import { askConfirm, askText, useSession } from '../../store/session'
-import { sketchOf } from './stageStore'
+import { scatterEntity, sketchOf } from './stageStore'
 import { hasStrokes, keyAt, SKETCH_COLOUR } from './sketch'
 import { BenchChip } from './ShotStepper'
 import { presetDrop } from './placement'
@@ -144,6 +144,8 @@ export function SceneTab() {
     { key: 'meshes', label: 'Meshes', of: (o) => o.kind === 'mesh' && !o.profile_id, help: `3D models not bound to a Cast prop, named by where they came from: a picture's "Make a 3D prop…", a picture set's thing, an imported GLB. A mesh's editor makes it a Cast prop.`,
       add: <PresetPanel label="mesh models" items={meshItems} showText drag={drag('meshes')} onPick={(id) => st().addObject('mesh', null, centre(), id)} empty="None yet — a picture's Make a 3D prop… lands here." title="A 3D model from the Bin, on the floor in the camera's frame; drag a tile onto the viewport to put it where the mouse points" /> },
     { key: 'lights', label: 'Lights', of: (o) => o.kind === 'light', add: <CommandButton id="stage.add.light" text /> },           /* D110 (PS4) */
+    { key: 'scatters', label: 'Scatters', of: (o) => o.kind === 'scatter', add: <CommandButton id="stage.add.scatter" text label="Add scatter" />,   /* K7b (proto03 17) */
+      help: "Figures of World's characters placed over a patch of floor or along a path, by count and seed, each walking a clip at its own offset and speed. They are ordinary figures, drawn again from the seed whenever the scene is read; put the scatter on a view layer to render them apart." },
     { key: 'planes', label: 'Image planes', of: (o) => o.kind === 'plane', help: "A picture from the Bin standing in the scene, facing the camera. Also from the Bin: drag an image onto the viewport (it lands where the pointer is), or double-click it there (the viewport's centre).",
       add: <CommandButton id="stage.add.plane" text label="Add image plane…" /> },
   ]
@@ -190,6 +192,52 @@ export function SceneTab() {
   )
 }
 export const OutlinerTab = SceneTab                                   // the name the tests and the old Stage suite know
+
+/** K7b (proto03 17 §2.2): a scatter's settings — the characters it draws from, where (an area or a path, drawn on the floor with Path), how
+ *  many and which arrangement (the seed), the clips they walk (the Motion library's picked clip added), their heading, spread, offset and
+ *  speed. Every change is one undo step; the figures follow at once (scatter.ts). */
+function ScatterFields({ o }: { o: StageObject }) {
+  const spec = o.scatter
+  const profiles = useStory((s) => s.profiles)
+  const picked = useMotion((s) => s.picked)
+  if (!spec) return null
+  const set = (patch: Partial<typeof spec>) => st().setScatter(o.id, patch)
+  const chars = profiles.filter((p) => p.cls === 'character')
+  const has = (pid: string) => spec.entities.some((e) => e.profile_id === pid)
+  const need = spec.where === 'area' ? 3 : 2
+  return (
+    <div className="scatter-fields" data-testid="scatter-fields">
+      <div className="kv"><span>characters <Help text="World's characters the figures are drawn from, each figure one of them by the seed (their shell and body as a bound figure has them). None: plain mannequins." /></span>
+        <span className="w-chips" data-scatter-chars>{chars.map((p) => <button key={p.id} type="button" className={has(p.id) ? 'active' : ''} aria-pressed={has(p.id)}
+          onClick={() => set({ entities: has(p.id) ? spec.entities.filter((e) => e.profile_id !== p.id) : [...spec.entities, scatterEntity(p.id)] })}>{p.name}</button>)}
+          {!chars.length && <span className="hint">no characters in World yet</span>}</span></div>
+      <div className="kv"><span>where</span><span className="segmented">{(['area', 'path'] as const).map((w) => <button key={w} type="button" className={spec.where === w ? 'active' : ''}
+        onClick={() => set({ where: w, ...(w === 'area' && spec.heading === 'path' ? { heading: 'towards' as const } : {}) })}>{w}</button>)}</span></div>
+      <div className="kv"><span>its place <Help text="Pick the Path tool and click the floor: each click adds a point (an area's corners, a path's bends). Clear the path to draw it again." /></span>
+        <span>{spec.points.length < need ? `${spec.points.length} point${spec.points.length === 1 ? '' : 's'} — click the floor with Path` : `${spec.points.length} points`}
+          <CommandButton id="stage.tool.path" /><CommandButton id="stage.path.clear" /></span></div>
+      <div className="kv"><span>count</span><input type="number" aria-label="count" min={1} max={200} value={spec.count} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 200) set({ count: n }) }} /></div>
+      <div className="kv"><span>seed <Help text="Which arrangement: the same seed gives the same figures, places, clips and walks." /></span>
+        <span><input type="number" aria-label="seed" min={0} value={spec.seed} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 0) set({ seed: n }) }} />
+          <button type="button" className="quiet" title="Another arrangement (the next seed)" onClick={() => set({ seed: spec.seed + 1 })}>↻</button></span></div>
+      <div className="kv"><span>clips <Help text="The clips the figures walk, one each by the seed, looped along their heading. Pick a clip in the Motion section, then add it here. None: they stand." /></span>
+        <span className="w-chips" data-scatter-clips>{spec.actions.map((a, i) => <button key={`${a.id}:${a.clip}`} type="button" title="Remove this clip" onClick={() => set({ actions: spec.actions.filter((_, k) => k !== i) })}>{a.clip || a.id} ×</button>)}
+          <button type="button" className="quiet" disabled={!picked} title={picked ? `Add ${picked.name}` : 'Pick a clip in the Motion section first'}
+            onClick={() => { if (picked) set({ actions: [...spec.actions, { kind: 'library', id: picked.file.id, clip: picked.name }] }) }}>＋ the picked clip</button></span></div>
+      <div className="kv"><span>heading</span><select aria-label="heading" value={spec.heading} onChange={(e) => set({ heading: e.target.value as typeof spec.heading })}>
+        <option value="towards">towards the camera</option><option value="away">away from the camera</option><option value="across">across the view</option>
+        {spec.where === 'path' && <option value="path">along the path</option>}</select></div>
+      <div className="kv"><span>spread</span><span><input type="number" aria-label="spread" min={0} max={180} value={spec.spread} onChange={(e) => { const n = Number(e.target.value); if (n >= 0 && n <= 180) set({ spread: n }) }} /><small> °</small></span></div>
+      <div className="kv"><span>offset <Help text="Each figure starts its clip within this many frames of the scene's start, so they do not step together." /></span>
+        <span><input type="number" aria-label="offset" min={0} max={240} value={spec.offset} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 0 && n <= 240) set({ offset: n }) }} /><small> frames</small></span></div>
+      <div className="kv"><span>speed</span><span><input type="number" aria-label="slowest" step={0.05} min={0.25} max={4} value={spec.speed[0]} onChange={(e) => { const n = Number(e.target.value); if (n >= 0.25 && n <= spec.speed[1]) set({ speed: [n, spec.speed[1]] }) }} />
+        <small> – </small><input type="number" aria-label="fastest" step={0.05} min={0.25} max={4} value={spec.speed[1]} onChange={(e) => { const n = Number(e.target.value); if (n <= 4 && n >= spec.speed[0]) set({ speed: [spec.speed[0], n] }) }} /></span></div>
+      <div className="kv"><span>plant the feet <Help text="Each figure's feet stay where they step, as a clip on a figure's track does. Off for a clip whose figure glides without stepping." /></span>
+        <input type="checkbox" aria-label="plant the feet" checked={spec.foot_lock ?? true} onChange={(e) => set({ foot_lock: e.target.checked })} /></div>
+      <div className="verbs"><CommandButton id="stage.scatter.makeFigures" text /></div>
+    </div>
+  )
+}
 
 /** K7a (proto03 17): the scene's view layers — each its name, its objects' count, the viewport's eye and its right-click; Main is every object not in one. */
 function ViewLayersGroup() {
@@ -449,9 +497,11 @@ function ObjectEditor({ o }: { o: StageObject }) {
     <div className="sel-editor stage-insp" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <h4>{o.name} <span className="hint">· {o.kind}{o.preset ? ` · ${o.preset}` : ''}</span></h4>
       {o.parent_joint && <div className="kv held" data-held><span>held</span><span>in {current.objects.find((x) => x.id === o.parent)?.name ?? 'a figure'}'s {HAND_LABEL[o.parent_joint]} <Help text="It moves with the hand; its position and rotation below are its place on the hand (the wrist)." /> <CommandButton id="stage.object.letGo" text /></span></div>}
+      {o.kind !== 'scatter' && <>
       <Vec label="position" v={t.pos} onChange={(pos) => st().setTransform(o.id, { ...t, pos })} />
       <Vec label="rotation" v={t.rot} onChange={(rot) => st().setTransform(o.id, { ...t, rot })} step={1} />
-      <Vec label="scale" v={t.scale} onChange={(scale) => st().setTransform(o.id, { ...t, scale })} step={0.05} />
+      <Vec label="scale" v={t.scale} onChange={(scale) => st().setTransform(o.id, { ...t, scale })} step={0.05} /></>}
+      {o.kind === 'scatter' && <ScatterFields o={o} />}{/* K7b */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
       {o.kind === 'light' && <LightControls o={o} />}
@@ -1368,7 +1418,7 @@ function Viewport() {
     if (s.mode === 'record') return                                                    // C1: nothing is picked in Record
     const fig = s.object(s.selected)
     const p = eng.pick(e.clientX, e.clientY)
-    if (s.tool === 'path' && fig?.kind === 'mannequin') {                             // CA1: a click on the floor adds to the figure's path
+    if (s.tool === 'path' && (fig?.kind === 'mannequin' || fig?.kind === 'scatter')) {   // CA1: a click on the floor adds to the figure's path; K7b: to a scatter's place
       const at = eng.place(e.clientX, e.clientY)
       if (at) s.addPathPoint(fig.id, [at[0], at[2]])
       return

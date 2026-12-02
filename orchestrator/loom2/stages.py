@@ -25,7 +25,7 @@ SET_BLOCKS_V1: dict[str, list[tuple[tuple[float, float, float], tuple[float, flo
     "room": [((1.2, 0.8, 0.8), (1.9, 0.0, -1.8)), ((0.45, 0.48, 0.45), (0.0, 0.0, 0.0))],
     "street": [((1.0, 2.2, 0.4), (-3.2, 0.0, -2.0))],
 }
-Kind = Literal["mannequin", "set", "prop", "plane", "mesh", "light"]
+Kind = Literal["mannequin", "set", "prop", "plane", "mesh", "light", "scatter"]   # K7b: a scatter places figures (proto03 17 §2.2)
 
 # review K50: one lock per stage file (and per one-of-a-kind stage: a bench, the line-up, the animation bench), across every StageStore —
 # every read-modify-write of a stage holds its stage's lock, so an image set landing and the client's autosave take turns (the second
@@ -291,6 +291,7 @@ class StageObject(BaseModel):
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4: a mesh's model scaled to this height (metres); None = the GLB's own size
     place_set: PlaceSet | None = None              # CW6: a built set (kind set, preset `built`): its kind, sizes, parts and baked faces
     view_layer: str | None = None                  # K7a (proto03 17): the view layer it is rendered in; None = Main (the scene as a final splits it)
+    scatter: "ScatterSpec | None" = None           # K7b (proto03 17 §2.2): a scatter's settings (kind scatter): instances of entities, expanded by the client
 
 
 class StageCamera(BaseModel):
@@ -327,6 +328,56 @@ class BlockSource(BaseModel):
     kind: Literal["library", "template"]
     id: str
     clip: str = ""
+
+
+class ScatterEntity(BaseModel):
+    """K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its
+    shell copied when picked, kept in step by the client as a bound figure's are)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    profile_id: str
+    version: str | None = None
+    body: Body | None = None
+    shell: str | None = None                       # the shell asset (a figure's `shadow_proxy`)
+    detail: Literal["male", "female"] | None = None
+
+
+class ScatterSpec(BaseModel):
+    """K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the
+    actions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into
+    whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    entities: list[ScatterEntity] = Field(default_factory=list, max_length=16)   # none: plain mannequins
+    where: Literal["area", "path"] = "area"
+    points: list[list[float]] = Field(default_factory=lambda: [[-2.0, -2.0], [2.0, -2.0], [2.0, -5.0], [-2.0, -5.0]], max_length=64)   # [x, z] on the floor; fewer than an area's 3 or a path's 2: none placed yet (being drawn)
+    count: int = Field(6, ge=1, le=200)
+    seed: int = Field(1, ge=0, le=2_147_483_647)
+    actions: list[BlockSource] = Field(default_factory=list, max_length=8)        # none: they stand
+    heading: Literal["path", "towards", "away", "across"] = "towards"            # path: along it (where = path); else against the camera
+    spread: float = Field(20.0, ge=0.0, le=180.0)                                  # degrees about the heading
+    offset: int = Field(24, ge=0, le=240)                                          # each instance's start, within this many frames
+    speed: list[float] = Field(default_factory=lambda: [0.85, 1.15], min_length=2, max_length=2)
+    foot_lock: bool = True                                                         # the clips' feet planted as they step (a gliding clip: off), as a clip block's
+
+    @field_validator("points")
+    @classmethod
+    def _xz(cls, v: list[list[float]]) -> list[list[float]]:
+        import math
+        if any(len(p) != 2 or not all(math.isfinite(c) for c in p) for p in v):
+            raise ValueError("a scatter's point is x, z on the floor")
+        return v
+
+    @field_validator("speed")
+    @classmethod
+    def _speeds(cls, v: list[float]) -> list[float]:
+        if not (0.25 <= v[0] <= v[1] <= 4.0):
+            raise ValueError("a scatter's speed is a range within 0.25–4")
+        return v
+
+    @model_validator(mode="after")
+    def _area_or_path(self) -> "ScatterSpec":
+        if self.heading == "path" and self.where != "path":
+            raise ValueError("a scatter heads along a path only when it is placed along one")
+        return self
 
 
 class MotionBlock(BaseModel):
@@ -402,6 +453,9 @@ class ViewLayer(BaseModel):
     id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
     name: str = Field("View layer", min_length=1, max_length=80)
     shown: bool = True
+
+
+StageObject.model_rebuild()                        # K7b: `scatter` names ScatterSpec, defined after it
 
 
 class Stage(BaseModel):

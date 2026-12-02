@@ -8,7 +8,7 @@ import { formsOf, startingForms } from './shotSettings'
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: '', outfit: '', colours: [], marks: '', body: null, anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, body_fit_from: null, model_asset_id: null, height_m: null,
-  shell_asset_id: null, place_set: null, view_layer: null, ...extra }) as unknown as ProfileVersion
+  shell_asset_id: null, place_set: null, view_layer: null, scatter: null, ...extra }) as unknown as ProfileVersion
 
 describe('C0: the Clay readiness', () => {
   it('a figure owes its A-pose (a World picture), body and shell; the back view is optional', () => {

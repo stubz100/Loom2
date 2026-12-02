@@ -24679,6 +24679,180 @@
         "title": "SavedPanels",
         "type": "object"
       },
+      "ScatterEntity": {
+        "description": "K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its\nshell copied when picked, kept in step by the client as a bound figure's are).",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Body-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "shell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shell"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "profile_id",
+          "version",
+          "body",
+          "shell",
+          "detail"
+        ],
+        "title": "ScatterEntity",
+        "type": "object"
+      },
+      "ScatterSpec": {
+        "description": "K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the\nactions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into\nwhenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/BlockSource"
+            },
+            "maxItems": 8,
+            "title": "Actions",
+            "type": "array"
+          },
+          "count": {
+            "default": 6,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/ScatterEntity"
+            },
+            "maxItems": 16,
+            "title": "Entities",
+            "type": "array"
+          },
+          "foot_lock": {
+            "default": true,
+            "title": "Foot Lock",
+            "type": "boolean"
+          },
+          "heading": {
+            "default": "towards",
+            "enum": [
+              "path",
+              "towards",
+              "away",
+              "across"
+            ],
+            "title": "Heading",
+            "type": "string"
+          },
+          "offset": {
+            "default": 24,
+            "maximum": 240.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 64,
+            "title": "Points",
+            "type": "array"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "speed": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Speed",
+            "type": "array"
+          },
+          "spread": {
+            "default": 20.0,
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Spread",
+            "type": "number"
+          },
+          "where": {
+            "default": "area",
+            "enum": [
+              "area",
+              "path"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entities",
+          "where",
+          "points",
+          "count",
+          "seed",
+          "actions",
+          "heading",
+          "spread",
+          "offset",
+          "speed",
+          "foot_lock"
+        ],
+        "title": "ScatterSpec",
+        "type": "object"
+      },
       "SceneBody": {
         "description": "U4 (D157, 04 §2.1): an open version's scene.",
         "properties": {
@@ -28773,7 +28947,8 @@
               "prop",
               "plane",
               "mesh",
-              "light"
+              "light",
+              "scatter"
             ],
             "title": "Kind",
             "type": "string"
@@ -28929,6 +29104,16 @@
             ],
             "title": "Profile Id"
           },
+          "scatter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScatterSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shadow_proxy": {
             "anyOf": [
               {
@@ -29020,7 +29205,8 @@
           "things_document_id",
           "height_m",
           "place_set",
-          "view_layer"
+          "view_layer",
+          "scatter"
         ],
         "title": "StageObject",
         "type": "object"

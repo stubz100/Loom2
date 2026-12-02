@@ -26,7 +26,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   [16](16-k6-levels.md)) under way: K6a (the Shot level — a shot node opens as Scene · Lines · Draft · Post · Output) and K6b (Draft and Post inside
   Story, one breadcrumb from the episode) and K6c (the Flow on the levels' bar, RC1's recipe graph retired into the shot's level, the tab
   named Story) done 2026-12-02 — **K6 closed 2026-12-02**. K7 (view layers, Scatter, keys — [17](17-k7-layers-scatter-keys.md)) under way:
-  K7a (view layers: a part of the scene rendered alone as a layer of the final) done 2026-12-02. **Next: K7b** (Scatter).
+  K7a (view layers: a part of the scene rendered alone as a layer of the final) and K7b (Scatter: World's characters placed by count and
+  seed, walking — ordinary figures) done 2026-12-02; D213 (the author: the old crowd code goes, in K7d). **Next: K7c** (keys in Clay).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

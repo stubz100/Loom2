@@ -2,7 +2,7 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { Eraser, Layers3, PenLine, SquareDashed, SquarePen } from 'lucide-react'
+import { Eraser, Layers3, PenLine, Sparkles, SquareDashed, SquarePen, Users } from 'lucide-react'
 import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
@@ -77,7 +77,13 @@ registerCommands([
     hint: 'a key at the playhead on the layer drawn on, starting as a copy of the drawing that shows there — change it from here on', run: () => st().keySketch(true) },
   { id: 'stage.sketch.key.blank', scope: 'stage', label: 'Blank key here', icon: SquareDashed, placement: ['panel', 'context'], when: hasStage,
     hint: 'an empty key at the playhead on the layer drawn on — nothing shows from here until you draw', run: () => st().keySketch(false) },
-  { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length, run: () => st().clearPath(sel()!.id) },
+  { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length || !!sel()?.scatter?.points.length, run: () => st().clearPath(sel()!.id) },   // K7b: a scatter's place too
+  // K7b (proto03 17 §2.2): a scatter — instances of World's characters over an area or along a path, each walking a clip at its own offset and speed
+  { id: 'stage.add.scatter', scope: 'stage', label: 'Add scatter', icon: Sparkles, placement: ['panel', 'context'], when: hasStage,
+    hint: "figures of World's characters over a patch of floor or along a path, by count and seed, each walking a clip at its own offset and speed — ordinary figures, drawn again from the seed whenever the scene is read",
+    run: () => { st().addScatter(viewport.centre?.() ?? undefined) } },
+  { id: 'stage.scatter.makeFigures', scope: 'stage', label: 'Make them figures', icon: Users, placement: ['inspector', 'context'], when: () => sel()?.kind === 'scatter',
+    hint: "the scatter's figures written as figures of their own, with their walks — to move one by hand; the scatter goes", run: () => st().makeFigures(sel()!.id) },
   { id: 'stage.snap', scope: 'stage', label: 'Snap (0.25 m · 15°)', icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
   { id: 'stage.view.free', scope: 'stage', label: 'Free view', icon: Eye, placement: ['toolbar'], when: hasStage, run: () => st().setView('free') },
   { id: 'stage.view.camera', scope: 'stage', label: 'Camera view (look through)', icon: Video, keys: '0', placement: ['strip', 'panel', 'context'], when: () => hasStage() && !!st().activeCamera(), run: () => st().setView(st().view === 'camera' ? 'free' : 'camera') },
@@ -281,8 +287,8 @@ export function viewportMenu(onObject: boolean): MenuItem[] {
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),
       ...(sel()?.kind === 'set' && sel()?.profile_id ? [{ cmd: 'stage.figure.openInCast' }, { cmd: 'stage.set.things' }] : []),   // CW7: a bound set's way to its place; D180: its things
       ...(sel()?.kind === 'set' && sel()?.preset === 'image' ? [{ cmd: 'stage.set.toPlace' }] : []),
-      { cmd: 'stage.anim.keyObject' }, { cmd: 'stage.viewLayer.new' }, sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
-    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
+      { cmd: 'stage.anim.keyObject' }, { cmd: 'stage.viewLayer.new' }, ...(sel()?.kind === 'scatter' ? [{ cmd: 'stage.scatter.makeFigures' }, { cmd: 'stage.path.clear' }] : []), sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
+    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.add.scatter' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
       { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
       { cmd: 'stage.undo' }, { cmd: 'stage.redo' }, sep, { label: 'Stage', icon: Frame, items: [{ cmd: 'stage.rename' }, { cmd: 'stage.delete' }, sep, { cmd: 'stage.new' }] }]
 }

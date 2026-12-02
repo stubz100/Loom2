@@ -4752,6 +4752,50 @@ test("view layers (K7a, proto03 17): a crate put in a new view layer from its In
   expect(grey.plate).toBeLessThan(grey.view)                                                                   // Main's plate is the room
 })
 
+test("a Scatter (K7b, proto03 17): added from the Outliner, it draws its figures from a World character, walks the clip picked in Motion and places them by count and seed — ordinary figures, bound and walking at their own pace; on a view layer of its own, the final has them as that layer", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  await clayShot(page, `Scatter ${tag}`)
+  const who = await addCharacter(page)                                                                          // a figure on Main, and the character the crowd is drawn from
+  await section(page, 'motion')
+  const lib = page.locator('.motion-lib')
+  await lib.locator('.motion-file-head', { hasText: 'test_rig' }).click()
+  await lib.locator('.motion-clip', { hasText: 'Walk_RM' }).click()                                            // the clip they walk
+  await section(page, 'scene')
+  await page.locator('.lib-row[data-group="scatters"] button', { hasText: 'Add scatter' }).click()
+  const f = page.locator('[data-testid="scatter-fields"]')
+  await expect(f).toBeVisible()
+  await f.locator('[data-scatter-chars] button', { hasText: who.name }).click()
+  await f.locator('[data-scatter-clips] button', { hasText: 'the picked clip' }).click()
+  await f.getByLabel('count').fill('4')
+  await f.getByLabel('plant the feet').uncheck()                                                                // the test rig's hips glide without stepping (as the motion library's test)
+  type Obj = { id: string; kind: string; profile_id: string | null; transform: { pos: number[] }; scatter: { entities: { profile_id: string }[]; actions: { clip: string }[]; count: number } | null }
+  const stage = (await api<{ items: { id: string; name: string }[] }>('GET', '/stages')).items.find((s) => s.name === `Scatter ${tag}`)!
+  await expect.poll(async () => { const sc = (await api<{ objects: Obj[] }>('GET', `/stages/${stage.id}`)).objects.find((o) => o.kind === 'scatter')?.scatter
+    return sc ? `${sc.entities.map((e) => e.profile_id).join()} ${sc.actions.map((a) => a.clip).join()} ${sc.count}` : '' }, { timeout: 10_000 }).toBe(`${who.id} Walk_RM 4`)
+  // its figures: four, bound to the character, walking (their places move between frames)
+  const at = (fr: number) => page.evaluate((x) => (window as unknown as { __loom2Stage: { sampleAt: (f: number) => Promise<{ objects: Obj[] }> } }).__loom2Stage.sampleAt(x), fr)
+  const f0 = (await at(0)).objects.filter((o) => o.id.includes('~')), f48 = (await at(48)).objects.filter((o) => o.id.includes('~'))
+  expect(f0).toHaveLength(4)
+  expect(f0.every((o) => o.kind === 'mannequin' && o.profile_id === who.id)).toBe(true)
+  const moved = f0.filter((o, i) => Math.hypot(o.transform.pos[0] - f48[i].transform.pos[0], o.transform.pos[2] - f48[i].transform.pos[2]) > 0.2)
+  expect(moved.length).toBeGreaterThan(0)
+  await page.screenshot({ path: 'node_modules/.e2e/k7b-scatter.png' })
+  // a view layer of its own; the final has its figures as that layer
+  await page.locator('[data-testid="object-view-layer"]').selectOption('+')
+  await page.locator('.modal.ask input').fill('Crowd'); await page.locator('.modal.ask button.primary').click()
+  await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
+  await perfCardOf(page, 'Layered')
+  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await expect(page.locator('.modal.ask')).toContainText(/4 layers/)                                            // the plate, the character, the Crowd, the shadows
+  await page.locator('.modal.ask button.primary').click()
+  await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
+  type Fin = { layers: { id: string; kind: string; passes: Record<string, number> }[] }
+  const fin = (await api<{ items: Fin[] }>('GET', `/finals?stage_id=${stage.id}`)).items[0]
+  expect(fin.layers.map((l) => l.kind)).toEqual(['plate', 'figure', 'view', 'shadows'])
+  expect(fin.layers[2].passes).toEqual({ clay: 9, depth: 9, pose: 9 })
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

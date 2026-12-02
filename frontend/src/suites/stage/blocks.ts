@@ -7,6 +7,7 @@
 import { create } from 'zustand'
 import { http, unwrap } from '../../api/client'
 import type { StageDoc, StageObject } from '../../api/types'
+import { expanded } from './scatter'
 import { bodyHash, keyframesOf, sampleFigure, setBlockRuns, type BlockRun, type ObjectKey } from './anim'
 import { bodyDims } from './body'
 import { mirrorJoints } from './ik'
@@ -171,6 +172,7 @@ setBlockRuns(blockRuns)
 
 /** Every block of the document evaluated (a render waits for this before it samples its frames). */
 export async function blocksReady(doc: StageDoc): Promise<void> {
+  doc = expanded(doc)                                                   // K7b: a scatter's instances' walks too
   for (let pass = 0; pass < 64; pass++) {
     const k = keyframesOf(doc)
     for (const id of Object.keys(doc.tracks ?? {})) blockRuns(doc, id, k.objects[id])

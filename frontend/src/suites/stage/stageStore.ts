@@ -18,6 +18,7 @@ import { chainOf, clearArms, endsOf, mirrorPins, pinPose, poseContact, type End,
 import { docFrames, mirrorContacts, portable, resolvePins, toContact, type Contact, type Contacts, type Gaze } from './motion/contacts'
 import { setShellPoints } from './proxy'
 import type { Keypoint, WholeBody } from './passes'
+import { instancesOf } from './scatter'
 import { clampLength, sceneLength, sceneSeconds } from './sceneLength'
 import { profilesForMentions, useStory, versionPointsOfShell } from '../story/storyStore'
 import { navigate, type Layer } from '../../frame/router'
@@ -73,7 +74,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null }
 }
 /** CW6: a built set bound to a Cast place shows its version's set (pinned, else the current) — refitted, baked or filled, it follows;
  *  kept as it is while the place is not loaded or its version has no set. */
@@ -268,6 +269,12 @@ interface StageState {
   /** CA1: a point clicked on the floor added to the figure's path; the path cleared. */
   addPathPoint: (id: string, p: [number, number]) => void
   clearPath: (id: string) => void
+  /** K7b (proto03 17 §2.2): a scatter added — its area a 4 × 3 m patch of floor around `at` (the viewport's centre), facing the camera. */
+  addScatter: (at?: number[]) => string | null
+  /** K7b: a scatter's settings changed (its entities, place, count, seed, actions, heading, spread, offset, speed). */
+  setScatter: (id: string, patch: Partial<NonNullable<StageObject['scatter']>>) => void
+  /** K7b: *Make them figures* — the scatter's instances written as real figures with their walks (unlocked, to move by hand); the scatter goes. */
+  makeFigures: (id: string) => void
   /** C2 (P9): the path is an object — a point moved (dragged in the viewport, typed in the Inspector) or removed; the walk along it re-flows. */
   setPathPoint: (id: string, index: number, p: [number, number]) => void
   removePathPoint: (id: string, index: number) => void
@@ -652,8 +659,36 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!o) return
     get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: 'ease', transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose: keyedPose(o.pose) }), 'key object')   // review K56
   },
-  addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? { ...o, path: [...(o.path ?? []), [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]] } : o)) }), 'path point'),
-  clearPath: (id) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? { ...o, path: null, shadow_proxy: null } : o)) }), 'clear path'),
+  addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
+    const q = [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
+    if (o.id !== id) return o
+    if (o.kind === 'scatter' && o.scatter) return { ...o, scatter: { ...o.scatter, points: [...o.scatter.points, q] } }   // K7b: its area or path drawn on the floor
+    return { ...o, path: [...(o.path ?? []), q] }
+  }) }), 'path point'),
+  clearPath: (id) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id !== id ? o : o.kind === 'scatter' && o.scatter ? { ...o, scatter: { ...o.scatter, points: [] } }   // K7b: drawn again
+    : { ...o, path: null, shadow_proxy: null })) }), 'clear path'),
+  addScatter: (at) => {
+    const cur = get().current
+    if (!cur) return null
+    const [x, , z] = at ?? [0, 0, -3]
+    const o: StageObject = { ...newObject(cur, 'scatter', null, [0, 0, 0]), name: `Scatter ${cur.objects.filter((x) => x.kind === 'scatter').length + 1}`, pose: null, detail: null,
+      scatter: { entities: [], where: 'area', points: [[x - 2, z + 1.5], [x + 2, z + 1.5], [x + 2, z - 1.5], [x - 2, z - 1.5]], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], foot_lock: true } }
+    get().apply((d) => ({ ...d, objects: [...d.objects, o] }), 'add scatter')
+    get().select(o.id)
+    return o.id
+  },
+  setScatter: (id, patch) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.scatter ? { ...o, scatter: { ...o.scatter, ...patch } } : o)) }), 'scatter'),
+  makeFigures: (id) => {
+    const cur = get().current
+    const o = cur?.objects.find((x) => x.id === id)
+    if (!cur || !o || o.kind !== 'scatter') return
+    const made = instancesOf(o, cur)
+    const ids = new Map(made.objects.map((f) => [f.id, newId('fig')]))
+    const figs = made.objects.map((f) => ({ ...f, id: ids.get(f.id)!, locked: false }))
+    const tracks = Object.fromEntries(Object.entries(made.tracks).map(([k, bs]) => [ids.get(k)!, bs.map((b) => ({ ...b, id: newId('blk') }))]))
+    get().apply((d) => ({ ...d, objects: [...d.objects.filter((x) => x.id !== id), ...figs], tracks: { ...(d.tracks ?? {}), ...tracks } }), 'make them figures')
+    get().select(figs[0]?.id ?? null)
+  },
   setPathPoint: (id, index, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.path && index < o.path.length
     ? { ...o, path: o.path.map((q, i) => (i === index ? [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000] : q)) } : o)) }), 'path point'),   // C2 (P9)
   removePathPoint: (id, index) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => { if (o.id !== id || !o.path) return o; const path = o.path.filter((_q, i) => i !== index); return { ...o, path: path.length ? path : null } }) }), 'path point removed'),
@@ -1075,7 +1110,8 @@ export const useStage = create<StageState>()((set, get) => ({
   },
   undoEdit: () => { const u = get().undo; const cur = get().current; if (!u.length || !cur) return; const doc = undoneTo(u[u.length - 1], cur); set({ current: doc, undo: u.slice(0, -1), redo: [...get().redo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   redoEdit: () => { const r = get().redo; const cur = get().current; if (!r.length || !cur) return; const doc = undoneTo(r[r.length - 1], cur); set({ current: doc, redo: r.slice(0, -1), undo: [...get().undo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
-  select: (id) => { const same = !!id && id === get().selected                       // the same figure again keeps its joint and pose mode (the author, 2026-10-22)
+  select: (raw) => { const id = raw && raw.includes('~') ? raw.split('~')[0] : raw   // K7b: a pick on a scatter's instance picks the scatter
+    const same = !!id && id === get().selected                       // the same figure again keeps its joint and pose mode (the author, 2026-10-22)
     set({ selected: id, selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },   // the same figure again keeps its joint (the author, 2026-10-22)
   selectCamera: (id) => { set({ selected: null, selectedJoint: null, posing: false, selectedCamera: id, stageSelected: false, selectedLine: null }); if (id) get().setActiveCamera(id) },
   selectStage: () => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: true, selectedLine: null }),
@@ -1482,3 +1518,8 @@ export const st = () => useStage.getState()
 
 /** U1 (D157, 06 §5.3): the open stage per context (Shots: a shot's scene) — the stage a context had open is opened again on returning. */
 export const stageContext = contextSlot<string | null>(() => useStage.getState().current?.id ?? null, (id) => { if (id && useStage.getState().current?.id !== id) void useStage.getState().open(id) })
+
+/** K7b: a scatter's entity from a World character — its version, body and shell as a bound figure takes them (pinned version: the current). */
+export function scatterEntity(profileId: string): NonNullable<StageObject['scatter']>['entities'][number] {
+  return { profile_id: profileId, version: null, body: castBody(profileId, null) ?? null, shell: castShell(profileId, null) ?? null, detail: null }
+}

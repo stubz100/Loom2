@@ -917,6 +917,19 @@ export class StageEngine {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd060 }))
       bulb.userData.helper = true; g.add(bulb)
       body = g
+    } else if (o.kind === 'scatter') {
+      // K7b (proto03 17): a scatter draws only where it places — its area outlined on the floor, or its path — a helper (no pass shows it);
+      // its instances are figures of their own (scatter.ts expands them wherever the scene is read)
+      const g = new THREE.Group()
+      const pts = (o.scatter?.points ?? []).map((p) => new THREE.Vector3(p[0] - o.transform.pos[0], 0.02, p[1] - o.transform.pos[2]))
+      if (pts.length >= 2) {
+        const geo = new THREE.BufferGeometry().setFromPoints(pts)
+        const mat = new THREE.LineBasicMaterial({ color: 0x7ec8e3 })
+        const line = o.scatter?.where === 'area' ? new THREE.LineLoop(geo, mat) : new THREE.Line(geo, mat)
+        line.userData.helper = true
+        g.add(line)
+      }
+      body = g
     } else body = prop('block', this.clayMat)
     body.traverse((c) => { c.userData.stageId = o.id; const m = c as THREE.Mesh; if (m.isMesh && !c.userData.helper && o.kind !== 'plane' && !c.userData.unlit) { m.castShadow = true; m.receiveShadow = true } })
     holder.add(body)
@@ -1098,7 +1111,7 @@ export class StageEngine {
     const seen = new Set<string>()
     for (const o of doc.objects) {
       const pts = (o.path ?? []) as number[][]
-      if (o.kind !== 'mannequin' || !pts.length) continue
+      if (o.kind !== 'mannequin' || !pts.length || o.id.includes('~')) continue          // K7b: a scatter's figures walk generated paths — no guides, no handles
       seen.add(o.id)
       const key = JSON.stringify(pts)
       if (this.paths.get(o.id)?.key === key) continue
@@ -1469,7 +1482,7 @@ export class StageEngine {
     const hidden: THREE.Object3D[] = []
     const hide = (o: THREE.Object3D | undefined) => { if (o && o.visible) { o.visible = false; hidden.push(o) } }
     hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup)
-    for (const e of this.entries.values()) if (e.doc.kind === 'light') hide(e.body)                  // E23c: a light's marker is a guide
+    for (const e of this.entries.values()) if (e.doc.kind === 'light' || e.doc.kind === 'scatter') hide(e.body)   // E23c: a light's marker is a guide; K7b: a scatter's outline too
     for (const p of this.paths.values()) hide(p.obj)                                  // CA1: the floor paths are a guide
     for (const l of this.lights.values()) hide(l.aim)                                 // D110: a light's aim line is a guide
     for (const hlp of this.camHelpers.values()) hide(hlp)

@@ -6,7 +6,7 @@ scene setting; the Scatter object. Done when the crowd of [04](04-walkthrough.md
 with no new code.* The target is [03](03-target.md) §3.1 (view layers) and §10 (keys), and 04 §6.1 (Scatter: *"the one general piece … Blender's
 particle or geometry-node instancing, kept simple"*).
 
-**K7a done 2026-12-02** (§4). **Next: K7b** (Scatter).
+**K7a and K7b done 2026-12-02** (§4, §5). **Next: K7c** (keys in Clay).
 
 ## 1. What exists
 
@@ -71,13 +71,11 @@ A Scatter on the **Crowd** view layer is 04 §6.1's crowd: its view layer's clay
 | Wave | What | Done when |
 | --- | --- | --- |
 | **K7a · view layers** ✓ | `Stage.view_layers` and `StageObject.view_layer`; Main excludes the others; a final gets a layer per other view layer (its objects alone: clay, depth, pose on grey); the Outliner by view layer, the Inspector's pick, the right-click; *Scene pass* `view:<id>` | offline: a final's plan with a Crowd layer (Main without its objects); Vitest: the plan and the exclusion; e2e: two figures, one moved to *Crowd*, a final made — its Crowd layer's frames show only that figure |
-| **K7b · Scatter** | the object and its settings (entities, area or path, count, seed, actions, heading, offset, speed); `scatter.ts` (the seeded expansion into figures, in `sampleDoc`); its place drawn on the floor; *Make them figures* | Vitest: the expansion is pure, seeded and stable over frames; e2e: a Scatter of 6 over an area, its instances walking in the viewport and in the Crowd layer's passes |
+| **K7b · Scatter** ✓ | the object and its settings (entities, area or path, count, seed, actions, heading, offset, speed); `scatter.ts` (the seeded expansion into figures, in `sampleDoc`); its place drawn on the floor; *Make them figures* | Vitest: the expansion is pure, seeded and stable over frames; e2e: a Scatter of 6 over an area, its instances walking in the viewport and in the Crowd layer's passes |
 | **K7c · keys in Clay** | *Key it here* / *Clear key* / *Show in Curves* on Clay's declared properties; the values sampled in `sampleDoc`; the Curves view | Vitest: keyed values sampled with their eases; e2e: a light's intensity keyed at 0 and 48, the lane and the curve, the passes at 24 between |
-| **K7d · keys in Draft and Post; the crowd rig** | `keyable` declarations, the compositing nodes' keys applied per frame; the rig: on a second place (not E76's street), a Scatter of World's passers on the Crowd layer, its passes into the K0 group, run on the GPU | the crowd made with Scatter + the K0 group, on a second place, with no new code (07); screenshots to the author |
+| **K7d · keys in Draft and Post; the crowd rig; the old crowd removed** | `keyable` declarations, the compositing nodes' keys applied per frame; the rig: on a second place (not E76's street), a Scatter of World's passers on the Crowd layer, its passes into the K0 group, run on the GPU; then D213: D173's crowd clip and D174's walkers removed | the crowd made with Scatter + the K0 group, on a second place, with no new code (07); screenshots to the author |
 
-**Open for the author** (they decide what K7b retires, not this wave): D173's crowd clip on a face and D174's walkers are crowd-only code (04 §6.1
-counts 140 mentions in `place_sets.py`). Once a Scatter and the group make the crowd on the rig, are they removed (G7), or kept beside the Scatter
-for places that already use them?
+**Answered** (D213, the author 2026-12-02: *"Old crowd should be removed"*): D173's crowd clip on a face and D174's walkers are removed in K7d, once the Scatter and K0's group have made the crowd on the rig. That is the last step of K7d.
 
 ## 4. K7a as built (2026-12-02)
 
@@ -107,3 +105,35 @@ for places that already use them?
   - e2e *view layers*: a room, a figure and a crate. The crate goes into *Crowd* from its Inspector; the Outliner says it; the eye hides it.
     The final's layers are plate, figure, `view_vl1` and shadows, with the three passes. The view layer's clay is more than 85 % the clay's
     own grey (the crate alone), the plate's less (the room). Screenshot `k7a-view-layers.png`.
+
+## 5. K7b as built (2026-12-02)
+
+- **The record.** `stages.py`: the kind `scatter`, `StageObject.scatter: ScatterSpec`. Its settings:
+  - `entities` (each a World character with its version, body and shell copied when picked, as a bound figure takes them);
+  - `where` (area or path) and `points` (x, z on the floor; fewer than an area's 3 or a path's 2 is a place still being drawn: none placed);
+  - `count`, `seed`, `actions` (clip blocks' sources), `heading` (towards, away, across, along the path), `spread`, `offset`, `speed` (a range);
+  - `foot_lock` (the feet planted, as a block's; off for a clip whose figure glides).
+  The record refuses a heading along a path it is not on, a speed range the wrong way round, a point that is not x, z, and a count of 0.
+- **The expansion** (`suites/stage/scatter.ts`). `instancesOf` turns a scatter into figures with a seeded generator (mulberry32 over the
+  seed and the scatter's id):
+  - places inside the area (rejection sampling) or along the path (spaced, a little either side);
+  - headings against the scene's camera (or along the path) turned by the spread;
+  - an entity, a clip, a start within the offset and a speed within the range, each by the seed.
+  Each instance is a figure bound to its character (shell, body, detail), locked, an extra (`exact` off: on Main's plate), on its scatter's
+  view layer. It walks a floor path long enough for the scene, with one looping block (`loops` 0, `path`). `expanded(doc)` (memoised) adds
+  them; `sampleDoc`, `objectSampler`, `blocksReady` and `planFinal` read through it, so the viewport, the clips, the shells, the passes and a
+  final's layers treat them as figures (G7).
+- **The screen.**
+  - *Add scatter* (the Outliner's *Scatters*, the viewport's right-click) puts a 4 × 3 m area where the viewport looks.
+  - Its Inspector: the characters as chips; area or path; its place (Path draws it, *Clear the path* starts again); count; seed (↻ the next
+    arrangement); the clips (the Motion section's picked clip added, each removed by its ×); heading, spread, offset, speed; plant the feet.
+  - *Make them figures* writes the instances as real, unlocked figures with their walks, and the scatter goes.
+  - The viewport draws the area's outline or the path (a helper: no pass shows it), not the instances' generated paths. A pick on an
+    instance picks its scatter.
+- Tests:
+  - offline: `test_k7b_scatter.py` 1 (kept; a place being drawn kept; four refusals);
+  - Vitest: `scatter.test.ts` 3 (pure and seeded, inside the area, facing the camera, one looping walk each, both characters drawn, another
+    seed another arrangement; along a path; none while drawn; the same figures at every frame; on a view layer the final's layer is its
+    figures, none on Main's plate); the outliner's groups; the command audit;
+  - e2e *a Scatter*: added, a character and the test rig's Walk_RM picked, count 4. The record says so. At frames 0 and 48 four figures bound
+    to the character, walking. Put on *Crowd*, the final's layers are plate, the character, view and shadows. Screenshot `k7b-scatter.png`.

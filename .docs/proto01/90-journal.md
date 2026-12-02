@@ -18850,3 +18850,23 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
     right-click; the viewport hides a hidden layer, renders do not.
 - Tests: offline 1049 passed, Vitest 875, e2e 107/107 alone (first full run); typecheck/lint clean; OpenAPI updated.
 - Next: K7b (Scatter).
+
+## 2026-12-02 12:44 — K7b: Scatter — World's characters placed by count and seed, each walking a clip: ordinary figures; D213 recorded (proto03 17 §5)
+
+- D213 (the author, 2026-12-02: *"Old crowd should be removed"*): the crowd is a Scatter on its own view layer and K0's group. D173's crowd
+  clip on a face and D174's walkers are removed in K7d, once the crowd is made on the rig.
+- K7b, the record: `kind: scatter` + `ScatterSpec`:
+  - entities as a bound figure takes them;
+  - an area or a path (a place being drawn kept);
+  - count, seed, clips, heading, spread, offset, speed, plant the feet.
+- K7b, the expansion: `scatter.ts` — seeded, pure, memoised; the instances are figures bound to their characters, locked extras on the
+  scatter's view layer, walking one looping clip along a path long enough for the scene. `sampleDoc`, `objectSampler`, `blocksReady` and
+  `planFinal` read through it (nothing downstream knows the word crowd).
+- K7b, the screen:
+  - *Add scatter* (Outliner, right-click); the Inspector's characters, place, count, seed ↻, clips, heading, spread, offset, speed and plant
+    the feet; *Make them figures*;
+  - the outline drawn as a helper, no guides for generated paths, a pick on an instance picks its scatter.
+- Found on the way: the e2e's test rig glides without stepping, so a planted-feet walk never covered its path. Hence the scatter's own *plant
+  the feet*, as a clip block has (on by default; the motion library's test unticks it the same way).
+- Tests: offline 1050 passed, Vitest 878, e2e 108/108 alone (first full run); typecheck/lint clean; OpenAPI updated.
+- Next: K7c (keys in Clay: Key it here, Clear key, Curves).

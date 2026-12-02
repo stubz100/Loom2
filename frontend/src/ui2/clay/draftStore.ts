@@ -10,7 +10,7 @@
 // `graph.updated` of the draft refreshes it (its reader turns stale at once, K4a).
 import { createContext, useContext, useEffect } from 'react'
 import { create } from 'zustand'
-import { http, unwrap } from '../../api/client'
+import { ApiError, http, unwrap } from '../../api/client'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
 import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
@@ -136,16 +136,23 @@ function makeGraphStore(role: 'draft' | 'post') {
       timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
     },
     edit: async (f, where) => {
-      const { gid, graph, path } = get()
-      if (!gid || !graph) return false
-      const copy = structuredClone(graph) as Graph
-      try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`${what}: ${msg(e)}`); return false }
-      try {
-        const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid } }, body: { graph: copy as never, base: graph.revision } }))
-        set({ graph: g })
-        void get().refresh()
-        return true
-      } catch (e) { toast(`${what}: ${msg(e)}`); void get().refresh(); return false }
+      // K6a (the K3c flake, three times): a run's save can move the graph between the author's read and the edit's PUT (409) — the edit is
+      // made again, once, on the record as it stands now, instead of being lost behind an error
+      for (let attempt = 0; ; attempt++) {
+        const { gid, graph, path } = get()
+        if (!gid || !graph) return false
+        const copy = structuredClone(graph) as Graph
+        try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`${what}: ${msg(e)}`); return false }
+        try {
+          const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid } }, body: { graph: copy as never, base: graph.revision } }))
+          set({ graph: g })
+          void get().refresh()
+          return true
+        } catch (e) {
+          if (attempt === 0 && e instanceof ApiError && e.status === 409) { await get().refresh(); continue }
+          toast(`${what}: ${msg(e)}`); void get().refresh(); return false
+        }
+      }
     },
     addNode: async (kind, pos, wire) => {
       let id: string | null = null

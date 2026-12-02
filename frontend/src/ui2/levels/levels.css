@@ -1,0 +1,27 @@
+/* K6a (proto03 16): the levels of the node editor — the shared bar and the Shot level's parts. */
+.lv-level { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; }
+.lv-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg1); font-size: 12px; }
+.lv-bar .spacer { flex: 1; }
+.lv-crumbs { display: flex; align-items: center; gap: 2px; color: var(--fg2); }
+.lv-crumbs .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0 2px; font: inherit; }
+.lv-crumbs .link:disabled { color: var(--fg1); cursor: default; font-weight: 600; }
+.lv-canvas { flex: 1; min-height: 0; position: relative; }
+.lv-node { width: 200px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg1); font-size: 12px; cursor: default; }
+.lv-node.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.lv-node.none { opacity: .6; }
+.lv-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.lv-head .lbl { flex: 1; font-weight: 600; }
+.lv-thumb { height: 110px; display: grid; place-items: center; background: var(--bg0); color: var(--fg3); overflow: hidden; }
+.lv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lv-line { padding: 6px 8px; color: var(--fg2); line-height: 1.35; }
+.lv-node .badge, .lv-insp .badge { font-size: 10px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--line); color: var(--fg2); }
+.lv-node .badge.done, .lv-insp .badge.done { color: var(--ok, #5fb36b); border-color: currentColor; }
+.lv-node .badge.stale, .lv-insp .badge.stale, .lv-node .badge.waits, .lv-insp .badge.waits { color: var(--warn, #d9a441); border-color: currentColor; }
+.lv-node .badge.owed, .lv-insp .badge.owed, .lv-node .badge.running, .lv-insp .badge.running { color: var(--accent); border-color: currentColor; }
+.lv-insp { display: flex; flex-direction: column; gap: 10px; padding: 12px; font-size: 12px; }
+.lv-insp-head { display: flex; align-items: center; gap: 8px; }
+.lv-insp-head b { flex: 1; font-size: 13px; }
+.lv-insp img, .lv-insp video { width: 100%; border-radius: var(--radius); background: var(--bg0); }
+.lv-insp-line { margin: 0; color: var(--fg2); }
+.lv-insp-verbs { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.lv-insp .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-align: left; }

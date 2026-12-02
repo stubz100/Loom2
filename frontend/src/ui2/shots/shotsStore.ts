@@ -10,6 +10,7 @@ import { useStory } from '../../suites/story/storyStore'
 import type { FinalOwed } from '../../api/types'
 import { useClay, type ShotMode } from '../clay/clayStore'
 import { layerFromHash } from '../layers'
+import { useLevel } from '../levels/levelStore'
 
 export type ShotLevel = 'flow' | 'clay' | 'performance' | 'final'
 /** U4d (G13): the picture the header's words are shown for. */
@@ -17,15 +18,17 @@ export type WordsFor = 'still' | 'plate' | 'performance'
 export const LEVELS: { id: ShotLevel; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'clay', label: 'Clay' }, { id: 'performance', label: 'Performance' }, { id: 'final', label: 'Final' }]
 
 /** The hash's Shots place: #shots/<shot>/<level> (its parts optional). */
-export function placeOfHash(hash: string): { shot: string | null; level: ShotLevel } | null {
+export function placeOfHash(hash: string): { shot: string | null; level: ShotLevel; inside?: boolean } | null {
   const [layer, a, b] = hash.replace(/^#/, '').split('/')
   if (layer !== 'shots') return null
   const lv = (x: string | undefined) => LEVELS.find((l) => l.id === x)?.id
   if (lv(a)) return { shot: null, level: lv(a)! }
+  if (a && b === 'level') return { shot: a, level: 'flow', inside: true }        // K6a: the shot's level in the node editor
   return { shot: a || null, level: lv(b) ?? (a ? 'clay' : 'flow') }
 }
 const writeHash = (shot: string | null, level: ShotLevel): void => {
-  const h = shot ? `#shots/${shot}/${level}` : `#shots/${level}`
+  const inside = level === 'flow' && !!shot && useLevel.getState().shotId === shot      // K6a: the Flow showing that shot's level
+  const h = shot ? `#shots/${shot}/${inside ? 'level' : level}` : `#shots/${level}`
   if (location.hash !== h) history.replaceState(null, '', `${location.pathname}${location.search}${h}`)
 }
 
@@ -255,7 +258,10 @@ export function startShots(): () => void {
                                                                         // project loaded) — the hash read at the start no longer sends it back to the Flow
       if (layerFromHash(location.hash) !== 'shots') return               // RS5: the author left Shots meanwhile (Open in Clay ▸, another tab): its place is theirs
       const bare = location.hash.slice(1) === 'shots' || location.hash.slice(1) === 'shots/'   // the layer's tab, from another layer
-      if (from?.shot && useStory.getState().shots.some((x) => x.id === from.shot)) sh.open(from.shot, from.level)
+      if (from?.shot && useStory.getState().shots.some((x) => x.id === from.shot)) {
+        sh.open(from.shot, from.level)
+        if (from.inside) void import('../levels/levelStore').then((m) => m.useLevel.getState().openShot(from.shot!))   // K6a
+      }
       else if (from?.level && from.level !== 'flow' && !bare && useStory.getState().shotId) sh.setLevel(from.level)   // an old #shots/<shot>/<level> link: Clay's bench
       else sh.setLevel('flow')
     })

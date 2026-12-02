@@ -19,6 +19,7 @@ describe('Shots\' place (U4)', () => {
     expect(placeOfHash('#shots/flow')).toEqual({ shot: null, level: 'flow' })
     expect(placeOfHash('#shots/shot_1/performance')).toEqual({ shot: 'shot_1', level: 'performance' })
     expect(placeOfHash('#shots/shot_1')).toEqual({ shot: 'shot_1', level: 'clay' })
+    expect(placeOfHash('#shots/shot_1/level')).toEqual({ shot: 'shot_1', level: 'flow', inside: true })   // K6a: the shot's level in the Flow
     expect(placeOfHash('#world/character')).toBeNull()
   })
   it('a level reads with an old suite, and an old place lands on its level (Open the stage, Block it on a stage…)', () => {

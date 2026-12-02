@@ -10,6 +10,8 @@ import { PlayView } from '../../suites/story/StoryParts'
 import { useStory } from '../../suites/story/storyStore'
 import type { MenuItem } from '../../frame/commands'
 import { useShots } from './shotsStore'
+import { useLevel } from '../levels/levelStore'
+import { ShotLevelView } from '../levels/ShotLevelView'
 
 export function ShotsFlow({ paneItems }: { paneItems: MenuItem[] }) {
   const play = useStory((s) => s.play)
@@ -17,6 +19,8 @@ export function ShotsFlow({ paneItems }: { paneItems: MenuItem[] }) {
   const problems = useStory((s) => s.problems)
   const view = useShots((s) => s.flowView)
   const picked = useStory((s) => (s.shotId ? s.shots.find((x) => x.id === s.shotId) : undefined))
+  const inside = useLevel((s) => s.shotId)
+  if (inside && !play) return <div className="s-flow-wrap"><div className="s-flow"><ShotLevelView /></div><LinkStageSheet /></div>   // K6a: the shot's level in the editor
   return (
     <div className="s-flow-wrap">
       <div className="strip s-flow-strip" data-testid="shots-flow-strip">
@@ -35,7 +39,7 @@ export function ShotsFlow({ paneItems }: { paneItems: MenuItem[] }) {
       </div>
       <div className="s-flow">
         {play ? <PlayView /> : recipe ? <FlowRecipe /> : view === 'list' ? <div className="s-list shots-stage"><ShotsBoard />{picked && <ShotRecipe shotId={picked.id} version={picked.current} />}</div>
-          : <FlowCanvas onOpen={(id) => useShots.getState().open(id, 'clay')} paneItems={paneItems} />}
+          : <FlowCanvas onOpen={(id) => void useLevel.getState().openShot(id)} paneItems={paneItems} />}{/* K6a: a shot node opens its level */}
       </div>
       <LinkStageSheet />
     </div>

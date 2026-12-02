@@ -7,7 +7,7 @@ Pencil-like), for boarding a shot before or during 3D; a Scene pass* sketch *a n
 models take a scribble well on 16 GB). Done when a shot boarded with strokes only has its sketch pass read by a picture node on the rig;
 mouse-first drawing (no pen, D19).*
 
-**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b–K5e done the same day** (§5–§8) — **K5 closed 2026-12-01**: a shot boarded with strokes only became a still and a clip on the rig. The author's look owed.
+**K5a (the study, E81) done 2026-12-01 → D212** (§2); **K5b–K5e done the same day** (§5–§8) — **K5 closed 2026-12-01**: a shot boarded with strokes only became a still and a clip on the rig. The author's look 2026-12-02: D212 held.
 
 ## 1. What exists
 

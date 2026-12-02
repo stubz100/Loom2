@@ -4973,6 +4973,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shot Level Route
+         * @description K6a (D211, proto03 16): the shot's level in the node editor — Scene · Lines · Draft · Post · Output from the records, the two graphs'
+         *     states from their plans (what Draft shows), the wires fixed.
+         */
+        get: operations["shot_level_route_story_shots__sid__versions__vid__level_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/lipsync": {
         parameters: {
             query?: never;
@@ -12136,6 +12157,49 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** LevelEdge */
+        LevelEdge: {
+            /** From */
+            from: string;
+            /** To */
+            to: string;
+        };
+        /** LevelNode */
+        LevelNode: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "scene" | "lines" | "draft" | "post" | "output";
+            /** Label */
+            label: string;
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /** Ref */
+            ref: {
+                [key: string]: string;
+            };
+            /**
+             * State
+             * @default none
+             * @enum {string}
+             */
+            state: "done" | "stale" | "owed" | "running" | "waits" | "none";
+            /** Thumb */
+            thumb: string | null;
+            /**
+             * Video
+             * @default false
+             */
+            video: boolean;
+        };
         /** Library */
         Library: {
             /** Created At */
@@ -16433,6 +16497,19 @@ export interface components {
              * @default 0
              */
             stale: number;
+            /** Version */
+            version: string;
+        };
+        /** ShotLevel */
+        ShotLevel: {
+            /** Edges */
+            edges: components["schemas"]["LevelEdge"][];
+            /** Name */
+            name: string;
+            /** Nodes */
+            nodes: components["schemas"]["LevelNode"][];
+            /** Shot Id */
+            shot_id: string;
             /** Version */
             version: string;
         };
@@ -28562,6 +28639,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_level_route_story_shots__sid__versions__vid__level_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotLevel"];
                 };
             };
             /** @description Validation Error */

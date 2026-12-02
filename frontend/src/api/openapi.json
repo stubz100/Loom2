@@ -16010,6 +16010,103 @@
         "title": "LayoutReply",
         "type": "object"
       },
+      "LevelEdge": {
+        "properties": {
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "LevelEdge",
+        "type": "object"
+      },
+      "LevelNode": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "id": {
+            "enum": [
+              "scene",
+              "lines",
+              "draft",
+              "post",
+              "output"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "default": "",
+            "title": "Line",
+            "type": "string"
+          },
+          "ref": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Ref",
+            "type": "object"
+          },
+          "state": {
+            "default": "none",
+            "enum": [
+              "done",
+              "stale",
+              "owed",
+              "running",
+              "waits",
+              "none"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thumb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumb"
+          },
+          "video": {
+            "default": false,
+            "title": "Video",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "line",
+          "state",
+          "thumb",
+          "video",
+          "ref",
+          "counts"
+        ],
+        "title": "LevelNode",
+        "type": "object"
+      },
       "Library": {
         "properties": {
           "created_at": {
@@ -27035,6 +27132,45 @@
           "owed"
         ],
         "title": "ShotGraph",
+        "type": "object"
+      },
+      "ShotLevel": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/LevelEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/LevelNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "version",
+          "name",
+          "nodes",
+          "edges"
+        ],
+        "title": "ShotLevel",
         "type": "object"
       },
       "ShotList": {
@@ -48270,6 +48406,58 @@
           }
         },
         "summary": "Shot Finalize",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/level": {
+      "get": {
+        "description": "K6a (D211, proto03 16): the shot's level in the node editor — Scene · Lines · Draft · Post · Output from the records, the two graphs'\nstates from their plans (what Draft shows), the wires fixed.",
+        "operationId": "shot_level_route_story_shots__sid__versions__vid__level_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotLevel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Level Route",
         "tags": [
           "story"
         ]

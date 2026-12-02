@@ -839,7 +839,7 @@ export function nodeMenu(): MenuItem[] {
   const n = node()
   const into = sy().scenes.filter((s) => s.id !== n?.scene_id)                                      // RC2c: join a scene by its name
   const shot = !!n && (n.type === 'shot' || !!n.shot_id)                                            // W28 (= F19): a Choice, a Hub or a Jump is offered no shot's verbs
-  return [...(shot ? [{ cmd: 'story.flow.makeFrame' }, { cmd: 'story.flow.makeClip' }, sepItem, { cmd: 'story.flow.newShot' }, { cmd: 'story.flow.openShot' }, { cmd: 'story.flow.recipe' },
+  return [...(shot ? [{ cmd: 'story.flow.makeFrame' }, { cmd: 'story.flow.makeClip' }, sepItem, { cmd: 'story.flow.newShot' }, { cmd: 'story.level.openShot' }, { cmd: 'story.flow.openShot' }, { cmd: 'story.flow.recipe' },
       { cmd: 'story.flow.unbind' }, { cmd: 'story.flow.placeForward' }, { cmd: 'story.flow.sibling' }] : []),
     { cmd: 'story.scene.make' }, ...(into.length && n ? [{ label: 'Into the scene', icon: Group, items: into.map((s) => ({ label: s.name, run: () => void sy().sceneMembers(s.id, sceneTargets(), []) })) }] : []),
     { cmd: 'story.scene.leave' }, ...(shot ? [{ cmd: 'story.flow.ownCast' }, { cmd: 'story.flow.linkCast' }, { cmd: 'story.flow.saveTemplate' }, ...templateItems(n?.id ?? null, null), sepItem,

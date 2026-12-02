@@ -1,6 +1,6 @@
 // K3b (D210, proto03 13): Draft's pure parts — a node by its flat id, the run's work from the plan, the node editor's layout (columns by depth,
 // typed sockets, a group's state the worst of its nodes', one pick for the stack and the editor), and Draft as a shot mode in a link.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Graph, GraphKind, GraphPlan } from '../../api/types'
 import { placeOfHash } from './clayStore'
 import { draftWork, hasRuns, nodeAt, readsOf, shownTake, split, starterOf } from './draftStore'
@@ -106,5 +106,33 @@ describe('K4b: Post reads its draft', () => {
       { id: 'grp', kind: 'group', props: {}, inputs: {}, takes: [], graph: { nodes: [{ id: 'x', kind: 'graph_output', props: { graph_id: 'grf_e' }, inputs: {}, takes: [], graph: null }] } }] } as never
     expect(readsOf(g).sort()).toEqual(['grf_d', 'grf_e'])
     expect(readsOf(null)).toEqual([])
+  })
+})
+
+describe('K6a: an edit made again when a run moved the graph', () => {
+  const B = { host: '127.0.0.1', port: 8766, token: 't' }
+  afterEach(() => vi.unstubAllGlobals())
+  it('re-reads the graph after a 409 and puts the same edit on the newer revision, once', async () => {
+    const { setBackend } = await import('../../api/client')
+    const { useSession } = await import('../../store/session')
+    const { useDraft } = await import('./draftStore')
+    const g = (revision: number, label: string) => ({ schema_version: 1, id: 'grf_a', name: 'd', revision, output: null, nodes: [{ id: 'a', kind: 'note', label, props: {}, inputs: {}, takes: [], picked: null, at: null, graph: null }] })
+    const puts: { base: number; label: string }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      const method = input instanceof Request ? input.method : init?.method ?? 'GET'
+      if (method === 'PUT') {
+        const body = input instanceof Request ? await input.json() : JSON.parse(String(init?.body))
+        puts.push({ base: body.base, label: body.graph.nodes[0].label })
+        return puts.length === 1 ? Response.json({ detail: 'the graph is at revision 5, the edit was made from 4' }, { status: 409 }) : Response.json(g(6, body.graph.nodes[0].label))
+      }
+      if (url.pathname.endsWith('/plan')) return Response.json({ id: 'grf_a', revision: 5, problems: [], nodes: [], seconds: 0, vram_gb: 0, running: false, node: null })
+      return Response.json(g(5, 'saved by a run'))
+    }))
+    setBackend(B); useSession.setState({ backend: B })                                   // after the stub: the client takes fetch as it is then
+    useDraft.setState({ gid: 'grf_a', graph: g(4, 'old') as never, path: [] })
+    const ok = await useDraft.getState().edit((level) => { level[0].label = 'named' })
+    expect(ok).toBe(true)
+    expect(puts).toEqual([{ base: 4, label: 'named' }, { base: 5, label: 'named' }])   // the second from the newer record
   })
 })

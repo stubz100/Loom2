@@ -22,7 +22,9 @@ Started 2026-11-29 at `a685edc`. **Status:**
   under way: K5a (E81 → D212: Klein 9B reads a mouse sketch) and K5b (the sketch in the scene: layers, keys and strokes, Draw / Erase in
   Clay's viewport) and K5c (keyed on the timeline: the Sketch lanes, Key the drawing here, Blank key here) and K5d (the sketch pass, black on
   white; Redraw reads it as E81's Klein job; the starter *From a sketch*) and K5e (the rig: a board drawn with the mouse → Klein 9B's still in
-  39–55 s at 7.3 GB → Wan's clip) done 2026-12-01 — **K5 closed 2026-12-01**; the author's look owed.
+  39–55 s at 7.3 GB → Wan's clip) done 2026-12-01 — **K5 closed 2026-12-01**; the author's look 2026-12-02: D212 held. K6 (nodes on every level,
+  [16](16-k6-levels.md)) under way: K6a (the Shot level — a shot node opens as Scene · Lines · Draft · Post · Output) done 2026-12-02. **Next:
+  K6b** (Draft and Post inside).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

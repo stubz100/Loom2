@@ -4026,7 +4026,9 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect(page.locator('[data-testid="shots-scene"]')).toContainText('Camera 1')
   await expect(page.locator('[data-testid="shots-scene"] button')).toHaveCount(0)                              // nothing to set in Shots
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
-  await page.locator(`.react-flow__node[data-id="${a.id}"]`).dblclick()                                    // a Shot node's double-click opens its scene in Clay (C0: Clay's layer)
+  await page.locator(`.react-flow__node[data-id="${a.id}"]`).dblclick()                                    // K6a: a Shot node's double-click opens its level …
+  await expect(page.locator('[data-testid="shot-level"]')).toHaveAttribute('data-shot', a.shot_id!)
+  await page.locator('.lv-node[data-part="scene"]').dblclick()                                               // … whose Scene opens it in Clay (C0: Clay's layer)
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'scene')
   await expect(bench).toContainText(`Quay ${tag}`)
@@ -4606,6 +4608,53 @@ test("the sketch pass and its reader (K5d, D212 · proto03 15): Draft's From a s
   expect([job.recipe.kind, job.recipe.refs[0].asset_id]).toEqual(['t2i', entry.assets.sketch])                   // E81's Klein job: the sketch as image 1
   expect(job.recipe.prompt_text).toMatch(/^Image 1 is a rough sketch of this exact shot/)
   await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 90_000 })
+})
+
+test("the shot's level (K6a, D211 · proto03 16): a shot node's double-click opens the shot as its parts — Scene, Lines, Draft, Post, Output, each with its state and line; the picked part in the Inspector; the place kept over a reload; the breadcrumb and the node's right-click go between the episode and the shot", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Level ${tag}`, scene: 'new' })
+  const rev = (await api<{ nodes: { id: string; revision: number }[] }>('GET', '/story/flow')).nodes.find((n) => n.id === a.id)!.revision
+  await api('PATCH', `/story/flow/nodes/${a.id}`, { revision: rev, lines: [{ speaker: null, text: `Where is the ferry ${tag}?`, audio_asset_id: null, audio_text: null }] })
+  const gid = (await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})).versions[0].draft_graph_id
+  const g0 = await api<Record<string, unknown> & { revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, output: 'still', nodes: [{ id: 'still', kind: 'picture_asset', props: { asset_id: pic } }] } })
+  await api('POST', `/graphs/${gid}/run`)
+  await expect.poll(async () => (await api<{ nodes: { takes: unknown[] }[] }>('GET', `/graphs/${gid}`)).nodes[0].takes.length, { timeout: 20_000 }).toBe(1)
+  await openShell(page, 'shots/flow')
+  await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
+  await page.locator('.react-flow__node[data-id="' + a.id + '"]').dblclick()
+  const level = page.locator('[data-testid="shot-level"]')
+  await expect(level).toHaveAttribute('data-shot', a.shot_id)
+  const part = (id: string) => level.locator(`.lv-node[data-part="${id}"]`)
+  await expect(level.locator('.lv-node')).toHaveCount(5)
+  await expect(part('scene')).toHaveAttribute('data-state', 'done')
+  await expect(part('lines')).toHaveAttribute('data-state', 'owed')
+  await expect(part('lines').locator('[data-line]')).toHaveText('1 line · 0 voiced')
+  await expect(part('draft')).toHaveAttribute('data-state', 'done')
+  await expect(part('draft').locator('img')).toBeVisible()                                                     // its output's take
+  await expect(part('post')).toHaveAttribute('data-state', 'none')
+  await expect(part('output')).toHaveAttribute('data-state', 'owed')
+  await expect(level.locator('.react-flow__edge')).toHaveCount(4)                                              // Scene → Draft → Post → Output, Lines → Post
+  await expect(page.locator('[data-testid="level-bar"] [data-crumb="1"]')).toHaveText(`Level ${tag}`)
+  await part('draft').click()
+  const insp = page.locator('[data-testid="level-inspector"]')
+  await expect(insp).toHaveAttribute('data-part', 'draft')
+  await expect(insp.locator('[data-testid="level-picture"]')).toBeVisible()
+  await expect(insp.getByRole('button', { name: /^Open/ })).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/k6a-shot-level.png' })
+  expect(new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/level`)
+  await page.reload()                                                                                          // the place kept
+  await expect(page.locator('[data-testid="shot-level"]')).toHaveAttribute('data-shot', a.shot_id)
+  await page.locator('[data-testid="level-bar"] [data-crumb="0"]').click()                                     // the episode's crumb: back to the Flow
+  await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/flow`)
+  await page.locator('.react-flow__node[data-id="' + a.id + '"]').click({ button: 'right' })                  // the node's right-click: the same way in
+  await page.locator('.ctx-menu button', { hasText: "Open the shot's level" }).click()
+  await expect(page.locator('[data-testid="shot-level"]')).toHaveAttribute('data-shot', a.shot_id)
+  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()                            // ◂ Up
+  await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
 })
 
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {

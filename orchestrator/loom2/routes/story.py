@@ -22,6 +22,7 @@ from ..schemas import Deleted, VersionBin, ProfileAdded, LibraryChange, LibraryR
 from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
+from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, loops, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
@@ -1978,6 +1979,42 @@ async def shot_recipe_graph(svc: Svc, sid: str, version: str | None = None):
     rc0 = await asyncio.to_thread(recipe_state, v, reader)
     g = await asyncio.to_thread(_graph, svc, ws, store, s, v, rc0)
     return g.model_dump(by_alias=True)
+
+
+@router.get("/story/shots/{sid}/versions/{vid}/level", response_model=ShotLevel, response_model_by_alias=True)
+async def shot_level_route(svc: Svc, sid: str, vid: str):
+    """K6a (D211, proto03 16): the shot's level in the node editor — Scene · Lines · Draft · Post · Output from the records, the two graphs'
+    states from their plans (what Draft shows), the wires fixed."""
+    from ..clips import ClipStore
+    from ..nodegraph.store import GraphStore
+    from .graphs import graphs_plan
+    ws, _, _ = svc.require_project()
+    store = StoryStore(ws)
+    s = await asyncio.to_thread(store.shot, sid)
+    if s is None:
+        raise HTTPException(404, f"no shot {sid}")
+    try:
+        v = s.version(vid)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    stage = await asyncio.to_thread(StageStore(ws).get, v.stage_id) if v.stage_id else None
+    passes = next((p for p in (stage.passes if stage else []) if p.get("camera_id") == v.camera_id), None)
+    nodes = await asyncio.to_thread(store.flow_nodes)
+    node = next((n for n in nodes.values() if n.shot_id == s.id), None) or (nodes.get(s.owner_node) if s.owner_node else None)
+    gs = GraphStore(ws.path)
+    graphs: dict[str, Any] = {}
+    plans: dict[str, Any] = {}
+    for part, gid in (("draft", v.draft_graph_id), ("post", v.post_graph_id)):
+        g = await asyncio.to_thread(gs.get, gid) if gid else None
+        graphs[part] = g
+        plans[part] = await graphs_plan(svc, gid) if g is not None else None
+    clips = ClipStore(ws)
+
+    def clip_asset(cid: str) -> str | None:
+        c = clips.get(cid)
+        return c.asset_id if c else None
+    lv = shot_level(s, v, node=node, stage=stage, passes=passes, graphs=graphs, plans=plans, clip_asset=clip_asset)
+    return lv.model_dump(by_alias=True)
 
 
 @router.put("/story/shots/{sid}/versions/{vid}/settings", response_model=Shot)

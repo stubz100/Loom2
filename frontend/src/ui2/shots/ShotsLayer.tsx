@@ -13,6 +13,8 @@ import { useRouteRows } from './scene'
 import { ShotHeader } from './ShotHeader'
 import { LEVELS, startShots, useShots } from './shotsStore'
 import './shotsCommands'
+import '../levels/levelCommands'
+import { useLevel } from '../levels/levelStore'
 import '../world/world.css'
 import './shots.css'
 import { NoProject } from '../NoProject'
@@ -22,6 +24,7 @@ const ShotsFlow = lazy(() => import('./ShotsFlow').then((m) => ({ default: m.Sho
 const BoardPanel = lazy(() => import('../../suites/story/ShotsBoard').then((m) => ({ default: m.BoardPanel })))
 const FlowVariables = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.FlowVariables })))   // W23
 const StoryInspector = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.Inspector })))
+const LevelInspector = lazy(() => import('../levels/ShotLevelView').then((m) => ({ default: m.ShotLevelInspector })))   // K6a
 // C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there (shotsStore.openInClay). RS4 (D197): Performance and Final
 // are Clay's Process and Final (ui2/clay/ClayLayer.tsx) — the rail's two buttons open the shot there.
 
@@ -101,6 +104,7 @@ function LevelColumn() {
 export function ShotsLayer() {
   const project = useSession((s) => s.project)
   const level = useShots((s) => s.level)
+  const inside = useLevel((s) => s.shotId)
   useEffect(() => startShots(), [])
   if (!project?.open) return <div className="w-layer"><nav className="w-rail" /><section className="w-centre wide"><NoProject /></section></div>
   return (
@@ -110,7 +114,7 @@ export function ShotsLayer() {
         <Rail />
         <section className="w-left"><ShotHeader /><LevelColumn /></section>
         <section className="w-centre"><Centre /></section>
-        {level === 'flow' && <aside className="w-insp s-insp"><Suspense fallback={null}><StoryInspector /></Suspense></aside>}
+        {level === 'flow' && <aside className="w-insp s-insp"><Suspense fallback={null}>{inside ? <LevelInspector /> : <StoryInspector />}</Suspense></aside>}
       </div>
     </div>
   )

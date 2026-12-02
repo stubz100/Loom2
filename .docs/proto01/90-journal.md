@@ -18763,3 +18763,27 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   - a picture node shows once it is run (the sketch pass screenshot is taken after the still).
 - Tests: Vitest 874, e2e 104/104 alone; typecheck and lint clean.
 - **K5 closed.** D212 held on the rig; the author's look owed (the sheets and screenshots sent). Next per 07-plan: K6 (nodes on every level).
+
+## 2026-12-02 06:38 — K6a: the shot's level — a shot node opens as its parts (Scene · Lines · Draft · Post · Output); K6 started (proto03 16)
+
+- The author's look on D212 (2026-12-02): *"D212 held, let's carry on"*, recorded in the decision log, 15 and the README.
+- proto03 16 written: K6's design (one path Episode ▸ Shot ▸ Draft / Post ▸ Group, the breadcrumb, each level's own nodes, RC1 retired into
+  the Shot level, Shots → Story) and waves K6a–K6c.
+- K6a, the server: `shot_level.py` + `GET /story/shots/{sid}/versions/{vid}/level`.
+  - The five parts from the records, each with a state, a line and a picture; the wires fixed.
+  - Draft / Post states come from `graphs_plan`, as Draft shows them.
+- K6a, the client: `ui2/levels/`.
+  - The store (`#shots/<shot>/level`, live on graph and story events, following the shot picked elsewhere) and the view (the shared
+    `LevelBar` with the breadcrumb, the five parts, the Inspector).
+  - The commands: *Open the shot's level*, *Open*, *Render the stale ▶*, *Up*.
+  - A shot node's double-click opens its level; *Scene* opens Clay.
+- Found on the way: picking a part rebuilt the React Flow nodes without their sizes, so the second click of a double-click hit the pane (the
+  measured sizes are kept now, as FlowCanvas does).
+- Fixed: Draft's edit lost on a 409. K3c's *Draft, editing* failed for the third time (the first full e2e run of this wave: 104/105) with
+  *the graph is at revision 5, the edit was made from 4*: an Inspector edit was made from the record a run's save had just moved on.
+  - `draftStore.edit` now re-reads the graph after a 409 and makes the same edit once more on the newer record.
+  - The edits are functions of the record (a label, a prop, a wire, a place), so they apply to it as they did to the old one; only a second
+    409 is said.
+  - Vitest: the edit sent twice, the second from revision 5.
+- Tests: offline 1047 passed, Vitest 875, e2e 105/105 alone (the second full run; the first 104/105 — K3c's 409, fixed); typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K6b (Draft and Post inside the Story editor).

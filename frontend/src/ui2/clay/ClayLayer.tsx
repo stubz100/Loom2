@@ -41,7 +41,6 @@ const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((
 const PerfStrip = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Strip })))
 const PerfStage = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Stage })))
 const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessFoot })))
-const AnimateGraph = lazy(() => import('../../suites/story/recipe/AnimateGraph'))   // B2a (RC1b): the shot's recipe over Process and Final
 
 const RAIL = [{ id: 'shot', cmd: 'clay.rail.shot', Icon: Clapperboard }, { id: 'library', cmd: 'clay.rail.library', Icon: Film }] as const   // RS4 (Q5): Shot · Animations
 
@@ -54,18 +53,9 @@ function Rail() {
     if (!c) return null
     return <button key={id} className={`w-rail-btn${rail === id ? ' active' : ''}`} title={c.hint ? `${c.label} — ${c.hint}` : c.label} aria-label={c.label} data-rail={id}
       disabled={!isEnabled(c)} onClick={() => runCommand(cmd)}><Icon size={18} /></button>
-  })}{rail === 'shot' && <><div className="w-rail-sep" /><GraphToggle /></>}</nav>
+  })}</nav>
 }
 
-/** B2a (RC1b) → RS4: the shot's recipe graph over Process's and Final's viewer — on and off from the rail. */
-function GraphToggle() {
-  const on = useSession((s) => !!s.ui.graph)
-  const c = command('shots.graph')
-  if (!c) return null
-  const Icon = c.icon!
-  return <button className={`w-rail-btn${on ? ' active' : ''}`} title={`${c.label} — ${c.hint}`} aria-label={c.label} aria-pressed={on} data-level="graph"
-    disabled={!isEnabled(c)} onClick={() => runCommand(c.id)}><Icon size={18} /></button>
-}
 
 function LibraryHeader() {
   const view = useClay((s) => s.view)
@@ -235,15 +225,13 @@ function ShotBench() {
   const staged = useStory((st) => !!st.shotVersion()?.stage_id)
   const shot = useStory((st) => st.shotId)
   const project = useSession((x) => x.project)
-  const graph = useSession((x) => !!x.ui.graph)
   const sceneRev = useOpenScene()?.revision ?? null
   useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the rail's shots and their nodes
   const m = staged || mode === 'draft' ? mode : 'scene'                        // K3b: a draft needs no scene
   if (shot && m === 'draft') return <DraftBench />
   if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
-    <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div>
-      {graph && <Suspense fallback={null}><AnimateGraph /></Suspense>}</div></section>
+    <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div></div></section>
   </>
   if (!shot) return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
@@ -258,7 +246,7 @@ function ShotBench() {
         <ProcessFoot /></section>
       <section className="w-centre c-wide">
         <Suspense fallback={<div className="w-empty">Loading Process…</div>}>
-          <div className="strip s-clay-strip" data-testid="clay-process-strip"><PerfStrip /></div><div className="s-clay" data-testid="clay-process"><PerfStage />{graph && <AnimateGraph />}</div>
+          <div className="strip s-clay-strip" data-testid="clay-process-strip"><PerfStrip /></div><div className="s-clay" data-testid="clay-process"><PerfStage /></div>
         </Suspense>
       </section>
     </>

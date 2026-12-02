@@ -1,6 +1,6 @@
 // Animate commands (11 §9, 07 §3c, D32): one definition each for the transport buttons, the strip, the inspector verbs,
 // the right-click menus and the keys. Keys are accelerators for buttons that exist anyway.
-import { Workflow, ArrowLeftRight, Copy, Diff, SeparatorVertical, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
+import { ArrowLeftRight, Copy, Diff, SeparatorVertical, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, setReach, type Command, type MenuItem } from '../../frame/commands'
 import { http, unwrap, type ApiError } from '../../api/client'
 import { askText, useSession } from '../../store/session'
@@ -64,7 +64,6 @@ registerCommands([
   { id: 'anim.level.performance', scope: 'animate', label: 'Shots · Performance', keys: '2', placement: ['strip'], run: () => navigate({ suite: 'animate' }) },
   { id: 'anim.level.final', scope: 'animate', label: 'Shots · Final', keys: '3', placement: ['strip'], run: () => navigate({ suite: 'final' }) },
   // RC1 (D96, proto01_animate 28): the Graph — the For chip's shot's recipe over the viewer, in whichever mode is on
-  { id: 'anim.level.graph', scope: 'animate', label: "Animate · Graph (the shot's recipe)", icon: Workflow, keys: '4', placement: ['strip'], run: () => { const s = useSession.getState(); s.setUi({ graph: !s.ui.graph }) } },
   // D121 (AW3): the Shot stepper's steps — each opens the level and card where the step's verb is (the foot); the frame's is stage.frame.make
   { id: 'anim.step.passes', scope: 'animate', label: 'The passes (Shots · Clay)', icon: Layers, placement: ['panel'], run: () => navigate({ suite: 'stage' }) },
   { id: 'anim.step.clip', scope: 'animate', label: "The stage's clip (Performance · Stage clip)", icon: Clapperboard, placement: ['panel'], run: () => { useAnimRoute.getState().set('clip'); navigate({ suite: 'animate' }) } },

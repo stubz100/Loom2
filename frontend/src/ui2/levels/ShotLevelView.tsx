@@ -35,12 +35,13 @@ function Part({ data }: NodeProps<PartT>) {
 const nodeTypes = { part: Part }
 
 /** The bar every level shares: the breadcrumb (the episode first; each crumb a way back) and the level's commands. */
-export function LevelBar({ crumbs, children }: { crumbs: { label: string; go?: () => void }[]; children?: React.ReactNode }) {
+export function LevelBar({ crumbs, left, children, testid = 'level-bar' }: { crumbs: { label: string; go?: () => void }[]; left?: React.ReactNode; children?: React.ReactNode; testid?: string }) {
   return (
-    <div className="lv-bar" data-testid="level-bar">
+    <div className="lv-bar" data-testid={testid}>
       <nav className="lv-crumbs" aria-label="the levels opened">
         {crumbs.map((c, i) => <span key={i}>{i > 0 && ' ▸ '}<button type="button" className="link" disabled={!c.go} onClick={c.go} data-crumb={i}>{c.label}</button></span>)}
       </nav>
+      {left}
       <span className="spacer" />
       {children}
     </div>

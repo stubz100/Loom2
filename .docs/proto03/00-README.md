@@ -24,7 +24,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   white; Redraw reads it as E81's Klein job; the starter *From a sketch*) and K5e (the rig: a board drawn with the mouse → Klein 9B's still in
   39–55 s at 7.3 GB → Wan's clip) done 2026-12-01 — **K5 closed 2026-12-01**; the author's look 2026-12-02: D212 held. K6 (nodes on every level,
   [16](16-k6-levels.md)) under way: K6a (the Shot level — a shot node opens as Scene · Lines · Draft · Post · Output) and K6b (Draft and Post inside
-  Story, one breadcrumb from the episode) done 2026-12-02. **Next: K6c** (the Episode in the shell; RC1 retired; Shots → Story).
+  Story, one breadcrumb from the episode) and K6c (the Flow on the levels' bar, RC1's recipe graph retired into the shot's level, the tab
+  named Story) done 2026-12-02 — **K6 closed 2026-12-02**. **Next: K7** (keys, view layers, Scatter).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

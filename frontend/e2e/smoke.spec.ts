@@ -29,7 +29,7 @@ test('open the project: the Bin shows tiles and their thumbnails load; the Proje
   await projectTab.click()
   await expect(page.locator('.menu.project-menu')).toHaveCount(0)
   // D157: the layers in the work's order; Models & engine is a sheet in ☰
-  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Shots/, /^Episode/, /^Bin/])
+  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Story/, /^Episode/, /^Bin/])
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
   await page.locator('button[aria-label="app menu"]').click()
   await page.locator('.menu button', { hasText: 'Models & engine' }).click()
@@ -254,7 +254,7 @@ async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'p
   const mode = level === 'clay' ? 'scene' : level === 'performance' ? 'process' : 'final'
   const clay = page.locator('[data-testid="clay-layer"]')
   if (!(await clay.isVisible())) {                                                                     // RS5: from Shots, the ledger's Open in Clay ▸
-    if (!(await page.locator('[data-testid="shots-layer"]').isVisible())) await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+    if (!(await page.locator('[data-testid="shots-layer"]').isVisible())) await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
     await page.locator('[data-testid="shots-header"] button', { hasText: 'Open in Clay' }).click()
     await expect(clay).toHaveAttribute('data-rail', 'shot')
   }
@@ -1757,11 +1757,12 @@ test('a flow (17 / SY3, D85; U2 G5: a Shot with lines): the Strip adds Start, Sh
   await page.evaluate(() => (window as unknown as { __loom2Story: Hook }).__loom2Story.loadFlow())
   await expect(page.locator('.flow-node')).toHaveCount(0)
   const jobsBefore = (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
-  // the palette on the Strip (D32): three nodes, laid out in a row
-  await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Add Start"]').click()
+  // the level's Add ▾ on its bar (D32; K6c: the episode's bar is every level's): three nodes, laid out in a row
+  const add = async (what: string) => { await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Add"]').click(); await page.locator('.ctx-menu button', { hasText: `Add ${what}` }).first().click() }
+  await add('Start')
   await expect(page.locator('.flow-node.t-start')).toHaveCount(1)
-  await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Add Shot"]').click()                          // U2 (G5): a Dialogue is a Shot with lines
-  await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Add Choice"]').click()
+  await add('Shot')                                                                                                       // U2 (G5): a Dialogue is a Shot with lines
+  await add('Choice')
   await expect(page.locator('.flow-node')).toHaveCount(3)
   const start = page.locator('.flow-node.t-start'), choice = page.locator('.flow-node.t-choice')
   let dlg = page.locator('.flow-node.t-shot')
@@ -3709,7 +3710,7 @@ test('the cut from the Flow (D125 SP6): Assemble from the Flow… asks at the Ch
   expect(out.text.split('\n').map((f) => f.split('.').pop()).sort()).toEqual(['edl', 'fcpxml', 'srt', 'txt'])
 })
 
-test('the recipe graph in Animate (RC1b): Graph shows the For chip\'s shot as its parts — the character bound on the stage, the camera, the figure\'s motion, the clip, the take — and a node opens where it is made (the motion: Clay › Motion on the figure) (Shots, B2a)', async ({ page }) => {
+test("the shot's level in place of the recipe graph (K6c, was RC1b): the server's recipe record stays (the Flow cards' stale counts read it), Clay's rail has no Graph; the shot's level says the figure bound on the stage and the clip made, plays the take, and its Scene opens Clay (Story, B2a)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
   type NodeLite = { id: string; shot_id: string }
@@ -3727,34 +3728,31 @@ test('the recipe graph in Animate (RC1b): Graph shows the For chip\'s shot as it
   const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(n.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'graph' },
     stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: n.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
-  // the graph record
+  // the server's record, as before
   type G = { route: string; nodes: { id: string; state: string }[]; edges: { from: string; to: string }[] }
   const g = await api<G>('GET', `/story/shots/${n.shot_id}/graph`)
   const state = Object.fromEntries(g.nodes.map((x) => [x.id, x.state]))
-  expect(state[`character:${mara.id}`]).toBe('done')
-  expect(state[`motion:${fig}`]).toBe('done')
-  expect([state['step:clip'], state.take, state.camera]).toEqual(['done', 'done', 'done'])
-  expect(g.edges).toContainEqual({ from: 'step:clip', to: 'take' })
-  // the shot open at Performance in Shots → the rail's Graph
-  await openShell(page, `clay/shot/${n.shot_id}/process`)                                                  // RS4 (D197): the shot's Process on Clay's bench, the Graph on its rail
+  expect([state[`character:${mara.id}`], state[`motion:${fig}`], state['step:clip'], state.take]).toEqual(['done', 'done', 'done', 'done'])
+  // Clay's rail: no Graph
+  await openShell(page, `clay/shot/${n.shot_id}/process`)
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
-  await page.locator('.w-rail-btn[data-level="graph"]').click()
-  const graph = page.locator('[data-testid="animate-graph"]')
-  await expect(graph).toBeVisible()
-  await expect(graph.locator('.recipe-strip')).toContainText(`Graph ${tag}`)
-  for (const id of [`character:${mara.id}`, 'camera', `motion:${fig}`, 'step:clip', 'take']) await expect(graph.locator(`.recipe-node[data-id="${id}"]`)).toBeVisible()
-  await expect(graph.locator(`.recipe-node[data-id="motion:${fig}"] .badge`)).toHaveText('done')
-  // the motion opens Clay's Motion on its figure; the graph stays over the viewer until its pill turns it off
-  await graph.locator(`.recipe-node[data-id="motion:${fig}"]`).click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')              // C0 (D181): Clay's layer, the scene (RS4: the shot's)
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: { state: () => { selected: string | null } } }).__loom2Stage.state().selected)).toBe(fig)
-  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()               // back in Process the graph is still over the viewer
-  await expect(graph).toBeVisible()
-  await page.locator('.w-rail-btn[data-level="graph"]').click()
-  await expect(graph).toHaveCount(0)
+  await expect(page.locator('.w-rail-btn[data-level="graph"]')).toHaveCount(0)
+  await expect(page.locator('[data-testid="animate-graph"]')).toHaveCount(0)
+  // the shot's level: the figure on its stage, the clip as its output (played), the Scene into Clay
+  await openShell(page, `shots/${n.shot_id}/level`)
+  const level = page.locator('[data-testid="shot-level"]')
+  await expect(level).toHaveAttribute('data-shot', n.shot_id)
+  await expect(level.locator('.lv-node[data-part="scene"] [data-line]')).toContainText('1 figure')
+  await expect(level.locator('.lv-node[data-part="output"]')).toHaveAttribute('data-state', 'done')
+  await expect(level.locator('.lv-node[data-part="output"] [data-line]')).toHaveText('the clip')
+  await level.locator('.lv-node[data-part="output"]').click()
+  await expect(page.locator('[data-testid="level-inspector"] [data-testid="level-video"]')).toBeVisible()
+  await level.locator('.lv-node[data-part="scene"]').dblclick()
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'scene')
 })
 
-test('the recipe graph in Story and the Catalogue (RC1c): Open its recipe shows the node\'s shot in place of the Flow\'s canvas, the shot page has a Recipe section, a take\'s Show its recipe opens its shot, and Open the graph in Animate turns Animate\'s Graph on (Shots, B2a)', async ({ page }) => {
+test("the ways into a shot's level (K6c, was RC1c): the Flow Inspector's and the List view row's Open the shot's level; no recipe pane in place of the canvas and none under the board; the clip in its shot's home (Story, B2a)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
   type NodeLite = { id: string; shot_id: string }
@@ -3766,33 +3764,31 @@ test('the recipe graph in Story and the Catalogue (RC1c): Open its recipe shows 
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
   const clipId = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.clip_id!
   const clipAsset = (await api<{ asset_id: string }>('GET', `/clips/${clipId}`)).asset_id
-  // the Flow: the node's Open its recipe, in place of the canvas; The Flow brings the canvas back
-  await openShell(page, `shots/${n.shot_id}/flow`)                                                         // RS4: Shots is the Flow
+  // the Flow's Inspector
+  await openShell(page, `shots/${n.shot_id}/flow`)
   await page.locator('.w-rail-btn[data-level="flow"]').click()
   await page.waitForFunction(() => !!(window as unknown as { __loom2Story?: unknown }).__loom2Story)
   type Hook = { loadFlow: () => Promise<void>; selectNode: (id: string) => void }
   await page.evaluate(async (id) => { const h = (window as unknown as { __loom2Story: Hook }).__loom2Story; await h.loadFlow(); h.selectNode(id) }, n.id)   // the Flow loaded first
-  await page.locator('.s-insp button[title^="Open its recipe"]').click()
-  const pane = page.locator('[data-testid="flow-recipe"]')
-  await expect(pane).toBeVisible()
-  await expect(page.locator('[data-testid="flow-canvas"]')).toHaveCount(0)
-  for (const id of ['step:frame', 'step:clip', 'take']) await expect(pane.locator(`.recipe-node[data-id="${id}"]`)).toBeVisible()
-  await expect(pane.locator('.recipe-node[data-id="step:clip"] .badge')).toHaveText('done')
-  await expect(pane.locator('.recipe-node[data-id="step:frame"] .badge')).toHaveText('owed')
-  await pane.locator('.recipe-strip button[title^="The Flow"]').click()
+  await expect(page.locator('.s-insp button[title^="Open its recipe"]')).toHaveCount(0)                    // retired
+  await page.locator(`.s-insp button[title^="Open the shot's level"]`).click()
+  const level = page.locator('[data-testid="shot-level"]')
+  await expect(level).toHaveAttribute('data-shot', n.shot_id)
+  await expect(level.locator('.lv-node[data-part="output"]')).toHaveAttribute('data-state', 'done')
+  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
-  // the List view: the picked shot's Recipe under the board
+  await expect(page.locator('[data-testid="shots-flow-strip"] [data-crumb="0"]')).toBeVisible()                  // the episode's bar: its crumb, the views, Add
+  await page.screenshot({ path: 'node_modules/.e2e/k6c-episode.png' })
+  // the List view: no recipe under the board; the row's right-click opens the shot's level
   await page.locator('[data-testid="shots-flow-strip"] button', { hasText: 'List' }).click()
   await page.locator(`.shots-board tr.row[data-id="${n.shot_id}"] td.name`).click()
-  await expect(page.locator('.shot-recipe .recipe-node[data-id="take"]')).toBeVisible()
-  // the Bin: the clip is in its shot's home, and Open its shot ▸ opens it (U2e, U8)
-  expect((await api<{ path: string }>('GET', `/bin/things/${clipAsset}`)).path).toBe(`shots/${n.shot_id}`)                  // D205: the shot's own home
-  // Open the graph in Animate: the For chip on the shot and the Graph on
+  await expect(page.locator('.shot-recipe')).toHaveCount(0)
   await page.locator(`.shots-board tr.row[data-id="${n.shot_id}"] td.name`).click({ button: 'right' })
-  await page.locator('.ctx-menu button.item', { hasText: 'Open its graph' }).click()
-  await expect(page.locator('[data-testid="animate-graph"]')).toBeVisible()
-  await expect(page.locator('[data-testid="animate-graph"] .recipe-strip')).toContainText(`Rec ${tag}`)
-  await page.locator('.w-rail-btn[data-level="graph"]').click()
+  await expect(page.locator('.ctx-menu button.item', { hasText: 'Open its graph' })).toHaveCount(0)
+  await page.locator('.ctx-menu button.item', { hasText: "Open the shot's level" }).click()
+  await expect(level).toHaveAttribute('data-shot', n.shot_id)
+  // the Bin: the clip is in its shot's home (U2e, U8)
+  expect((await api<{ path: string }>('GET', `/bin/things/${clipAsset}`)).path).toBe(`shots/${n.shot_id}`)                  // D205: the shot's own home
 })
 
 test('a prop held in a hand (D129 · HP1): a prop goes into a figure\'s right hand from its right-click, follows the hand when the pose changes, and is taken out where it stands (Shots, B2a)', async ({ page }) => {
@@ -4019,7 +4015,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await railShot(b.shot_id!).click()                                                                        // a shot on the rail opens in the mode last used
   await expect(bench).toContainText(`Pier ${tag}`)
   await expect.poll(() => new URL(page.url()).hash).toBe(`#clay/shot/${b.shot_id}/process`)
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   const head = page.locator('[data-testid="shots-header"]')
   await expect(head).toContainText(`Pier ${tag}`)
   await expect(page.locator('[data-testid="shots-scene"]')).toContainText(`Pier ${tag}`)                    // RS5: the ledger says the shot's own scene (RS3: another angle's copy, named after it) and the camera
@@ -4032,7 +4028,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'scene')
   await expect(bench).toContainText(`Quay ${tag}`)
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // RS4: Shots shows the shot open on the bench
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()                                    // RS4: Shots shows the shot open on the bench
   await expect(head).toContainText(`Quay ${tag}`)
   await page.locator('.s-new button', { hasText: 'New shot' }).click()
   await page.locator('.ctx-menu button', { hasText: /^Another angle/ }).click()                            // RS3 (D197 Q2): a copy of the scene
@@ -4044,7 +4040,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   const stages = new Set((await shots()).map((s) => s.versions[0].stage_id).filter(Boolean))
   expect(stages.size).toBe((await shots()).filter((s) => s.versions[0].stage_id).length)                  // every shot its own scene
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')            // C0 (D181): a new shot opens its scene in Clay
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()                                    // back in Shots the new shot is the open one
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()                                    // back in Shots the new shot is the open one
   await expect(page.locator('.s-card.active')).not.toHaveAttribute('data-id', a.shot_id!)
   // U4c (04 §2.1): the header's scene menu gives the open shot a scene of its own; its range on the scene's timeline
   const c = (await shots()).find((s) => (s as ShotLite & { name: string }).name === 'Close on her')!
@@ -4057,7 +4053,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await page.locator('.ctx-menu .item.sub', { hasText: 'Start the scene again' }).hover()
   await page.locator('.ctx-menu button', { hasText: /^An empty scene/ }).click()
   await expect.poll(async () => (await shots()).find((s) => s.id === c.id)!.versions[0].stage_id, { timeout: 10_000 }).not.toBe(was)
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(page.locator('[data-testid="shots-range"] input')).toHaveCount(0)                            // RS3 (Q2b): the scene's frames, said
   await expect(page.locator('[data-testid="shots-range"]')).toContainText('frames 0–')
   // U4d (G13, 04 §6) → RS5: this shot's own words, kept with its version, are a part of what its pictures are told — in Clay's Process, where the models read them
@@ -4090,7 +4086,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect.poll(async () => (await api<{ range: { end: number } }>('GET', `/stages/${sc}`)).range.end, { timeout: 10_000 })   // RS3: the scene's range runs to the line's end
     .toBe(Math.round((words / 2.6) * 24) - 1)                                                              // the unvoiced line timed by its words, from frame 0
   await expect(page.locator('[data-testid="clay-outlast"]')).toHaveCount(0)
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(outlast).toHaveCount(0)
   await toLevel(page, 'clay')                                                                               // C0 (D181): the line on the scene's track, in Clay's layer
   await expect(page.locator('.tl-bar.line')).toContainText('narrator: Do you know whose seal')
@@ -5493,7 +5489,7 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   const mine = shots.find((x) => x.name === 'The quay' || (x.owner_node && g.nodes.some((n) => n.id === x.owner_node)))!
   expect(g.edges.some((e) => e.from === g.start && e.to === mine.owner_node) || first.start !== null).toBe(true)   // Start → the first shot (a Flow with a Start already keeps it)
   // the ledger (RS5: read-only): the performance row's method — set in Clay's Process — and the final row
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(page.locator('[data-testid="shots-header"]')).toContainText('The quay')
   const perf = page.locator('[data-testid="shots-row-performance"]')
   await expect(perf).toHaveAttribute('data-method', 'layered')
@@ -5502,7 +5498,7 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await perf.locator('button', { hasText: 'takes ▸' }).click()                                              // Clay's Process: the card is the method
   await page.locator('.perf-cards button', { hasText: 'One pass' }).click()
   await expect.poll(async () => (await api<{ versions: { method: string | null }[] }>('GET', `/story/shots/${mine.id}`)).versions[0].method, { timeout: 10_000 }).toBe('one_pass')
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(perf).toHaveAttribute('data-method', 'one_pass')
   const fin = page.locator('[data-testid="shots-row-final"]')
   await expect(fin).toHaveAttribute('data-state', 'none')
@@ -5510,7 +5506,7 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await fin.locator('button', { hasText: 'Post ▸' }).click()
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()                                     // PO0 (D204): the shot's Post
   await expect(page.locator('[data-testid="post-strip"]')).toBeVisible()
-  await page.locator('nav.tabs button.tab', { hasText: 'Shots' }).click()
+  await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   // Play: the cards' current pictures in order over the centre — this shot has nothing yet, the player says so; Stop
   await page.locator('.s-new button', { hasText: 'Play' }).click()
   const player = page.locator('[data-testid="shots-player"]')

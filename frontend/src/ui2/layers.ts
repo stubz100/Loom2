@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { currentPlace, layerOf, onNavigate, settleSuite, type Layer, type Place } from '../frame/router'
 
 export const LAYERS: { id: Layer; label: string; key: string }[] = [
-  { id: 'world', label: 'World', key: '1' }, { id: 'clay', label: 'Clay', key: '2' }, { id: 'post', label: 'Post', key: '3' }, { id: 'shots', label: 'Shots', key: '4' }, { id: 'episode', label: 'Episode', key: '5' },
+  { id: 'world', label: 'World', key: '1' }, { id: 'clay', label: 'Clay', key: '2' }, { id: 'post', label: 'Post', key: '3' }, { id: 'shots', label: 'Story', key: '4' }, { id: 'episode', label: 'Episode', key: '5' },
   { id: 'bin', label: 'Bin', key: '6' },   // PO0 (D204): Post after Clay — the order of the work
 ]
 

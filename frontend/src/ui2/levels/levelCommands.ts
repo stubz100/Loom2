@@ -10,7 +10,8 @@ import { useLevel, type PartId } from './levelStore'
 
 const lv = () => useLevel.getState()
 const part = () => { const { level, picked } = lv(); return level?.nodes.find((n) => n.id === picked) ?? null }
-const flowShot = () => { const st = useStory.getState(); return st.nodeId ? st.flowNodes[st.nodeId]?.shot_id ?? null : null }
+// the shot of the Flow node picked, else the shot picked (a board row, the shot page) — K6c: every way in that the recipe graph had
+const flowShot = () => { const st = useStory.getState(); return (st.nodeId ? st.flowNodes[st.nodeId]?.shot_id : null) ?? st.shotId ?? null }
 
 /** A part opened — where it is made (K6b brings Draft and Post inside the editor). */
 export async function openPart(id: PartId): Promise<void> {
@@ -34,7 +35,7 @@ export async function openPart(id: PartId): Promise<void> {
 registerCommands([
   { id: 'story.level.openShot', scope: 'shots', label: "Open the shot's level", icon: Network, placement: ['context', 'panel'], when: () => !!flowShot(),
     hint: "the shot as its parts — Scene, Lines, Draft, Post, Output — each with what it holds and its state (double-click a shot node)",
-    run: () => { const s = flowShot(); if (s) void lv().openShot(s) } },
+    run: () => { const s = flowShot(); if (s) void import('./LevelCrumbs').then((m) => m.goLevel('shot', s)) } },   // from any layer: Story at the shot's level
   { id: 'story.level.up', scope: 'shots', label: 'Up', icon: ArrowUpLeft, keys: 'Backspace', placement: ['panel', 'context'], when: () => !!lv().shotId,
     hint: 'one level up — back to the episode', run: () => lv().up() },
   { id: 'story.level.open', scope: 'shots', label: 'Open', icon: FolderOpen, placement: ['panel', 'context'], when: () => !!part() && part()!.id !== 'output',

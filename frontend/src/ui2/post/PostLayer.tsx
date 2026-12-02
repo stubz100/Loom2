@@ -29,7 +29,6 @@ const PostStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) 
 const PostViewer = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalViewer })))
 const PostFoot = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalFoot })))
 const PostInspector = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.LayerInspector })))
-const AnimateGraph = lazy(() => import('../../suites/story/recipe/AnimateGraph'))   // the shot's recipe graph over the viewer (as it was over Final)
 
 /** The shot in Post: its name (▾ the route's shots, opened here), the recipe graph's toggle, and the way back to Clay. */
 function PostHeader() {
@@ -84,7 +83,6 @@ function PostGraphBench() {
 export function PostLayer() {
   const project = useSession((s) => s.project)
   const shot = useStory((s) => s.shotId)
-  const graph = useSession((s) => !!s.ui.graph)
   const tab = useRailState((r) => r.active.final) ?? 'shot'
   const view = usePostView((x) => x.view)
   useEffect(() => startPost(), [])
@@ -103,7 +101,7 @@ export function PostLayer() {
         <section className="w-centre p-centre">
           {shot ? <Suspense fallback={<div className="w-empty">Loading Post…</div>}>
             <div className="strip p-strip" data-testid="post-strip"><PostStrip /></div>
-            <div className="p-viewer" data-testid="post-viewer"><PostViewer />{graph && <AnimateGraph />}</div>
+            <div className="p-viewer" data-testid="post-viewer"><PostViewer /></div>
           </Suspense> : <div className="w-empty">No shot open</div>}
         </section>
         <Part label="The layer" quiet="hide" fallback={<aside className="w-insp p-insp" />}>

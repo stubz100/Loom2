@@ -18805,3 +18805,27 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   (its wait now ends the run before the client closes). A third run with `-rw` came back clean, so which test's thread raises it is
   not known yet.
 - Next: K6c (the Flow in the shared shell, RC1's overlay retired into the Shot level, Shots named Story).
+
+## 2026-12-02 08:13 — K6c: the episode on the levels' bar, RC1's recipe graph retired, Shots → Story — K6 closed (proto03 16 §6)
+
+- The Flow's strip is the levels' bar: the episode's crumb, Canvas / List, **Add ▾** (the node types and templates, in place of eight
+  buttons), the problems, Voice all, Validate, Play, Fit. The canvas keeps its own story nodes.
+- RC1's read-only recipe graph is gone from the client: Clay's rail Graph and overlay, Post's overlay, Animate's `4`, *Open its recipe*,
+  the List view's recipe, *Open its graph*, the shot page's Recipe; `suites/story/recipe/` removed.
+  - Every way in now opens the shot's level (*Open the shot's level*, from any layer).
+  - The server's graph route stays for the cards' stale counts.
+- The tab is **Story** (Q3b): the top bar, Ctrl+4, the rail, the help, the keyboard scope.
+  - The address stays `#shots/…` and the layer id `shots`: no link or e2e address moves, and the author sees no difference (16 §6 records the
+    change from §2.1).
+  - The Bin's *Shots* home keeps its name until K8.
+- e2e:
+  - The Flow's adds go through Add ▾; nine tab clicks say Story.
+  - RC1b and RC1c were rewritten to the shot's level: no Graph on Clay's rail; the level says *1 figure* and *the clip*, plays the take and
+    opens Clay from Scene; the Inspector's and the List row's *Open the shot's level*; no recipe pane or entry left.
+- Seen once: Vitest reported an unhandled `EnvironmentTeardownError`. The Story store's dynamic import of `episodeVerbs` landed after
+  `session.test.ts` had torn down. Two reruns were clean; it is a timing race, not this change.
+- Still open: the offline suite's `PytestUnhandledThreadExceptionWarning` came again (three of today's four runs, none with `-rw`). It is
+  the next thing to find, before K7.
+- Tests: offline 1047 passed (1 warning), Vitest 873, e2e 106/106 alone (the second full run; the first 104/106 — a tab regex still saying Shots, fixed; the drawer's known flake, passed alone); typecheck/lint/agent docs clean.
+- **K6 closed**: every level reached by double-click and the breadcrumb (episode ▸ shot ▸ Draft / Post ▸ group), the Flow's scenarios on
+  the new editor. Next per 07-plan: K7 (keys, view layers, Scatter).

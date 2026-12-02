@@ -8,7 +8,7 @@ import { askConfirm } from '../store/session'
 import { commandsFor, defaultKeysOf, keyLabel, type Scope } from './commands'
 import { chordFromEvent, remap, resetAllKeys, resetKey, useKeymap } from './keymap'
 
-const SCOPES: [Scope, string][] = [['global', 'Everywhere'], ['world', 'World'], ['story', 'Story'], ['generate', 'Make and Sketches'], ['edit', 'Edit'], ['shots', 'Shots'], ['stage', 'Clay'], ['animate', 'Performance and Final'], ['models', 'Models'], ['bin', 'Bin']]   // D90 (01 §11.7): Stage and Story were missing; B2 (D159): the layers' names
+const SCOPES: [Scope, string][] = [['global', 'Everywhere'], ['world', 'World'], ['story', 'Story'], ['generate', 'Make and Sketches'], ['edit', 'Edit'], ['shots', 'Story · its levels'], ['stage', 'Clay'], ['animate', 'Performance and Final'], ['models', 'Models'], ['bin', 'Bin']]   // D90 (01 §11.7): Stage and Story were missing; B2 (D159): the layers' names
 
 export function KeyboardSettings() {
   const overrides = useKeymap((s) => s.overrides)

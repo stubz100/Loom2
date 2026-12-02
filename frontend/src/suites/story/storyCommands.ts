@@ -730,15 +730,7 @@ const cmds: Command[] = [
   { id: 'story.flow.sibling', scope: 'story', label: 'New Shot from this Shot', icon: CopyPlus, placement: ['inspector', 'context'],
     hint: 'a sibling in its scene (one is made around the two when it has none): the stage, the place, the pinned cast and the board shared; the lines, a camera of its own and the route copied to change',
     when: () => visual() && !!node()?.shot_id && !sy().play, run: () => { const n = node(); if (n) void sy().newShotFrom(n.id) } },
-  // RC1 (proto01_animate 28): a node's shot as its recipe graph, in place of the canvas; the same graph in Animate
-  { id: 'story.flow.recipe', scope: 'story', label: 'Open its recipe', icon: Workflow, hint: "the shot's recipe as a graph, here in place of the canvas — what it is made of, what is stale",
-    placement: ['inspector', 'context'], when: () => !!node()?.shot_id && !sy().play, run: () => { const n = node(); if (n) sy().setFlowRecipe(n.id) } },
-  { id: 'story.flow.recipeClose', scope: 'story', label: 'The Flow', icon: ArrowLeft, hint: 'back to the canvas', placement: ['strip'], when: () => !!sy().flowRecipe, run: () => sy().setFlowRecipe(null) },
-  { id: 'story.shot.graphInAnimate', scope: 'story', label: 'Open its graph', icon: Workflow, hint: "the Graph on this shot's level (its recipe): a node opens where it is made",
-    placement: ['strip', 'inspector', 'context'], when: () => !!shot() && !!shotVersion(),
-    run: () => { const s = shot(); const v = shotVersion(); if (!s || !v) return
-      useSession.getState().setUi({ graph: true })
-      void import('../../ui2/shots/shotsStore').then((m) => m.useShots.getState().open(s.id, 'performance')) } },   // B2a: the shot at Performance in Shots, the Graph over it
+  // K6c (proto03 16): RC1's recipe graph (Open its recipe, Open its graph) retired — the shot's level shows what a shot is made of
   { id: 'story.flow.openShot', scope: 'story', label: 'Open the shot', icon: Link, placement: ['inspector', 'context'], when: () => !!node()?.shot_id,
     run: () => { const n = node(); if (!n?.shot_id) return; const sid = n.shot_id, v = n.shot_version; setRailTab('story', 'shots'); sy().selectShot(sid, v) } },
   // D90 (02 §4.2, §5): a node's board (an album group) and Make ▸ for its shot (the board's images as Generate's references)
@@ -839,7 +831,7 @@ export function nodeMenu(): MenuItem[] {
   const n = node()
   const into = sy().scenes.filter((s) => s.id !== n?.scene_id)                                      // RC2c: join a scene by its name
   const shot = !!n && (n.type === 'shot' || !!n.shot_id)                                            // W28 (= F19): a Choice, a Hub or a Jump is offered no shot's verbs
-  return [...(shot ? [{ cmd: 'story.flow.makeFrame' }, { cmd: 'story.flow.makeClip' }, sepItem, { cmd: 'story.flow.newShot' }, { cmd: 'story.level.openShot' }, { cmd: 'story.flow.openShot' }, { cmd: 'story.flow.recipe' },
+  return [...(shot ? [{ cmd: 'story.flow.makeFrame' }, { cmd: 'story.flow.makeClip' }, sepItem, { cmd: 'story.flow.newShot' }, { cmd: 'story.level.openShot' }, { cmd: 'story.flow.openShot' },
       { cmd: 'story.flow.unbind' }, { cmd: 'story.flow.placeForward' }, { cmd: 'story.flow.sibling' }] : []),
     { cmd: 'story.scene.make' }, ...(into.length && n ? [{ label: 'Into the scene', icon: Group, items: into.map((s) => ({ label: s.name, run: () => void sy().sceneMembers(s.id, sceneTargets(), []) })) }] : []),
     { cmd: 'story.scene.leave' }, ...(shot ? [{ cmd: 'story.flow.ownCast' }, { cmd: 'story.flow.linkCast' }, { cmd: 'story.flow.saveTemplate' }, ...templateItems(n?.id ?? null, null), sepItem,
@@ -861,6 +853,6 @@ export const makeClipItems = (): MenuItem[] => [{ cmd: 'story.shot.makeClip', la
 /** The right-click menu of a shot row (the shot is selected first). */
 export function shotMenu(): MenuItem[] {
   return [{ label: 'Make frame', icon: ImagePlus, items: makeFrameItems() }, { label: 'Make clip', icon: Film, items: makeClipItems() }, sep,
-    { cmd: 'story.shot.runStale' }, { cmd: 'story.shot.graphInAnimate' }, { cmd: 'story.shot.finalize' }, sep, { cmd: 'story.shot.openStage' }, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }, { cmd: 'story.shot.ownStage' }, { cmd: 'story.shot.openAnimate' }, sep, { cmd: 'story.shot.release' }, { cmd: 'story.shot.delete' }, sep, { cmd: 'story.shot.new' }]
+    { cmd: 'story.shot.runStale' }, { cmd: 'story.level.openShot' }, { cmd: 'story.shot.finalize' }, sep, { cmd: 'story.shot.openStage' }, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }, { cmd: 'story.shot.ownStage' }, { cmd: 'story.shot.openAnimate' }, sep, { cmd: 'story.shot.release' }, { cmd: 'story.shot.delete' }, sep, { cmd: 'story.shot.new' }]
 }
 const sepItem = { sep: true } as const

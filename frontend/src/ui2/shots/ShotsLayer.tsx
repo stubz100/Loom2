@@ -78,7 +78,7 @@ function Storyboard() {
 function Rail() {
   const level = useShots((s) => s.level)
   useStory((s) => s.shotId)                                               // the levels of a shot enable with the selection
-  return <nav className="w-rail" aria-label="Shots">{LEVELS.filter((l) => l.id === 'flow').map((l, i) => {   // RS5: the Flow alone — a shot opens on Clay's bench
+  return <nav className="w-rail" aria-label="Story">{LEVELS.filter((l) => l.id === 'flow').map((l, i) => {   // RS5: the Flow alone — a shot opens on Clay's bench
     const c = command(`shots.level.${l.id}`)
     if (!c) return null
     const Icon = c.icon!

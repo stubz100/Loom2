@@ -7,7 +7,7 @@ into its Shot level (Scene · Draft · Post · Lines · Output); the breadcrumb;
 reached by double-click and the breadcrumb, and the Flow's e2e scenarios pass on the new editor.* The decision is D211 (Q3a: the Houdini
 approach, the episode at the top) on [10](10-nodes-on-every-level.md) §1.2's three conditions; the rename is Q3b's (*Shots → Story* in K6).
 
-**K6a and K6b done 2026-12-02** (§4, §5). **Next: K6c** (the Episode in the shell; RC1 retired; Shots → Story).
+**K6a, K6b and K6c done 2026-12-02** (§4–§6) — **K6 closed 2026-12-02**: every level reached by double-click and the breadcrumb, the Flow's scenarios passing on the new editor.
 
 ## 1. What exists
 
@@ -89,7 +89,7 @@ loom2 node stays a capability (the Draft kinds), and nothing of ComfyUI is shown
 | --- | --- | --- |
 | **K6a · the Shot level** ✓ | the path model (`#story/<shot>…`, the old `#shots/…` read); `GET /story/shots/{sid}/versions/{vid}/level` (the five nodes from the records, their states, lines and pictures); the Shot level in the editor's shell (the bar, the breadcrumb, *◂ Up*); a shot node's double-click opens its Shot level (Clay from *Scene* and the node's right-click *Open in Clay*); the Inspector's facts and verbs | offline: the level of a shot with nothing, with a stage and lines, with a draft and a Post graph (states from their plans); e2e: a double-click on a shot node → the five nodes → the breadcrumb back to the episode; *Scene* opens Clay |
 | **K6b · Draft and Post inside** ✓ | *Draft* / *Post* open their graph in Story (the stack, viewer, editor and Inspector on the shared store), the groups continue the path; *Make the draft…* when there is none (the starters, asked); Clay's Draft and Post's Graph breadcrumbs start at the episode | e2e: episode → shot → Draft → a group → back up by the crumbs; a node picked in Story is picked in Clay's Draft |
-| **K6c · the Episode in the shell; RC1 retired; Shots → Story** | the Flow's canvas inside the shell (the bar and its breadcrumb, *Add ▾* typed to the level); the rail's *Shots* named *Story*; RC1's overlay, *Open its recipe* and the shot page's Recipe section → *Open the shot's level*; the two RC1 e2e scenarios rewritten to the Shot level | every Flow scenario passes on the new editor; no read-only recipe graph left on screen |
+| **K6c · the Episode in the shell; RC1 retired; Shots → Story** ✓ | the Flow's canvas inside the shell (the bar and its breadcrumb, *Add ▾* typed to the level); the rail's *Shots* named *Story*; RC1's overlay, *Open its recipe* and the shot page's Recipe section → *Open the shot's level*; the two RC1 e2e scenarios rewritten to the Shot level | every Flow scenario passes on the new editor; no read-only recipe graph left on screen |
 
 K6 needs no GPU and no rig. Its results are the e2e runs and screenshots of each level.
 
@@ -155,3 +155,30 @@ K6 needs no GPU and no rig. Its results are the e2e runs and screenshots of each
   - The node picked there is picked in Clay's Draft; Clay's shot crumb comes back to the shot's level.
   - Post offers *Make the Post graph*; ◂ Up and the episode's crumb go up.
   - Screenshot `k6b-draft-inside.png`.
+
+## 6. K6c as built (2026-12-02)
+
+- **The episode in the shell.** The Flow's strip is now the levels' bar (`LevelBar`, with a test id and controls before its spacer):
+  - the episode's crumb, the two views and **Add ▾** (this level's node types and the shot templates, at the canvas's centre — the eight
+    buttons it replaces), then the problems, *Voice all lines*, Validate, Play / Stop and Fit;
+  - the same bar as the Shot level's and the same crumbs as Draft's editor;
+  - the canvas stays the Flow's own (its story nodes, ports and scene frames), as 10 §1.2's condition 2 asks: each level brings its own
+    nodes.
+- **RC1 retired** (16 §2.2). The shot's level shows what a shot is made of:
+  - gone from the client: Clay's *Graph* on the rail and its overlay over Process, the overlay over Post's viewer, Animate's `4`, the
+    Flow's *Open its recipe* pane, the recipe under the List view's picked shot, *Open its graph* and the old shot page's Recipe section
+    (`suites/story/recipe/` removed);
+  - every one of those ways in is now *Open the shot's level* (the Flow node's menu and Inspector, a board row's menu, the shot page). It
+    opens Story at the shot's level from any layer;
+  - the server's `GET /story/shots/{sid}/graph` and `shot_graph.py` stay, since the Flow cards' stale counts and `clay_rows` read them.
+- **Shots → Story** (Q3b). The tab, its *Ctrl+4* command, the rail and the help say *Story*, and the keyboard settings call its scope *Story
+  · its levels*. Two things keep their names:
+  - **The address stays `#shots/…`.** Renaming it would touch every link and the e2e's addresses, and it changes nothing the author sees,
+    so it is no longer the `#story/…` of §2.1. The layer's id stays `shots` too.
+  - **The Bin's *Shots* home keeps its name** (the Bin is renamed with K8).
+- Tests:
+  - Vitest 873 (the two RC1 graph tests went with their module).
+  - e2e 106/106 alone (the second full run; the first 104/106 — a tab regex still saying Shots, fixed; the drawer's known flake, passed alone). The Flow scenario adds its nodes from *Add ▾*. *Shots* is *Story* in nine tab clicks. RC1b became *the shot's level in place
+    of the recipe graph* (the server's record still there, no Graph on Clay's rail, the level saying *1 figure* and *the clip*, the take
+    played, Scene into Clay). RC1c became *the ways into a shot's level* (the Flow Inspector's button, Up, the List row's right-click, no
+    recipe pane or row entry left). Screenshot `k6c-episode.png`.

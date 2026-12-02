@@ -35,7 +35,6 @@ import { CastBody } from './CastBody'
 import { AnimRef, PropModel } from './CastParts'
 import { askExpand, castCells, castNext, ITEM_NEXT, itemCommand, makeClipItems, makeFrameItems, NEXT_LABEL, onStoryItem, profileMenu, rowMenu, runOnItem, selectedNext, stageUsers } from './storyCommands'
 import { BoardPanel, LinkStageSheet, ShotsBoard, VoiceAllButton } from './ShotsBoard'
-import { FlowRecipe, ShotRecipe } from './recipe/StoryRecipe'
 import { flatGroups, useAlbum } from '../../store/album'
 import { findNode } from './styleSamples'
 import { storyKey } from './storyKeys'
@@ -764,7 +763,7 @@ function ShotBoard() {
         <div className="counts">{why ? <span className="hint">{why}</span> : v.state === 'final' ? <span>final · the clip the Flow and the Episode bind</span> : <span>ready to mark final</span>}</div>
         <div className="make-row"><MakeMenus /><Help text={v.state === 'open' ? 'Generate or Animate open for this version; what they make comes back here as takes.' : 'Final: make a new version for more takes.'} /></div>
       </section>
-      <ShotRecipe shotId={s.id} version={v.id} />{/* RC1 (proto01_animate 28) */}
+      <div className="verbs"><CommandButton id="story.level.openShot" text /></div>{/* K6c: the shot's level, where RC1's recipe was */}
       <section>
         <h3>Takes <Help text={"Everything tried for this version · ✓ use makes one the frame or the clip."} /></h3>
         {!v.takes.length && <div className="empty">No takes yet.</div>}
@@ -813,7 +812,6 @@ export function Stage() {
   const project = useSession((s) => s.project)
   const { active: tab } = useSuiteRail()
   const play = useStory((s) => s.play)
-  const flowRecipe = useStory((s) => s.flowRecipe)                                  // RC1: the node's recipe in place of the canvas
   const skeleton = useStory((s) => s.skeleton)                                      // CS2: the skeleton bench in place of the page
   const board = useIdeas((s) => s.board)                                            // CW1: the Ideas board's bench
   markUsed('story.world.addStyle'); markUsed('story.world.addBeat'); markUsed('story.world.addVariable'); markUsed('story.world.remove'); markUsed('story.cast.new'); markUsed('story.cast.newPlace'); markUsed('story.cast.newProp')
@@ -821,7 +819,7 @@ export function Stage() {
   if (tab === 'cast' && board === 'ideas') return <IdeaBench />                                                                       // proto01_UIcast CW1
   if (tab === 'cast') return skeleton ? <Suspense fallback={<span className="hint">loading the bench…</span>}><SkeletonBench /></Suspense> : <CastPage />   // CS2
   if (tab === 'shots') return <div className="shots-stage"><ShotsBoard /><ShotBoard /><LinkStageSheet /></div>   // D125 (SP3): the board, the selected shot's page under it
-  if (tab === 'flow') return play ? <PlayView /> : <>{flowRecipe ? <FlowRecipe /> : <FlowCanvas />}<LinkStageSheet /></>
+  if (tab === 'flow') return play ? <PlayView /> : <><FlowCanvas /><LinkStageSheet /></>
   if (tab === 'episode') return <SequenceStage />
   return <WorldEditor />
 }
@@ -923,7 +921,7 @@ function ShotFields({ s, n }: { s: Shot; n?: FlowNode }) {
       {v && <ShotVersionFields v={v} clip={clip} stage={stage} />}
       {v && <RecipeSteps shotId={s.id} version={v.id} editable={v.state === 'open'} run="story.shot.runStale" />}{/* RC0 (D96) */}
       {v && v.state === 'open' && <LipsyncBlock v={v} ownerNode={s.owner_node ?? null} />}
-      <div className="verbs">{n ? <CommandButton id="story.flow.openShot" text /> : null}{n ? <CommandButton id="story.flow.recipe" text /> : null}<CommandButton id="story.shot.graphInAnimate" text /><CommandButton id="story.shot.release" text /><CommandButton id="story.shot.delete" text /></div>
+      <div className="verbs">{n ? <CommandButton id="story.flow.openShot" text /> : null}<CommandButton id="story.level.openShot" text /><CommandButton id="story.shot.release" text /><CommandButton id="story.shot.delete" text /></div>
     </>
   )
 }

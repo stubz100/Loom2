@@ -61,3 +61,11 @@
 .d-take small { position: absolute; right: 2px; bottom: 0; color: var(--fg); text-shadow: 0 0 2px #000; }
 .d-take.shown { border-color: var(--line2); }
 .d-take.held { border-color: var(--accent); }
+/* K7d: a keyable setting's key button and the frame the keys are set at (the key button as Clay's, stage.css, for Post where Clay's is not loaded) */
+.d-insp .key-prop { background: none; border: none; padding: 0 4px; cursor: pointer; color: var(--fg3); font-size: 12px; line-height: 1; }
+.d-insp .key-prop.keyed, .d-insp .key-prop.here { color: var(--accent); }
+.d-insp .key-prop.here { font-weight: 700; }
+.d-keyframe { display: flex; align-items: center; gap: 6px; }
+.d-keytrack { position: relative; flex: 1; min-width: 0; display: flex; }
+.d-keytrack input[type=range] { flex: 1; min-width: 0; }
+.d-keymark { position: absolute; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: var(--accent); cursor: pointer; }

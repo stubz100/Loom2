@@ -16,7 +16,7 @@ LINEAGE_KINDS: tuple[str, ...] = (
     "render", "final", "animatic",                                            # a render (D204: Post's of a shot, Episode's movie), Clay's assembly; Record's animatic
     "shell", "animation-thumb", "image-to-mesh",                              # a character's shell, a pose's thumbnail, a prop's model
     "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate",   # a place's set
-    "set-crowd", "set-walkers",                                               # a place's life
+    "set-crowd", "set-walkers",                                               # a place's life — D173 / D174, removed (D213): kept for what they made
     "voice-clone",                                                            # a character's cloned voice (CN2)
 )
 LineageKind = Literal["stage-pass", "clay-view", "plate-key", "frame-extract", "stage-shot", "reangle", "render", "final", "animatic", "shell", "animation-thumb", "image-to-mesh",

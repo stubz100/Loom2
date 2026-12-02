@@ -24,7 +24,7 @@ from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, loops, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -815,16 +815,9 @@ async def profile_mesh_put(svc: Svc, pid: str, vid: str, body: MeshSettings):
 
 @router.put("/story/profiles/{pid}/versions/{vid}/set/run", response_model=Profile)
 async def profile_set_run_put(svc: Svc, pid: str, vid: str, body: SetRun):
-    """RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,
-    as the run forms show them. A model the build does not offer for the loop is refused."""
-    from ..models import registry
+    """RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills and its clean run with, as the run forms show
+    them."""
     ws, _, _ = svc.require_project()
-    if body.loop_model_id:
-        spec = registry.get(body.loop_model_id)
-        if spec is None or not registry.offered(spec, svc.app.settings.variant) or not loops(spec):
-            raise HTTPException(422, f"{body.loop_model_id!r} runs no first-to-last-frame loop of 81 frames at 16 fps in this build")
-        if body.loop_preset not in spec.video.presets:
-            raise HTTPException(422, f"{spec.label} has no preset {body.loop_preset!r}")
     try:
         p = await asyncio.to_thread(StoryStore(ws).set_set_run, pid, vid, body)
     except KeyError as e:
@@ -988,76 +981,6 @@ async def profile_set_fill(svc: Svc, pid: str, vid: str, body: SetFillBody):
     return {"job_id": job.id, "faces": order}
 
 
-class SetCrowdBody(BaseModel):
-    face: str
-    from_m: float = Field(ge=0.0)
-    to_m: float = Field(gt=0.0)
-    words: str = Field("", max_length=400)         # who is there and what they do; blank: people walking along it in profile
-    seed: int | None = Field(None, ge=1)
-
-
-class SetCrowdQueued(BaseModel):
-    job_id: str
-    face: str
-    size: list[int]
-
-
-@router.post("/story/profiles/{pid}/versions/{vid}/set/crowd", response_model=SetCrowdQueued)
-async def profile_set_crowd(svc: Svc, pid: str, vid: str, body: SetCrowdBody):
-    """D173: *Crowd ▶* — people along a vertical face over a stretch of it: the face's texture there refined by Klein with the people in,
-    then the plain Wan 2.2 from that picture back to it (a loop), its tone locked; the face plays it in Clay and the plate. The first step is
-    queued now, its landing queues the loop."""
-    from ..place_sets import queue_crowd
-    if svc.queue is None:
-        raise HTTPException(409, "no queue")
-    svc.require_documents()
-    await _place(svc, pid, vid)
-    try:
-        job = await queue_crowd(svc.queue, pid, vid, body.face, body.from_m, body.to_m, body.words.strip(), body.seed)
-    except KeyError as e:
-        raise HTTPException(404, str(e.args[0]))
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    await svc.queue.flush()
-    return {"job_id": job.id, "face": body.face, "size": list((job.origin.payload or {}).get("size") or [])}
-
-
-@router.delete("/story/profiles/{pid}/versions/{vid}/set/crowd/{fid}", response_model=Profile)
-async def profile_set_crowd_delete(svc: Svc, pid: str, vid: str, fid: str):
-    """D173: the face's crowd removed (a step still running is stopped; its clip stays in the Catalogue)."""
-    ws, _, _ = svc.require_project()
-    _, v = await _place(svc, pid, vid)
-    face = next((f for f in (v.place_set.faces if v.place_set else []) if f.id == fid), None)
-    if face is None:
-        raise HTTPException(404, f"the set has no face {fid!r}")
-    if face.crowd is not None and face.crowd.job_id and svc.queue is not None and svc.queue.job_live(face.crowd.job_id):
-        await svc.queue.cancel(face.crowd.job_id)
-    p = await asyncio.to_thread(StoryStore(ws).update_face, pid, vid, fid, crowd=None)
-    _changed(svc, p)
-    return p.model_dump()
-
-
-@router.post("/story/profiles/{pid}/versions/{vid}/set/walkers", response_model=SetCrowdQueued)
-async def profile_set_walkers(svc: Svc, pid: str, vid: str, body: SetCrowdBody):
-    """D174: *Walkers ▶* — a segment of walkers over a stretch of a vertical face: D173's loop with whole figures walking in front of it,
-    SAM 3 cuts the people out and only those walking on the ground line at the face's depth are kept; Clay and the plate play them over
-    the face and its crowd. Each segment is its own loop."""
-    from ..fsio import new_id as _new
-    from ..place_sets import queue_crowd
-    if svc.queue is None:
-        raise HTTPException(409, "no queue")
-    svc.require_documents()
-    await _place(svc, pid, vid)
-    try:
-        job = await queue_crowd(svc.queue, pid, vid, body.face, body.from_m, body.to_m, body.words.strip(), body.seed, layer=_new("wlk"))
-    except KeyError as e:
-        raise HTTPException(404, str(e.args[0]))
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    await svc.queue.flush()
-    return {"job_id": job.id, "face": body.face, "size": list((job.origin.payload or {}).get("size") or [])}
-
-
 class PlaceThingPoint(BaseModel):
     x: int
     y: int
@@ -1175,22 +1098,6 @@ async def profile_set_thing_remove(svc: Svc, pid: str, vid: str, tid: str):
         p = await asyncio.to_thread(remove, StoryStore(ws), pid, vid, tid)
     except (KeyError, ValueError) as e:
         raise _thing_error(e) from e
-    _changed(svc, p)
-    return p.model_dump()
-
-
-@router.delete("/story/profiles/{pid}/versions/{vid}/set/walkers/{fid}/{wid}", response_model=Profile)
-async def profile_set_walkers_delete(svc: Svc, pid: str, vid: str, fid: str, wid: str):
-    """D174: a walkers' segment removed (a step still running is stopped; its clips stay in the Catalogue)."""
-    ws, _, _ = svc.require_project()
-    _, v = await _place(svc, pid, vid)
-    face = next((f for f in (v.place_set.faces if v.place_set else []) if f.id == fid), None)
-    seg = next((w for w in face.walkers if w.id == wid), None) if face is not None else None
-    if face is None or seg is None:
-        raise HTTPException(404, f"the set's {fid} has no walkers {wid!r}")
-    if seg.job_id and svc.queue is not None and svc.queue.job_live(seg.job_id):
-        await svc.queue.cancel(seg.job_id)
-    p = await asyncio.to_thread(StoryStore(ws).update_face, pid, vid, fid, walkers=[w for w in face.walkers if w.id != wid])
     _changed(svc, p)
     return p.model_dump()
 

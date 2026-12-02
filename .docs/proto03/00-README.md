@@ -27,8 +27,9 @@ Started 2026-11-29 at `a685edc`. **Status:**
   Story, one breadcrumb from the episode) and K6c (the Flow on the levels' bar, RC1's recipe graph retired into the shot's level, the tab
   named Story) done 2026-12-02 — **K6 closed 2026-12-02**. K7 (view layers, Scatter, keys — [17](17-k7-layers-scatter-keys.md)) under way:
   K7a (view layers: a part of the scene rendered alone as a layer of the final) and K7b (Scatter: World's characters placed by count and
-  seed, walking — ordinary figures) and K7c (keys on any declared property, Curves) done 2026-12-02; D213 (the author: the old crowd code
-  goes, in K7d). **Next: K7d** (keys in Draft and Post; the crowd rig; the old crowd removed).
+  seed, walking — ordinary figures), K7c (keys on any declared property, Curves) and K7d (keys on a node's settings; the crowd made on a
+  second place with Scatter + the K0 group on the rig; D213 — D173's crowd clip and D174's walkers removed) done 2026-12-02 — **K7 closed
+  2026-12-02**. Next: K8 (07; Q13 / Q14 first).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

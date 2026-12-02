@@ -12,7 +12,7 @@ from typing import Any, Callable, Literal, Protocol
 
 import numpy as np
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 from ..params import p as decl
 
@@ -94,6 +94,60 @@ def content_hash(paths: list[Path]) -> str:
 
 class _Props(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    _keys: dict[str, list[Any]] = PrivateAttr(default_factory=dict)      # K7d: the node's keys, set by the run (`with_keys`), read per frame (`at_frame`)
+
+
+# ---- K7d (proto03 17 §2.3): keys on a node's settings --------------------------------------------------------------------------------
+# A setting is keyable where its kind can vary it over the frames — declared on the field (`decl(..., keyable=True)`, T8: the Inspector's
+# key button is drawn from it). The compositing nodes make their frames one by one on the CPU, so they read their settings per frame; an AI
+# node's settings become keyable when its model takes them per frame.
+
+def keyable_props(kind: "NodeKind") -> list[str]:
+    """The settings of a kind that take keys, in its order."""
+    def loom(f: Any) -> dict[str, Any]:
+        x = f.json_schema_extra if isinstance(f.json_schema_extra, dict) else {}
+        return x.get("loom") or {}
+    return [name for name, f in kind.props.model_fields.items() if loom(f).get("keyable")]
+
+
+def value_at(keys: list[Any], frame: int) -> float | None:
+    """A setting's value at a frame from its keys (Clay's `valueAt`): the first before them, the last after; between two, eased by the later
+    key's ease — `hold` keeps the earlier value until the later key."""
+    ks = sorted(keys, key=lambda k: k.frame)
+    if not ks:
+        return None
+    if frame <= ks[0].frame:
+        return ks[0].value
+    if frame >= ks[-1].frame:
+        return ks[-1].value
+    for a, b in zip(ks, ks[1:]):
+        if a.frame <= frame < b.frame:
+            if b.ease == "hold":
+                return a.value
+            t = (frame - a.frame) / (b.frame - a.frame)
+            if b.ease == "ease":
+                t = t * t * (3 - 2 * t)
+            return a.value + (b.value - a.value) * t
+    return ks[-1].value
+
+
+def with_keys(p: BaseModel, keys: dict[str, list[Any]]) -> BaseModel:
+    """The settings carrying the node's keys (what `at_frame` reads)."""
+    p._keys = {k: list(v) for k, v in keys.items() if v}                  # type: ignore[attr-defined]
+    return p
+
+
+def at_frame(p: BaseModel, i: int) -> BaseModel:
+    """The settings at frame `i` of the sequence: each keyed one its keys' value there (a whole-number setting rounded)."""
+    keys = getattr(p, "_keys", None)
+    if not keys:
+        return p
+    upd = {}
+    for name, ks in keys.items():
+        v = value_at(ks, i)
+        if v is not None:
+            upd[name] = round(v) if type(p).model_fields[name].annotation in (int, "int") else float(v)
+    return p.model_copy(update=upd)
 
 
 # ---- Scene pass (CPU): a render the clay made — the lit beauty or one of its passes ---------------------------------------------------
@@ -529,7 +583,7 @@ def _dry_matte_performance(ctx: Ctx, p: MatteProps, inputs: dict[str, Value]) ->
 
 class DepthDifferenceProps(_Props):
     eps: float = Field(0.5 / 255, ge=0.0, le=1.0, description="How far the two depths must differ to count.", json_schema_extra=decl("differs by", step=0.001, more=True))
-    grow: int = Field(0, ge=0, le=200, description="The mask grown by this many pixels.", json_schema_extra=decl("grow", unit="px", step=1))
+    grow: int = Field(0, ge=0, le=200, description="The mask grown by this many pixels.", json_schema_extra=decl("grow", unit="px", step=1, keyable=True))
 
 
 def _depth_difference(ctx: Ctx, p: DepthDifferenceProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
@@ -540,7 +594,8 @@ def _depth_difference(ctx: Ctx, p: DepthDifferenceProps, inputs: dict[str, Value
     out.mkdir(parents=True)
     paths = []
     for i in range(min(len(a), len(b))):
-        m = dilate(np.abs(gray(a[i]) - gray(b[i])) > p.eps, p.grow)
+        q = at_frame(p, i)
+        m = dilate(np.abs(gray(a[i]) - gray(b[i])) > q.eps, q.grow)
         Image.fromarray(m.astype(np.uint8) * 255, "L").save(out / f"{i:04d}.png")
         paths.append(rel(ctx, out / f"{i:04d}.png"))
     return {"out": Value(type="mask", paths=paths, meta=dict(inputs["depth"].meta))}, {}
@@ -574,7 +629,7 @@ def _mask_union(ctx: Ctx, p: NoProps, inputs: dict[str, Value], here: Path) -> t
 class ShadeProps(_Props):
     floor: float = Field(8 / 255, ge=1 / 255, le=1.0, description="The unlit's least brightness the ratio divides by (dark corners stay put).",
                          json_schema_extra=decl("floor", step=0.001, more=True))
-    keep: int = Field(2, ge=0, le=50, description="Where the actors are, grown by this, the picture is left as it is.", json_schema_extra=decl("keep around", unit="px", step=1))
+    keep: int = Field(2, ge=0, le=50, description="Where the actors are, grown by this, the picture is left as it is.", json_schema_extra=decl("keep around", unit="px", step=1, keyable=True))
 
 
 def _shade(ctx: Ctx, p: ShadeProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
@@ -588,7 +643,7 @@ def _shade(ctx: Ctx, p: ShadeProps, inputs: dict[str, Value], here: Path) -> tup
     for i in range(min(len(pic), len(lit), len(unlit))):
         ratio = np.clip(gray(lit[i]) / np.maximum(p.floor, gray(unlit[i])), 0.0, 1.0)
         if actors is not None:
-            ratio[dilate(gray(actors[min(i, len(actors) - 1)]) > 0.5, p.keep)] = 1.0
+            ratio[dilate(gray(actors[min(i, len(actors) - 1)]) > 0.5, at_frame(p, i).keep)] = 1.0
         Image.fromarray(np.clip(rgb(pic[i]) * ratio[..., None] + 0.5, 0, 255).astype(np.uint8)).save(out / f"{i:04d}.png")
         paths.append(rel(ctx, out / f"{i:04d}.png"))
     return {"out": Value(type="frames", paths=paths, meta=dict(inputs["picture"].meta))}, {}
@@ -601,7 +656,7 @@ DEPTH_EPS = 0.5 / 255                            # final_assembly's: anything ne
 
 class MaskFromDepthProps(_Props):
     eps: float = Field(DEPTH_EPS, ge=0.0, le=1.0, description="How far in front of the background counts as something.", json_schema_extra=decl("depth over", step=0.001, more=True))
-    grow: int = Field(0, ge=0, le=200, description="The mask grown by this many pixels.", json_schema_extra=decl("grow", unit="px", step=1))
+    grow: int = Field(0, ge=0, le=200, description="The mask grown by this many pixels.", json_schema_extra=decl("grow", unit="px", step=1, keyable=True))
 
 
 def _mask_from_depth(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
@@ -611,7 +666,8 @@ def _mask_from_depth(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value], 
     out.mkdir(parents=True)
     paths = []
     for i, src in enumerate(files(ctx, inputs["depth"])):
-        m = dilate(gray(src) > p.eps, p.grow)
+        q = at_frame(p, i)
+        m = dilate(gray(src) > q.eps, q.grow)
         Image.fromarray(m.astype(np.uint8) * 255, "L").save(out / f"{i:04d}.png")
         paths.append(rel(ctx, out / f"{i:04d}.png"))
     return {"out": Value(type="mask", paths=paths, meta=dict(inputs["depth"].meta))}, {}
@@ -620,9 +676,9 @@ def _mask_from_depth(ctx: Ctx, p: MaskFromDepthProps, inputs: dict[str, Value], 
 # ---- Over (CPU): a sequence laid over another through a matte, kept inside a region ----------------------------------------------------
 
 class OverProps(_Props):
-    soft: float = Field(0.0, ge=0.0, le=20.0, description="The matte's edge softened by this Gaussian radius.", json_schema_extra=decl("soft edge", unit="px", step=0.1))
-    grow: int = Field(0, ge=0, le=200, description="The region grown by this many pixels before it holds the matte (Layered: 36, E23b).", json_schema_extra=decl("region grown", unit="px", step=1))
-    edge: int = Field(0, ge=0, le=20, description="The softened matte kept within the hard matte grown by this (Layered: 3).", json_schema_extra=decl("edge kept", unit="px", step=1, more=True))
+    soft: float = Field(0.0, ge=0.0, le=20.0, description="The matte's edge softened by this Gaussian radius.", json_schema_extra=decl("soft edge", unit="px", step=0.1, keyable=True))
+    grow: int = Field(0, ge=0, le=200, description="The region grown by this many pixels before it holds the matte (Layered: 36, E23b).", json_schema_extra=decl("region grown", unit="px", step=1, keyable=True))
+    edge: int = Field(0, ge=0, le=20, description="The softened matte kept within the hard matte grown by this (Layered: 3).", json_schema_extra=decl("edge kept", unit="px", step=1, more=True, keyable=True))
     contact: bool = Field(False, description="Set the top's feet on the region's: one move over the shot, the median where both show (D107).", json_schema_extra=decl("feet on the region"))
 
 
@@ -642,7 +698,8 @@ def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple
         r = None
         if region is not None:
             r = gray(region[min(i, len(region) - 1)]) > 0.5
-            a = a * (dilate(r, p.grow) if p.grow else r)
+            g = at_frame(p, i).grow                                        # K7d: keyed, per frame
+            a = a * (dilate(r, g) if g else r)
         return a, r
 
     dx = dy = 0.0
@@ -655,11 +712,11 @@ def _over(ctx: Ctx, p: OverProps, inputs: dict[str, Value], here: Path) -> tuple
         base = rgb(bg[i])
         h, w = base.shape[:2]
         a, _ = matte(i, w, h)
-        hard = a
-        if p.soft > 0:
-            a = soft(a, p.soft)
-        if p.edge:
-            a = a * dilate(hard > 0.5, p.edge)
+        hard, q = a, at_frame(p, i)
+        if q.soft > 0:
+            a = soft(a, q.soft)
+        if q.edge:
+            a = a * dilate(hard > 0.5, q.edge)
         with Image.open(fg[i]) as im:
             im = im.convert("RGB")
             top = np.asarray(im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS), np.float32)
@@ -1038,5 +1095,5 @@ def props_key(node: Node) -> str:
     return json.dumps(props_of(node).model_dump(by_alias=True), sort_keys=True)
 
 
-__all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "animate_figure_recipes", "clip_from_depth_recipe", "figure_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
+__all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "animate_figure_recipes", "at_frame", "keyable_props", "value_at", "with_keys", "clip_from_depth_recipe", "figure_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
            "redraw_recipe", "still_size", "picture_to_clip_recipe", "seq_len"]

@@ -9,19 +9,18 @@ import { markUsed, sep } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { CROWD_ASPECT, isGround, isVertical, setFaces, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../stage/placeSet'
+import { isGround, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../stage/placeSet'
 import { changeKind, dragTo, handles, outlines, rescale, type Handle, type SourceCam } from '../stage/setOverlay'
-import { autoBake, faceNoun, makeCrowd, makeWalkers, saveSet, setCamera, setPicture, setStatus, useCrowdForm, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
+import { autoBake, faceNoun, saveSet, setCamera, setPicture, setStatus, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
 import { onStoryItem } from './storyCommands'
 import { PlaceThingsSheet, ThingRows } from './PlaceThingsSheet'
 import { MeshRunForm } from './MeshRunForm'
-import { SetFitForm, SetLoopForm, SetPaintForm, SetWords } from './SetRunForms'
+import { SetFitForm, SetPaintForm, SetWords } from './SetRunForms'
 import { ModelCards } from '../../frame/ModelCards'
 import { defaultFirstItems, imageModelItems } from '../../frame/modelCardItems'
 import { defaultModel } from '../../store/modelCaps'
 
-/** D186: the set's painting model — the one card: the FLUX.2-family models that Fill (its Fills, walkers and cleans; its crowds when the
- *  model refines), the Fill default first; the default picked clears the set's own. Saved with the set (`PlaceSet.model_id`). */
+/** D186: the set's painting model — the one card: the FLUX.2-family models that Fill (its Fills and cleans), the Fill default first; the default picked clears the set's own. Saved with the set (`PlaceSet.model_id`). */
 function SetModel({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
   const caps = useSession((s) => s.capabilities)
   const def = defaultModel('inpaint', caps)
@@ -29,7 +28,7 @@ function SetModel({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
   if (!items.length) return null
   return (
     <div className="kv tall set-model" data-testid="set-models">
-      <span>painting model <Help text="The model that paints the set: Fill what the picture never saw, the walkers, the clean under its things — and the crowd's first picture when it refines (else the refine default). The Fill default first; FLUX.2 dev follows the faces' words more closely at its Turbo settings, ≈ 3× slower a face." /></span>
+      <span>painting model <Help text="The model that paints the set: Fill what the picture never saw and the clean under its things. The Fill default first; FLUX.2 dev follows the faces' words more closely at its Turbo settings, ≈ 3× slower a face." /></span>
       <ModelCards label="painting model" items={items} value={ps.model_id ?? def} onPick={(id) => onEdit((cur) => ({ ...cur, model_id: id === def ? null : id }))} />
     </div>
   )
@@ -100,7 +99,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
           </div>
         </div>
       </div>
-      {ps && ps.faces.some((f) => f.baked_asset_id) && <><h4 className="set-run-head">Crowd and walkers — the loop</h4><SetLoopForm p={p} v={v} /><FaceRows ps={ps} onEdit={edit} /></>}
+      {ps && ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} />}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
       {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
       {ps && <SetWords p={p} v={v} />}{/* RS2c (G1, G2): the sentences the set's jobs add to their prompts, the author's to rewrite */}
@@ -164,14 +163,11 @@ function SetOverlay({ pic, ps, cam, assumed, onEdit }: { pic: string; ps: PlaceS
  *  ground outside a room is filled from above; unnamed, its noun paints the wrong ground (a road as asphalt, E48), so it is marked too. */
 function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
   const order = [...ps.faces].sort((a, b) => (a.bad ?? 0) - (b.bad ?? 0))
-  const size = new Map(setFaces(ps as PlaceSetDoc).map((f) => [f.id, { w: f.w, h: f.h }]))   // D173: a crowd's stretch is in the face's metres
   return (
     <div className="set-faces" role="list" aria-label="the set's faces">
       {order.map((f) => { const facade = f.id.split('_')[0] === 'facade', ground = isGround(f.id, ps.kind); return (
         <div key={f.id} role="listitem" className={`set-face${f.filled ? ' filled' : ''}`} data-face={f.id}
-          onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.fillFace', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.crowd', on: onStoryItem({ face: f.id }) },
-            { cmd: 'cast.place.crowdRemove', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.walkers', on: onStoryItem({ face: f.id }) },
-            { cmd: 'cast.place.fill' }, { cmd: 'cast.place.bake' }])}>
+          onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.fillFace', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.fill' }, { cmd: 'cast.place.bake' }])}>
           {f.texture_asset_id ? <img src={api.thumbUrl(f.texture_asset_id, 256)} alt="" /> : <span className="thumb" />}
           <span className="name">{PART_LABEL[f.id.replace(/_\d+$/, '')] ?? f.id}</span>
           <span className="muted">{f.fill_job_id ? 'filling…' : f.filled ? 'filled' : (f.bad ?? 0) >= 0.002 ? `${Math.round((f.bad ?? 0) * 100)} % to fill` : 'seen'}</span>
@@ -183,80 +179,8 @@ function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
               : "The face's material, named for its Fill (pale ochre plaster, worn terracotta tiles)"}
             onBlur={(e) => { const m = e.target.value.trim(); if (m !== f.material) onEdit((cur) => ({ ...cur, faces: cur.faces.map((x) => (x.id === f.id ? { ...x, material: m } : x)) })) }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-          {isVertical(f.id) && f.texture_asset_id && <FaceCrowd face={f} w={size.get(f.id)?.w ?? 0} h={size.get(f.id)?.h ?? 0} />}
-          {isVertical(f.id) && f.texture_asset_id && <FaceWalkers face={f} w={size.get(f.id)?.w ?? 0} h={size.get(f.id)?.h ?? 0} />}
         </div>
       ) })}
-    </div>
-  )
-}
-
-/** D173: a vertical face's crowd — its state, *Crowd ▶* and, open, the stretch (metres from the face's left end, as seen from inside the
- *  set) and who is there. A loop of the face's own texture with people along it, the camera held; Clay and the plate play it. */
-function FaceCrowd({ face, w, h }: { face: PlaceSet['faces'][number]; w: number; h: number }) {
-  const open = useCrowdForm((s) => s.face === face.id && !s.walkers)
-  const c = face.crowd
-  const [from, setFrom] = useState(0)
-  const [to, setTo] = useState(+Math.min(w, CROWD_ASPECT.usual * h).toFixed(1))
-  const [words, setWords] = useState('')
-  const [seed, setSeed] = useState('')                                    // RS2c (G2): blank — a new seed each make, said on the job
-  const len = to - from, max = +(CROWD_ASPECT.max * h).toFixed(1), min = +(CROWD_ASPECT.min * h).toFixed(1)
-  const why = from < 0 || to > w + 0.01 ? `the face is 0–${w.toFixed(1)} m` : len > max + 0.01 ? `at most ${max} m on this face — make two` : len < Math.max(0.5, min) - 0.01 ? `at least ${Math.max(0.5, min)} m` : ''
-  const state = c?.status === 'making' ? 'crowd · making…' : c?.status === 'done' ? `crowd · ${c.from_m}–${c.to_m} m` : c?.status === 'failed' ? 'crowd failed' : ''
-  return (
-    <div className="crowd" data-testid={`crowd-${face.id}`}>
-      {state && <span className={`muted${c?.status === 'failed' ? ' failed' : ''}`} title={c?.error ?? undefined}>{state}</span>}
-      {!open && c?.status !== 'making' && <button onClick={() => useCrowdForm.setState({ face: face.id })}
-        title="People walking along this face — a loop made from the face itself, the camera held (about 4 min). Right-click for more">{c ? 'Crowd again ▶' : 'Crowd ▶'}</button>}
-      {open && (
-        <div className="crowd-form">
-          <label title="metres from the face's left end, as seen from inside the set">from <input type="number" step={0.1} min={0} max={w} value={from} aria-label={`${face.id}: the crowd from (m)`} onChange={(e) => setFrom(+e.target.value)} /></label>
-          <label>to <input type="number" step={0.1} min={0} max={w} value={to} aria-label={`${face.id}: the crowd to (m)`} onChange={(e) => setTo(+e.target.value)} /> m</label>
-          <input type="text" value={words} maxLength={400} aria-label={`${face.id}: who is there`} placeholder="who is there — shoppers with baskets at the counters" onChange={(e) => setWords(e.target.value)} />
-          <label title="The seed of the start picture and its loop; blank draws a new one (shown on the job)">seed <input type="number" min={1} step={1} value={seed} placeholder="new" aria-label={`${face.id}: the crowd' seed`} onChange={(e) => setSeed(e.target.value)} /></label>
-          <button className="primary" disabled={!!why} title={why || `${len.toFixed(1)} m of ${face.id}: the picture, then its loop`}
-            onClick={() => void makeCrowd(face.id, +from.toFixed(2), +to.toFixed(2), words.trim(), Number(seed) > 0 ? Math.round(Number(seed)) : null).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 4 min</button>
-          <button onClick={() => useCrowdForm.setState({ face: null })}>Cancel</button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** D174: a vertical face's walkers — its segments (each a loop's walkers, cut out and laid over the face and its crowd), *Walkers ▶* and,
- *  open, the stretch and who walks there. Right-click a segment to remove it. */
-function FaceWalkers({ face, w, h }: { face: PlaceSet['faces'][number]; w: number; h: number }) {
-  const open = useCrowdForm((s) => s.face === face.id && !!s.walkers)
-  const [from, setFrom] = useState(0)
-  const [to, setTo] = useState(+Math.min(w, CROWD_ASPECT.usual * h).toFixed(1))
-  const [words, setWords] = useState('')
-  const [seed, setSeed] = useState('')                                    // RS2c (G2): blank — a new seed each make, said on the job
-  const busy = face.walkers.some((x) => x.status === 'making')
-  const ex = useSession((s) => s.capabilities?.experimental?.walkers)    // D174: experimental, E53's odds
-  const len = to - from, max = +(CROWD_ASPECT.max * h).toFixed(1), min = +(CROWD_ASPECT.min * h).toFixed(1)
-  const why = from < 0 || to > w + 0.01 ? `the face is 0–${w.toFixed(1)} m` : len > max + 0.01 ? `at most ${max} m on this face — make two` : len < Math.max(0.5, min) - 0.01 ? `at least ${Math.max(0.5, min)} m` : ''
-  return (
-    <div className="crowd walkers" data-testid={`walkers-${face.id}`}>
-      {face.walkers.map((x) => (
-        <span key={x.id} className={`muted seg${x.status === 'failed' ? ' failed' : ''}`} data-walkers={x.id} title={x.error ?? (x.status === 'done' ? `${x.kept} walkers kept, ${x.dropped} people dropped` : undefined)}
-          onContextMenu={(e) => { e.stopPropagation(); showMenu(e, [{ cmd: 'cast.place.walkersRemove', on: onStoryItem({ face: face.id, walkers: x.id }) }]) }}>
-          {x.status === 'making' ? 'walkers · making…' : x.status === 'done' ? `walkers · ${x.from_m}–${x.to_m} m · ${x.kept}` : 'walkers failed'}
-        </span>
-      ))}
-      {!open && !busy && <button onClick={() => useCrowdForm.setState({ face: face.id, walkers: true })} disabled={ex ? !ex.available : false}
-        title={ex && !ex.available ? (ex.why ?? '') : `Shoppers walking in front of this face, laid over the face and its crowd. ${ex?.caveat ?? ''} Right-click a segment to remove it`}>
-        {face.walkers.length ? 'Walkers again ▶' : 'Walkers ▶'} <span className="exp">experimental</span></button>}
-      {open && (
-        <div className="crowd-form">
-          <label title="metres from the face's left end, as seen from inside the set">from <input type="number" step={0.1} min={0} max={w} value={from} aria-label={`${face.id}: the walkers from (m)`} onChange={(e) => setFrom(+e.target.value)} /></label>
-          <label>to <input type="number" step={0.1} min={0} max={w} value={to} aria-label={`${face.id}: the walkers to (m)`} onChange={(e) => setTo(+e.target.value)} /> m</label>
-          <input type="text" value={words} maxLength={400} aria-label={`${face.id}: who walks there`} placeholder="who walks there — shoppers with baskets, in profile" onChange={(e) => setWords(e.target.value)} />
-          <label title="The seed of the start picture and its loop; blank draws a new one (shown on the job)">seed <input type="number" min={1} step={1} value={seed} placeholder="new" aria-label={`${face.id}: the walkers' seed`} onChange={(e) => setSeed(e.target.value)} /></label>
-          <button className="primary" disabled={!!why} title={why || `${len.toFixed(1)} m of ${face.id}: the picture, its loop, the walkers cut out`}
-            onClick={() => void makeWalkers(face.id, +from.toFixed(2), +to.toFixed(2), words.trim(), Number(seed) > 0 ? Math.round(Number(seed)) : null).then((ok) => { if (ok) useCrowdForm.setState({ face: null }) })}>Make ▶ ≈ 6 min</button>
-          <button onClick={() => useCrowdForm.setState({ face: null })}>Cancel</button>
-        </div>
-      )}
     </div>
   )
 }

@@ -96,8 +96,7 @@ def test_capabilities_list_the_models_per_method(tmp_path: Path):
 
 def test_the_sets_painting_model_and_the_reference_model(tmp_path: Path):
     assert set_model(None, "full") == "klein-9b" and set_model(PlaceSet(), "full") == "klein-9b"               # no card: the Fill default
-    assert set_model(PlaceSet(model_id=DEV), "full") == DEV and set_model(PlaceSet(model_id=DEV), "full", "i2i") == DEV   # dev fills and refines
-    assert set_model(PlaceSet(model_id="klein-9b"), "full", "i2i") == "klein-base-9b"                          # Klein 9B does not refine: the refine default
+    assert set_model(PlaceSet(model_id=DEV), "full") == DEV                                                        # dev fills
     assert set_model(PlaceSet(model_id="zimage-bf16"), "full") == "klein-9b"                                   # no Fill on it: the default
     assert set_model(PlaceSet(model_id=DEV), "open") == "klein-4b"                                              # not offered under open
     assert expand_spec("full").id == "klein-9b" and expand_spec("full", DEV).id == DEV and expand_spec("full", "zimage-bf16").id == "klein-9b"

@@ -36,7 +36,7 @@ export function showMenu(e: ReactMouseEvent | MouseEvent | { clientX: number; cl
 }
 
 type Resolved =
-  | { kind: 'item'; label: string; icon?: IconType; keys?: string; run: () => void; disabled: boolean; danger?: boolean; checked?: boolean }
+  | { kind: 'item'; label: string; icon?: IconType; keys?: string; run: () => void; disabled: boolean; danger?: boolean; checked?: boolean; why?: string }
   | { kind: 'sep' } | { kind: 'heading'; label: string } | { kind: 'sub'; label: string; icon?: IconType; items: MenuItem[] }
 
 function resolve(it: MenuItem): Resolved | null {
@@ -48,7 +48,9 @@ function resolve(it: MenuItem): Resolved | null {
     if (!c) return null
     markUsed(c.id)
     const on = it.on ?? (<T,>(f: () => T) => f())                      // D93 (A2): a per-item entry sets its item around `when` and `run`
-    return { kind: 'item', label: it.label ?? c.label, icon: c.icon, keys: c.keys, run: () => on(c.run), disabled: !on(() => isEnabled(c)), danger: c.danger, checked: it.checked }
+    const disabled = !on(() => isEnabled(c))
+    const why = disabled ? on(() => { try { return c.why?.() ?? undefined } catch { return undefined } }) : undefined   // K7d: a greyed item says why, as its button's tooltip does (W49)
+    return { kind: 'item', label: it.label ?? c.label, icon: c.icon, keys: c.keys, run: () => on(c.run), disabled, danger: c.danger, checked: it.checked, why }
   }
   return { kind: 'item', label: it.label, icon: it.icon, keys: it.keys, run: it.run, disabled: !!it.disabled, danger: it.danger, checked: it.checked }
 }
@@ -75,6 +77,7 @@ function MenuList({ items, x, y, depth, onClose, parentLeft, openerTop }: { item
   useEffect(() => {
     if (depth !== 0) return
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }                 // K7d: also a menu whose items are all greyed
       const sel = rows.map((r, i) => (r.kind === 'item' && !r.disabled) || r.kind === 'sub' ? i : -1).filter((i) => i >= 0)
       if (!sel.length) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -88,7 +91,6 @@ function MenuList({ items, x, y, depth, onClose, parentLeft, openerTop }: { item
         if (r?.kind === 'item') { r.run(); onClose() } else if (r?.kind === 'sub') setSub(focus)
       } else if (e.key === 'ArrowRight') { const r = rows[focus]; if (r?.kind === 'sub') { e.preventDefault(); setSub(focus) } }
       else if (e.key === 'ArrowLeft') { if (sub !== null) { e.preventDefault(); setSub(null) } }
-      else if (e.key === 'Escape') { e.preventDefault(); onClose() }
     }
     window.addEventListener('keydown', onKey, { capture: true })
     return () => window.removeEventListener('keydown', onKey, { capture: true })
@@ -106,7 +108,7 @@ function MenuList({ items, x, y, depth, onClose, parentLeft, openerTop }: { item
           </div>
         )
         return (
-          <button key={i} type="button" className={`item${r.disabled ? ' disabled' : ''}${r.danger ? ' danger' : ''}${focus === i ? ' focus' : ''}`} role="menuitem" disabled={r.disabled}
+          <button key={i} type="button" className={`item${r.disabled ? ' disabled' : ''}${r.danger ? ' danger' : ''}${focus === i ? ' focus' : ''}`} role="menuitem" disabled={r.disabled} title={r.why}
             onMouseEnter={() => { setFocus(i); setSub(null) }} onClick={(e) => { e.stopPropagation(); if (r.disabled) return; r.run(); onClose() }}>
             <span className="ic">{r.checked ? '✓' : Icon ? <Icon size={14} /> : null}</span><span className="lbl">{r.label}</span>{r.keys && <kbd>{keyLabel(r.keys)}</kbd>}
           </button>

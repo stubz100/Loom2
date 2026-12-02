@@ -15,6 +15,7 @@ import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
 import { askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { freeId, GROUP, GROUP_IN, GROUP_OUT, levelOf, NEW_PORT } from './draftLayout'
+import { dropKey, keysOf, putKey } from './nodeKeys'
 
 export type Pos = { x: number; y: number }
 /** K3d (proto03 13): a draft's starter — `own` is the version's method's (One pass, From a still), filled from what it ran. */
@@ -61,6 +62,13 @@ export interface DraftState {
   setChosen: (ids: string[]) => void
   setTarget: (t: DraftTarget | null) => void
   setOutput: (flat: string | null) => Promise<boolean>   // K4b: the graph's result — what another graph reads of it
+  // K7d (proto03 17 §2.3): keys on a node's keyable properties, at the Inspector's frame (of the sequence the node makes, 0 the first)
+  keyFrame: number
+  setKeyFrame: (f: number) => void
+  keyTarget: { node: string; prop: string } | null           // the property last pressed — what Key it here / Clear key act on
+  setKeyTarget: (t: { node: string; prop: string } | null) => void
+  keyProp: (flat: string, prop: string, value: number) => Promise<boolean>
+  clearKey: (flat: string, prop: string) => Promise<boolean>
 }
 
 const msg = (e: unknown) => String((e as { detail?: string })?.detail ?? (e as Error)?.message ?? e)
@@ -82,7 +90,7 @@ function makeGraphStore(role: 'draft' | 'post') {
   /** The level's node (at the editor's level) in a copy being edited. */
   const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
   return {
-    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null,
+    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null, keyFrame: 0, keyTarget: null,
     load: async (gid) => {
       if (gid === get().gid && get().graph) return
       set({ gid, graph: null, plan: null, selected: null, path: [], chosen: [], target: null, error: null })
@@ -158,7 +166,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       let id: string | null = null
       const ok = await get().edit((nodes) => {
         id = freeId(nodes, kind)
-        const n: GraphNode = { id, kind, label: null, props: {}, inputs: {}, takes: [], graph: null, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null }
+        const n: GraphNode = { id, kind, label: null, props: {}, inputs: {}, takes: [], graph: null, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null, keys: {} }
         if (wire?.mine && wire.from === 'out') n.inputs[wire.mine] = { node: wire.node, out: wire.socket }       // a wire dropped from an output: the new node reads it
         nodes.push(n)
         if (wire?.mine && wire.from === 'in') at(nodes, wire.node).inputs[wire.socket] = { node: id, out: wire.mine }   // from an input: the new node feeds it
@@ -187,7 +195,9 @@ function makeGraphStore(role: 'draft' | 'post') {
       set({ chosen: [], selected: null })
     }, flats.length ? split(flats[0]).path : undefined),
     setProp: (flat, key, value) => { const { path, id } = split(flat); return get().edit((nodes) => {
-      const p = at(nodes, id).props as Record<string, unknown>
+      const n = at(nodes, id)
+      if (keysOf(n)[key]?.length && typeof value === 'number') { putKey(n, key, get().keyFrame, value); return }   // K7d: a keyed property's keys are what it is
+      const p = n.props as Record<string, unknown>
       if (value === null || value === undefined) delete p[key]; else p[key] = value                      // none: the declared default
     }, path) },
     setLabel: (flat, label) => { const { path, id } = split(flat); return get().edit((nodes) => { const n = at(nodes, id); n.label = label.trim() || null; if (n.kind === GROUP && n.graph) n.graph.name = label.trim() || n.graph.name }, path) },
@@ -210,6 +220,10 @@ function makeGraphStore(role: 'draft' | 'post') {
     setChosen: (ids) => { const c = get().chosen; if (ids.length !== c.length || ids.some((x, i) => x !== c[i])) set({ chosen: ids }) },
     setTarget: (t) => set({ target: t }),
     setOutput: (flat) => get().edit((_nodes, g) => { g.output = flat }, []),
+    setKeyFrame: (f) => set({ keyFrame: Math.max(0, Math.round(f)) }),
+    setKeyTarget: (t) => set({ keyTarget: t }),
+    keyProp: (flat, prop, value) => { const { path, id } = split(flat); return get().edit((nodes) => putKey(at(nodes, id), prop, get().keyFrame, value), path) },
+    clearKey: (flat, prop) => { const { path, id } = split(flat); return get().edit((nodes) => dropKey(at(nodes, id), prop, get().keyFrame), path) },
   }
   })
 }

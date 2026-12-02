@@ -160,7 +160,7 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
   const [w, h] = opts.size ?? finalSize()
   const plate = opts.plate ?? (plan.extras.length ? 'generated' : hasPictureSet(doc) || hasBuiltSet(doc) ? null : plateChoice(cameraTravel(doc, cam.id, plan.times)).method)   // D184: figures on the plate — generated from the clay, built set or not
   await blocksReady(doc)                                                          // U5: the figures' clip blocks evaluated before a frame is sampled
-  const sampled = plan.times.map((t) => { const d = sampleDoc(doc, t); return { cam: d.cameras.find((c) => c.id === cam.id) ?? cam, doc: d, frame: t } })   // D173: a crowd plays at its frame
+  const sampled = plan.times.map((t) => { const d = sampleDoc(doc, t); return { cam: d.cameras.find((c) => c.id === cam.id) ?? cam, doc: d, frame: t } })   // K5d: the sketch keyed at each frame
   const depth = (await st().depthRanger?.(sampled, sampleDoc(doc, st().frame))) ?? null   // D167: one range for every depth pass of the final
   const extras = plan.extras.map((l) => l.object_id!)                                               // D184 (C5): on the plate, in its passes and the shadows'
   const actors = [...plan.layers.filter((l) => l.object_id).map((l) => l.object_id!), ...extras]
@@ -341,7 +341,7 @@ export async function picturePlate(f: Final, onProgress?: (done: number, total: 
   const times = framesAt(f.range.start, f.range.end, f.rate as Rate)
   const camOf = (d: StageDoc) => d.cameras.find((c) => c.id === f.camera_id) ?? d.cameras[0]
   await blocksReady(doc)                                                          // U5: the figures' clip blocks evaluated before a frame is sampled
-  const frames = times.map((t) => { const d = sampleDoc(doc, t); return { cam: camOf(d), doc: only(d, []), frame: t } })   // D173: the set's crowds at each frame
+  const frames = times.map((t) => { const d = sampleDoc(doc, t); return { cam: camOf(d), doc: only(d, []), frame: t } })
   const out = await render(frames, f.size.w, f.size.h, 'beauty', sampleDoc(doc, st().frame), onProgress)
   return storePlate(f, out.blobs)
 }

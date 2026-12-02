@@ -147,44 +147,10 @@ class SetThing(BaseModel):
 SetKind = Literal["room", "street", "corridor", "ground"]
 
 
-class SetCrowd(BaseModel):
-    """D173 (M6, E49c): people along a vertical face — a loop of the face's own texture over a stretch (metres from the face's left end, as
-    seen from inside the set), made by Klein then Wan 2.2 (first = last frame), played on a plane over the stretch in Clay and the plate."""
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    from_m: float = Field(ge=0.0)
-    to_m: float = Field(gt=0.0)
-    words: str = Field("", max_length=400)         # who is there and what they do; blank: people walking along it in profile
-    status: Literal["making", "done", "failed"] = "making"
-    job_id: str | None = None                      # the step running (the start's refine, then the loop)
-    error: str | None = None
-    clip_id: str | None = None
-    asset_id: str | None = None                    # the clip's proxy (a Catalogue video): what Clay and the plate play
-    frames: int = 0
-    fps: int = 16
-
-
-class SetWalkers(BaseModel):
-    """D174 (E52): walkers cut out of a loop made over a stretch of a vertical face — only the people walking on the ground line at the
-    face's depth — played over the face (and its crowd) as a packed clip, its colour and its mask side by side."""
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    id: str
-    from_m: float = Field(ge=0.0)
-    to_m: float = Field(gt=0.0)
-    words: str = Field("", max_length=400)
-    status: Literal["making", "done", "failed"] = "making"
-    job_id: str | None = None                      # the step running (the start's refine, the loop, the matte)
-    error: str | None = None
-    clip_id: str | None = None                     # the loop the walkers were cut from
-    asset_id: str | None = None                    # the packed clip's proxy: the colour on the left half, the mask on the right
-    frames: int = 0
-    fps: int = 16
-    kept: int = 0                                  # walkers kept on the busiest frame
-    dropped: int = 0                               # people dropped there (behind a counter, deep in the hall, too large)
-
-
 class SetFace(BaseModel):
     """CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),
-    the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143)."""
+    the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)
+    and walkers (D174) were removed — a record that has them reads without them."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     id: str
     texture_asset_id: str | None = None
@@ -196,8 +162,6 @@ class SetFace(BaseModel):
     filled: bool = False
     material: str = Field("", max_length=200)      # D143: named for the face's Fill ("pale ochre plaster"); blank: the face's noun
     fill_job_id: str | None = None                 # the face's Fill while it runs
-    crowd: SetCrowd | None = None                  # D173: people along the face, played over a stretch of it
-    walkers: list[SetWalkers] = Field(default_factory=list)   # D174: walkers cut out and laid over the face, a segment a stretch
 
 
 class SourceCamera(BaseModel):
@@ -254,7 +218,7 @@ class PlaceSet(BaseModel):
     things_document_id: str | None = None          # D180: the set picture's own document the things are found on (SAM 3's points)
     clean_job_id: str | None = None                # D180: the clean under the things while it runs
     keep_fills_key: str | None = None              # D180: the picture was cleaned since the bake for this key — a bake for it again keeps the Fills
-    model_id: str | None = None                    # D186: the set's painting model (the Library's card): its Fills, walkers and cleans; its crowds when it refines. None = the defaults
+    model_id: str | None = None                    # D186: the set's painting model (the Library's card): its Fills and cleans. None = the defaults
 
 
 class StageObject(BaseModel):

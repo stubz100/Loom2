@@ -6,7 +6,7 @@ scene setting; the Scatter object. Done when the crowd of [04](04-walkthrough.md
 with no new code.* The target is [03](03-target.md) §3.1 (view layers) and §10 (keys), and 04 §6.1 (Scatter: *"the one general piece … Blender's
 particle or geometry-node instancing, kept simple"*).
 
-**K7a, K7b and K7c done 2026-12-02** (§4–§6). **Next: K7d** (keys in Draft and Post; the crowd rig; the old crowd removed).
+**K7a–K7d done 2026-12-02** (§4–§7) — **K7 closed.**
 
 ## 1. What exists
 
@@ -73,7 +73,7 @@ A Scatter on the **Crowd** view layer is 04 §6.1's crowd: its view layer's clay
 | **K7a · view layers** ✓ | `Stage.view_layers` and `StageObject.view_layer`; Main excludes the others; a final gets a layer per other view layer (its objects alone: clay, depth, pose on grey); the Outliner by view layer, the Inspector's pick, the right-click; *Scene pass* `view:<id>` | offline: a final's plan with a Crowd layer (Main without its objects); Vitest: the plan and the exclusion; e2e: two figures, one moved to *Crowd*, a final made — its Crowd layer's frames show only that figure |
 | **K7b · Scatter** ✓ | the object and its settings (entities, area or path, count, seed, actions, heading, offset, speed); `scatter.ts` (the seeded expansion into figures, in `sampleDoc`); its place drawn on the floor; *Make them figures* | Vitest: the expansion is pure, seeded and stable over frames; e2e: a Scatter of 6 over an area, its instances walking in the viewport and in the Crowd layer's passes |
 | **K7c · keys in Clay** ✓ | *Key it here* / *Clear key* / *Show in Curves* on Clay's declared properties; the values sampled in `sampleDoc`; the Curves view | Vitest: keyed values sampled with their eases; e2e: a light's intensity keyed at 0 and 48, the lane and the curve, the passes at 24 between |
-| **K7d · keys in Draft and Post; the crowd rig; the old crowd removed** | `keyable` declarations, the compositing nodes' keys applied per frame; the rig: on a second place (not E76's street), a Scatter of World's passers on the Crowd layer, its passes into the K0 group, run on the GPU; then D213: D173's crowd clip and D174's walkers removed | the crowd made with Scatter + the K0 group, on a second place, with no new code (07); screenshots to the author |
+| **K7d · keys in Draft and Post; the crowd rig; the old crowd removed** ✓ | `keyable` declarations, the compositing nodes' keys applied per frame; the rig: on a second place (not E76's street), a Scatter of World's passers on the Crowd layer, its passes into the K0 group, run on the GPU; then D213: D173's crowd clip and D174's walkers removed | the crowd made with Scatter + the K0 group, on a second place, with no new code (07); screenshots to the author |
 
 **Answered** (D213, the author 2026-12-02: *"Old crowd should be removed"*): D173's crowd clip on a face and D174's walkers are removed in K7d, once the Scatter and K0's group have made the crowd on the rig. That is the last step of K7d.
 
@@ -167,3 +167,51 @@ A Scatter on the **Crowd** view layer is 04 §6.1's crowd: its view layer's clay
   - e2e *keys on any property*: a light's intensity keyed at 0 (◇) and at 48 (its field, keyed), its lane with two diamonds, 3.5 at frame 24
     in the scene and the Inspector; Curves' band with two keys; *Hold until this key* (1.0 at 40); a key dragged later. Screenshot
     `k7c-curves.png`.
+
+## 7. K7d as built (2026-12-02)
+
+- **Keys on a node's settings.** A field is keyable where its kind declares it (`p(..., keyable=True)`, the declaration `/graphs/kinds`
+  carries — T8): Over's soft edge, region grown and edge kept; Mask from depth's and Where the depth differs' grow; Shade's keep around —
+  the compositing nodes, which make their frames one by one on the CPU. An AI node's settings are not keyable until its model takes them per
+  frame.
+  - The record: `Node.keys` (a setting's name → its keys: a frame of the sequence the node makes, 0 the first; a value; the ease into it).
+    `compile.validate` refuses a key on a setting not declared keyable (and says which are), two keys at one frame, a value out of the
+    setting's range, an empty lane. The fingerprint sees the keys only when there are some, so every take made before K7d still matches.
+  - The run: `with_keys` hands the node's keys to its settings; `at_frame(p, i)` is the settings at frame `i` (Clay's eases: straight, ease,
+    hold; a whole-number setting rounded).
+  - The screen (Draft and Post's Inspector): a node with keyable settings shows a frame slider (its keys marked, a mark's click goes there);
+    a keyable field has ◆ / ◇; a keyed field shows and writes its value at that frame. A setting's label's right-click offers *Key it here*
+    and *Clear key* (`clay.draft.prop.key`, `clay.draft.prop.clear`); on a setting not keyable *Key it here* is greyed and says why
+    (`whyNotKeyable`; a greyed menu item now carries its command's `why` as its tooltip, every menu).
+  - Fixed on the way: Escape did not close a right-click menu whose items were all greyed.
+- **The crowd rig** — the rig (`engine/spikes/k7d_rig.py`, a hard-linked copy of Followed — its three passers have shells):
+  - **a second place through the product:** *Limestone street* — its picture by Klein 9B (37 s, 8.8 GB), its set fitted by MoGe-2 (6 s,
+    1.7 GB: a street 11.9 m wide, 30 m long), baked in the page;
+  - **the scene:** the built set, the picture's camera, a Scatter of the three passers (8, seed 7, *Walk_Loop*, towards the camera) on a
+    *Crowd* view layer over the floor 5–11 m ahead;
+  - **the final**, made in the page (headed Edge on Vite, no job running): 81 frames at 16 fps in 22 s — the plate the built set
+    (method `set`), `view_crowd` (clay, depth, pose of the eight alone on grey), the shadows;
+  - **E77's group as content** (`engine/spikes/k0/e77.graph.json`), its scene passes pointed at this final (`view_crowd`'s clay and depth,
+    the plate's beauty) and its frames at 0 / 40 / 80 — run through the queue, one job at a time, 302 s: three Redraws (Klein 9B, 13–29 s,
+    ≤ 9.2 GB), Clip from depth (LTX-2.3 distilled fp8, 169 s, 9.5 GB), Matte (66 s, 3.4 GB), Mask from depth (0.7 s) and Over (8.8 s) on
+    the CPU;
+  - **seen:** at seed 77 Klein left the three nearest people as clay on frame 80's still (the clip held it). A second take of that Redraw at
+    seed 78 — the product's own way, its seed set and the stale rendered (40 s, 9.0 GB; the clip 134 s, the matte 30 s, the Over 9 s made
+    again, nothing above) — draws them all. The crowd walks the limestone street on all three frames: **made with Scatter + the K0 group,
+    on a second place, with no new code.** Sheets: `engine/spikes/out/k7d/k7d_sheet.png` (seed 78), `k7d_sheet_seed77.png`.
+- **D213: the old crowd removed.** D173's crowd clip on a face (`SetFace.crowd`, `queue_crowd` → `crowd_start_landed` → `queue_crowd_loop` →
+  the loop's tone lock → `crowd_landed`) and D174's walkers (`SetFace.walkers`, `walker_places` / `walker_masks` / `edge_fade`,
+  `queue_walkers_matte`, `walkers_matte_landed`): their records, jobs, routes (`/set/crowd`, `/set/walkers`), capabilities
+  (`experimental.walkers`, `set.loop_models`), the set-run fields (`crowd_strength`, `loop_model_id`, `loop_preset`) and sentences, the
+  viewport's video planes (`stage/crowd.ts`), the set builder's rows, forms and commands. Kept: what they made (the lineage kinds
+  `set-crowd` / `set-walkers`, its assets in the Bin) and a clip's matte (`MatteSequence.clip_id`, the Matte node's). A record that had a
+  crowd, walkers or their run settings reads without them.
+- Tests:
+  - offline 1042 passed: `test_k7d_node_keys.py` 3 (the declared four kinds and none on an AI node; the values between keys; refused off the
+    declaration, twice at a frame, out of range, empty; the fingerprint unchanged without keys, the same whatever the order; Mask from depth
+    and Over growing frame by frame); the set run's record reads an old crowd away; `test_crowd_d173.py` and `test_walkers_d174.py` removed;
+  - Vitest 880: `nodeKeys.test.ts` 3 (keyable or why not; written, read, taken out; the frames from the node's take or its input's);
+    `crowd.test.ts` removed;
+  - e2e 110/110 alone: *keys on a node's settings* (Mask from depth's grow keyed at 0 and 30 from the Inspector, 5 at 15, the marks, a greyed *Key
+    it here* on a setting not keyable with its reason, Escape closing it, no keys on a GPU node; screenshot `k7d-node-keys.png`); the set's
+    scenario checks no crowd or walkers are left on a face.

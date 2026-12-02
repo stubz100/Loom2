@@ -2578,8 +2578,7 @@ test("the bench and a prop's height (D142, CW4): Bench ▶ opens Clay for the ch
 test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set picture and says when the relief fits nothing; a fitted set is drawn over its picture and baked on its own; a wall's foot dragged deepens the room; the kind is one click; a face's material is named; Fill ▶ paints the faces one after another; Bench ▶ opens Clay on the set from the picture's camera (World’s Sheet, B2a)", async ({ page }) => {
   test.setTimeout(180_000)
   const tag = Date.now().toString(36)
-  type Face = { id: string; texture_asset_id: string | null; baked_asset_id: string | null; seen: number | null; bad: number | null; filled: boolean; material: string; fill_job_id: string | null;
-    crowd?: { status: string; from_m: number; to_m: number; clip_id: string | null } | null; walkers?: { status: string; kept: number; asset_id: string | null }[] }
+  type Face = { id: string; texture_asset_id: string | null; baked_asset_id: string | null; seen: number | null; bad: number | null; filled: boolean; material: string; fill_job_id: string | null }
   type PS = { kind: string; sizes: Record<string, number>; parts: Record<string, boolean>; faces: Face[]; sources: { asset_id: string; camera: { pos: number[]; target: number[] } }[]; baked_key: string | null; keep_fills_key?: string | null }
   type ProfileLite = { id: string; revision: number; versions: { id: string; place_set: PS | null; anim_ref_asset_id: string | null }[] }
   const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
@@ -2641,22 +2640,8 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   const filled = (await ps())!.faces.filter((f) => f.filled)
   expect(filled.every((f) => f.texture_asset_id !== f.baked_asset_id && !f.fill_job_id)).toBe(true)
   await expect(sec.locator('[data-status]')).toHaveText('baked and filled')
-  // D173: a crowd along the back wall — Crowd ▶ opens the stretch, Make ▶ queues the picture then its loop (the fake engine makes both), the row says it
-  const crowdRow = sec.locator('[data-testid="crowd-wall_back"]')
-  await crowdRow.locator('button', { hasText: /^Crowd/ }).click()
-  await crowdRow.locator('input[aria-label="wall_back: the crowd to (m)"]').fill('4')
-  await crowdRow.locator('button', { hasText: /^Make/ }).click()
-  await expect.poll(async () => (await ps())?.faces.find((f) => f.id === 'wall_back')?.crowd?.status, { timeout: 120_000 }).toBe('done')
-  await expect(crowdRow).toContainText('crowd · 0–4 m')
-  expect((await ps())!.faces.find((f) => f.id === 'wall_back')!.crowd!.clip_id).toBeTruthy()
-  // D174: walkers along the back wall too — Walkers ▶, Make ▶: the picture, its loop, SAM 3 (the fake: a standing figure), the walkers packed
-  const walkRow = sec.locator('[data-testid="walkers-wall_back"]')
-  await walkRow.locator('button', { hasText: /^Walkers/ }).click()
-  await walkRow.locator('input[aria-label="wall_back: the walkers to (m)"]').fill('4')
-  await walkRow.locator('button', { hasText: /^Make/ }).click()
-  await expect.poll(async () => (await ps())?.faces.find((f) => f.id === 'wall_back')?.walkers?.[0]?.status, { timeout: 120_000 }).toBe('done')
-  await expect(walkRow).toContainText('walkers · 0–4 m')
-  expect((await ps())!.faces.find((f) => f.id === 'wall_back')!.walkers![0].kept).toBeGreaterThan(0)
+  expect((await ps())!.faces.every((f) => !('crowd' in f) && !('walkers' in f))).toBe(true)                    // D213: no crowd, no walkers on a face
+  await expect(sec.locator('.set-face [data-testid^="crowd-"], .set-face [data-testid^="walkers-"]')).toHaveCount(0)
   // D180 (W60): a thing that moves — picked on the set picture (SAM 3: the fake's mask), kept, standing on the floor; its 3D model made
   await sec.locator('button', { hasText: /^Pick a thing that moves/ }).click()
   const tsheet = page.locator('.modal.things-sheet')
@@ -5489,8 +5474,11 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await expect(bench).toBeVisible()
   await bench.locator('.tools button', { hasText: /^side$/ }).click()
   type Hook = { __loom2SkeletonBench?: { screen: (key: string) => [number, number] | null } }
-  await expect.poll(() => page.evaluate(() => (window as unknown as Hook).__loom2SkeletonBench?.screen('l_elbow') ?? null), { timeout: 15_000 }).not.toBeNull()
-  const at = (await page.evaluate(() => (window as unknown as Hook).__loom2SkeletonBench!.screen('l_elbow')))!
+  const elbow = () => page.evaluate(() => (window as unknown as Hook).__loom2SkeletonBench?.screen('l_elbow') ?? null)
+  let was = ''                                                                                           // the side view settled (its camera fitted, the shell landed): the
+  await expect.poll(async () => { const p = JSON.stringify(await elbow()); const same = p !== 'null' && p === was; was = p; return same },   // elbow where it stays — under a full
+    { timeout: 15_000, intervals: [400] }).toBe(true)                                                     // run's load the first position read was stale and the drag missed it
+  const at = (await elbow())!
   await page.mouse.move(at[0], at[1]); await page.mouse.down(); await page.mouse.move(at[0] + 24, at[1] + 6, { steps: 8 }); await page.mouse.up()
   type Prof = { versions: { body: { joint_offsets?: Record<string, number[]> } | null }[] }
   const offsets = async () => (await api<Prof>('GET', `/story/profiles/${who.id}`)).versions[0].body?.joint_offsets ?? {}
@@ -5836,4 +5824,56 @@ test('the licence question at startup (D199): a confirmation not yet answered is
   } finally {
     await api('PUT', '/settings', { licences_answered: s0.licences_answered, h3_licence_confirmed: s0.h3_licence_confirmed })
   }
+})
+
+test("keys on a node's settings (K7d, proto03 17 §2.3): Mask from depth's growth keyed at frames 0 and 30 in Draft's Inspector, the frames between eased; a setting not keyable greys Key it here and says why; a GPU node's settings have no key", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Keys ${tag}`, scene: 'new' })
+  const made = await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})
+  const gid = made.versions[0].draft_graph_id
+  const g0 = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, nodes: [
+    { id: 'still', kind: 'picture_asset', props: { asset_id: pic }, at: [0, 0] },
+    { id: 'clip', kind: 'picture_to_clip', props: {}, inputs: { start: { node: 'still' } }, at: [280, 0] },
+    { id: 'mask', kind: 'mask_from_depth', props: {}, inputs: { depth: { node: 'clip' } }, at: [560, 0] }] } })
+  const mask = async () => (await api<{ nodes: { id: string; props: Record<string, unknown>; keys: Record<string, { frame: number; value: number }[]> }[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'mask')!
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  const editor = page.locator('[data-testid="draft-editor"]'), insp = page.locator('[data-testid="draft-inspector"]')
+  await editor.locator('.react-flow__node[data-id="mask"]').click()
+  await expect(insp).toHaveAttribute('data-node', 'mask')
+  const frame = insp.locator('[data-testid="draft-key-frame"]'), grow = insp.locator('[data-prop="grow"]'), key = insp.locator('[data-key-prop="grow"]')
+  await expect(frame).toBeVisible()
+  await expect(key).toHaveAttribute('data-state', 'none')
+  await expect(insp.locator('[data-key-prop="eps"]')).toHaveCount(0)                                       // declared not keyable: no key button
+  await grow.fill('2'); await grow.blur()                                                                   // not keyed: the setting itself
+  await expect.poll(async () => (await mask()).props, { timeout: 10_000 }).toEqual({ grow: 2 })
+  await key.click()                                                                                          // ◇ at frame 0: the value shown, keyed
+  await expect(key).toHaveAttribute('data-state', 'here')
+  await frame.fill('30')
+  await expect(key).toHaveAttribute('data-state', 'keyed')
+  await grow.fill('8'); await grow.blur()                                                                   // keyed: the field writes its key at the frame
+  await expect(key).toHaveAttribute('data-state', 'here')
+  await expect.poll(async () => (await mask()).keys.grow?.map((k) => [k.frame, k.value]), { timeout: 10_000 }).toEqual([[0, 2], [30, 8]])
+  await expect(insp.locator('.d-keymark')).toHaveCount(2)
+  await frame.fill('15')
+  await expect(grow).toHaveValue('5')                                                                       // eased: halfway between 2 and 8
+  await insp.locator('[data-keymark="30"]').click()                                                         // a key's mark goes to its frame
+  await expect(frame).toHaveValue('30')
+  // a setting not keyable: its right-click greys Key it here and says why
+  await insp.locator('[data-prop-label="eps"]').click({ button: 'right' })
+  const item = page.locator('.ctx-menu button.item', { hasText: 'Key it here' })
+  await expect(item).toBeDisabled()
+  await expect(item).toHaveAttribute('title', /only grow vary over the frames/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.ctx-menu')).toHaveCount(0)                                                   // Escape closes a menu of greyed items too
+  await frame.fill('15')
+  await expect(grow).toHaveValue('5')
+  await page.screenshot({ path: 'node_modules/.e2e/k7d-node-keys.png' })
+  // a GPU node makes its frames in one job: no key buttons
+  await editor.locator('.react-flow__node[data-id="clip"]').click()
+  await expect(insp).toHaveAttribute('data-node', 'clip')
+  await expect(insp.locator('[data-key-prop]')).toHaveCount(0)
+  await expect(insp.locator('[data-testid="draft-key-frame"]')).toHaveCount(0)
 })

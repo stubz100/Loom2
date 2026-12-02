@@ -278,11 +278,6 @@ LIPSYNC_CAVEAT = ("experimental (E18): English lines only, up to 4.8 s; the lips
                   "≈ 16 min a line at Draft, ≈ 9 min at Fast — staged by default")
 
 
-WALKERS_CAVEAT = ("experimental (E53): Klein paints a shopper into each place in front of the face and Wan walks them, cut out by SAM 3; "
-                  "about one roll in two is usable — a place may stay empty, a shopper may stand on what is in front of the face, one may come "
-                  "out see-through; Walkers again ▶ makes another (≈ 6 min)")
-
-
 def _cut(svc: Services) -> dict:
     """U7c (06 §3, rule 5): the cut editor's facts and ranges — the editor kept its own copies of the strip's and the grade's."""
     from .config import STRIP_GAIN_DB, STRIP_PAN, STRIP_VOLUME_DB, STRIP_WIDTH
@@ -310,10 +305,7 @@ def _experimental(svc: Services, variant: str) -> dict:
                "missing": missing, "presets": presets, "frames_max": frames, "fps": fps, "seconds_max": round(frames / fps, 2),
                "languages": spec.recipes.lipsync_languages, "caveat": LIPSYNC_CAVEAT}
         break
-    from .recipes import matte_mode
-    walkers = matte_mode(variant) == "text"                             # D174: the walkers are cut out by SAM 3 (full only)
-    return {"extend": {"models": models, "caveat": EXTEND_CAVEAT}, "lipsync": lip, "mouth_model": _mouth_model(svc),
-            "walkers": {"available": walkers, "why": None if walkers else "the walkers are cut out by SAM 3, which this build does not have", "caveat": WALKERS_CAVEAT}}
+    return {"extend": {"models": models, "caveat": EXTEND_CAVEAT}, "lipsync": lip, "mouth_model": _mouth_model(svc)}
 
 
 def _mouth_model(svc: Services) -> dict:
@@ -327,17 +319,13 @@ def _mouth_model(svc: Services) -> dict:
 
 
 def _set(variant: str) -> dict:
-    """RS2b (D197 G2): a place's set jobs — the model that reads the set picture's depth (the fit's tile) and the video models that run a
-    crowd's or walkers' loop from a first to a last frame, each with its presets (the loop's tiles); the default first."""
+    """RS2b (D197 G2): a place's set jobs — the model that reads the set picture's depth (the fit's tile), the sentences the jobs add, the
+    bake's texel by kind. D213: the loop's models went with the crowd."""
     def card(s: Any) -> dict:
         return {"id": s.id, "label": s.label, "short": s.short or s.label, "hint": s.hint}
     fit = registry.get(registry.default_model("set", variant)) if any(s.recipes.default_for and "set" in s.recipes.default_for for s in registry.SPECS.values()) else None
-    default = registry.default_model("i2v", variant)
     from .place_sets import SET_WORDS, TEXEL_BY_KIND
-    from .story import loops as can_loop
-    loops = sorted((s for s in registry.SPECS.values() if can_loop(s) and _offered(s, variant)), key=lambda s: (s.id != default, s.order))
     return {"fit_models": [card(fit)] if fit is not None else [],
-            "loop_models": [{**card(s), "presets": list(s.video.presets), "seconds": s.estimates.base_seconds} for s in loops],
             "words": [{"key": k, "label": label, "default": text} for k, (label, text) in SET_WORDS.items()],   # RS2c: the sentences and their defaults
             "texel_by_kind": dict(TEXEL_BY_KIND)}
 

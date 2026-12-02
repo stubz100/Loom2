@@ -90,7 +90,7 @@ describe('RS2c: the set\'s sentences and the turn test', () => {
   it("shows each sentence with its default; a rewritten one is kept on the version, emptied it goes back to the default", async () => {
     const { SetWords } = await import('./SetRunForms')
     useSession.setState({ capabilities: { set: { words: [{ key: 'clean', label: 'the clean', default: 'Remove {what}: only what was behind {it} remains.' }] } } as unknown as Capabilities })
-    const place = { id: 'prf_s', name: 'Pier', cls: 'place', current: 'v1', versions: [v({ set_run: { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, crowd_strength: 0.6, loop_model_id: null, loop_preset: 'draft', clean_feather: 8, texel_m: null, words: {} } } as never)], voice_id: null } as unknown as Profile
+    const place = { id: 'prf_s', name: 'Pier', cls: 'place', current: 'v1', versions: [v({ set_run: { lens_deg: null, relief: 'cut', decimation: 2, fill_expand: 6, fill_feather: 8, clean_feather: 8, texel_m: null, words: {} } } as never)], voice_id: null } as unknown as Profile
     const put = vi.fn(async () => undefined)
     useStory.setState({ putSetRun: put } as never)
     host = document.createElement('div'); document.body.appendChild(host)

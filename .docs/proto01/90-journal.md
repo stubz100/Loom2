@@ -18888,3 +18888,36 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   - one Vitest run reported two unhandled errors, and three runs after it were clean — the teardown race seen in K6c, not this change.
 - Tests: offline 1050 passed, Vitest 880, e2e 108/109 in the full run — C2c's joint drag on the skeleton bench timed out once under load and passed alone; typecheck/lint clean.
 - Next: K7d (keys in Draft and Post; the crowd on a second place on the rig; D213's removal of the old crowd).
+
+## 2026-12-02 17:27 — K7d: keys on a node's settings; the crowd made with Scatter + the K0 group on a second place (the rig); D213 — the old crowd removed — K7 closed (proto03 17 §7)
+
+- Keys on a node's settings: `Node.keys`, only on a field declared `keyable` (the compositing nodes: Over's soft edge, region grown, edge
+  kept; the masks' grow; Shade's keep around), refused elsewhere by `compile.validate`, fingerprinted only when present, read per frame by
+  the CPU kinds (`with_keys`, `at_frame`). Draft and Post's Inspector: a frame slider with the keys marked, ◆ / ◇ per keyable field, a keyed
+  field writing its key at the frame, the label's right-click *Key it here* / *Clear key* — greyed with its reason on a setting not keyable
+  (a greyed menu item now shows its command's `why`).
+- Fixed: Escape did not close a right-click menu whose items were all greyed.
+- the rig (`engine/spikes/k7d_rig.py`, a hard-linked copy of Followed — its three passers have shells):
+  - **a second place through the product:** *Limestone street* — its picture by Klein 9B (37 s, 8.8 GB), its set fitted by MoGe-2 (6 s,
+    1.7 GB: a street 11.9 m wide, 30 m long), baked in the page;
+  - **the scene:** the built set, the picture's camera, a Scatter of the three passers (8, seed 7, *Walk_Loop*, towards the camera) on a
+    *Crowd* view layer over the floor 5–11 m ahead;
+  - **the final**, made in the page (headed Edge on Vite, no job running): 81 frames at 16 fps in 22 s — the plate the built set
+    (method `set`), `view_crowd` (clay, depth, pose of the eight alone on grey), the shadows;
+  - **E77's group as content** (`engine/spikes/k0/e77.graph.json`), its scene passes pointed at this final (`view_crowd`'s clay and depth,
+    the plate's beauty) and its frames at 0 / 40 / 80 — run through the queue, one job at a time, 302 s: three Redraws (Klein 9B, 13–29 s,
+    ≤ 9.2 GB), Clip from depth (LTX-2.3 distilled fp8, 169 s, 9.5 GB), Matte (66 s, 3.4 GB), Mask from depth (0.7 s) and Over (8.8 s) on
+    the CPU;
+  - **seen:** at seed 77 Klein left the three nearest people as clay on frame 80's still (the clip held it). A second take of that Redraw at
+    seed 78 — the product's own way, its seed set and the stale rendered (40 s, 9.0 GB; the clip 134 s, the matte 30 s, the Over 9 s made
+    again, nothing above) — draws them all. The crowd walks the limestone street on all three frames: **made with Scatter + the K0 group,
+    on a second place, with no new code.** Sheets: `engine/spikes/out/k7d/k7d_sheet.png` (seed 78), `k7d_sheet_seed77.png`.
+- D213 done: D173's crowd clip and D174's walkers removed — records, jobs, routes, capabilities, the set-run fields and sentences, the
+  viewport's video planes, the set builder's rows, forms and commands. What they made stays in the Bin; a record that had them reads
+  without them.
+- Fixed: C2c's e2e (*shells only*) failed its joint drag in two full runs in a row (K7c's, then this wave's first) and passed alone — it read
+  the elbow's screen position as soon as there was one and dragged there while the side view was still settling under load; it now waits
+  for the position to hold still. The full run after: all pass.
+- Seen on the way: the rig's first run stopped on the job record (a job's assets are `result.asset_ids`).
+- Tests: offline 1042 passed, Vitest 880, e2e 110/110 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K8 (07-plan; Q13 / Q14 open first).

@@ -1,7 +1,8 @@
-// RS2b (D197 G2; Q13, Q16): a place's set jobs' run forms — what the fit, the painting (the Fills, the clean) and the crowd's or walkers'
-// loop run with, as the version keeps them (`ProfileVersion.set_run`); a change is kept at once, so the next job runs what is shown. The
+// RS2b (D197 G2; Q13, Q16): a place's set jobs' run forms — what the fit and the painting (the Fills, the clean) run with (D213: the
+// crowd's and the walkers' loop went with them), as the version keeps them (`ProfileVersion.set_run`); a change is kept at once, so the
+// next job runs what is shown. The
 // defaults are the measured ones, each said behind its ?. The model tiles come from /capabilities.set (D65: no model id here). K1c: the
-// rows and the defaults are `SetRun`'s declarations (orchestrator/loom2/story.py); the loop's form hands in the model's presets.
+// rows and the defaults are `SetRun`'s declarations (orchestrator/loom2/story.py).
 import { useState, type ReactNode } from 'react'
 import { Help } from '../../frame/Help'
 import type { Profile } from '../../api/types'
@@ -40,25 +41,9 @@ export function SetPaintForm({ p, v, children }: { p: Profile; v: Version; child
     onChange={(k, x) => keep(p, v, k === 'texel_m' ? { texel_m: Number(x) >= 0.5 ? Number(x) / 100 : null } : { [k]: x } as Partial<SetRun>)}>{children}</RunForm>
 }
 
-/** The loop's form (a crowd's, the walkers'): the video model that runs from a first to a last frame, its preset, the start's refine. */
-export function SetLoopForm({ p, v }: { p: Profile; v: Version }) {
-  const caps = useSession((s) => s.capabilities?.set) as { loop_models?: Card[] } | undefined
-  const run = runOf(v)
-  const params = useSession((s) => s.capabilities?.params?.set_run)
-  const loops = caps?.loop_models ?? []
-  if (!loops.length) return null
-  const model = loops.find((m) => m.id === run.loop_model_id) ?? loops[0]
-  const presets = model.presets?.length ? model.presets : ['draft']
-  const fields = paramFields(params, ['loop_preset', 'crowd_strength'], { loop_preset: { options: presets.map((x) => ({ value: x, label: x })) } })
-  return <RunForm testId="set-loop-form" models={cards(loops)} model={model.id}
-    onModel={(id) => keep(p, v, { loop_model_id: id, loop_preset: (loops.find((m) => m.id === id)?.presets ?? []).includes(run.loop_preset) ? run.loop_preset : 'draft' })}
-    fields={fields} values={{ loop_preset: presets.includes(run.loop_preset) ? run.loop_preset : 'draft', crowd_strength: run.crowd_strength }}
-    onChange={(k, x) => keep(p, v, { [k]: x } as Partial<SetRun>)} cost="81 frames at 16 fps, first frame = last" />
-}
-
-/** RS2c (D197 G1 / G2, proto02 05 §B22–B25): the sentences the set's jobs add to their prompts — the Fills', the crowd's and the walkers',
- *  the loops' camera, the clean's. Each shows its default; a rewritten one is kept on the version and runs instead (its {what}, {people},
- *  {motion}, {who}, {it} filled in), cleared it runs the default again. Behind one disclosure: the form stays clean (rule 11). */
+/** RS2c (D197 G1 / G2, proto02 05 §B22–B25): the sentences the set's jobs add to their prompts — the Fills' and the
+ *  clean's. Each shows its default; a rewritten one is kept on the version and runs instead (its {what}, {it} filled
+ *  in), cleared it runs the default again. Behind one disclosure: the form stays clean (rule 11). */
 export function SetWords({ p, v }: { p: Profile; v: Version }) {
   const caps = useSession((s) => s.capabilities?.set) as { words?: { key: string; label: string; default: string }[] } | undefined
   const [open, setOpen] = useState(false)
@@ -74,7 +59,7 @@ export function SetWords({ p, v }: { p: Profile; v: Version }) {
   return (
     <section className="set-words" data-testid="set-words">
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} The words the jobs add{own ? ` · ${own} yours` : ''}</button>
-      <Help text="Every Fill, crowd, walkers' loop and clean adds a sentence of its own to its prompt — these. Each is shown with what it says now; rewrite one and the next job of its kind runs yours ({what} is the face's material or name, {people}, {motion} and {who} your words or the default ones, {it} 'it' or 'them'). Empty it to run the default again." />
+      <Help text="Every Fill and clean adds a sentence of its own to its prompt — these. Each is shown with what it says now; rewrite one and the next job of its kind runs yours ({what} is the face's material or name, {it} 'it' or 'them'). Empty it to run the default again." />
       {open && list.map((w) => (
         <label key={w.key} className="set-word" data-word={w.key}><span>{w.label}</span>
           <textarea key={`${w.key}:${run.words?.[w.key] ?? ''}`} rows={2} defaultValue={run.words?.[w.key] ?? w.default} aria-label={w.label} disabled={v.state !== 'open'}

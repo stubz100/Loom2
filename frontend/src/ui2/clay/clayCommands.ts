@@ -1,8 +1,9 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split } from './draftStore'
+import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
@@ -19,6 +20,9 @@ const nodeTarget = () => d().target?.node ?? d().selected
 const chosenFlat = () => d().chosen.map((id) => flatOf(d().path, id))
 const removable = () => { const t = d().target?.node, ch = chosenFlat(); return t ? (ch.includes(t) ? ch : [t]) : ch.length ? ch : d().selected ? [d().selected!] : [] }
 const groupable = () => { const ch = d().chosen, t = d().target?.node; return ch.length ? ch : t && split(t).path.join('/') === d().path.join('/') ? [split(t).id] : [] }
+const keyT = () => d().keyTarget
+const keyNode = () => { const t = keyT(); return t ? nodeAt(d().graph, t.node) : null }
+const keyable = () => { const t = keyT(), n = keyNode(); return !!t && !!n && isKeyable(d().kinds, n.kind, t.prop) }
 const groupTarget = () => { const t = nodeTarget(); return t && nodeAt(d().graph, t)?.graph ? t : null }
 
 registerCommands([
@@ -57,6 +61,19 @@ registerCommands([
     run: () => void import('./draftMenus').then((m) => m.openAddMenu()) },
   { id: 'clay.draft.remove', scope: 'clay', label: 'Remove', icon: Trash2, placement: ['context', 'inspector'], danger: true, when: () => drafting() && removable().length > 0,
     hint: 'the node and its wires (its takes go with it)', run: () => void d().remove(removable()) },
+  // K7d (proto03 17 §2.3): keys on a node's settings — only those its kind declares keyable (made per frame); elsewhere greyed, with why
+  { id: 'clay.draft.prop.key', scope: 'clay', label: 'Key it here', icon: Diamond, placement: ['inspector', 'context'], when: () => drafting() && keyable(),
+    why: () => { const t = keyT(), n = keyNode(); return t && n ? whyNotKeyable(d().kinds, n.kind, t.prop) : null },
+    hint: "the setting's value as it shows, keyed at the Inspector's frame — between keys it eases from one to the next",
+    run: () => {
+      const t = keyT(), n = keyNode()
+      if (!t || !n) return
+      const decl = d().kinds.find((k) => k.name === n.kind)?.props.find((x) => x.key === t.prop)
+      void d().keyProp(t.node, t.prop, Number(nodeValueAt(n, t.prop, d().keyFrame, (n.props as Record<string, unknown>)[t.prop] ?? decl?.default ?? 0)))
+    } },
+  { id: 'clay.draft.prop.clear', scope: 'clay', label: 'Clear key', icon: X, placement: ['inspector', 'context'],
+    when: () => { const t = keyT(); return drafting() && !!t && !!keysOf(keyNode())[t.prop]?.some((k) => k.frame === d().keyFrame) },
+    hint: "the setting's key at the Inspector's frame taken away (its last key: the setting takes one value again)", run: () => { const t = keyT(); if (t) void d().clearKey(t.node, t.prop) } },
   { id: 'clay.draft.unwire', scope: 'clay', label: 'Remove the wire', icon: Unlink, placement: ['context'], when: () => drafting() && !!d().target?.edge,
     run: () => { const e = d().target?.edge; if (e) void d().unwire(e.node, e.input) } },
   { id: 'clay.draft.group', scope: 'clay', label: 'Group…', icon: Group, placement: ['panel', 'context'], when: () => drafting() && groupable().length > 0,

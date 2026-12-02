@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 from ..fsio import atomic_write_json, read_json, utc_now
 from .compile import plan
-from .kinds import KINDS, Ctx
+from .kinds import KINDS, Ctx, with_keys
 from .model import Graph, Take, Value
 
 
@@ -54,7 +54,7 @@ def run(g: Graph, ctx: Ctx, save: Callable[[Graph], None] | None = None, *, gpu:
             raise Stopped(n.id)
         inputs = {name: values[r.node][r.out] for name, r in n.inputs.items()}
         here = Path(ctx.root) / "graphs" / g.id / n.id / p.fingerprint[:12]
-        props = kind.props.model_validate(n.props)
+        props = with_keys(kind.props.model_validate(n.props), n.keys)    # K7d: a keyed setting read per frame by the node
         t0 = time.time()
         log(f"{n.id} ({kind.label}): {p.state}, making")
         on_event("node.making", {"node": n.id, "kind": n.kind, "gpu": kind.gpu})

@@ -7879,16 +7879,12 @@
           },
           "mouth_model": {
             "$ref": "#/components/schemas/ExperimentalMouthModelCaps"
-          },
-          "walkers": {
-            "$ref": "#/components/schemas/ExperimentalWalkersCaps"
           }
         },
         "required": [
           "extend",
           "lipsync",
-          "mouth_model",
-          "walkers"
+          "mouth_model"
         ],
         "title": "ExperimentalCaps",
         "type": "object"
@@ -8080,37 +8076,6 @@
           "licence"
         ],
         "title": "ExperimentalMouthModelCaps",
-        "type": "object"
-      },
-      "ExperimentalWalkersCaps": {
-        "additionalProperties": true,
-        "description": "D174 (E53): walkers cut out of a loop and laid over a set's face — whether SAM 3 is here to cut them, and E53's measured odds.",
-        "properties": {
-          "available": {
-            "title": "Available",
-            "type": "boolean"
-          },
-          "caveat": {
-            "title": "Caveat",
-            "type": "string"
-          },
-          "why": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Why"
-          }
-        },
-        "required": [
-          "available",
-          "caveat"
-        ],
-        "title": "ExperimentalWalkersCaps",
         "type": "object"
       },
       "ExportRequest": {
@@ -18750,6 +18715,16 @@
             "title": "Inputs",
             "type": "object"
           },
+          "keys": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/NodeKey-Input"
+              },
+              "type": "array"
+            },
+            "title": "Keys",
+            "type": "object"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -18838,6 +18813,16 @@
             "title": "Inputs",
             "type": "object"
           },
+          "keys": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/NodeKey-Output"
+              },
+              "type": "array"
+            },
+            "title": "Keys",
+            "type": "object"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -18887,7 +18872,8 @@
           "takes",
           "graph",
           "picked",
-          "at"
+          "at",
+          "keys"
         ],
         "title": "Node",
         "type": "object"
@@ -18948,6 +18934,71 @@
           }
         },
         "title": "NodeCreate",
+        "type": "object"
+      },
+      "NodeKey-Input": {
+        "additionalProperties": false,
+        "description": "K7d (proto03 17 §2.3): a node setting's value at a frame of the sequence the node makes (0 the first), eased into from the key\nbefore it (Clay's eases: straight, ease, hold). Only a setting its kind declares `keyable` takes keys (compile.validate).",
+        "properties": {
+          "ease": {
+            "default": "ease",
+            "enum": [
+              "linear",
+              "ease",
+              "hold"
+            ],
+            "title": "Ease",
+            "type": "string"
+          },
+          "frame": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frame",
+          "value"
+        ],
+        "title": "NodeKey",
+        "type": "object"
+      },
+      "NodeKey-Output": {
+        "additionalProperties": false,
+        "description": "K7d (proto03 17 §2.3): a node setting's value at a frame of the sequence the node makes (0 the first), eased into from the key\nbefore it (Clay's eases: straight, ease, hold). Only a setting its kind declares `keyable` takes keys (compile.validate).",
+        "properties": {
+          "ease": {
+            "default": "ease",
+            "enum": [
+              "linear",
+              "ease",
+              "hold"
+            ],
+            "title": "Ease",
+            "type": "string"
+          },
+          "frame": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frame",
+          "value",
+          "ease"
+        ],
+        "title": "NodeKey",
         "type": "object"
       },
       "NodePin": {
@@ -25343,267 +25394,8 @@
         "title": "SetBakeFace",
         "type": "object"
       },
-      "SetCrowd-Input": {
-        "description": "D173 (M6, E49c): people along a vertical face — a loop of the face's own texture over a stretch (metres from the face's left end, as\nseen from inside the set), made by Klein then Wan 2.2 (first = last frame), played on a plane over the stretch in Clay and the plate.",
-        "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
-          },
-          "clip_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clip Id"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "fps": {
-            "default": 16,
-            "title": "Fps",
-            "type": "integer"
-          },
-          "frames": {
-            "default": 0,
-            "title": "Frames",
-            "type": "integer"
-          },
-          "from_m": {
-            "minimum": 0.0,
-            "title": "From M",
-            "type": "number"
-          },
-          "job_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job Id"
-          },
-          "status": {
-            "default": "making",
-            "enum": [
-              "making",
-              "done",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "to_m": {
-            "exclusiveMinimum": 0.0,
-            "title": "To M",
-            "type": "number"
-          },
-          "words": {
-            "default": "",
-            "maxLength": 400,
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "from_m",
-          "to_m"
-        ],
-        "title": "SetCrowd",
-        "type": "object"
-      },
-      "SetCrowd-Output": {
-        "description": "D173 (M6, E49c): people along a vertical face — a loop of the face's own texture over a stretch (metres from the face's left end, as\nseen from inside the set), made by Klein then Wan 2.2 (first = last frame), played on a plane over the stretch in Clay and the plate.",
-        "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
-          },
-          "clip_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clip Id"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "fps": {
-            "default": 16,
-            "title": "Fps",
-            "type": "integer"
-          },
-          "frames": {
-            "default": 0,
-            "title": "Frames",
-            "type": "integer"
-          },
-          "from_m": {
-            "minimum": 0.0,
-            "title": "From M",
-            "type": "number"
-          },
-          "job_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job Id"
-          },
-          "status": {
-            "default": "making",
-            "enum": [
-              "making",
-              "done",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "to_m": {
-            "exclusiveMinimum": 0.0,
-            "title": "To M",
-            "type": "number"
-          },
-          "words": {
-            "default": "",
-            "maxLength": 400,
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "from_m",
-          "to_m",
-          "words",
-          "status",
-          "job_id",
-          "error",
-          "clip_id",
-          "asset_id",
-          "frames",
-          "fps"
-        ],
-        "title": "SetCrowd",
-        "type": "object"
-      },
-      "SetCrowdBody": {
-        "properties": {
-          "face": {
-            "title": "Face",
-            "type": "string"
-          },
-          "from_m": {
-            "minimum": 0.0,
-            "title": "From M",
-            "type": "number"
-          },
-          "seed": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Seed"
-          },
-          "to_m": {
-            "exclusiveMinimum": 0.0,
-            "title": "To M",
-            "type": "number"
-          },
-          "words": {
-            "default": "",
-            "maxLength": 400,
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "face",
-          "from_m",
-          "to_m"
-        ],
-        "title": "SetCrowdBody",
-        "type": "object"
-      },
-      "SetCrowdQueued": {
-        "properties": {
-          "face": {
-            "title": "Face",
-            "type": "string"
-          },
-          "job_id": {
-            "title": "Job Id",
-            "type": "string"
-          },
-          "size": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Size",
-            "type": "array"
-          }
-        },
-        "required": [
-          "job_id",
-          "face",
-          "size"
-        ],
-        "title": "SetCrowdQueued",
-        "type": "object"
-      },
       "SetFace-Input": {
-        "description": "CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),\nthe bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143).",
+        "description": "CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),\nthe bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)\nand walkers (D174) were removed — a record that has them reads without them.",
         "properties": {
           "bad": {
             "anyOf": [
@@ -25639,16 +25431,6 @@
               }
             ],
             "title": "Coverage Asset Id"
-          },
-          "crowd": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SetCrowd-Input"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "fill_job_id": {
             "anyOf": [
@@ -25706,13 +25488,6 @@
               }
             ],
             "title": "Texture Asset Id"
-          },
-          "walkers": {
-            "items": {
-              "$ref": "#/components/schemas/SetWalkers-Input"
-            },
-            "title": "Walkers",
-            "type": "array"
           }
         },
         "required": [
@@ -25722,7 +25497,7 @@
         "type": "object"
       },
       "SetFace-Output": {
-        "description": "CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),\nthe bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143).",
+        "description": "CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),\nthe bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)\nand walkers (D174) were removed — a record that has them reads without them.",
         "properties": {
           "bad": {
             "anyOf": [
@@ -25758,16 +25533,6 @@
               }
             ],
             "title": "Coverage Asset Id"
-          },
-          "crowd": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SetCrowd-Output"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "fill_job_id": {
             "anyOf": [
@@ -25825,13 +25590,6 @@
               }
             ],
             "title": "Texture Asset Id"
-          },
-          "walkers": {
-            "items": {
-              "$ref": "#/components/schemas/SetWalkers-Output"
-            },
-            "title": "Walkers",
-            "type": "array"
           }
         },
         "required": [
@@ -25844,9 +25602,7 @@
           "bad",
           "filled",
           "material",
-          "fill_job_id",
-          "crowd",
-          "walkers"
+          "fill_job_id"
         ],
         "title": "SetFace",
         "type": "object"
@@ -25952,7 +25708,7 @@
         "type": "object"
       },
       "SetRun-Input": {
-        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's\ndefault first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).",
+        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its\nloop went with D173's crowd — a record that kept them reads without them.",
         "properties": {
           "clean_feather": {
             "default": 8,
@@ -25965,18 +25721,6 @@
             "minimum": 0.0,
             "title": "Clean Feather",
             "type": "integer"
-          },
-          "crowd_strength": {
-            "default": 0.6,
-            "description": "A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.",
-            "loom": {
-              "label": "refine",
-              "step": 0.05
-            },
-            "maximum": 1.0,
-            "minimum": 0.05,
-            "title": "Crowd Strength",
-            "type": "number"
           },
           "decimation": {
             "default": 2,
@@ -26032,31 +25776,6 @@
               "step": 1
             },
             "title": "Lens Deg"
-          },
-          "loop_model_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.",
-            "loom": {
-              "label": "model"
-            },
-            "title": "Loop Model Id"
-          },
-          "loop_preset": {
-            "default": "draft",
-            "description": "The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).",
-            "loom": {
-              "kind": "choice",
-              "label": "preset"
-            },
-            "title": "Loop Preset",
-            "type": "string"
           },
           "relief": {
             "default": "cut",
@@ -26120,7 +25839,7 @@
         "type": "object"
       },
       "SetRun-Output": {
-        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's\ndefault first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).",
+        "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its\nloop went with D173's crowd — a record that kept them reads without them.",
         "properties": {
           "clean_feather": {
             "default": 8,
@@ -26133,18 +25852,6 @@
             "minimum": 0.0,
             "title": "Clean Feather",
             "type": "integer"
-          },
-          "crowd_strength": {
-            "default": 0.6,
-            "description": "A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.",
-            "loom": {
-              "label": "refine",
-              "step": 0.05
-            },
-            "maximum": 1.0,
-            "minimum": 0.05,
-            "title": "Crowd Strength",
-            "type": "number"
           },
           "decimation": {
             "default": 2,
@@ -26200,31 +25907,6 @@
               "step": 1
             },
             "title": "Lens Deg"
-          },
-          "loop_model_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.",
-            "loom": {
-              "label": "model"
-            },
-            "title": "Loop Model Id"
-          },
-          "loop_preset": {
-            "default": "draft",
-            "description": "The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).",
-            "loom": {
-              "kind": "choice",
-              "label": "preset"
-            },
-            "title": "Loop Preset",
-            "type": "string"
           },
           "relief": {
             "default": "cut",
@@ -26290,9 +25972,6 @@
           "decimation",
           "fill_expand",
           "fill_feather",
-          "crowd_strength",
-          "loop_model_id",
-          "loop_preset",
           "clean_feather",
           "texel_m",
           "words"
@@ -26498,228 +26177,6 @@
           "placed"
         ],
         "title": "SetThing",
-        "type": "object"
-      },
-      "SetWalkers-Input": {
-        "description": "D174 (E52): walkers cut out of a loop made over a stretch of a vertical face — only the people walking on the ground line at the\nface's depth — played over the face (and its crowd) as a packed clip, its colour and its mask side by side.",
-        "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
-          },
-          "clip_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clip Id"
-          },
-          "dropped": {
-            "default": 0,
-            "title": "Dropped",
-            "type": "integer"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "fps": {
-            "default": 16,
-            "title": "Fps",
-            "type": "integer"
-          },
-          "frames": {
-            "default": 0,
-            "title": "Frames",
-            "type": "integer"
-          },
-          "from_m": {
-            "minimum": 0.0,
-            "title": "From M",
-            "type": "number"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "job_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job Id"
-          },
-          "kept": {
-            "default": 0,
-            "title": "Kept",
-            "type": "integer"
-          },
-          "status": {
-            "default": "making",
-            "enum": [
-              "making",
-              "done",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "to_m": {
-            "exclusiveMinimum": 0.0,
-            "title": "To M",
-            "type": "number"
-          },
-          "words": {
-            "default": "",
-            "maxLength": 400,
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "from_m",
-          "to_m"
-        ],
-        "title": "SetWalkers",
-        "type": "object"
-      },
-      "SetWalkers-Output": {
-        "description": "D174 (E52): walkers cut out of a loop made over a stretch of a vertical face — only the people walking on the ground line at the\nface's depth — played over the face (and its crowd) as a packed clip, its colour and its mask side by side.",
-        "properties": {
-          "asset_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Asset Id"
-          },
-          "clip_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clip Id"
-          },
-          "dropped": {
-            "default": 0,
-            "title": "Dropped",
-            "type": "integer"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "fps": {
-            "default": 16,
-            "title": "Fps",
-            "type": "integer"
-          },
-          "frames": {
-            "default": 0,
-            "title": "Frames",
-            "type": "integer"
-          },
-          "from_m": {
-            "minimum": 0.0,
-            "title": "From M",
-            "type": "number"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "job_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Job Id"
-          },
-          "kept": {
-            "default": 0,
-            "title": "Kept",
-            "type": "integer"
-          },
-          "status": {
-            "default": "making",
-            "enum": [
-              "making",
-              "done",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "to_m": {
-            "exclusiveMinimum": 0.0,
-            "title": "To M",
-            "type": "number"
-          },
-          "words": {
-            "default": "",
-            "maxLength": 400,
-            "title": "Words",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "from_m",
-          "to_m",
-          "words",
-          "status",
-          "job_id",
-          "error",
-          "clip_id",
-          "asset_id",
-          "frames",
-          "fps",
-          "kept",
-          "dropped"
-        ],
-        "title": "SetWalkers",
         "type": "object"
       },
       "Settings": {
@@ -46785,129 +46242,6 @@
         ]
       }
     },
-    "/story/profiles/{pid}/versions/{vid}/set/crowd": {
-      "post": {
-        "description": "D173: *Crowd ▶* — people along a vertical face over a stretch of it: the face's texture there refined by Klein with the people in,\nthen the plain Wan 2.2 from that picture back to it (a loop), its tone locked; the face plays it in Clay and the plate. The first step is\nqueued now, its landing queues the loop.",
-        "operationId": "profile_set_crowd_story_profiles__pid__versions__vid__set_crowd_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pid",
-            "required": true,
-            "schema": {
-              "title": "Pid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "vid",
-            "required": true,
-            "schema": {
-              "title": "Vid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetCrowdBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SetCrowdQueued"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Profile Set Crowd",
-        "tags": [
-          "story"
-        ]
-      }
-    },
-    "/story/profiles/{pid}/versions/{vid}/set/crowd/{fid}": {
-      "delete": {
-        "description": "D173: the face's crowd removed (a step still running is stopped; its clip stays in the Catalogue).",
-        "operationId": "profile_set_crowd_delete_story_profiles__pid__versions__vid__set_crowd__fid__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pid",
-            "required": true,
-            "schema": {
-              "title": "Pid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "vid",
-            "required": true,
-            "schema": {
-              "title": "Vid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "fid",
-            "required": true,
-            "schema": {
-              "title": "Fid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Profile Set Crowd Delete",
-        "tags": [
-          "story"
-        ]
-      }
-    },
     "/story/profiles/{pid}/versions/{vid}/set/fill": {
       "post": {
         "description": "CW6 (D143): *Fill ▶* — what the picture never saw well, painted by Klein's Fill face after face, the most seen first, each with its\nmaterial named (PF1's route, the face as the frame); the first face is queued now, each landing queues the next.",
@@ -47034,7 +46368,7 @@
     },
     "/story/profiles/{pid}/versions/{vid}/set/run": {
       "put": {
-        "description": "RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,\nas the run forms show them. A model the build does not offer for the loop is refused.",
+        "description": "RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills and its clean run with, as the run forms show\nthem.",
         "operationId": "profile_set_run_put_story_profiles__pid__versions__vid__set_run_put",
         "parameters": [
           {
@@ -47387,138 +46721,6 @@
           }
         },
         "summary": "Profile Set Thing Model",
-        "tags": [
-          "story"
-        ]
-      }
-    },
-    "/story/profiles/{pid}/versions/{vid}/set/walkers": {
-      "post": {
-        "description": "D174: *Walkers ▶* — a segment of walkers over a stretch of a vertical face: D173's loop with whole figures walking in front of it,\nSAM 3 cuts the people out and only those walking on the ground line at the face's depth are kept; Clay and the plate play them over\nthe face and its crowd. Each segment is its own loop.",
-        "operationId": "profile_set_walkers_story_profiles__pid__versions__vid__set_walkers_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pid",
-            "required": true,
-            "schema": {
-              "title": "Pid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "vid",
-            "required": true,
-            "schema": {
-              "title": "Vid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetCrowdBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SetCrowdQueued"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Profile Set Walkers",
-        "tags": [
-          "story"
-        ]
-      }
-    },
-    "/story/profiles/{pid}/versions/{vid}/set/walkers/{fid}/{wid}": {
-      "delete": {
-        "description": "D174: a walkers' segment removed (a step still running is stopped; its clips stay in the Catalogue).",
-        "operationId": "profile_set_walkers_delete_story_profiles__pid__versions__vid__set_walkers__fid___wid__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "pid",
-            "required": true,
-            "schema": {
-              "title": "Pid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "vid",
-            "required": true,
-            "schema": {
-              "title": "Vid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "fid",
-            "required": true,
-            "schema": {
-              "title": "Fid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "wid",
-            "required": true,
-            "schema": {
-              "title": "Wid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Profile Set Walkers Delete",
         "tags": [
           "story"
         ]

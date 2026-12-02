@@ -257,7 +257,7 @@ describe('K62: the engine is not freed under a render', () => {
     let done: (v: string) => void = () => {}
     const render = e.working(() => new Promise<string>((r) => { done = r }))
     e.dispose()
-    expect(release).not.toHaveBeenCalled()                                                     // the sequence goes on with its shells and crowds
+    expect(release).not.toHaveBeenCalled()                                                     // the sequence goes on with its shells
     expect(e.running).toBe(false)                                                               // the viewport stops drawing at once
     done('frames')
     expect(await render).toBe('frames')

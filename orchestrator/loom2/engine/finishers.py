@@ -246,10 +246,6 @@ class DocumentFinisher:
             rest = await asyncio.to_thread(place_sets.fill_landed, q, job, od)
             if rest:
                 await place_sets.fill_next(q, job, rest)                                       # V22: the next face submitted on the loop
-        if isinstance(recipe, (I2I, Inpaint)) and getattr(job, "origin", None) and job.origin.surface == place_sets.CROWD_START_SURFACE:   # D173: a crowd's start; D174: walkers painted in
-            start = await asyncio.to_thread(place_sets.crowd_start_landed, q, job, od)
-            if start:
-                await place_sets.queue_crowd_loop(q, job, start)                                # on the loop, as Fill's next face
         if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == place_things.CLEAN_SURFACE:   # D180: a built set's picture cleaned
             p = await asyncio.to_thread(place_things.clean_landed, q, job, od)
             if p is not None:
@@ -324,10 +320,6 @@ class ClipFinisher:
                 tone_match = await asyncio.to_thread(tone.match_frames_to, paths, q.catalogue.abs_path(start))
                 job.log_tail.append(f"tone matched to the start image: gains {tone_match.get('gains')}, offsets {tone_match.get('offsets')}, "
                                     f"the first frame's MAE {tone_match.get('mae_before')} → {tone_match.get('mae_after')}")
-        if job.origin and job.origin.surface == place_sets.CROWD_SURFACE:   # D173 (E49c): a face's crowd loops — its tone locked, its seam faded
-            q.progress(job, "locking the loop's tone")
-            tone_match = await asyncio.to_thread(tone.lock_loop, paths)
-            job.log_tail.append(f"the crowd's loop: the seam {tone_match.get('seam_before')} → {tone_match.get('seam_after')} (the largest step {tone_match.get('largest_step')})")
         clips = ClipStore(q.ws)
         ep = compiled.summary | ({"tone_match": tone_match} if tone_match else {})
         q.progress(job, "writing the master")
@@ -375,10 +367,6 @@ class ClipFinisher:
             await _final_layer_batch(q, job, recipe, rec.id)
         if job.origin and job.origin.surface == FINAL_PLATE_PATH_SURFACE and job.origin.ref:   # CA3 (D130): the plate generated along the path
             await asyncio.to_thread(_final_plate_path, q, job, rec.id)
-        if job.origin and job.origin.surface == place_sets.CROWD_SURFACE and job.origin.ref:   # D173: the face plays it; D174: walkers go to their matte
-            await asyncio.to_thread(place_sets.crowd_landed, q, job, rec)
-            if job.result.get("walkers_clip_id"):
-                await place_sets.queue_walkers_matte(q, job, rec.id)
         if job.origin and job.origin.surface == "anim_test" and job.origin.ref:   # CA0: the reference's test animation → the version's
             await asyncio.to_thread(_anim_test_result, q, job.origin.ref, job.origin.payload or {}, rec.id)
         if job.origin and job.origin.surface == FOR_SHOT:                     # D90 (02 §5): Animate for a shot version → its takes
@@ -1111,12 +1099,10 @@ class MatteFinisher:
     async def finish(self, job: JobRecord, recipe: MatteSequence, files: list[dict], sub: Submission, q: JobQueue) -> None:
         from ..finals import FinalStore
         paths = [p for p in (output_path(q, f) for f in sorted(files, key=lambda x: x["filename"])) if p.is_file()]
-        if recipe.clip_id:                                                     # D174: a clip's masks, into its matte/; a face's walkers take them
+        if recipe.clip_id:                                                     # a clip's masks, into its matte/ (the Matte node, K3a)
             rec = await asyncio.to_thread(_clip_matte, q, recipe.clip_id, paths)
             job.result["clip_id"] = rec.id
             job.log_tail.append(f"{len(paths)} masks of {rec.id}")
-            if job.origin and job.origin.surface == place_sets.WALKERS_MATTE_SURFACE:
-                await asyncio.to_thread(place_sets.walkers_matte_landed, q, job, rec)
             return
         store = FinalStore(q.ws)
         f = store.get(recipe.final_id)

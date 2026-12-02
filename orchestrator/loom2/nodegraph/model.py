@@ -46,6 +46,15 @@ class Take(BaseModel):
     vram_peak_gb: float | None = None
 
 
+class NodeKey(BaseModel):
+    """K7d (proto03 17 §2.3): a node setting's value at a frame of the sequence the node makes (0 the first), eased into from the key
+    before it (Clay's eases: straight, ease, hold). Only a setting its kind declares `keyable` takes keys (compile.validate)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    frame: int = Field(ge=0, le=100_000)
+    value: float
+    ease: Literal["linear", "ease", "hold"] = "ease"
+
+
 class Node(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
@@ -57,6 +66,7 @@ class Node(BaseModel):
     graph: "Graph | None" = None                  # K2a: a group's own graph
     picked: int | None = Field(None, ge=0)        # K3c: the take picked (its index) — the node holds it: what it feeds reads that take, whatever changes above
     at: list[float] | None = Field(None, min_length=2, max_length=2)   # K3c: where the node editor shows it (x, y); none: laid out by depth. Not fingerprinted
+    keys: dict[str, list[NodeKey]] = Field(default_factory=dict)         # K7d: a keyable setting's keys (its name → keys); none: the setting's one value
 
 
 class Graph(BaseModel):

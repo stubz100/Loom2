@@ -287,7 +287,7 @@ const fetchProject = (set: (p: Partial<SessionState>) => void) => {
 /** W9: what a job is, as its toast says it — by the origin's surface (a body fit, a set fill …), else its id. */
 const SURFACE_LABEL: Record<string, string> = {
   body_fit: 'The body fit', anim_ref: 'A reference make', character_shell: 'The shell', prop_model: 'The 3D model', set_fit: 'The set fit',
-  set_fill: 'A set fill', set_crowd_start: "The crowd's start", set_crowd: 'The crowd', set_walkers_matte: "The walkers' matte",
+  set_fill: 'A set fill',
   final_plate: 'The plate', final_layer: "A layer's performance",
   enhance_words: 'The enhanced words',                                  // D201
 }

@@ -8,16 +8,18 @@
 // names it, lists what feeds it and its takes — a take picked is held (the node gives it, whatever changes above).
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type NodeChange, type NodeProps, type OnConnectEnd } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
 import type { Graph, GraphNode, GraphPlan, GraphPlanNode, ParamCaps } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { runCommand } from '../../frame/commands'
+import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
 import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
 import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
-import { draftWork, nodeAt, shownTake, useG } from './draftStore'
+import { draftWork, nodeAt, shownTake, split, useG } from './draftStore'
+import { framesOf, keysOf, nodeValueAt } from './nodeKeys'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
 import './draft.css'
 
@@ -182,12 +184,13 @@ export function DraftCentre() {
 type V = unknown
 const isText = (d: ParamCaps) => d.kind === 'text' || d.kind === 'model'
 
-/** One setting, drawn from its declaration; `onSet(null)` returns it to its default. Text commits when left, a number when left or Enter. */
-function Prop({ d, value, onSet }: { d: ParamCaps; value: V; onSet: (v: V) => void }) {
+/** One setting, drawn from its declaration; `onSet(null)` returns it to its default. Text commits when left, a number when left or Enter.
+ *  K7d: `extra` follows a number (its key button); `onMenu` is its label's right-click (Key it here, Clear key). */
+function Prop({ d, value, onSet, extra, onMenu }: { d: ParamCaps; value: V; onSet: (v: V) => void; extra?: ReactNode; onMenu?: (e: React.MouseEvent) => void }) {
   const models = useSession((s) => s.models)
   const cur = value ?? d.default ?? null
   const [draft, setDraft] = useState<string | null>(null)
-  const label = <label>{d.label}{d.help ? <> <Help text={d.help} /></> : null}</label>
+  const label = <label onContextMenu={onMenu} data-prop-label={d.key}>{d.label}{d.help ? <> <Help text={d.help} /></> : null}</label>
   const key = `${d.key}`
   if (d.kind === 'toggle') {
     return <>{<label />}<label className="chk" data-prop={key}><input type="checkbox" checked={!!cur} aria-label={d.label} onChange={(e) => onSet(e.target.checked === !!d.default ? null : e.target.checked)} /> {d.label}{d.help ? <> <Help text={d.help} /></> : null}</label></>
@@ -213,7 +216,7 @@ function Prop({ d, value, onSet }: { d: ParamCaps; value: V; onSet: (v: V) => vo
     }
     return <>{label}<span className="d-num"><input type="number" data-prop={key} aria-label={d.label} value={shown} placeholder={d.default == null ? "the model's" : undefined}
       min={d.min != null ? d.min * scale : undefined} max={d.max != null ? d.max * scale : undefined} step={d.step ?? (d.kind === 'seed' ? 1 : 'any')}
-      onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />{d.unit ? <small> {d.unit}</small> : null}</span></>
+      onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />{d.unit ? <small> {d.unit}</small> : null}{extra}</span></>
   }
   if (isText(d)) {
     const shown = draft ?? (cur == null ? '' : String(cur))
@@ -246,9 +249,37 @@ function TakeThumb({ n, i, flat }: { n: GraphNode; i: number; flat: string }) {
   )
 }
 
+/** K7d: a keyable property's key button at the Inspector's frame — ◆ a key there (a click clears it), ◇ keyed elsewhere or not at all (a
+ *  click keys the value shown); its right-click is the label's. */
+function NodeKey({ flat, node, d }: { flat: string; node: GraphNode; d: ParamCaps }) {
+  const S = useG()
+  const frame = S((s) => s.keyFrame)
+  const keys = keysOf(node)[d.key]
+  const here = !!keys?.some((k) => k.frame === frame)
+  const state = here ? 'here' : keys?.length ? 'keyed' : 'none'
+  const aim = () => S.getState().setKeyTarget({ node: flat, prop: d.key })
+  return <button type="button" className={`key-prop ${state}`} data-key-prop={d.key} data-state={state}
+    aria-label={here ? `Clear the key of ${d.label} at frame ${frame}` : `Key ${d.label} at frame ${frame}`}
+    title={here ? `${d.label}: a key at frame ${frame} — click: clear it` : keys?.length ? `${d.label} is keyed (${keys.length}) — click: key it at frame ${frame} too` : `Key ${d.label} at frame ${frame}: it then varies over the frames`}
+    onPointerDown={aim} onClick={() => { aim(); runCommand(here ? 'clay.draft.prop.clear' : 'clay.draft.prop.key') }}
+    onContextMenu={(e) => { e.preventDefault(); aim(); showMenu(e, keyMenuItems) }}>{here ? '◆' : '◇'}</button>
+}
+const keyMenuItems = [{ cmd: 'clay.draft.prop.key' }, { cmd: 'clay.draft.prop.clear' }]
+
+/** K7d: the frame the node's keys are set at (of the sequence it makes), its keys marked. */
+function KeyFrameRow({ node, frames }: { node: GraphNode; frames: number }) {
+  const S = useG()
+  const frame = S((s) => s.keyFrame)
+  const marks = [...new Set(Object.values(keysOf(node)).flat().map((k) => k.frame))]
+  return <><label>frame <Help text="The keyable settings (◇) take a value per frame: key one at a frame, another at a later frame, and the frames between ease from one to the next. Frame 0 is the first the node makes." /></label>
+    <span className="d-keyframe"><span className="d-keytrack"><input type="range" data-testid="draft-key-frame" aria-label="the frame keys are set at" min={0} max={Math.max(1, frames - 1)} value={Math.min(frame, frames - 1)}
+      onChange={(e) => S.getState().setKeyFrame(Number(e.target.value))} />
+      {marks.map((f) => <i key={f} className="d-keymark" data-keymark={f} style={{ left: `${(f / Math.max(1, frames - 1)) * 100}%` }} title={`a key at frame ${f} — click: go there`} onClick={() => S.getState().setKeyFrame(f)} />)}</span><small>{frame}</small></span></>
+}
+
 /** The picked node: its name, its settings (declared), what feeds it, its takes (one held, or the latest), Remove. */
 export function DraftInspector() {
-  const { graph, kinds, selected, setProp, setLabel, setTarget } = useG()()
+  const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget } = useG()()
   const node = nodeAt(graph, selected)
   const [name, setName] = useState<string | null>(null)
   if (!graph || !selected || !node) return <aside className="w-insp d-insp" data-testid="draft-inspector"><div className="w-empty">Pick a node</div></aside>
@@ -263,7 +294,11 @@ export function DraftInspector() {
         <small>{kindLabel(kinds, node.kind)}{k?.gpu ? ' · GPU' : ''}</small>
       </div>
       {node.graph && <div className="d-insp-sec"><span className="hint">{node.graph.nodes.length - 2} node{node.graph.nodes.length === 3 ? '' : 's'} inside</span> <CommandButton id="clay.draft.open" text /></div>}
-      {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">{k.props.map((d) => <Prop key={`${selected}:${d.key}`} d={d} value={props[d.key]} onSet={(v) => void setProp(selected, d.key, v)} />)}</div>}
+      {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
+        {k.props.some((d) => d.keyable) && <KeyFrameRow node={node} frames={framesOf(node, levelOf(graph, split(selected).path))} />}
+        {k.props.map((d) => <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
+          extra={d.keyable ? <NodeKey flat={selected} node={node} d={d} /> : undefined}
+          onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />)}</div>}
       {Object.keys(node.inputs).length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Inputs</div>
         {Object.entries(node.inputs).map(([i, r]) => <div key={i} className="d-wire" data-input={i}><span>{i}</span> ← {r.node}{r.out !== 'out' ? `.${r.out}` : ''}</div>)}</div>}
       {node.takes.length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Takes</div>

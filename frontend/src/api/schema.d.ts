@@ -4365,48 +4365,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/story/profiles/{pid}/versions/{vid}/set/crowd": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Profile Set Crowd
-         * @description D173: *Crowd ▶* — people along a vertical face over a stretch of it: the face's texture there refined by Klein with the people in,
-         *     then the plain Wan 2.2 from that picture back to it (a loop), its tone locked; the face plays it in Clay and the plate. The first step is
-         *     queued now, its landing queues the loop.
-         */
-        post: operations["profile_set_crowd_story_profiles__pid__versions__vid__set_crowd_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/story/profiles/{pid}/versions/{vid}/set/crowd/{fid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Profile Set Crowd Delete
-         * @description D173: the face's crowd removed (a step still running is stopped; its clip stays in the Catalogue).
-         */
-        delete: operations["profile_set_crowd_delete_story_profiles__pid__versions__vid__set_crowd__fid__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/story/profiles/{pid}/versions/{vid}/set/fill": {
         parameters: {
             query?: never;
@@ -4460,8 +4418,8 @@ export interface paths {
         get?: never;
         /**
          * Profile Set Run Put
-         * @description RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills, its crowd and walkers and its clean run with,
-         *     as the run forms show them. A model the build does not offer for the loop is refused.
+         * @description RS2b (D197 G2, Q16): the place version's set-run settings — what its fit, its Fills and its clean run with, as the run forms show
+         *     them.
          */
         put: operations["profile_set_run_put_story_profiles__pid__versions__vid__set_run_put"];
         post?: never;
@@ -4569,48 +4527,6 @@ export interface paths {
          */
         post: operations["profile_set_thing_model_story_profiles__pid__versions__vid__set_things__tid__model_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/story/profiles/{pid}/versions/{vid}/set/walkers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Profile Set Walkers
-         * @description D174: *Walkers ▶* — a segment of walkers over a stretch of a vertical face: D173's loop with whole figures walking in front of it,
-         *     SAM 3 cuts the people out and only those walking on the ground line at the face's depth are kept; Clay and the plate play them over
-         *     the face and its crowd. Each segment is its own loop.
-         */
-        post: operations["profile_set_walkers_story_profiles__pid__versions__vid__set_walkers_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/story/profiles/{pid}/versions/{vid}/set/walkers/{fid}/{wid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Profile Set Walkers Delete
-         * @description D174: a walkers' segment removed (a step still running is stopped; its clips stay in the Catalogue).
-         */
-        delete: operations["profile_set_walkers_delete_story_profiles__pid__versions__vid__set_walkers__fid___wid__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8905,7 +8821,6 @@ export interface components {
             extend: components["schemas"]["ExperimentalExtendCaps"];
             lipsync: components["schemas"]["ExperimentalLipsyncCaps"];
             mouth_model: components["schemas"]["ExperimentalMouthModelCaps"];
-            walkers: components["schemas"]["ExperimentalWalkersCaps"];
         } & {
             [key: string]: unknown;
         };
@@ -8977,20 +8892,6 @@ export interface components {
             seconds_per_77: number;
             /** Steps */
             steps: number;
-            /** Why */
-            why?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * ExperimentalWalkersCaps
-         * @description D174 (E53): walkers cut out of a loop and laid over a set's face — whether SAM 3 is here to cut them, and E53's measured odds.
-         */
-        ExperimentalWalkersCaps: {
-            /** Available */
-            available: boolean;
-            /** Caveat */
-            caveat: string;
             /** Why */
             why?: string | null;
         } & {
@@ -13239,6 +13140,10 @@ export interface components {
             inputs?: {
                 [key: string]: components["schemas"]["Ref-Input"];
             };
+            /** Keys */
+            keys?: {
+                [key: string]: components["schemas"]["NodeKey-Input"][];
+            };
             /** Kind */
             kind: string;
             /** Label */
@@ -13262,6 +13167,10 @@ export interface components {
             /** Inputs */
             inputs: {
                 [key: string]: components["schemas"]["Ref-Output"];
+            };
+            /** Keys */
+            keys: {
+                [key: string]: components["schemas"]["NodeKey-Output"][];
             };
             /** Kind */
             kind: string;
@@ -13312,6 +13221,40 @@ export interface components {
              * @default 0
              */
             y?: number;
+        };
+        /**
+         * NodeKey
+         * @description K7d (proto03 17 §2.3): a node setting's value at a frame of the sequence the node makes (0 the first), eased into from the key
+         *     before it (Clay's eases: straight, ease, hold). Only a setting its kind declares `keyable` takes keys (compile.validate).
+         */
+        "NodeKey-Input": {
+            /**
+             * Ease
+             * @default ease
+             * @enum {string}
+             */
+            ease?: "linear" | "ease" | "hold";
+            /** Frame */
+            frame: number;
+            /** Value */
+            value: number;
+        };
+        /**
+         * NodeKey
+         * @description K7d (proto03 17 §2.3): a node setting's value at a frame of the sequence the node makes (0 the first), eased into from the key
+         *     before it (Clay's eases: straight, ease, hold). Only a setting its kind declares `keyable` takes keys (compile.validate).
+         */
+        "NodeKey-Output": {
+            /**
+             * Ease
+             * @default ease
+             * @enum {string}
+             */
+            ease: "linear" | "ease" | "hold";
+            /** Frame */
+            frame: number;
+            /** Value */
+            value: number;
         };
         /** NodePin */
         NodePin: {
@@ -15792,114 +15735,10 @@ export interface components {
             texel_m: number;
         };
         /**
-         * SetCrowd
-         * @description D173 (M6, E49c): people along a vertical face — a loop of the face's own texture over a stretch (metres from the face's left end, as
-         *     seen from inside the set), made by Klein then Wan 2.2 (first = last frame), played on a plane over the stretch in Clay and the plate.
-         */
-        "SetCrowd-Input": {
-            /** Asset Id */
-            asset_id?: string | null;
-            /** Clip Id */
-            clip_id?: string | null;
-            /** Error */
-            error?: string | null;
-            /**
-             * Fps
-             * @default 16
-             */
-            fps?: number;
-            /**
-             * Frames
-             * @default 0
-             */
-            frames?: number;
-            /** From M */
-            from_m: number;
-            /** Job Id */
-            job_id?: string | null;
-            /**
-             * Status
-             * @default making
-             * @enum {string}
-             */
-            status?: "making" | "done" | "failed";
-            /** To M */
-            to_m: number;
-            /**
-             * Words
-             * @default
-             */
-            words?: string;
-        };
-        /**
-         * SetCrowd
-         * @description D173 (M6, E49c): people along a vertical face — a loop of the face's own texture over a stretch (metres from the face's left end, as
-         *     seen from inside the set), made by Klein then Wan 2.2 (first = last frame), played on a plane over the stretch in Clay and the plate.
-         */
-        "SetCrowd-Output": {
-            /** Asset Id */
-            asset_id: string | null;
-            /** Clip Id */
-            clip_id: string | null;
-            /** Error */
-            error: string | null;
-            /**
-             * Fps
-             * @default 16
-             */
-            fps: number;
-            /**
-             * Frames
-             * @default 0
-             */
-            frames: number;
-            /** From M */
-            from_m: number;
-            /** Job Id */
-            job_id: string | null;
-            /**
-             * Status
-             * @default making
-             * @enum {string}
-             */
-            status: "making" | "done" | "failed";
-            /** To M */
-            to_m: number;
-            /**
-             * Words
-             * @default
-             */
-            words: string;
-        };
-        /** SetCrowdBody */
-        SetCrowdBody: {
-            /** Face */
-            face: string;
-            /** From M */
-            from_m: number;
-            /** Seed */
-            seed?: number | null;
-            /** To M */
-            to_m: number;
-            /**
-             * Words
-             * @default
-             */
-            words?: string;
-        };
-        /** SetCrowdQueued */
-        SetCrowdQueued: {
-            /** Face */
-            face: string;
-            /** Job Id */
-            job_id: string;
-            /** Size */
-            size: number[];
-        };
-        /**
          * SetFace
          * @description CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),
-         *     the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143).
+         *     the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)
+         *     and walkers (D174) were removed — a record that has them reads without them.
          */
         "SetFace-Input": {
             /** Bad */
@@ -15908,7 +15747,6 @@ export interface components {
             baked_asset_id?: string | null;
             /** Coverage Asset Id */
             coverage_asset_id?: string | null;
-            crowd?: components["schemas"]["SetCrowd-Input"] | null;
             /** Fill Job Id */
             fill_job_id?: string | null;
             /**
@@ -15932,13 +15770,12 @@ export interface components {
             texel_m?: number;
             /** Texture Asset Id */
             texture_asset_id?: string | null;
-            /** Walkers */
-            walkers?: components["schemas"]["SetWalkers-Input"][];
         };
         /**
          * SetFace
          * @description CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),
-         *     the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143).
+         *     the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)
+         *     and walkers (D174) were removed — a record that has them reads without them.
          */
         "SetFace-Output": {
             /** Bad */
@@ -15947,7 +15784,6 @@ export interface components {
             baked_asset_id: string | null;
             /** Coverage Asset Id */
             coverage_asset_id: string | null;
-            crowd: components["schemas"]["SetCrowd-Output"] | null;
             /** Fill Job Id */
             fill_job_id: string | null;
             /**
@@ -15971,8 +15807,6 @@ export interface components {
             texel_m: number;
             /** Texture Asset Id */
             texture_asset_id: string | null;
-            /** Walkers */
-            walkers: components["schemas"]["SetWalkers-Output"][];
         };
         /** SetFillBody */
         SetFillBody: {
@@ -16013,8 +15847,8 @@ export interface components {
          * SetRun
          * @description RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
          *     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
-         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
-         *     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).
+         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its
+         *     loop went with D173's crowd — a record that kept them reads without them.
          */
         "SetRun-Input": {
             /**
@@ -16023,12 +15857,6 @@ export interface components {
              * @default 8
              */
             clean_feather?: number;
-            /**
-             * Crowd Strength
-             * @description A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.
-             * @default 0.6
-             */
-            crowd_strength?: number;
             /**
              * Decimation
              * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
@@ -16053,17 +15881,6 @@ export interface components {
              */
             lens_deg?: number | null;
             /**
-             * Loop Model Id
-             * @description A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.
-             */
-            loop_model_id?: string | null;
-            /**
-             * Loop Preset
-             * @description The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).
-             * @default draft
-             */
-            loop_preset?: string;
-            /**
              * Relief
              * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
              * @default cut
@@ -16087,8 +15904,8 @@ export interface components {
          * SetRun
          * @description RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
          *     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
-         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
-         *     default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57).
+         *     reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its
+         *     loop went with D173's crowd — a record that kept them reads without them.
          */
         "SetRun-Output": {
             /**
@@ -16097,12 +15914,6 @@ export interface components {
              * @default 8
              */
             clean_feather: number;
-            /**
-             * Crowd Strength
-             * @description A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less keeps the face, more changes it. The walkers are painted into their places by a Fill instead.
-             * @default 0.6
-             */
-            crowd_strength: number;
             /**
              * Decimation
              * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
@@ -16126,17 +15937,6 @@ export interface components {
              * @description The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.
              */
             lens_deg: number | null;
-            /**
-             * Loop Model Id
-             * @description A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.
-             */
-            loop_model_id: string | null;
-            /**
-             * Loop Preset
-             * @description The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).
-             * @default draft
-             */
-            loop_preset: string;
             /**
              * Relief
              * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
@@ -16216,110 +16016,6 @@ export interface components {
             }[];
             /** Relief Asset Id */
             relief_asset_id: string | null;
-        };
-        /**
-         * SetWalkers
-         * @description D174 (E52): walkers cut out of a loop made over a stretch of a vertical face — only the people walking on the ground line at the
-         *     face's depth — played over the face (and its crowd) as a packed clip, its colour and its mask side by side.
-         */
-        "SetWalkers-Input": {
-            /** Asset Id */
-            asset_id?: string | null;
-            /** Clip Id */
-            clip_id?: string | null;
-            /**
-             * Dropped
-             * @default 0
-             */
-            dropped?: number;
-            /** Error */
-            error?: string | null;
-            /**
-             * Fps
-             * @default 16
-             */
-            fps?: number;
-            /**
-             * Frames
-             * @default 0
-             */
-            frames?: number;
-            /** From M */
-            from_m: number;
-            /** Id */
-            id: string;
-            /** Job Id */
-            job_id?: string | null;
-            /**
-             * Kept
-             * @default 0
-             */
-            kept?: number;
-            /**
-             * Status
-             * @default making
-             * @enum {string}
-             */
-            status?: "making" | "done" | "failed";
-            /** To M */
-            to_m: number;
-            /**
-             * Words
-             * @default
-             */
-            words?: string;
-        };
-        /**
-         * SetWalkers
-         * @description D174 (E52): walkers cut out of a loop made over a stretch of a vertical face — only the people walking on the ground line at the
-         *     face's depth — played over the face (and its crowd) as a packed clip, its colour and its mask side by side.
-         */
-        "SetWalkers-Output": {
-            /** Asset Id */
-            asset_id: string | null;
-            /** Clip Id */
-            clip_id: string | null;
-            /**
-             * Dropped
-             * @default 0
-             */
-            dropped: number;
-            /** Error */
-            error: string | null;
-            /**
-             * Fps
-             * @default 16
-             */
-            fps: number;
-            /**
-             * Frames
-             * @default 0
-             */
-            frames: number;
-            /** From M */
-            from_m: number;
-            /** Id */
-            id: string;
-            /** Job Id */
-            job_id: string | null;
-            /**
-             * Kept
-             * @default 0
-             */
-            kept: number;
-            /**
-             * Status
-             * @default making
-             * @enum {string}
-             */
-            status: "making" | "done" | "failed";
-            /** To M */
-            to_m: number;
-            /**
-             * Words
-             * @default
-             */
-            words: string;
         };
         /** Settings */
         Settings: {
@@ -27553,75 +27249,6 @@ export interface operations {
             };
         };
     };
-    profile_set_crowd_story_profiles__pid__versions__vid__set_crowd_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pid: string;
-                vid: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetCrowdBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SetCrowdQueued"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    profile_set_crowd_delete_story_profiles__pid__versions__vid__set_crowd__fid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pid: string;
-                vid: string;
-                fid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Profile"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     profile_set_fill_story_profiles__pid__versions__vid__set_fill_post: {
         parameters: {
             query?: never;
@@ -27887,76 +27514,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceThingModelQueued"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    profile_set_walkers_story_profiles__pid__versions__vid__set_walkers_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pid: string;
-                vid: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetCrowdBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SetCrowdQueued"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    profile_set_walkers_delete_story_profiles__pid__versions__vid__set_walkers__fid___wid__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                pid: string;
-                vid: string;
-                fid: string;
-                wid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Profile"];
                 };
             };
             /** @description Validation Error */

@@ -194,11 +194,14 @@ class MeshSettings(BaseModel):
     seed: int = Field(0, ge=0, le=2**31 - 1)
 
 
+GONE_WORDS = frozenset({"crowd_start", "crowd_people", "crowd_motion", "walker_people", "walker_motion", "walker_who", "walker_fill", "loop_tail"})   # D213
+
+
 class SetRun(BaseModel):
     """RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
-    reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); a crowd's refine at 0.6 (E49b) and its loop on the build's
-    default first-to-last-frame model at Draft (D173: Motion was no more reliable at twice the time); the clean's feather 8 (E57)."""
+    reading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its
+    loop went with D173's crowd — a record that kept them reads without them."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     lens_deg: float | None = Field(None, ge=20.0, le=150.0, json_schema_extra=p("lens °", step=1, none_as=0),   # the fit (the recipe's range, ImageToSet)
         description="The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know "
@@ -213,13 +216,6 @@ class SetRun(BaseModel):
         description="A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).")
     fill_feather: int = Field(8, ge=0, le=64, json_schema_extra=p("Fill feather", step=1),
         description="A face's Fill: its edge softened over this many pixels. 8 is the measured default (W21).")
-    crowd_strength: float = Field(0.6, ge=0.05, le=1.0, json_schema_extra=p("refine", step=0.05),
-        description="A crowd's start: how far the refine moves the face when it paints the people in. 0.6 is the measured default (E49b); less "
-        "keeps the face, more changes it. The walkers are painted into their places by a Fill instead.")
-    loop_model_id: str | None = Field(None, json_schema_extra=p("model"),   # None = the build's default
-        description="A crowd's or walkers' loop: the video model that runs from a first to a last frame; its tile says its measured time.")
-    loop_preset: str = Field("draft", json_schema_extra=p("preset", kind="choice"),
-        description="The loop's preset. Draft is the measured default (D173: Motion was no more reliable at twice the time).")
     clean_feather: int = Field(8, ge=0, le=64, json_schema_extra=p("clean feather", step=1),
         description="The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).")
     texel_m: float | None = Field(None, ge=0.005, le=0.2, json_schema_extra=p("bake texel cm", unit="cm", step=0.5, none_as=0, scale=100),   # RS2c
@@ -232,6 +228,7 @@ class SetRun(BaseModel):
     @classmethod
     def _known_words(cls, v: dict[str, str]) -> dict[str, str]:
         from .place_sets import SET_WORDS
+        v = {k: t for k, t in v.items() if k not in GONE_WORDS}             # D213: the crowd's and the walkers' sentences went with them
         bad = [k for k in v if k not in SET_WORDS]
         if bad:
             raise ValueError(f"no such sentence: {', '.join(bad)}")
@@ -243,27 +240,6 @@ class SetRun(BaseModel):
 def set_run(v: Any) -> "SetRun":
     """RS2b: the version's set-run settings, the measured defaults when it keeps none."""
     return getattr(v, "set_run", None) or SetRun()
-
-
-def loop_model(v: Any, variant: str | None) -> str:
-    """RS2b: the model a crowd's or walkers' loop runs — the one the form names when the build offers it and it runs from a first to a
-    last frame, else the build's default image-to-video model (D173)."""
-    want = set_run(v).loop_model_id
-    spec = registry.get(want) if want else None
-    if spec is not None and registry.offered(spec, variant) and loops(spec):
-        return spec.id
-    return registry.default_model("i2v", variant)
-
-
-LOOP_FRAMES, LOOP_FPS = 81, 16                   # D173 (E49): a crowd's loop (place_sets.CROWD_FRAMES / CROWD_FPS)
-
-
-def loops(spec: Any) -> bool:
-    """RS2c: the model can run a set's loop — from a first to a last frame, the loop's 81 frames on its frame grid, at 16 fps (a model
-    whose rate is fixed at another cannot)."""
-    g = spec.geometry
-    on_grid = g.frame_step is None or (LOOP_FRAMES - g.frame_base) % g.frame_step == 0
-    return bool(spec.recipes.flf) and on_grid and not (g.fps_fixed and g.fps != LOOP_FPS)
 
 
 class AnimTestSettings(BaseModel):
@@ -327,7 +303,7 @@ class ProfileVersion(BaseModel):
     anim_ref_note: str | None = None              # S8: what the fit saw wrong in the reference's stance ("arms_close"); None = fine or not fitted
     anim_test_clip_id: str | None = None          # CA0: the last test animation of the reference (a turn on the spot, Wan Animate) — a clip id
     anim_test: AnimTestSettings | None = None     # RS2c (G2, Q16): the turn test's run form; None = the defaults
-    set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the crowd, the clean); None = the defaults
+    set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the clean); None = the defaults
     mesh: MeshSettings | None = None              # RS2 (G2, Q16): the image → 3D run form's settings (the shell's, a prop's model's); None = the defaults
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
     shell_from: str | None = None                 #   its figures are drawn in (bound to the skeleton); the reference it was made from (a newer one marks it stale)
@@ -2964,8 +2940,7 @@ class StoryStore(_ShotMixin, _FlowMixin):
             if ps is None:
                 raise ValueError("the set is gone — Build the set ▶ first")
             had = {f.id: f for f in ps.faces}
-            merged = [f.model_copy(update={"material": had[f.id].material, "fill_job_id": had[f.id].fill_job_id, "crowd": had[f.id].crowd,   # D173: the crowd stays
-                                           "walkers": had[f.id].walkers})                                                                   # D174: the walkers too
+            merged = [f.model_copy(update={"material": had[f.id].material, "fill_job_id": had[f.id].fill_job_id})
                       if f.id in had else f for f in faces]
             return self.set_place_set(pid, vid, ps.model_copy(update={"faces": merged, "baked_key": key, "keep_fills_key": None}))   # D180: a bake is the one after a clean
 

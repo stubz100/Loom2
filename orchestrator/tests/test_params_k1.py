@@ -87,7 +87,7 @@ def test_settings_records_are_declared_in_full():
     s = {x.key: x for x in declare("set_run")}
     assert (s["lens_deg"].none_as, s["lens_deg"].min) == (0, 20)                             # 0 shown for None: MoGe reads the lens
     assert (s["texel_m"].scale, s["texel_m"].unit, s["texel_m"].min, s["texel_m"].max) == (100, "cm", 0.005, 0.2)
-    assert s["loop_preset"].kind == "choice" and s["loop_model_id"].kind == "model"
+    assert "loop_preset" not in s and "crowd_strength" not in s                              # D213: went with the crowd
     pr = {x.key: x for x in declare("perform")}
     assert pr["preset"].kind == "choice" and [o.value for o in pr["reference"].options] == ["auto", "front", "back", "side"]
     assert set(all_params()) >= names

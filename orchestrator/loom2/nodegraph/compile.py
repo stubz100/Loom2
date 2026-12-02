@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
-from .kinds import KINDS, Ctx, props_key
+from .kinds import KINDS, Ctx, keyable_props, props_key
 from .model import FEEDS, Graph, Node, Ref, Take, Value
 
 GROUP, GROUP_IN, GROUP_OUT = "group", "group_input", "group_output"
@@ -128,6 +128,7 @@ def _validate_flat(g: Graph) -> list[str]:
             kind.props.model_validate(n.props)
         except ValidationError as e:
             out.append(f"{n.id}: {'; '.join(f'{'.'.join(map(str, x['loc']))}: {x['msg']}' for x in e.errors())}")
+        out += _keys_faults(n, kind)
         for name in sorted(set(kind.inputs) - set(n.inputs) - kind.optional):
             out.append(f"{n.id}: its input {name!r} is not connected")
         for name, ref in n.inputs.items():
@@ -149,6 +150,30 @@ def _validate_flat(g: Graph) -> list[str]:
             order(g)
         except ValueError as e:
             out.append(str(e))
+    return out
+
+
+def _keys_faults(n: Node, kind: Any) -> list[str]:
+    """K7d: keys only on a setting the kind declares keyable, one per frame, each a value the setting takes."""
+    out: list[str] = []
+    can = keyable_props(kind)
+    for prop, ks in n.keys.items():
+        if prop not in can:
+            out.append(f"{n.id}: {kind.label}'s {prop!r} cannot be keyed — " + (f"only {', '.join(can)} vary over the frames" if can else "its frames take one value"))
+            continue
+        if not ks:
+            out.append(f"{n.id}: {prop!r} has no keys")
+            continue
+        frames = [k.frame for k in ks]
+        if dup := sorted({f for f in frames if frames.count(f) > 1}):
+            out.append(f"{n.id}: {prop!r} has two keys at frame {dup[0]}")
+        whole = kind.props.model_fields[prop].annotation in (int, "int")
+        for k in ks:
+            try:
+                kind.props.model_validate({**n.props, prop: round(k.value) if whole else k.value})
+            except ValidationError as e:
+                out.append(f"{n.id}: {prop!r} at frame {k.frame}: {e.errors()[0]['msg']}")
+                break
     return out
 
 
@@ -196,6 +221,8 @@ def _fingerprints_flat(g: Graph, ctx: Ctx, opaque: frozenset[str] = frozenset())
         kind = KINDS[n.kind]
         salt = kind.salt(ctx, kind.props.model_validate(n.props)) if kind.salt else ""
         body = {"kind": n.kind, "props": props_key(n), "inputs": {k: f"{fps[r.node]}:{r.out}" for k, r in sorted(n.inputs.items())}, "salt": salt}
+        if n.keys:                                                                # K7d: keyed — and only then, so a take made before keys still matches
+            body["keys"] = {p: [k.model_dump() for k in sorted(ks, key=lambda k: k.frame)] for p, ks in sorted(n.keys.items())}
         fps[n.id] = hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()[:24]
     return fps
 

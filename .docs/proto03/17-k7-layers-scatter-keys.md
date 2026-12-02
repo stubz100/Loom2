@@ -6,7 +6,7 @@ scene setting; the Scatter object. Done when the crowd of [04](04-walkthrough.md
 with no new code.* The target is [03](03-target.md) §3.1 (view layers) and §10 (keys), and 04 §6.1 (Scatter: *"the one general piece … Blender's
 particle or geometry-node instancing, kept simple"*).
 
-**K7a and K7b done 2026-12-02** (§4, §5). **Next: K7c** (keys in Clay).
+**K7a, K7b and K7c done 2026-12-02** (§4–§6). **Next: K7d** (keys in Draft and Post; the crowd rig; the old crowd removed).
 
 ## 1. What exists
 
@@ -72,7 +72,7 @@ A Scatter on the **Crowd** view layer is 04 §6.1's crowd: its view layer's clay
 | --- | --- | --- |
 | **K7a · view layers** ✓ | `Stage.view_layers` and `StageObject.view_layer`; Main excludes the others; a final gets a layer per other view layer (its objects alone: clay, depth, pose on grey); the Outliner by view layer, the Inspector's pick, the right-click; *Scene pass* `view:<id>` | offline: a final's plan with a Crowd layer (Main without its objects); Vitest: the plan and the exclusion; e2e: two figures, one moved to *Crowd*, a final made — its Crowd layer's frames show only that figure |
 | **K7b · Scatter** ✓ | the object and its settings (entities, area or path, count, seed, actions, heading, offset, speed); `scatter.ts` (the seeded expansion into figures, in `sampleDoc`); its place drawn on the floor; *Make them figures* | Vitest: the expansion is pure, seeded and stable over frames; e2e: a Scatter of 6 over an area, its instances walking in the viewport and in the Crowd layer's passes |
-| **K7c · keys in Clay** | *Key it here* / *Clear key* / *Show in Curves* on Clay's declared properties; the values sampled in `sampleDoc`; the Curves view | Vitest: keyed values sampled with their eases; e2e: a light's intensity keyed at 0 and 48, the lane and the curve, the passes at 24 between |
+| **K7c · keys in Clay** ✓ | *Key it here* / *Clear key* / *Show in Curves* on Clay's declared properties; the values sampled in `sampleDoc`; the Curves view | Vitest: keyed values sampled with their eases; e2e: a light's intensity keyed at 0 and 48, the lane and the curve, the passes at 24 between |
 | **K7d · keys in Draft and Post; the crowd rig; the old crowd removed** | `keyable` declarations, the compositing nodes' keys applied per frame; the rig: on a second place (not E76's street), a Scatter of World's passers on the Crowd layer, its passes into the K0 group, run on the GPU; then D213: D173's crowd clip and D174's walkers removed | the crowd made with Scatter + the K0 group, on a second place, with no new code (07); screenshots to the author |
 
 **Answered** (D213, the author 2026-12-02: *"Old crowd should be removed"*): D173's crowd clip on a face and D174's walkers are removed in K7d, once the Scatter and K0's group have made the crowd on the rig. That is the last step of K7d.
@@ -137,3 +137,33 @@ A Scatter on the **Crowd** view layer is 04 §6.1's crowd: its view layer's clay
     figures, none on Main's plate); the outliner's groups; the command audit;
   - e2e *a Scatter*: added, a character and the test rig's Walk_RM picked, count 4. The record says so. At frames 0 and 48 four figures bound
     to the character, walking. Put on *Crowd*, the final's layers are plate, the character, view and shadows. Screenshot `k7b-scatter.png`.
+
+## 6. K7c as built (2026-12-02)
+
+- **The keyable properties, declared once** (`suites/stage/propKeys.ts` `KEYABLE`): a light's intensity, colour and softness, and any
+  object's visibility. Each declares its label, the objects it belongs to, its kind (a number with its range, a colour, a yes/no) and how it
+  is read and written. Transforms (so scale), cameras (so the lens) and skeletons keep the keys they had.
+- **The record.** `keyframes.props`: an object's id, then the property's path, then its keys (a frame, a value, the ease into it: linear, ease
+  or hold). `keyframesOf` carries it, so every edit that spreads the keyframes keeps it. *Remove keys here* removes the properties' keys at
+  that frame, and an object deleted takes its keys with it.
+- **The values.** `valueAt` gives the first key's value before the keys and the last's after. Between two keys it eases by the later key's
+  ease, and `hold` keeps the earlier value until the later key. A colour blends channel by channel; a yes/no holds. `sampleDoc` and
+  `objectSampler` apply them (`sampleProps`), so the viewport, the passes and the Inspector show the value at the playhead.
+- **The screen.**
+  - Each keyable field in the Inspector has its key button: ◆ is a key at the playhead (a click clears it), ◇ is keyed elsewhere or not at all
+    (a click keys the value shown).
+  - The field's label and the button's right-click offer *Key it here*, *Clear key* and *Show in Curves*: commands `stage.prop.key`,
+    `stage.prop.clear` and `stage.prop.curves`, acting on the property last pressed.
+  - A keyed property's field writes its key at the playhead (its keys are what it is); an unkeyed one writes its value.
+  - The timeline has a lane per keyed property (`prp:<object>|<path>`): diamonds moved, removed and eased (*Straight into*, *Ease into*,
+    *Hold until* this key) through the timeline's own key handling.
+  - **Curves** (`CurvesView.tsx`, the transport's *Curves*): one band per keyed property. A number is drawn as its curve within its keys'
+    span, a colour as its blend, a yes/no as its steps; the playhead is marked. A key is dragged in time and (a number) in value, one undo step
+    on release; its right-click gives its ease or removes it.
+- Tests:
+  - Vitest 880: `propKeys.test.ts` 2 — the values (straight, eased, held, before and after, a colour, a yes/no, the declared four), the
+    edits (one key per frame, eased by default, carried by `keyframesOf`, the scene read with them, hold, a move refused onto another key,
+    moved in time and value, visibility, removed at a frame, a lane emptied);
+  - e2e *keys on any property*: a light's intensity keyed at 0 (◇) and at 48 (its field, keyed), its lane with two diamonds, 3.5 at frame 24
+    in the scene and the Inspector; Curves' band with two keys; *Hold until this key* (1.0 at 40); a key dragged later. Screenshot
+    `k7c-curves.png`.

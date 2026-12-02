@@ -19,6 +19,7 @@ import { docFrames, mirrorContacts, portable, resolvePins, toContact, type Conta
 import { setShellPoints } from './proxy'
 import type { Keypoint, WholeBody } from './passes'
 import { instancesOf } from './scatter'
+import { keyable, propKeysOf, withoutPropKey, withoutPropKeysAt, withPropEase, withPropKey, withPropKeyMoved, type PropEase, type PropValue } from './propKeys'
 import { clampLength, sceneLength, sceneSeconds } from './sceneLength'
 import { profilesForMentions, useStory, versionPointsOfShell } from '../story/storyStore'
 import { navigate, type Layer } from '../../frame/router'
@@ -269,6 +270,21 @@ interface StageState {
   /** CA1: a point clicked on the floor added to the figure's path; the path cleared. */
   addPathPoint: (id: string, p: [number, number]) => void
   clearPath: (id: string) => void
+  /** K7c: the property the key commands act on (the key button or the label last pressed), and the timeline's view. */
+  propTarget: { id: string; path: string } | null
+  setPropTarget: (t: { id: string; path: string } | null) => void
+  timelineView: 'lanes' | 'curves'
+  setTimelineView: (v: 'lanes' | 'curves') => void
+  /** K7c (proto03 17 §2.3): *Key it here* — the property's value as it shows at the playhead, keyed there. */
+  keyProp: (id: string, path: string) => void
+  /** K7c: *Clear key* — the property's key at the playhead taken away. */
+  clearPropKey: (id: string, path: string) => void
+  /** K7c: a keyable property set from its field — a keyed one writes its key at the playhead (its keys are what it is), else its value. */
+  setProp: (id: string, path: string, value: PropValue) => void
+  /** K7c: a property key's ease into it (linear, ease, hold). */
+  setPropEase: (id: string, path: string, frame: number, ease: PropEase) => void
+  /** K7c: a property key moved in time and, for a number, in value (the Curves view's drag). */
+  movePropKey: (id: string, path: string, from: number, to: number, value?: PropValue) => void
   /** K7b (proto03 17 §2.2): a scatter added — its area a 4 × 3 m patch of floor around `at` (the viewport's centre), facing the camera. */
   addScatter: (at?: number[]) => string | null
   /** K7b: a scatter's settings changed (its entities, place, count, seed, actions, heading, spread, offset, speed). */
@@ -494,7 +510,7 @@ export function removedFrom(d: StageDoc, id: string, worldOf?: ((id: string) => 
     return pose === held.pose ? held : { ...held, pose }
   })
   const keep = <T,>(rec: Record<string, T> | undefined): Record<string, T> => Object.fromEntries(Object.entries(rec ?? {}).filter(([oid]) => !gone.has(oid)))
-  return { ...d, objects, keyframes: { ...k, objects: keyed, skeleton: keep(k.skeleton) }, tracks: keep(d.tracks) }
+  return { ...d, objects, keyframes: { ...k, objects: keyed, skeleton: keep(k.skeleton), props: keep(k.props) }, tracks: keep(d.tracks) }   // K7c: its property keys go with it
 }
 
 /** U5 (G8): an object that moves — it has keys, or clip blocks on its track. An edit on it is a key at the playhead (over a block, a
@@ -667,6 +683,22 @@ export const useStage = create<StageState>()((set, get) => ({
   }) }), 'path point'),
   clearPath: (id) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id !== id ? o : o.kind === 'scatter' && o.scatter ? { ...o, scatter: { ...o.scatter, points: [] } }   // K7b: drawn again
     : { ...o, path: null, shadow_proxy: null })) }), 'clear path'),
+  propTarget: null, setPropTarget: (propTarget) => set({ propTarget }),
+  timelineView: 'lanes', setTimelineView: (timelineView) => set({ timelineView }),
+  keyProp: (id, path) => {
+    const k = keyable(path), cur = get().current
+    const o = cur ? sampleDoc(cur, get().frame).objects.find((x) => x.id === id) : undefined
+    if (k && o) get().apply((d) => withPropKey(d, id, path, get().frame, k.get(o)), `key ${k.label}`)
+  },
+  clearPropKey: (id, path) => get().apply((d) => withoutPropKey(d, id, path, get().frame), 'clear key'),
+  setProp: (id, path, value) => {
+    const k = keyable(path), cur = get().current
+    if (!k || !cur) return
+    if (propKeysOf(cur)[id]?.[path]?.length) { get().apply((d) => withPropKey(d, id, path, get().frame, value), k.label); return }
+    get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? k.set(o, value) : o)) }), k.label)
+  },
+  setPropEase: (id, path, frame, ease) => get().apply((d) => withPropEase(d, id, path, frame, ease), 'key ease'),
+  movePropKey: (id, path, from, to, value) => get().apply((d) => withPropKeyMoved(d, id, path, from, to, value), 'move key'),
   addScatter: (at) => {
     const cur = get().current
     if (!cur) return null
@@ -734,13 +766,14 @@ export const useStage = create<StageState>()((set, get) => ({
     const camera = Object.fromEntries(Object.entries(k.camera).map(([id, ks]) => [id, d.active_camera === id ? withoutKey(ks, frame) : ks]).filter(([, ks]) => (ks as CameraKey[]).length))
     const objects = Object.fromEntries(Object.entries(k.objects).map(([id, ks]) => [id, withoutKey(ks, frame)]).filter(([, ks]) => (ks as ObjectKey[]).length))
     const skeleton = Object.fromEntries(Object.entries(k.skeleton ?? {}).map(([id, ks]) => [id, withoutKey(ks, frame)]).filter(([, ks]) => (ks as SkeletonKey[]).length))   // CS3
-    return { ...d, keyframes: { camera, objects, skeleton } }
+    return withoutPropKeysAt({ ...d, keyframes: { ...k, camera, objects, skeleton } }, frame)   // K7c: the property keys at the frame too
   }, 'remove keys'),
   setSkeletonKey: (id, key) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: withKey(k.skeleton?.[id], key) } } } }, 'skeleton key'),
   setSkeletonKeys: (id, keys, label) => get().apply((d) => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, skeleton: { ...(k.skeleton ?? {}), [id]: [...keys].sort((a, b) => a.frame - b.frame) } } } }, label),
   moveKey: (row, from, to) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
-    if (from === to || to < 0 || (kind !== 'cam' && kind !== 'obj' && kind !== 'skl' && kind !== 'skt')) return
+    if (from === to || to < 0 || (kind !== 'cam' && kind !== 'obj' && kind !== 'skl' && kind !== 'skt' && kind !== 'prp')) return
+    if (kind === 'prp') { const [oid, path] = id.split('|'); get().apply((d) => withPropKeyMoved(d, oid, path, from, to), 'move key'); return }   // K7c
     if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withKeyMoved(sketchOf(d), id, from, to) } as StageDoc), 'move key'); return }   // K5c
     get().apply((d) => {
       const k = keyframesOf(d)
@@ -753,6 +786,7 @@ export const useStage = create<StageState>()((set, get) => ({
   removeRowKey: (row, frame) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
     if (kind === 'skt') { get().apply((d) => ({ ...d, sketch: withoutKeyAt(sketchOf(d), id, frame) } as StageDoc), 'remove key'); return }   // K5c
+    if (kind === 'prp') { const [oid, path] = id.split('|'); get().apply((d) => withoutPropKey(d, oid, path, frame), 'remove key'); return }   // K7c
     get().apply((d) => {
       const k = keyframesOf(d)
       const drop = <T extends { frame: number }>(rec: Record<string, T[]>) => { const ks = withoutKey(rec[id], frame); const out = { ...rec }; if (ks.length) out[id] = ks; else delete out[id]; return out }

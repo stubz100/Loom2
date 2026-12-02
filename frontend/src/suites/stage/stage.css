@@ -264,3 +264,17 @@
 .final-section li .perform-form-wrap { flex-basis: 100%; width: 100%; margin-top: 4px; }
 .scatter-fields input[type='checkbox'] { width: auto; justify-self: start; }   /* K7b: a tick, not a field */
 .scatter-fields input[type='number'] { width: 72px; }
+/* K7c (proto03 17): a keyable property's key button and the timeline's Curves view */
+.key-prop { background: none; border: none; padding: 0 4px; cursor: pointer; color: var(--fg3); font-size: 12px; line-height: 1; }
+.key-prop.keyed { color: var(--accent); }
+.key-prop.here { color: var(--accent); font-weight: 700; }
+.curves { overflow: auto; flex: 1; min-height: 120px; background: var(--bg0); }
+.curves-empty { padding: 16px; }
+.curves .curves-band { fill: transparent; stroke: var(--line); stroke-width: 0.5; }
+.curves g.focus .curves-band { fill: color-mix(in srgb, var(--accent) 6%, transparent); }
+.curves .curves-name { fill: var(--fg1); font-size: 11px; }
+.curves .curves-label { fill: var(--fg3); font-size: 10px; }
+.curves .curves-line { stroke: var(--accent); stroke-width: 1.5; }
+.curves .curves-key { fill: var(--bg1); stroke: var(--accent); stroke-width: 2; cursor: grab; }
+.curves .curves-key.hold { fill: var(--accent); }
+.curves .curves-playhead { stroke: var(--fg2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }

@@ -18870,3 +18870,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   the feet*, as a clip block has (on by default; the motion library's test unticks it the same way).
 - Tests: offline 1050 passed, Vitest 878, e2e 108/108 alone (first full run); typecheck/lint clean; OpenAPI updated.
 - Next: K7c (keys in Clay: Key it here, Clear key, Curves).
+
+## 2026-12-02 16:34 — K7c: keys on any declared property in Clay — Key it here, Clear key, the lanes, Curves (proto03 17 §6)
+
+- `propKeys.ts`: Clay's keyable properties declared once (a light's intensity, colour, softness; any object's visibility). Their keys live in
+  `keyframes.props`, read by `valueAt` (eased by the later key's ease, held, a colour blended, a yes/no held) and applied in `sampleDoc` /
+  `objectSampler`.
+- The record survives every edit: `keyframesOf` carries `props`, *Remove keys here* takes the frame's property keys too, and a deleted object
+  takes its keys.
+- The screen:
+  - the Inspector's ◆ / ◇ per keyable field, and its label's and button's right-click (*Key it here*, *Clear key*, *Show in Curves*); a keyed
+    field writes its key at the playhead;
+  - a timeline lane per keyed property, moved, removed and eased like any key;
+  - the Curves view: a band per property, the curve, the colour's blend or the steps; keys dragged in time and value; ease by right-click.
+- Seen on the way:
+  - the viewport is blank for a frame after the timeline swaps to Curves (the canvas resized); the e2e waits a moment before its screenshot;
+  - one Vitest run reported two unhandled errors, and three runs after it were clean — the teardown race seen in K6c, not this change.
+- Tests: offline 1050 passed, Vitest 880, e2e 108/109 in the full run — C2c's joint drag on the skeleton bench timed out once under load and passed alone; typecheck/lint clean.
+- Next: K7d (keys in Draft and Post; the crowd on a second place on the rig; D213's removal of the old crowd).

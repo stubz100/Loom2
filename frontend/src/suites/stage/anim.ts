@@ -6,6 +6,7 @@
 // (or, with none, the figure's own: Cast's), reached over the key's transition from the body before it; before the first key its own.
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { expanded } from './scatter'
+import { sampleProps, type PropKeys } from './propKeys'
 
 export type Ease = 'linear' | 'ease'
 export interface CameraKey { frame: number; ease: Ease; pos: number[]; target: number[]; focal_mm: number }
@@ -14,7 +15,9 @@ export interface ObjectKey { correction?: boolean; frame: number; ease: Ease; tr
 /** CS3: from `frame` the figure's body is `body` (null: the figure's own — its Cast version's, whatever it is now), reached over
  *  `transition` frames from the body before it (0: a cut). */
 export interface SkeletonKey { frame: number; transition: number; body: StageObject['body'] | null }
-export interface Keyframes { camera: Record<string, CameraKey[]>; objects: Record<string, ObjectKey[]>; skeleton?: Record<string, SkeletonKey[]> }
+export interface Keyframes { camera: Record<string, CameraKey[]>; objects: Record<string, ObjectKey[]>; skeleton?: Record<string, SkeletonKey[]>
+  /** K7c (proto03 17 §2.3): keys on declared properties — object id → property path → keys (propKeys.ts). */
+  props?: PropKeys }
 
 export const EMPTY_KEYS: Keyframes = { camera: {}, objects: {} }
 export const smoothstep = (t: number) => t * t * (3 - 2 * t)
@@ -28,7 +31,8 @@ export function keyframesOf(doc: Pick<StageDoc, 'keyframes'>): Keyframes {
   const k = (doc.keyframes ?? {}) as Partial<Keyframes>
   const sortBy = <T extends { frame: number }>(xs: T[] | undefined) => [...(xs ?? [])].sort((a, b) => a.frame - b.frame)
   return { camera: Object.fromEntries(Object.entries(k.camera ?? {}).map(([id, ks]) => [id, sortBy(ks)])), objects: Object.fromEntries(Object.entries(k.objects ?? {}).map(([id, ks]) => [id, sortBy(ks)])),
-    skeleton: Object.fromEntries(Object.entries(k.skeleton ?? {}).filter(([, ks]) => ks?.length).map(([id, ks]) => [id, sortBy(ks)])) }
+    skeleton: Object.fromEntries(Object.entries(k.skeleton ?? {}).filter(([, ks]) => ks?.length).map(([id, ks]) => [id, sortBy(ks)])),
+    ...(k.props && Object.keys(k.props).length ? { props: k.props } : {}) }   // K7c: carried through every edit that spreads the keyframes
 }
 
 /** The two keys around a frame and the eased weight between them; null without keys. */
@@ -168,9 +172,10 @@ export function sampleDoc(doc: StageDoc, frame: number): StageDoc {
   doc = expanded(doc)                                                   // K7b: a scatter's instances are figures like any other
   const k = keyframesOf(doc), sk = k.skeleton ?? {}
   const tracks = Object.keys(doc.tracks ?? {})                          // U5: a figure with clip blocks and no keys moves too
-  if (!Object.keys(k.camera).length && !Object.keys(k.objects).length && !Object.keys(sk).length && !tracks.length) return doc
+  const props = k.props ?? {}                                           // K7c: keyed properties (a light's intensity, a visibility …)
+  if (!Object.keys(k.camera).length && !Object.keys(k.objects).length && !Object.keys(sk).length && !tracks.length && !Object.keys(props).length) return doc
   return { ...doc, cameras: doc.cameras.map((c) => sampleCamera(c, k.camera[c.id], frame)),
-    objects: doc.objects.map((o) => sampleBody(sampleFigure(o, k.objects[o.id], tracks.includes(o.id) ? runsOf(doc, o.id, k.objects[o.id]) : [], frame), sk[o.id], frame)) }
+    objects: doc.objects.map((o) => sampleProps(sampleBody(sampleFigure(o, k.objects[o.id], tracks.includes(o.id) ? runsOf(doc, o.id, k.objects[o.id]) : [], frame), sk[o.id], frame), props[o.id], frame)) }
 }
 
 /** review K93: one object sampled frame after frame — its keys sorted and its clip blocks' runs read once, not the whole document per frame
@@ -180,9 +185,9 @@ export function objectSampler(doc: StageDoc, objectId: string): ((frame: number)
   doc = expanded(doc)                                                   // K7b
   const o = doc.objects.find((x) => x.id === objectId)
   if (!o) return null
-  const layer = keyframesOf(doc).objects[objectId]
+  const k = keyframesOf(doc), layer = k.objects[objectId], props = k.props?.[objectId]
   const runs = doc.tracks && objectId in doc.tracks ? runsOf(doc, objectId, layer) : []
-  return (frame) => sampleFigure(o, layer, runs, frame)
+  return (frame) => sampleProps(sampleFigure(o, layer, runs, frame), props, frame)   // K7c: its keyed properties too
 }
 
 /** A key written at its frame (replacing one already there), the list kept sorted. */

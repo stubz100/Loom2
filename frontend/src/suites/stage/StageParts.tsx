@@ -57,6 +57,9 @@ import { StageEngine } from './engine'
 import { CHAINS } from './ik'
 import { landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
+import { keyable, propKeysOf } from './propKeys'
+import { KeyProp, propMenu } from './KeyProp'
+import { CurvesView } from './CurvesView'
 import { canHold, descendsFrom, HAND_LABEL, holders } from './held'
 import { meshLabel, propMeshes } from './meshes'
 import { castPoses, effectiveJoints, st, TEMPLATE_KINDS, useStage, type ShotState, imageSetBudget } from './stageStore'
@@ -504,7 +507,9 @@ function ObjectEditor({ o }: { o: StageObject }) {
       {o.kind === 'scatter' && <ScatterFields o={o} />}{/* K7b */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
-      {o.kind === 'light' && <LightControls o={o} />}
+      {o.kind === 'light' && <LightControls o={shown} />}{/* K7c: the light as the playhead shows it (its keyed values) */}
+      {o.kind !== 'scatter' && <div className="kv"><span onContextMenu={(e) => { e.preventDefault(); showMenu(e, propMenu(o.id, 'visible')) }}>visible</span>
+        <span className="range-row"><input type="checkbox" aria-label="visible" checked={shown.visible} onChange={(e) => st().setProp(o.id, 'visible', e.target.checked)} /><KeyProp o={o} path="visible" /></span></div>}{/* K7c */}
       {o.kind === 'set' && o.preset === 'image' && <ImageSetFields key={`${o.id}:${o.lens_deg}`} o={o} />}
       {o.kind === 'set' && !!o.profile_id && !!o.place_set?.things?.length && <div className="verbs"><CommandButton id="stage.set.things" text /></div>}{/* D180 */}
       {o.kind === 'mannequin' && <div className="kv"><span>pose</span><span><select value={shown.pose?.preset ?? 'stand'} onChange={(e) => st().applyPose(o.id, e.target.value)}>{POSE_NAMES.map((p) => <option key={p} value={p}>{p}</option>)}</select> <span className="hint">(Pose, over the viewport, poses the joints)</span></span></div>}
@@ -1095,6 +1100,7 @@ function Timeline() {
   const selected = useStage((s) => s.selected)
   const selectedCamera = useStage((s) => s.selectedCamera)
   const sketchLayer = useStage((s) => s.sketchLayer)
+  const timelineView = useStage((s) => s.timelineView)
   const k = keyframesOf(current)                                                  // derived from `current` (subscribed): a selector must not return a fresh object
   const keyed = keyedFramesOf(k, current.active_camera)
   const { start, end } = current.range
@@ -1150,16 +1156,32 @@ function Timeline() {
       onMenu: (e) => { e.preventDefault(); st().setSketchLayer(l.id); showMenu(e, [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }]) },
       keys: l.keys.map((x) => ({ frame: x.frame, title: `${l.name}'s key at frame ${x.frame} (${x.strokes.length} stroke${x.strokes.length === 1 ? '' : 's'}; it holds until the next) — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) })
   }
+  // K7c (proto03 17 §2.3): each keyed property's lane — its keys as diamonds (moved, removed and eased like any key)
+  for (const [oid, ps] of Object.entries(propKeysOf(current))) {
+    const o = current.objects.find((x) => x.id === oid)
+    for (const [path, ks] of Object.entries(ps)) {
+      const kp = keyable(path)
+      if (!o || !kp || !ks.length) continue
+      rows.push({ id: `prp:${oid}|${path}`, label: `${o.name} · ${kp.label}`, selected: selected === oid, data: { kind: 'prp' }, onSelect: () => st().select(oid),
+        onKey: () => st().keyProp(oid, path), keyTitle: `Key ${o.name}'s ${kp.label} at frame ${frame}`,
+        onMenu: (e) => { e.preventDefault(); showMenu(e, propMenu(oid, path)) },
+        keys: ks.map((x) => ({ frame: x.frame, title: `${o.name}'s ${kp.label} at frame ${x.frame}: ${String(x.value)} (${x.ease}) — click: go there; drag: move it; right-click: its ease, move it to the playhead or remove it` })) })
+    }
+  }
   // U5d (04 §3.2): the open shot's lines, read-only, at their place on the scene's timeline; F42: a figure's back to the camera, marked
   for (const r of extraRows) rows.push(r)
   const keyMenu = (e: React.MouseEvent, r: string, f: number) => {
     const skl = r.startsWith('skl:') ? (k.skeleton?.[r.slice(4)] ?? []).find((x) => x.frame === f) : undefined
     const id = r.slice(4)
+    const [pid, ppath] = r.startsWith('prp:') ? id.split('|') : ['', '']                                    // K7c: a property key's ease
+    const pkey = pid ? propKeysOf(current)[pid]?.[ppath]?.find((x) => x.frame === f) : undefined
+    const eases = pkey && keyable(ppath)?.kind !== 'bool' ? [sep, ...(['linear', 'ease', 'hold'] as const).map((ease) => ({ label: ease === 'hold' ? 'Hold until this key' : ease === 'ease' ? 'Ease into this key' : 'Straight into this key',
+      checked: pkey.ease === ease, run: () => st().setPropEase(pid, ppath, f, ease) }))] : []
     showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
       { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().moveKey(r, f, frame) },   // D32: the drag's menu equivalent
       ...(skl ? [sep, ...[0, 12, 24, 48].map((n) => ({ label: n ? `Reached over ${n} frames` : 'A cut', checked: skl.transition === n, run: () => st().setSkeletonKey(id, { ...skl, transition: n }) })), sep,
         { label: "Cast's skeleton from here", checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
-        { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []),
+        { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...eases,
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(r, f) }])
   }
   return (
@@ -1174,12 +1196,14 @@ function Timeline() {
         <CommandButton id="stage.anim.keyCamera" text label="Key camera" active={keyed.includes(frame) && !!(st().keys().camera[current.active_camera ?? ''] ?? []).some((x) => x.frame === frame)} />
         <CommandButton id="stage.anim.keyObject" text label={selected ? 'Key object' : 'Key object (select one)'} />
         <CommandButton id="stage.anim.removeKey" />
+        <span className="sep" />
+        <CommandButton id="stage.timeline.curves" text active={timelineView === 'curves'} />{/* K7c */}
       </TransportBar>
-      <TimelineView className="stage-tl" span={span} fps={current.size.fps} frame={frame} onSeek={(f) => { st().setPlaying(false); st().setFrame(f) }}
+      {timelineView === 'curves' ? <CurvesView doc={current} span={span} frame={frame} focus={selected} /> : <TimelineView className="stage-tl" span={span} fps={current.size.fps} frame={frame} onSeek={(f) => { st().setPlaying(false); st().setFrame(f) }}
         work={{ from: start, to: end, title: "the clip's range", onChange: (a, b) => st().setRange(a, b) }} rows={rows}
         onKeyDrag={(r, from, to) => st().moveKey(r, from, to)} onKeyMenu={keyMenu}
         onBarDrag={(r, bar, mode, delta) => { if (r.startsWith('obj:') && bar.startsWith('blk:')) dragBlock(r.slice(4), bar.slice(4), mode, delta) }}
-        acceptDrop={(p, r) => r.startsWith('obj:') && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))} onDrop={dropOnTrack} />
+        acceptDrop={(p, r) => r.startsWith('obj:') && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))} onDrop={dropOnTrack} />}
     </div>
   )
 }

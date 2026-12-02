@@ -2,7 +2,8 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { Eraser, Layers3, PenLine, Sparkles, SquareDashed, SquarePen, Users } from 'lucide-react'
+import { ChartSpline, Eraser, Layers3, PenLine, Sparkles, SquareDashed, SquarePen, Users } from 'lucide-react'
+import { propKeysOf } from './propKeys'
 import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
@@ -18,6 +19,7 @@ import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
 
 const hasStage = () => !!st().current
+const propTarget = () => { const t = st().propTarget; return t && st().current?.objects.some((o) => o.id === t.id) ? t : null }   // K7c
 const sel = () => st().object(st().selected)
 const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
@@ -78,6 +80,15 @@ registerCommands([
   { id: 'stage.sketch.key.blank', scope: 'stage', label: 'Blank key here', icon: SquareDashed, placement: ['panel', 'context'], when: hasStage,
     hint: 'an empty key at the playhead on the layer drawn on — nothing shows from here until you draw', run: () => st().keySketch(false) },
   { id: 'stage.path.clear', scope: 'stage', label: 'Clear the path', icon: X, placement: ['panel', 'context'], when: () => !!sel()?.path?.length || !!sel()?.scatter?.points.length, run: () => st().clearPath(sel()!.id) },   // K7b: a scatter's place too
+  // K7c (proto03 17 §2.3): keys on any declared property — the key button's and the label's right-click, the timeline's Curves
+  { id: 'stage.prop.key', scope: 'stage', label: 'Key it here', icon: Diamond, placement: ['inspector', 'context'], when: () => !!propTarget(),
+    hint: "the property's value as it shows at the playhead, keyed there — between its keys it eases from one to the next", run: () => { const t = propTarget(); if (t) st().keyProp(t.id, t.path) } },
+  { id: 'stage.prop.clear', scope: 'stage', label: 'Clear key', icon: X, placement: ['inspector', 'context'], when: () => { const t = propTarget(); return !!t && !!propKeysOf(st().current!)[t.id]?.[t.path]?.some((k) => k.frame === st().frame) },
+    hint: "the property's key at the playhead taken away", run: () => { const t = propTarget(); if (t) st().clearPropKey(t.id, t.path) } },
+  { id: 'stage.prop.curves', scope: 'stage', label: 'Show in Curves', icon: ChartSpline, placement: ['inspector', 'context'], when: () => { const t = propTarget(); return !!t && !!propKeysOf(st().current!)[t.id]?.[t.path]?.length },
+    hint: "the timeline's Curves view: the property's value over the scene, its keys dragged in time and value", run: () => { const t = propTarget(); if (t) st().select(t.id); st().setTimelineView('curves') } },
+  { id: 'stage.timeline.curves', scope: 'stage', label: 'Curves', icon: ChartSpline, placement: ['toolbar'], when: hasStage,
+    hint: "the timeline as curves: each keyed property's value over the scene (Lanes again: the tracks)", run: () => st().setTimelineView(st().timelineView === 'curves' ? 'lanes' : 'curves') },
   // K7b (proto03 17 §2.2): a scatter — instances of World's characters over an area or along a path, each walking a clip at its own offset and speed
   { id: 'stage.add.scatter', scope: 'stage', label: 'Add scatter', icon: Sparkles, placement: ['panel', 'context'], when: hasStage,
     hint: "figures of World's characters over a patch of floor or along a path, by count and seed, each walking a clip at its own offset and speed — ordinary figures, drawn again from the seed whenever the scene is read",

@@ -1,6 +1,8 @@
 // D110 (PS4): a light of the 3D scene in the Inspector — its strength, colour, the softness of its shadow, whether it casts one, and where it
 // aims (a point, or an object picked from the list: a figure's chest, another object's top); with three looks to start from. The stage's
 // ambient level (the sky) sits with the stage's own fields.
+import { KeyProp, propMenu } from './KeyProp'
+import { showMenu } from '../../frame/ContextMenu'
 import type { StageObject } from '../../api/types'
 import { Help } from '../../frame/Help'
 import { NumField } from './NumField'
@@ -26,13 +28,14 @@ export function LightControls({ o }: { o: StageObject }) {
   const objects = useStage((s) => s.current?.objects ?? [])
   const s = o.light ?? E23C_KEY
   const set = (patch: Partial<Light>) => st().updateObject(o.id, { light: { ...s, ...patch } })
+  const prop = (path: string, v: number | string) => st().setProp(o.id, path, v)              // K7c: a keyed property writes its key at the playhead
   const targets = objects.filter((x) => x.id !== o.id && x.kind !== 'light')
   return (
     <div className="light-controls">
       <div className="kv"><span>look</span><span className="looks">{LOOKS.map((l) => <button key={l.id} className="quiet" title={l.hint} onClick={() => set(l.s)}>{l.label}</button>)}</span></div>
-      <div className="kv"><span>intensity</span><span className="range-row"><input type="range" min={0} max={10} step={0.1} value={s.intensity} aria-label="light intensity" onChange={(e) => set({ intensity: Number(e.target.value) })} /><span className="n">{s.intensity.toFixed(1)}</span></span></div>
-      <div className="kv"><span>colour</span><input type="color" value={s.colour} aria-label="light colour" onChange={(e) => set({ colour: e.target.value })} /></div>
-      <div className="kv"><span>softness</span><span className="range-row"><input type="range" min={0} max={1} step={0.05} value={s.softness} aria-label="shadow softness" onChange={(e) => set({ softness: Number(e.target.value) })} /><span className="n">{s.softness.toFixed(2)}</span></span></div>
+      <div className="kv"><span onContextMenu={(e) => { e.preventDefault(); showMenu(e, propMenu(o.id, 'light.intensity')) }}>intensity</span><span className="range-row"><input type="range" min={0} max={10} step={0.1} value={s.intensity} aria-label="light intensity" onChange={(e) => prop('light.intensity', Number(e.target.value))} /><span className="n">{s.intensity.toFixed(1)}</span><KeyProp o={o} path="light.intensity" /></span></div>
+      <div className="kv"><span onContextMenu={(e) => { e.preventDefault(); showMenu(e, propMenu(o.id, 'light.colour')) }}>colour</span><span className="range-row"><input type="color" value={s.colour} aria-label="light colour" onChange={(e) => prop('light.colour', e.target.value)} /><KeyProp o={o} path="light.colour" /></span></div>
+      <div className="kv"><span onContextMenu={(e) => { e.preventDefault(); showMenu(e, propMenu(o.id, 'light.softness')) }}>softness</span><span className="range-row"><input type="range" min={0} max={1} step={0.05} value={s.softness} aria-label="shadow softness" onChange={(e) => prop('light.softness', Number(e.target.value))} /><span className="n">{s.softness.toFixed(2)}</span><KeyProp o={o} path="light.softness" /></span></div>
       <div className="kv"><span>shadows</span><input type="checkbox" checked={s.shadows} aria-label="casts shadows" onChange={(e) => set({ shadows: e.target.checked })} /></div>
       <div className="kv"><span>aims at</span><span className="vec">{s.target.map((x, i) => <NumField key={i} step={0.1} value={x} label={`aim ${'xyz'[i]}`}
         onCommit={(v) => { const t = [...s.target]; t[i] = v; set({ target: t }) }} />)}</span></div>{/* review K93: typed whole, committed on blur / Enter */}

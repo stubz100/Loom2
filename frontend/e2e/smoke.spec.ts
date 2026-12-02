@@ -4796,6 +4796,50 @@ test("a Scatter (K7b, proto03 17): added from the Outliner, it draws its figures
   expect(fin.layers[2].passes).toEqual({ clay: 9, depth: 9, pose: 9 })
 })
 
+test("keys on any property (K7c, proto03 17): a light's intensity keyed at 0 and 48 from its ◇ (a keyed field writes its key at the playhead), eased between, its lane on the timeline; Curves draws it, a key's right-click holds it, a drag moves a key", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const { stage } = await clayShot(page, `Keys ${tag}`)
+  await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
+  const slider = page.locator('input[aria-label="light intensity"]')
+  const setRange = (v: number) => slider.evaluate((el, x) => { const i = el as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, String(x)); i.dispatchEvent(new Event('input', { bubbles: true })) }, v)
+  const tl = page.locator('.stage-timeline')
+  const goTo = async (f: number) => { await tl.locator('.frame-field').fill(String(f)); await tl.locator('.frame-field').dispatchEvent('change') }
+  await setRange(1)
+  const key = page.locator('[data-key-prop="light.intensity"]')
+  await expect(key).toHaveAttribute('data-state', 'none')
+  await key.click()                                                                                          // Key it here, at 0
+  await expect(key).toHaveAttribute('data-state', 'here')
+  await goTo(48)
+  await expect(key).toHaveAttribute('data-state', 'keyed')
+  await setRange(6)                                                                                          // keyed: the field writes its key at 48
+  await expect(key).toHaveAttribute('data-state', 'here')
+  type K = { frame: number; value: number; ease: string }
+  type S = { objects: { id: string; kind: string }[]; keyframes: { props?: Record<string, Record<string, K[]>> } }
+  const keysOf = async () => { const d = await api<S>('GET', `/stages/${stage}`); const id = d.objects.find((o) => o.kind === 'light')?.id ?? ''; return (d.keyframes.props?.[id]?.['light.intensity'] ?? []).map((x) => [x.frame, x.value, x.ease]) }
+  await expect.poll(keysOf, { timeout: 10_000 }).toEqual([[0, 1, 'ease'], [48, 6, 'ease']])
+  const lane = tl.locator('[data-row^="prp:"]')
+  await expect(lane.locator('.tl-key')).toHaveCount(2)
+  const at = (fr: number) => page.evaluate(async (x) => (await (window as unknown as { __loom2Stage: { sampleAt: (f: number) => Promise<{ objects: { kind: string; light: { intensity: number } | null }[] }> } }).__loom2Stage.sampleAt(x)).objects.find((o) => o.kind === 'light')!.light!.intensity, fr)
+  expect(await at(24)).toBeCloseTo(3.5)                                                                      // eased between 1 and 6
+  await goTo(24)
+  await expect(page.locator('.light-controls .range-row .n').first()).toHaveText('3.5')                     // the Inspector shows the value at the playhead
+  // Curves: the property's band, its two keys; Hold until the key at 48; a drag moves the key at 48 later
+  await page.locator('.stage-timeline button', { hasText: 'Curves' }).click()
+  const curves = page.locator('[data-testid="curves"]')
+  await expect(curves.locator('[data-band] circle')).toHaveCount(2)
+  await page.waitForTimeout(500)                                                                             // the viewport drawn again after the timeline's resize
+  await page.screenshot({ path: 'node_modules/.e2e/k7c-curves.png' })
+  await curves.locator('circle[data-key="48"]').click({ button: 'right' })
+  await page.locator('.ctx-menu button', { hasText: 'Hold until this key' }).click()
+  await expect.poll(keysOf, { timeout: 10_000 }).toEqual([[0, 1, 'ease'], [48, 6, 'hold']])
+  expect(await at(40)).toBe(1)                                                                               // held until 48
+  const c = (await curves.locator('circle[data-key="48"]').boundingBox())!
+  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await page.mouse.down()
+  await page.mouse.move(c.x + c.width / 2 + 80, c.y + c.height / 2, { steps: 6 }); await page.mouse.up()
+  await expect.poll(async () => (await keysOf())[1][0], { timeout: 10_000 }).toBeGreaterThan(48)            // moved later in time
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

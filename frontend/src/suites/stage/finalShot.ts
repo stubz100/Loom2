@@ -16,13 +16,16 @@ import { useStory } from '../story/storyStore'
 import { bodyHash, keyframesOf, sampleDoc, withKey, type SkeletonKey } from './anim'
 import { sketchOf, st, stillTe, type SequenceRenderer } from './stageStore'
 import { hasStrokes } from './sketch'
+import { inMain, objectsOf, viewLayersOf } from './viewLayers'
 import { navigate } from '../../frame/router'
 import type { components } from '../../api/schema'
 export type PerformSettings = components['schemas']['PerformSettings-Output']
 export type PlateRunSettings = components['schemas']['PlateRun-Output']
 
 export type Rate = 16 | 24
-export interface PlanLayer { id: string; kind: 'plate' | 'figure' | 'prop' | 'shadows'; name: string; object_id: string | null; profile_id: string | null; version: string | null }
+export interface PlanLayer { id: string; kind: 'plate' | 'figure' | 'prop' | 'shadows' | 'view'; name: string; object_id: string | null; profile_id: string | null; version: string | null
+  /** K7a: a view layer's objects (rendered alone). */
+  objects?: string[] }
 export interface FinalPlan { times: number[]; layers: PlanLayer[]; extras: PlanLayer[] }   // D184 (C5): the figures on the plate, not layers
 /** D184 (C5): a figure that is not *exact* stays on the plate — drawn by the plate's own model from the clay, an extra. */
 export const onPlate = (o: StageObject): boolean => o.kind === 'mannequin' && (o as { exact?: boolean }).exact === false
@@ -39,6 +42,8 @@ export function framesAt(start: number, end: number, rate: Rate): number[] {
 export const batchCount = (n: number): number => (n <= 77 ? 1 : 1 + Math.ceil((n - 77) / 72))
 
 const isActor = (o: StageObject) => o.visible && (o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'prop' || o.kind === 'plane')
+/** K7a: what a view layer renders — its visible objects but its lights (the lights light every layer). */
+const rendersIn = (o: StageObject) => o.visible && o.kind !== 'light'
 /** SC3e (D120): a stage with a visible picture set — its plate is that picture through the relief, not a Klein still (finals.py picture_plate). */
 export const hasPictureSet = (doc: StageDoc): boolean => doc.objects.some((o) => o.kind === 'set' && o.preset === 'image' && o.visible && !!o.plate_asset_id)
 /** CW7 (04 §5): a stage with a visible built set skinned from its picture — its plate is the set rendered (finals.py built_plate). */
@@ -97,27 +102,37 @@ export function shotRange(doc: StageDoc, shot: { shot_id?: string | null; versio
   return r ? { start: r.start, end: r.end } : { start: doc.range.start, end: doc.range.end }
 }
 
-/** The layers of a scene: the plate (the sets), each visible figure, each visible prop (a 3D model, a stand-in or an image plane), the shadows. */
+/** The layers of a scene: the plate (the sets), each visible figure, each visible prop (a 3D model, a stand-in or an image plane), the shadows;
+ *  K7a: Main's only — each other view layer with something visible is one layer of its own (its objects alone). */
 export function planFinal(doc: StageDoc, rate: Rate, range: { start: number; end: number } = doc.range): FinalPlan {
-  const sets = doc.objects.filter((o) => o.kind === 'set' && o.visible)
+  const sets = doc.objects.filter((o) => o.kind === 'set' && o.visible && inMain(o, doc))
   const layers: PlanLayer[] = [{ id: 'plate', kind: 'plate', name: sets.map((o) => o.name).join(' + ') || 'the set', object_id: null, profile_id: null, version: null }]
   const extras: PlanLayer[] = []
-  for (const o of doc.objects.filter(isActor)) {
+  for (const o of doc.objects.filter((x) => isActor(x) && inMain(x, doc))) {
     const l: PlanLayer = { id: o.id, kind: o.kind === 'mannequin' ? 'figure' : 'prop', name: o.name, object_id: o.id, profile_id: o.profile_id ?? null, version: o.version ?? null }
     if (onPlate(o)) extras.push(l); else layers.push(l)                                           // D184 (C5): an extra rides on the plate
+  }
+  for (const v of viewLayersOf(doc)) {                                                              // K7a: the view layers, each its objects alone
+    const ids = objectsOf(doc, v.id).filter(rendersIn).map((o) => o.id)
+    if (ids.length) layers.push({ id: `view_${v.id}`, kind: 'view', name: v.name, object_id: null, profile_id: null, version: null, objects: ids })
   }
   layers.push({ id: 'shadows', kind: 'shadows', name: 'Shadows', object_id: null, profile_id: null, version: null })
   return { times: framesAt(range.start, range.end, rate), layers, extras }
 }
 
-/** The scene with only these actors visible (the sets and the lights stay). */
+/** The scene with only these actors visible (the sets and the lights stay); K7a: Main's — another view layer's objects are left out. */
 function only(d: StageDoc, keep: string[]): StageDoc {
-  return { ...d, objects: d.objects.map((o) => (isActor(o) && !keep.includes(o.id) ? { ...o, visible: false } : o)) }
+  return { ...d, objects: d.objects.map((o) => ((isActor(o) || (!inMain(o, d) && o.kind !== 'light')) && !keep.includes(o.id) ? { ...o, visible: false } : o)) }   // a light lights every layer
+}
+/** K7a: these objects alone (and the lights): a view layer's passes, on grey — no set, nothing of the other layers. */
+function alone(d: StageDoc, keep: string[]): StageDoc {
+  return { ...d, objects: d.objects.map((o) => (!keep.includes(o.id) && o.kind !== 'light' ? { ...o, visible: false } : o)) }
 }
 
 /** The renders each layer needs, in order (finals.py LAYER_PASSES); K5d: the plate's sketch too when the scene has strokes (a Scene pass
  *  node reads it as `sketch`). */
-export function passesOf(l: PlanLayer, sketched = false): { name: string; kind: 'depth' | 'clay' | 'pose' | 'beauty' | 'sketch'; keep: 'none' | 'self' | 'all' }[] {
+export function passesOf(l: PlanLayer, sketched = false): { name: string; kind: 'depth' | 'clay' | 'pose' | 'beauty' | 'sketch'; keep: 'none' | 'self' | 'all' | 'alone' }[] {
+  if (l.kind === 'view') return [{ name: 'clay', kind: 'clay', keep: 'alone' }, { name: 'depth', kind: 'depth', keep: 'alone' }, { name: 'pose', kind: 'pose', keep: 'alone' }]   // K7a
   if (l.kind === 'plate') return [{ name: 'depth', kind: 'depth', keep: 'none' }, { name: 'clay', kind: 'clay', keep: 'none' }, ...(sketched ? [{ name: 'sketch', kind: 'sketch' as const, keep: 'none' as const }] : [])]
   if (l.kind === 'shadows') return [{ name: 'clay', kind: 'clay', keep: 'all' }]
   if (l.kind === 'figure') return [{ name: 'pose', kind: 'pose', keep: 'self' }, { name: 'depth', kind: 'depth', keep: 'self' }]
@@ -155,8 +170,8 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
   const unseen = new Set<string>()                                                // W54: a figure never in the frame gets no layer
   for (const { l, p } of todo) {
     if (unseen.has(l.id)) { done += plan.times.length; continue }
-    const keep = p.keep === 'all' ? actors : p.keep === 'self' ? [l.object_id!] : l.kind === 'plate' ? extras : []   // D184: the plate carries its extras
-    const out = await renderPass(render, sampled, keep, w, h, p.kind, doc, uploaded, (n) => opts.onProgress?.(done + n, total, `${l.name} · ${p.name}`), depth)
+    const keep = p.keep === 'alone' ? l.objects ?? [] : p.keep === 'all' ? actors : p.keep === 'self' ? [l.object_id!] : l.kind === 'plate' ? extras : []   // D184: the plate carries its extras; K7a: a view layer's own
+    const out = await renderPass(render, sampled, keep, w, h, p.kind, doc, uploaded, (n) => opts.onProgress?.(done + n, total, `${l.name} · ${p.name}`), depth, p.keep === 'alone')
     done += plan.times.length
     const entry = layers[l.id] ??= { passes: {} }
     entry.passes[p.name] = out.shas
@@ -181,8 +196,8 @@ export const neverSeen = (frames: Keypoint[][]): boolean => frames.every((k) => 
 /** One pass of a layer over the final's frames — rendered with only `keep`'s actors, each frame uploaded once (by its hash). */
 async function renderPass(render: SequenceRenderer, sampled: { cam: NonNullable<StageDoc['cameras'][number]>; doc: StageDoc }[], keep: string[], w: number, h: number,
                           kind: 'depth' | 'clay' | 'pose' | 'beauty' | 'sketch', doc: StageDoc, uploaded: Set<string>, onProgress?: (n: number) => void,
-                          depth?: { near: number; far: number } | null): Promise<{ shas: string[]; keypoints: unknown[]; wholebody: unknown[] }> {
-  const frames = sampled.map((f) => ({ cam: f.cam, doc: only(f.doc, keep), ...(kind === 'sketch' ? { frame: (f as { frame?: number }).frame } : {}) }))   // K5d: the key that holds at each frame
+                          depth?: { near: number; far: number } | null, solo = false): Promise<{ shas: string[]; keypoints: unknown[]; wholebody: unknown[] }> {
+  const frames = sampled.map((f) => ({ cam: f.cam, doc: solo ? alone(f.doc, keep) : only(f.doc, keep), ...(kind === 'sketch' ? { frame: (f as { frame?: number }).frame } : {}) }))   // K5d: the key that holds at each frame; K7a: a view layer alone
   const out = await render(frames, w, h, kind, sampleDoc(doc, st().frame), onProgress, depth)
   const shas: string[] = []
   for (const blob of out.blobs) {

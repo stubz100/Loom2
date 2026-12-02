@@ -42,7 +42,7 @@ describe('the scene outliner (D119 SC1)', () => {
     const h = render(<><OutlinerTab /><SelectionInspector /></>)
     expect(h.querySelectorAll('.outl-row[data-row="stage"]')).toHaveLength(1)
     expect([...h.querySelectorAll('.outl-row[data-row="object"] .name')].map((n) => n.textContent)).toEqual(['Figure 1', 'Set 1'])   // grouped by kind: figures, then sets
-    expect([...h.querySelectorAll('.lib-row[data-group]')].map((n) => n.getAttribute('data-group'))).toEqual(['figures', 'sets', 'props', 'standins', 'meshes', 'lights', 'planes', 'cameras', 'templates'])
+    expect([...h.querySelectorAll('.lib-row[data-group]')].map((n) => n.getAttribute('data-group'))).toEqual(['figures', 'sets', 'props', 'standins', 'meshes', 'lights', 'planes', 'cameras', 'view-layers', 'templates'])   // K7a: the view layers before the templates
     expect(h.querySelector('.lib-row[data-group="figures"] .lib-label')?.textContent).toContain('Figures · 1')
     expect([...h.querySelectorAll('.outl-row[data-row="camera"] .name')].map((n) => n.textContent)).toEqual(['Camera 1', 'Camera 2'])
     expect(h.querySelector('.outl-row[data-row="camera"].cam-active .name')?.textContent).toBe('Camera 1')

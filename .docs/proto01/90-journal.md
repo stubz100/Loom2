@@ -18829,3 +18829,24 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Tests: offline 1047 passed (1 warning), Vitest 873, e2e 106/106 alone (the second full run; the first 104/106 — a tab regex still saying Shots, fixed; the drawer's known flake, passed alone); typecheck/lint/agent docs clean.
 - **K6 closed**: every level reached by double-click and the breadcrumb (episode ▸ shot ▸ Draft / Post ▸ group), the Flow's scenarios on
   the new editor. Next per 07-plan: K7 (keys, view layers, Scatter).
+
+## 2026-12-02 12:02 — K7a: view layers — a part of the scene rendered alone as a layer of the final (proto03 17 §4); K7 started
+
+- proto03 17 written: K7's design (view layers as Blender's exclusion; Scatter as a seeded generator of ordinary figures; keys on declared
+  properties and Curves) and waves K7a–K7d. One question is left for the author: once Scatter makes the crowd on the rig, are D173's crowd
+  clip and D174's walkers removed (G7)?
+- The offline suite's intermittent thread warning, found and fixed. A run with it made an error came back clean, so the next runs kept their
+  whole output (`-rw`), and K7a's run caught it twice:
+  - the fake ComfyUI's uvicorn thread (`fake-comfy`) closed, at shutdown, a websocket the engine client was already closing, and websockets
+    raised `InvalidState: connection is closing`;
+  - it is a race in the harness shutting down, not a fault of the app;
+  - `tests/fake_comfy.py` runs uvicorn through `_serve`, which swallows that exception once a stop was asked for (anything else still raises);
+  - the two tests it came in (`test_boxes_d165`, `test_lora_mentions_lt3`) pass with the warning made an error.
+- K7a:
+  - the record: `Stage.view_layers` + `StageObject.view_layer`, validated, kept by the stage save;
+  - the final: a `view` layer (`view_<id>`: clay, depth, pose), its objects alone on grey (lights kept), and Main leaving them out (plate,
+    layers, extras, the shadows' actors);
+  - the screen: the Outliner's View layers (New…, eye, right-click), a row's tag, the Inspector's pick, *New view layer…* on the object's
+    right-click; the viewport hides a hidden layer, renders do not.
+- Tests: offline 1049 passed, Vitest 875, e2e 107/107 alone (first full run); typecheck/lint clean; OpenAPI updated.
+- Next: K7b (Scatter).

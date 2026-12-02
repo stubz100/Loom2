@@ -8981,7 +8981,8 @@
               "prop",
               "shadows",
               "footage",
-              "step"
+              "step",
+              "view"
             ],
             "title": "Kind",
             "type": "string"
@@ -28114,6 +28115,14 @@
           "updated_at": {
             "title": "Updated At",
             "type": "string"
+          },
+          "view_layers": {
+            "items": {
+              "$ref": "#/components/schemas/ViewLayer"
+            },
+            "maxItems": 16,
+            "title": "View Layers",
+            "type": "array"
           }
         },
         "required": [
@@ -28133,6 +28142,7 @@
           "passes",
           "ambient",
           "sketch",
+          "view_layers",
           "group_id",
           "revision",
           "created_at",
@@ -28962,6 +28972,17 @@
             ],
             "title": "Version"
           },
+          "view_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Layer"
+          },
           "visible": {
             "default": true,
             "title": "Visible",
@@ -28998,7 +29019,8 @@
           "things",
           "things_document_id",
           "height_m",
-          "place_set"
+          "place_set",
+          "view_layer"
         ],
         "title": "StageObject",
         "type": "object"
@@ -32755,6 +32777,35 @@
           "steps"
         ],
         "title": "VideoPreset",
+        "type": "object"
+      },
+      "ViewLayer": {
+        "description": "K7a (proto03 17 §2.1, 03 §3.1): a part of the scene rendered apart — its objects alone (clay, depth, pose on grey) as one layer of a\nfinal, and out of Main's passes (Blender's exclusion). `shown` is the viewport's eye only: a hidden view layer still renders.",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "View layer",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shown": {
+            "default": true,
+            "title": "Shown",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shown"
+        ],
+        "title": "ViewLayer",
         "type": "object"
       },
       "VoiceBody": {

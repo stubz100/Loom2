@@ -2,7 +2,8 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { Eraser, PenLine, SquareDashed, SquarePen } from 'lucide-react'
+import { Eraser, Layers3, PenLine, SquareDashed, SquarePen } from 'lucide-react'
+import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
@@ -91,6 +92,14 @@ registerCommands([
   ...PROP_PRESETS.map((p) => addCmd('prop', p, `Add prop · ${p}`, Box)),
   // D110 (PS4): a light of the scene — a sun from the upper front-left, aimed at the viewport's centre; its strength, colour, softness
   // and aim in the Inspector
+  // K7a (proto03 17): view layers — parts of the scene rendered apart (each its objects alone in a final, out of Main's passes)
+  { id: 'stage.viewLayer.new', scope: 'stage', label: 'New view layer…', icon: Layers3, placement: ['panel', 'context', 'inspector'], when: hasStage,
+    hint: 'a part of the scene rendered apart — its objects alone (clay, depth, pose on grey) as a layer of the final, left out of the rest; the selected object goes into it',
+    run: () => void askText({ title: 'New view layer', placeholder: 'Crowd' }).then((n) => {
+      if (!n?.trim()) return
+      const picked = st().selected
+      st().apply((d) => withViewLayer(d, n.trim(), picked ? [picked] : []).doc, 'new view layer')
+    }) },
   { id: 'stage.add.light', scope: 'stage', label: 'Add light', icon: Sun, placement: ['panel', 'context'], when: hasStage, run: () => { st().addLight(viewport.centre?.() ?? [0, 0, 0]) } },
   { id: 'stage.object.delete', scope: 'stage', label: 'Delete', icon: Trash2, keys: 'Delete', placement: ['inspector', 'context'], when: () => hasSel() && !sel()!.locked, run: () => st().removeObject(st().selected!) },
   // D95 (AN1, UX0 #18): renaming was a double-click only (D32: every action has a mouse placement)
@@ -272,7 +281,7 @@ export function viewportMenu(onObject: boolean): MenuItem[] {
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),
       ...(sel()?.kind === 'set' && sel()?.profile_id ? [{ cmd: 'stage.figure.openInCast' }, { cmd: 'stage.set.things' }] : []),   // CW7: a bound set's way to its place; D180: its things
       ...(sel()?.kind === 'set' && sel()?.preset === 'image' ? [{ cmd: 'stage.set.toPlace' }] : []),
-      { cmd: 'stage.anim.keyObject' }, sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
+      { cmd: 'stage.anim.keyObject' }, { cmd: 'stage.viewLayer.new' }, sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
     : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
       { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
       { cmd: 'stage.undo' }, { cmd: 'stage.redo' }, sep, { label: 'Stage', icon: Frame, items: [{ cmd: 'stage.rename' }, { cmd: 'stage.delete' }, sep, { cmd: 'stage.new' }] }]
@@ -284,3 +293,15 @@ export function cameraMenu(): MenuItem[] {
 }
 
 export { useStage }
+
+/** K7a: a view layer's right-click — rename, show or hide in the viewport, remove (its objects back to Main). */
+export function viewLayerMenu(id: string): MenuItem[] {
+  const l = () => viewLayersOf(st().current!).find((x) => x.id === id)
+  return [
+    { label: 'Rename…', run: () => void askText({ title: 'Rename the view layer', initial: l()?.name ?? '' }).then((n) => { if (n?.trim()) st().apply((d) => viewLayerPatched(d, id, { name: n.trim() }), 'rename view layer') }) },
+    { label: l()?.shown === false ? 'Show in the viewport' : 'Hide in the viewport', run: () => st().apply((d) => viewLayerPatched(d, id, { shown: !(l()?.shown ?? true) }), 'view layer shown') },
+    ...(st().selected ? [{ label: 'Put the selected object in it', run: () => st().apply((d) => withObjectIn(d, st().selected!, id), 'into view layer') }] : []),
+    sep,
+    { label: 'Remove — its objects go back to Main', run: () => void askConfirm({ title: `Remove the view layer "${l()?.name ?? id}"?`, okLabel: 'Remove', danger: true }).then((ok) => { if (ok) st().apply((d) => withoutViewLayer(d, id), 'remove view layer') }) },
+  ]
+}

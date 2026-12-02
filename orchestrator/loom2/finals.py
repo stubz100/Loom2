@@ -36,7 +36,7 @@ PLATE_PATH_MAX = 257                               # CA3: LTX-2.3's longest clip
 FILL_LEAD = ("Continue the surrounding surfaces seamlessly with the same materials and the same light; add nothing that is not already "
              "there. The place:")                  # PF1 (D135, E35d): a keyframe's Fill continues the place's surfaces, it does not re-describe it
 KEY_FILL_MIN = 0.002                               # PF1: a keyframe whose bad share is below this is the keyframe as projected (no Fill)
-LayerKind = Literal["plate", "figure", "prop", "shadows", "footage", "step"]   # RS6a: `footage` — a final made from one take; K4d: `step` — a Post graph's node
+LayerKind = Literal["plate", "figure", "prop", "shadows", "footage", "step", "view"]   # RS6a: `footage` — a final made from one take; K4d: `step` — a Post graph's node; K7a: `view` — a view layer's objects alone
 LayerMethod = Literal["projected", "generated", "filled", "picture", "set", "move", "rendered", "drawn", "stage", "take", "graph"]
 LayerStatus = Literal["passes", "queued", "running", "done", "failed"]
 MAX_FRAMES = 721                                   # 30 s at 24 fps (D96: ≈ 30 s a Shot, a warning beyond)
@@ -48,8 +48,9 @@ LAYER_PASSES: dict[str, tuple[str, ...]] = {
     "shadows": ("clay",),                          # everything, lit: the shadows over the bare set's lit clay
     "footage": (),                                 # RS6a: a take's own frames, nothing from Stage
     "step": (),                                    # K4d: a Post graph node's frames, where the graph keeps them
+    "view": ("clay", "depth", "pose"),             # K7a (proto03 17): a view layer's objects alone on grey — what a Scene pass node reads of it
 }
-DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage", "footage": "take", "step": "graph"}
+DEFAULT_METHOD: dict[str, str] = {"plate": "projected", "figure": "move", "prop": "rendered", "shadows": "stage", "footage": "take", "step": "graph", "view": "stage"}
 TAKE_RATES = (16, 24)                              # RS6a: the rates a final is made at (F16 is conformed to 24 at the render)
 
 
@@ -271,6 +272,8 @@ def check(f: Final) -> None:
     for x in f.layers:
         if x.kind in ("figure", "prop") and not x.object_id:
             raise ValueError(f"layer {x.id}: a {x.kind} layer names its Stage object")
+        if x.kind == "view" and not x.id.startswith("view_"):                 # K7a: a Scene pass node names it `view_<id>`
+            raise ValueError(f"layer {x.id}: a view layer's id is view_<its id>")
         if x.kind == "plate":
             plate_method_check(x.method, f.frames)
         for name in LAYER_PASSES[x.kind]:

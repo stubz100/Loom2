@@ -9372,7 +9372,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "plate" | "figure" | "prop" | "shadows" | "footage" | "step";
+            kind: "plate" | "figure" | "prop" | "shadows" | "footage" | "step" | "view";
             matte: components["schemas"]["MatteSettings"] | null;
             /** Matte Check */
             matte_check: {
@@ -16885,6 +16885,8 @@ export interface components {
             };
             /** Updated At */
             updated_at: string;
+            /** View Layers */
+            view_layers: components["schemas"]["ViewLayer"][];
         };
         /**
          * StageAnimateCaps
@@ -17159,6 +17161,8 @@ export interface components {
             transform: components["schemas"]["Transform"];
             /** Version */
             version: string | null;
+            /** View Layer */
+            view_layer: string | null;
             /**
              * Visible
              * @default true
@@ -18742,6 +18746,25 @@ export interface components {
              * @default false
              */
             turbo?: boolean;
+        };
+        /**
+         * ViewLayer
+         * @description K7a (proto03 17 §2.1, 03 §3.1): a part of the scene rendered apart — its objects alone (clay, depth, pose on grey) as one layer of a
+         *     final, and out of Main's passes (Blender's exclusion). `shown` is the viewport's eye only: a hidden view layer still renders.
+         */
+        ViewLayer: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default View layer
+             */
+            name: string;
+            /**
+             * Shown
+             * @default true
+             */
+            shown: boolean;
         };
         /** VoiceBody */
         VoiceBody: {

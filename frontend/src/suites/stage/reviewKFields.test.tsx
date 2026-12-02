@@ -19,7 +19,7 @@ const T = (pos: number[], rot = [0, 0, 0]) => ({ pos, rot, scale: [1, 1, 1] })
 const OBJ = (id: string, kind: StageObject['kind'], extra: Partial<StageObject> = {}): StageObject => ({ id, kind, name: id, preset: kind === 'mannequin' ? 'adult' : null, asset_id: null,
   transform: T([0, 0, 0]), parent: null, parent_joint: null, locked: false, visible: true, colour_id: 1,
   pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: false, profile_id: null, version: null, body: null,
-  detail: null, shadow_proxy: null, path: null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, ...extra } as unknown as StageObject)
+  detail: null, shadow_proxy: null, path: null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, ...extra } as unknown as StageObject)
 const CAM = { id: 'cam_1', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }
 /** A figure keyed from x 0 at frame 0 to x 4 at frame 40 (linear), turned 90° there; the camera keyed from z 5 to z 9. */
 const DOC = () => ({ schema_version: 4, id: 'stg_1', name: 'Quay', purpose: 'stage', bound: null, size: { w: 1920, h: 1080, fps: 24 }, objects: [OBJ('fig', 'mannequin'), OBJ('crate', 'prop')],

@@ -14,7 +14,7 @@ const near = (a: number[] | undefined, b: number[] | undefined, tol = 0.003) => 
 const T = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }
 const figure = (id: string, name: string, extra: Partial<StageObject> = {}): StageObject => ({ id, kind: 'mannequin', name, preset: 'adult', asset_id: null, transform: { ...T }, parent: null, parent_joint: null, locked: false,
   visible: true, colour_id: 1, pose: { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null }, billboard: false, profile_id: null, version: null, body: null, detail: null, shadow_proxy: null, path: null, light: null,
-  lens_deg: null, plate_asset_id: null, floor_y: null, height_m: null, place_set: null, ...extra } as unknown as StageObject)
+  lens_deg: null, plate_asset_id: null, floor_y: null, height_m: null, place_set: null, view_layer: null, ...extra } as unknown as StageObject)
 const prop = (id: string, pos: number[]): StageObject => ({ ...figure(id, id), kind: 'prop', preset: 'crate', pose: null, transform: { pos, rot: [0, 0, 0], scale: [1, 1, 1] } } as unknown as StageObject)
 const doc = (objects: StageObject[]): StageDoc => ({ schema_version: 2, id: 'st_1', name: 'q', revision: 1, size: { w: 1920, h: 1080, fps: 24 }, objects, cameras: [{ id: 'cam_1', name: 'A', pos: [0, 1.6, 4], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }],
   active_camera: 'cam_1', range: { start: 0, end: 48 }, keyframes: { camera: {}, objects: {} }, passes: [], group_id: null, created_at: '', updated_at: '' } as unknown as StageDoc)

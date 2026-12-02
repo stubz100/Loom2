@@ -87,7 +87,7 @@ class FakeComfy:
     def start(self) -> int:
         cfg = uvicorn.Config(self.app, host="127.0.0.1", port=0, log_level="warning", lifespan="off")
         self._server = uvicorn.Server(cfg)
-        self._thread = threading.Thread(target=self._server.run, name="fake-comfy", daemon=True)
+        self._thread = threading.Thread(target=self._serve, name="fake-comfy", daemon=True)
         self._thread.start()
         t0 = time.time()
         while not self._server.started:
@@ -96,6 +96,18 @@ class FakeComfy:
             time.sleep(0.02)
         self.port = self._server.servers[0].sockets[0].getsockname()[1]
         return self.port
+
+    def _serve(self) -> None:
+        """uvicorn's run. At shutdown uvicorn closes each websocket it holds, and one the engine client is already closing raises
+        websockets' InvalidState ("connection is closing") in this thread: a race of the harness shutting down, not a fault any test looks
+        for. It showed as an intermittent PytestUnhandledThreadExceptionWarning on about half the offline runs (2026-12-02), so it is
+        swallowed here once a stop was asked for; anything else still raises."""
+        from websockets.exceptions import InvalidState
+        try:
+            self._server.run()
+        except InvalidState:
+            if not self._server.should_exit:
+                raise
 
     def stop(self) -> None:
         if self._server:

@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .body import Body
 from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
@@ -290,6 +290,7 @@ class StageObject(BaseModel):
     things_document_id: str | None = None          # D123: the set's own document (its picture), where SAM 3 finds them and the plate is cleaned
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4: a mesh's model scaled to this height (metres); None = the GLB's own size
     place_set: PlaceSet | None = None              # CW6: a built set (kind set, preset `built`): its kind, sizes, parts and baked faces
+    view_layer: str | None = None                  # K7a (proto03 17): the view layer it is rendered in; None = Main (the scene as a final splits it)
 
 
 class StageCamera(BaseModel):
@@ -394,6 +395,15 @@ class SketchLayer(BaseModel):
         return sorted(v, key=lambda k: k.frame)
 
 
+class ViewLayer(BaseModel):
+    """K7a (proto03 17 §2.1, 03 §3.1): a part of the scene rendered apart — its objects alone (clay, depth, pose on grey) as one layer of a
+    final, and out of Main's passes (Blender's exclusion). `shown` is the viewport's eye only: a hidden view layer still renders."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
+    name: str = Field("View layer", min_length=1, max_length=80)
+    shown: bool = True
+
+
 class Stage(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = STAGE_SCHEMA_VERSION
@@ -412,10 +422,23 @@ class Stage(BaseModel):
     passes: list[dict[str, Any]] = Field(default_factory=list)                                 # ST3: {camera_id, revision, size, assets, keypoints, legend, rendered_at}
     ambient: float | None = Field(None, ge=0.0, le=5.0)                                        # D110 (PS4): the sky light's strength; None = 0.85 with lights, 1.1 without
     sketch: list[SketchLayer] = Field(default_factory=list, max_length=32)                     # K5b (proto03 15): the strokes drawn over the blocking, layer by layer, keyed
+    view_layers: list[ViewLayer] = Field(default_factory=list, max_length=16)                  # K7a (proto03 17): the parts rendered apart; Main is not listed
     group_id: str | None = None                                                                # ST3: the album page the passes and shots are placed on (server-set)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
     updated_at: str = Field(default_factory=utc_now)
+
+    @model_validator(mode="after")
+    def _view_layers_named(self) -> "Stage":
+        """K7a: one view layer per id, and an object names only a view layer the scene has (a layer removed takes its objects back to Main
+        in the same edit)."""
+        ids = [v.id for v in self.view_layers]
+        if len(ids) != len(set(ids)):
+            raise ValueError("two view layers share an id")
+        bad = sorted({o.view_layer for o in self.objects if o.view_layer and o.view_layer not in ids})
+        if bad:
+            raise ValueError(f"objects name view layers the scene does not have: {', '.join(bad)}")
+        return self
 
 
 REFERENCE_HEIGHT_M = 1.75                         # CW4: the figure a prop's bench and the line-up stand beside it for scale
@@ -736,7 +759,7 @@ class StageStore:
             base = data.get("revision")
             if base is not None and int(base) != cur.revision:
                 raise StaleStage(f"the stage is at revision {cur.revision}, the change is based on {base} — reload it first")
-            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch")   # K5b: the sketch
+            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch", "view_layers")   # K5b: the sketch; K7a
             merged = {**cur.model_dump(), **{k: v for k, v in data.items() if k in keep}, "id": st_id, "schema_version": STAGE_SCHEMA_VERSION,
                       "revision": cur.revision + 1, "created_at": cur.created_at, "updated_at": utc_now()}
             alive = {o.get("id") for o in merged.get("objects") or [] if isinstance(o, dict)}

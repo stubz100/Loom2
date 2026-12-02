@@ -9,7 +9,7 @@ import { benchable, benchShown, CLAY_TABS, placeOfHash, useWorld } from './world
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: '', outfit: '', colours: [], marks: '', body: null, anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, body_fit_from: null, model_asset_id: null, height_m: null,
-  shell_asset_id: null, place_set: null, ...extra }) as unknown as ProfileVersion
+  shell_asset_id: null, place_set: null, view_layer: null, ...extra }) as unknown as ProfileVersion
 const prof = (id: string, cls: Profile['cls'], ver = v()): Profile => ({ id, name: id, cls, current: 'v1', versions: [ver], voice_id: null }) as unknown as Profile
 
 afterEach(() => { useWorld.setState({ rail: 'character', mode: 'make', clayTab: 'build', lineup: false, benchFor: null, selected: null }); useStory.setState({ profiles: [], profileId: null, versionId: null, skeleton: false }) })

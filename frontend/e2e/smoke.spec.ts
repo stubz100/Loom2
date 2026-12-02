@@ -4698,6 +4698,60 @@ test("Draft and Post inside the shot's level (K6b, D211 · proto03 16): the Draf
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
 })
 
+test("view layers (K7a, proto03 17): a crate put in a new view layer from its Inspector leaves Main — the final has a layer of its own for it (its clay, depth and pose alone, on grey) and Main's plate and layers leave it out; the Outliner lists the layer, its eye hides it in the viewport only", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  await clayShot(page, `Layers ${tag}`)
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Vl ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
+  await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
+  await libAdd(page, 'sets', 'room')
+  await libAdd(page, 'figures', who.name)
+  await libAdd(page, 'standins', 'crate')
+  const crate = page.locator('.outl-row[data-kind="prop"]')                                                    // the crate (a click on a picked row unpicks it)
+  await expect(async () => {                                                                                    // the first click may only close the stand-ins' tiles
+    if (!/active/.test((await crate.getAttribute('class')) ?? '')) await crate.click()
+    await expect(page.locator('[data-testid="object-view-layer"]')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  await page.locator('[data-testid="object-view-layer"]').selectOption('+')
+  await page.locator('.modal.ask input').fill('Crowd'); await page.locator('.modal.ask button.primary').click()
+  const row = page.locator('.outl-row[data-row="view-layer"]')
+  await expect(row).toContainText('Crowd')
+  await expect(row).toContainText('1 object')
+  await expect(page.locator('.outl-row[data-kind="prop"] .vl-tag')).toHaveText('Crowd')
+  await expect(page.locator('[data-testid="object-view-layer"]')).toHaveValue('vl1')
+  // the eye: hidden in the viewport, still there to render
+  await row.locator('button[title^="Hide in the viewport"]').click()
+  await expect(row).toHaveClass(/hidden/)
+  await page.screenshot({ path: 'node_modules/.e2e/k7a-view-layers.png' })
+  await row.locator('button[title^="Show in the viewport"]').click()
+  // the final: Main without the crate, the crate's view layer alone
+  await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
+  await perfCardOf(page, 'Layered')
+  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await expect(page.locator('.modal.ask')).toContainText(/4 layers/)
+  await page.locator('.modal.ask button.primary').click()
+  await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
+  type Fin = { id: string; frames: number; layers: { id: string; kind: string; method: string; passes: Record<string, number> }[] }
+  const stage = (await api<{ items: { id: string; name: string }[] }>('GET', '/stages')).items.find((s) => s.name === `Layers ${tag}`)!
+  const fin = (await api<{ items: Fin[] }>('GET', `/finals?stage_id=${stage.id}`)).items[0]
+  expect(fin.layers.map((l) => `${l.kind}/${l.id}`)).toEqual(['plate/plate', `figure/${fin.layers[1].id}`, 'view/view_vl1', 'shadows/shadows'])
+  expect(fin.layers[2].passes).toEqual({ clay: 9, depth: 9, pose: 9 })
+  const grey = await page.evaluate(async ([port, token, fid]) => {                                               // the share of the clay's own grey ground
+    const share = async (lid: string) => {
+      const bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${port}/finals/${fid}/layers/${lid}/clay/0`, { headers: { 'X-Loom-Token': token } })).blob())
+      const c = new OffscreenCanvas(bmp.width, bmp.height); const g = c.getContext('2d')!; g.drawImage(bmp, 0, 0)
+      const px = g.getImageData(0, 0, bmp.width, bmp.height).data
+      let n = 0
+      for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] - 184) < 3 && Math.abs(px[i + 1] - 184) < 3 && Math.abs(px[i + 2] - 184) < 3) n++
+      return n / (px.length / 4)
+    }
+    return { view: await share('view_vl1'), plate: await share('plate') }
+  }, [env().port, env().token, fin.id] as const)
+  expect(grey.view).toBeGreaterThan(0.85)                                                                      // the crate alone: the room is not there
+  expect(grey.plate).toBeLessThan(grey.view)                                                                   // Main's plate is the room
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

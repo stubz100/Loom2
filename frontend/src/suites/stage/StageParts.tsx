@@ -9,7 +9,7 @@ import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
-import { Aperture, Bookmark, Box, Camera, Eye, EyeOff, Frame, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
+import { Aperture, Bookmark, Box, Camera, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
@@ -55,7 +55,8 @@ import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
 import { StageEngine } from './engine'
 import { CHAINS } from './ik'
-import { landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera } from './stageCommands'
+import { landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
+import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
 import { canHold, descendsFrom, HAND_LABEL, holders } from './held'
 import { meshLabel, propMeshes } from './meshes'
 import { castPoses, effectiveJoints, st, TEMPLATE_KINDS, useStage, type ShotState, imageSetBudget } from './stageStore'
@@ -178,6 +179,7 @@ export function SceneTab() {
           </div>
         ))}
       </div>
+      <ViewLayersGroup />{/* K7a */}
       <div className="lib-row" data-group="templates"><span className="lib-label">Templates <Help text="An arrangement of this level — the set with its props, meshes, planes and lights, not the figures or the cameras — saved under a name from the stage as it is; a click adds it to this stage." /></span>
         <PresetPanel label="stage templates" items={tmpl} showText onPick={(id) => st().applyTemplate(id)} empty="No templates yet — arrange a set with its props and lights, then save it here."
           title="Your templates: an arrangement saved under a name; a click adds it to this stage" saveLabel="Save this arrangement as a template…" canSave={holds > 0} saveWhy="the stage has no set, prop, plane or light to save yet"
@@ -189,11 +191,35 @@ export function SceneTab() {
 }
 export const OutlinerTab = SceneTab                                   // the name the tests and the old Stage suite know
 
+/** K7a (proto03 17): the scene's view layers — each its name, its objects' count, the viewport's eye and its right-click; Main is every object not in one. */
+function ViewLayersGroup() {
+  const current = useStage((s) => s.current)
+  if (!current) return null
+  const layers = viewLayersOf(current)
+  return (
+    <div className="outl-group" data-group-rows="view-layers">
+      <div className="lib-row" data-group="view-layers"><span className="lib-label">View layers{layers.length ? <span className="meta"> · {layers.length}</span> : null}
+        <Help text="Parts of the scene rendered apart. Each view layer's objects become one layer of the final, rendered alone on grey (clay, depth, pose), and Main leaves them out. An object's view layer is picked in its Inspector; the eye hides a layer in the viewport only." /></span>
+        <CommandButton id="stage.viewLayer.new" text label="New…" /></div>
+      {layers.map((l) => {
+        const n = objectsOf(current, l.id).length
+        return (
+          <div key={l.id} className={`outl-row${l.shown ? '' : ' hidden'}`} data-row="view-layer" data-id={l.id} onContextMenu={(e) => { e.preventDefault(); showMenu(e, viewLayerMenu(l.id)) }}>
+            <Layers3 size={13} /><span className="name">{l.name}</span><span className="meta">{n} object{n === 1 ? '' : 's'}</span>
+            <button className="quiet" title={l.shown ? 'Hide in the viewport (it still renders)' : 'Show in the viewport'} onClick={() => st().apply((d) => viewLayerPatched(d, l.id, { shown: !l.shown }), 'view layer shown')}>{l.shown ? <Eye size={13} /> : <EyeOff size={13} />}</button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** An object's row: the swatch, the kind, the name (double-click renames), who it is bound to, hide and lock (C1: its editor is the Inspector's).
  *  RS4b (D197, 01 §5.4; D183): a figure bound to a character with no shell yet stands in the scene as a ghost — said on its row, with its
  *  way to the character's 3D in World. */
 function ObjectRow({ o, selected }: { o: StageObject; selected: boolean }) {
   const ghost = o.kind === 'mannequin' && !!o.profile_id && !o.shadow_proxy
+  const vl = useStage((s) => (s.current ? viewLayersOf(s.current).find((x) => x.id === layerOf(o)) : undefined))
   const rename = () => void askText({ title: 'Rename', initial: o.name, placeholder: 'name' }).then((n) => { if (n?.trim()) st().updateObject(o.id, { name: n.trim() }) })
   return (
     <div className={`outl-row${selected ? ' active' : ''}${o.visible ? '' : ' hidden'}`} data-row="object" data-kind={o.kind} data-id={o.id} onClick={() => st().select(selected ? null : o.id)}
@@ -202,6 +228,7 @@ function ObjectRow({ o, selected }: { o: StageObject; selected: boolean }) {
       <span className="kind">{o.kind}</span>
       <span className="name" onDoubleClick={(e) => { e.stopPropagation(); rename() }}>{o.name}</span>
       {(o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'set') && o.profile_id && <BoundTag o={o} />}
+      {vl && <span className="meta vl-tag" data-view-layer={vl.id} title={`in the view layer ${vl.name} — rendered apart`}>{vl.name}</span>}{/* K7a */}
       {ghost && <button className="link ghost-tag" data-ghost title="No shell yet — a ghost in the scene until it has one: open the character's 3D in World (World › Clay)"
         onClick={(e) => { e.stopPropagation(); openInWorld(o.profile_id!, o.version ?? null, 'build') }}>ghost · World ▸</button>}
       <button className="quiet" title={o.visible ? 'Hide' : 'Show'} onClick={(e) => { e.stopPropagation(); st().updateObject(o.id, { visible: !o.visible }) }}>{o.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>
@@ -437,6 +464,11 @@ function ObjectEditor({ o }: { o: StageObject }) {
         <option value="">— none —</option>
         {canHold(o) && holders(current.objects).flatMap((f) => (['r_hand', 'l_hand'] as const).map((h) => <option key={`${f.id}:${h}`} value={`hand:${f.id}:${h}`}>{`${f.name} · ${HAND_LABEL[h]}`}</option>))}{/* W37: a hand, not only the figure */}
         {current.objects.filter((x) => x.id !== o.id && !descendsFrom(current.objects, x.id, o.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
+      {o.kind !== 'light' && <div className="kv"><span>view layer <Help text="A part of the scene rendered apart: its objects alone (clay, depth, pose on grey) become one layer of the final, and Main's passes leave them out. Main is the scene as it renders today." /></span>
+        <select data-testid="object-view-layer" value={layerOf(o) ?? ''} onChange={(e) => { if (e.target.value === '+') runCommand('stage.viewLayer.new'); else st().apply((d) => withObjectIn(d, o.id, e.target.value || null), 'into view layer') }}>
+          <option value="">Main</option>
+          {viewLayersOf(current).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          <option value="+">New view layer…</option></select></div>}{/* K7a */}
       <div className="verbs"><CommandRow ids={['stage.object.duplicate', 'stage.object.lock', 'stage.object.hide', 'stage.frameSel', 'stage.object.reset', 'stage.object.delete']} /></div>
     </div>
   )
@@ -1233,7 +1265,7 @@ function Viewport() {
   const frame = useStage((s) => s.frame)
   const playing = useStage((s) => s.playing)
   const blocksVersion = useBlocks((s) => s.version)                                                                 // U5: a clip block evaluated — sync again
-  useEffect(() => { const e = engineRef.current; if (e && current) { e.setAspect(current.size.w / current.size.h); e.sync(sampleDoc(current, frame)); e.setFrame(frame); setRect({ ...e.frameRect() }); setPipRect(e.pipRect()) } }, [current, frame, blocksVersion])   // D173: the crowds follow the frame   // ST4: the document at the frame
+  useEffect(() => { const e = engineRef.current; if (e && current) { e.setAspect(current.size.w / current.size.h); e.sync(shownInViewport(sampleDoc(current, frame))); e.setFrame(frame); setRect({ ...e.frameRect() }); setPipRect(e.pipRect()) } }, [current, frame, blocksVersion])   // D173: the crowds follow the frame   // ST4: the document at the frame
   useEffect(() => {                                                                                                     // ST4: playback loops over the range at the project's fps
     if (!playing || !current || !active) return                                                                         // V87 (D69): hidden, the loop rests; it goes on when the level is back
     const t = window.setInterval(() => { const s = st(); const cur = s.current; if (!cur) return; s.setFrame(s.frame + 1 > cur.range.end ? cur.range.start : s.frame + 1) }, 1000 / Math.max(1, current.size.fps))
@@ -1249,7 +1281,7 @@ function Viewport() {
     const c = e.ikChain()
     if (tool === 'rotate' && c) st().selectJoint(CHAINS[c].lower)            // viewport check: Rotate on a hand / foot handle turns its elbow / knee
   }, [tool, snap])
-  useEffect(() => { const e = engineRef.current; if (!e) return; e.setView(view); if (view === 'camera' && current) e.sync(current); setPipRect(e.pipRect()) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const e = engineRef.current; if (!e) return; e.setView(view); if (view === 'camera' && current) e.sync(shownInViewport(current)); setPipRect(e.pipRect()) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const e = engineRef.current; if (!e) return; e.setPip(pip); setPipRect(e.pipRect()) }, [pip])   // D121 (AW4)
   useEffect(() => { if (frameReq.n) engineRef.current?.frame(frameReq.ids) }, [frameReq])
   useEffect(() => { engineRef.current?.setPoseMode(poseMode); if (!poseMode) st().selectJoint(null) }, [poseMode])

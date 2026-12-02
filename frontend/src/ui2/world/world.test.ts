@@ -9,7 +9,7 @@ import { DEFAULT_PANEL, recipeFromPanel } from '../../suites/generate/generateSt
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: '', outfit: '', colours: [], marks: '', body: null, anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, body_fit_from: null, model_asset_id: null, height_m: null,
-  place_set: null, ...extra }) as unknown as ProfileVersion
+  place_set: null, view_layer: null, ...extra }) as unknown as ProfileVersion
 
 describe('U3 → C0: the readiness line (the pictures; the 3D is Clay\'s, clay.test.ts)', () => {
   it('a character owes its hero, references and A-pose front; the back and side views and the voice are optional', () => {

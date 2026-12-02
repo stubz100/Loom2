@@ -120,7 +120,7 @@ async def final_create(svc: Svc, body: FinalCreate):
         raise HTTPException(422, f"camera {body.camera_id} is not in the stage")
     for x in body.layers:
         if x.kind not in LAYER_PASSES:
-            raise HTTPException(422, f"layer {x.id}: a layer is a plate, a figure, a prop or the shadows")
+            raise HTTPException(422, f"layer {x.id}: a layer is a plate, a figure, a prop, the shadows or a view layer")
     if body.shot_id:                                                       # D125 (A1): made for a Story shot — its open version takes the final's clips
         from ..story import StoryStore
         shot = await asyncio.to_thread(StoryStore(ws).shot, body.shot_id)
@@ -824,7 +824,7 @@ async def final_rebuild(svc: Svc, fid: str, body: FinalCreate):
         raise HTTPException(422, f"camera {body.camera_id} is not in the stage")
     for x in body.layers:
         if x.kind not in LAYER_PASSES:
-            raise HTTPException(422, f"layer {x.id}: a layer is a plate, a figure, a prop or the shadows")
+            raise HTTPException(422, f"layer {x.id}: a layer is a plate, a figure, a prop, the shadows or a view layer")
     data, passes, keypoints, wholebody = _made(ws, st, body)
     try:
         f, redo = await asyncio.to_thread(FinalStore(ws).rebuild, fid, data, passes, keypoints, wholebody)

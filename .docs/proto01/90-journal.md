@@ -18787,3 +18787,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   - Vitest: the edit sent twice, the second from revision 5.
 - Tests: offline 1047 passed, Vitest 875, e2e 105/105 alone (the second full run; the first 104/105 — K3c's 409, fixed); typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K6b (Draft and Post inside the Story editor).
+
+## 2026-12-02 07:07 — K6b: Draft and Post inside the shot's level — one breadcrumb from the episode (proto03 16 §5)
+
+- The Shot level's Draft and Post open in Story: Clay's Draft layout (stack, viewer, editor, Inspector) on the same stores, so a pick is shared
+  with Clay's Draft and Post's Graph.
+  - No draft: the starters. No Post graph: *Make the Post graph*.
+  - Draft's commands answer there.
+- The place: `#shots/<shot>/draft` (or `/post`) and the opened groups, read back on load (a link's groups opened once the graph is read);
+  *◂ Up* climbs graph → shot → episode.
+- One breadcrumb: *‹episode› ▸ ‹shot› ▸ Draft ▸ ‹group›* on Draft's editor everywhere. In Clay and Post the upper crumbs go to Story at that
+  level.
+- Found and fixed while testing: the shot crumb from Clay landed back inside the draft. Shots' mount read the hash written before the level
+  moved up; the level now moves first, then the layer.
+- Tests: offline 1047 passed, Vitest 875, e2e 106/106 alone (first full run); typecheck and lint clean.
+- Open: the offline suite showed one `PytestUnhandledThreadExceptionWarning` on two of its three runs today; it is not from K6a's route test
+  (its wait now ends the run before the client closes). A third run with `-rw` came back clean, so which test's thread raises it is
+  not known yet.
+- Next: K6c (the Flow in the shared shell, RC1's overlay retired into the Shot level, Shots named Story).

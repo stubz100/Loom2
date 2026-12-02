@@ -25,6 +25,7 @@ const BoardPanel = lazy(() => import('../../suites/story/ShotsBoard').then((m) =
 const FlowVariables = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.FlowVariables })))   // W23
 const StoryInspector = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.Inspector })))
 const LevelInspector = lazy(() => import('../levels/ShotLevelView').then((m) => ({ default: m.ShotLevelInspector })))   // K6a
+const InsideBench = lazy(() => import('../levels/InsideBench'))                                                          // K6b: Draft / Post inside
 // C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there (shotsStore.openInClay). RS4 (D197): Performance and Final
 // are Clay's Process and Final (ui2/clay/ClayLayer.tsx) — the rail's two buttons open the shot there.
 
@@ -105,6 +106,7 @@ export function ShotsLayer() {
   const project = useSession((s) => s.project)
   const level = useShots((s) => s.level)
   const inside = useLevel((s) => s.shotId)
+  const part = useLevel((s) => s.part)
   useEffect(() => startShots(), [])
   if (!project?.open) return <div className="w-layer"><nav className="w-rail" /><section className="w-centre wide"><NoProject /></section></div>
   return (
@@ -112,9 +114,11 @@ export function ShotsLayer() {
       <Storyboard />
       <div className={`w-layer s-body${level === 'flow' ? '' : ' no-insp'}`}>
         <Rail />
-        <section className="w-left"><ShotHeader /><LevelColumn /></section>
-        <section className="w-centre"><Centre /></section>
-        {level === 'flow' && <aside className="w-insp s-insp"><Suspense fallback={null}>{inside ? <LevelInspector /> : <StoryInspector />}</Suspense></aside>}
+        {inside && part && level === 'flow' ? <Suspense fallback={null}><InsideBench part={part} /></Suspense> : <>
+          <section className="w-left"><ShotHeader /><LevelColumn /></section>
+          <section className="w-centre"><Centre /></section>
+          {level === 'flow' && <aside className="w-insp s-insp"><Suspense fallback={null}>{inside ? <LevelInspector /> : <StoryInspector />}</Suspense></aside>}
+        </>}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { boardPlaylist, nextLevel, routeRows, type RouteRow } from './route'
 import { animaticState, cameraUsers, castOf, type StageLite } from './scene'
 import { clampLength, sceneLength, sceneSeconds } from '../../suites/stage/sceneLength'
 import { levelOf, placeOfHash, suiteOf } from './shotsStore'
+import { levelHash } from '../levels/levelStore'
 
 const node = (id: string, type: FlowNode['type'], extra: Partial<FlowNode> = {}): FlowNode =>
   ({ id, type, title: id, lines: [], options: [], cond: null, set: [], target: null, text: '', shot_id: null, shot_version: null, board_group_id: null, place_id: null, speaker_versions: {}, colour: null, revision: 0, schema_version: 1, created_at: '', updated_at: '', ...extra }) as FlowNode
@@ -20,6 +21,9 @@ describe('Shots\' place (U4)', () => {
     expect(placeOfHash('#shots/shot_1/performance')).toEqual({ shot: 'shot_1', level: 'performance' })
     expect(placeOfHash('#shots/shot_1')).toEqual({ shot: 'shot_1', level: 'clay' })
     expect(placeOfHash('#shots/shot_1/level')).toEqual({ shot: 'shot_1', level: 'flow', inside: true })   // K6a: the shot's level in the Flow
+    expect(placeOfHash('#shots/shot_1/draft/grp_a/grp_b')).toEqual({ shot: 'shot_1', level: 'flow', inside: true, part: 'draft', groups: ['grp_a', 'grp_b'] })   // K6b: a graph inside, its groups
+    expect(placeOfHash('#shots/shot_1/post')).toEqual({ shot: 'shot_1', level: 'flow', inside: true, part: 'post', groups: [] })
+    expect([levelHash('s1', null), levelHash('s1', 'draft', ['g'])]).toEqual(['#shots/s1/level', '#shots/s1/draft/g'])
     expect(placeOfHash('#world/character')).toBeNull()
   })
   it('a level reads with an old suite, and an old place lands on its level (Open the stage, Block it on a stage…)', () => {

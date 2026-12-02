@@ -8,12 +8,13 @@ import { askConfirm, askText } from '../../store/session'
 import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { processShown, useClay } from './clayStore'
+import { useLevel } from '../levels/levelStore'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
 // K3c: Draft's targets — a right-clicked node or wire (`target`, flat ids), else the editor's selection (its level), else the node picked
 const d = () => activeGraph().getState()
-const drafting = () => open() && !!d().graph && (d().role === 'post' || c().mode === 'draft')   // K4b: Post's graph view too
+const drafting = () => open() && !!d().graph && (d().role === 'post' || c().mode === 'draft' || useLevel.getState().part === 'draft')   // K4b: Post's graph view too; K6b: Story's
 const nodeTarget = () => d().target?.node ?? d().selected
 const chosenFlat = () => d().chosen.map((id) => flatOf(d().path, id))
 const removable = () => { const t = d().target?.node, ch = chosenFlat(); return t ? (ch.includes(t) ? ch : [t]) : ch.length ? ch : d().selected ? [d().selected!] : [] }

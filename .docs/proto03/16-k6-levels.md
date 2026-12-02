@@ -7,7 +7,7 @@ into its Shot level (Scene · Draft · Post · Lines · Output); the breadcrumb;
 reached by double-click and the breadcrumb, and the Flow's e2e scenarios pass on the new editor.* The decision is D211 (Q3a: the Houdini
 approach, the episode at the top) on [10](10-nodes-on-every-level.md) §1.2's three conditions; the rename is Q3b's (*Shots → Story* in K6).
 
-**K6a done 2026-12-02** (§4). **Next: K6b** (Draft and Post inside).
+**K6a and K6b done 2026-12-02** (§4, §5). **Next: K6c** (the Episode in the shell; RC1 retired; Shots → Story).
 
 ## 1. What exists
 
@@ -88,7 +88,7 @@ loom2 node stays a capability (the Draft kinds), and nothing of ComfyUI is shown
 | Wave | What | Done when |
 | --- | --- | --- |
 | **K6a · the Shot level** ✓ | the path model (`#story/<shot>…`, the old `#shots/…` read); `GET /story/shots/{sid}/versions/{vid}/level` (the five nodes from the records, their states, lines and pictures); the Shot level in the editor's shell (the bar, the breadcrumb, *◂ Up*); a shot node's double-click opens its Shot level (Clay from *Scene* and the node's right-click *Open in Clay*); the Inspector's facts and verbs | offline: the level of a shot with nothing, with a stage and lines, with a draft and a Post graph (states from their plans); e2e: a double-click on a shot node → the five nodes → the breadcrumb back to the episode; *Scene* opens Clay |
-| **K6b · Draft and Post inside** | *Draft* / *Post* open their graph in Story (the stack, viewer, editor and Inspector on the shared store), the groups continue the path; *Make the draft…* when there is none (the starters, asked); Clay's Draft and Post's Graph breadcrumbs start at the episode | e2e: episode → shot → Draft → a group → back up by the crumbs; a node picked in Story is picked in Clay's Draft |
+| **K6b · Draft and Post inside** ✓ | *Draft* / *Post* open their graph in Story (the stack, viewer, editor and Inspector on the shared store), the groups continue the path; *Make the draft…* when there is none (the starters, asked); Clay's Draft and Post's Graph breadcrumbs start at the episode | e2e: episode → shot → Draft → a group → back up by the crumbs; a node picked in Story is picked in Clay's Draft |
 | **K6c · the Episode in the shell; RC1 retired; Shots → Story** | the Flow's canvas inside the shell (the bar and its breadcrumb, *Add ▾* typed to the level); the rail's *Shots* named *Story*; RC1's overlay, *Open its recipe* and the shot page's Recipe section → *Open the shot's level*; the two RC1 e2e scenarios rewritten to the Shot level | every Flow scenario passes on the new editor; no read-only recipe graph left on screen |
 
 K6 needs no GPU and no rig. Its results are the e2e runs and screenshots of each level.
@@ -130,3 +130,28 @@ K6 needs no GPU and no rig. Its results are the e2e runs and screenshots of each
   - e2e 105/105 alone (the second full run; the first 104/105 — K3c's 409, fixed). The new scenario *the shot's level*: the five parts and their states, four wires, the crumb, the Inspector's picture and Open,
     the hash over a reload, the crumb back, the right-click's way in, Up. *Shots in the new shell* now goes Flow → the shot's level → Scene →
     Clay. Screenshot `k6a-shot-level.png`.
+
+## 5. K6b as built (2026-12-02)
+
+- **Inside.** The Shot level's *Draft* and *Post* (their double-click, *Open*) open the graph **in Story** (`levelStore.openInside`, the
+  `part`).
+  - `ui2/levels/InsideBench.tsx`: Clay's Draft layout (Q6 c) inside Story's layer — the stack and its foot under the shot's header, the viewer
+    over the node editor, the Inspector. The same components on the same stores (`useDraft`, `usePost` through `GraphStoreCtx`, the commands
+    on `setActiveGraph`), so a node picked in Story is picked in Clay's Draft.
+  - No draft yet: Clay's starters (*One pass*, *From a still*, *From a sketch*, *Layered*, *Empty*), each asked as there. No Post graph:
+    *Make the Post graph*. A bar with the crumbs leads back.
+  - Draft's editing commands answer while Story shows the draft (`drafting` in `clayCommands.ts`).
+- **The path.** The hash is `#shots/<shot>/draft` or `/post`, then the opened groups (`levelHash`; `placeOfHash` reads them; the bench opens
+  a link's groups once the graph is read and writes the groups as they are opened). *◂ Up* goes from a graph to the shot's level, then to the
+  episode.
+- **One breadcrumb.** Draft's editor bar starts at the episode wherever it is: *‹episode› ▸ ‹shot› ▸ Draft ▸ ‹group›*
+  (`LevelCrumbs.AboveCrumbs`; the graph's crumb names its role, its record's name in the tooltip). In Clay's Draft and Post's Graph the
+  episode and shot crumbs go to Story at that level (`goLevel`).
+  - `goLevel` sets the level before it switches the layer: Shots' mount reads its place from the hash, and a stale `/draft` had sent the
+    shot crumb back inside the draft.
+- Tests: Vitest 875 (`placeOfHash` reads a graph and its groups, `levelHash`). e2e *Draft and Post inside the shot's level*:
+  - Draft opens in Story with the stack and the crumbs (*episode ▸ shot ▸ Draft*); a group opened writes `#shots/<shot>/draft/<group>`; a
+    reload opens it again; the graph's crumb goes to its top.
+  - The node picked there is picked in Clay's Draft; Clay's shot crumb comes back to the shot's level.
+  - Post offers *Make the Post graph*; ◂ Up and the episode's crumb go up.
+  - Screenshot `k6b-draft-inside.png`.

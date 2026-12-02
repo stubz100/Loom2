@@ -18,6 +18,7 @@ import { useSession } from '../../store/session'
 import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
 import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
 import { draftWork, nodeAt, shownTake, useG } from './draftStore'
+import { AboveCrumbs } from '../levels/LevelCrumbs'
 import './draft.css'
 
 const minutes = (s: number) => `≈ ${Math.max(1, Math.round(s / 60))} min`
@@ -146,14 +147,15 @@ function Editor({ graph, plan }: { graph: Graph; plan: GraphPlan }) {
 
 /** The node editor: the path of groups opened (each a way back), the level's commands, the level's nodes. */
 export function DraftEditor() {
-  const { graph, plan, path, up } = useG()()
+  const { graph, plan, path, up, role } = useG()()
   if (!graph || !plan) return null
   const names = path.map((_, i) => levelOf(graph, path.slice(0, i)).find((n) => n.id === path[i])?.label ?? path[i])
   return (
     <div className="d-editor" data-testid="draft-editor" data-path={path.join('/')}>
       <div className="d-editor-bar">
         <nav className="d-crumbs" aria-label="the groups opened">
-          <button type="button" className="link" disabled={!path.length} onClick={() => up(0)}>{graph.name}</button>
+          <AboveCrumbs />{/* K6b: the episode and the shot first */}
+          <button type="button" className="link" data-crumb="graph" title={graph.name} disabled={!path.length} onClick={() => up(0)}>{role === 'post' ? 'Post' : 'Draft'}</button>
           {names.map((n, i) => <span key={path[i]}> ▸ <button type="button" className="link" data-crumb={path[i]} disabled={i === path.length - 1} onClick={() => up(i + 1)}>{n}</button></span>)}
         </nav>
         <CommandButton id="clay.draft.add" text label="Add ▾" /><CommandButton id="clay.draft.group" text /><CommandButton id="clay.draft.up" text />

@@ -4657,6 +4657,51 @@ test("the shot's level (K6a, D211 · proto03 16): a shot node's double-click ope
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
 })
 
+test("Draft and Post inside the shot's level (K6b, D211 · proto03 16): the Draft part opens the draft in Story — the stack, the viewer, the node editor and its breadcrumb from the episode; a group opened goes into the place and survives a reload; the node picked there is picked in Clay's Draft, whose shot crumb comes back to Story; the Post part offers its graph; the crumbs go up", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Inside ${tag}`, scene: 'new' })
+  const gid = (await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})).versions[0].draft_graph_id
+  type G = Record<string, unknown> & { revision: number; nodes: { id: string; kind: string; graph?: unknown }[] }
+  const g0 = await api<G>('GET', `/graphs/${gid}`)
+  const g1 = await api<G>('PUT', `/graphs/${gid}`, { base: g0.revision, graph: { ...g0, output: 'still', nodes: [{ id: 'still', kind: 'picture_asset', props: { asset_id: pic } }, { id: 'ref', kind: 'picture_asset', props: { asset_id: pic } }] } })
+  const g2 = await api<G>('POST', `/graphs/${gid}/pack`, { base: g1.revision, nodes: ['ref'], name: 'the reference' })
+  const group = g2.nodes.find((n) => n.graph)!.id
+  await openShell(page, 'shots/flow')
+  await page.locator('.react-flow__node[data-id="' + a.id + '"]').dblclick()
+  await page.locator('[data-testid="shot-level"] .lv-node[data-part="draft"]').dblclick()                      // Draft, inside Story
+  const inside = page.locator('[data-testid="story-inside"]')
+  await expect(inside).toHaveAttribute('data-part', 'draft')
+  const editor = page.locator('[data-testid="draft-editor"]')
+  await expect(page.locator('[data-testid="draft-stack"] .d-item[data-id="still"]')).toBeVisible()
+  await expect(editor.locator('.d-crumbs [data-crumb="episode"]')).toBeVisible()
+  await expect(editor.locator('.d-crumbs [data-crumb="shot"]')).toHaveText(`Inside ${tag}`)
+  await expect(editor.locator('.d-crumbs [data-crumb="graph"]')).toHaveText('Draft')
+  expect(new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/draft`)
+  await editor.locator(`.react-flow__node[data-id="${group}"]`).dblclick()                                     // a group: the place follows
+  await expect(editor).toHaveAttribute('data-path', group)
+  await expect.poll(() => new URL(page.url()).hash).toBe(`#shots/${a.shot_id}/draft/${group}`)
+  await page.screenshot({ path: 'node_modules/.e2e/k6b-draft-inside.png' })
+  await page.reload()                                                                                          // the place kept, the group open again
+  await expect(page.locator('[data-testid="draft-editor"]')).toHaveAttribute('data-path', group, { timeout: 15_000 })
+  await page.locator('[data-testid="draft-editor"] .d-crumbs [data-crumb="graph"]').click()                     // the graph's crumb: its top
+  await expect(page.locator('[data-testid="draft-editor"]')).toHaveAttribute('data-path', '')
+  await page.locator('[data-testid="draft-stack"] .d-item[data-id="still"]').click()                            // picked in Story …
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
+  await expect(page.locator('[data-testid="draft-stack"] .d-item.picked')).toHaveAttribute('data-id', 'still')    // … picked in Clay's Draft (one store)
+  await page.locator('[data-testid="draft-editor"] .d-crumbs [data-crumb="shot"]').click()                     // Clay's shot crumb: Story at the shot's level
+  await expect(page.locator('[data-testid="shot-level"]')).toHaveAttribute('data-shot', a.shot_id)
+  await page.locator('[data-testid="shot-level"] .lv-node[data-part="post"]').dblclick()                       // Post: none yet, offered
+  await expect(page.locator('[data-testid="story-inside"]')).toHaveAttribute('data-part', 'post')
+  await expect(page.locator('[data-testid="story-post-none"] button', { hasText: 'Make the Post graph' })).toBeVisible()
+  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()                            // ◂ Up: the shot's level
+  await expect(page.locator('[data-testid="shot-level"]')).toBeVisible()
+  await page.locator('[data-testid="level-bar"] [data-crumb="0"]').click()                                     // the episode
+  await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
+})
+
 test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the sketch picked starts it, the job is no shot's, the clip lands in the Sketches; inside a shot a picture from elsewhere is refused (G4)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)

@@ -22,13 +22,8 @@ export async function openPart(id: PartId): Promise<void> {
     if (n.state === 'none') { useSession.getState().toast('The shot has no scene yet — make one from the header', 'info'); return }
     const { openInClay } = await import('../shots/shotsStore')
     await openInClay('scene')
-  } else if (id === 'draft') {
-    const { openInClay } = await import('../shots/shotsStore')
-    await openInClay('draft')                                                        // no draft yet: Draft's empty state offers the starters
-  } else if (id === 'post') {
-    const m = await import('../post/postStore')
-    await m.openPost(shotId)
-    m.usePostView.getState().setView('graph')
+  } else if (id === 'draft' || id === 'post') {
+    lv().openInside(id)                                                              // K6b: inside Story — no draft yet: the starters, asked
   } else if (id === 'lines') {
     const node = n.ref.node_id
     lv().up()

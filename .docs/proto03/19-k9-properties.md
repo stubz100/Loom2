@@ -6,7 +6,7 @@ command search, the adjust last panel. Done when Clay's Inspector, the shot sett
 [03](03-target.md) §8 (Properties), §7 (the workspaces' areas) and §12 (operators and *adjust last*).
 
 **Q16–Q18 answered 2026-12-03 → D217** (§6): World's forms move into the Entity tab, Process's forms into the Render tab, a pick switches the
-tab. **K9a done 2026-12-03** (§7). **Next: K9b** (Shot and Render).
+tab. **K9a and K9b done 2026-12-03** (§7, §8). **Next: K9c** (World's forms into Entity).
 
 ## 1. What exists
 
@@ -85,7 +85,7 @@ the settings of a shot, an entity and a run are spread over the left column, the
 | Wave | What | Done when |
 | --- | --- | --- |
 | **K9a · the Properties frame** ✓ (§7) | `Properties.tsx` and the tab registry; every workspace's right column becomes Properties with its Inspector as the first tab (Object, Node, Strip, Shot, Entity, Asset), unchanged inside; the Project tab (the new scene's length moved there) | every right column is Properties; e2e green with the test ids kept |
-| **K9b · Shot and Render** | the shot header's length, size · rate and description, the shot's words, lines and view layers move to the Shot tab; *Record ▶* and the size · rate to Render; Process's forms to Render (D217) | the shot settings live in Properties (07's *done when*) |
+| **K9b · Shot and Render** ✓ (§8) | the shot header's length, size · rate and description, the shot's words, lines and view layers move to the Shot tab; *Record ▶* and the size · rate to Render; Process's forms to Render (D217) | the shot settings live in Properties (07's *done when*) |
 | **K9c · Entity** (D217) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
 | **K9d · Output** | Post's Output and Episode's delivery as the Output tab | — |
 | **K9e · the command search** | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
@@ -123,3 +123,21 @@ recommendation); Q18 *switch on a pick* → **D217**.
   *Properties*: Clay's column is Properties, the Object tab with the scene's facts and then the picked camera's editor, the Project tab
   sets the new scene's length (the project record follows), a new pick shows Object again. Screenshot `k9a-properties.png`. No server
   change (the offline suite as at `eca92f7`, 1055).
+
+## 8. K9b as built (2026-12-03): Shot and Render
+
+- **The shot header** keeps the shot (▾ the route's shots, *Start the scene again*), *final*, *no scene yet*, the modes and *Post ▸*.
+- **Shot** (Clay's Scene, Draft and Process): the shot's name, its description, its length (its scene's timeline, seconds and frames —
+  moved from the header and from the scene's facts, which no longer repeat it), the lines' check with *Extend to the lines* (F39), its lines
+  (speaker, text, seconds or *not voiced*) and the words its pictures are told (`ShotWords`, which only Process showed before).
+- **Render** in Scene: the scene's size and rate (the header's menu), its passes (*Render passes ▶* and their state, moved from the left
+  foot, which is gone) and its **Still** (D186's form with its model cards, moved from the column's Still section — the column is Scene ·
+  Motion · Camera). A command that opens Clay at the still (*Make it in Clay ▸*, Image's *From a stage*) shows the Render tab
+  (`showTab(place, tab)`, held until the next pick).
+- **Render** in Process (D217, Q17): Process's forms — Source, Still, Generate, Takes (`ProcessColumn`) — moved from its left column, which
+  keeps the header and the foot (*Perform the owed layers ▶*, *Post ▸*). Process opens on Render; Draft on Node with Shot beside it.
+- View layers stay in the scene's column (they are the scene's, listed with its objects); lines are edited on the Lines track as before.
+- `useOpenScene` starts from the open scene once the stage store has loaded (a tab mounted later no longer says *reading the scene…*).
+- Tests: Vitest 889; e2e 115/115 alone — *Properties* extended (the header without the length; the Shot tab's length, description and words;
+  the Render tab's size, passes and still), the scenarios reading the moved parts go through the tabs (`propsTab`; `section('still')` opens
+  Render). Screenshots `k9b-shot.png`, `k9b-render.png`, `k9b-process.png`.

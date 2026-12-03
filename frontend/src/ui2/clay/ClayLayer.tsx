@@ -7,7 +7,7 @@ import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from './DraftView'
-import { Pane, Properties } from '../../frame/Properties'
+import { Pane, Properties, showTab } from '../../frame/Properties'
 import { setActiveGraph, useDraft, useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
@@ -34,7 +34,7 @@ import './clay.css'
 const ClayColumn = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: ({ tab }: { tab: string }) => <m.ClayColumn tab={tab} /> })))
 const ClayStrip = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Strip })))
 const ClayStage = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Stage })))
-const ClayFoot = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.ClayFoot })))
+const SceneRender = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SceneRender })))   // K9b: the passes and the still, Properties' Render tab
 const SceneProperties = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SceneProperties })))   // C1: one selected thing, one editor; K9a: Properties' Object tab
 const AnimationsGrid = lazy(() => import('./AnimationsGrid').then((m) => ({ default: m.AnimationsGrid })))   // D182 (C2b): the author's animations as tiles
 // RS4 (D197 Q9): the shot's Process — Performance's parts, mounted as they were in Shots (U6b); PO0 (D204): Final is the Post layer
@@ -113,24 +113,18 @@ function Library() {
 }
 
 /** RS4 (D197, proto02 01 §5): the shot header — the shot (▾ the route's shots; PO1c, D205: no versions — the one in use is the shot; Mark
- *  final is Post's), *final* when it is marked, its length,
- *  size and rate (the scene's: every render of the shot reads them), the description, and the modes Scene · Process (PO0: then Post ▸). */
+ *  final is Post's), *final* when it is marked, and the modes Scene · Process · Draft (PO0: then Post ▸). K9b (D217): its length, size and
+ *  rate, its description are Properties' Shot and Render tabs. */
 function ShotBenchHeader() {
   const s = useStory((st) => st.shot())
   const v = useStory((st) => st.shotVersion())
   const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
   const mode = useClay((x) => x.mode)
   const showProcess = useSession((x) => !!x.settings?.show_process)                  // K3d: Process only when Settings › Clay says so
-  const scene = useOpenScene()
   const route = useRouteRows()
-  const project = useSession((x) => x.project)
   const profiles = useStory((x) => x.profiles)
-  const secs = useStory((x) => x.audioSecs)
-  const [len, setLen] = useState<string | null>(null)
-  useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
   if (!s || !v) return <div className="w-head" data-testid="clay-shot-header"><span className="w-empty">Pick a shot on the rail, or make one <CommandButton id="clay.shot.new" text label="New shot…" /></span></div>
   const r = route.find((x) => x.shot.id === s.id)
-  const mine = scene && v.stage_id === scene.id ? scene : null
   const open = v.state === 'open'
   const at = route.findIndex((x) => x.shot.id === s.id)
   const before = at > 0 ? route[at - 1] : undefined
@@ -142,6 +136,69 @@ function ShotBenchHeader() {
       run: () => void rescene('same', { like: before?.node?.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() }) }] })
   const shotMenu = (): MenuItem[] => [...route.map((x) => ({ label: `${x.n} · ${x.label}`, checked: x.shot.id === s.id, run: () => void useClay.getState().openShot(x.shot.id) })),
     { sep: true }, { cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true }, again()]
+  return (
+    <div className="w-head c-shot-head" data-testid="clay-shot-header">
+      <div className="w-head-row">
+        <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
+        {v.state === 'final' && <span className="badge" data-testid="clay-shot-final" title="The shot is marked final in Post">final</span>}
+        {!v.stage_id && <span className="w-val">no scene yet</span>}
+      </div>
+      <div className="w-head-row c-shot-modes-row"><div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
+        {SHOT_MODES.filter((m) => m.id !== 'process' || showProcess).map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
+          <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
+      </div><CommandButton id="clay.toPost" text label="Post ▸" /></div>{/* PO0 (D204): the shot's post-processing, in its own layer */}
+    </div>
+  )
+}
+
+/** K9b (D217, proto03 19 §2): Properties' Shot tab — the shot's description, its length (its scene's timeline, 20 s at most; every render of
+ *  the shot reads it) with the lines' check (F39), its lines and the words its pictures are told (U4d). */
+function ShotProps() {
+  const s = useStory((st) => st.shot())
+  const v = useStory((st) => st.shotVersion())
+  const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
+  const scene = useOpenScene()
+  const secs = useStory((x) => x.audioSecs)
+  const [len, setLen] = useState<string | null>(null)
+  useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
+  if (!s || !v) return <Pane testId="shot-props"><span className="w-empty">No shot open</span></Pane>
+  const mine = scene && v.stage_id === scene.id ? scene : null
+  const open = v.state === 'open'
+  const need = mine && node ? linesOutlast(lineSpans(node.lines, secs, mine.range.start, fpsOf(mine)), mine.range) : null   // F39: the lines outlast the shot
+  const commitLen = () => {
+    const x = Number(len)
+    setLen(null)
+    if (!mine || !Number.isFinite(x) || x <= 0) return
+    const frames = clampLength(mine, x)
+    if (frames !== sceneLength(mine)) void import('../../suites/stage/stageStore').then((m) => m.useStage.getState().setLength(frames))
+  }
+  return (
+    <Pane className="c-shot-props" testId="shot-props">
+      <h4>{node?.title || s.name}</h4>
+      {node && <input className="c-shot-desc" aria-label="description" placeholder="what happens" value={node.text} onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} />}
+      {mine ? <div className="kv"><span>length <Help text="The shot's length — its scene's timeline (20 s at most); every render of the shot reads it." /></span>
+        <span className="c-shot-len" data-testid="clay-shot-length">
+          <input type="number" min={(mine.range.end + 1) / fpsOf(mine)} max={SCENE_SECONDS_MAX} step={0.5} aria-label="the shot's length (s)" disabled={!open}
+            value={len ?? sceneSeconds(mine)} onChange={(e) => setLen(e.target.value)} onBlur={commitLen} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> s · {sceneLength(mine)} frames</span></div>
+        : <span className="w-val">{v.stage_id ? 'reading the scene…' : 'no scene yet'}</span>}
+      {mine && need !== null && <span className="s-outlast c-outlast" data-testid="clay-outlast">the lines run {((need - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s, the shot {((mine.range.end - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s
+        {open && <button className="link" title="The shot to the lines' end — the scene lengthened first when they run past it (20 s at most)" onClick={() => void extendRange({ start: mine.range.start, end: need }, liteOf(mine as never))}>Extend to the lines</button>}</span>}
+      {!!node?.lines.length && <div className="w-facts" data-testid="shot-lines"><span>lines</span><ul>{node.lines.map((l, i) => (
+        <li key={i}>{l.speaker ? <b>{l.speaker.replace(/^@/, '')}</b> : null}{l.speaker ? ': ' : ''}{l.text || '…'}<small> · {l.audio_asset_id && secs[l.audio_asset_id] != null ? `${(secs[l.audio_asset_id] as number).toFixed(1)} s` : l.audio_asset_id ? 'voiced' : 'not voiced'}</small></li>))}</ul></div>}
+      <ShotWords stageRev={scene?.revision ?? undefined} />{/* RS5: the words the shot's pictures are told, where the models read them */}
+    </Pane>
+  )
+}
+
+/** K9b (D217): Properties' Render tab — in Scene the size and rate of the shot's scene, its passes and its still; in Process, Process's
+ *  forms (Source, Still, Generate, Takes — moved from its left column). */
+function RenderProps({ process }: { process: boolean }) {
+  const v = useStory((st) => st.shotVersion())
+  const scene = useOpenScene()
+  const project = useSession((x) => x.project)
+  if (process) return <Pane className="c-render-props" testId="render-props"><OnShotBench.Provider value={true}><Suspense fallback={null}><PerfColumn /></Suspense></OnShotBench.Provider></Pane>
+  const mine = scene && v && v.stage_id === scene.id ? scene : null
+  const open = v?.state === 'open'
   const fmt = (project as { format?: { width: number; height: number; fps: number } } | null)?.format
   const sizeMenu = (): MenuItem[] => {
     if (!mine) return []
@@ -155,36 +212,11 @@ function ShotBenchHeader() {
       ...[24, 25, 30].map((fps): MenuItem => ({ label: `${fps} fps${fmt?.fps === fps ? " · the project's" : ''}`, checked: cur.fps === fps, disabled: !open, run: () => void setSceneRate(fps, mine) })),
     ]
   }
-  const need = mine && node ? linesOutlast(lineSpans(node.lines, secs, mine.range.start, fpsOf(mine)), mine.range) : null   // F39: the lines outlast the shot
-  const commitLen = () => {
-    const x = Number(len)
-    setLen(null)
-    if (!mine || !Number.isFinite(x) || x <= 0) return
-    const frames = clampLength(mine, x)
-    if (frames !== sceneLength(mine)) void import('../../suites/stage/stageStore').then((m) => m.useStage.getState().setLength(frames))
-  }
   return (
-    <div className="w-head c-shot-head" data-testid="clay-shot-header">
-      <div className="w-head-row">
-        <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
-        {v.state === 'final' && <span className="badge" data-testid="clay-shot-final" title="The shot is marked final in Post">final</span>}
-      </div>
-      <div className="w-head-row">
-        {mine && <span className="c-shot-len" data-testid="clay-shot-length" title="The shot's length — its scene's timeline (20 s at most); every render of the shot reads it">
-          <input type="number" min={(mine.range.end + 1) / fpsOf(mine)} max={SCENE_SECONDS_MAX} step={0.5} aria-label="the shot's length (s)" disabled={!open}
-            value={len ?? sceneSeconds(mine)} onChange={(e) => setLen(e.target.value)} onBlur={commitLen} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> s</span>}
-        {mine && <MenuButton label={`${mine.size.w}×${mine.size.h} · ${mine.size.fps} fps`} items={sizeMenu} text />}
-        {!mine && v.stage_id && <span className="w-val">reading the scene…</span>}
-        {!v.stage_id && <span className="w-val">no scene yet</span>}
-      </div>
-      {mine && need !== null && <span className="s-outlast c-outlast" data-testid="clay-outlast">the lines run {((need - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s, the shot {((mine.range.end - mine.range.start + 1) / fpsOf(mine)).toFixed(1)} s
-        {open && <button className="link" title="The shot to the lines' end — the scene lengthened first when they run past it (20 s at most)" onClick={() => void extendRange({ start: mine.range.start, end: need }, liteOf(mine as never))}>Extend to the lines</button>}</span>}
-      {node && <input className="c-shot-desc" aria-label="description" placeholder="what happens" value={node.text} onChange={(e) => void useStory.getState().patchNode(node.id, { text: e.target.value })} />}
-      <div className="w-head-row c-shot-modes-row"><div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
-        {SHOT_MODES.filter((m) => m.id !== 'process' || showProcess).map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
-          <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
-      </div><CommandButton id="clay.toPost" text label="Post ▸" /></div>{/* PO0 (D204): the shot's post-processing, in its own layer */}
-    </div>
+    <Pane className="c-render-props" testId="render-props">
+      {mine && <div className="kv"><span>size <Help text="The size and rate of the shot's scene: every render of the shot reads them." /></span><MenuButton label={`${mine.size.w}×${mine.size.h} · ${mine.size.fps} fps`} items={sizeMenu} text /></div>}
+      <Suspense fallback={null}><SceneRender /></Suspense>
+    </Pane>
   )
 }
 
@@ -226,8 +258,8 @@ function ShotBench() {
   const staged = useStory((st) => !!st.shotVersion()?.stage_id)
   const shot = useStory((st) => st.shotId)
   const project = useSession((x) => x.project)
-  const sceneRev = useOpenScene()?.revision ?? null
   useEffect(() => { void useStory.getState().loadShots(); void useStory.getState().loadFlow() }, [project?.path])   // eslint-disable-line react-hooks/exhaustive-deps -- the rail's shots and their nodes
+  useEffect(() => { if (tab === 'still') showTab('clay.scene', 'render') }, [tab])   // K9b (D186 → D217): *Make it in Clay ▸* lands on Render's Still
   const m = staged || mode === 'draft' ? mode : 'scene'                        // K3b: a draft needs no scene
   if (shot && m === 'draft') return <DraftBench />
   if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
@@ -242,26 +274,25 @@ function ShotBench() {
   if (m === 'process') {
     return <>
       <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-        <div className="w-panel"><ShotWords stageRev={sceneRev ?? undefined} />{/* RS5: the words the shot's pictures are told, where the models read them */}
-          <OnShotBench.Provider value={true}><Suspense fallback={null}><PerfColumn /></Suspense></OnShotBench.Provider></div>
+        <div className="w-panel" />{/* K9b (D217): Process's forms are Properties' Render tab, the words its Shot tab */}
         <ProcessFoot /></section>
-      <section className="w-centre c-wide">
+      <section className="w-centre">
         <Suspense fallback={<div className="w-empty">Loading Process…</div>}>
           <div className="strip s-clay-strip" data-testid="clay-process-strip"><PerfStrip /></div><div className="s-clay" data-testid="clay-process"><PerfStage /></div>
         </Suspense>
       </section>
+      <Properties place="clay.process" tabs={[{ id: 'render', body: <RenderProps process /> }, { id: 'shot', body: <ShotProps /> }]} />
     </>
   }
   return <>
     <section className="w-left" data-testid="clay-scenes">
       <ShotBenchHeader />
       <div className="w-panel"><Suspense fallback={null}><ClayColumn tab={tab} /></Suspense></div>
-      <div className="c-left-foot"><Suspense fallback={null}><ClayFoot /></Suspense></div>
     </section>
     <section className="w-centre">
       <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="clay-scene"><ClayStage /></div></Suspense>
     </section>
-    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.scene" /></Part>{/* C1 (26 §2 rule 3); K9a: Properties */}
+    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.scene" tabs={[{ id: 'shot', body: <ShotProps /> }, { id: 'render', body: <RenderProps process={false} /> }]} /></Part>{/* C1 (26 §2 rule 3); K9a–b: Properties */}
   </>
 }
 
@@ -274,7 +305,7 @@ function DraftBench() {
       <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.fromSketch" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
-    {gid ? <DraftProperties place="clay.draft" /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
+    {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }
 
@@ -285,7 +316,7 @@ export function ClayLayer() {
   const project = useSession((s) => s.project)
   useEffect(() => startClay(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>
-  const wide = rail === 'shot' && mode !== 'draft' && (!staged || mode !== 'scene')   // Process (and a shot with no scene) has no Inspector; K3c: Draft has one
+  const wide = rail === 'shot' && mode !== 'draft' && !staged                     // a shot with no scene has no Properties; K3c: Draft has; K9b: Process has
   return (
     <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged || mode === 'draft' ? mode : 'scene') : undefined}>
       <ShotRail />

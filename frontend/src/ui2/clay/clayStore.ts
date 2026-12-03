@@ -175,11 +175,15 @@ export const useClay = create<ClayState>()((set, get) => ({
 }))
 
 /** The scene open in the editor, read without loading the stage store into the layer: null until it is. */
+let stageMod: typeof import('../../suites/stage/stageStore') | null = null   // K9b: once loaded, a part mounted later starts from the open scene
+
 export function useOpenScene(): Pick<StageDoc, 'id' | 'name' | 'purpose' | 'objects' | 'cameras' | 'range' | 'size' | 'length' | 'revision'> | null {
-  const [doc, setDoc] = useState<StageDoc | null>(null)
+  const [doc, setDoc] = useState<StageDoc | null>(() => stageMod?.useStage.getState().current ?? null)
   useEffect(() => {
     let live = true, off: (() => void) | undefined
-    void import('../../suites/stage/stageStore').then(({ useStage }) => {
+    void import('../../suites/stage/stageStore').then((m) => {
+      stageMod = m
+      const { useStage } = m
       if (!live) return
       setDoc(useStage.getState().current)
       off = useStage.subscribe((x, p) => { if (x.current !== p.current) setDoc(x.current) })

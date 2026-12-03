@@ -19030,3 +19030,12 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   Asset are today's inspectors moved unchanged. Project: the format, the new scene's length (moved from Clay's scene facts), the size cap.
 - Tests: Vitest 889, e2e 115/115 alone (*Properties*, screenshot `k9a-properties.png`); typecheck/lint/audits/agent docs clean; no server change.
 - Next: K9b (the shot header's settings into Shot, Record and the size into Render, Process's forms into Render).
+
+## 2026-12-03 13:12 — K9b: Properties' Shot and Render tabs — the shot header's settings, the passes, the Still and Process's forms moved (D217; proto03 19 §8)
+
+- The shot header keeps the shot, *final* and the modes; **Shot** holds the description, the length (from the header and the scene's facts),
+  the lines' check, the lines and the shot's words; **Render** holds the size and rate, the passes (the left foot gone) and the Still (the
+  column's Still section gone); in Process, **Render** is Process's column (Q17 → D217), its left column the header and the foot.
+- A command opening Clay at the still shows Render (`showTab`); `useOpenScene` starts from the loaded scene (no *reading the scene…* flash).
+- Tests: Vitest 889, e2e 115/115 alone; typecheck/lint/audits/agent docs clean; no server change.
+- Next: K9c (World's Make form and the Clay mode's run forms into the Entity tab).

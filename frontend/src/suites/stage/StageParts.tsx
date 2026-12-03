@@ -49,7 +49,7 @@ import { Timeline as TimelineView, TransportBar, type TLRow } from '../animate/T
 import { keyRuns, stageSpan } from '../animate/timelineMath'
 import { openInWorld, useClay } from '../../ui2/clay/clayStore'
 import { animaticPlan } from './animatic'
-import { SCENE_SECONDS_MAX, clampLength, fpsOf, sceneLength, sceneSeconds } from './sceneLength'
+import { sceneLength } from './sceneLength'
 import { JOINTS, MANNEQUIN_PRESETS, POSE_NAMES, PROP_PRESETS, SET_PRESETS, type Joint } from './builders'
 import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
@@ -289,7 +289,7 @@ function ObjectRow({ o, selected }: { o: StageObject; selected: boolean }) {
 }
 
 // ------------------------------------------------------------------ D121 → C1 (D181): Clay's column, Inspector and foot
-const CLAY_SECTIONS = ['scene', 'motion', 'camera', 'still'] as const
+const CLAY_SECTIONS = ['scene', 'motion', 'camera'] as const      // K9b (D217): the Still's form is Properties' Render tab
 
 /** D121 (26 §5.2) → C1: Clay's column — what stands on the scene, its motion, its camera, and (D186) its still: the stage still's form with
  *  its model card; a bench or the line-up says so at the top (the scene and its shot are the layer's header; D121's Shot section and stepper
@@ -306,7 +306,6 @@ export function ClayColumn({ tab }: { tab: string }) {
       <Sec id="scene" title="Scene"><SceneTab /></Sec>
       <Sec id="motion" title="Motion"><PosesTab /></Sec>
       <Sec id="camera" title="Camera"><CamerasTab /></Sec>
-      {!bench && <Sec id="still" title="Still"><ShotTab /></Sec>}{/* D186: the stage still is Clay's (no still of a bench) */}
     </AnimColumn>
   )
 }
@@ -349,7 +348,6 @@ export function SelectionInspector() {
       <div className="kv"><span>objects</span><span>{current.objects.length}</span></div>
       <div className="kv"><span>cameras</span><span>{current.cameras.length}{cam ? ` · ★ ${cam.name}` : ''}</span></div>
       <div className="kv"><span>range</span><span>{current.range.start}–{current.range.end} · {current.size.fps} fps</span></div>
-      <SceneLengthFields doc={current} />{/* C3 (Q4) */}
       <span className="hint">Click a thing in the viewport or the outliner: its editor shows here.</span>
     </div>
   )
@@ -366,6 +364,16 @@ export function SceneProperties({ place, tabs = [], testId = 'clay-inspector', l
   return <Properties place={place} pick={key === '|||' ? null : { tab: 'object', key }} tabs={[{ id: 'object', label, body: <Pane testId={testId}><SelectionInspector /></Pane> }, ...tabs]} />
 }
 
+/** K9b (D217, proto03 19 §2): Clay's Render tab — the passes (Render passes ▶ and their state, from the left foot) and, for a shot's scene,
+ *  the Still (D186: the stage still's form with its model card; no still of a bench). */
+export function SceneRender() {
+  const bench = useStage((s) => !!s.current && s.current.purpose !== 'stage')
+  return <>
+    <div className="render-passes" data-testid="render-passes"><h4>Passes</h4><ClayFoot /></div>
+    {!bench && <section className="render-still" id="render-still" data-testid="render-still"><h4>Still</h4><ShotTab /></section>}
+  </>
+}
+
 /** C3 (D181, 04 §4.3): Record ▶ with the seconds it will make — the open shot's range on the scene (Clay opened from the shot), else the
  *  scene's; the command says whose the animatic is when no shot opened the scene. */
 function RecordButton() {
@@ -378,21 +386,6 @@ function RecordButton() {
   return <CommandButton id="stage.record.animatic" text label={rendering ? 'Recording…' : `Record ▶ · ≈ ${plan.seconds} s`} className="primary" />
 }
 
-/** C3 (Q4): the scene's length in seconds (never below its range, 20 s the cap). K9a: the project's default for new scenes is the Project tab's. */
-function SceneLengthFields({ doc }: { doc: StageDoc }) {
-  const [text, setText] = useState<string | null>(null)
-  const fps = fpsOf(doc)
-  const commit = () => {
-    const v = Number(text)
-    setText(null)
-    if (Number.isFinite(v) && v > 0 && clampLength(doc, v) !== sceneLength(doc)) st().setLength(clampLength(doc, v))
-  }
-  const key = (ev: React.KeyboardEvent) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }
-  return (
-    <div className="kv"><span>length <Help text="The scene's length: its timeline. The stage's range and the shots' ranges lie inside it; it never grows by itself (F37) — a block or a line past the end is shown past it. 20 s at most: a scene is a shot's worth." /></span>
-      <span className="scene-length" data-testid="scene-length"><input type="number" min={(doc.range.end + 1) / fps} max={SCENE_SECONDS_MAX} step={0.5} aria-label="scene length (s)" value={text ?? sceneSeconds(doc)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} /> s · {sceneLength(doc)} frames</span></div>
-  )
-}
 
 /** D121: the Clay level's foot — Render passes ▶ (Ctrl+Enter) for the active camera, with their state at a glance (D95 UX0 #16's row);
  *  New stage… while none is open. The frame and the clip are made from these passes at the other levels (Image · From a stage, Performance). */

@@ -245,7 +245,13 @@ async function freeView(page: import('@playwright/test').Page): Promise<void> {
 }
 /** B2a: a section of the level's column in view (the old rail scrolled to it). */
 async function section(page: import('@playwright/test').Page, id: string): Promise<void> {
+  if (id === 'still') { await propsTab(page, 'render'); await page.locator('#render-still').evaluate((el) => el.scrollIntoView({ block: 'start' })); return }   // K9b (D217): the Still is Render's
   await page.locator(`#anim-sec-${id}`).evaluate((el) => el.scrollIntoView({ block: 'start' }))
+}
+/** K9 (D217): a tab of the workspace's Properties (one shows at a time). */
+async function propsTab(page: import('@playwright/test').Page, tab: string): Promise<void> {
+  await page.locator(`[data-testid="properties"] .props-tabs button[data-tab="${tab}"]`).click()
+  await expect(page.locator('[data-testid="properties"]')).toHaveAttribute('data-tab', tab)
 }
 /** B2a: the open shot's level, from the rail. C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there. */
 /** RS4 (D197): the open shot on Clay's bench, in a mode — Scene (the old Clay level), Process (Performance) or Final; reached from Shots' rail
@@ -2061,9 +2067,9 @@ test("experimental extension and lip-sync (D88): Animate's Extend ▶ continues 
   await toLevel(page, 'performance')                                                                     // Performance: Animate's clips and their Selection
   type AnimateHook = { getState: () => { loadClips: () => Promise<void>; select: (id: string) => void } }
   await page.evaluate(async (id) => { const an = (window as unknown as { __loom2Animate: AnimateHook }).__loom2Animate.getState(); await an.loadClips(); an.select(id) }, parent)
-  await expect(page.locator('.w-panel .badge.experimental').first()).toBeVisible()                        // D95 (AN1): Selection's Clip fold
-  await page.locator('.w-panel .anim-exp > summary').click()                                                // D90 (02 §9): Extend sits under the Experimental fold
-  await page.locator('.w-panel button[aria-label^="Extend"]').click()
+  await expect(page.locator('[data-testid="render-props"] .badge.experimental').first()).toBeVisible()                        // D95 (AN1): Selection's Clip fold
+  await page.locator('[data-testid="render-props"] .anim-exp > summary').click()                                                // D90 (02 §9): Extend sits under the Experimental fold
+  await page.locator('[data-testid="render-props"] button[aria-label^="Extend"]').click()
   const dialog = page.locator('.modal.ask')
   await expect(dialog).toContainText('experimental')
   await expect(dialog).toContainText(caps.experimental.extend.caveat.slice(0, 30))
@@ -2507,7 +2513,8 @@ test('AN1 step 5 (D95): the Clay level adds an image plane from the Bin, renames
   await clayShot(page, 'Plane test')
   const dialog = page.locator('.modal.ask')
   await section(page, 'scene')
-  await expect(page.locator('[data-testid="clay-layer"] [data-passes-state]')).toContainText('No passes yet for')   // #16: the passes at a glance (D121: the Clay column's foot)
+  await propsTab(page, 'render')                                                                                   // K9b (D217): the passes are Properties' Render tab
+  await expect(page.locator('[data-testid="render-passes"] [data-passes-state]')).toContainText('No passes yet for')   // #16: the passes at a glance
   await page.locator('.lib-row[data-group="planes"] button', { hasText: /^Add image plane/ }).click()                           // #18: opens the Bin
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
@@ -3233,8 +3240,9 @@ test('the Detailed level (CA1, 01 §9a; U18 every figure): a figure switched to 
   }, { timeout: 15_000 }).toBe('index_01_r,index_02_r,index_03_r,pinky_01_r')
   // the passes render with the mannequin in them (D121: the Clay level's foot)
   await toLevel(page, 'clay')
-  await page.locator('.c-left-foot button.primary', { hasText: /^Render passes/ }).click()
-  await expect(page.locator('.c-left-foot [data-passes-state]')).toContainText(/\d+ passes at \d+×\d+/, { timeout: 30_000 })   // rendered: 'Camera 1 · 5 passes at 1280×720 · current'
+  await propsTab(page, 'render')                                                                             // K9b: the passes are Properties' Render tab
+  await page.locator('[data-testid="render-passes"] button.primary', { hasText: /^Render passes/ }).click()
+  await expect(page.locator('[data-testid="render-passes"] [data-passes-state]')).toContainText(/\d+ passes at \d+×\d+/, { timeout: 30_000 })   // rendered: 'Camera 1 · 5 passes at 1280×720 · current'
   await page.screenshot({ path: 'node_modules/.e2e/ca1-detailed.png' })
 })
 
@@ -4049,6 +4057,10 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect(page.locator('[data-testid="shots-range"]')).toContainText('frames 0–')
   // U4d (G13, 04 §6) → RS5: this shot's own words, kept with its version, are a part of what its pictures are told — in Clay's Process, where the models read them
   await toLevel(page, 'performance')
+  await expect(page.locator('[data-testid="properties"][data-place="clay.process"]')).toHaveAttribute('data-tab', 'render')   // K9b (D217): Process's forms are its Render tab
+  await expect(page.locator('[data-testid="render-props"] [data-testid="process-column"]')).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/k9b-process.png' })
+  await propsTab(page, 'shot')                                                                               // K9b (D217): the words are Properties' Shot tab
   await page.locator('[data-testid="shots-words"] button', { hasText: 'Show the words' }).click()
   const mine = page.locator(`textarea[aria-label="this shot's words"]`)
   await mine.fill('rain on the planks'); await mine.blur()
@@ -4072,6 +4084,7 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await expect(outlast).toContainText('the shot 2.0 s')
   await expect(outlast.locator('button')).toHaveCount(0)
   await toLevel(page, 'clay')                                                                                // … and Clay extends it (Open in Clay ▸)
+  await propsTab(page, 'shot')                                                                               // K9b: the shot's length and the lines' check are its Shot tab
   await page.locator('[data-testid="clay-outlast"] button', { hasText: 'Extend to the lines' }).click()
   const words = line.split(/\s+/).length
   await expect.poll(async () => (await api<{ range: { end: number } }>('GET', `/stages/${sc}`)).range.end, { timeout: 10_000 })   // RS3: the scene's range runs to the line's end
@@ -5571,11 +5584,12 @@ test('Record (D181, C3): a scene has a length and the shot\'s range lies inside 
   await page.locator('[data-testid="shots-animatic"] button', { hasText: 'Record ▸' }).click()
   await expect(page.locator('[data-testid="clay-layer"]')).toBeVisible()
   await expect(page.locator('[data-testid="record-bar"]')).toBeVisible()
-  await expect(page.locator('[data-testid="clay-shot-length"] input')).toHaveValue('5.0')                      // RS4: the shot header's length
+  await propsTab(page, 'shot')                                                                                   // K9b (D217): the shot's length is Properties' Shot tab
+  await expect(page.locator('[data-testid="clay-shot-length"] input')).toHaveValue('5.0')
   await page.locator('.mode-pill button', { hasText: 'Build' }).click()
   const box = (await page.locator('canvas.stage-canvas').boundingBox())!
-  await page.mouse.click(box.x + 60, box.y + box.height - 40)                                                     // empty floor, bottom-left: nothing selected
-  const len = page.locator('[data-testid="scene-length"] input')
+  await page.mouse.click(box.x + 60, box.y + box.height - 40)                                                     // empty floor, bottom-left: nothing selected (the tab stays)
+  const len = page.locator('[data-testid="clay-shot-length"] input')
   await len.fill('8'); await len.press('Enter')
   await expect.poll(async () => (await api<Doc>('GET', `/stages/${stage}`)).length, { timeout: 15_000 }).toBe(8 * doc.size.fps)
   await expect(page.locator('[data-testid="clay-shot-length"] input')).toHaveValue('8.0')
@@ -6065,12 +6079,12 @@ test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a stree
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
 })
 
-test("Properties (K9a, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Project tab sets the length a new scene starts with; a new pick shows the Object tab again", async ({ page }) => {
+test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Project tab sets the length a new scene starts with; a new pick shows the Object tab again; the Shot tab holds the length and words, the Render tab the size, passes and still", async ({ page }) => {
   await clayShot(page, 'Properties')
   await section(page, 'scene')
   const props = page.locator('[data-testid="properties"][data-place="clay.scene"]')
   await expect(props).toHaveAttribute('data-tab', 'object')
-  await expect(props.locator('.props-tabs button')).toHaveText(['Object', 'Project'])
+  await expect(props.locator('.props-tabs button')).toHaveText(['Object', 'Shot', 'Render', 'Project'])
   await expect(props.locator('[data-testid="clay-inspector"] [data-testid="clay-selection-none"]')).toBeVisible()          // nothing picked: the scene's facts
   await page.locator('.outl-row[data-row="camera"]').first().click()
   await expect(props.locator('.sel-editor h4')).toContainText('Camera 1')
@@ -6087,4 +6101,17 @@ test("Properties (K9a, D217 · proto03 19 §2): Clay's right column is Propertie
   await expect(props).toHaveAttribute('data-tab', 'object')
   await expect(props.locator('.sel-editor')).toContainText('the project format')
   await api('PUT', '/project/defaults', { scene_seconds: 5 })
+  // K9b (D217): the Shot tab holds the shot's description and length, the Render tab its size, passes and still; the header keeps the shot
+  await expect(page.locator('[data-testid="clay-shot-header"] [data-testid="clay-shot-length"]')).toHaveCount(0)
+  await propsTab(page, 'shot')
+  await expect(props.locator('[data-testid="clay-shot-length"] input')).toHaveValue('5.0')
+  await expect(props.locator('input[aria-label="description"]')).toBeVisible()
+  await expect(props.locator('[data-testid="shots-words"]')).toBeVisible()
+  await propsTab(page, 'render')
+  await expect(props.locator('[data-testid="render-passes"] [data-passes-state]')).toContainText('No passes yet')
+  await expect(props.locator('[data-testid="render-still"] .shot-tab')).toBeVisible()
+  await expect(props.locator('[data-testid="render-props"] > .kv').first()).toContainText('1920×1080 · 24 fps')
+  await page.screenshot({ path: 'node_modules/.e2e/k9b-render.png' })
+  await propsTab(page, 'shot')
+  await page.screenshot({ path: 'node_modules/.e2e/k9b-shot.png' })
 })

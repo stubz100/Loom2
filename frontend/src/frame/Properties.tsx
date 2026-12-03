@@ -2,7 +2,7 @@
 // tab's body. A workspace says which tabs it offers (each a part that is today's inspector, moved, not rewritten) and what is picked; D217
 // (Q18): a pick shows its tab, a tab picked by hand stays until the next pick. Nothing picked: the first tab.
 import { Box, Camera, Clapperboard, Film, FolderCog, Image, Network, SlidersHorizontal, User, Waypoints, type LucideIcon } from 'lucide-react'
-import { createContext, useContext, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { http, unwrap } from '../api/client'
 import { useSession } from '../store/session'
@@ -24,13 +24,19 @@ const HINT: Record<TabId, string> = {
 
 export interface PropTab { id: TabId; body: ReactNode; label?: string }
 
-/** The tab a hand picked, with the pick it was picked at (a new pick lets the pick's tab show again). */
-const useChosen = create<{ at: Record<string, { tab: TabId; pick: string }> }>()(() => ({ at: {} }))
+/** The tab a hand picked, with the pick it was picked at (a new pick lets the pick's tab show again); `pick: null` — asked for by a command
+ *  (`showTab`), held at whatever is picked when it shows. */
+const useChosen = create<{ at: Record<string, { tab: TabId; pick: string | null }> }>()(() => ({ at: {} }))
+
+/** K9b: a command's way to a tab (*Make it in Clay ▸* lands on Render's Still) — held until the next pick, as a tab picked by hand. */
+export function showTab(place: string, tab: TabId): void {
+  useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab, pick: null } } }))
+}
 
 /** D217 (Q18): the tab shown — the one picked by hand at this pick, else the pick's, else the first. */
-export function activeTab(ids: readonly TabId[], pick: { tab: TabId; key: string } | null, chosen: { tab: TabId; pick: string } | undefined): TabId | null {
+export function activeTab(ids: readonly TabId[], pick: { tab: TabId; key: string } | null, chosen: { tab: TabId; pick: string | null } | undefined): TabId | null {
   if (!ids.length) return null
-  if (chosen && chosen.pick === (pick?.key ?? '') && ids.includes(chosen.tab)) return chosen.tab
+  if (chosen && (chosen.pick === null || chosen.pick === (pick?.key ?? '')) && ids.includes(chosen.tab)) return chosen.tab
   if (pick && ids.includes(pick.tab)) return pick.tab
   return ids[0]
 }
@@ -54,6 +60,8 @@ export function Properties({ place, tabs, pick = null, className }: { place: str
   const id = activeTab(all.map((t) => t.id), pick, chosen)
   const tab = all.find((t) => t.id === id)
   const choose = (t: TabId) => useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab: t, pick: pick?.key ?? '' } } }))
+  const key = pick?.key ?? ''
+  useEffect(() => { if (chosen && chosen.pick === null) useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab: chosen.tab, pick: key } } })) }, [chosen, place, key])   // showTab's: held from this pick on
   return (
     <aside className={`w-insp props${className ? ` ${className}` : ''}`} data-testid="properties" data-place={place} data-tab={id ?? undefined}>
       {all.length > 1 && <div className="props-tabs" role="tablist" aria-label="Properties">

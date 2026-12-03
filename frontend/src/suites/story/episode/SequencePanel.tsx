@@ -170,22 +170,17 @@ export function SequenceInspector() {
   const lane = useSequence((s) => s.lane)
   const selected = useSequence((s) => s.selected)
   const saving = useSequence((s) => s.saving)
-  const lastExport = useSequence((s) => s.lastExport)
   const clips = useClips()
   const shots = useStory((s) => s.shots)
   const outputs = useOutputs((s) => s.items)
-  const jobs = useSession((s) => s.jobs)
   const tracks = useSequence((s) => s.tracks)
   const selClip = useSequence((s) => s.selClip)
   const selTrack = useSequence((s) => s.selTrack)
   const selCaption = useSequence((s) => s.selCaption)
-  const delivery = useSequence((s) => s.delivery)
   if (!current || !lane) return <span className="hint">No cut open.</span>
   const capSel = current.file && tracks && selCaption !== null ? tracks.captions.flatMap((ct) => ct.captions).find((c) => c.id === selCaption) ?? null : null   // CE5
-  const hasCaptions = !!tracks?.captions.some((ct) => ct.enabled && ct.captions.length)
   const trackSel = current.file && tracks && selTrack !== null ? [...tracks.video, ...tracks.audio].find((x) => x.id === selTrack) ?? null : null   // D127
   const cutSel = current.file && tracks && selClip !== null ? findItem(tracks, selClip) : null      // CE2: the clip selected on a FilmCraft cut's tracks
-  const movie = lastMovie(jobs, current.id)                                                       // RC3: the newest movie job of this cut
   const ch = laneChanges(lane, shots, outputs)                                                  // K8a (D214): a strip's newer output
   const changes = ch.length
   const selChange = ch.find((x) => x.i === selected) ?? null
@@ -204,24 +199,6 @@ export function SequenceInspector() {
       <ul className="seq-check">{(() => { const issues = laneChecklist(); return issues.length ? issues.map((x) => <li key={x.i} className="warn">clip {x.i + 1}: {x.what}</li>) : <li className="ok">{lane.clips.length ? 'every clip is a final shot version' : 'the lane is empty'}</li> })()}
         {(() => { const b = laneBelowFormat(); return b.count ? <li className="note" data-testid="below-format">{b.count} clip{b.count === 1 ? '' : 's'} below the format ({b.sizes.join(', ')}) <Help text={"A delivery note, not a problem: no video route renders the project format yet; Resolve scales the clips when it conforms the cut (D125)."} /></li> : null })()}</ul>
       {changes > 0 && <div className="verbs"><CommandButton id="story.episode.updateAll" text label={`Update ${changes} changed clip${changes === 1 ? '' : 's'}`} /></div>}
-      <h4>Export <Help text={"Export for Resolve writes the FCPXML (a chapter marker per shot — its node's title — and the lines' voices on an audio lane), the EDL, the SRT (the nodes' Dialogue lines) and markers.txt into one folder named after the cut; Resolve conforms each clip at its own rate. One file at a time is still there. The draft render is a CPU job: frames from the masters, dissolves blended, a clip at another rate mapped by nearest frame (not conformed). The movie is the finished file: the cut's size (each clip fitted, bars where its shape differs), a 16 fps clip conformed to 24 by RIFE when the tool is installed, the voiced lines mixed where the exports place them; an MP4 (H.264 + AAC) beside the Resolve export and a video in the Bin."} /></h4>
-      <div className="verbs"><CommandButton id="story.episode.exportResolve" text /><CommandButton id="story.episode.renderMovie" text label="Render the movie" /><CommandButton id="story.episode.render" text label="Render draft" /></div>
-      {current.file && <div className="kv delivery" data-testid="delivery"><span>movie as <Help text={"The movie FilmCraft renders: H.264 (.mp4) to watch and share, or ProRes 422 HQ (.mov) to finish in Resolve; the captions burned into the picture and / or written beside it as SubRip or WebVTT (Captions from the lines makes them)"} /></span>
-        <span>
-          <select aria-label="the movie's format" value={delivery.format} onChange={(e) => useSequence.getState().setDelivery({ format: e.target.value as 'h264' | 'prores' })}>
-            <option value="h264">H.264 · to watch</option><option value="prores">ProRes 422 HQ · to finish</option>
-          </select>
-          <label className="chk" title={hasCaptions ? 'the captions drawn into the picture' : 'no captions yet: Captions from the lines makes them'}><input type="checkbox" aria-label="captions burned in" disabled={!hasCaptions}
-            checked={delivery.burn && hasCaptions} onChange={(e) => useSequence.getState().setDelivery({ burn: e.target.checked })} /> captions burned in</label>
-          <select aria-label="captions beside it" value={hasCaptions ? delivery.file ?? '' : ''} disabled={!hasCaptions} onChange={(e) => useSequence.getState().setDelivery({ file: (e.target.value || null) as 'srt' | 'vtt' | null })}>
-            <option value="">no caption file</option><option value="srt">+ captions as SRT</option><option value="vtt">+ captions as WebVTT</option>
-          </select>
-        </span></div>}
-      <div className="verbs one-file"><span className="hint">one file</span><CommandButton id="story.episode.exportEdl" text label="EDL" /><CommandButton id="story.episode.exportFcpxml" text label="FCPXML + markers" /><CommandButton id="story.episode.exportSrt" text label="SRT" /></div>
-      {lastExport && <p className="hint">last: {lastExport.path}</p>}
-      {movie && <div className="kv seq-movie" data-testid="seq-movie"><span>movie</span><span>{movie.status === 'running' ? `rendering ${Math.round(movie.progress * 100)}%`
-        : movie.status === 'failed' ? 'failed — the Dock has the log'
-        : <><span title={movie.path ?? ''}>{movie.path?.split('/').pop()}</span>{movie.revision !== null && movie.revision !== current.revision ? ' · the cut changed since' : ''} <CommandButton id="story.episode.revealMovie" /></>}</span></div>}
       {cutSel && tracks && <>
         <h4>{itemLabel(cutSel.item, shots.find((x) => x.id === cutSel.item.shot_id), clips.find((x) => x.id === cutSel.item.clip_id))} <span className="hint">{trackRef(tracks, cutSel.track)} · {cutSel.item.kind}</span></h4>
         <div className="kv"><span>at</span><span>{tc(Math.round(cutSel.item.start), tracks.fps)} for {Math.round(cutSel.item.duration)} frames</span></div>
@@ -249,6 +226,41 @@ export function SequenceInspector() {
         {selChange && <div className="kv changed"><span>changed</span><span>{selChange.name} {selChange.version} is the approved take now <CommandButton id="story.episode.update" text label="Update" /></span></div>}
         <div className="verbs"><CommandRow ids={['story.episode.dissolve', 'story.episode.moveLeft', 'story.episode.moveRight', 'story.episode.openClip', 'story.episode.removeClip']} /></div>
       </>}
+    </div>
+  )
+}
+
+/** K9d (D217, proto03 19 §2): Properties' Output tab in Episode — the cut's export (Resolve, the movie, the draft), the movie's format and
+ *  captions (CE5), one file at a time, the last export and the newest movie. Moved from the sequence inspector. */
+export function SequenceOutput() {
+  const current = useSequence((s) => s.current)
+  const lastExport = useSequence((s) => s.lastExport)
+  const jobs = useSession((s) => s.jobs)
+  const tracks = useSequence((s) => s.tracks)
+  const delivery = useSequence((s) => s.delivery)
+  if (!current) return <span className="hint">No cut open.</span>
+  const hasCaptions = !!tracks?.captions.some((ct) => ct.enabled && ct.captions.length)
+  const movie = lastMovie(jobs, current.id)                                                       // RC3: the newest movie job of this cut
+  return (
+    <div className="seq-insp" data-testid="sequence-output">
+      <h4>Export <Help text={"Export for Resolve writes the FCPXML (a chapter marker per shot — its node's title — and the lines' voices on an audio lane), the EDL, the SRT (the nodes' Dialogue lines) and markers.txt into one folder named after the cut; Resolve conforms each clip at its own rate. One file at a time is still there. The draft render is a CPU job: frames from the masters, dissolves blended, a clip at another rate mapped by nearest frame (not conformed). The movie is the finished file: the cut's size (each clip fitted, bars where its shape differs), a 16 fps clip conformed to 24 by RIFE when the tool is installed, the voiced lines mixed where the exports place them; an MP4 (H.264 + AAC) beside the Resolve export and a video in the Bin."} /></h4>
+      <div className="verbs"><CommandButton id="story.episode.exportResolve" text /><CommandButton id="story.episode.renderMovie" text label="Render the movie" /><CommandButton id="story.episode.render" text label="Render draft" /></div>
+      {current.file && <div className="kv delivery" data-testid="delivery"><span>movie as <Help text={"The movie FilmCraft renders: H.264 (.mp4) to watch and share, or ProRes 422 HQ (.mov) to finish in Resolve; the captions burned into the picture and / or written beside it as SubRip or WebVTT (Captions from the lines makes them)"} /></span>
+        <span>
+          <select aria-label="the movie's format" value={delivery.format} onChange={(e) => useSequence.getState().setDelivery({ format: e.target.value as 'h264' | 'prores' })}>
+            <option value="h264">H.264 · to watch</option><option value="prores">ProRes 422 HQ · to finish</option>
+          </select>
+          <label className="chk" title={hasCaptions ? 'the captions drawn into the picture' : 'no captions yet: Captions from the lines makes them'}><input type="checkbox" aria-label="captions burned in" disabled={!hasCaptions}
+            checked={delivery.burn && hasCaptions} onChange={(e) => useSequence.getState().setDelivery({ burn: e.target.checked })} /> captions burned in</label>
+          <select aria-label="captions beside it" value={hasCaptions ? delivery.file ?? '' : ''} disabled={!hasCaptions} onChange={(e) => useSequence.getState().setDelivery({ file: (e.target.value || null) as 'srt' | 'vtt' | null })}>
+            <option value="">no caption file</option><option value="srt">+ captions as SRT</option><option value="vtt">+ captions as WebVTT</option>
+          </select>
+        </span></div>}
+      <div className="verbs one-file"><span className="hint">one file</span><CommandButton id="story.episode.exportEdl" text label="EDL" /><CommandButton id="story.episode.exportFcpxml" text label="FCPXML + markers" /><CommandButton id="story.episode.exportSrt" text label="SRT" /></div>
+      {lastExport && <p className="hint">last: {lastExport.path}</p>}
+      {movie && <div className="kv seq-movie" data-testid="seq-movie"><span>movie</span><span>{movie.status === 'running' ? `rendering ${Math.round(movie.progress * 100)}%`
+        : movie.status === 'failed' ? 'failed — the Dock has the log'
+        : <><span title={movie.path ?? ''}>{movie.path?.split('/').pop()}</span>{movie.revision !== null && movie.revision !== current.revision ? ' · the cut changed since' : ''} <CommandButton id="story.episode.revealMovie" /></>}</span></div>}
     </div>
   )
 }

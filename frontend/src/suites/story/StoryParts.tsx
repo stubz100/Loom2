@@ -4,7 +4,7 @@
 // LibraryWorld.tsx, D92). SY1: the Cast tab — Panel: the profiles by class; Strip: the
 // version selector; Stage: the readiness row (D125), the version page (hero, the character sheet — D93 B4, the coverage grid, the candidates and Add to the reference set);
 // Inspector: the profile and the version. Mouse-first (D32): every verb is a button or a menu entry.
-import { Pane, Properties } from '../../frame/Properties'
+import { Pane, Properties, showTab } from '../../frame/Properties'
 import { CopyPlus, Film, ImagePlus, Lock, Pencil, Trash2 } from 'lucide-react'
 import { IdeaBench, IdeaInspector, IdeasList } from './Ideas'
 import { useIdeas } from './ideasStore'
@@ -41,7 +41,7 @@ import { findNode } from './styleSamples'
 import { storyKey } from './storyKeys'
 import { CLASS_LABEL, SECTIONS, enumValues, revealClass, sy, ttsJobFor, useStory, variableName, voiceLabel, type ProfileClass, type Section } from './storyStore'
 import { FlowCanvas } from './flow/FlowCanvas'
-import { SequenceInspector, SequencePanel } from './episode/SequencePanel'
+import { SequenceInspector, SequenceOutput, SequencePanel } from './episode/SequencePanel'
 import { SequenceStage } from './episode/SequenceStage'
 import { laneChecklist } from './episode/sequenceCommands'
 import { useSequence } from './episode/sequenceStore'
@@ -1292,10 +1292,14 @@ function NodeFields({ n }: { n: FlowNode }) {
   )
 }
 
-/** K9a (proto03 19 §2): Episode's Properties — the picked strip (D217: a pick shows the tab). */
+/** K9a–K9d (proto03 19 §2): Episode's Properties — the picked strip (D217: a pick shows the tab) and the cut's Output (its export and
+ *  delivery), shown when an export lands so its *last:* line is in view. */
 export function EpisodeProperties() {
   const sel = useSequence((s) => s.selected)
-  return <Properties place="episode" pick={sel != null ? { tab: 'strip', key: String(sel) } : null} tabs={[{ id: 'strip', body: <Pane><Inspector /></Pane> }]} />
+  const lastExport = useSequence((s) => s.lastExport)
+  useEffect(() => { if (lastExport) showTab('episode', 'output') }, [lastExport])
+  return <Properties place="episode" pick={sel != null ? { tab: 'strip', key: String(sel) } : null}
+    tabs={[{ id: 'strip', body: <Pane><Inspector /></Pane> }, { id: 'output', body: <Pane><SequenceOutput /></Pane> }]} />
 }
 
 export function Inspector() {

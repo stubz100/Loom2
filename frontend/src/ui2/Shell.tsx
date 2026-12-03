@@ -6,7 +6,6 @@ import { useSession } from '../store/session'
 import { AskDialog } from '../frame/AskDialog'
 import { LicencePrompt } from '../frame/LicencePrompt'
 import { Banner } from '../frame/Banner'
-import { CommandPalette } from '../frame/CommandPalette'
 import { runCommand } from '../frame/commands'
 import { ContextMenuHost } from '../frame/ContextMenu'
 import { Dock } from '../frame/Dock'
@@ -80,7 +79,7 @@ export function Shell() {
       <Dock />
       <Toasts />
       <ContextMenuHost />
-      <CommandPalette />
+      
       {settingsOpen && <SettingsModal />}
       {projectDialog && <ProjectDialog mode={projectDialog} />}
       {helpOpen && <HelpOverlay />}

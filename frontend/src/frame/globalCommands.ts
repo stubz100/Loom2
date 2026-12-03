@@ -5,7 +5,7 @@ const CircleHelp = Info
 import { askText, useSession } from '../store/session'
 import { registerCommands } from './commands'
 import { openWith } from './openWith'
-import { usePalette } from './CommandPalette'
+import { usePalette } from './CommandSearch'
 import { navigate, type Layer } from './router'
 import { useLayer } from '../ui2/layers'
 
@@ -15,7 +15,7 @@ const s = () => useSession.getState()
 const openLayer = (l: Layer) => useLayer.getState().setLayer(l)
 
 registerCommands([
-  { id: 'global.palette', scope: 'global', label: 'Command palette', icon: Keyboard, keys: 'Ctrl+K', placement: ['topbar'], run: () => usePalette.getState().toggle() },
+  { id: 'global.palette', scope: 'global', label: 'Search commands', icon: Keyboard, keys: 'Ctrl+K', placement: ['topbar'], run: () => usePalette.getState().toggle() },   // K9e: the top bar's search box
   { id: 'global.contextMenu', scope: 'global', label: 'Open the menu of the focused item', icon: Menu, keys: 'Shift+F10', alt: ['ContextMenu'], placement: ['context'],
     hint: 'a right-click does the same', run: () => void import('./useKeyboardMap').then((m) => m.openContextMenuAtFocus()) },   // D72: was a key in useKeyboardMap only
   { id: 'global.help', scope: 'global', label: 'Keyboard map and commands', icon: CircleHelp, keys: '?', placement: ['topbar'], run: () => s().setHelp(!s().helpOpen) },

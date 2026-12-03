@@ -4,7 +4,7 @@
 // (drawn on the frame: rectangle, ellipse, the pen, from the layer's content, EffectCraft's object matte; mode, inverted, feather, opacity,
 // expansion; tracked) and Effects (Effects.tsx). Every action is one engine command on the composition (a mouse home here, the toolbar's
 // commands and the row's right-click menu too, D32); the viewer follows the new revision. Help hides behind ? (D116).
-import { Pane, Properties } from '../../frame/Properties'
+import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { paramOf } from '../../frame/params'
 import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
@@ -430,10 +430,10 @@ function LayerSettings({ l }: { l: CompLayer }) {
 /** PO0 (D204, proto02 08 §3.1): the Inspector — the layer picked on the timeline: its name, its blend / matte / parent, and its editor
  *  (Properties · Masks · Effects · Passes); a spoken line: where it plays, Remove. */
 /** K9a (proto03 19 §2): Post's Properties over the composition — the picked layer's tab (D217: a pick shows it). */
-export function LayerProperties({ place }: { place: string }) {
+export function LayerProperties({ place, tabs = [] }: { place: string; tabs?: PropTab[] }) {
   const sel = useComposition((s) => s.selected)
   return <Properties place={place} pick={sel != null ? { tab: 'layer', key: String(sel) } : null}
-    tabs={[{ id: 'layer', body: <Pane className="p-insp" testId="post-inspector"><LayerInspector /></Pane> }]} />
+    tabs={[{ id: 'layer', body: <Pane className="p-insp" testId="post-inspector"><LayerInspector /></Pane> }, ...tabs]} />
 }
 
 export function LayerInspector() {

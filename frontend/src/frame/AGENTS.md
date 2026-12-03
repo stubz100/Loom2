@@ -5,7 +5,7 @@ Verified at bf2c576 on 2026-10-29 (B2 of D159). Specs: `.docs/proto01/07-ui-fram
 D34 (groups, pointer drags), D157 (the new UI) and D159 (the old shell and the Catalogue gone).
 
 This folder holds the services the shell (`frontend/src/ui2/Shell.tsx`, the only one since B2) is built from: TopBar, Banner, Dock, Toasts,
-the context menu host, the command palette, settings, the project dialog, the help overlay and AskDialog, plus the command registry, the
+the context menu host, the command search (`CommandSearch.tsx`, K9e: a box in the top bar), settings, the project dialog, the help overlay and AskDialog, plus the command registry, the
 router, the drag manager and the loupe.
 
 ## The layers place the suites' parts
@@ -40,7 +40,7 @@ what it does not show; `useStageActive()` (`stageKeep.ts`) is true unless a host
   `when` (enabled predicate), `run`, and a **non-empty `placement` tuple** (`context`, `toolbar`, `strip`, `panel`, `inspector`, `topbar`,
   `rail`, `dock`). The type makes a keyboard-only command impossible.
 - Render with `CommandButton.tsx` / `CommandRow` and menu items `cmdItem(id)`. Tooltips and menu entries show the key via `titleFor` /
-  `keyLabel`; the help overlay (`HelpOverlay.tsx`, `?`) and the palette (`CommandPalette.tsx`, Ctrl+K) read the same registry, through
+  `keyLabel`; the help overlay (`HelpOverlay.tsx`, `?`) and the command search (`CommandSearch.tsx`, the top bar, Ctrl+K) read the same registry, through
   `commandsAt(suite)`: what the suite's keys reach.
 - `MenuButton` is a **press menu** (D55, PhotoCraft `press_menu.rs`): the press opens it, releasing that press over an entry chooses it,
   releasing anywhere else leaves it open (a click then chooses); a press on the open menu's button closes it. `openPressMenu` in

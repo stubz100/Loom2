@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { requestAppExit } from '../shell/tauri'
 import { selectRunningJob, useSession } from '../store/session'
 import { runCommand } from './commands'
+import { CommandSearch } from './CommandSearch'
 import { THEMES } from './theme'
 
 function useOutside(onClose: () => void) {
@@ -39,6 +40,7 @@ export function TopBar({ tabs }: { tabs: ReactNode }) {
         <span className="tabs-sep" aria-hidden="true" />
         {tabs}
       </nav>
+      <CommandSearch />{/* K9e (D210, proto03 19 §3): every command by name */}
       <div className="spacer" />
       {menu === 'project' && (
         <div className="menu project-menu" style={{ left: 44 }}>
@@ -64,7 +66,7 @@ export function TopBar({ tabs }: { tabs: ReactNode }) {
           <div className="sep" />
           <button onClick={() => { setMenu(null); s.openSettings(true) }}>Settings… <kbd>Ctrl+,</kbd></button>
           <button onClick={() => { setMenu(null); s.setHelp(true) }}>Commands and keys <kbd>?</kbd></button>
-          <button onClick={() => { setMenu(null); runCommand('global.palette') }}>Command palette <kbd>Ctrl+K</kbd></button>
+          <button onClick={() => { setMenu(null); runCommand('global.palette') }}>Search commands <kbd>Ctrl+K</kbd></button>
           <button onClick={() => { setMenu(null); runCommand('global.dock') }}>{s.ui.dockOpen ? 'Hide dock' : 'Show dock'} <kbd>`</kbd></button>
           <button onClick={() => { setMenu(null); s.setUi({ theme: s.ui.theme === 'light' ? 'dark' : 'light' }) }}>Theme: {THEMES.find(([t]) => t === s.ui.theme)?.[1] ?? 'Dark'}</button>
           <button onClick={() => { setMenu(null); s.setUi({ density: s.ui.density === 'compact' ? 'comfortable' : 'compact' }) }}>Density: {s.ui.density}</button>

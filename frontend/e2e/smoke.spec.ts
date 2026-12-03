@@ -592,6 +592,7 @@ test('a sequence (P17, D83 — in Story · Episode since 17 SY4): a fake-engine 
   await expect.poll(async () => (await api<{ items: { name: string; revision: number; clips: unknown[] }[] }>('GET', '/timelines')).items.find((t) => t.name === 'Reel one')?.revision ?? 0, { timeout: 10_000 }).toBeGreaterThanOrEqual(1)
   const tl = (await api<{ items: { id: string; name: string; clips: { out: number }[] }[] }>('GET', '/timelines')).items.find((t) => t.name === 'Reel one')!
   expect(tl.clips).toHaveLength(1)
+  await propsTab(page, 'output')                                                             // K9d (D217): the cut's export is Properties' Output tab
   await page.locator('.seq-insp button', { hasText: /^EDL$/ }).click()
   await page.locator('.modal.ask button.primary', { hasText: /^Export anyway$/ }).click()  // the checklist: a plain clip is not a final shot (advisory)
   await expect(page.locator('.seq-insp .hint', { hasText: 'last:' })).toContainText('.edl')
@@ -806,6 +807,8 @@ test("the cut's tracks (CE2–CE3, D126): a FilmCraft cut shows its every track 
   await expect(page.locator('.cut-marker:not(.chapter)')).toHaveCount(1)
   await contextChoose(page, page.locator('.cut-marker:not(.chapter)'), 'Delete the marker')
   await expect(page.locator('.cut-marker:not(.chapter)')).toHaveCount(0)
+  await propsTab(page, 'output')                                                             // K9d: the movie's format is the Output tab
+  await page.screenshot({ path: 'node_modules/.e2e/k9d-episode-output.png' })
   const del = page.getByTestId('delivery')
   await del.getByLabel("the movie's format").selectOption('prores')
   await del.getByRole('checkbox', { name: 'captions burned in' }).check()
@@ -1603,6 +1606,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
     await settled()
   }
   // AE5: the render settings and output modules in the Output section — half the size, a ProRes 4444 beside the master
+  await propsTab(page, 'output')                                                             // K9d (D217): the final's Output is Properties'
+  await page.screenshot({ path: 'node_modules/.e2e/k9d-post-output.png' })
   const out = page.locator('#anim-sec-output [data-render-settings]')
   await out.getByLabel('render resolution').selectOption('half')
   await out.getByRole('checkbox', { name: 'ProRes 4444 beside it' }).click()
@@ -4921,6 +4926,7 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect.poll(async () => (await api<{ layers: { kind: string }[] } | null>('GET', `/finals/${fid}/composition`))?.layers.map((l) => l.kind) ?? null, { timeout: 15_000 }).toEqual(['footage'])
   await expect(page.locator('.final-viewer img.final-frame')).toBeVisible({ timeout: 20_000 })              // the take in the compositor
   // RS6e (P16, A43): delivered at the shot's rate — the scene's 24, RIFE from the take's 16; another rate named in the Output is kept
+  await propsTab(page, 'output')                                                             // K9d: the delivery is the Output tab
   await expect(page.locator('[data-delivery]')).toContainText('24 fps (RIFE from 16)')
   await page.locator('select[aria-label="render rate"]').selectOption('25')
   await expect.poll(async () => (await api<{ render: { rate: number | null } }>('GET', `/finals/${fid}`)).render.rate, { timeout: 10_000 }).toBe(25)
@@ -4996,8 +5002,10 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await insp.locator('.verbs button[title^="Run the pass"]').click()
   await expect.poll(async () => (await api<{ items: { kind: string; status: string; recipe: { preset?: string } }[] }>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'detail')?.status, { timeout: 90_000 }).toBe('done')
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name')).toContainText('Detail', { timeout: 15_000 })
+  await propsTab(page, 'output')                                                             // K9d (D217): the Post's size is the Output tab
   await expect(page.locator('[data-post-size]')).toContainText('1216×704')
   await expect(snaps.filter({ hasText: 'before the Post grew to 1216×704 for Detail' })).toHaveCount(1)
+  await propsTab(page, 'layer')                                                              // K9d: back to the layer (the same pick keeps the tab picked by hand)
   // PO4a (D207): Repair over everything below — the area drawn on the frame (a box shown over it), the words, run; the step lands on top
   await lanes.last().locator('.lane-name').click()
   if (!(await insp.locator('.layer-editor').count())) await lanes.last().locator('.lane-name').click()   // a picked lane's name unpicks it
@@ -5136,6 +5144,7 @@ test('Assemble in Episode (U7b, D157 · proto01_UI2 05 §1, F33, F40): each shot
   await api('POST', `/timelines/${(await tl()).id}/edit`, { revision: (await tl()).revision, steps: [{ id: 'clip.speedDuration', params: { clips: [gate], speed: 50 } }] })
   await finalFor(c.shot_id)
   await page.locator('.seq-row', { hasText: name }).click()
+  await propsTab(page, 'strip')                                                              // K9d: the cut's facts and verbs are the Strip tab
   await page.locator('.seq-insp button[title^="Assemble again"]').click()
   await expect(sheet.locator('[data-testid="assemble-what"]')).toHaveText('3 shots on this route')
   await sheet.locator('button.primary', { hasText: /^Assemble again$/ }).click()
@@ -6140,4 +6149,20 @@ test("World's forms in Properties (K9c, D217 · proto03 19 §9): Make's form and
   await expect(clay.locator('[data-testid="world-clay-builder"]')).toBeVisible()
   await expect(page.locator('.w-left [data-testid="world-clay-builder"]')).toHaveCount(0)
   await page.screenshot({ path: 'node_modules/.e2e/k9c-build.png' })
+})
+
+test("the command search (K9e · proto03 19 §3): a box in the top bar — a click opens the list, words narrow it, a row says where the command lives with the mouse; a click on Add camera adds one to the scene and closes the list", async ({ page }) => {
+  const { stage } = await clayShot(page, 'Search')
+  const cams = async () => (await api<{ cameras: unknown[] }>('GET', `/stages/${stage}`)).cameras.length
+  const n = await cams()
+  const box = page.locator('header.top [data-testid="command-search"]')
+  await box.locator('input').click()
+  await expect(box.locator('.cmd-search-list .item').first()).toBeVisible()                                     // a click: the reach of Clay and the global ones
+  await box.locator('input').fill('add camera')
+  const row = box.locator('.cmd-search-list .item[data-cmd="stage.camera.add"]')
+  await expect(row.locator('.where')).toHaveText('Clay · the column, right-click')                              // where it lives (D32)
+  await page.screenshot({ path: 'node_modules/.e2e/k9e-search.png' })
+  await row.click()
+  await expect.poll(cams, { timeout: 15_000 }).toBe(n + 1)
+  await expect(box.locator('.cmd-search-list')).toHaveCount(0)
 })

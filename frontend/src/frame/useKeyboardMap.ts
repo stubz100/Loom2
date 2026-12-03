@@ -4,7 +4,7 @@
 import { useEffect } from 'react'
 import { useSession } from '../store/session'
 import { command, handleKeyFor, matchesCommand } from './commands'
-import { usePalette } from './CommandPalette'
+import { usePalette } from './CommandSearch'
 import './globalCommands'
 
 /** Marks a contextmenu event this module dispatched from the keyboard (Shift+F10 / the Menu key), so a host can tell it from a right-click. */

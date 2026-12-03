@@ -1,0 +1,56 @@
+// K9e (D210, proto03 19 §3): the command search — every word typed must be in a command's label, id or key; the ones that can run come
+// first; a row says where the command lives with the mouse; one that cannot run is greyed with its reason and does nothing on a click.
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { registerCommands, type Command } from './commands'
+import { CommandSearch, searchCommands, usePalette, whereOf } from './CommandSearch'
+
+const run = vi.fn()
+const cmds: Command[] = [
+  { id: 'clay.k9e.fill', scope: 'clay', label: 'Fill the face ▶', placement: ['context', 'inspector'], run },
+  { id: 'clay.k9e.bake', scope: 'clay', label: 'Bake again', placement: ['toolbar'], when: () => false, why: () => 'no set picture yet', run },
+  { id: 'global.k9e.help', scope: 'global', label: 'Keyboard help', keys: 'F1', placement: ['topbar'], run },
+]
+
+let host: HTMLDivElement | null = null
+afterEach(() => { host?.remove(); host = null; run.mockClear(); usePalette.setState({ open: false }) })
+
+describe('K9e: searching commands', () => {
+  it('matches every word in the label, the id or the key; the ones that run first', () => {
+    expect(searchCommands(cmds, 'fill face').map((c) => c.id)).toEqual(['clay.k9e.fill'])
+    expect(searchCommands(cmds, 'f1').map((c) => c.id)).toEqual(['global.k9e.help'])
+    expect(searchCommands(cmds, 'k9e').map((c) => c.id)).toEqual(['clay.k9e.fill', 'global.k9e.help', 'clay.k9e.bake'])   // Bake cannot run: last
+    expect(searchCommands(cmds, 'nothing like it')).toEqual([])
+  })
+  it('says where a command lives with the mouse', () => {
+    expect(whereOf(cmds[0])).toBe('Clay · right-click, Properties')
+    expect(whereOf(cmds[2])).toBe('anywhere · the top bar')
+  })
+})
+
+describe('K9e: the box in the top bar', () => {
+  it('lists what is typed, greys one that cannot run with its reason, and runs a click', () => {
+    registerCommands([cmds[2], { id: 'global.k9e.locked', scope: 'global', label: 'Locked thing', placement: ['dock'], when: () => false, why: () => 'nothing to lock yet', run }])
+    host = document.createElement('div'); document.body.appendChild(host)
+    const root = createRoot(host)
+    act(() => root.render(<CommandSearch />))
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="search commands"]')!
+    act(() => { input.focus() })
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      set.call(input, 'k9e'); input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const rows = () => [...host!.querySelectorAll<HTMLButtonElement>('.cmd-search-list .item')]
+    expect(rows().map((r) => r.dataset.cmd)).toEqual(['global.k9e.help', 'global.k9e.locked'])
+    const locked = rows()[1]
+    expect(locked.classList.contains('disabled')).toBe(true)
+    expect(locked.title).toBe('nothing to lock yet')
+    expect(locked.querySelector('.where')!.textContent).toBe('anywhere · the Dock')
+    act(() => locked.click())
+    expect(run).not.toHaveBeenCalled()
+    act(() => rows()[0].click())
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(usePalette.getState().open).toBe(false)                                                // the list closes after a run
+  })
+})

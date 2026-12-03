@@ -6,7 +6,7 @@ command search, the adjust last panel. Done when Clay's Inspector, the shot sett
 [03](03-target.md) §8 (Properties), §7 (the workspaces' areas) and §12 (operators and *adjust last*).
 
 **Q16–Q18 answered 2026-12-03 → D217** (§6): World's forms move into the Entity tab, Process's forms into the Render tab, a pick switches the
-tab. **K9a–K9c done 2026-12-03** (§7–§9). **Next: K9d** (Output), then K9e (the command search) and K9f (adjust last).
+tab. **K9a–K9e done 2026-12-03** (§7–§11). **Next: K9f** (adjust last).
 
 ## 1. What exists
 
@@ -87,8 +87,8 @@ the settings of a shot, an entity and a run are spread over the left column, the
 | **K9a · the Properties frame** ✓ (§7) | `Properties.tsx` and the tab registry; every workspace's right column becomes Properties with its Inspector as the first tab (Object, Node, Strip, Shot, Entity, Asset), unchanged inside; the Project tab (the new scene's length moved there) | every right column is Properties; e2e green with the test ids kept |
 | **K9b · Shot and Render** ✓ (§8) | the shot header's length, size · rate and description, the shot's words, lines and view layers move to the Shot tab; *Record ▶* and the size · rate to Render; Process's forms to Render (D217) | the shot settings live in Properties (07's *done when*) |
 | **K9c · Entity** (D217) ✓ (§9) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
-| **K9d · Output** | Post's Output and Episode's delivery as the Output tab | — |
-| **K9e · the command search** | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
+| **K9d · Output** ✓ (§10) | Post's Output and Episode's delivery as the Output tab | — |
+| **K9e · the command search** ✓ (§11) | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
 | **K9f · adjust last** | `adjustLast.ts`; the foot of Properties | a Fill ▶ re-run from the foot with one change makes a new take (e2e) |
 
 ## 6. Questions
@@ -159,3 +159,33 @@ recommendation); Q18 *switch on a pick* → **D217**.
 - Tests: Vitest 889; e2e 116/116 alone — *World's forms in Properties*: the Make form and the facts in Entity, the width, a picked creation's
   Asset tab and *Back to …*, Clay's Build in Entity (screenshots `k9c-make.png`, `k9c-build.png`); *an animation reference picked by
   hand* (a candidate's *Front* keeps the form) as before.
+
+## 10. K9d as built (2026-12-03): Output
+
+- **Post** (the composition): Properties' **Output** tab beside Layer — what the final was made at, the Post's grown size (D206), its
+  delivery (the shot's rate, RIFE from the final's; its size), the composition's revision, the render's state and its render settings and
+  output modules (AE5's form), *Play ▶* — moved from the column's Output section (the column is Draft · Voice and lip-sync · Snapshots).
+  Post's graph mode keeps Node.
+- **Episode**: the **Output** tab beside Strip — the cut's export (*Export for Resolve*, *Render the movie*, the draft), the movie's
+  format and captions (CE5's delivery), one file at a time (EDL, FCPXML, SRT …), the last export and the newest movie — moved from the
+  sequence inspector, which keeps the cut's facts, its checklist, *Update … changed* and the picked strip. An export that lands shows the
+  Output tab (its *last:* line).
+- Tests: Vitest 892; e2e 117/117 alone — the scenarios that render the movie, export, set the render settings and read the delivery go through
+  the Output tab. Screenshots `k9d-post-output.png`, `k9d-episode-output.png`.
+
+## 11. K9e as built (2026-12-03): the command search
+
+- `frame/CommandSearch.tsx`: a box in the top bar after the workspace tabs (*Search commands…*). A click (or Ctrl+K, `global.palette`,
+  *Search commands* in ☰) opens its list under it: the commands the open workspace reaches and the global ones; words typed narrow it
+  (every word in the label, the id or the key), the ones that can run first. A row shows the command, **where it lives** — its workspace
+  and its mouse places from its `placement` (*Clay · the column, right-click*), so the search teaches the mouse place (D32) — and its key;
+  one that cannot run now is greyed with its `why` on hover and does nothing on a click. A run closes the list; a click outside or Escape
+  closes it.
+- The modal palette (`CommandPalette.tsx`) is gone; the keyboard map, the help overlay and `frame/AGENTS.md` name the search instead.
+- The top bar never widens the frame now: the box gives way (120–220 px) and the chips shorten; below 1700 px the workspace tabs drop their
+  `Ctrl+n` badges (the keys stay in the tooltips, rule 3) — found by the scenario's screenshot (the bar had pushed Properties off the edge).
+- Not done: *where it lives* is the command's declared placement, not the exact menu path (*Draft › Add ▾*) — the registry does not record
+  which menu holds a command.
+- Tests: Vitest 892 (`CommandSearch.test.tsx`: the matching and the order, *where it lives*, a greyed row with its reason that does not
+  run, a click that runs and closes); e2e 117/117 alone — *the command search*: a click opens the list, *add camera* narrows it to Clay's *Add
+  camera* with its places, a click adds a camera to the scene. Screenshot `k9e-search.png`.

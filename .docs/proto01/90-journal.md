@@ -19049,3 +19049,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   without picking (`select(id, 'form')`, `binPick`).
 - Tests: Vitest 889, e2e 116/116 alone; typecheck/lint/audits/agent docs clean; no server change.
 - Next: K9d (the Output tab: Post's Output and Episode's delivery).
+
+## 2026-12-03 17:36 — K9d: Properties' Output tab — Post's Output section and Episode's export and delivery moved (D217; proto03 19 §10)
+
+- Post: Output beside Layer (what the final was made at, the delivery, the render's state, the render settings); the column's Output
+  section gone. Episode: Output beside Strip (the export, the movie's format and captions, one file, the last export, the movie); an
+  export that lands shows it.
+- Tests: Vitest 892, e2e 117/117 alone; typecheck/lint/audits/agent docs clean; no server change.
+- Next: K9e (the command search box in the top bar).
+
+## 2026-12-03 17:36 — K9e: the command search — a box in the top bar, every command by name with where it lives (proto03 19 §11)
+
+- `CommandSearch.tsx` replaces the modal palette: the top bar's box lists the open workspace's commands and the global ones, narrowed by
+  words, the runnable ones first; each row says where the command lives with the mouse (its workspace and placement) and its key; one that
+  cannot run is greyed with its reason. Ctrl+K focuses it.
+- The bar had grown past the window with the box (Properties cut off at 1600 px): the box and the chips give way and the tabs' key badges
+  hide below 1700 px.
+- Tests: Vitest 892, e2e 117/117 alone; typecheck/lint/audits/agent docs clean; no server change.
+- Next: K9f (adjust last: the last run's form at Properties' foot).

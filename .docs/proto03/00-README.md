@@ -36,7 +36,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   (D216: a figure performed from its first frame in view, its window judged from there — rig on E76c's passers-by) done 2026-12-03 —
   **K8 closed 2026-12-03**. **Next: K9** (Properties, command search, adjust last — [19](19-k9-properties.md); D217: World's and Process's forms into Properties, a pick switches the tab);
   K9a (the Properties frame: every right column, the Project tab), K9b (Shot and Render: the header's settings, the passes, the Still and
-  Process's forms) and K9c (Entity: World's Make form and Clay's builder) done 2026-12-03. **Next: K9d** (Output).
+  Process's forms), K9c (Entity: World's Make form and Clay's builder), K9d (Output: Post's and Episode's) and K9e (the command search in
+  the top bar) done 2026-12-03. **Next: K9f** (adjust last).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

@@ -56,7 +56,7 @@ export function HelpOverlay() {
               </section>
             ))}
           </div>
-          <p className="muted" style={{ marginTop: 10 }}>Every command is also in a right-click menu or a toolbar. {keyLabel(command('global.contextMenu')?.keys) || 'Right-click'} opens the menu of the focused item; {keyLabel(command('global.palette')?.keys) || 'the ☰ menu'} opens the command palette. Keys can be changed in Settings › Keyboard; the fixed keys cannot.</p>
+          <p className="muted" style={{ marginTop: 10 }}>Every command is also in a right-click menu or a toolbar. {keyLabel(command('global.contextMenu')?.keys) || 'Right-click'} opens the menu of the focused item; {keyLabel(command('global.palette')?.keys) || 'the ☰ menu'} focuses the command search in the top bar. Keys can be changed in Settings › Keyboard; the fixed keys cannot.</p>
         </div>
       </div>
     </div>

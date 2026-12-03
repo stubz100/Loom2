@@ -20,10 +20,12 @@ import { postSize, useComposition } from './compositionStore'
 import { LayerVerbs } from './FinalEditor'
 export { FinalViewer } from './FinalViewer'
 export { LayerInspector, LayerProperties } from './FinalEditor'
+import { LayerProperties } from './FinalEditor'
+import { Pane } from '../../frame/Properties'
 import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 
-const FINAL_SECTIONS = ['shot', 'voice', 'output', 'history'] as const
+const FINAL_SECTIONS = ['shot', 'voice', 'history'] as const        // K9d (D217): the Output is Properties' Output tab
 
 /** PO1a (D204, proto02 08 §7.3): the draft the Post is built on — a take of the shot, or its layered build — and, when Clay has a newer
  *  take in use, *Bring the new take in ▶*: the same Post, the footage replaced in place, every edit and layer above kept; the steps made on
@@ -222,7 +224,13 @@ function HistorySection() {
   )
 }
 
-/** PO0 (D204): Post's column — the shot's finals, its voice, its output. */
+/** K9d (D217, proto03 19 §2): Post's Properties — the picked layer, and the final's Output (what it was made at, its delivery, the render
+ *  state and its render settings — moved from the column's Output section). */
+export function PostLayerProperties({ place }: { place: string }) {
+  return <LayerProperties place={place} tabs={[{ id: 'output', body: <Pane className="post-output" testId="post-output"><div id="anim-sec-output"><OutputSection /></div></Pane> }]} />
+}
+
+/** PO0 (D204): Post's column — the shot's finals, its voice (K9d: its output is Properties'). */
 export function PostColumn({ tab }: { tab: string }) {
   const project = useSession((s) => s.project)
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
@@ -230,7 +238,6 @@ export function PostColumn({ tab }: { tab: string }) {
     <AnimColumn suite="final" sections={FINAL_SECTIONS} tab={tab}>
       <Sec id="shot" title="Draft"><DraftLine /><FinalPicker /></Sec>
       <Sec id="voice" title="Voice and lip-sync"><VoiceSection /></Sec>
-      <Sec id="output" title="Output"><OutputSection /></Sec>
       <Sec id="history" title="Snapshots"><HistorySection /></Sec>
     </AnimColumn>
   )

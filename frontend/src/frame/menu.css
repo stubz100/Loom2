@@ -28,12 +28,23 @@
 .cmd-help .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .cmd-help .row kbd { white-space: nowrap; }
 
-.modal.palette { width: min(640px, 92vw); padding: 10px; }
-.palette input { width: 100%; font-size: 15px; padding: 8px 10px; margin-bottom: 8px; }
-.palette .list { max-height: 50vh; overflow: auto; }
-.palette .item { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 6px 8px; }
-.palette .item.focus { background: var(--bg3); }
-.palette .item.disabled { color: var(--fg3); }
-.palette .item .ic { display: inline-flex; color: var(--fg2); }
-.palette .item .scope { color: var(--fg3); font-size: 11px; }
-.palette .item kbd { font-size: 11px; }
+/* K9e (proto03 19 §3): the command search in the top bar — its list under the box */
+.cmd-search { position: relative; display: flex; align-items: center; gap: 6px; margin-left: 12px; padding: 0 8px; height: 26px; flex: 0 1 220px; min-width: 120px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg2); }
+.cmd-search:focus-within { border-color: var(--accent); }
+.cmd-search-icon { color: var(--fg3); flex: 0 0 auto; }
+.cmd-search input { flex: 1; min-width: 0; border: none; background: none; padding: 0; font-size: 12px; color: var(--fg1); outline: none; }
+.cmd-search > kbd { font-size: 10px; color: var(--fg3); }
+.cmd-search-list { position: absolute; top: 30px; left: 0; width: min(560px, 80vw); max-height: 60vh; overflow: auto; z-index: 50; padding: 4px;
+  background: var(--bg1); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.cmd-search-list .item { display: grid; grid-template-columns: 20px 1fr auto auto; gap: 8px; align-items: center; width: 100%; text-align: left; padding: 5px 8px;
+  border: none; background: none; color: var(--fg1); font-size: 12px; border-radius: 4px; cursor: pointer; }
+.cmd-search-list .item.focus { background: var(--bg3); }
+.cmd-search-list .item.disabled { color: var(--fg3); cursor: default; }
+.cmd-search-list .item .ic { display: inline-flex; color: var(--fg2); }
+.cmd-search-list .item .where { color: var(--fg3); font-size: 11px; white-space: nowrap; }
+.cmd-search-list .item kbd { font-size: 11px; }
+.cmd-search-list .empty { padding: 8px; }
+.top { min-width: 0; }                                         /* K9e: the bar never widens the frame (the box and the chips give way) */
+.top .chip { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1700px) { .top .tab kbd, .cmd-search > kbd { display: none; } }   /* the keys stay in the tooltips (rule 3) */

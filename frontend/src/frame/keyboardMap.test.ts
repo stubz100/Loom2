@@ -8,7 +8,7 @@ vi.mock('./commands', () => ({
   matchesCommand: (e: KeyboardEvent, c: { keys: string }) => (c.keys === 'Ctrl+K' ? e.ctrlKey && e.key === 'k' : e.shiftKey && e.key === 'F10'),
   handleKeyFor: spies.handleKeyFor,
 }))
-vi.mock('./CommandPalette', () => ({ usePalette: { getState: () => ({ open: false, toggle: spies.toggle }) } }))
+vi.mock('./CommandSearch', () => ({ usePalette: { getState: () => ({ open: false, toggle: spies.toggle }) } }))
 vi.mock('./globalCommands', () => ({}))
 vi.mock('../store/session', () => ({ useSession: { getState: () => ({ helpOpen: true, setHelp: spies.setHelp, settingsOpen: false, projectDialog: null }) } }))
 

@@ -18951,3 +18951,25 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   author's step.
 - Tests: offline 1047 passed, Vitest 880, e2e 112/112 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K8c (D215: built sets as blocks — the block record, the arrangements, the drawing, the migration).
+
+## 2026-12-03 07:26 — K8c: built sets as blocks — every kind laid as blocks whose inner sides are its faces, drawn whole (D215; proto03 18 §4.1, §7)
+
+- `placeSet.ts`: `blocksOf` (a room's and a corridor's slabs and walls, a street's road, pavements, fronts and far end, open ground's floor
+  and backdrop panels), `sideFrame` (a block's side as a face frame, its turn applied), `setFaces` = the blocks' inner sides — equal to the
+  old faces for every kind and part, so the bake, the Fills, the materials and the picture view read them unchanged; `placeSet` draws every
+  block whole (its other sides grey; a pavement's kerb as before). From outside a set is solid.
+- `stages.py` `SetBlock` and `PlaceSet.blocks` (`None`: laid from the kind; a set's own once edited, K8d). No record is rewritten: a set
+  without blocks is laid whenever it is read, so a size changed on the picture re-lays it.
+- 18 §4.1 corrected as built: the migration rewrites nothing; W55's drawn-past ground stays a drawing (making the floor block larger would
+  have moved its face's frame and its bake).
+- Fixed: the skeleton bench's e2e (CS2) failed once under the full run — its second hip drag began while the first refit was landing and read
+  as a click (a lock); it now waits for the first to land. The run after that failed two others, each passing alone:
+  - *pages in homes*: deleting a page left it the open home while the ungroup's events read it — a 404 raised in the page. The command now
+    opens the page's home first, and a refresh that finds its open home gone drops back to the tree instead of throwing (a product fix);
+  - *Draft, editing*: a group's double-click did not register under load (the clicks too far apart); the scenario retries it until the
+    group is open.
+  The full run after these: all pass.
+- 18 §4.2 written: K8d (blocks edited in World's set builder; the street as a starter arrangement; the street-only paths retired) and K8e
+  (the late entrant, E76c — its own decision and a GPU rig).
+- Tests: offline 1049 passed, Vitest 882, e2e 112/112 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K8d.

@@ -247,8 +247,9 @@ registerCommands([
     const ok = await askConfirm({ title: `Delete the page ${page.name}?`, okLabel: 'Delete the page', danger: true,
       text: `Its ${plural(page.total, 'thing')} and the pages inside it go to ${up?.name ?? 'its home'}; nothing is deleted.${users.length ? ` It is used by ${users.map((u) => u.name).slice(0, 3).join(', ')}, which will no longer find it.` : ''}` })
     if (!ok) return
+    if (up) await b().openHome(up.id)                                    // its home open first: a read of the open home must not find it gone
     await unwrap(http.POST('/groups/{gid}/ungroup', { params: { path: { gid: page.id } } }))
-    await b().refresh({ tree: true }); if (up) await b().openHome(up.id) } },
+    await b().refresh({ tree: true, home: true }) } },
   { id: 'bin.import', scope: 'bin', label: 'Import…', icon: Upload, placement: ['panel'], hint: 'pictures, clips or sounds from the disk, into the open home (or Imports); a file dropped from Windows too',
     run: importAsk },
   { id: 'bin.loupe.prev', scope: 'bin', label: 'Previous', icon: ChevronLeft, keys: 'ArrowLeft', placement: ['toolbar'], when: () => b().viewing && order().indexOf(b().selected ?? '') > 0, run: () => step(-1) },

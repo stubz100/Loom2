@@ -20184,6 +20184,21 @@
             ],
             "title": "Baked Key"
           },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SetBlock-Input"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "clean_job_id": {
             "anyOf": [
               {
@@ -20292,6 +20307,21 @@
             ],
             "title": "Baked Key"
           },
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SetBlock-Output"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          },
           "clean_job_id": {
             "anyOf": [
               {
@@ -20394,7 +20424,8 @@
           "things_document_id",
           "clean_job_id",
           "keep_fills_key",
-          "model_id"
+          "model_id",
+          "blocks"
         ],
         "title": "PlaceSet",
         "type": "object"
@@ -25614,6 +25645,129 @@
           "bad"
         ],
         "title": "SetBakeFace",
+        "type": "object"
+      },
+      "SetBlock-Input": {
+        "description": "K8c (D215, proto03 18 §4.1): a block of a built set — its bottom centre, width × height × depth in metres, its turn about the vertical\n(radians) and the side facing the space, which is the face `id` (baked, filled and named as a face is). A set keeps its own blocks once\nthe author edits them (K8d); until then its kind lays them (frontend `placeSet.blocksOf`).",
+        "properties": {
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "inner": {
+            "enum": [
+              "px",
+              "nx",
+              "py",
+              "ny",
+              "pz",
+              "nz"
+            ],
+            "title": "Inner",
+            "type": "string"
+          },
+          "part": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Part",
+            "type": "string"
+          },
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Pos",
+            "type": "array"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size",
+            "type": "array"
+          },
+          "yaw": {
+            "default": 0.0,
+            "title": "Yaw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "part",
+          "pos",
+          "size",
+          "inner"
+        ],
+        "title": "SetBlock",
+        "type": "object"
+      },
+      "SetBlock-Output": {
+        "description": "K8c (D215, proto03 18 §4.1): a block of a built set — its bottom centre, width × height × depth in metres, its turn about the vertical\n(radians) and the side facing the space, which is the face `id` (baked, filled and named as a face is). A set keeps its own blocks once\nthe author edits them (K8d); until then its kind lays them (frontend `placeSet.blocksOf`).",
+        "properties": {
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "inner": {
+            "enum": [
+              "px",
+              "nx",
+              "py",
+              "ny",
+              "pz",
+              "nz"
+            ],
+            "title": "Inner",
+            "type": "string"
+          },
+          "part": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Part",
+            "type": "string"
+          },
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Pos",
+            "type": "array"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size",
+            "type": "array"
+          },
+          "yaw": {
+            "default": 0.0,
+            "title": "Yaw",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "part",
+          "pos",
+          "size",
+          "yaw",
+          "inner"
+        ],
+        "title": "SetBlock",
         "type": "object"
       },
       "SetFace-Input": {

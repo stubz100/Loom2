@@ -2,13 +2,22 @@
 // a size) are what the engine draws, what the bake renders straight on (one texture a face) and what the picture view outlines. Every
 // kind is centred on its own origin, as the fit (orchestrator/loom2/set_fit.py) centres it; each face's normal (u × v) looks into the
 // space, so a camera inside sees its front.
+// K8c (D215, proto03 18 §4.1): a set is blocks — each part a box (a floor slab, a wall, a row of fronts, a backdrop panel) whose side facing
+// the space is the face, with the face's id and its frame to the millimetre (so every bake, Fill and material carries over). The kinds lay
+// them (`blocksOf`) until a set keeps its own (`PlaceSetDoc.blocks`, K8d); a block is drawn whole, its other sides the set's grey, so a
+// camera outside sees solid walls instead of a doll's house.
 import * as THREE from 'three'
 
 export type SetKind = 'room' | 'street' | 'corridor' | 'ground'
 /** D172 (E48): the faces walked on — outside a room filled from above, their grazing part too (place_sets.GROUND_FACES). */
 export const GROUND_PARTS = ['floor', 'road', 'pavement']
 export const isGround = (id: string, kind: SetKind): boolean => kind !== 'room' && GROUND_PARTS.includes(id.split('_')[0])
-export interface PlaceSetDoc { kind: SetKind; sizes: Record<string, number>; parts?: Record<string, boolean>; faces?: { id: string; texture_asset_id?: string | null; texel_m?: number }[] }
+/** K8c: a box's side — ±x, ±y, ±z of the block before its turn. */
+export type Side = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'
+/** K8c (D215): a block of a set — its bottom centre, its width × height × depth (metres), its turn about the vertical (radians) and the side
+ *  that faces into the space: that side is the face `id`. */
+export interface SetBlock { id: string; part: string; pos: [number, number, number]; size: [number, number, number]; yaw?: number; inner: Side }
+export interface PlaceSetDoc { kind: SetKind; sizes: Record<string, number>; parts?: Record<string, boolean>; faces?: { id: string; texture_asset_id?: string | null; texel_m?: number }[]; blocks?: SetBlock[] | null }
 export interface Face { id: string; origin: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; w: number; h: number }
 
 export const SET_KIND_SIZES: Record<SetKind, Record<string, number>> = {
@@ -26,49 +35,81 @@ export const SET_KIND_PARTS: Record<SetKind, Record<string, boolean>> = {
 }
 const KERB = 0.12
 const BACKDROP_FACETS = 12
+const SLAB = 0.2, WALL = 0.2, FRONT = 1, BACKDROP_DEPTH = 0.5       // K8c: how thick a set's blocks are behind their faces (drawn only)
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const face = (id: string, origin: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, w: number, h: number): Face => ({ id, origin, u, v, w, h })
 
-/** A box's six faces looking in (a room, a corridor): x ∈ [−w/2, w/2], z ∈ [−d/2, d/2], y ∈ [0, h]. */
-function box(w: number, d: number, h: number): Face[] {
-  return [
-    face('floor', V(-w / 2, 0, d / 2), V(1, 0, 0), V(0, 0, -1), w, d),
-    face('ceiling', V(-w / 2, h, -d / 2), V(1, 0, 0), V(0, 0, 1), w, d),
-    face('wall_back', V(-w / 2, 0, -d / 2), V(1, 0, 0), V(0, 1, 0), w, h),
-    face('wall_front', V(w / 2, 0, d / 2), V(-1, 0, 0), V(0, 1, 0), w, h),
-    face('wall_left', V(-w / 2, 0, d / 2), V(0, 0, -1), V(0, 1, 0), d, h),
-    face('wall_right', V(w / 2, 0, -d / 2), V(0, 0, 1), V(0, 1, 0), d, h),
-  ]
+const Y = new THREE.Vector3(0, 1, 0)
+/** K8c: a side of a block in its own frame (a corner, two axes, a size) before the block's turn: u × v looks out of the box. */
+function localSide(w: number, h: number, d: number, side: Side): [THREE.Vector3, THREE.Vector3, THREE.Vector3, number, number] {
+  switch (side) {
+    case 'px': return [V(w / 2, 0, d / 2), V(0, 0, -1), V(0, 1, 0), d, h]
+    case 'nx': return [V(-w / 2, 0, -d / 2), V(0, 0, 1), V(0, 1, 0), d, h]
+    case 'py': return [V(-w / 2, h, d / 2), V(1, 0, 0), V(0, 0, -1), w, d]
+    case 'ny': return [V(-w / 2, 0, -d / 2), V(1, 0, 0), V(0, 0, 1), w, d]
+    case 'pz': return [V(-w / 2, 0, d / 2), V(1, 0, 0), V(0, 1, 0), w, h]
+    case 'nz': return [V(w / 2, 0, -d / 2), V(-1, 0, 0), V(0, 1, 0), w, h]
+  }
+}
+export const SIDES: Side[] = ['px', 'nx', 'py', 'ny', 'pz', 'nz']
+
+/** K8c: a block's side as a face frame in the set (the inner side carries the block's id; another `id:side`). */
+export function sideFrame(b: SetBlock, side: Side): Face {
+  const [o, u, v, fw, fh] = localSide(b.size[0], b.size[1], b.size[2], side)
+  const yaw = b.yaw ?? 0
+  const at = (x: THREE.Vector3) => x.applyAxisAngle(Y, yaw)
+  return face(side === b.inner ? b.id : `${b.id}:${side}`, at(o).add(V(...b.pos)), at(u), at(v), fw, fh)
 }
 
-/** A set's faces that are on, each in its own frame (metres). */
-export function setFaces(ps: PlaceSetDoc): Face[] {
+const block = (id: string, part: string, pos: [number, number, number], size: [number, number, number], inner: Side, yaw = 0): SetBlock => ({ id, part, pos, size, inner, ...(yaw ? { yaw } : {}) })
+
+/** K8c (D215): the blocks a kind lays — each block's inner side where the kind's face is. A room's (or a corridor's) slabs and walls stand
+ *  outside its space; a street's road slab, its pavements (KERB high: their inner edge and near end are the kerb, D209), its rows of fronts
+ *  and its far end; open ground's floor slab and its ring of backdrop panels. */
+export function blocksOf(ps: PlaceSetDoc): SetBlock[] {
   const s = { ...SET_KIND_SIZES[ps.kind], ...ps.sizes }
   const on = { ...SET_KIND_PARTS[ps.kind], ...(ps.parts ?? {}) }
-  let all: Face[]
-  if (ps.kind === 'room') all = box(s.width, s.depth, s.height)
-  else if (ps.kind === 'corridor') all = box(s.width, s.length, s.height)
-  else if (ps.kind === 'street') {
+  let all: SetBlock[]
+  if (ps.kind === 'room' || ps.kind === 'corridor') {
+    const w = s.width, d = ps.kind === 'room' ? s.depth : s.length, h = s.height
+    all = [
+      block('floor', 'floor', [0, -SLAB, 0], [w, SLAB, d], 'py'),
+      block('ceiling', 'ceiling', [0, h, 0], [w, SLAB, d], 'ny'),
+      block('wall_back', 'wall', [0, 0, -d / 2 - WALL / 2], [w, h, WALL], 'pz'),
+      block('wall_front', 'wall', [0, 0, d / 2 + WALL / 2], [w, h, WALL], 'nz'),
+      block('wall_left', 'wall', [-w / 2 - WALL / 2, 0, 0], [WALL, h, d], 'px'),
+      block('wall_right', 'wall', [w / 2 + WALL / 2, 0, 0], [WALL, h, d], 'nx'),
+    ]
+  } else if (ps.kind === 'street') {
     const W = s.width, L = s.length, p = Math.min(s.pavement, W / 2 - 0.5), road = W - 2 * p
     all = [
-      face('road', V(-road / 2, 0, L / 2), V(1, 0, 0), V(0, 0, -1), road, L),
-      face('pavement_left', V(-W / 2, KERB, L / 2), V(1, 0, 0), V(0, 0, -1), p, L),
-      face('pavement_right', V(W / 2 - p, KERB, L / 2), V(1, 0, 0), V(0, 0, -1), p, L),
-      face('facade_left', V(-W / 2, 0, L / 2), V(0, 0, -1), V(0, 1, 0), L, s.height_l),
-      face('facade_right', V(W / 2, 0, -L / 2), V(0, 0, 1), V(0, 1, 0), L, s.height_r),
-      face('end', V(-W / 2, 0, -L / 2), V(1, 0, 0), V(0, 1, 0), W, Math.max(s.height_l, s.height_r)),
+      block('road', 'road', [0, -SLAB, 0], [road, SLAB, L], 'py'),
+      block('pavement_left', 'pavement', [-W / 2 + p / 2, 0, 0], [p, KERB, L], 'py'),
+      block('pavement_right', 'pavement', [W / 2 - p / 2, 0, 0], [p, KERB, L], 'py'),
+      block('facade_left', 'facade', [-W / 2 - FRONT / 2, 0, 0], [FRONT, s.height_l, L], 'px'),
+      block('facade_right', 'facade', [W / 2 + FRONT / 2, 0, 0], [FRONT, s.height_r, L], 'nx'),
+      block('end', 'end', [0, 0, -L / 2 - FRONT / 2], [W, Math.max(s.height_l, s.height_r), FRONT], 'pz'),
     ]
   } else {
     const R = s.backdrop, n = BACKDROP_FACETS, side = 2 * R * Math.tan(Math.PI / n)
-    all = [face('floor', V(-s.size / 2, 0, s.size / 2), V(1, 0, 0), V(0, 0, -1), s.size, s.size)]
-    for (let k = 0; k < n; k++) {                                            // a ring of facets facing in (a cylinder's backdrop, bakeable flat)
-      const a = (k / n) * Math.PI * 2, mid = V(Math.sin(a) * R, 0, -Math.cos(a) * R)
-      const u = V(Math.cos(a), 0, Math.sin(a))                                 // along the ring; u × v points at the centre
-      all.push(face(`backdrop_${k}`, mid.clone().addScaledVector(u, -side / 2), u, V(0, 1, 0), side, s.height))
+    all = [block('floor', 'floor', [0, -SLAB, 0], [s.size, SLAB, s.size], 'py')]
+    for (let k = 0; k < n; k++) {                                            // a ring of panels facing in (a cylinder's backdrop, bakeable flat)
+      const a = (k / n) * Math.PI * 2
+      const inward = V(-Math.sin(a), 0, Math.cos(a)), mid = V(Math.sin(a) * R, 0, -Math.cos(a) * R)
+      const c = mid.addScaledVector(inward, -BACKDROP_DEPTH / 2)
+      all.push(block(`backdrop_${k}`, 'backdrop', [c.x, 0, c.z], [side, s.height, BACKDROP_DEPTH], 'pz', -a))
     }
   }
-  return all.filter((f) => on[f.id.replace(/_\d+$/, '')] !== false)
+  return all.filter((b) => on[b.id.replace(/_\d+$/, '')] !== false)
+}
+
+/** The set's blocks: its own (K8d), else the ones its kind lays. */
+export const setBlocks = (ps: PlaceSetDoc): SetBlock[] => ps.blocks ?? blocksOf(ps)
+
+/** A set's faces that are on, each in its own frame (metres) — K8c: its blocks' inner sides. */
+export function setFaces(ps: PlaceSetDoc): Face[] {
+  return setBlocks(ps).map((b) => sideFrame(b, b.inner))
 }
 
 /** A face's outward normal into the space (u × v). */
@@ -90,28 +131,43 @@ export function drawnPast(ps: PlaceSetDoc, f: Face): [number, number, number, nu
 }
 
 /** The set drawn: a plane mesh per face (its own UVs 0..1 across the face; W55: past its frame where drawnPast says, the UVs running on
- *  past 0..1 so a texture's edge is carried on), named by the face (`userData.face`). */
+ *  past 0..1 so a texture's edge is carried on), named by the face (`userData.face`). K8c: each block whole — its other sides planes of the
+ *  set's grey (`userData.block`, `userData.side`), a pavement's kerb and near end its texture folded down (D209, `userData.kerb`). */
 export function placeSet(ps: PlaceSetDoc, mat: THREE.Material, textured?: (id: string) => THREE.Material | null): THREE.Group {
   const g = new THREE.Group()
-  for (const f of setFaces(ps)) {
-    const [l, r, b, a] = drawnPast(ps, f)
-    const geo = new THREE.PlaneGeometry(f.w + l + r, f.h + b + a)
-    const cx = (f.w + r - l) / 2, cy = (f.h + a - b) / 2                     // the drawn plane's middle in the face's frame
-    if (l || r || b || a) {
-      const pos = geo.attributes.position, uv = geo.attributes.uv
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + cx) / f.w, (pos.getY(i) + cy) / f.h)
-      uv.needsUpdate = true
-    }
-    const m = new THREE.Mesh(geo, textured?.(f.id) ?? mat)
-    const n = normalOf(f)
-    const basis = new THREE.Matrix4().makeBasis(f.u, f.v, n)                  // the plane's +X along u, +Y along v, facing n
-    m.quaternion.setFromRotationMatrix(basis)
-    m.position.copy(f.origin).addScaledVector(f.u, cx).addScaledVector(f.v, cy)
+  for (const b of setBlocks(ps)) {
+    const f = sideFrame(b, b.inner)
+    const [l, r, bl, a] = drawnPast(ps, f)
+    const m = planeOf(f, textured?.(f.id) ?? mat, [l, r, bl, a])
     m.userData.face = f.id
     g.add(m)
-    if (ps.kind === 'street' && f.id.startsWith('pavement_')) for (const k of kerbOf(f)) g.add(foldMesh(k, m.material as THREE.Material, f.id))
+    const kerb = b.part === 'pavement' ? (b.pos[0] < 0 ? ['px', 'pz'] : ['nx', 'pz']) : []                // drawn as the pavement folded down
+    for (const side of SIDES) {
+      if (side === b.inner || kerb.includes(side)) continue
+      const o = planeOf(sideFrame(b, side), mat, [0, 0, 0, 0])
+      o.userData.block = b.id
+      o.userData.side = side
+      g.add(o)
+    }
+    if (b.part === 'pavement') for (const k of kerbOf(f)) g.add(foldMesh(k, m.material as THREE.Material, f.id))
   }
   return g
+}
+
+/** A face's plane (W55: drawn past its frame by [before, after, below, above] metres, the UVs running on past 0..1). */
+function planeOf(f: Face, mat: THREE.Material, [l, r, b, a]: [number, number, number, number]): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(f.w + l + r, f.h + b + a)
+  const cx = (f.w + r - l) / 2, cy = (f.h + a - b) / 2                       // the drawn plane's middle in the face's frame
+  if (l || r || b || a) {
+    const pos = geo.attributes.position, uv = geo.attributes.uv
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + cx) / f.w, (pos.getY(i) + cy) / f.h)
+    uv.needsUpdate = true
+  }
+  const m = new THREE.Mesh(geo, mat)
+  const n = normalOf(f)
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.u, f.v, n))   // the plane's +X along u, +Y along v, facing n
+  m.position.copy(f.origin).addScaledVector(f.u, cx).addScaledVector(f.v, cy)
+  return m
 }
 
 /** D209 (E76): a raised pavement's sides drawn closed — the kerb along its inner edge (looking at the road) and its near end (looking out

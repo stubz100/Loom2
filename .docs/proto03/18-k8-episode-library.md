@@ -7,7 +7,7 @@ groups and scenes go in as copies that remember their source; the crowd, walkers
 episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
 is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
 
-**K8a and K8b done 2026-12-03** (§5, §6). **Next: K8c** (D215: built sets as blocks, §4.1).
+**K8a, K8b and K8c done 2026-12-03** (§5–§7). **Next: K8d** (blocks edited; the street as a starter arrangement — §4.2), then K8e (the late entrant).
 
 ## 1. What exists
 
@@ -72,14 +72,27 @@ rig used it for the second place — so what goes and what stays needs the autho
 - **The drawing**: every block drawn as a box — its inner side textured, its other sides the set's grey — so a camera outside sees solid
   walls and fronts instead of a doll's house; the bake, the picture view's outlines and the coverage read the inner sides as today's faces.
 - **The fit** (`set_fit.py`) is unchanged: it reads a kind and its sizes from the picture; `place_set_from_fit` lays the blocks.
-- **The migration**: a set read without `blocks` (every set made before D215) gets them from its kind, sizes and parts at read; the next save
-  writes them. Its faces keep their ids and textures, so no place loses its bake, its Fills or its materials.
-- **What moves to the general parts**: the street's kerb folds (D209) and the drawn-past ground (W55) become blocks' own geometry; a block
+- **The migration**: a set without `blocks` of its own (every set made before D215, and every set until the author edits its blocks in
+  K8d) is laid from its kind, sizes and parts whenever it is read — nothing is rewritten, so a size changed on the picture re-lays the
+  blocks. Its faces keep their ids and textures, so no place loses its bake, its Fills or its materials. (As built in K8c: §7.)
+- **What moves to the general parts**: the street's kerb (D209) is the pavement block's own side (drawn with its texture folded down, as
+  before); the drawn-past ground (W55) stays a drawing past the floor's face, which keeps the face's frame (and its bake) as it was; a block
   can be moved, sized, added or removed in Clay like any object of the set (K8d), which is what makes Q9's street a starter arrangement of
   blocks with pictures on their faces rather than a kind.
 - **Waves**: K8c — the block record, the arrangements, the drawing, the migration (no place changes look but its outside); K8d — blocks
   edited in Clay, the street as a starter arrangement in the Library, the *Animate figure* fix for a figure that enters late (04 §6.3), the
   street-only paths retired with their tests moved to the general parts.
+
+### 4.2 The waves after K8c
+
+- **K8d — blocks edited; the street as an arrangement.** In World's set builder (where the faces, bakes and Fills live): the set's blocks
+  listed under its faces, each moved and sized by its fields, one added (a wall, a slab, a front) or removed — the first edit writes the
+  set's own `blocks`, and a new block's inner side is a new face, baked and filled as any; *Lay from the kind again* drops the set's own.
+  The street becomes a **starter arrangement** in the Library (a road, two pavements, rows of fronts, a far end — blocks, no picture),
+  dropped on a place without a picture and painted by Fill; the street-only paths blocks make general go, their tests moved.
+- **K8e — the late entrant** (04 §6.3; E76c): a figure that comes into view after a shot's first frame is performed from its first frame in
+  view — its reference placed by that frame's pose, the batches over the frames from there, the layer empty before them. Its own decision
+  first, and a rig on the GPU (E76c's two passers-by).
 
 ## 5. K8a as built (2026-12-03)
 
@@ -129,3 +142,25 @@ rig used it for the second place — so what goes and what stays needs the autho
     fingerprints as the group it is; the routes — not a group 422, a missing node 404, the list's ports, `/graphs/kinds` not shadowed);
   - e2e 112/112 alone: *the Library's groups as copies* (shot A's group saved — a copy of it now; shot B's Add ▾ › From the Library; A's group made
     wider and saved again, one item at revision 2; B's copy marked *lib ●*, *Copy again* takes the wider mask). Screenshot `k8b-library.png`.
+
+## 7. K8c as built (2026-12-03)
+
+- **The record:** `stages.py` `SetBlock` (an id — the face its inner side is —, a part, its bottom centre, its size, its turn, its inner side)
+  and `PlaceSet.blocks` (`None`: laid from the kind; a set's own once edited, K8d). A set made before K8c reads with `None` and is written
+  back as it was.
+- **The layout** (`frontend/src/suites/stage/placeSet.ts`): `blocksOf` lays each kind's blocks — a room's and a corridor's floor and ceiling
+  slabs (0.2 m) and four walls (0.2 m) outside the space; a street's road slab, its pavements 0.12 m high, its rows of fronts (1 m deep)
+  and its far end; open ground's floor slab and twelve backdrop panels (0.5 m) turned to face the middle. `sideFrame` gives any side of a
+  block as a face frame (its turn applied); `setFaces` is the blocks' inner sides — the faces the kinds gave before, to the micrometre for
+  every kind and part (tested against the old layout), so the bake, the picture view, the coverage and the Fills read them unchanged.
+- **The drawing:** `placeSet` draws every block whole — its inner side the face (textured, drawn past where W55 says), its other sides the
+  set's grey (`userData.block`, `.side`); a pavement's kerb and near end are its texture folded down (D209, as before). From outside, a
+  set is now solid: walls with their thickness, a ceiling slab, the fronts as blocks.
+- Tests:
+  - offline 1049 passed: `test_k8c_blocks.py` 2 (an old set reads with no blocks of its own and is written back as it was; a set's own blocks kept,
+    a block with no size or an unknown side refused, a stage's set keeping them);
+  - Vitest 882: `placeBlocks.test.ts` 2 (every kind, with parts on and off, sized as the fit sizes them, gives the faces it gave before;
+    every side of a block looks out of it; a set's own blocks read and drawn whole); `placeSet.test.ts` — a room's drawn box now includes
+    its walls and slabs;
+  - e2e 112/112 alone: *a place's set* — the bench's set drawn 0.4 m taller than its room (its floor and ceiling slabs); its bake, its Fills and
+    CW7's plate as before. Screenshot `cw6-bench.png`.

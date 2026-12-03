@@ -6,7 +6,7 @@
 // B1 (D159): one Bin — the layer and the Dock's drawer read this one store. A selection of many (a click, Ctrl, Shift, Select all; the
 // verbs act on all of it), up to four things pinned for compare, the tile size, and `reveal`: a thing opened in its home, selected.
 import { create } from 'zustand'
-import { http, unwrap } from '../../api/client'
+import { ApiError, http, unwrap } from '../../api/client'
 import type { Asset, BinThing, BinNode } from '../../api/types'
 import { onLoupe, postLoupe } from '../../frame/loupeLink'
 import { onRecords } from '../../store/records'
@@ -176,7 +176,13 @@ export const useBin = create<BinState>()((set, get) => ({
     if (query) { await get().search(query); return }
     if (!open) return
     const n = ++seq                                                  // the loaded window read again in one request (the scroll stays)
-    const r = await readPage(open, get().filter, null, Math.min(2000, Math.max(PAGE, get().items.length)), get().shelf)
+    let r
+    try { r = await readPage(open, get().filter, null, Math.min(2000, Math.max(PAGE, get().items.length)), get().shelf) } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404) || n !== seq) throw e
+      set({ open: null, items: [], path: '', total: 0, next: null })     // the open home is gone (a page deleted): the tree stays, nothing open
+      if (!tree) await get().loadTree()
+      return
+    }
     if (n !== seq) return
     set({ items: r.items, path: r.path, total: r.total, next: r.next, ...kept(r.items, get()) })
   },

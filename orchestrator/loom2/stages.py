@@ -204,6 +204,26 @@ class PlaceThing(BaseModel):
     cleaned: bool = False                          # the set picture is cleaned under it (its painted copy gone from the faces once baked again)
 
 
+class SetBlock(BaseModel):
+    """K8c (D215, proto03 18 §4.1): a block of a built set — its bottom centre, width × height × depth in metres, its turn about the vertical
+    (radians) and the side facing the space, which is the face `id` (baked, filled and named as a face is). A set keeps its own blocks once
+    the author edits them (K8d); until then its kind lays them (frontend `placeSet.blocksOf`)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    id: str = Field(min_length=1, max_length=80)
+    part: str = Field(min_length=1, max_length=40)
+    pos: list[float] = Field(min_length=3, max_length=3)
+    size: list[float] = Field(min_length=3, max_length=3)
+    yaw: float = 0.0
+    inner: Literal["px", "nx", "py", "ny", "pz", "nz"]
+
+    @field_validator("size")
+    @classmethod
+    def _positive(cls, v: list[float]) -> list[float]:
+        if any(not (0.0 < x <= 1000.0) for x in v):
+            raise ValueError("a block's size is above 0 and at most 1000 m each way")
+        return v
+
+
 class PlaceSet(BaseModel):
     """CW6 (04 §2): a place's set — a room, a street, a corridor or open ground, its sizes and parts (frontend placeSet.ts lays its faces
     out), its baked faces and the pictures they came from."""
@@ -219,6 +239,7 @@ class PlaceSet(BaseModel):
     clean_job_id: str | None = None                # D180: the clean under the things while it runs
     keep_fills_key: str | None = None              # D180: the picture was cleaned since the bake for this key — a bake for it again keeps the Fills
     model_id: str | None = None                    # D186: the set's painting model (the Library's card): its Fills and cleans. None = the defaults
+    blocks: list[SetBlock] | None = Field(None, max_length=200)   # K8c (D215): the set's own blocks (K8d); None: the ones its kind lays
 
 
 class StageObject(BaseModel):

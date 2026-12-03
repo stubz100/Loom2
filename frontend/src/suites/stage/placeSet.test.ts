@@ -32,8 +32,8 @@ describe("a place's set (CW6)", () => {
     const g = placeSet({ kind: 'room', sizes: { width: 4, depth: 4, height: 3 } }, new THREE.MeshBasicMaterial())
     g.updateMatrixWorld(true)
     const box = new THREE.Box3().setFromObject(g)
-    expect(box.min.toArray().map((v) => +v.toFixed(3) || 0)).toEqual([-2, 0, -2])
-    expect(box.max.toArray().map((v) => +v.toFixed(3))).toEqual([2, 3, 2])
+    expect(box.min.toArray().map((v) => +v.toFixed(3) || 0)).toEqual([-2.2, -0.2, -2.2])                // K8c: the walls and slabs stand 0.2 m outside
+    expect(box.max.toArray().map((v) => +v.toFixed(3))).toEqual([2.2, 3.2, 2])                         // the front wall off by default: nothing at +z
     const back = g.children.find((c) => c.userData.face === 'wall_back')!
     expect(new THREE.Vector3(0, 0, 1).applyQuaternion(back.quaternion).z).toBeCloseTo(1, 6)    // facing in (+Z)
   })

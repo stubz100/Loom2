@@ -2692,6 +2692,10 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   expect(bench.cameras[0].pos).toEqual((await ps())!.sources[0].camera.pos)
   await page.waitForTimeout(1500)                                                                // the faces' textures arrive
   await page.screenshot({ path: 'node_modules/.e2e/cw6-bench.png' })
+  // K8c (D215): the set drawn as blocks — a floor slab under the room and a ceiling slab over it: the drawn height is the room's and 0.4 m
+  const setId = (bench.objects[0] as unknown as { id: string }).id, height = (await ps())!.sizes.height
+  const drawnH = () => page.evaluate((x) => (window as unknown as { __loom2Stage: { heightOf: (id: string) => number | null } }).__loom2Stage.heightOf(x), setId)
+  await expect.poll(async () => (await drawnH()) ?? 0, { timeout: 10_000 }).toBeCloseTo(height + 0.4, 2)
 })
 
 /** RS6c: a free picture of the test's own (an import, in no shot's home) — "the newest image" of the shared project may be another
@@ -2959,10 +2963,11 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
   await expect(page.locator('.skel-parts h4')).toContainText(`${name}'s skeleton`)
   await expect(page.locator('.skel-parts .skel-row[data-row="neck"] .mono')).toContainText('cm')
   // a hip dragged down (SDPose put it high): let go, the body is fitted and kept (D191: no Fit again) — a longer torso, shorter legs
-  for (const k of [8, 11]) {                                                                          // by the white ring's edge (the figure's blue dot sits in its middle)
+  for (const [n, k] of [8, 11].entries()) {                                                           // by the white ring's edge (the figure's blue dot sits in its middle)
     const box = (await bench.locator(`.skel-ref circle.white[data-k="${k}"]`).first().boundingBox())!
     await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2); await page.mouse.down()
     await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2 + 25, { steps: 5 }); await page.mouse.up()
+    if (n === 0) await expect(bench.locator('[data-testid="skel-kept"]')).toContainText('1 point moved by hand')   // the refit landed before the next drag (under a full run's load it had not, and the second press read as a click: a lock)
   }
   await expect.poll(async () => (await prof()).body!.torso, { timeout: 10_000 }).toBeGreaterThan(fitted.torso)
   await expect(bench.locator('[data-testid="skel-kept"]')).toContainText('2 points moved by hand')
@@ -4311,8 +4316,10 @@ test("Draft, editing (K3c, D210/D211 · proto03 13): a node added from the Add m
   await expect(card('group')).toBeVisible()
   await expect(stack.locator('.d-group')).toHaveText('the move')
   await expect(stack.locator('.d-item[data-id="group/picture_to_clip"]')).toHaveAttribute('data-state', 'done')      // nothing turned stale
-  await card('group').dblclick()
-  await expect(editor).toHaveAttribute('data-path', 'group')
+  await expect(async () => {                                                                    // under a full run's load the two clicks can land too far apart
+    await card('group').dblclick()
+    await expect(editor).toHaveAttribute('data-path', 'group', { timeout: 3_000 })
+  }).toPass({ timeout: 20_000 })
   await expect(card('picture_to_clip')).toBeVisible()
   await expect(editor.locator('.d-crumbs')).toContainText('the move')
   await page.screenshot({ path: 'node_modules/.e2e/k3c-draft-group.png' })

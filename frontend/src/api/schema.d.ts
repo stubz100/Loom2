@@ -13779,6 +13779,8 @@ export interface components {
         "PlaceSet-Input": {
             /** Baked Key */
             baked_key?: string | null;
+            /** Blocks */
+            blocks?: components["schemas"]["SetBlock-Input"][] | null;
             /** Clean Job Id */
             clean_job_id?: string | null;
             /** Faces */
@@ -13816,6 +13818,8 @@ export interface components {
         "PlaceSet-Output": {
             /** Baked Key */
             baked_key: string | null;
+            /** Blocks */
+            blocks: components["schemas"]["SetBlock-Output"][] | null;
             /** Clean Job Id */
             clean_job_id: string | null;
             /** Faces */
@@ -15892,6 +15896,58 @@ export interface components {
             seen: number;
             /** Texel M */
             texel_m: number;
+        };
+        /**
+         * SetBlock
+         * @description K8c (D215, proto03 18 §4.1): a block of a built set — its bottom centre, width × height × depth in metres, its turn about the vertical
+         *     (radians) and the side facing the space, which is the face `id` (baked, filled and named as a face is). A set keeps its own blocks once
+         *     the author edits them (K8d); until then its kind lays them (frontend `placeSet.blocksOf`).
+         */
+        "SetBlock-Input": {
+            /** Id */
+            id: string;
+            /**
+             * Inner
+             * @enum {string}
+             */
+            inner: "px" | "nx" | "py" | "ny" | "pz" | "nz";
+            /** Part */
+            part: string;
+            /** Pos */
+            pos: number[];
+            /** Size */
+            size: number[];
+            /**
+             * Yaw
+             * @default 0
+             */
+            yaw?: number;
+        };
+        /**
+         * SetBlock
+         * @description K8c (D215, proto03 18 §4.1): a block of a built set — its bottom centre, width × height × depth in metres, its turn about the vertical
+         *     (radians) and the side facing the space, which is the face `id` (baked, filled and named as a face is). A set keeps its own blocks once
+         *     the author edits them (K8d); until then its kind lays them (frontend `placeSet.blocksOf`).
+         */
+        "SetBlock-Output": {
+            /** Id */
+            id: string;
+            /**
+             * Inner
+             * @enum {string}
+             */
+            inner: "px" | "nx" | "py" | "ny" | "pz" | "nz";
+            /** Part */
+            part: string;
+            /** Pos */
+            pos: number[];
+            /** Size */
+            size: number[];
+            /**
+             * Yaw
+             * @default 0
+             */
+            yaw: number;
         };
         /**
          * SetFace

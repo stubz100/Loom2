@@ -520,13 +520,20 @@ async def _final_layer_batch(q: JobQueue, job: JobRecord, recipe: I2V, clip_id: 
         if k >= len(batches) or batches[k].get("job_id") != job.id:
             return None
         batches[k]["clip_id"] = clip_id
-        return f, layer, batches, plan_batches(f.frames)
+        return f, layer, batches, plan_batches(f.frames, layer.start)          # D216: from its first frame in view
 
-    def stitched(batches: list[dict], frames: int, windowed: bool) -> Any:
+    def stitched(batches: list[dict], frames: int, windowed: bool, start: int, size: tuple[int, int]) -> Any:
         clips = ClipStore(q.ws)
         seqs = [[clips.frame_path(b["clip_id"], i) for i in range(clips.get(b["clip_id"]).frames)] for b in batches]
         store.update_layer(fid, lid, batches=batches)
-        return store.set_frames(fid, lid, stitch(seqs, frames), status="running", into="window/frames" if windowed else "frames")   # D163: its matte pastes it back
+        made = stitch(seqs, frames - start)
+        if start:                                                           # D216: the frames before it came in — empty (the matte finds nobody there)
+            from PIL import Image
+            blank = q.ws.temp_dir / "layer_blank" / f"{fid}_{lid}_{size[0]}x{size[1]}.png"
+            blank.parent.mkdir(parents=True, exist_ok=True)
+            Image.new("RGB", size, (128, 128, 128)).save(blank)
+            made = [blank] * start + made
+        return store.set_frames(fid, lid, made, status="running", into="window/frames" if windowed else "frames")   # D163: its matte pastes it back
 
     try:
         got = await asyncio.to_thread(landed)
@@ -541,7 +548,9 @@ async def _final_layer_batch(q: JobQueue, job: JobRecord, recipe: I2V, clip_id: 
             f = await asyncio.to_thread(store.add_job, fid, lid, nxt.id, status="running", batches=batches)
             job.log_tail.append(f"layer {lid}: batch {k + 1} of {len(plan)} queued ({nxt.id})")
         else:
-            f = await asyncio.to_thread(stitched, batches, f.frames, bool(layer.window))
+            from ..finals import WINDOW
+            size = WINDOW if layer.window else (f.size["w"], f.size["h"])
+            f = await asyncio.to_thread(stitched, batches, f.frames, bool(layer.window), layer.start, size)
             from ..recipes import matte_mode
             ms = layer.matte.model_dump() if getattr(layer, "matte", None) else {}           # RS6g (A32): the layer's matte settings, else E23b's
             mj = q.submit({"kind": "matte_sequence", "final_id": fid, "layer_id": lid, "mode": matte_mode(q.app.settings.variant), **ms},

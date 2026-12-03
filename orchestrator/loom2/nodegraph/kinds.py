@@ -416,9 +416,19 @@ def animate_spec(model_id: str | None, variant: str):
     return specs[0]
 
 
-def figure_batches(p: AnimateFigureProps, guide: Value) -> list[dict[str, int]]:
+def figure_batches(p: AnimateFigureProps, guide: Value, start: int = 0) -> list[dict[str, int]]:
     from ..finals import plan_batches
-    return plan_batches(p.frames or seq_len(guide))
+    return plan_batches(p.frames or seq_len(guide), start)
+
+
+def pose_start(paths: list[Path]) -> int:
+    """D216 (E76c): the first frame of a pose guide with a pose drawn on it — before it the figure is out of view (its guide black), and a
+    performance from frame 0 would run on no pose. 0 when the guide is a video (no frames to read) or posed from the start."""
+    for i, q in enumerate(paths):
+        with Image.open(q) as im:
+            if int(np.asarray(im.convert("L")).max()) > 32:
+                return i
+    return 0
 
 
 def figure_recipe(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str, batch: dict[str, int], clip_id: str | None) -> dict[str, Any]:
@@ -455,7 +465,8 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
     from ..finals import paste_back, stitch
     prepared = _figure_prepare(ctx, p, inputs, here)
     guide = inputs["guide"]
-    bs = figure_batches(p, guide)
+    start = pose_start(files(ctx, guide)) if guide.paths else 0              # D216: a figure coming in late is performed from its first posed frame
+    bs = figure_batches(p, guide, start)
     clips: list[str] = []
     jobs: list[str] = []
     seed = None
@@ -465,7 +476,7 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
         jobs.append(job["id"])
         seed = job.get("seed") if seed is None else seed
     n = p.frames or seq_len(guide)
-    got = stitch([_clip_files(ctx, c) for c in clips], n)
+    got = stitch([_clip_files(ctx, c) for c in clips], n - start)
     win_dir, out_dir = here / "window", here / "out"
     for d in (win_dir, out_dir):
         shutil.rmtree(d, ignore_errors=True)
@@ -473,6 +484,10 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
     wp, op = [], []
     gw, gh = guide.meta.get("size") or [848, 480]
     fw, fh = (p.frame_size or [gw, gh]) if p.window else (gw, gh)
+    if start:                                                            # D216: the frames before it came in — empty
+        blank = here / "blank.png"
+        Image.new("RGB", (int(gw), int(gh)), (128, 128, 128)).save(blank)
+        got = [blank] * start + got
     for i, src in enumerate(got):
         shutil.copyfile(src, win_dir / f"{i:04d}.png")
         wp.append(rel(ctx, win_dir / f"{i:04d}.png"))

@@ -7,7 +7,7 @@ groups and scenes go in as copies that remember their source; the crowd, walkers
 episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
 is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
 
-**K8a–K8d done 2026-12-03** (§5–§9). **Next: K8e** (the late entrant — its decision first, then a GPU rig).
+**K8a–K8e done 2026-12-03** (§5–§10) — **K8 closed 2026-12-03.**
 
 ## 1. What exists
 
@@ -90,7 +90,7 @@ rig used it for the second place — so what goes and what stays needs the autho
   set's own `blocks`, and a new block's inner side is a new face, baked and filled as any; *Lay from the kind again* drops the set's own.
   The street becomes a **starter arrangement** in the Library (a road, two pavements, rows of fronts, a far end — blocks, no picture),
   dropped on a place without a picture and painted by Fill; the street-only paths blocks make general go, their tests moved.
-- **K8e — the late entrant** (04 §6.3; E76c): a figure that comes into view after a shot's first frame is performed from its first frame in
+- **K8e — the late entrant ✓ (§10)** (04 §6.3; E76c): a figure that comes into view after a shot's first frame is performed from its first frame in
   view — its reference placed by that frame's pose, the batches over the frames from there, the layer empty before them. Its own decision
   first, and a rig on the GPU (E76c's two passers-by).
 
@@ -204,3 +204,33 @@ rig used it for the second place — so what goes and what stays needs the autho
   - Vitest 885; the readiness tests as before (a place with no set still owes its picture);
   - e2e 114/114 alone: *a starter street* — a place with no picture lays *A street*: six faces baked blank (seen 0, bad 1), six block rows; *Fill ▶*
     fills all six (the fake engine's); *Bench ▶* opens Clay on it. Screenshot `k8d-starter.png`.
+
+## 10. K8e as built (2026-12-03): the late entrant (D216)
+
+- A figure layer is performed from its **first frame whole in view** (`finals.first_in_view`: nose, hips and ankles seen, at least 24 px,
+  its feet in the frame) — `FinalLayer.start`. The reference is placed by that frame's pose; the batches are planned over the frames from
+  there (`plan_batches(n, start)`, the guide read from it — the chain's offset); the finisher stitches them and puts blank grey frames before
+  them (no picture, no matte); the matte check counts from there; a re-take from a batch keeps the layer's start.
+- **D163's window rule judged from there** (found by the rig): a window is used when it gives the figure at least the frame's pixels on
+  every frame — every frame of the shot, until now, so a passer-by the camera passed close by before he came in got none and was performed
+  full frame, 60 px tall. `layer_window(kps, n, size)` judges from the first frame in view; the frames before hold its window. A run finds
+  the window again when the rule's answer changed (a final made before it). The start is the first frame whole **in the frame**, then whole
+  in its window — never earlier, when the held window would cut the figure at its edge.
+- The Animate figure node (K3e) starts at its guide's first posed frame (`pose_start`), its batches from there, a blank before.
+- Known: a figure that comes in across the frame's edge appears when it is whole (a few frames late) — the plate shows nothing of it before.
+- Rig. On the K7d rig's copy of Followed (E76c's final, 161 frames, 848×480) — `engine/spikes/k8e_rig.py`, three runs, one GPU job at a time:
+
+  | run | woman (in view at 91) | man (in view at 120–122) |
+  | --- | --- | --- |
+  | 1 — start only | start 91, full frame: placed and walking, 60 px tall; matte clean | start 122, full frame, 60 px tall: Wan drew a second, close man in the empty frame and the matte took him (strays 38 of 39, the retry no better) |
+  | 2 — + the window judged from the start | start 88 (in the window), ×2.78: frames 88–90 cut by the window's edge (it is held from 91) | start 120, ×4.24: himself, walking, the paper under his arm; matte clean (cover ≥ 0.85) |
+  | 3 — + the start never before the frame's | start 91, ×2.78: whole; matte clean (cover ≥ 0.77) | (run 2's) |
+
+  Wan Animate 129 s (the woman, 73 frames, 8.8 GB) and 60 s (the man, 41 frames, 9.2 GB); a matte 35–43 s at 3 GB. Before (E76c): the
+  woman the reference standing full frame, the man the reference reading his paper close up, on every frame.
+- Seen on the way (not K8e's): the woman's matte leaves her shopping bags and the top of her bun out (Subject, BiRefNet) — her bags would
+  go in the composite.
+- Tests:
+  - offline 1055 passed (`test_k8e_late_entrant.py`: the batches from the start, the first frame in view, a guide's first posed frame, the run
+    placing by the start's pose and reading the guide from it, the window judged from the start, the start not before the frame's);
+  - Vitest 885, e2e 114/114 alone (nothing on the client changed but the run's answer, `RunQueued.start`).

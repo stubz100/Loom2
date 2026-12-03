@@ -9098,6 +9098,12 @@
             ],
             "title": "Source"
           },
+          "start": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
           "state": {
             "anyOf": [
               {
@@ -9223,6 +9229,7 @@
           "keys",
           "heal",
           "frames_done",
+          "start",
           "job_ids",
           "seed",
           "perform",
@@ -24699,6 +24706,11 @@
             "default": false,
             "title": "Side View",
             "type": "boolean"
+          },
+          "start": {
+            "default": 0,
+            "title": "Start",
+            "type": "integer"
           },
           "window": {
             "anyOf": [

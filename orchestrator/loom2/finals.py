@@ -146,6 +146,7 @@ class FinalLayer(BaseModel):
     keys: list[dict[str, Any]] = Field(default_factory=list)   # PF1: the filled plate's keyframes — [{frame, asset_id, filled, job_id, heal}] by frame
     heal: bool = False                             # PF1 (Q29): the frames between keyframes healed by small keyframes of their own
     frames_done: int = 0                           # the layer's own sequence on disk (`frames/`): the projected plate, a character's performance …
+    start: int = Field(0, ge=0)                     # D216 (K8e): the first frame the figure is whole in view — its performance begins there, the frames before it empty
     job_ids: list[str] = Field(default_factory=list)   # the jobs that made (or make) the layer
     seed: int = 0                                  # PS5c: a character layer's performance seed (a re-take takes another)
     perform: PerformSettings | None = None         # RS6d (A31): its performance's settings as last run (none: the defaults)
@@ -281,11 +282,15 @@ def check(f: Final) -> None:
                 raise ValueError(f"layer {x.id}: its {name} pass has {x.passes.get(name, 0)} frames, the final {f.frames}")
 
 
-def plan_batches(n: int) -> list[dict[str, int]]:
+def plan_batches(n: int, start: int = 0) -> list[dict[str, int]]:
     """A performance of n frames in Wan Animate's batches (E23a, W1): one batch of n frames (the model's 4k + 1 grid, at least 9) when it
     fits, else 77-frame batches, each after the first carrying the previous one's last 5 frames and reading the pose guide from where
     those 5 began (offsets 0, 77, 149, …: 72 new frames each). The last batch is only as long as the frames still owed plus the carry, on
-    the grid and at least 9 (AE4's follow-up, 2026-10-22: a second batch of 77 frames for the 4 an 81-frame shot needs cost ≈ 4 min a pass)."""
+    the grid and at least 9 (AE4's follow-up, 2026-10-22: a second batch of 77 frames for the 4 an 81-frame shot needs cost ≈ 4 min a pass).
+    D216 (K8e): `start` — a figure first whole in view at that frame is performed from there: the batches cover the frames from `start`, each
+    reading the pose guide from its offset shifted by `start`."""
+    if start:
+        return [{**b, "offset": b["offset"] + start} for b in plan_batches(max(1, n - start))]
     if n <= BATCH:
         m = max(9, n)
         return [{"frames": m + (-(m - 1) % 4), "offset": 0}]
@@ -451,6 +456,25 @@ def reference_for(v: Any, kps: list) -> tuple[str | None, bool, str | None, bool
     return v.anim_ref_asset_id, behind, None, False
 
 
+def whole_in_view(kp: list[list[float]] | None, w: int, h: int) -> bool:
+    """D216: the figure stands whole in the frame — its nose, hips and ankles seen, at least 24 px tall, its feet inside — as `place_reference`
+    needs it to place the reference by."""
+    import numpy as np
+    if not kp or len(kp) < 14:
+        return False
+    k = np.array(kp, dtype=np.float32)
+    if (k[[0, 8, 10, 11, 13], 2] <= 0).any():
+        return False
+    feet = (k[10, :2] + k[13, :2]) / 2
+    return float(np.linalg.norm(k[0, :2] - feet)) >= 24 and 0 <= feet[0] < w and 0 <= feet[1] <= h * 1.05
+
+
+def first_in_view(kps: list, w: int, h: int) -> int | None:
+    """D216 (E76c): the first frame the figure is whole in view, None when it never is — a passer-by who comes in late is performed from
+    there (the reference placed by that frame's pose), not from frame 0's empty pose."""
+    return next((i for i, kp in enumerate(kps) if whole_in_view(kp, w, h)), None)
+
+
 def place_reference(ref: Path, kp: list[list[float]] | None, w: int, h: int, out: Path, mirror: bool = False) -> bool:
     """E23c (D105): the animation reference placed where the figure starts — its cut-out scaled to the figure's height in the first frame
     (nose to ankles is 0.86 of the reference's figure) with its feet on the figure's, on the reference's own ground — so Wan Animate leaves
@@ -529,13 +553,17 @@ def figure_windows(kps: list, n: int) -> list[list[float]]:
     return out
 
 
-def layer_window(kps: list | None, n: int) -> list[list[float]]:
+def layer_window(kps: list | None, n: int, size: tuple[int, int] | None = None) -> list[list[float]]:
     """D163: the window a figure layer is performed in — when it gives the figure at least the frame's pixels on every frame (every figure
-    but a close shot cut by the frame, which stays at the frame); else none."""
+    but a close shot cut by the frame, which stays at the frame); else none. D216 (K8e): with the frame's size, judged from the figure's
+    first frame whole in view — the frames before it are not performed (a passer-by the camera passed close by before he came in, E76c),
+    and hold that frame's window."""
     if not kps or n <= 0:
         return []
-    wins = figure_windows(kps, n)
-    return wins if min(w[2] for w in wins) >= 1.0 else []
+    s = (first_in_view(kps[:n], *size) or 0) if size else 0
+    wins = figure_windows(kps[s:], n - s)
+    wins = [wins[0]] * s + wins
+    return wins if min(w[2] for w in wins[s:]) >= 1.0 else []
 
 
 def to_window(points: list | None, win: list[float]) -> list[list[float]]:
@@ -631,7 +659,8 @@ def matte_check(store: "FinalStore", f: "Final", lid: str, name: str = "matte") 
         return None
     gray = lambda p: np.asarray(Image.open(p).convert("L"), dtype=np.float32) / 255.0  # noqa: E731
     strays, covers, ratios, seen = [], [], [], 0
-    for i in range(f.frames):
+    start = next((x.start for x in f.layers if x.id == lid), 0)               # D216: before its first frame in view the layer is empty by design
+    for i in range(start, f.frames):
         a, b, m = dep / f"{i:04d}.png", bare / f"{i:04d}.png", mat / f"{i:04d}.png"
         if not (a.is_file() and b.is_file() and m.is_file()):
             continue
@@ -932,7 +961,7 @@ class FinalStore:
             x.passes = {name: len(files) for name, files in passes.get(x.id, {}).items()}
             x.keypoints = x.id in keypoints
             if x.kind == "figure":
-                x.window = layer_window(keypoints.get(x.id), f.frames)
+                x.window = layer_window(keypoints.get(x.id), f.frames, (f.size["w"], f.size["h"]))
         check(f)
         try:
             for x in f.layers:
@@ -990,7 +1019,7 @@ class FinalStore:
             x.passes = {name: len(files) for name, files in passes.get(x.id, {}).items()}
             x.keypoints = x.id in keypoints
             if x.kind == "figure":
-                x.window = layer_window(keypoints.get(x.id), new.frames)
+                x.window = layer_window(keypoints.get(x.id), new.frames, (new.size["w"], new.size["h"]))
         keep = self.kept_layers(old, new)
         olds = {x.id: x for x in old.layers}
         layers: list[FinalLayer] = []
@@ -1064,7 +1093,7 @@ class FinalStore:
             atomic_write_json(self.folder(fid) / lid / "keypoints.json", {"schema_version": 1, "frames": keypoints, "wholebody": wholebody or []})
             layer.keypoints = True
             from .boxes import layer_windows
-            layer.window = layer_windows(layer, keypoints, f.frames)       # D165: the author's keys survive the redraw
+            layer.window = layer_windows(layer, keypoints, f.frames, (f.size["w"], f.size["h"]))       # D165: the author's keys survive the redraw
         layer.passes, layer.body, layer.body_hashes = counts, body, list(body_hashes)
         f.revision += 1
         f.updated_at = utc_now()

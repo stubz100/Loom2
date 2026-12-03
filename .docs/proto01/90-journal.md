@@ -18996,3 +18996,26 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Q9's built street is now the street kind's blocks laid as a starter — no generator of its own.
 - Tests: offline 1050 passed, Vitest 885, e2e 114/114 alone; typecheck/lint/audits/agent docs clean.
 - Next: K8e (the late entrant — perform a figure from its first frame in view; its decision first, then a GPU rig on E76c's passers-by).
+
+## 2026-12-03 12:09 — K8e: the late entrant — a figure performed from its first frame in view, its window judged from there (D216; proto03 18 §10) — K8 closed
+
+- D216 (recorded before the work): a figure layer is performed from its first frame whole in view — the reference placed by that frame's
+  pose, the batches over the frames from there (`FinalLayer.start`, `plan_batches(n, start)`), blank grey frames before them, the matte
+  check from there; the Animate figure node from its guide's first posed frame.
+- The rig found a second half of the fault: D163's window rule judged every frame of the shot, so E76c's man (passed close by the camera
+  before he came in) got no window and was performed full frame, 60 px tall — Wan drew a second, close man in the empty frame and the matte
+  took him. The rule is now judged from the first frame in view (`layer_window(kps, n, size)`), and the start is never before the frame's
+  (a held window would cut the figure).
+- On the K7d rig's copy of Followed (E76c's final, 161 frames, 848×480) — `engine/spikes/k8e_rig.py`, three runs, one GPU job at a time:
+
+  | run | woman (in view at 91) | man (in view at 120–122) |
+  | --- | --- | --- |
+  | 1 — start only | start 91, full frame: placed and walking, 60 px tall; matte clean | start 122, full frame, 60 px tall: Wan drew a second, close man in the empty frame and the matte took him (strays 38 of 39, the retry no better) |
+  | 2 — + the window judged from the start | start 88 (in the window), ×2.78: frames 88–90 cut by the window's edge (it is held from 91) | start 120, ×4.24: himself, walking, the paper under his arm; matte clean (cover ≥ 0.85) |
+  | 3 — + the start never before the frame's | start 91, ×2.78: whole; matte clean (cover ≥ 0.77) | (run 2's) |
+
+  Wan Animate 129 s (the woman, 73 frames, 8.8 GB) and 60 s (the man, 41 frames, 9.2 GB); a matte 35–43 s at 3 GB. Before (E76c): the
+  woman the reference standing full frame, the man the reference reading his paper close up, on every frame.
+- Seen: the woman's matte leaves her shopping bags out (Subject, BiRefNet) — for a later look at the matte, not K8e's.
+- Tests: offline 1055 passed, Vitest 885, e2e 114/114 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated (`RunQueued.start`).
+- K8 closed (K8a–K8e). Next: K9 (Properties, command search, adjust last).

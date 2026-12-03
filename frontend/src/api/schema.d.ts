@@ -9381,6 +9381,11 @@ export interface components {
             seed: number;
             /** Source */
             source: string | null;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
             /** State */
             state: string | null;
             /**
@@ -15513,6 +15518,11 @@ export interface components {
              * @default false
              */
             side_view?: boolean;
+            /**
+             * Start
+             * @default 0
+             */
+            start?: number;
             /** Window */
             window?: number | null;
         };

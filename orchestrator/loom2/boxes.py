@@ -122,10 +122,10 @@ def heads_from(keys: list[dict[str, float]], n: int, w: int, h: int) -> list[tup
     return out
 
 
-def layer_windows(layer: "FinalLayer", kps: list | None, n: int) -> list[list[float]]:
+def layer_windows(layer: "FinalLayer", kps: list | None, n: int, size: tuple[int, int] | None = None) -> list[list[float]]:
     """The windows the layer is performed in: its keys' when the author set them, none when they removed it, else D163's rule."""
     if layer.window_keys is None:
-        return layer_window(kps, n)
+        return layer_window(kps, n, size)
     return windows_from(layer.window_keys, n) if layer.window_keys else []
 
 

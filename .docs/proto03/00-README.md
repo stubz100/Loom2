@@ -32,8 +32,9 @@ Started 2026-11-29 at `a685edc`. **Status:**
   2026-12-02**. K8 (the episode bench and the library — [18](18-k8-episode-library.md)) under way: D214 (the author, Q13 / Q14: a strip is
   a fixed copy that offers the shot's newer output; any state can be a strip); K8a (movie strips) and K8b (the Library's groups as copies)
   done 2026-12-03; D215 (the author, Q15: every built set becomes blocks) and K8c (built sets laid and drawn as blocks, every face as it
-  was), K8d-1 (a set's blocks edited in World's set builder) and K8d-2 (a starter laid from a kind, baked blank, painted by Fill) done
-  2026-12-03. **Next: K8e** (the late entrant).
+  was), K8d-1 (a set's blocks edited in World's set builder), K8d-2 (a starter laid from a kind, baked blank, painted by Fill) and K8e
+  (D216: a figure performed from its first frame in view, its window judged from there — rig on E76c's passers-by) done 2026-12-03 —
+  **K8 closed 2026-12-03**. **Next: K9** (Properties, command search, adjust last).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

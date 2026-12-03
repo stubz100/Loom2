@@ -483,6 +483,7 @@ class RunQueued(BaseModel):
     side_view: bool = False                        # D175: its frames mostly a side profile — performed from the version's side view
     mirrored: bool = False                         # D175: … turned to face the way the layer faces (the side view is made facing left)
     window: float | None = None                    # D163: performed in its own window — how many times larger the figure is there (the least over the shot)
+    start: int = 0                                 # D216: the first frame the figure is whole in view — performed from there, the layer empty before it
 
 
 @router.post("/finals/{fid}/layers/{lid}/run", response_model=RunQueued)
@@ -491,7 +492,7 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     starts (E23c: no ghost), Wan Animate Move on the layer's pose sequence in 77-frame batches (E23a W1), each batch queuing the next.
     A run again is a re-take of this layer alone."""
     from ..catalogue import Catalogue  # noqa: F401  (typing)
-    from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, WINDOW, character_recipe, layer_window, place_reference, plan_batches, reference_chosen, to_window
+    from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, WINDOW, character_recipe, first_in_view, layer_window, place_reference, plan_batches, reference_chosen, to_window
     from ..origin import JobOrigin
     from ..story import StoryStore, compose_sheet
     from ..models import registry
@@ -542,14 +543,19 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
         if layer.window_sig and layer.window_sig != sig(layer.window or []):  # D165: the kept batches were made in the old window
             raise HTTPException(422, f"{layer.name}'s window changed since it was performed — re-take the whole layer")
         return await _retake_from(svc, store, f, layer, body, spec.id, prompt, anim_ref)
-    if layer.window is None:                                                  # D163: a final made before it — its window found now (D165: or its keys')
-        from ..boxes import layer_windows
-        layer.window = layer_windows(layer, kps, f.frames)
-        f = await asyncio.to_thread(store.update_layer, fid, lid, window=layer.window)
+    from ..boxes import layer_windows
+    wins = layer_windows(layer, kps, f.frames, (f.size["w"], f.size["h"]))    # D163: its window found now (D165: or its keys'); D216: from its first frame in view
+    if wins != layer.window:                                                  # a final made before either rule
+        layer.window = wins
+        f = await asyncio.to_thread(store.update_layer, fid, lid, window=wins)
     win = layer.window[0] if layer.window else None                           # D163 (E43): the whole figure in a window of its own
     w, h = WINDOW if win else (f.size["w"], f.size["h"])
     folder = store.folder(fid) / lid
-    kp = to_window(kps[0], win) if win and kps else (kps or [None])[0]
+    seen = [to_window(k, layer.window[min(i, len(layer.window) - 1)]) if layer.window else k for i, k in enumerate(kps or [])]
+    s0 = first_in_view(kps or [], f.size["w"], f.size["h"]) or 0             # D216 (E76c): a figure coming in late is performed from its first frame in view —
+    start = s0 + (first_in_view(seen[s0:], w, h) or 0)                       # in the frame first (the windows before it hold its window, K8e's rig), then in the window
+    layer.start = start
+    kp = seen[start] if seen else None
     placed_png = folder / "reference.png"
     try:
         placed = await asyncio.to_thread(place_reference, cat.abs_path(ref), kp, w, h, placed_png, mirror)
@@ -568,7 +574,7 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     await asyncio.to_thread(home_now, getattr(svc, "groups", None), getattr(svc, "ws", None), g)   # W57: not in Imports
     seed = layer.seed if body.seed is None else body.seed
     layer.reference_asset_id, layer.guide_asset_id, layer.seed = ref_id, g.id, seed
-    plan = plan_batches(f.frames)
+    plan = plan_batches(f.frames, start)
     try:
         jobs = svc.queue.submit(character_recipe(f, layer, spec.id, prompt, plan[0], None), stage=body.stage,
                                 origin=JobOrigin(suite="stage", surface=FINAL_LAYER_SURFACE, ref=fid, payload={"layer": lid, "batch": 0, "batches": len(plan), "prompt": prompt}))
@@ -579,12 +585,12 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     await svc.queue.flush()
     from ..boxes import sig
     f = await asyncio.to_thread(store.add_job, fid, lid, jobs[0].id, status="queued", error=None, seed=seed, reference_asset_id=ref_id, guide_asset_id=g.id,
-                                batches=[{"k": 0, "job_id": jobs[0].id, "clip_id": None}], frames_done=0, window_sig=sig(layer.window or []))
+                                batches=[{"k": 0, "job_id": jobs[0].id, "clip_id": None}], frames_done=0, window_sig=sig(layer.window or []), start=start)
     f = await _retire(svc, store, fid, lid, body.then_owed)
     svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
     return {"job_id": jobs[0].id, "batches": len(plan), "reference_asset_id": ref_id, "placed": placed, "from_behind": behind,
             "back_view": behind and anim_ref == v.anim_ref_back_asset_id, "side_view": bool(facing), "mirrored": mirror,
-            "window": round(min(x[2] for x in layer.window), 2) if layer.window else None}
+            "window": round(min(x[2] for x in layer.window), 2) if layer.window else None, "start": start}
 
 
 async def _guide_video(cat, store: FinalStore, f: Final, lid: str):
@@ -674,7 +680,7 @@ async def _retake_from(svc, store: FinalStore, f: Final, layer: FinalLayer, body
     from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, character_recipe, plan_batches
     from ..origin import JobOrigin
     k = body.from_batch
-    plan = plan_batches(f.frames)
+    plan = plan_batches(f.frames, layer.start)                                # D216: the batches from its first frame in view
     kept = [dict(b) for b in layer.batches[:k]]
     if k >= len(plan):
         raise HTTPException(422, f"{layer.name} has {len(plan)} batch{'es' if len(plan) != 1 else ''}")
@@ -1011,7 +1017,7 @@ def _boxes(store: FinalStore, f: Final) -> dict:
         if x.kind != "figure" or not x.keypoints:
             continue
         kps = store.keypoints(f.id, x.id)
-        wins = x.window if x.window is not None else layer_windows(x, kps, n)
+        wins = x.window if x.window is not None else layer_windows(x, kps, n, (w, h))
         heads = layer_heads(x, kps, n, w, h)
         w_offer, h_offer = simplify(window_track(kps, n), "h", h), simplify(head_track(kps, n, w, h), "side", h)
         mode = lambda keys: "auto" if keys is None else "keys" if keys else "none"  # noqa: E731
@@ -1074,7 +1080,7 @@ async def final_layer_boxes(svc: Svc, fid: str, lid: str, body: BoxesBody):
         raise HTTPException(422, str(e))
     if "window_keys" in patch:
         kps = await asyncio.to_thread(store.keypoints, fid, lid)
-        patch["window"] = layer_windows(layer.model_copy(update={"window_keys": patch["window_keys"]}), kps, f.frames)
+        patch["window"] = layer_windows(layer.model_copy(update={"window_keys": patch["window_keys"]}), kps, f.frames, (f.size["w"], f.size["h"]))
     f = await asyncio.to_thread(store.update_layer, fid, lid, **patch)
     svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
     return await asyncio.to_thread(_boxes, store, f)

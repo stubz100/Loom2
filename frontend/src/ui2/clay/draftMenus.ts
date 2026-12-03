@@ -30,12 +30,16 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
   for (const { kind, socket } of fits) {
     items.push({ label: `${kind.label}${kind.gpu ? ' · GPU' : ''}`, run: () => void st.addNode(kind.name, pos, wire ? { node: wire.node, socket: wire.socket, from: wire.from, mine: socket } : undefined) })
   }
+  if (!wire && st.library.length) {                                                         // K8b (Q4): a copy of a Library item, remembering it
+    items.push({ sep: true }, { heading: 'From the Library' })
+    for (const x of st.library) items.push({ label: `${x.name} · ${x.nodes} node${x.nodes === 1 ? '' : 's'}`, run: () => void st.addFromLibrary(x.id, pos) })
+  }
   useMenu.getState().show(scr.clientX, scr.clientY, items)
 }
 
 export function nodeMenu(e: Screen & { preventDefault?: () => void }, flat: string, isGroup: boolean): void {
   activeGraph().getState().setTarget({ node: flat })
-  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }] : []), { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
+  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }] : []), { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
 }
 
 export function edgeMenu(e: Screen, node: string, input: string): void {

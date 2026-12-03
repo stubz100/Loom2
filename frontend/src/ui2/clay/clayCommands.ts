@@ -1,8 +1,9 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, RefreshCw, Unlink, X } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split } from './draftStore'
+import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
@@ -20,6 +21,8 @@ const nodeTarget = () => d().target?.node ?? d().selected
 const chosenFlat = () => d().chosen.map((id) => flatOf(d().path, id))
 const removable = () => { const t = d().target?.node, ch = chosenFlat(); return t ? (ch.includes(t) ? ch : [t]) : ch.length ? ch : d().selected ? [d().selected!] : [] }
 const groupable = () => { const ch = d().chosen, t = d().target?.node; return ch.length ? ch : t && split(t).path.join('/') === d().path.join('/') ? [split(t).id] : [] }
+const libNode = () => { const t = nodeTarget(); return t ? nodeAt(d().graph, t) : null }
+const libItem = () => { const s = libNode()?.source; return s ? d().library.find((x) => x.id === s.library_id) ?? null : null }
 const keyT = () => d().keyTarget
 const keyNode = () => { const t = keyT(); return t ? nodeAt(d().graph, t.node) : null }
 const keyable = () => { const t = keyT(), n = keyNode(); return !!t && !!n && isKeyable(d().kinds, n.kind, t.prop) }
@@ -74,6 +77,12 @@ registerCommands([
   { id: 'clay.draft.prop.clear', scope: 'clay', label: 'Clear key', icon: X, placement: ['inspector', 'context'],
     when: () => { const t = keyT(); return drafting() && !!t && !!keysOf(keyNode())[t.prop]?.some((k) => k.frame === d().keyFrame) },
     hint: "the setting's key at the Inspector's frame taken away (its last key: the setting takes one value again)", run: () => { const t = keyT(); if (t) void d().clearKey(t.node, t.prop) } },
+  // K8b (proto03 18 §3, Q4): the Library of groups — a group saved there; a copy (dropped in from Add ▾) copied again from it
+  { id: 'clay.draft.toLibrary', scope: 'clay', label: 'Save to the Library…', icon: Library, placement: ['context', 'inspector'], when: () => drafting() && libNode()?.kind === GROUP,
+    hint: "the group's nodes and settings kept in the project's Library — none of this shot's takes; Add ▾ › From the Library drops a copy of it into any graph; a copy saves over its own item", run: () => { const t = nodeTarget(); if (t) void d().saveToLibrary(t) } },
+  { id: 'clay.draft.copyAgain', scope: 'clay', label: 'Copy again from the Library', icon: RefreshCw, placement: ['context', 'inspector'], when: () => drafting() && !!libItem(),
+    why: () => (libNode()?.source && !libItem() ? 'its Library item was taken out — the copy stays as it is' : null),
+    hint: "the copy replaced by its Library item as it is now — its wires kept by port name; what it made here goes with the old copy", run: () => { const t = nodeTarget(); if (t) void d().copyAgain(t) } },
   { id: 'clay.draft.unwire', scope: 'clay', label: 'Remove the wire', icon: Unlink, placement: ['context'], when: () => drafting() && !!d().target?.edge,
     run: () => { const e = d().target?.edge; if (e) void d().unwire(e.node, e.input) } },
   { id: 'clay.draft.group', scope: 'clay', label: 'Group…', icon: Group, placement: ['panel', 'context'], when: () => drafting() && groupable().length > 0,

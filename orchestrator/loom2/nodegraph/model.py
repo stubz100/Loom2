@@ -55,6 +55,14 @@ class NodeKey(BaseModel):
     ease: Literal["linear", "ease", "hold"] = "ease"
 
 
+class NodeSource(BaseModel):
+    """K8b (Q4): where a copy came from — a Library item and the revision it was copied at. Lineage only: not fingerprinted, and changing
+    the item changes no copy (*Copy again from the Library* is the author's)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    library_id: str
+    revision: int = 1
+
+
 class Node(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
     id: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
@@ -67,6 +75,7 @@ class Node(BaseModel):
     picked: int | None = Field(None, ge=0)        # K3c: the take picked (its index) — the node holds it: what it feeds reads that take, whatever changes above
     at: list[float] | None = Field(None, min_length=2, max_length=2)   # K3c: where the node editor shows it (x, y); none: laid out by depth. Not fingerprinted
     keys: dict[str, list[NodeKey]] = Field(default_factory=dict)         # K7d: a keyable setting's keys (its name → keys); none: the setting's one value
+    source: NodeSource | None = None                                     # K8b: a group copied from the Library — where from (not fingerprinted)
 
 
 class Graph(BaseModel):

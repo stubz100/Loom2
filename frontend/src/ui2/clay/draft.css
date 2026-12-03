@@ -69,3 +69,6 @@
 .d-keytrack { position: relative; flex: 1; min-width: 0; display: flex; }
 .d-keytrack input[type=range] { flex: 1; min-width: 0; }
 .d-keymark { position: absolute; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: var(--accent); cursor: pointer; }
+/* K8b: a copy of a Library item, and its mark when the item moved on */
+.d-node .d-lib { white-space: nowrap; margin-left: 4px; padding: 0 4px; font-size: 9.5px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg3); }
+.d-node .d-lib.newer { border-color: var(--accent); color: var(--accent); }

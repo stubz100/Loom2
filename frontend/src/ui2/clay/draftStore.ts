@@ -69,7 +69,15 @@ export interface DraftState {
   setKeyTarget: (t: { node: string; prop: string } | null) => void
   keyProp: (flat: string, prop: string, value: number) => Promise<boolean>
   clearKey: (flat: string, prop: string) => Promise<boolean>
+  // K8b (proto03 18 §3, Q4): the project's Library of groups — a group saved there, a copy dropped in (remembering its source), copied again
+  library: LibraryItem[]
+  loadLibrary: () => Promise<void>
+  saveToLibrary: (flat: string) => Promise<boolean>
+  addFromLibrary: (lid: string, at?: Pos) => Promise<string | null>
+  copyAgain: (flat: string) => Promise<boolean>
 }
+/** K8b: a Library item as the Add menu lists it. */
+export interface LibraryItem { id: string; name: string; revision: number; nodes: number; inputs: Record<string, string>; outputs: string[]; updated_at: string }
 
 const msg = (e: unknown) => String((e as { detail?: string })?.detail ?? (e as Error)?.message ?? e)
 const toast = (t: string) => useSession.getState().toast(t, 'error')
@@ -90,11 +98,12 @@ function makeGraphStore(role: 'draft' | 'post') {
   /** The level's node (at the editor's level) in a copy being edited. */
   const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
   return {
-    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null, keyFrame: 0, keyTarget: null,
+    role, reads: [], gid: null, graph: null, plan: null, kinds: [], selected: null, path: [], chosen: [], target: null, error: null, keyFrame: 0, keyTarget: null, library: [],
     load: async (gid) => {
       if (gid === get().gid && get().graph) return
       set({ gid, graph: null, plan: null, selected: null, path: [], chosen: [], target: null, error: null })
       if (!get().kinds.length) void unwrap(http.GET('/graphs/kinds')).then((kinds) => set({ kinds })).catch(() => undefined)
+      void get().loadLibrary()
       if (gid) await get().refresh()
     },
     refresh: async () => {
@@ -139,6 +148,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       } catch (e) { if (!quiet) toast(`New draft: ${msg(e)}`) }   // K3e: the migration on open says nothing when there is nothing to make it from
     },
     onGraphUpdated: (d) => {
+      if (d.event === 'library') { void get().loadLibrary(); return }                 // K8b: an item saved or taken out
       if (!d.id || (d.id !== get().gid && !get().reads.includes(d.id))) return   // K4b: a graph it reads moved — its reader may be stale
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
@@ -166,7 +176,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       let id: string | null = null
       const ok = await get().edit((nodes) => {
         id = freeId(nodes, kind)
-        const n: GraphNode = { id, kind, label: null, props: {}, inputs: {}, takes: [], graph: null, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null, keys: {} }
+        const n: GraphNode = { id, kind, label: null, props: {}, inputs: {}, takes: [], graph: null, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null, keys: {}, source: null }
         if (wire?.mine && wire.from === 'out') n.inputs[wire.mine] = { node: wire.node, out: wire.socket }       // a wire dropped from an output: the new node reads it
         nodes.push(n)
         if (wire?.mine && wire.from === 'in') at(nodes, wire.node).inputs[wire.socket] = { node: id, out: wire.mine }   // from an input: the new node feeds it
@@ -224,6 +234,51 @@ function makeGraphStore(role: 'draft' | 'post') {
     setKeyTarget: (t) => set({ keyTarget: t }),
     keyProp: (flat, prop, value) => { const { path, id } = split(flat); return get().edit((nodes) => putKey(at(nodes, id), prop, get().keyFrame, value), path) },
     clearKey: (flat, prop) => { const { path, id } = split(flat); return get().edit((nodes) => dropKey(at(nodes, id), prop, get().keyFrame), path) },
+    loadLibrary: async () => { try { set({ library: (await unwrap(http.GET('/graphs/library'))) as LibraryItem[] }) } catch { /* no project */ } },
+    saveToLibrary: async (flat) => {
+      const { gid, graph } = get()
+      const n = nodeAt(graph, flat)
+      if (!gid || !n || n.kind !== GROUP) return false
+      const mine = n.source ? get().library.find((x) => x.id === n.source!.library_id) : undefined   // a copy saves over its own item (the others are offered it)
+      const name = await askText({ title: mine ? `Save “${mine.name}” to the Library again` : 'Save to the Library',
+        text: mine ? 'The item becomes this group as it is now; every other copy of it shows that the Library has a newer one (Copy again takes it).'
+          : "The group as it is now — its nodes and their settings, none of this shot's takes. Dropped into another graph it is a copy that remembers it.",
+        placeholder: "the group's name", initial: mine?.name ?? (n.label || 'a group') })
+      if (!name?.trim()) return false
+      try {
+        const item = await unwrap(http.POST('/graphs/library', { body: { graph_id: gid, node: flat, name: name.trim(), item: mine?.id ?? null } }))
+        await get().loadLibrary()
+        const { path, id } = split(flat)
+        return get().edit((nodes) => { at(nodes, id).source = { library_id: item.id, revision: item.revision } }, path)   // this group is now a copy of it
+      } catch (e) { toast(`Save to the Library: ${msg(e)}`); return false }
+    },
+    addFromLibrary: async (lid, pos) => {
+      let item
+      try { item = await unwrap(http.GET('/graphs/library/{lid}', { params: { path: { lid } } })) } catch (e) { toast(`From the Library: ${msg(e)}`); return null }
+      let id: string | null = null
+      const ok = await get().edit((nodes) => {
+        id = freeId(nodes, GROUP)
+        nodes.push({ id, kind: GROUP, label: item.name, props: {}, inputs: {}, takes: [], graph: item.graph, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null, keys: {},
+          source: { library_id: item.id, revision: item.revision } })
+      })
+      if (ok && id) set({ selected: flatOf(get().path, id) })
+      return ok ? id : null
+    },
+    copyAgain: async (flat) => {
+      const n = nodeAt(get().graph, flat)
+      const lid = n?.source?.library_id
+      if (!n || !lid) return false
+      let item
+      try { item = await unwrap(http.GET('/graphs/library/{lid}', { params: { path: { lid } } })) } catch (e) { toast(`Copy again: ${msg(e)}`); return false }
+      const ports = Object.keys(((item.graph.nodes.find((x) => x.kind === GROUP_IN)?.props as { ports?: Record<string, string> } | undefined)?.ports) ?? {})
+      const { path, id } = split(flat)
+      return get().edit((nodes) => {
+        const x = at(nodes, id)
+        x.graph = item.graph                                                           // the item as it is now; this shot's takes inside go with the old copy
+        x.inputs = Object.fromEntries(Object.entries(x.inputs).filter(([p]) => ports.includes(p)))   // its wires kept by port name
+        x.source = { library_id: item.id, revision: item.revision }
+      }, path)
+    },
   }
   })
 }

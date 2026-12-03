@@ -7,7 +7,7 @@ groups and scenes go in as copies that remember their source; the crowd, walkers
 episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
 is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
 
-**K8a done 2026-12-03** (§5). **Next: K8b** (the library's groups as copies).
+**K8a and K8b done 2026-12-03** (§5, §6). **Next: K8c** (D215: built sets as blocks, §4.1).
 
 ## 1. What exists
 
@@ -42,7 +42,8 @@ is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-wal
   remembering its source (`Node.source`: the item and its revision). Changing the item changes no shot (Q4).
 - **Copy again from the Library** on the copy's right-click replaces its graph with the item's as it is now (its wires kept by port name);
   the copy shows a dot when the item has moved on.
-- K0's crowd group is the first item: the K7d rig saves it and drops it into a second shot.
+- K0's crowd group goes in the same way: its nodes grouped (*Group…*), *Save to the Library…*, then *Add ▾ › From the Library* in the next
+  crowded shot — no code of its own.
 
 ## 4. K8c: built sets as blocks (Q9, Q15 → D215)
 
@@ -106,3 +107,25 @@ rig used it for the second place — so what goes and what stays needs the autho
   - e2e *movie strips*: a draft strip; a newer take marks it *older* with *newer draft · Update ▸*; *Assemble* again lists it and leaves the
     clip; *Update ▸* takes it; marked final, the strip and the Shots bin read *final*. Screenshot `k8a-strips.png`. The Flow and U7b scenarios
     read the new wording.
+
+## 6. K8b as built (2026-12-03)
+
+- **The record:** `nodegraph/library.py` — `LibraryGroup` (an id `lib_…`, a name, a revision, the group's own graph with nothing of a shot:
+  `clean` drops every take and held take, inside its groups too; where it was saved from, as lineage), kept under `graphs/library/<id>.json`
+  through fsio. `Node.source` (`NodeSource`: the item and the revision it was copied at) on a copy — not fingerprinted, so a copy makes what
+  the group it is makes.
+- **The routes:** `GET /graphs/library` (the items with their ports and size), `GET /graphs/library/{lid}`, `POST /graphs/library` (a group
+  of a graph by its flat id; `item` replaces that item, its revision bumped), `DELETE /graphs/library/{lid}` (the copies stay as they are).
+  Each broadcasts `graph.updated` with `event: library`, and the Draft and Post stores read the list again.
+- **The screen** (Draft and Post):
+  - a group's right-click and Inspector: *Save to the Library…* (named; the group becomes a copy of the new item) — a copy saves over its
+    own item, and every other copy of it is then marked;
+  - *Add ▾* lists *From the Library* (each item with its size); one picked is a copy — a group node holding the item's graph, its source set;
+  - a copy's card shows *lib*, and *lib ●* when its item has a newer revision; *Copy again from the Library* (right-click, Inspector)
+    replaces its graph with the item's, its wires kept by port name, the source's revision brought up; greyed, with why, once its item
+    was taken out.
+- Tests:
+  - offline 1047 passed: `test_k8b_library.py` 3 (an item keeps nothing of the shot, saved again over itself, listed, taken out; a copy
+    fingerprints as the group it is; the routes — not a group 422, a missing node 404, the list's ports, `/graphs/kinds` not shadowed);
+  - e2e 112/112 alone: *the Library's groups as copies* (shot A's group saved — a copy of it now; shot B's Add ▾ › From the Library; A's group made
+    wider and saved again, one item at revision 2; B's copy marked *lib ●*, *Copy again* takes the wider mask). Screenshot `k8b-library.png`.

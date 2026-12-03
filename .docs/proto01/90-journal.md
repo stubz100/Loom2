@@ -18939,3 +18939,15 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   older take is now offered the shot's best whatever it is, and tagged *older*.
 - Tests: offline 1044 passed, Vitest 880, e2e 111/111 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K8b (the library's groups as copies), then K8c (D215: built sets as blocks — its design in 18 §4.1 first).
+
+## 2026-12-03 06:45 — K8b: the Library's groups as copies — Save to the Library…, Add ▾ › From the Library, Copy again (Q4; proto03 18 §3, §6)
+
+- `nodegraph/library.py`: a group kept in the project's Library (`graphs/library/<id>.json`) with nothing of the shot it came from; saved
+  again over itself (its revision bumped). `Node.source` on a copy, not fingerprinted. Routes to list, read, save and take out an item.
+- Draft and Post: *Save to the Library…* on a group (it becomes a copy of the item; a copy saves over its own item), *Add ▾ › From the
+  Library* (a copy that remembers its source), the copy's *lib* mark and *lib ●* when its item is newer, *Copy again from the Library*
+  (its wires kept by port name; greyed with why when the item was taken out).
+- 18 §3 no longer says the rig saves K0's crowd group: that takes no code — its nodes grouped, saved, dropped into the next shot — and is the
+  author's step.
+- Tests: offline 1047 passed, Vitest 880, e2e 112/112 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K8c (D215: built sets as blocks — the block record, the arrangements, the drawing, the migration).

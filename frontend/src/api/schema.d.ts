@@ -1915,6 +1915,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/graphs/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Graphs Library
+         * @description K8b (proto03 18 §3, Q4): the project's Library of node groups.
+         */
+        get: operations["graphs_library_graphs_library_get"];
+        put?: never;
+        /**
+         * Graphs Library Save
+         * @description K8b: *Save to the Library…* — a group kept as an item, nothing of the shot with it (no takes, nothing held); *Save to the Library
+         *     again* names the item it replaces.
+         */
+        post: operations["graphs_library_save_graphs_library_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/graphs/library/{lid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graphs Library Get */
+        get: operations["graphs_library_get_graphs_library__lid__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Graphs Library Delete
+         * @description K8b: an item taken out of the Library — the copies in the graphs stay as they are (Q4).
+         */
+        delete: operations["graphs_library_delete_graphs_library__lid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/graphs/{gid}": {
         parameters: {
             query?: never;
@@ -12186,6 +12232,54 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** LibraryGroup */
+        LibraryGroup: {
+            /** Created At */
+            created_at: string;
+            /** From Graph */
+            from_graph: string | null;
+            /** From Node */
+            from_node: string | null;
+            graph: components["schemas"]["Graph-Output"];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * LibraryGroupSummary
+         * @description K8b: a Library item as the Add menu lists it.
+         */
+        LibraryGroupSummary: {
+            /** Id */
+            id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: string;
+            };
+            /** Name */
+            name: string;
+            /** Nodes */
+            nodes: number;
+            /** Outputs */
+            outputs: string[];
+            /** Revision */
+            revision: number;
+            /** Updated At */
+            updated_at: string;
+        };
         /** LibraryOrder */
         LibraryOrder: {
             /** Ids */
@@ -12202,6 +12296,20 @@ export interface components {
             /** Index */
             index: number;
             library: components["schemas"]["Library"];
+        };
+        /**
+         * LibrarySave
+         * @description K8b: a group of a graph kept in the Library — a new item, or `item` replaced (its revision bumped).
+         */
+        LibrarySave: {
+            /** Graph Id */
+            graph_id: string;
+            /** Item */
+            item?: string | null;
+            /** Name */
+            name: string;
+            /** Node */
+            node: string;
         };
         /** LicenceConfirmation */
         LicenceConfirmation: {
@@ -13175,6 +13283,7 @@ export interface components {
             props?: {
                 [key: string]: unknown;
             };
+            source?: components["schemas"]["NodeSource-Input"] | null;
             /** Takes */
             takes?: components["schemas"]["Take-Input"][];
         };
@@ -13203,6 +13312,7 @@ export interface components {
             props: {
                 [key: string]: unknown;
             };
+            source: components["schemas"]["NodeSource-Output"] | null;
             /** Takes */
             takes: components["schemas"]["Take-Output"][];
         };
@@ -13297,6 +13407,34 @@ export interface components {
         NodeShot: {
             node: components["schemas"]["FlowNode"];
             shot: components["schemas"]["Shot"] | null;
+        };
+        /**
+         * NodeSource
+         * @description K8b (Q4): where a copy came from — a Library item and the revision it was copied at. Lineage only: not fingerprinted, and changing
+         *     the item changes no copy (*Copy again from the Library* is the author's).
+         */
+        "NodeSource-Input": {
+            /** Library Id */
+            library_id: string;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision?: number;
+        };
+        /**
+         * NodeSource
+         * @description K8b (Q4): where a copy came from — a Library item and the revision it was copied at. Lineage only: not fingerprinted, and changing
+         *     the item changes no copy (*Copy again from the Library* is the author's).
+         */
+        "NodeSource-Output": {
+            /** Library Id */
+            library_id: string;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
         };
         /** OwedItem */
         OwedItem: {
@@ -22439,6 +22577,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GraphKind"][];
+                };
+            };
+        };
+    };
+    graphs_library_graphs_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroupSummary"][];
+                };
+            };
+        };
+    };
+    graphs_library_save_graphs_library_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibrarySave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_library_get_graphs_library__lid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryGroup"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graphs_library_delete_graphs_library__lid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["loom2__routes__graphs__Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

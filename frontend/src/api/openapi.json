@@ -16242,6 +16242,128 @@
         "title": "LibraryEntry",
         "type": "object"
       },
+      "LibraryGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "from_graph": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Graph"
+          },
+          "from_node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Node"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph-Output"
+          },
+          "id": {
+            "pattern": "^lib_[A-Za-z0-9_]{1,40}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "default": 1,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "name",
+          "revision",
+          "graph",
+          "from_graph",
+          "from_node",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "LibraryGroup",
+        "type": "object"
+      },
+      "LibraryGroupSummary": {
+        "description": "K8b: a Library item as the Add menu lists it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "integer"
+          },
+          "outputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "nodes",
+          "inputs",
+          "outputs",
+          "updated_at"
+        ],
+        "title": "LibraryGroupSummary",
+        "type": "object"
+      },
       "LibraryOrder": {
         "properties": {
           "ids": {
@@ -16289,6 +16411,44 @@
           "index"
         ],
         "title": "LibraryRemoved",
+        "type": "object"
+      },
+      "LibrarySave": {
+        "description": "K8b: a group of a graph kept in the Library — a new item, or `item` replaced (its revision bumped).",
+        "properties": {
+          "graph_id": {
+            "title": "Graph Id",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "node": {
+            "minLength": 1,
+            "title": "Node",
+            "type": "string"
+          }
+        },
+        "required": [
+          "graph_id",
+          "node",
+          "name"
+        ],
+        "title": "LibrarySave",
         "type": "object"
       },
       "LicenceConfirmation": {
@@ -18757,6 +18917,16 @@
             "title": "Props",
             "type": "object"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeSource-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "takes": {
             "items": {
               "$ref": "#/components/schemas/Take-Input"
@@ -18855,6 +19025,16 @@
             "title": "Props",
             "type": "object"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodeSource-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "takes": {
             "items": {
               "$ref": "#/components/schemas/Take-Output"
@@ -18873,7 +19053,8 @@
           "graph",
           "picked",
           "at",
-          "keys"
+          "keys",
+          "source"
         ],
         "title": "Node",
         "type": "object"
@@ -19052,6 +19233,47 @@
           "shot"
         ],
         "title": "NodeShot",
+        "type": "object"
+      },
+      "NodeSource-Input": {
+        "additionalProperties": false,
+        "description": "K8b (Q4): where a copy came from — a Library item and the revision it was copied at. Lineage only: not fingerprinted, and changing\nthe item changes no copy (*Copy again from the Library* is the author's).",
+        "properties": {
+          "library_id": {
+            "title": "Library Id",
+            "type": "string"
+          },
+          "revision": {
+            "default": 1,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "library_id"
+        ],
+        "title": "NodeSource",
+        "type": "object"
+      },
+      "NodeSource-Output": {
+        "additionalProperties": false,
+        "description": "K8b (Q4): where a copy came from — a Library item and the revision it was copied at. Lineage only: not fingerprinted, and changing\nthe item changes no copy (*Copy again from the Library* is the author's).",
+        "properties": {
+          "library_id": {
+            "title": "Library Id",
+            "type": "string"
+          },
+          "revision": {
+            "default": 1,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "library_id",
+          "revision"
+        ],
+        "title": "NodeSource",
         "type": "object"
       },
       "OwedItem": {
@@ -39417,6 +39639,155 @@
           }
         },
         "summary": "Graphs Kinds",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/library": {
+      "get": {
+        "description": "K8b (proto03 18 §3, Q4): the project's Library of node groups.",
+        "operationId": "graphs_library_graphs_library_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryGroupSummary"
+                  },
+                  "title": "Response Graphs Library Graphs Library Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Graphs Library",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "post": {
+        "description": "K8b: *Save to the Library…* — a group kept as an item, nothing of the shot with it (no takes, nothing held); *Save to the Library\nagain* names the item it replaces.",
+        "operationId": "graphs_library_save_graphs_library_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibrarySave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Library Save",
+        "tags": [
+          "graphs"
+        ]
+      }
+    },
+    "/graphs/library/{lid}": {
+      "delete": {
+        "description": "K8b: an item taken out of the Library — the copies in the graphs stay as they are (Q4).",
+        "operationId": "graphs_library_delete_graphs_library__lid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loom2__routes__graphs__Deleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Library Delete",
+        "tags": [
+          "graphs"
+        ]
+      },
+      "get": {
+        "operationId": "graphs_library_get_graphs_library__lid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphs Library Get",
         "tags": [
           "graphs"
         ]

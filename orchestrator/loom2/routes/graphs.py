@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from ..nodegraph import Ctx, Graph, plan, run, validate
 from ..nodegraph.backend import InProcessBackend
 from ..nodegraph.run import Stopped
+from ..nodegraph.library import LibraryGroup
 from ..nodegraph.store import GraphStore, RevisionConflict
 from ..schemas import GraphKind, GraphPlan, GraphRun, GraphSummary
 from .deps import Svc
@@ -86,6 +87,87 @@ async def graphs_kinds():
     from ..params import declare
     return [{"name": k.name, "label": k.label, "inputs": dict(k.inputs), "outputs": dict(k.outputs), "optional": sorted(k.optional), "keyed": k.keyed,
              "gpu": k.gpu, "props": [x.model_dump(exclude_none=True) for x in declare(f"node.{k.name}")]} for k in KINDS.values()]
+
+
+class LibraryGroupSummary(BaseModel):
+    """K8b: a Library item as the Add menu lists it."""
+    id: str
+    name: str
+    revision: int
+    nodes: int                                     # inside it, its own input and output left out
+    inputs: dict[str, str]                         # its ports (name → type), as a group of it takes them
+    outputs: list[str]
+    updated_at: str
+
+
+class LibrarySave(BaseModel):
+    """K8b: a group of a graph kept in the Library — a new item, or `item` replaced (its revision bumped)."""
+    graph_id: str
+    node: str = Field(min_length=1)                # the group's flat id (`group/inner` inside a group)
+    name: str = Field(min_length=1, max_length=200)
+    item: str | None = None
+
+
+def _summary(x: Any) -> dict[str, Any]:
+    gin = next((n for n in x.graph.nodes if n.kind == "group_input"), None)
+    gout = next((n for n in x.graph.nodes if n.kind == "group_output"), None)
+    return {"id": x.id, "name": x.name, "revision": x.revision, "nodes": sum(1 for n in x.graph.nodes if n.kind not in ("group_input", "group_output")),
+            "inputs": {str(k): str(v) for k, v in ((gin.props.get("ports") or {}) if gin else {}).items()}, "outputs": sorted(gout.inputs) if gout else [],
+            "updated_at": x.updated_at}
+
+
+@router.get("/graphs/library", response_model=list[LibraryGroupSummary])
+async def graphs_library(svc: Svc):
+    """K8b (proto03 18 §3, Q4): the project's Library of node groups."""
+    from ..nodegraph.library import GroupLibrary
+    ws, _, _ = svc.require_project()
+    return [_summary(x) for x in await asyncio.to_thread(GroupLibrary(ws.path).list)]
+
+
+@router.get("/graphs/library/{lid}", response_model=LibraryGroup)
+async def graphs_library_get(svc: Svc, lid: str):
+    from ..nodegraph.library import GroupLibrary
+    ws, _, _ = svc.require_project()
+    x = await asyncio.to_thread(GroupLibrary(ws.path).get, lid)
+    if x is None:
+        raise HTTPException(404, f"no Library item {lid}")
+    return x
+
+
+@router.post("/graphs/library", response_model=LibraryGroup)
+async def graphs_library_save(svc: Svc, body: LibrarySave):
+    """K8b: *Save to the Library…* — a group kept as an item, nothing of the shot with it (no takes, nothing held); *Save to the Library
+    again* names the item it replaces."""
+    from ..nodegraph.edit import level
+    from ..nodegraph.library import GroupLibrary
+    ws, _, _ = svc.require_project()
+    g = await asyncio.to_thread(_get, ws, body.graph_id)
+    *path, nid = body.node.split("/")
+    try:
+        n = next((x for x in level(g, path).nodes if x.id == nid), None)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    if n is None:
+        raise HTTPException(404, f"no node {body.node}")
+    try:
+        rec = await asyncio.to_thread(GroupLibrary(ws.path).save, body.name.strip(), n, item=body.item, from_graph=g.id)
+    except KeyError as e:
+        raise HTTPException(404, f"no Library item {e.args[0]}")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    svc.hub.broadcast("graph.updated", {"id": rec.id, "event": "library", "revision": rec.revision})
+    return rec
+
+
+@router.delete("/graphs/library/{lid}", response_model=Deleted)
+async def graphs_library_delete(svc: Svc, lid: str):
+    """K8b: an item taken out of the Library — the copies in the graphs stay as they are (Q4)."""
+    from ..nodegraph.library import GroupLibrary
+    ws, _, _ = svc.require_project()
+    if not await asyncio.to_thread(GroupLibrary(ws.path).delete, lid):
+        raise HTTPException(404, f"no Library item {lid}")
+    svc.hub.broadcast("graph.updated", {"id": lid, "event": "library", "revision": 0})
+    return {"deleted": True}
 
 
 @router.post("/graphs", response_model=Graph)

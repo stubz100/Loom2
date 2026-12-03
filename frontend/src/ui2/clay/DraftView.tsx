@@ -98,10 +98,14 @@ function Viewer({ graph, plan, selected }: { graph: Graph; plan: GraphPlan; sele
 
 function Card({ data }: NodeProps<CardT>) {
   const rows = Math.max(data.ins.length, data.outs.length, 1)
+  const src = data.n.source
+  const item = useG()((s) => (src ? s.library.find((x) => x.id === src.library_id) : undefined))
+  const newer = !!src && !!item && item.revision > src.revision                                // K8b: the Library item moved on since this copy
   return (
     <div className={`d-node ${data.state}${data.picked ? ' picked' : ''}${data.n.graph ? ' group' : ''}`} data-id={data.n.id} data-state={data.state} style={{ minHeight: 34 + rows * 18 }}
       title={data.n.graph ? 'a group — double-click to open it' : undefined}>
-      <div className="d-node-head"><span className="lbl">{data.label}</span>{data.held && <span className="d-held" title="a take is held">held</span>}<span className={`badge ${data.state}`}>{STATE_LABEL[data.state] ?? data.state}</span></div>
+      <div className="d-node-head"><span className="lbl">{data.label}</span>{src && <span className={`d-lib${newer ? ' newer' : ''}`} data-library={src.library_id}
+        title={!item ? 'a copy of a Library item that was taken out' : newer ? `a copy of “${item.name}” — the Library's is newer: right-click › Copy again from the Library` : `a copy of “${item.name}” from the Library`}>{newer ? 'lib ●' : 'lib'}</span>}{data.held && <span className="d-held" title="a take is held">held</span>}<span className={`badge ${data.state}`}>{STATE_LABEL[data.state] ?? data.state}</span></div>
       {data.ins.map((k, i) => <div key={`i${k}`} className="d-sock in" style={{ top: 34 + i * 18 }}>{k}
         <Handle type="target" id={k} position={Position.Left} className={`t-${data.types[`i:${k}`] ?? 'any'}`} /></div>)}
       {data.outs.map((k, i) => <div key={`o${k}`} className="d-sock out" style={{ top: 34 + i * 18 }}>{k}
@@ -293,7 +297,8 @@ export function DraftInspector() {
           onChange={(e) => setName(e.target.value)} onBlur={() => { if (name !== null) { void setLabel(selected, name); setName(null) } }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         <small>{kindLabel(kinds, node.kind)}{k?.gpu ? ' · GPU' : ''}</small>
       </div>
-      {node.graph && <div className="d-insp-sec"><span className="hint">{node.graph.nodes.length - 2} node{node.graph.nodes.length === 3 ? '' : 's'} inside</span> <CommandButton id="clay.draft.open" text /></div>}
+      {node.graph && <div className="d-insp-sec"><span className="hint">{node.graph.nodes.length - 2} node{node.graph.nodes.length === 3 ? '' : 's'} inside</span> <CommandButton id="clay.draft.open" text />
+        <CommandButton id="clay.draft.toLibrary" text />{node.source && <CommandButton id="clay.draft.copyAgain" text />}</div>}
       {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
         {k.props.some((d) => d.keyable) && <KeyFrameRow node={node} frames={framesOf(node, levelOf(graph, split(selected).path))} />}
         {k.props.map((d) => <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}

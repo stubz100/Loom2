@@ -5924,3 +5924,63 @@ test("movie strips (K8a, D214 · proto03 18): a shot laid as a strip of its stat
   await expect(page.locator(`.shots-bin .seq-clip-card[data-shot="${a.shot_id}"]`)).toHaveAttribute('data-state', 'final')
   await page.screenshot({ path: 'node_modules/.e2e/k8a-strips.png' })
 })
+
+test("the Library's groups as copies (K8b, Q4 · proto03 18 §3): a group saved to the Library becomes a copy of it; Add ▾ › From the Library drops a copy into another shot's draft; saved again, the other copy shows the Library's is newer and Copy again takes it", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  type G = { id: string; revision: number; nodes: { id: string; kind: string; props: Record<string, unknown>; source?: { library_id: string; revision: number } | null; graph?: { nodes: { id: string; props: Record<string, unknown> }[] } | null }[] }
+  const draft = async (title: string) => {
+    const s = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title, scene: 'new' })
+    const made = await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${s.shot_id}/versions/v1/draft`, {})
+    return { sid: s.shot_id, gid: made.versions[0].draft_graph_id }
+  }
+  const one = await draft(`Crowd A ${tag}`), two = await draft(`Crowd B ${tag}`)
+  const group = (grow: number) => ({ id: 'crowd', kind: 'group', label: 'the crowd', props: {}, inputs: {}, at: [0, 0], graph: { id: 'grf_crowd', name: 'the crowd', nodes: [
+    { id: 'gin', kind: 'group_input', props: { ports: { depth: 'frames' } } },
+    { id: 'mask', kind: 'mask_from_depth', props: { grow }, inputs: { depth: { node: 'gin', out: 'depth' } } },
+    { id: 'gout', kind: 'group_output', props: {}, inputs: { mask: { node: 'mask' } } }] } })
+  const g1 = await api<G>('GET', `/graphs/${one.gid}`)
+  await api('PUT', `/graphs/${one.gid}`, { base: g1.revision, graph: { ...g1, nodes: [group(10)] } })
+  const name = `Crowd mask ${tag}`
+  const editor = page.locator('[data-testid="draft-editor"]')
+  const card = (id: string) => editor.locator(`.react-flow__node[data-id="${id}"]`)
+  const save = async () => {
+    await card('crowd').click({ button: 'right' })
+    await page.locator('.ctx-menu button.item', { hasText: 'Save to the Library…' }).click()
+    await page.locator('.modal.ask input').fill(name)
+    await page.locator('.modal.ask button.primary').click()
+  }
+  type Item = { id: string; name: string; revision: number }
+  const item = async () => (await api<Item[]>('GET', '/graphs/library')).find((x) => x.name === name)
+  await page.goto(`${appUrl()}#clay/shot/${one.sid}/draft`)
+  await expect(card('crowd')).toBeVisible()
+  await save()
+  await expect.poll(async () => (await item())?.revision ?? 0, { timeout: 10_000 }).toBe(1)
+  await expect(card('crowd').locator('.d-lib')).toHaveText('lib')                                          // the group is a copy of it now
+  // shot B: Add ▾ › From the Library
+  await page.goto(`${appUrl()}#clay/shot/${two.sid}/draft`)
+  await expect(editor).toBeVisible()
+  await editor.locator('.d-editor-bar button', { hasText: 'Add ▾' }).click()
+  await page.locator('.ctx-menu button.item', { hasText: name }).click()
+  await expect(card('group')).toBeVisible()
+  await expect(card('group').locator('.d-lib')).toHaveText('lib')
+  const copyGrow = async () => (await api<G>('GET', `/graphs/${two.gid}`)).nodes.find((n) => n.id === 'group')?.graph?.nodes.find((n) => n.id === 'mask')?.props.grow
+  expect(await copyGrow()).toBe(10)
+  expect((await api<G>('GET', `/graphs/${two.gid}`)).nodes.find((n) => n.id === 'group')?.source).toEqual({ library_id: (await item())!.id, revision: 1 })
+  // shot A's group made wider and saved again — over its own item
+  const g1b = await api<G>('GET', `/graphs/${one.gid}`)
+  await api('PUT', `/graphs/${one.gid}`, { base: g1b.revision, graph: { ...g1b, nodes: g1b.nodes.map((n) => (n.id === 'crowd' ? { ...group(24), source: n.source } : n)) } })
+  await page.goto(`${appUrl()}#clay/shot/${one.sid}/draft`)
+  await expect(card('crowd')).toBeVisible()
+  await save()
+  await expect.poll(async () => (await item())?.revision ?? 0, { timeout: 10_000 }).toBe(2)
+  expect((await api<Item[]>('GET', '/graphs/library')).filter((x) => x.name === name)).toHaveLength(1)
+  // shot B's copy: the Library's is newer; Copy again takes it
+  await page.goto(`${appUrl()}#clay/shot/${two.sid}/draft`)
+  await expect(card('group').locator('.d-lib')).toHaveText('lib ●', { timeout: 10_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/k8b-library.png' })
+  await card('group').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Copy again from the Library' }).click()
+  await expect.poll(copyGrow, { timeout: 10_000 }).toBe(24)
+  await expect(card('group').locator('.d-lib')).toHaveText('lib')
+})

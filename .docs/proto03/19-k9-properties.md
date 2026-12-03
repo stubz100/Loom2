@@ -1,0 +1,125 @@
+<!-- markdownlint-disable MD013 -->
+# 19 · K9: Properties, command search, adjust last
+
+Written 2026-12-03 at `eca92f7`, after K8 closed. The wave of [07](07-plan.md): *the Properties editor's context tabs (03 §8), the top bar's
+command search, the adjust last panel. Done when Clay's Inspector, the shot settings and the run forms all live in Properties.* The target is
+[03](03-target.md) §8 (Properties), §7 (the workspaces' areas) and §12 (operators and *adjust last*).
+
+**Q16–Q18 answered 2026-12-03 → D217** (§6): World's forms move into the Entity tab, Process's forms into the Render tab, a pick switches the
+tab. **K9a done 2026-12-03** (§7). **Next: K9b** (Shot and Render).
+
+## 1. What exists
+
+Every workspace already ends in a right-hand column of about 300 px, `aside.w-insp` (*the Inspector*), but each shows one thing, and
+the settings of a shot, an entity and a run are spread over the left column, the shot header and the Settings modal.
+
+| Place | Where | What it shows today | 03 §8's tab |
+| --- | --- | --- | --- |
+| Clay › Scene, the right column | `SelectionInspector` (`suites/stage/StageParts.tsx`) | the picked object, camera, line or the scene (Stage); nothing picked: the scene's facts and its length | **Object** (and the scene's length → **Shot**) |
+| Clay, the shot header | `ShotBenchHeader` (`ui2/clay/ClayLayer.tsx`) | the shot picker, *final*, the length in seconds, the size · rate menu, the description, the modes, *Post ▸* | **Shot** (length, description), **Render** (size · rate) |
+| Clay › Process, the left column | `ShotWords`, Performance's column (`PerfColumn`, `FinalPanel`'s `RunForm`) — only with *Settings › Clay › Show Process* (K3d) | the shot's words; the still, the clip, the layers' performances | **Shot** (words), **Render** (the forms; Q17 → D217) |
+| Clay › Scene, the left foot | `ClayFoot` | *Record ▶ · ≈ n s* | **Render** |
+| Draft and Post, the right column | `DraftInspector` (`ui2/clay/DraftView.tsx`, K3c) | the picked node: model tiles, every declared parameter with its ?, keys (K7d), takes, cost | **Node** |
+| Post, the right column | `LayerInspector` (`suites/animate/FinalSuite.tsx`) | the picked layer: blend, matte, parent, its passes | **Node** (a layer of the composition) |
+| Story, the right column | `StoryParts.Inspector`, `ShotLevelInspector` (K6a) | the picked Flow node; inside a shot, the picked level part | **Shot** |
+| Episode, the right column | `StoryParts.Inspector` | the picked strip, the cut's facts | **Strip** |
+| World, the left column | `WorldMake` (Make), the Clay mode's column (`SetRunForms`, `MeshRunForm`, `AnimTestForm`) | the words, model tiles, framings and ▶; the set builder, the shell, the turn test | **Entity** (Q16 → D217) |
+| World, the right column | `Inspector` / `EntityFacts` (`ui2/world/WorldLayer.tsx`), `WorldClayInspector`, Edit's | the picked creation (roles, prompt, verbs), else the entity's facts; Clay's selection; Edit's layer panel | **Entity** (Edit's stays the Picture editor's own) |
+| The Bin, the right column | `BinLayer.Inspector` | the picked thing: preview, home, roles, lineage, what uses it | **Asset** (not in 03 §8: a Library item) |
+| ☰ › Settings | `SettingsModal` | the app's: weights, engine, samples, motion, audio, keyboard, Clay, licences | stays the app's; nothing of the project's is there |
+| The project | `project.json` (`ProjectRecord`): name, format (set when made), size cap, the new scene's length (C3, edited in Clay's scene facts) | — | **Project** |
+| Commands | `frame/commands.ts`: ≈ 660 commands, each with a mouse place (D32); `CommandPalette` (Ctrl+K, a modal, reached from ☰) | — | the command search (§3) |
+| Run forms | `frame/RunForm.tsx` (RS2, D197 G2), drawn from K1's declarations (`params.ts`), the values kept on the thing they make (proto02 Q16) | — | **Node**, **Entity**; *adjust last* (§4) |
+
+## 2. Properties
+
+- **One editor, one place.** The right column of every workspace becomes **Properties** (`frame/Properties.tsx`): a row of context tabs over
+  the active tab's body. A tab is shown when its context exists in the workspace (no shot open: no *Shot*); each tab is a small registered
+  part (`{ id, label, icon, has(), Body }`), so a workspace says which tabs it offers, in which order, and the bodies are today's components
+  moved, not rewritten.
+- **Tabs per workspace** (fixed layouts until K11):
+
+  | Workspace | Tabs |
+  | --- | --- |
+  | World | **Entity** · Project |
+  | Clay › Scene | **Object** · Shot · Render · Project |
+  | Clay › Process | **Render** · Shot · Project |
+  | Clay › Draft, Post | **Node** · Shot · Output (Post) · Project |
+  | Story | **Shot** · Project |
+  | Episode | **Strip** · Output · Project |
+  | Bin | **Asset** · Project |
+
+- **The active tab** (Q18 → D217): picking a thing shows its tab (an object → *Object*, a node → *Node*, a strip → *Strip*); a tab the author
+  picks stays until the next pick. Nothing picked: the first tab with something to show.
+- **Project**: the name, the format and size cap (shown; the format is the project's from its making), the length a new scene starts with
+  (moved from Clay's scene facts), the Look in use (a link to World › Look). Nothing of the app's (Settings stays the app's).
+- **Shot**: the shot's description, words (`ShotWords`), length (moved from the header and the scene facts), its lines and voices, its
+  view layers (K7a). The shot header keeps the picker, *final*, the modes and *Post ▸*.
+- **Render** (Clay): the scene's frame size and rate (the header's menu, moved) and *Record ▶* with its seconds (moved from the left foot);
+  in Process, Process's forms — Source, the still, the clip, the takes, the layers' performances (`FinalPanel`) — moved from its left
+  column (Q17 → D217), which keeps the shot header and Process's foot.
+- **Output**: Post's Output part (the final's size, rate) and Episode's delivery (CE5) — the same settings shown where the workspace is.
+- Every test id the e2e reads stays on the moved part (`clay-inspector`, `draft-inspector`, `post-inspector`, `world-inspector` …).
+
+## 3. The command search
+
+- A **search box in the top bar**, beside the workspace tabs (Blender's F3 as a field the mouse reaches): a click (or Ctrl+K) opens its list
+  under it; typing filters every command the open workspace reaches and the global ones, as the palette does now.
+- A row shows the command, its shortcut and **where it lives** (the menu or the button that holds it: *Draft › Add ▾*, *right-click a node*),
+  so the search also teaches the mouse place (D32). A command that cannot run now is listed greyed with its reason on hover (K7d's menus).
+- The modal palette goes; `global.palette` focuses the box.
+
+## 4. Adjust last
+
+- The run forms already keep their values on the thing they make (proto02 Q16) and the Node tab is the node's form, takes and ▶ — the
+  graph's *adjust last* exists. What is missing is the redo of an operator whose form is no longer on screen: a Fill ▶ from a face's
+  right-click, *Make ▶* after the author picked another entity, a layer performed from the Story.
+- **The last run's form stays at the foot of Properties**: when a generating operator runs from a run form (`RunForm`), the form registers
+  itself with the thing it ran on (`frame/adjustLast.ts`: its label, the thing, the form part); when that form is no longer shown, Properties'
+  foot shows *Last: Fill ▶ · the street's front 2* folded, and unfolded the same form with the values it ran with. Changing one and ▶ runs the
+  same command on the same thing — a new take, where that operator's takes go. Nothing new is declared: the form is the one the operator has.
+- An operator with no run form (a CPU verb: *Bake again*, *Lay a starter*) has nothing to adjust and shows nothing.
+
+## 5. The waves
+
+| Wave | What | Done when |
+| --- | --- | --- |
+| **K9a · the Properties frame** ✓ (§7) | `Properties.tsx` and the tab registry; every workspace's right column becomes Properties with its Inspector as the first tab (Object, Node, Strip, Shot, Entity, Asset), unchanged inside; the Project tab (the new scene's length moved there) | every right column is Properties; e2e green with the test ids kept |
+| **K9b · Shot and Render** | the shot header's length, size · rate and description, the shot's words, lines and view layers move to the Shot tab; *Record ▶* and the size · rate to Render; Process's forms to Render (D217) | the shot settings live in Properties (07's *done when*) |
+| **K9c · Entity** (D217) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
+| **K9d · Output** | Post's Output and Episode's delivery as the Output tab | — |
+| **K9e · the command search** | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
+| **K9f · adjust last** | `adjustLast.ts`; the foot of Properties | a Fill ▶ re-run from the foot with one change makes a new take (e2e) |
+
+## 6. Questions
+
+| # | Question | Recommendation | Waits |
+| --- | --- | --- | --- |
+| **Q16** | World's forms — Make's words, model tiles, framings and ▶; the Clay mode's set builder, shell and turn-test forms — **move into Properties' Entity tab** on the right (03 §7's World: *Library · Picture or Bench · Properties*), the left column keeping the entity's header, the mode switch and Clay's tabs? Or stay in the left column, Properties showing only the entity's facts and the picked creation? | **move them** (the target): one place for every setting; the 300 px column takes the forms already drawn for it (W14) | K9c |
+| **Q17** | Process (Clay's old Performance column, hidden unless *Settings › Clay › Show Process*, kept as K3's fallback): **leave it as it is** in K9 — its forms not moved — and retire it in a step of its own once Draft and Post cover what it does? Or move its forms into Properties too? | **leave it, retire it later**: it is hidden by default and moving forms that will be retired is wasted work; 07's *done when* then reads *the run forms on the shown paths* | K9b |
+| **Q18** | Picking a thing **switches Properties to its tab** (Object, Node, Strip), a tab picked by hand staying until the next pick? Or the tab always stays where the author left it (Blender's way), its body following the pick? | **switch on a pick**: the picked thing's settings are what the author reaches for; Blender's way leaves a picked node's settings behind another tab | K9a |
+
+**Answered 2026-12-03** (the author): Q16 *move them*; Q17 *move its forms too* (Process's forms go into the Render tab — not the
+recommendation); Q18 *switch on a pick* → **D217**.
+
+## 7. K9a as built (2026-12-03)
+
+- `frame/Properties.tsx`: `<Properties place tabs pick>` — the tab row (an icon and a word each, the hint on hover) over the active tab's
+  body, the **Project** tab last while a project is open; a single tab draws no row. `activeTab` is D217's rule: the tab picked by hand at
+  this pick, else the pick's, else the first; a hand-picked tab is kept per place (`clay.scene`, `clay.draft`, `post.graph`, `post.layers`,
+  `story`, `story.shot`, `episode`, `world`, `bin`, …) until the pick's key changes.
+- `<Pane>`: an inspector's frame — a pane inside Properties, its own `aside.w-insp` outside — with its classes and test id kept, so every
+  inspector moved unchanged inside. A part reading a lazily loaded store exports its own wrapper: `SceneProperties` (StageParts — the pick
+  is the selected object, camera, line or stage), `DraftProperties` (the picked node), `LayerProperties` (the composition's picked layer),
+  `EpisodeProperties` (the picked strip); Story's (the Flow node, or inside a shot the level part), World's (the picked creation) and the
+  Bin's (the picked thing, or a selection of many) read their stores where they are.
+- Tabs as built: Clay › Scene and the animations bench **Object**; Draft and Post's graph **Node**; Post's composition **Layer**; Story
+  **Story** (inside a shot **Shot**); Episode **Strip**; World **Entity** (its facts, the picked creation, Clay's selection and skeleton
+  parts); the Bin **Asset**; each with **Project**. World's Edit (the Picture editor's own layer panel), Look and Sketches keep their own
+  columns.
+- **Project**: the project's name, its format (fixed at its making, with the draft tier first), the length a new scene starts with (moved
+  here from Clay's scene facts, where the scene's own length stays until K9b), the size cap with the disk's free space, the folder.
+- Tests: Vitest 889 (`Properties.test.tsx`: the tab rule, the row and the Project tab, a pane inside and a column outside); e2e 115/115 alone —
+  *Properties*: Clay's column is Properties, the Object tab with the scene's facts and then the picked camera's editor, the Project tab
+  sets the new scene's length (the project record follows), a new pick shows Object again. Screenshot `k9a-properties.png`. No server
+  change (the offline suite as at `eca92f7`, 1055).

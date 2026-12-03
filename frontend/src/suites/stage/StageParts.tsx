@@ -5,6 +5,7 @@
 // which images are a figure's (the preview's `ref_list`) and how each figure is said in the prompt.
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
+import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
@@ -49,7 +50,6 @@ import { keyRuns, stageSpan } from '../animate/timelineMath'
 import { openInWorld, useClay } from '../../ui2/clay/clayStore'
 import { animaticPlan } from './animatic'
 import { SCENE_SECONDS_MAX, clampLength, fpsOf, sceneLength, sceneSeconds } from './sceneLength'
-import { http, unwrap } from '../../api/client'
 import { JOINTS, MANNEQUIN_PRESETS, POSE_NAMES, PROP_PRESETS, SET_PRESETS, type Joint } from './builders'
 import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
@@ -355,6 +355,17 @@ export function SelectionInspector() {
   )
 }
 
+/** K9a (proto03 19 §2): Clay's Properties — the picked object's tab first (D217: a pick shows it; nothing picked, the scene's facts), then
+ *  the workspace's others. `testId` is the Object tab's pane (the e2e's `clay-inspector`). */
+export function SceneProperties({ place, tabs = [], testId = 'clay-inspector', label }: { place: string; tabs?: PropTab[]; testId?: string; label?: string }) {
+  const selected = useStage((s) => s.selected)
+  const selectedCamera = useStage((s) => s.selectedCamera)
+  const selectedLine = useStage((s) => s.selectedLine)
+  const stageSelected = useStage((s) => s.stageSelected)
+  const key = [selected ?? '', selectedCamera ?? '', selectedLine ?? '', stageSelected ? 'stage' : ''].join('|')
+  return <Properties place={place} pick={key === '|||' ? null : { tab: 'object', key }} tabs={[{ id: 'object', label, body: <Pane testId={testId}><SelectionInspector /></Pane> }, ...tabs]} />
+}
+
 /** C3 (D181, 04 §4.3): Record ▶ with the seconds it will make — the open shot's range on the scene (Clay opened from the shot), else the
  *  scene's; the command says whose the animatic is when no shot opened the scene. */
 function RecordButton() {
@@ -367,30 +378,20 @@ function RecordButton() {
   return <CommandButton id="stage.record.animatic" text label={rendering ? 'Recording…' : `Record ▶ · ≈ ${plan.seconds} s`} className="primary" />
 }
 
-/** C3 (Q4): the scene's length in seconds (never below its range, 20 s the cap) and the project's default for new scenes. */
+/** C3 (Q4): the scene's length in seconds (never below its range, 20 s the cap). K9a: the project's default for new scenes is the Project tab's. */
 function SceneLengthFields({ doc }: { doc: StageDoc }) {
   const [text, setText] = useState<string | null>(null)
-  const project = useSession((s) => s.project)
-  const [def, setDef] = useState<string | null>(null)
   const fps = fpsOf(doc)
   const commit = () => {
     const v = Number(text)
     setText(null)
     if (Number.isFinite(v) && v > 0 && clampLength(doc, v) !== sceneLength(doc)) st().setLength(clampLength(doc, v))
   }
-  const commitDefault = async () => {
-    const v = Math.round(Number(def))
-    setDef(null)
-    if (!Number.isFinite(v) || v < 1 || v > SCENE_SECONDS_MAX || v === project?.scene_seconds) return
-    try { useSession.setState({ project: await unwrap(http.PUT('/project/defaults', { body: { scene_seconds: v } })) }) } catch (e) { useSession.getState().toast(`Default: ${(e as { detail?: string }).detail ?? e}`, 'error') }
-  }
   const key = (ev: React.KeyboardEvent) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }
-  return <>
+  return (
     <div className="kv"><span>length <Help text="The scene's length: its timeline. The stage's range and the shots' ranges lie inside it; it never grows by itself (F37) — a block or a line past the end is shown past it. 20 s at most: a scene is a shot's worth." /></span>
       <span className="scene-length" data-testid="scene-length"><input type="number" min={(doc.range.end + 1) / fps} max={SCENE_SECONDS_MAX} step={0.5} aria-label="scene length (s)" value={text ?? sceneSeconds(doc)} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={key} /> s · {sceneLength(doc)} frames</span></div>
-    <div className="kv"><span>new scenes</span>
-      <span className="scene-length"><input type="number" min={1} max={SCENE_SECONDS_MAX} step={1} aria-label="new scenes (s)" value={def ?? String(project?.scene_seconds ?? 5)} onChange={(e) => setDef(e.target.value)} onBlur={() => void commitDefault()} onKeyDown={key} /> s · the project's default</span></div>
-  </>
+  )
 }
 
 /** D121: the Clay level's foot — Render passes ▶ (Ctrl+Enter) for the active camera, with their state at a glance (D95 UX0 #16's row);

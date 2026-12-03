@@ -3,6 +3,7 @@
 // centre is the version's bin (one grid, roles as badges and filters), the Inspector the selected creation.
 // U3a: the frame, the header, the bin and the Inspector; Make and Edit come into the left column in U3b. RS1 (D197, proto02 01 §4): the
 // mode rail is Make · Edit · Clay — the entity's 3D is here again (WorldClay), one readiness line says the pictures and the 3D.
+import { Pane, Properties } from '../../frame/Properties'
 import { Box, MapPin, Palette, PenLine, User } from 'lucide-react'
 import { lazy, memo, Suspense, useEffect } from 'react'
 import { api } from '../../api/client'
@@ -147,7 +148,7 @@ function EntityFacts({ p, binCount }: { p: Profile; binCount: number }) {
   useEffect(() => { void useStory.getState().loadCastUses(); void useStory.getState().loadVoices() }, [p.id])
   const HOW: Record<string, string> = { speaker: 'speaks', place: 'its place', figure: 'on its stage', prop: 'on its stage' }
   return (
-    <aside className="w-insp" data-testid="world-inspector">
+    <Pane testId="world-inspector">
       <h4>{p.name}</h4>
       <div className="kv"><span>in the bin</span><span>{binCount}</span></div>
       <div className="w-facts" data-testid="world-uses"><span>used in shots</span>
@@ -157,7 +158,7 @@ function EntityFacts({ p, binCount }: { p: Profile; binCount: number }) {
         {x.id}{x.label && x.label !== x.id ? ` · ${x.label}` : ''}</button><small> · {x.state === 'final' ? 'final' : 'open'}{x.id === p.current ? ' · current' : ''}</small></li>)}</ul></div>
       {p.cls === 'character' && <Suspense fallback={null}><Voices p={p} /></Suspense>}
       <div className="w-verbs"><CommandButton id="story.cast.delete" text label={`Delete ${p.name}…`} /></div>
-    </aside>
+    </Pane>
   )
 }
 
@@ -166,10 +167,10 @@ function Inspector() {
   const selected = useWorld((s) => s.selected)
   const p = useStory((s) => s.profiles.find((x) => x.id === s.profileId))
   const it = bin?.items.find((x) => x.asset.id === selected)
-  if (!p) return <aside className="w-insp" />
+  if (!p) return <Pane />
   if (!it) return <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
   return (
-    <aside className="w-insp" data-testid="world-inspector">
+    <Pane testId="world-inspector">
       <div className="w-verbs"><CommandButton id="world.creation.back" text label={`Back to ${p.name}`} /></div>{/* W12 */}
       <img className="w-preview" src={api.thumbUrl(it.asset.id, 512)} alt="" />
       <div className="kv"><span>roles</span><span>{it.roles.join(' · ') || '—'}</span></div>
@@ -177,8 +178,16 @@ function Inspector() {
       <div className="w-verbs">
         <CommandButton id="world.mode.edit" text /><CommandButton id="world.creation.hero" text /><CommandButton id="world.creation.reference" text /><CommandButton id="world.creation.candidate" text /><CommandButton id="world.creation.trash" text />
       </div>
-    </aside>
+    </Pane>
   )
+}
+
+/** K9a (proto03 19 §2): World's Properties — the entity's tab (its facts, the picked creation, Clay's selection; D217: a pick shows it). */
+function WorldProperties({ clay }: { clay: boolean }) {
+  const selected = useWorld((s) => s.selected)
+  const pid = useStory((s) => s.profileId)
+  return <Properties place="world" pick={selected ? { tab: 'entity', key: `${pid}|${selected}` } : null}
+    tabs={pid ? [{ id: 'entity', body: clay ? <WorldClayInspector facts={<Inspector />} /> : <Inspector /> }] : []} />
 }
 
 function ModeSwitch() {
@@ -209,7 +218,7 @@ export function WorldLayer() {
         <section className="w-centre" data-mode={mode}>{mode === 'edit' ? <Part label="Edit" fallback={<div className="w-empty">Loading the editor…</div>}><EditCentre /></Part>
           : mode === 'clay' ? <Part label="Clay" fallback={<div className="w-empty">Loading Clay…</div>}><WorldClayCentre empty={<Bin />} /></Part> : <Bin />}</section>
         {mode === 'edit' ? <Part label="Edit" quiet="hide" fallback={<aside className="w-insp" />}><EditInspector /></Part>
-          : mode === 'clay' ? <WorldClayInspector facts={<Inspector />} /> : <Inspector />}
+          : <WorldProperties clay={mode === 'clay'} />}
       </> : freeEdit ? <>
         <section className="w-left"><div className="w-panel"><Part label="Edit" quiet="line"><EditColumn /></Part></div></section>
         <section className="w-centre"><Part label="Edit" fallback={<div className="w-empty">Loading the editor…</div>}><EditCentre /></Part></section>

@@ -144,6 +144,11 @@ keep them when adding code:
 - **Records are shared through the records layer.** Episode reads clips through `frontend/src/store/clips.ts`, not Animate's store.
 - **Singletons have context slots.** `frontend/src/store/contexts.ts`'s `contextSlot(read, write)`: `makeContext` (the Make panel),
   `stageContext` (the open stage), `compositionContext` (the composition) keep a context's state on leaving and restore it on returning.
+- **The right column is Properties (K9, D217; `.docs/proto03/19-k9-properties.md`).** Every workspace ends in `Properties.tsx`: context
+  tabs over the active tab's body, the Project tab last. A workspace passes its tabs (`{ id, body, label? }`) and its pick (`{ tab, key }`:
+  a new key shows that tab — D217; a tab clicked by hand stays until the key changes). An inspector draws its frame with `<Pane>` (a pane
+  inside Properties, its own `aside.w-insp` outside; its classes and test id kept). A part that reads a lazily loaded store exports its own
+  `…Properties` wrapper (`SceneProperties`, `DraftProperties`, `LayerProperties`, `EpisodeProperties`) so the shell never imports the store.
 
 ## The detached loupe (D155)
 

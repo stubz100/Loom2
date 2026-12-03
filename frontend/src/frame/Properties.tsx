@@ -1,0 +1,94 @@
+// K9a (D210, D217; proto03 19 §2, 03 §8): Properties — the right-hand editor of every workspace: a row of context tabs over the active
+// tab's body. A workspace says which tabs it offers (each a part that is today's inspector, moved, not rewritten) and what is picked; D217
+// (Q18): a pick shows its tab, a tab picked by hand stays until the next pick. Nothing picked: the first tab.
+import { Box, Camera, Clapperboard, Film, FolderCog, Image, Network, SlidersHorizontal, User, Waypoints, type LucideIcon } from 'lucide-react'
+import { createContext, useContext, useState, type HTMLAttributes, type ReactNode } from 'react'
+import { create } from 'zustand'
+import { http, unwrap } from '../api/client'
+import { useSession } from '../store/session'
+import { SCENE_SECONDS_MAX } from '../suites/stage/sceneLength'
+import { Help } from './Help'
+import './properties.css'
+
+export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'project'
+
+const ICON: Record<TabId, LucideIcon> = { object: Box, node: Network, layer: SlidersHorizontal, shot: Clapperboard, story: Waypoints, render: Camera,
+  output: Film, strip: Film, entity: User, asset: Image, project: FolderCog }
+const LABEL: Record<TabId, string> = { object: 'Object', node: 'Node', layer: 'Layer', shot: 'Shot', story: 'Story', render: 'Render', output: 'Output',
+  strip: 'Strip', entity: 'Entity', asset: 'Asset', project: 'Project' }
+const HINT: Record<TabId, string> = {
+  object: 'The picked object, camera or line in the scene', node: 'The picked node: its model, every setting, its takes', layer: 'The picked layer of the composition',
+  shot: "The shot's settings", story: 'The picked part of the story', render: 'How the shot is rendered', output: 'What the shot or the episode is delivered as',
+  strip: 'The picked strip on the episode bench', entity: 'The entity: its pictures, words and model', asset: 'The picked thing in the Bin', project: "The project's settings",
+}
+
+export interface PropTab { id: TabId; body: ReactNode; label?: string }
+
+/** The tab a hand picked, with the pick it was picked at (a new pick lets the pick's tab show again). */
+const useChosen = create<{ at: Record<string, { tab: TabId; pick: string }> }>()(() => ({ at: {} }))
+
+/** D217 (Q18): the tab shown — the one picked by hand at this pick, else the pick's, else the first. */
+export function activeTab(ids: readonly TabId[], pick: { tab: TabId; key: string } | null, chosen: { tab: TabId; pick: string } | undefined): TabId | null {
+  if (!ids.length) return null
+  if (chosen && chosen.pick === (pick?.key ?? '') && ids.includes(chosen.tab)) return chosen.tab
+  if (pick && ids.includes(pick.tab)) return pick.tab
+  return ids[0]
+}
+
+const InProps = createContext(false)
+
+/** An inspector's own frame: the right-hand column on its own, a pane inside Properties (its classes and test id kept either way). */
+export function Pane({ className, testId, children, ...rest }: { className?: string; testId?: string; children?: ReactNode } & HTMLAttributes<HTMLElement>) {
+  const inside = useContext(InProps)
+  return inside
+    ? <div className={`props-pane${className ? ` ${className}` : ''}`} data-testid={testId} {...rest}>{children}</div>
+    : <aside className={`w-insp${className ? ` ${className}` : ''}`} data-testid={testId} {...rest}>{children}</aside>
+}
+
+/** Properties: `place` names the workspace (its hand-picked tab is kept per place); `tabs` in their order; `pick` the picked thing's tab and
+ *  identity (none: nothing picked). The Project tab ends every row. */
+export function Properties({ place, tabs, pick = null, className }: { place: string; tabs: PropTab[]; pick?: { tab: TabId; key: string } | null; className?: string }) {
+  const open = useSession((s) => !!s.project?.open)
+  const chosen = useChosen((s) => s.at[place])
+  const all: PropTab[] = open ? [...tabs, { id: 'project', body: <ProjectTab /> }] : tabs
+  const id = activeTab(all.map((t) => t.id), pick, chosen)
+  const tab = all.find((t) => t.id === id)
+  const choose = (t: TabId) => useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab: t, pick: pick?.key ?? '' } } }))
+  return (
+    <aside className={`w-insp props${className ? ` ${className}` : ''}`} data-testid="properties" data-place={place} data-tab={id ?? undefined}>
+      {all.length > 1 && <div className="props-tabs" role="tablist" aria-label="Properties">
+        {all.map((t) => { const Icon = ICON[t.id]; return (
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === id} data-tab={t.id} className={t.id === id ? 'active' : ''} title={HINT[t.id]} onClick={() => choose(t.id)}>
+            <Icon size={13} /><span>{t.label ?? LABEL[t.id]}</span>
+          </button>) })}
+      </div>}
+      <InProps.Provider value={true}>{tab?.body}</InProps.Provider>
+    </aside>
+  )
+}
+
+/** K9a: the project's own settings — what it is made for (its format, fixed when it was made), its size cap and the length a new scene starts
+ *  with (moved here from Clay's scene facts). The app's settings stay in ☰ › Settings. */
+export function ProjectTab() {
+  const project = useSession((s) => s.project)
+  const [def, setDef] = useState<string | null>(null)
+  if (!project?.open) return null
+  const f = project.format as { width: number; height: number; fps: number; default_tier?: string } | undefined
+  const commitDefault = async () => {
+    const v = Math.round(Number(def))
+    setDef(null)
+    if (!Number.isFinite(v) || v < 1 || v > SCENE_SECONDS_MAX || v === project.scene_seconds) return
+    try { useSession.setState({ project: await unwrap(http.PUT('/project/defaults', { body: { scene_seconds: v } })) }) } catch (e) { useSession.getState().toast(`New scenes: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+  }
+  return (
+    <div className="props-pane project-props" data-testid="project-props">
+      <h4>{project.name}</h4>
+      {f && <div className="kv"><span>format <Help text="What the project finishes to — set when it was made. Drafts are made smaller first (the draft tier, D18) and brought up to it." /></span><span>{f.width}×{f.height} · {f.fps} fps{f.default_tier ? ` · ${f.default_tier} first` : ''}</span></div>}
+      <div className="kv"><span>new scenes <Help text="The length a new scene starts with — a shot's worth, 20 s at most. A scene's own length is the shot's setting." /></span>
+        <span className="scene-length"><input type="number" min={1} max={SCENE_SECONDS_MAX} step={1} aria-label="new scenes (s)" value={def ?? String(project.scene_seconds ?? 5)}
+          onChange={(e) => setDef(e.target.value)} onBlur={() => void commitDefault()} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> s</span></div>
+      <div className="kv"><span>size cap</span><span>{project.size_cap_gb} GB · {project.free_space_gb} GB free on the disk</span></div>
+      <div className="kv"><span>folder</span><span className="mono" title={project.path ?? undefined}>{project.path}</span></div>
+    </div>
+  )
+}

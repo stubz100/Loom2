@@ -15,6 +15,7 @@ import { CommandButton } from '../../frame/CommandButton'
 import { runCommand } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
+import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
 import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
@@ -286,12 +287,12 @@ export function DraftInspector() {
   const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget } = useG()()
   const node = nodeAt(graph, selected)
   const [name, setName] = useState<string | null>(null)
-  if (!graph || !selected || !node) return <aside className="w-insp d-insp" data-testid="draft-inspector"><div className="w-empty">Pick a node</div></aside>
+  if (!graph || !selected || !node) return <Pane className="d-insp" testId="draft-inspector"><div className="w-empty">Pick a node</div></Pane>
   const k = kinds.find((x) => x.name === node.kind)
   const props = node.props as Record<string, V>
   const target = () => setTarget({ node: selected })
   return (
-    <aside className="w-insp d-insp" data-testid="draft-inspector" data-node={selected} onPointerDownCapture={target}>
+    <Pane className="d-insp" testId="draft-inspector" data-node={selected} onPointerDownCapture={target}>
       <div className="d-insp-head">
         <input className="d-insp-name" aria-label="the node's name" value={name ?? node.label ?? ''} placeholder={kindLabel(kinds, node.kind)}
           onChange={(e) => setName(e.target.value)} onBlur={() => { if (name !== null) { void setLabel(selected, name); setName(null) } }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
@@ -310,6 +311,12 @@ export function DraftInspector() {
         <div className="d-takes-strip" data-testid="draft-takes">{node.takes.map((_, i) => <TakeThumb key={i} n={node} i={i} flat={selected} />)}</div>
         {node.picked != null && <CommandButton id="clay.draft.follow" text />}</div>}
       <div className="d-insp-sec"><CommandButton id="clay.draft.remove" text /></div>
-    </aside>
+    </Pane>
   )
+}
+
+/** K9a (proto03 19 §2): Draft's and Post's Properties — the picked node's tab first (D217: a pick shows it), then the workspace's others. */
+export function DraftProperties({ place, tabs = [] }: { place: string; tabs?: PropTab[] }) {
+  const selected = useG()((s) => s.selected)
+  return <Properties place={place} pick={selected ? { tab: 'node', key: selected } : null} tabs={[{ id: 'node', body: <DraftInspector /> }, ...tabs]} />
 }

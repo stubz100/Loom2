@@ -18,6 +18,7 @@ import { useLevel } from '../levels/levelStore'
 import '../world/world.css'
 import './shots.css'
 import { NoProject } from '../NoProject'
+import { Pane, Properties } from '../../frame/Properties'
 
 // the reused parts load with their level (the Flow's canvas; Clay's three.js)
 const ShotsFlow = lazy(() => import('./ShotsFlow').then((m) => ({ default: m.ShotsFlow })))   // B2a: the canvas or its List view, Play, a node's recipe
@@ -117,9 +118,18 @@ export function ShotsLayer() {
         {inside && part && level === 'flow' ? <Suspense fallback={null}><InsideBench part={part} /></Suspense> : <>
           <section className="w-left"><ShotHeader /><LevelColumn /></section>
           <section className="w-centre"><Centre /></section>
-          {level === 'flow' && <aside className="w-insp s-insp"><Suspense fallback={null}>{inside ? <LevelInspector /> : <StoryInspector />}</Suspense></aside>}
+          {level === 'flow' && <StoryProperties inside={!!inside} />}
         </>}
       </div>
     </div>
   )
+}
+
+/** K9a (proto03 19 §2): Story's Properties — the picked Flow node, or inside a shot its picked level part (D217: a pick shows the tab). */
+function StoryProperties({ inside }: { inside: boolean }) {
+  const node = useStory((s) => s.nodeId)
+  const part = useLevel((s) => s.picked)
+  const key = inside ? part : node
+  return <Properties place={inside ? 'story.shot' : 'story'} pick={key ? { tab: inside ? 'shot' : 'story', key } : null}
+    tabs={[{ id: inside ? 'shot' : 'story', body: <Pane className="s-insp"><Suspense fallback={null}>{inside ? <LevelInspector /> : <StoryInspector />}</Suspense></Pane> }]} />
 }

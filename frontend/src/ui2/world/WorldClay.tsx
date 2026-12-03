@@ -3,6 +3,7 @@
 // made on the bench) and the bench's own things; a prop's Model; a place's Set. Moved whole from Clay's Library (C0, D181), which keeps the
 // animations. The centre is the bench — the entity alone on a floor in Clay's own engine (D142's bench stage) — or the skeleton screen;
 // an entity with nothing to stand on a bench yet shows its bin, and so does a place's Set (its bench is made when asked for, D142).
+import { Pane } from '../../frame/Properties'
 import { lazy, Suspense, useEffect } from 'react'
 import { http, unwrap } from '../../api/client'
 import type { Profile } from '../../api/types'
@@ -114,7 +115,7 @@ export function WorldClayInspector({ facts }: { facts: React.ReactNode }) {
   const tab = useWorld((s) => s.clayTab)
   const lineup = useWorld((s) => s.lineup)
   const { p } = useEntity()
-  if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" quiet="hide" fallback={<aside className="w-insp" />}><aside className="w-insp"><SkeletonParts /></aside></Part>
-  if (tab === 'poses' || tab === 'bench' || lineup) return <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><aside className="w-insp" data-testid="world-clay-inspector"><SelectionInspector /></aside></Part>
+  if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" quiet="hide" fallback={<Pane />}><Pane><SkeletonParts /></Pane></Part>
+  if (tab === 'poses' || tab === 'bench' || lineup) return <Part label="The selection" quiet="hide" fallback={<Pane />}><Pane testId="world-clay-inspector"><SelectionInspector /></Pane></Part>
   return <>{facts}</>
 }

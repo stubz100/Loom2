@@ -19019,3 +19019,14 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Seen: the woman's matte leaves her shopping bags out (Subject, BiRefNet) — for a later look at the matte, not K8e's.
 - Tests: offline 1055 passed, Vitest 885, e2e 114/114 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated (`RunQueued.start`).
 - K8 closed (K8a–K8e). Next: K9 (Properties, command search, adjust last).
+
+## 2026-12-03 12:45 — K9a: Properties — every workspace's right column, context tabs, the Project tab (D217; proto03 19 §7)
+
+- proto03 19 written (what exists, Properties' tabs per workspace, the command search, adjust last; waves K9a–K9f); the author answered
+  Q16 (World's forms move into Properties), Q17 (Process's forms move too — not the recommendation) and Q18 (a pick switches the tab) →
+  **D217**, recorded before the code.
+- `frame/Properties.tsx`: the tabs over the active tab's body, the Project tab last, D217's tab rule; `<Pane>` keeps each inspector's
+  classes and test id, so Clay's Object, Draft's and Post's Node, Post's Layer, Story's, Episode's Strip, World's Entity and the Bin's
+  Asset are today's inspectors moved unchanged. Project: the format, the new scene's length (moved from Clay's scene facts), the size cap.
+- Tests: Vitest 889, e2e 115/115 alone (*Properties*, screenshot `k9a-properties.png`); typecheck/lint/audits/agent docs clean; no server change.
+- Next: K9b (the shot header's settings into Shot, Record and the size into Render, Process's forms into Render).

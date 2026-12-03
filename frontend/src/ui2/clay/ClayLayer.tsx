@@ -6,7 +6,8 @@
 import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
-import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from './DraftView'
+import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from './DraftView'
+import { Pane, Properties } from '../../frame/Properties'
 import { setActiveGraph, useDraft, useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { useRailState } from '../../frame/router'
@@ -34,7 +35,7 @@ const ClayColumn = lazy(() => import('../../suites/stage/StageParts').then((m) =
 const ClayStrip = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Strip })))
 const ClayStage = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Stage })))
 const ClayFoot = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.ClayFoot })))
-const SelectionInspector = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SelectionInspector })))   // C1: one selected thing, one editor
+const SceneProperties = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SceneProperties })))   // C1: one selected thing, one editor; K9a: Properties' Object tab
 const AnimationsGrid = lazy(() => import('./AnimationsGrid').then((m) => ({ default: m.AnimationsGrid })))   // D182 (C2b): the author's animations as tiles
 // RS4 (D197 Q9): the shot's Process — Performance's parts, mounted as they were in Shots (U6b); PO0 (D204): Final is the Post layer
 const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessColumn })))   // RS6b: Source → Still → Generate → Takes
@@ -106,8 +107,8 @@ function Library() {
       {bench ? <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="clay-animation-bench"><ClayStage /></div></Suspense>
         : <Part label="The animations" fallback={<div className="w-empty">Reading the animations…</div>}><AnimationsGrid /></Part>}
     </section>
-    {bench ? <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><aside className="w-insp" data-testid="clay-inspector"><SelectionInspector /></aside></Part>
-      : <aside className="w-insp" data-testid="clay-inspector"><h4>Animations</h4><span className="w-val">A tile opens on the bench; its right-click renames, duplicates or removes it.</span></aside>}
+    {bench ? <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.library" /></Part>
+      : <Properties place="clay.library" tabs={[{ id: 'object', label: 'Animation', body: <Pane testId="clay-inspector"><h4>Animations</h4><span className="w-val">A tile opens on the bench; its right-click renames, duplicates or removes it.</span></Pane> }]} />}
   </>
 }
 
@@ -236,7 +237,7 @@ function ShotBench() {
   if (!shot) return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
     <section className="w-centre"><div className="w-empty">No shot open</div></section>
-    <aside className="w-insp" data-testid="clay-inspector" />
+    <Properties place="clay" tabs={[]} />
   </>
   if (m === 'process') {
     return <>
@@ -260,7 +261,7 @@ function ShotBench() {
     <section className="w-centre">
       <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="clay-scene"><ClayStage /></div></Suspense>
     </section>
-    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><aside className="w-insp" data-testid="clay-inspector"><SelectionInspector /></aside></Part>{/* C1 (26 §2 rule 3) */}
+    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.scene" /></Part>{/* C1 (26 §2 rule 3); K9a: Properties */}
   </>
 }
 
@@ -273,7 +274,7 @@ function DraftBench() {
       <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.fromSketch" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
-    {gid ? <DraftInspector /> : <aside className="w-insp" data-testid="draft-inspector" />}{/* K3c: the picked node's settings, from their declarations */}
+    {gid ? <DraftProperties place="clay.draft" /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }
 

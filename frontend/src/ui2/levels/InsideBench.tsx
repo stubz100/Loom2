@@ -6,7 +6,8 @@ import { useEffect } from 'react'
 import { CommandButton } from '../../frame/CommandButton'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
-import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from '../clay/DraftView'
+import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from '../clay/DraftView'
+import { Properties } from '../../frame/Properties'
 import { GraphStoreCtx, setActiveGraph, useDraft, useDraftOfShot, usePost, usePostOfShot, type GraphStore } from '../clay/draftStore'
 import { ShotHeader } from '../shots/ShotHeader'
 import { goLevel } from './LevelCrumbs'
@@ -37,7 +38,7 @@ function Bench({ part, gid, store }: { part: Inside; gid: string | null; store: 
           : <div className="w-empty" data-testid="story-post-none">No Post graph yet <CommandButton id="post.graph.new" text /></div>}</div>
         {gid && <DraftFoot />}</section>
       <section className="w-centre">{gid ? <DraftCentre /> : <div className="lv-level">{bar}<div className="w-empty">No {label.toLowerCase()} yet</div></div>}</section>
-      {gid ? <DraftInspector /> : <aside className="w-insp" />}
+      {gid ? <DraftProperties place={`story.${part}`} /> : <Properties place={`story.${part}`} tabs={[]} />}
     </GraphStoreCtx.Provider>
   )
 }

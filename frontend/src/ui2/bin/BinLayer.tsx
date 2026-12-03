@@ -7,6 +7,7 @@
 // B1 (D159, 11 §3): the selection is many (a click, Ctrl, Shift, Select all; the arrows with Shift), the keys run the Bin's commands
 // (Enter opens where it belongs, Space shows it large, Delete trashes, C pins, [ ] the tile size), compare, the tile size, Import… and a
 // file dropped from Windows into the open home, and the Inspector's lineage (made from, made into) and what uses the thing.
+import { Pane, Properties } from '../../frame/Properties'
 import { ChevronDown, ChevronRight, Folder, Trash2, Wand2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, http, unwrap } from '../../api/client'
@@ -174,6 +175,13 @@ function Lineage({ id }: { id: string }) {
   )
 }
 
+/** K9a (proto03 19 §2): the Bin's Properties — the picked thing (D217: a pick shows its tab). */
+function BinProperties() {
+  const selected = useBin((s) => s.selected)
+  const many = useBin((s) => s.selection.length)
+  return <Properties place="bin" pick={selected || many > 1 ? { tab: 'asset', key: `${selected ?? ''}|${many}` } : null} tabs={[{ id: 'asset', body: <Inspector /> }]} />
+}
+
 function Inspector() {
   const selected = useBin((s) => s.selected)
   const items = useBin((s) => s.items)
@@ -191,7 +199,7 @@ function Inspector() {
   if (many > 1) {
     const list = selectedThings()
     return (
-      <aside className="w-insp" data-testid="bin-inspector">
+      <Pane testId="bin-inspector">
         <h4>{many} selected</h4>
         <div className="b-thumbs many">{list.slice(0, 12).map((x) => <img key={x.asset.id} src={api.thumbUrl(x.asset.id, 256)} alt="" />)}</div>
         <div className="w-verbs">
@@ -199,15 +207,15 @@ function Inspector() {
             : <><CommandButton id="bin.item.move" text /><CommandButton id="bin.item.tag" text /><CommandButton id="bin.item.duplicate" text /><CommandButton id="bin.item.trash" text /></>}
           <CommandButton id="bin.clearSelection" text />
         </div>
-      </aside>
+      </Pane>
     )
   }
-  if (!it) return <aside className="w-insp" data-testid="bin-inspector"><span className="w-empty">Pick a thing</span></aside>
+  if (!it) return <Pane testId="bin-inspector"><span className="w-empty">Pick a thing</span></Pane>
   const a = it.asset
   const made = [a.model_id, Number(a.timings?.wall_s) > 0 ? `${Math.round(Number(a.timings.wall_s))} s` : null, a.seed != null ? `seed ${a.seed}` : null].filter(Boolean).join(' · ')
   const where = belongs(it.path)
   return (
-    <aside className="w-insp" data-testid="bin-inspector">
+    <Pane testId="bin-inspector">
       <h4>{it.roles.map((r) => ROLE_LABEL[r]).filter(Boolean)[0] ?? (a.prompt_text?.slice(0, 40) || a.kind)}</h4>
       <Preview it={it} />
       <div className="kv"><span>home</span><span title={it.path}>{it.path ? pathLabel(homes, it.path) : '—'}</span></div>
@@ -233,7 +241,7 @@ function Inspector() {
           <CommandButton id="bin.item.trash" text />
         </>}
       </div>
-    </aside>
+    </Pane>
   )
 }
 
@@ -245,7 +253,7 @@ export function BinLayer() {
     <div className="b-layer" data-testid="bin-layer">
       <BinTree />
       <Grid />
-      <Inspector />
+      <BinProperties />
     </div>
   )
 }

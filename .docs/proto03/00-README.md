@@ -9,7 +9,7 @@ Started 2026-11-29 at `a685edc`. **Status:**
 - **Q3 came back as a proposal.** One node editor on every level is answered in [10](10-nodes-on-every-level.md), which also explains Q6.
 - **Second round answered** ([09](09-answers.md)), recorded as **D211**: the Houdini approach with the episode at the top, renames as the waves
   go, the stack and the graph both at once.
-- **Open:** none — Q13, Q14 answered 2026-12-02 (D214), Q15 2026-12-03 (D215).
+- **Open:** none — Q13, Q14 answered 2026-12-02 (D214), Q15 2026-12-03 (D215), Q16–Q18 2026-12-03 (D217, [19](19-k9-properties.md) §6).
 - **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
   pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). K1 (property declarations,
   [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c–K1f 2026-11-30 — **K1 closed**: every setting of every recipe declared once (132 of 132), nothing owed. **K2 done 2026-11-30** (groups, the graphs in the
@@ -34,7 +34,8 @@ Started 2026-11-29 at `a685edc`. **Status:**
   done 2026-12-03; D215 (the author, Q15: every built set becomes blocks) and K8c (built sets laid and drawn as blocks, every face as it
   was), K8d-1 (a set's blocks edited in World's set builder), K8d-2 (a starter laid from a kind, baked blank, painted by Fill) and K8e
   (D216: a figure performed from its first frame in view, its window judged from there — rig on E76c's passers-by) done 2026-12-03 —
-  **K8 closed 2026-12-03**. **Next: K9** (Properties, command search, adjust last).
+  **K8 closed 2026-12-03**. **Next: K9** (Properties, command search, adjust last — [19](19-k9-properties.md); D217: World's and Process's forms into Properties, a pick switches the tab);
+  K9a (the Properties frame: every right column, the Project tab) done 2026-12-03. **Next: K9b** (Shot and Render).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request
@@ -99,6 +100,11 @@ recommended.
 | 12 | [K2: graphs, takes and the cache](12-k2-graphs.md) | groups, the graphs in the product (store, routes, the in-process backend), the plan's costs; the starters' parity moved to K3 |
 | 13 | [K3: Draft — the node editor and the stack](13-k3-draft.md) | what Process is today, the waves K3a–K3f: the starters' nodes, Draft reading and editing, the shot's draft and the migration, Layered's figures, the rig |
 | 14 | [K4: Post, the second graph](14-k4-post.md) | what Post is today, the waves K4a–K4f: one graph reads another, the shot's Post graph, the steps as nodes, the composition from the graph, existing finals, the rig |
+| 15 | [K5: the sketch layer](15-k5-sketch.md) | E81 → D212, strokes in Clay, Sketch lanes, the sketch pass read by Klein |
+| 16 | [K6: nodes on every level](16-k6-levels.md) | the shot's level, Draft and Post inside Story, the Flow on the levels' bar |
+| 17 | [K7: view layers, Scatter, keys](17-k7-layers-scatter-keys.md) | view layers, Scatter, keys on any declared property, Curves, node keys; D213 |
+| 18 | [K8: the episode bench and the library](18-k8-episode-library.md) | movie strips (D214), the Library's groups as copies, every built set as blocks (D215), the late entrant (D216) |
+| 19 | [K9: Properties, command search, adjust last](19-k9-properties.md) | where settings live today, Properties' tabs per workspace, the search box, the last run's form at Properties' foot; waves K9a–K9f; Q16–Q18 |
 
 ## 4. Conventions
 

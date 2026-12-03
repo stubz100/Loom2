@@ -13,7 +13,7 @@ import { NoProject } from '../NoProject'
 const Panel = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: () => <m.Panel tab="episode" /> })))
 const Stage = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.Stage })))
 const Foot = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.PrimaryAction })))
-const Inspector = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.Inspector })))
+const EpisodeProperties = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.EpisodeProperties })))   // K9a: the picked strip in Properties
 
 const MARK: Record<string, [string, string]> = { done: ['✓', 'rendered'], stale: ['!', 'changed since its render'], owed: ['○', 'not rendered yet'], running: ['◐', 'rendering'] }
 
@@ -48,7 +48,7 @@ export function EpisodeLayer() {
       <section className="w-left"><div className="w-panel"><Finals /><Suspense fallback={null}><Panel /></Suspense></div>
         <div className="s-foot"><Suspense fallback={null}><Foot /></Suspense></div></section>
       <section className="w-centre"><Suspense fallback={<div className="w-empty">Loading the cut…</div>}><div className="e-stage"><Stage /></div></Suspense></section>
-      <aside className="w-insp"><Suspense fallback={null}><Inspector /></Suspense></aside>
+      <Suspense fallback={<aside className="w-insp" />}><EpisodeProperties /></Suspense>
     </div>
   )
 }

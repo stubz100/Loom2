@@ -6064,3 +6064,27 @@ test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a stree
   await sec.locator('button', { hasText: /^Bench/ }).click()
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
 })
+
+test("Properties (K9a, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Project tab sets the length a new scene starts with; a new pick shows the Object tab again", async ({ page }) => {
+  await clayShot(page, 'Properties')
+  await section(page, 'scene')
+  const props = page.locator('[data-testid="properties"][data-place="clay.scene"]')
+  await expect(props).toHaveAttribute('data-tab', 'object')
+  await expect(props.locator('.props-tabs button')).toHaveText(['Object', 'Project'])
+  await expect(props.locator('[data-testid="clay-inspector"] [data-testid="clay-selection-none"]')).toBeVisible()          // nothing picked: the scene's facts
+  await page.locator('.outl-row[data-row="camera"]').first().click()
+  await expect(props.locator('.sel-editor h4')).toContainText('Camera 1')
+  // the Project tab, picked by hand, stays while the pick does
+  await props.locator('.props-tabs button[data-tab="project"]').click()
+  await expect(props).toHaveAttribute('data-tab', 'project')
+  const def = props.locator('input[aria-label="new scenes (s)"]')
+  await def.fill('7'); await def.press('Enter')
+  await expect.poll(async () => (await api<{ scene_seconds: number }>('GET', '/project')).scene_seconds).toBe(7)
+  await expect(props.locator('[data-testid="project-props"]')).toContainText('fps')
+  await page.screenshot({ path: 'node_modules/.e2e/k9a-properties.png' })
+  // a new pick (the scene itself) shows the Object tab again
+  await page.locator('.outl-row[data-row="stage"]').click()
+  await expect(props).toHaveAttribute('data-tab', 'object')
+  await expect(props.locator('.sel-editor')).toContainText('the project format')
+  await api('PUT', '/project/defaults', { scene_seconds: 5 })
+})

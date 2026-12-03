@@ -1,0 +1,9 @@
+/* K9a (proto03 19 §2): Properties — the tabs over the active tab's body; an inspector inside it is a pane (its own classes kept, which win). */
+.w-insp.props { padding: 0; gap: 0; }
+.props-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid var(--line); background: var(--bg1); position: sticky; top: 0; z-index: 1; }
+.props-tabs button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 11px; border: 1px solid transparent; border-bottom: none;
+  border-radius: 4px 4px 0 0; background: none; color: var(--fg2); cursor: pointer; min-height: 0; }
+.props-tabs button:hover { color: var(--fg1); }
+.props-tabs button.active { background: var(--bg2); border-color: var(--line); color: var(--fg1); margin-bottom: -1px; }
+:where(.props-pane) { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow: auto; }
+.project-props .mono { font-family: var(--mono, monospace); font-size: 11px; color: var(--fg3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

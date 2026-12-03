@@ -4,6 +4,7 @@
 // LibraryWorld.tsx, D92). SY1: the Cast tab — Panel: the profiles by class; Strip: the
 // version selector; Stage: the readiness row (D125), the version page (hero, the character sheet — D93 B4, the coverage grid, the candidates and Add to the reference set);
 // Inspector: the profile and the version. Mouse-first (D32): every verb is a button or a menu entry.
+import { Pane, Properties } from '../../frame/Properties'
 import { CopyPlus, Film, ImagePlus, Lock, Pencil, Trash2 } from 'lucide-react'
 import { IdeaBench, IdeaInspector, IdeasList } from './Ideas'
 import { useIdeas } from './ideasStore'
@@ -1289,6 +1290,12 @@ function NodeFields({ n }: { n: FlowNode }) {
       {mine.length > 0 && <><h4>Problems</h4><ul className="flow-problems">{mine.map((p, i) => <li key={i} className={p.code}>{p.message}</li>)}</ul></>}
     </>
   )
+}
+
+/** K9a (proto03 19 §2): Episode's Properties — the picked strip (D217: a pick shows the tab). */
+export function EpisodeProperties() {
+  const sel = useSequence((s) => s.selected)
+  return <Properties place="episode" pick={sel != null ? { tab: 'strip', key: String(sel) } : null} tabs={[{ id: 'strip', body: <Pane><Inspector /></Pane> }]} />
 }
 
 export function Inspector() {

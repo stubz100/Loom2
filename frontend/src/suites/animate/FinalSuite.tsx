@@ -19,7 +19,7 @@ import { AnimColumn, Sec } from './column'
 import { postSize, useComposition } from './compositionStore'
 import { LayerVerbs } from './FinalEditor'
 export { FinalViewer } from './FinalViewer'
-export { LayerInspector } from './FinalEditor'
+export { LayerInspector, LayerProperties } from './FinalEditor'
 import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 

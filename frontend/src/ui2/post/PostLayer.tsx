@@ -15,7 +15,8 @@ import { Part } from '../Part'
 import { ShotRail } from '../clay/ShotRail'
 import { useRouteRows } from '../shots/scene'
 import { openPost, startPost, usePostView } from './postStore'
-import { DraftCentre, DraftFoot, DraftInspector, DraftStack } from '../clay/DraftView'
+import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from '../clay/DraftView'
+import { Pane, Properties } from '../../frame/Properties'
 import { GraphStoreCtx, setActiveGraph, useDraft, usePost, usePostOfShot } from '../clay/draftStore'
 import './postCommands'
 import '../shots/shots.css'
@@ -28,7 +29,7 @@ const PostColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m)
 const PostStrip = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.PostStrip })))
 const PostViewer = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalViewer })))
 const PostFoot = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.FinalFoot })))
-const PostInspector = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.LayerInspector })))
+const PostProperties = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: m.LayerProperties })))   // K9a: the picked layer in Properties
 
 /** The shot in Post: its name (▾ the route's shots, opened here), the recipe graph's toggle, and the way back to Clay. */
 function PostHeader() {
@@ -75,7 +76,7 @@ function PostGraphBench() {
         {gid && <DraftFoot />}
       </section>
       <section className="w-centre p-centre" data-testid="post-graph">{gid ? <DraftCentre /> : <div className="w-empty">No Post graph yet</div>}</section>
-      {gid ? <DraftInspector /> : <aside className="w-insp p-insp" />}
+      {gid ? <DraftProperties place="post.graph" /> : <Properties place="post.graph" tabs={[]} />}
     </GraphStoreCtx.Provider>
   )
 }
@@ -105,7 +106,8 @@ export function PostLayer() {
           </Suspense> : <div className="w-empty">No shot open</div>}
         </section>
         <Part label="The layer" quiet="hide" fallback={<aside className="w-insp p-insp" />}>
-          <aside className="w-insp p-insp" data-testid="post-inspector">{shot ? <Suspense fallback={null}><PostInspector /></Suspense> : null}</aside>
+          {shot ? <Suspense fallback={<aside className="w-insp p-insp" />}><PostProperties place="post.layers" /></Suspense>
+            : <Properties place="post.layers" tabs={[{ id: 'layer', body: <Pane className="p-insp" testId="post-inspector" /> }]} />}
         </Part>
         </>}
       </div>

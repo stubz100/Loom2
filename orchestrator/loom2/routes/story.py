@@ -24,6 +24,7 @@ from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
+from ..strips import ShotOutput
 from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
@@ -1571,6 +1572,35 @@ async def shot_cards(svc: Svc):
     recipe graph's stale and owed counts, in one call."""
     ws, _, _ = svc.require_project()
     return await asyncio.to_thread(_cards, svc, ws)
+
+
+class ShotOutputs(BaseModel):
+    """K8a (D214): each shot's outputs as the episode bench takes them, best first (final, draft, animatic)."""
+    items: dict[str, list[ShotOutput]]
+
+
+def shot_outputs(ws: Any) -> dict[str, list[ShotOutput]]:
+    """K8a: every shot's outputs (strips.outputs_of), its graphs read once each."""
+    from ..finals import FinalStore
+    from ..nodegraph.store import GraphStore
+    from ..strips import graph_output_clip, outputs_of
+    graphs, finals = GraphStore(ws.path), FinalStore(ws).list()
+    seen: dict[str, str | None] = {}
+
+    def clip_of(gid: str | None) -> str | None:
+        if not gid:
+            return None
+        if gid not in seen:
+            seen[gid] = graph_output_clip(graphs.get(gid))
+        return seen[gid]
+    return {s.id: outputs_of(s, finals, clip_of) for s in StoryStore(ws).shots()}
+
+
+@router.get("/story/shots/outputs", response_model=ShotOutputs)
+async def shots_outputs(svc: Svc):
+    """K8a (D214, proto03 18): every shot's outputs by state — what the episode bench lays as a strip and offers as a strip's newer output."""
+    ws, _, _ = svc.require_project()
+    return {"items": await asyncio.to_thread(shot_outputs, ws)}
 
 
 @router.post("/story/shots", response_model=Shot)

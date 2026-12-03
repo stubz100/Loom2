@@ -21,7 +21,8 @@ import { useStory } from '../storyStore'
 import { binItem, laneBelowFormat, laneChecklist } from './sequenceCommands'
 import { markUsed, runCommand } from '../../../frame/commands'
 import { shotRows } from './bin'
-import { laneChanges, routeFinals, routeFinalsText, routeLabel, routePicks, walkRoute } from './assemble'
+import { laneChanges, routeLabel, routeOutputs, routeOutputsText, routePicks, walkRoute } from './assemble'
+import { STATE_LABEL, useOutputs } from './outputs'
 import { assembleCut } from './sequenceCommands'
 import { flowOrder } from '../board'
 
@@ -33,10 +34,11 @@ export function SequencePanel() {
   const shots = useStory((s) => s.shots)
   const flowNodes = useStory((s) => s.flowNodes)
   const flowGraph = useStory((s) => s.flowGraph)
+  const outputs = useOutputs((s) => s.items)
   const load = useSequence((s) => s.load)
   const shotOf = new Map(shots.flatMap((s) => s.versions.flatMap((v) => [v.clip_id, ...v.takes.filter((t) => t.kind === 'clip').map((t) => t.id)]
     .filter((id): id is string => !!id).map((id) => [id, `${s.name} ${v.id}`] as const))))   // W62: a clip is named by its shot, else its words
-  useEffect(() => { if (project?.open) { void load(); void loadClips(); void useStory.getState().loadShots(); void useStory.getState().loadFlow() } }, [project?.path, load]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (project?.open) { void load(); void loadClips(); void useStory.getState().loadShots(); void useStory.getState().loadFlow(); void useOutputs.getState().load() } }, [project?.path, load]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
   markUsed('story.episode.addShot'); markUsed('story.episode.addClip')    // the bins' + run them on their entry
   return (
@@ -55,14 +57,15 @@ export function SequencePanel() {
         <div className="seq-list-head"><b>Shots</b><span className="hint">{current ? 'in the Flow\'s order — drag onto the lane, or +' : 'open a cut first'}</span></div>
         {(() => {
           const order = flowOrder(flowGraph, flowNodes, shots).map((r) => r.shot.id)                  // D125 (S13): the Flow's order
-          const rows = shotRows(shots, clips).sort((x, y) => order.indexOf(x.sh.id) - order.indexOf(y.sh.id)).map((r) => ({ ...r, node: r.sh.owner_node ? flowNodes[r.sh.owner_node] : undefined }))
-          if (!rows.length) return <span className="hint">No shot has a clip yet — Shots makes them.</span>
-          return rows.map(({ sh, v, c, node }) => (
-            <div key={sh.id} className={`seq-clip-card shot${v.state === 'final' ? ' final' : ''}`} data-shot={sh.id} title={`${sh.name} ${v.id} · ${v.state}${node ? ` · node ${node.title || node.type}` : ' · unbound'} · ${c.frames} f @ ${c.fps} · ${c.w}×${c.h}`}
-              onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id: c.asset_id ?? c.id, media: 'video' }], from: 'shots-bin', thumb: c.asset_id ? api.thumbUrl(c.asset_id, 256) : undefined, label: sh.name }))}>
+          const rows = shotRows(shots, clips, outputs).sort((x, y) => order.indexOf(x.sh.id) - order.indexOf(y.sh.id)).map((r) => ({ ...r, node: r.sh.owner_node ? flowNodes[r.sh.owner_node] : undefined }))
+          if (!rows.length) return <span className="hint">No shot has an output yet — Shots makes them.</span>
+          return rows.map(({ sh, out, c, node }) => (
+            <div key={`${sh.id}:${out.state}`} className={`seq-clip-card shot s-${out.state}`} data-shot={sh.id} data-state={out.state}
+              title={`${sh.name}'s ${out.state} (${out.version})${node ? ` · node ${node.title || node.type}` : ' · unbound'} · ${c.frames} f @ ${c.fps} · ${c.w}×${c.h} — it goes on the cut as a ${out.state} strip, and offers the shot's newer output when there is one`}
+              onPointerDown={(e) => beginDrag(e, () => ({ items: [{ kind: 'asset', id: c.asset_id ?? c.id, media: 'video' }], from: 'shots-bin', thumb: c.asset_id ? api.thumbUrl(c.asset_id, 256) : undefined, label: `${sh.name} · ${out.state}` }))}>
               {c.asset_id ? <img src={api.thumbUrl(c.asset_id, 256)} alt="" draggable={false} /> : <span className="ph" />}
-              <span className="t">{sh.name} · {v.id}{v.state === 'final' ? '' : ' · open'}<br /><small>{node ? node.title || node.type : 'unbound'}</small></span>
-              <button className="quiet" disabled={!current} title={current ? 'Add to the end of the cut (stamped with the shot)' : 'open a cut first'} aria-label={`add shot ${sh.name}`} onClick={() => { binItem.shot = { clip: c, ref: { id: sh.id, version: v.id, node: sh.owner_node ?? null } }; runCommand('story.episode.addShot'); binItem.shot = undefined }}><Plus size={14} /></button>
+              <span className="t">{sh.name} · <i className={`cut-state s-${out.state}`}>{STATE_LABEL[out.state]}</i><br /><small>{node ? node.title || node.type : 'unbound'}</small></span>
+              <button className="quiet" disabled={!current} title={current ? `Add its ${out.state} to the end of the cut (stamped with the shot)` : 'open a cut first'} aria-label={`add shot ${sh.name} ${out.state}`} onClick={() => { binItem.shot = { clip: c, ref: { id: sh.id, version: out.version, node: sh.owner_node ?? null } }; runCommand('story.episode.addShot'); binItem.shot = undefined }}><Plus size={14} /></button>
             </div>
           ))
         })()}
@@ -125,14 +128,15 @@ function AssembleBody({ target }: { target: { tlId: string | null } }) {
   const flowNodes = useStory((s) => s.flowNodes)
   const world = useStory((s) => s.world)
   const shots = useStory((s) => s.shots)
-  const finals = useStory((s) => s.boardFinals)
+  const outputs = useOutputs((s) => s.items)
+  useEffect(() => { void useOutputs.getState().load() }, [])                     // K8a: the shots' outputs as they are now
   const cut = target.tlId ? timelines.find((t) => t.id === target.tlId) : undefined
   const [picks, setPicks] = useState<Record<string, string>>(() => cut?.route ?? {})
   const [name, setName] = useState<string | null>(null)
   const walk = useMemo(() => (flowGraph ? walkRoute(flowGraph, flowNodes, world?.variables ?? [], picks) : null), [flowGraph, flowNodes, world, picks])
   if (!walk) return null
   const label = routeLabel(walk.choices)
-  const fin = routeFinals(walk.nodes, shots, finals)                          // U7b (F33): the new shell lays finals only
+  const fin = routeOutputs(walk.nodes, shots, outputs)                        // K8a (D214): any state is a strip; a shot with nothing made is left out
   const ready = fin.shots - fin.without.length
   const auto = `Episode ${timelines.length + 1}${label ? ` · ${label}` : ''}`
   const close = () => useSequence.getState().setAssembleFor(null)
@@ -150,7 +154,7 @@ function AssembleBody({ target }: { target: { tlId: string | null } }) {
           ))}
           {!walk.choices.length && <span className="hint">The Flow has one route.</span>}
           {!cut && <div className="row"><label htmlFor="assemble-name">name</label><input id="assemble-name" type="text" value={name ?? auto} onChange={(e) => setName(e.target.value)} /></div>}
-          <span className="what" data-testid="assemble-what">{routeFinalsText(fin)}</span>
+          <span className="what" data-testid="assemble-what">{routeOutputsText(fin)}</span>
         </div>
         <div className="foot">
           <button onClick={close}>Cancel</button>
@@ -169,6 +173,7 @@ export function SequenceInspector() {
   const lastExport = useSequence((s) => s.lastExport)
   const clips = useClips()
   const shots = useStory((s) => s.shots)
+  const outputs = useOutputs((s) => s.items)
   const jobs = useSession((s) => s.jobs)
   const tracks = useSequence((s) => s.tracks)
   const selClip = useSequence((s) => s.selClip)
@@ -181,7 +186,7 @@ export function SequenceInspector() {
   const trackSel = current.file && tracks && selTrack !== null ? [...tracks.video, ...tracks.audio].find((x) => x.id === selTrack) ?? null : null   // D127
   const cutSel = current.file && tracks && selClip !== null ? findItem(tracks, selClip) : null      // CE2: the clip selected on a FilmCraft cut's tracks
   const movie = lastMovie(jobs, current.id)                                                       // RC3: the newest movie job of this cut
-  const ch = laneChanges(lane, shots)                                                           // D125 (S13): a newer approved take
+  const ch = laneChanges(lane, shots, outputs)                                                  // K8a (D214): a strip's newer output
   const changes = ch.length
   const selChange = ch.find((x) => x.i === selected) ?? null
   const c = selected !== null ? lane.clips[selected] : null

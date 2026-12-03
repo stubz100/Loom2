@@ -15,6 +15,7 @@ import { useStory } from '../storyStore'
 import { storyKey } from '../storyKeys'
 import { laneTake } from './bin'
 import { laneChanges } from './assemble'
+import { useOutputs } from './outputs'
 import { runCommand } from '../../../frame/commands'
 import { at, duration, starts, tc, ticks, type Lane } from './lane'
 import { laneMenu } from './sequenceCommands'
@@ -105,10 +106,11 @@ function LaneView({ lane, byId }: { lane: Lane; byId: Map<string, Clip> }) {
   const playhead = useSequence((s) => s.playhead)
   const clips = useClips()
   const shots = useStory((st) => st.shots)
-  const changed = useMemo(() => new Map(laneChanges(lane, shots).map((x) => [x.i, x])), [lane, shots])   // D125 (S13): a newer approved take
-  const { ref: dropRef, over } = useDropTarget((d) => laneTake(d, clips, shots).verdict.ok,
-    (d) => { const sq = useSequence.getState(); for (const t of laneTake(d, clips, shots).take) { if (t.shot) sq.addShot(t.clip, t.shot); else sq.addClip(t.clip) } },
-    (d) => laneTake(d, clips, shots).verdict)
+  const outputs = useOutputs((s) => s.items)
+  const changed = useMemo(() => new Map(laneChanges(lane, shots, outputs).map((x) => [x.i, x])), [lane, shots, outputs])   // K8a (D214): a strip's newer output
+  const { ref: dropRef, over } = useDropTarget((d) => laneTake(d, clips, shots, useOutputs.getState().items).verdict.ok,
+    (d) => { const sq = useSequence.getState(); for (const t of laneTake(d, clips, shots, useOutputs.getState().items).take) { if (t.shot) sq.addShot(t.clip, t.shot); else sq.addClip(t.clip) } },
+    (d) => laneTake(d, clips, shots, useOutputs.getState().items).verdict)
   const setRef = useCallback((el: HTMLDivElement | null) => { ref.current = el; dropRef(el) }, [dropRef])
   const s = starts(lane)
   const total = duration(lane)

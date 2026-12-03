@@ -18921,3 +18921,21 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - Seen on the way: the rig's first run stopped on the job record (a job's assets are `result.asset_ids`).
 - Tests: offline 1042 passed, Vitest 880, e2e 110/110 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K8 (07-plan; Q13 / Q14 open first).
+
+## 2026-12-03 06:24 — K8a: movie strips — a shot's outputs by state, a strip a fixed copy offered the newer one, any state a strip (D214; proto03 18 §2, §5)
+
+- D214 recorded first (the author, 2026-12-02: "I'll take your recommendations" — Q13 a fixed copy that offers the update, Q14 any state
+  marked); proto03 18 written (K8a–K8c); Q15 asked there and answered (b) by the author 2026-12-03 → D215 (every built set as blocks, K8c).
+- `strips.py`: a shot's outputs — final (the version marked final ✓), draft (the current version's newest made clip: Post's output, Draft's,
+  its latest assembled final, the clip it uses), animatic — and the rule a strip is offered the best by (another clip at least as high as its
+  state; an older take whatever is best). `GET /story/shots/outputs`.
+- Assemble keeps the strips on the cut as they are and lists those with a newer output (`AssembleReport.newer` for `updated`); a shot not on
+  the cut goes in at its best output in any state; `timelines.final_of` removed. *Update* is the author's and now ends a shorter output with
+  its media (K48, moved from Assemble).
+- Episode: each strip's state tag (FINAL / DRAFT / ANIMATIC / OLDER), the badge *newer ‹state› · Update ▸*, the checklist's line, the commands
+  renamed (*Update to the shot's newer output ▸*, *Update every strip with a newer output*); the Shots bin one row per output with its state;
+  the Assemble sheet counts the shots with nothing made yet. The outputs reload on graph and shot events, never without a project.
+- Found on the way: a re-recorded animatic left its strip outside the shot's outputs and the first rule never offered it the new one — an
+  older take is now offered the shot's best whatever it is, and tagged *older*.
+- Tests: offline 1044 passed, Vitest 880, e2e 111/111 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K8b (the library's groups as copies), then K8c (D215: built sets as blocks — its design in 18 §4.1 first).

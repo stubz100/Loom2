@@ -7,6 +7,7 @@ import { useAnimate } from '../../animate/animateStore'
 import { clipList, loadClips } from '../../../store/clips'
 import { useStory } from '../storyStore'
 import { assembleLane, assembledText, laneChanges, linesPast, routeLabel, routePicks, updateClip, walkRoute } from './assemble'
+import { useOutputs } from './outputs'
 import { duration, ticks } from './lane'
 import { isCut, lastMovie, useSequence } from './sequenceStore'
 import { CAPTION_STYLES, CUT_TOOLS, dialogueOf, itemLabel, duckSteps, evenDialogueSteps, fadeStep, findItem, gainStep, isVideo, panLabel, ROLE_NAMES, STRIP, stripValue, ticksOf, trackRef, transitionInto, transitionStep, TRACK_ROLES, underSceneGrade, volumeLabel, widthLabel, type CutTool } from './cut'
@@ -43,13 +44,13 @@ export function laneChecklist(): { i: number; what: string }[] {
   const lane = sq().lane; if (!lane) return []
   const st = useStory.getState()
   const out: { i: number; what: string }[] = []
-  const changed = new Map(laneChanges(lane, st.shots).map((x) => [x.i, x]))
+  const changed = new Map(laneChanges(lane, st.shots, useOutputs.getState().items).map((x) => [x.i, x]))
   lane.clips.forEach((c, i) => {
     if (!c.shot) { out.push({ i, what: 'a plain clip, not a shot' }); return }
     const sh = st.shots.find((s) => s.id === c.shot!.id)
     const v = sh?.versions.find((x) => x.id === c.shot!.version)
     const ch = changed.get(i)
-    if (ch) out.push({ i, what: `${ch.name} has a newer approved take (${ch.version}) — Update` })   // D125 (S13): changed
+    if (ch) out.push({ i, what: `${ch.name} has a newer output (its ${ch.state}) — Update ▸` })   // K8a (D214): a newer output
     else if (!sh || !v) out.push({ i, what: 'its shot is gone' })
     else if (v.state !== 'final') out.push({ i, what: `${sh.name} ${v.id} is not final` })
     else if (st.shotStale(v)) out.push({ i, what: `${sh.name} ${v.id} is stale (its stage moved)` })
@@ -98,28 +99,29 @@ export async function assembleCut(picks: Record<string, string>, name: string | 
   if (name !== null && !(await sq().create(name))) return
   const cur = sq().current
   if (!cur) return
-  if (isCut()) {                                                       // U7b (D157, 05 §1): the server lays each shot's final, keeping V1's edits
+  await useOutputs.getState().load()                                    // K8a: each shot's outputs as they are now
+  if (isCut()) {                                                       // U7b (D157, 05 §1): the server lays each shot's best output, keeping V1's strips
     const r = await sq().cutAssemble(routePicks(walk.choices), walk.nodes.flatMap((n) => (n.shot_id ? [{ shot_id: n.shot_id, node_id: n.id }] : [])))
     if (r) useSession.getState().toast(`${assembledText(cur.name, r.report)}${r.conforming.length ? ' · its 16 fps takes conforming to 24 fps (RIFE, one undo step)' : ''}`,
       r.report.missing.length || r.report.short.length ? 'info' : 'success')
     return
   }
-  const { lane, missing } = assembleLane(walk.nodes, st.shots, new Map(clipList().map((c) => [c.id, c])), cur.fps, name === null ? sq().lane : null)
+  const { lane, missing } = assembleLane(walk.nodes, st.shots, new Map(clipList().map((c) => [c.id, c])), cur.fps, name === null ? sq().lane : null, useOutputs.getState().items)
   useSequence.setState({ current: { ...cur, route: routePicks(walk.choices) } })
   sq().apply(() => lane, 'assemble')
   const label = routeLabel(walk.choices)
   useSession.getState().toast(`${cur.name}: ${lane.clips.length} shot${lane.clips.length === 1 ? '' : 's'}${label ? ` of the ${label} route` : ''}${missing.length ? ` · ${missing.length} without a clip yet (${missing.slice(0, 4).join(', ')})` : ''}`, missing.length ? 'info' : 'success')
 }
 
-/** D125 (S13): the selected lane clip's change, when its shot has a newer approved take. */
-const selChange = () => { const l = sq().lane; const i = sq().selected; return l && i !== null ? laneChanges(l, useStory.getState().shots).find((x) => x.i === i) ?? null : null }
-const allChanges = () => { const l = sq().lane; return l ? laneChanges(l, useStory.getState().shots) : [] }
-/** *Update* the changes: each clip swapped for its shot's approved take, the trims kept (one undo step). */
+/** K8a (D214): the selected strip's newer output, when its shot has one. */
+const selChange = () => { const l = sq().lane; const i = sq().selected; return l && i !== null ? laneChanges(l, useStory.getState().shots, useOutputs.getState().items).find((x) => x.i === i) ?? null : null }
+const allChanges = () => { const l = sq().lane; return l ? laneChanges(l, useStory.getState().shots, useOutputs.getState().items) : [] }
+/** *Update to the shot's newer output* (Q13: the author's, never Assemble's): each strip plays its shot's newer output, the trims kept. */
 async function updateChanges(list: ReturnType<typeof allChanges>): Promise<void> {
   if (list.some((x) => !clipList().some((c) => c.id === x.clip))) await loadClips()          // a take made since the clips were listed
   const byId = new Map(clipList().map((c) => [c.id, c]))
   const ok = list.filter((x) => byId.has(x.clip))
-  if (!ok.length) { useSession.getState().toast('The newer take is not loaded yet — try again in a moment', 'info'); return }
+  if (!ok.length) { useSession.getState().toast('The newer output is not loaded yet — try again in a moment', 'info'); return }
   if (isCut()) {                                                    // CE2: FilmCraft plays the new take in place; the edits around it stay
     for (const x of ok) {
       const c = sq().lane?.clips[x.i]
@@ -134,13 +136,13 @@ registerCommands([
   { id: 'story.episode.new', scope: 'story', label: 'New cut…', icon: Plus, placement: ['panel', 'context'],
     run: () => void askText({ title: 'New cut', text: 'One cut of the episode: a single lane at the project frame rate; shots and clips come from the bins.', placeholder: 'cut name', initial: 'Cut' }).then((n) => { if (n?.trim()) void sq().create(n.trim()) }) },
   // D125 (S13, S14): the cut from the Flow, its changed shots, one export for Resolve
-  { id: 'story.episode.assemble', scope: 'story', label: 'Assemble from the Flow…', icon: Workflow, hint: "a new cut of one route from the Flow's Start (a storyboard's Flow gets one with its first shot, C4): every shot in order at its approved take, stamped — the sheet asks at each Choice; no cut need be open first",
+  { id: 'story.episode.assemble', scope: 'story', label: 'Assemble from the Flow…', icon: Workflow, hint: "a new cut of one route from the Flow's Start (a storyboard's Flow gets one with its first shot, C4): every shot in order as a strip of its best output — its final, else its draft, else its animatic — the sheet asks at each Choice; no cut need be open first",
     placement: ['panel', 'context'], when: () => !!useStory.getState().flowGraph?.start, run: () => sq().setAssembleFor({ tlId: null }) },
-  { id: 'story.episode.reassemble', scope: 'story', label: 'Assemble again…', icon: Workflow, hint: 'the cut rebuilt from its route (the picks can change); trims and dissolves stay where the same shots follow each other',
+  { id: 'story.episode.reassemble', scope: 'story', label: 'Assemble again…', icon: Workflow, hint: 'the cut rebuilt from its route (the picks can change): the shots not on it yet go in as strips; the strips on it stay as they are, with their trims and dissolves — a newer output is yours to take (Update ▸)',
     placement: ['inspector', 'context'], when: () => hasSeq() && !!sq().current?.route && !!useStory.getState().flowGraph?.start, run: () => sq().setAssembleFor({ tlId: sq().current!.id }) },
-  { id: 'story.episode.update', scope: 'story', label: 'Update to the approved take', icon: RefreshCw, hint: "the shot's newer approved take replaces the clip; the trims stay", placement: ['inspector', 'context'],
+  { id: 'story.episode.update', scope: 'story', label: "Update to the shot's newer output ▸", icon: RefreshCw, hint: "the strip plays its shot's newer output (an animatic its draft or final, a draft its final or a newer draft) in place; the trims stay", placement: ['inspector', 'context'],
     when: () => !!selChange(), run: () => { const c = selChange(); if (c) void updateChanges([c]) } },
-  { id: 'story.episode.updateAll', scope: 'story', label: 'Update every changed clip', icon: RefreshCw, placement: ['inspector', 'context'], when: () => allChanges().length > 0, run: () => void updateChanges(allChanges()) },
+  { id: 'story.episode.updateAll', scope: 'story', label: 'Update every strip with a newer output', icon: RefreshCw, placement: ['inspector', 'context'], when: () => allChanges().length > 0, run: () => void updateChanges(allChanges()) },
   { id: 'story.episode.exportResolve', scope: 'story', label: 'Export for Resolve ▶', icon: FileDown, hint: 'the FCPXML with markers and the voice lane, the EDL, the SRT and markers.txt in one folder named after the cut; the checklist asks once, only when something is listed',
     placement: ['panel', 'inspector', 'context'], when: () => hasSeq() && !!sq().lane?.clips.length, run: () => void exportChecked('resolve') },
   { id: 'story.episode.rename', scope: 'story', label: 'Rename the cut…', icon: Clapperboard, placement: ['inspector', 'context'], when: hasSeq,

@@ -1072,7 +1072,7 @@
         "type": "object"
       },
       "AssembleReport": {
-        "description": "U7b: what *Assemble* did to V1 — the shots placed, updated to a newer final, kept as they were, taken off (no longer on the route),\nthose without a final (left out, or kept as they are when already on the cut), held for their lines, too short for them, the clips\nrenamed after their shots.",
+        "description": "U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by\nAssemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left\nout, or kept as they are when already on the cut), held for their lines, too short for them, the clips renamed after their shots.",
         "properties": {
           "held": {
             "items": {
@@ -1093,6 +1093,13 @@
               "type": "string"
             },
             "title": "Missing",
+            "type": "array"
+          },
+          "newer": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Newer",
             "type": "array"
           },
           "placed": {
@@ -1127,18 +1134,11 @@
             },
             "title": "Unfinished",
             "type": "array"
-          },
-          "updated": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Updated",
-            "type": "array"
           }
         },
         "required": [
           "placed",
-          "updated",
+          "newer",
           "kept",
           "removed",
           "missing",
@@ -26896,6 +26896,54 @@
         "title": "ShotNodeCreate",
         "type": "object"
       },
+      "ShotOutput": {
+        "properties": {
+          "clip_id": {
+            "title": "Clip Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "animatic",
+              "draft",
+              "final"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "version",
+          "clip_id"
+        ],
+        "title": "ShotOutput",
+        "type": "object"
+      },
+      "ShotOutputs": {
+        "description": "K8a (D214): each shot's outputs as the episode bench takes them, best first (final, draft, animatic).",
+        "properties": {
+          "items": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ShotOutput"
+              },
+              "type": "array"
+            },
+            "title": "Items",
+            "type": "object"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ShotOutputs",
+        "type": "object"
+      },
       "ShotPrompt": {
         "properties": {
           "parts": {
@@ -47380,6 +47428,28 @@
         ]
       }
     },
+    "/story/shots/outputs": {
+      "get": {
+        "description": "K8a (D214, proto03 18): every shot's outputs by state — what the episode bench lays as a strip and offers as a strip's newer output.",
+        "operationId": "shots_outputs_story_shots_outputs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotOutputs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Shots Outputs",
+        "tags": [
+          "story"
+        ]
+      }
+    },
     "/story/shots/{sid}": {
       "delete": {
         "operationId": "shot_delete_story_shots__sid__delete",
@@ -49089,7 +49159,7 @@
     },
     "/timelines/{tl_id}/assemble": {
       "post": {
-        "description": "U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route at its final (the\nversion marked final, else its latest final, else none: listed), placing only what changed on V1 and keeping the author's edits to the\nrest, held for its lines or listed (F39), its clip named after it (F40); one undo step.",
+        "description": "U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route not on the cut yet\nplaced at its best output (K8a, D214: its final, else its draft, else its animatic; none made: listed), the shots already on it kept as\nthey are (one with a newer output listed for the author's *Update ▸*), the author's edits kept, held for its lines or listed (F39), its\nclip named after it (F40); one undo step.",
         "operationId": "timeline_assemble_timelines__tl_id__assemble_post",
         "parameters": [
           {

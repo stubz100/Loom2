@@ -15,6 +15,7 @@ import { useStory } from '../storyStore'
 import { storyKey } from '../storyKeys'
 import { laneTake } from './bin'
 import { laneChanges, type LaneChange } from './assemble'
+import { STATE_LABEL, stateOf, useOutputs } from './outputs'
 import { runCommand } from '../../../frame/commands'
 import { captionStep, CUT_TOOLS, db, dragStep, gradeLabel, gripAt, itemLabel, razorStep, ROLE_NAMES, stripLabel, trackDrop, trackRef, type Grip } from './cut'
 import { tc } from './lane'
@@ -101,6 +102,7 @@ function ClipBlock({ cut, track, item, ppf, drag, onDown, changed }: { cut: CutT
   }
   const clip = item.clip_id ? clips.find((c) => c.id === item.clip_id) : undefined
   const shot = useStory((s) => (item.shot_id ? s.shots.find((x) => x.id === item.shot_id) : undefined))
+  const state = useOutputs((s) => (item.kind === 'take' && item.shot_id ? stateOf(s.items[item.shot_id], item.clip_id) : null))   // K8a (D214): the strip's state
   const node = useStory((s) => (item.kind === 'line' && item.node_id ? s.flowNodes[item.node_id] : undefined))
   const said = node && item.line !== null && item.line !== undefined ? node.lines[item.line]?.text : undefined
   const label = said ? `“${said.length > 40 ? `${said.slice(0, 38)}…` : said}”` : itemLabel(item, shot, clip)          // CE3: a line by its words
@@ -122,8 +124,10 @@ function ClipBlock({ cut, track, item, ppf, drag, onDown, changed }: { cut: CutT
       title={`${label} · ${item.kind}${item.shot_id ? ` · shot ${item.shot_id} ${item.shot_version ?? ''}` : ''} · ${tc(Math.round(item.start), cut.fps)} for ${Math.round(item.duration)} f${item.speed !== 1 ? ` · ${Math.round(item.speed * 100)} %` : ''}${item.hold ? ' · frame hold' : ''}`}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); useSequence.getState().selectClip(item.id); showMenu(e, cutClipMenu()) }}>
       <div className="cut-thumbs">{thumbs()}</div>
-      {changed && <button type="button" className="seq-changed" title={`${changed.name} ${changed.version} is the approved take now — Update plays it in place, the edits around it stay`}
-        onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); useSequence.getState().selectClip(item.id); runCommand('story.episode.update') }}>changed · Update</button>}
+      {item.kind === 'take' && item.shot_id && <i className={`cut-state s-${state ?? 'older'}`} data-state={state ?? 'older'}
+        title={state ? `a ${state} strip — a fixed copy of the shot's ${state}` : 'an older take of the shot — no longer its final, draft or animatic'}>{state ? STATE_LABEL[state] : 'older'}</i>}
+      {changed && <button type="button" className="seq-changed" data-newer={changed.state} title={`${changed.name}'s ${changed.state} is newer than this ${changed.from} — Update plays it in place, the edits around it stay`}
+        onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); useSequence.getState().selectClip(item.id); runCommand('story.episode.update') }}>newer {changed.state} · Update ▸</button>}
       <b>{label}{item.speed !== 1 ? ` · ${Math.round(item.speed * 100)} %` : ''}{item.hold ? ' · hold' : ''}{item.gain_db ? ` · ${db(item.gain_db)}` : ''}{item.ducked ? ' · ducked' : ''}{item.grade ? ` · ${gradeLabel(item.grade)}` : ''}</b>
     </div>
   )
@@ -136,7 +140,7 @@ function TrackRow({ cut, track, ppf, len, drag, onDown, frameAt, changed }: { cu
   const rule = (p: DragPayload) => trackDrop(p.items, video, clips)
   const { ref, over } = useDropTarget((p) => rule(p).verdict.ok, (p, info) => {
     const r = rule(p), sq = useSequence.getState(), at = Math.round(frameAt(info.x)), name = trackRef(cut, track)
-    const stamped = new Map(laneTake(p, clips, shots).take.filter((x) => x.shot).map((x) => [x.clip.id, x.shot!]))   // from the Shots bin: the shot it stands for
+    const stamped = new Map(laneTake(p, clips, shots, useOutputs.getState().items).take.filter((x) => x.shot).map((x) => [x.clip.id, x.shot!]))   // from the Shots bin: the shot it stands for
     void (async () => {
       for (const c of r.clips) { const s = stamped.get(c.id); await sq.cutPlace({ clip_id: c.id, shot_id: s?.id, shot_version: s?.version, node_id: s?.node, track: name, frame: at }) }
       for (const a of r.assets) await sq.cutPlace({ asset_id: a, track: name, frame: at })
@@ -218,7 +222,9 @@ function CutTracksView({ cut }: { cut: CutTracks }) {
   const tool = useSequence((s) => s.tool)
   const lane = useSequence((s) => s.lane)
   const shots = useStory((s) => s.shots)
-  const changed = new Map(lane ? laneChanges(lane, shots).map((x) => [Number(lane.clips[x.i].id), x]) : [])   // D125 (S13): a V1 take whose shot has a newer approved take
+  const outputs = useOutputs((s) => s.items)
+  useEffect(() => { void useOutputs.getState().load() }, [])                                       // K8a: the shots' outputs as they are now
+  const changed = new Map(lane ? laneChanges(lane, shots, outputs).map((x) => [Number(lane.clips[x.i].id), x]) : [])   // K8a (D214): a strip whose shot has a newer output
   const [drag, setDrag] = useState<Drag | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const len = Math.max(1, Math.ceil(cut.duration)) + Math.round(cut.fps * 4)            // room after the end to drop and drag into

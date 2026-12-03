@@ -9,7 +9,7 @@ Started 2026-11-29 at `a685edc`. **Status:**
 - **Q3 came back as a proposal.** One node editor on every level is answered in [10](10-nodes-on-every-level.md), which also explains Q6.
 - **Second round answered** ([09](09-answers.md)), recorded as **D211**: the Houdini approach with the episode at the top, renames as the waves
   go, the stack and the graph both at once.
-- **Open:** Q13, Q14 (before K8).
+- **Open:** none — Q13, Q14 answered 2026-12-02 (D214), Q15 2026-12-03 (D215).
 - **K0 done 2026-11-29: GO.** E77's crowd was rebuilt as a 13-node graph with no crowd code, and it gave the same prompts and identical
   pixels as the product's run ([journal](../proto01/90-journal.md) 2026-11-29 19:10, branch `k0-node-graph`). K1 (property declarations,
   [11](11-k1-declarations.md)) under way: K1a–K1b done 2026-11-29, K1c–K1f 2026-11-30 — **K1 closed**: every setting of every recipe declared once (132 of 132), nothing owed. **K2 done 2026-11-30** (groups, the graphs in the
@@ -29,7 +29,9 @@ Started 2026-11-29 at `a685edc`. **Status:**
   K7a (view layers: a part of the scene rendered alone as a layer of the final) and K7b (Scatter: World's characters placed by count and
   seed, walking — ordinary figures), K7c (keys on any declared property, Curves) and K7d (keys on a node's settings; the crowd made on a
   second place with Scatter + the K0 group on the rig; D213 — D173's crowd clip and D174's walkers removed) done 2026-12-02 — **K7 closed
-  2026-12-02**. Next: K8 (07; Q13 / Q14 first).
+  2026-12-02**. K8 (the episode bench and the library — [18](18-k8-episode-library.md)) under way: D214 (the author, Q13 / Q14: a strip is
+  a fixed copy that offers the shot's newer output; any state can be a strip); K8a (movie strips) done 2026-12-03. **Next: K8b** (the
+  library's groups as copies); D215 (the author, Q15: every built set becomes blocks — K8c).
 - **Code:** `orchestrator/loom2/params.py` (K1), `orchestrator/loom2/nodegraph/` (K0–K4), Clay's Draft (`frontend/src/ui2/clay/Draft*`).
 
 ## 1. The request

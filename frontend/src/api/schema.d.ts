@@ -4747,6 +4747,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shots Outputs
+         * @description K8a (D214, proto03 18): every shot's outputs by state — what the episode bench lays as a strip and offers as a strip's newer output.
+         */
+        get: operations["shots_outputs_story_shots_outputs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}": {
         parameters: {
             query?: never;
@@ -5266,9 +5286,10 @@ export interface paths {
         put?: never;
         /**
          * Timeline Assemble
-         * @description U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route at its final (the
-         *     version marked final, else its latest final, else none: listed), placing only what changed on V1 and keeping the author's edits to the
-         *     rest, held for its lines or listed (F39), its clip named after it (F40); one undo step.
+         * @description U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route not on the cut yet
+         *     placed at its best output (K8a, D214: its final, else its draft, else its animatic; none made: listed), the shots already on it kept as
+         *     they are (one with a newer output listed for the author's *Update ▸*), the author's edits kept, held for its lines or listed (F39), its
+         *     clip named after it (F40); one undo step.
          */
         post: operations["timeline_assemble_timelines__tl_id__assemble_post"];
         delete?: never;
@@ -6159,9 +6180,9 @@ export interface components {
         };
         /**
          * AssembleReport
-         * @description U7b: what *Assemble* did to V1 — the shots placed, updated to a newer final, kept as they were, taken off (no longer on the route),
-         *     those without a final (left out, or kept as they are when already on the cut), held for their lines, too short for them, the clips
-         *     renamed after their shots.
+         * @description U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by
+         *     Assemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left
+         *     out, or kept as they are when already on the cut), held for their lines, too short for them, the clips renamed after their shots.
          */
         AssembleReport: {
             /** Held */
@@ -6170,6 +6191,8 @@ export interface components {
             kept: string[];
             /** Missing */
             missing: string[];
+            /** Newer */
+            newer: string[];
             /** Placed */
             placed: string[];
             /** Removed */
@@ -6183,8 +6206,6 @@ export interface components {
             short: components["schemas"]["ShortLines"][];
             /** Unfinished */
             unfinished: string[];
-            /** Updated */
-            updated: string[];
         };
         /** AssembleStop */
         AssembleStop: {
@@ -16323,6 +16344,28 @@ export interface components {
             x?: number | null;
             /** Y */
             y?: number | null;
+        };
+        /** ShotOutput */
+        ShotOutput: {
+            /** Clip Id */
+            clip_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "animatic" | "draft" | "final";
+            /** Version */
+            version: string;
+        };
+        /**
+         * ShotOutputs
+         * @description K8a (D214): each shot's outputs as the episode bench takes them, best first (final, draft, animatic).
+         */
+        ShotOutputs: {
+            /** Items */
+            items: {
+                [key: string]: components["schemas"]["ShotOutput"][];
+            };
         };
         /** ShotPrompt */
         ShotPrompt: {
@@ -27998,6 +28041,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShotCards"];
+                };
+            };
+        };
+    };
+    shots_outputs_story_shots_outputs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotOutputs"];
                 };
             };
         };

@@ -5,7 +5,7 @@
   a scene from before C3 (length 0) reads as what it already spans;
 - Record ▶ posts the frames it rendered (blobs) as the version's animatic: a clip of the project with its proxy, the proxy a video asset
   in the shot's home (the Bin under the shot), the version stamped with the scene's revision; a second recording replaces the row's clip
-  and keeps the first in the Bin; the cards read the animatic's length and picture; Episode's final_of lays the animatic when the version
+  and keeps the first in the Bin; the cards read the animatic's length and picture; Episode lays the animatic (K8a: an animatic strip) when the version
   has nothing else (Q6).
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from loom2.config import AppState  # noqa: E402
 from loom2.clips import ClipStore  # noqa: E402
 from loom2.stages import StageRange, StageStore, scene_length  # noqa: E402
 from loom2.story import StoryStore  # noqa: E402
-from loom2.timelines import final_of  # noqa: E402
+from loom2.strips import outputs_of  # noqa: E402
 from loom2.workspace import SCENE_SECONDS_DEFAULT, SCENE_SECONDS_MAX, Workspace  # noqa: E402
 
 
@@ -116,7 +116,7 @@ def test_record_writes_the_animatic(tmp_path: Path):
         card = next(x for x in cl.get("/story/shots/cards").json()["items"] if x["shot_id"] == sid)
         assert card["length_from"] == "animatic" and card["length_s"] == 0.38 and card["take_asset_id"] == an["asset_id"]
         shot = StoryStore(ws).shot(sid)
-        assert final_of(shot, []) == ("v1", an["clip_id"])                          # Q6: Episode cuts the animatic before any model runs
+        assert [(o.state, o.version, o.clip_id) for o in outputs_of(shot, [])] == [("animatic", "v1", an["clip_id"])]   # Q6 / D214: the animatic is a strip before any model runs
         # recorded again: the newest on the row, the first still a clip of the project
         r2 = cl.post(f"/story/shots/{sid}/versions/v1/animatic", json={"frames": shas[:4], "fps": 24})
         an2 = r2.json()["versions"][0]["animatic"]

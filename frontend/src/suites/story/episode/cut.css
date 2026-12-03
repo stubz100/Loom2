@@ -48,6 +48,9 @@
 .cut-play { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; z-index: 10; }
 .cut-clip .seq-changed { position: absolute; right: 6px; bottom: 3px; z-index: 2; padding: 0 6px; min-height: 0; font-size: 10.5px; line-height: 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--bg1); color: var(--accent); cursor: pointer; }
 .cut-clip .seq-changed:hover { background: var(--accent); color: #fff; }
+.cut-clip .cut-state { position: absolute; left: 4px; top: 3px; z-index: 2; padding: 0 5px; font-size: 9.5px; font-style: normal; line-height: 14px; border-radius: 7px; background: rgba(0,0,0,.55); color: var(--fg2); text-transform: uppercase; letter-spacing: .04em; pointer-events: none; }   /* K8a (D214): the strip's state */
+.cut-clip .cut-state.s-final { color: var(--ok, #7c7); }
+.cut-clip .cut-state.s-animatic { color: var(--warn, #db7); }
 /* AU4: the track's chain of effects and the effect list */
 .track-insp .fx-chain { list-style: none; margin: 2px 0 6px; padding: 0; }
 .track-insp .fx-chain li { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 12px; }

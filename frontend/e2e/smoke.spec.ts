@@ -3669,12 +3669,13 @@ test('the cut from the Flow (D125 SP6): Assemble from the Flow… asks at the Ch
   await expect.poll(async () => (await cut())?.clips.length, { timeout: 10_000 }).toBe(2)
   expect((await cut()).clips.map((x) => [x.clip_id, x.shot_id, x.node_id])).toEqual([[clipA, a.shot_id, a.id], [clipB, b.shot_id, b.id]])
   expect((await cut()).route).toEqual({ [choice.id]: 'stay' })
-  // a newer take of the talk (used as its clip) marks its lane clip changed; the badge updates it
+  // a newer take of the talk (used as its clip) marks its strip with a newer output (K8a, D214); the badge updates it
   const clipB2 = await clipFor(b.shot_id, true)
   await expect.poll(async () => (await api<ShotLite>('GET', `/story/shots/${b.shot_id}`)).versions[0].clip_id).toBe(clipB2)
   const badge = page.locator('.cut-clip .seq-changed')
   await expect(badge).toHaveCount(1, { timeout: 15_000 })
-  await expect(page.locator('.seq-insp .seq-check li.warn', { hasText: 'newer approved take' })).toHaveCount(1)
+  await expect(page.locator('.seq-insp .seq-check li.warn', { hasText: 'has a newer output' })).toHaveCount(1)
+  await expect(badge).toContainText('newer draft')
   await badge.click()
   await expect(badge).toHaveCount(0)
   await expect.poll(async () => (await cut()).clips[1].clip_id, { timeout: 10_000 }).toBe(clipB2)
@@ -5098,7 +5099,7 @@ test('Assemble in Episode (U7b, D157 · proto01_UI2 05 §1, F33, F40): each shot
   await page.goto(`${appUrl()}#episode`)
   await page.locator('[data-testid="episode-layer"] button.primary', { hasText: /^Assemble from the Flow/ }).click()
   const sheet = page.locator('.modal.assemble')
-  await expect(sheet.locator('[data-testid="assemble-what"]')).toHaveText(`3 shots on this route · 1 without a final (left out): Pier ${tag}`)   // F33
+  await expect(sheet.locator('[data-testid="assemble-what"]')).toHaveText(`3 shots on this route · 1 with nothing made yet (left out): Pier ${tag}`)   // F33; K8a: any state is a strip
   const name = `Cut ${tag}`
   await sheet.locator('input#assemble-name').fill(name)
   await sheet.locator('button.primary', { hasText: /^Assemble$/ }).click()
@@ -5876,4 +5877,50 @@ test("keys on a node's settings (K7d, proto03 17 §2.3): Mask from depth's growt
   await expect(insp).toHaveAttribute('data-node', 'clip')
   await expect(insp.locator('[data-key-prop]')).toHaveCount(0)
   await expect(insp.locator('[data-testid="draft-key-frame"]')).toHaveCount(0)
+})
+
+test("movie strips (K8a, D214 · proto03 18): a shot laid as a strip of its state; a newer output marks it and Assemble again keeps it as it is (Q13); its Update ▸ takes it; marked final, the strip reads final; the Shots bin lists the shot's output by its state", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  type NodeLite = { id: string; shot_id: string }
+  type JobLite = { id: string; status: string; result: { clip_id?: string } }
+  const a = await api<NodeLite>('POST', '/story/flow/nodes', { type: 'shot', title: `Strip ${tag}` })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const take = async (use: boolean) => {
+    const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: tag }, stage: false,
+      origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1', ...(use ? { use: true } : {}) } } })).jobs[0]
+    await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
+    return (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.clip_id!
+  }
+  const c1 = await take(false)                                                                              // the shot's first clip: its draft
+  const name = `Strips ${tag}`
+  const tl0 = await api<{ id: string; revision: number }>('POST', '/timelines', { name, fps: 24, w: 64, h: 36 })
+  type TL = { id: string; revision: number; clips: { clip_id: string }[] }
+  const tl = async () => (await api<{ items: TL[] }>('GET', '/timelines')).items.find((t) => t.id === tl0.id)!
+  const assemble = async () => (await api<{ report: { placed: string[]; newer: string[]; kept: string[] } }>('POST', `/timelines/${tl0.id}/assemble`,
+    { revision: (await tl()).revision, route: {}, shots: [{ shot_id: a.shot_id, node_id: a.id }] })).report
+  expect((await assemble()).placed).toEqual([`Strip ${tag}`])
+  await page.goto(`${appUrl()}#episode`)
+  await page.locator('.seq-row', { hasText: name }).click()
+  const strip = page.locator('.e-stage .cut-clip.k-take')
+  await expect(strip).toHaveCount(1)
+  await expect(strip.locator('.cut-state')).toHaveAttribute('data-state', 'draft')
+  // a newer take used as the shot's clip: the strip says so — and Assemble again leaves it as it is
+  const c2 = await take(true)
+  const badge = strip.locator('.seq-changed')
+  await expect(badge).toContainText('newer draft', { timeout: 15_000 })
+  await expect(strip.locator('.cut-state')).toHaveAttribute('data-state', 'older')                          // its clip is an older take now
+  const again = await assemble()
+  expect([again.newer, again.placed]).toEqual([[`Strip ${tag}`], []])
+  expect((await tl()).clips.map((x) => x.clip_id)).toEqual([c1])                                           // Q13: a fixed copy
+  // Update ▸ is the author's
+  await badge.click()
+  await expect.poll(async () => (await tl()).clips.map((x) => x.clip_id), { timeout: 10_000 }).toEqual([c2])
+  await expect(badge).toHaveCount(0)
+  await expect(strip.locator('.cut-state')).toHaveAttribute('data-state', 'draft')
+  // the version marked final: the same clip reads as the final strip, and the Shots bin offers the shot's final
+  await api('POST', `/story/shots/${a.shot_id}/versions/v1/finalize`)
+  await expect(strip.locator('.cut-state')).toHaveAttribute('data-state', 'final', { timeout: 10_000 })
+  await expect(page.locator(`.shots-bin .seq-clip-card[data-shot="${a.shot_id}"]`)).toHaveAttribute('data-state', 'final')
+  await page.screenshot({ path: 'node_modules/.e2e/k8a-strips.png' })
 })

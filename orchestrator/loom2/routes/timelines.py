@@ -341,15 +341,16 @@ def _queue_conform(svc, ws, queue, tl_id: str) -> list[str]:
 
 @router.post("/timelines/{tl_id}/assemble", response_model=CutAssembled, response_model_by_alias=True)
 async def timeline_assemble(svc: Svc, tl_id: str, body: CutAssemble):
-    """U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route at its final (the
-    version marked final, else its latest final, else none: listed), placing only what changed on V1 and keeping the author's edits to the
-    rest, held for its lines or listed (F39), its clip named after it (F40); one undo step."""
+    """U7b (D157, proto01_UI2 05 §1, 06 §3; G14): *Assemble from the Flow* on a FilmCraft cut — each shot of the route not on the cut yet
+    placed at its best output (K8a, D214: its final, else its draft, else its animatic; none made: listed), the shots already on it kept as
+    they are (one with a newer output listed for the author's *Update ▸*), the author's edits kept, held for its lines or listed (F39), its
+    clip named after it (F40); one undo step."""
     def run(store, tl, ws, cat):
         from ..cuts import LINE_BREATH_S, AssembleShot
-        from ..finals import FinalStore
         from ..story import StoryStore
-        from ..timelines import TimelineClip, final_of, story_lookup
-        story, finals = StoryStore(ws), FinalStore(ws).list()
+        from ..timelines import TimelineClip, story_lookup
+        from .story import shot_outputs
+        story, outputs = StoryStore(ws), shot_outputs(ws)
         recs = {c.id: c for c in ClipStore(ws).list()}
         name_of, _, audio_of = story_lookup(ws, cat)
         want: list[AssembleShot] = []
@@ -357,11 +358,12 @@ async def timeline_assemble(svc: Svc, tl_id: str, body: CutAssemble):
             sh = story.shot(x.shot_id)
             if sh is None:
                 continue
-            version, clip = final_of(sh, finals)
+            outs = outputs.get(sh.id) or []                                   # K8a (D214): its best output — final, else draft, else animatic
+            version, clip = (outs[0].version, outs[0].clip_id) if outs else (sh.current, None)
             probe = TimelineClip(id="-", clip_id=clip or "", **{"in": 0}, out=1, shot_id=sh.id, shot_version=version, node_id=x.node_id)
             cues = [c for c in (audio_of(probe) or []) if c]
             lines_s = sum(float(c["duration_s"]) for c in cues) + LINE_BREATH_S * max(0, len(cues) - 1)
-            want.append(AssembleShot(shot_id=sh.id, node_id=x.node_id, version=version, clip_id=clip if clip in recs else None,
+            want.append(AssembleShot(shot_id=sh.id, node_id=x.node_id, version=version, clip_id=clip if clip in recs else None, outputs=outs,
                                      name=name_of(probe) or sh.name, lines_s=lines_s))
         return [store.cuts.assemble(tl, want, recs, body.route)]
     r = await _cut_call(svc, tl_id, body.revision, run)

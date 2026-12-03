@@ -4,11 +4,12 @@
 // (RC3's rule). Pure: assemble.test.ts.
 import type { AssembleReport, CutTracks, FlowGraph, FlowNode, FlowOption, StoryVariable } from '../../../api/types'
 import { optionsAvailable, startPlay, stepPlay } from '../flow/play'
-import { binVersion } from './bin'
 import { clampOverlaps, type Lane, type LaneClip } from './lane'
+import { newerOf, stateOf, type ShotOutput, type StripState } from './outputs'
 
 export interface RouteChoice { node: FlowNode; options: FlowOption[]; pick: string }
 interface ShotLike { id: string; name: string; current: string; versions: { id: string; state: string; clip_id?: string | null }[] }
+type Outputs = Record<string, readonly ShotOutput[] | undefined>
 interface ClipLike { id: string; frames: number; fps: number }
 
 /** One route of the Flow: from the Start, play mode's walk with `picks` at each Choice (an unpicked one, or a pick no longer offered, takes
@@ -36,19 +37,20 @@ export const routeLabel = (choices: RouteChoice[]): string => choices.map((c) =>
 /** The picks a cut keeps (`Timeline.route`): a Choice node id → its option id. */
 export const routePicks = (choices: RouteChoice[]): Record<string, string> => Object.fromEntries(choices.map((c) => [c.node.id, c.pick]))
 
-/** The lane of a route: each visual node's shot at its approved version, its whole clip, stamped (shot, version, node); `missing` names the
- *  nodes without a shot or a clip yet. With `prev` (Assemble again) a shot on the same clip keeps its trims, and a dissolve is kept where the
- *  same two shots still follow each other. */
-export function assembleLane(route: FlowNode[], shots: ShotLike[], clips: Map<string, ClipLike>, fps: number, prev: Lane | null = null): { lane: Lane; missing: string[] } {
+/** The lane of a route: each visual node's shot at its best output (K8a, D214: final, else draft, else animatic), its whole clip, stamped
+ *  (shot, version, node); `missing` names the nodes without a shot or an output yet. With `prev` (Assemble again) a shot already on the lane
+ *  keeps its clip and trims (Q13: a strip is a fixed copy — a newer output is the author's Update), and a dissolve is kept where the same two
+ *  shots still follow each other. */
+export function assembleLane(route: FlowNode[], shots: ShotLike[], clips: Map<string, ClipLike>, fps: number, prev: Lane | null = null, outputs: Outputs = {}): { lane: Lane; missing: string[] } {
   const out: LaneClip[] = [], missing: string[] = []
   for (const n of route) {
     const sh = n.shot_id ? shots.find((x) => x.id === n.shot_id) : undefined
-    const v = sh ? binVersion(sh) : undefined
-    const c = v?.clip_id ? clips.get(v.clip_id) : undefined
-    if (!sh || !v || !c) { missing.push(sh?.name || n.title || n.type); continue }
-    const old = prev?.clips.find((x) => x.shot?.id === sh.id && x.source === c.id)
-    const out_ = old ? Math.min(old.out, c.frames) : c.frames
-    out.push({ id: old?.id ?? `${c.id}-${n.id}`, source: c.id, in: old ? Math.min(old.in, out_ - 1) : 0, out: out_, ...(c.fps !== fps ? { fps: c.fps } : {}), shot: { id: sh.id, version: v.id, node: n.id } })
+    const kept = sh ? prev?.clips.find((x) => x.shot?.id === sh.id && clips.has(x.source)) : undefined
+    if (sh && kept) { out.push({ ...kept, shot: { ...kept.shot!, node: n.id } }); continue }
+    const best = sh ? outputs[sh.id]?.[0] : undefined
+    const c = best ? clips.get(best.clip_id) : undefined
+    if (!sh || !best || !c) { missing.push(sh?.name || n.title || n.type); continue }
+    out.push({ id: `${c.id}-${n.id}`, source: c.id, in: 0, out: c.frames, ...(c.fps !== fps ? { fps: c.fps } : {}), shot: { id: sh.id, version: best.version, node: n.id } })
   }
   const pairOv = (a: string | undefined, b: string | undefined): number => {
     if (!prev || !a || !b) return 0
@@ -59,42 +61,21 @@ export function assembleLane(route: FlowNode[], shots: ShotLike[], clips: Map<st
   return { lane: { ...lane, overlaps: clampOverlaps(lane) }, missing }
 }
 
-// ---- U7b (D157, proto01_UI2 05 §1): the new shell's Assemble reads each shot's final (the server's `timelines.final_of`, mirrored) ----
-/** U6c: the methods whose clip is the shot's final (made in one pass, no layers to put together). */
-export const CLIP_METHODS = ['one_pass', 'start_still', 'speaking']
-interface FinalLike { shot_id?: string | null; shot_version?: string | null; clip_id?: string | null; updated_at: string }
-interface ShotFinalLike { id: string; current: string; versions: { id: string; state: string; method?: string | null; clip_id?: string | null }[] }
-
-/** The shot version and the clip Episode lays for a shot: the final of the version marked final, else the shot's latest final, else none.
- *  A final is a final shot's assembled clip (a final from before A1 names no version: the current one); a version made in one pass has its
- *  clip as its final. */
-export function finalOf(sh: ShotFinalLike, finals: FinalLike[]): { version: string; clip: string | null } {
-  const cur = sh.versions.find((v) => v.id === sh.current)
-  const marked = cur?.state === 'final' ? cur : [...sh.versions].reverse().find((v) => v.state === 'final')
-  const mine = finals.filter((f) => f.shot_id === sh.id && f.clip_id).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
-  const of = (v: ShotFinalLike['versions'][number]): string | null =>
-    mine.find((f) => (f.shot_version || sh.current) === v.id)?.clip_id ?? (v.method && CLIP_METHODS.includes(v.method) && v.clip_id ? v.clip_id : null)
-  const m = marked ? of(marked) : null
-  if (marked && m) return { version: marked.id, clip: m }
-  if (mine.length) return { version: mine[0].shot_version || sh.current, clip: mine[0].clip_id! }
-  const c = cur ? of(cur) : null
-  if (cur && c) return { version: cur.id, clip: c }
-  return { version: (marked ?? cur)?.id ?? sh.current, clip: null }
-}
-
-/** F33: the route's shots and the ones without a final — what the Assemble sheet says before it runs. */
-export function routeFinals(route: FlowNode[], shots: (ShotFinalLike & { name: string })[], finals: FinalLike[]): { shots: number; without: string[] } {
+// ---- U7b (D157, proto01_UI2 05 §1): the new shell's Assemble — K8a (D214): each shot at its best output, any state ----
+/** F33: the route's shots and the ones with nothing made yet — what the Assemble sheet says before it runs. */
+export function routeOutputs(route: FlowNode[], shots: { id: string; name: string }[], outputs: Outputs): { shots: number; without: string[] } {
   const on = route.flatMap((n) => { const sh = n.shot_id ? shots.find((x) => x.id === n.shot_id) : undefined; return sh ? [{ n, sh }] : [] })
-  return { shots: on.length, without: on.filter((x) => !finalOf(x.sh, finals).clip).map((x) => x.n.title || x.sh.name) }
+  return { shots: on.length, without: on.filter((x) => !outputs[x.sh.id]?.length).map((x) => x.n.title || x.sh.name) }
 }
-export const routeFinalsText = (r: { shots: number; without: string[] }): string =>
-  `${r.shots} shot${r.shots === 1 ? '' : 's'} on this route${r.without.length ? ` · ${r.without.length} without a final (left out): ${r.without.slice(0, 4).join(', ')}${r.without.length > 4 ? '…' : ''}` : ''}`
+export const routeOutputsText = (r: { shots: number; without: string[] }): string =>
+  `${r.shots} shot${r.shots === 1 ? '' : 's'} on this route${r.without.length ? ` · ${r.without.length} with nothing made yet (left out): ${r.without.slice(0, 4).join(', ')}${r.without.length > 4 ? '…' : ''}` : ''}`
 
 /** What the server's Assemble did, in a line. */
 export function assembledText(name: string, r: AssembleReport): string {
   const n = (k: string[], what: string) => (k.length ? [`${k.length} ${what}`] : [])
-  const parts = [...n(r.placed, 'placed'), ...n(r.updated, 'updated'), ...n(r.kept, 'kept'), ...n(r.removed, 'taken off'), ...n(r.held, 'held for their lines')]
-  const notes = [...(r.missing.length ? [`${r.missing.length} without a final (left out): ${r.missing.slice(0, 4).join(', ')}`] : []),
+  const parts = [...n(r.placed, 'placed'), ...n(r.kept, 'kept'), ...n(r.removed, 'taken off'), ...n(r.held, 'held for their lines')]
+  const notes = [...(r.newer.length ? [`${r.newer.length} with a newer output to take (Update ▸): ${r.newer.slice(0, 4).join(', ')}`] : []),
+    ...(r.missing.length ? [`${r.missing.length} with nothing made yet (left out): ${r.missing.slice(0, 4).join(', ')}`] : []),
     ...r.short.map((x) => `${x.name}: the lines run ${x.lines_s} s, the final ${x.final_s} s`)]
   return `${name}: ${parts.join(', ') || 'nothing changed'}${notes.length ? ` · ${notes.join(' · ')}` : ''}`
 }
@@ -116,15 +97,15 @@ export function linesPast(t: CutTracks): { clip: number; shot_id: string | null;
   })
 }
 
-export interface LaneChange { i: number; name: string; version: string; clip: string }
-/** The lane's stamped clips whose shot has a newer approved take: its approved version (final first, else current) has another clip, or
- *  is another version. */
-export function laneChanges(lane: Lane, shots: ShotLike[]): LaneChange[] {
+export interface LaneChange { i: number; name: string; version: string; clip: string; state: StripState; from: StripState | 'older' }
+/** K8a (D214): the lane's strips whose shot has a newer output — its best (final, else draft, else animatic), another clip at least as high
+ *  as the strip's own state (`newerOf`). Nothing changes until the author takes it (Update). */
+export function laneChanges(lane: Lane, shots: ShotLike[], outputs: Outputs): LaneChange[] {
   return lane.clips.flatMap((c, i) => {
     if (!c.shot) return []
-    const sh = shots.find((x) => x.id === c.shot!.id)
-    const v = sh ? binVersion(sh) : undefined
-    return sh && v?.clip_id && (v.clip_id !== c.source || v.id !== c.shot.version) ? [{ i, name: sh.name, version: v.id, clip: v.clip_id }] : []
+    const sh = shots.find((x) => x.id === c.shot!.id), outs = outputs[c.shot.id]
+    const n = newerOf(outs, c.source)
+    return sh && n ? [{ i, name: sh.name, version: n.version, clip: n.clip_id, state: n.state, from: stateOf(outs, c.source) ?? 'older' }] : []
   })
 }
 

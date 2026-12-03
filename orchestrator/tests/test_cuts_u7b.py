@@ -17,7 +17,6 @@ from loom2.clips import ClipStore  # noqa: E402
 from loom2.config import AppState  # noqa: E402
 from loom2.finals import Final, FinalStore  # noqa: E402
 from loom2.story import StoryStore  # noqa: E402
-from loom2.timelines import final_of  # noqa: E402
 from loom2.workspace import Workspace  # noqa: E402
 
 from fake_tts import tone  # noqa: E402
@@ -59,22 +58,6 @@ def _v1(cl: TestClient, base: str) -> list[tuple]:
     return [(i["id"], i["name"], i["clip_id"], i["start"], i["duration"]) for i in cl.get(f"{base}/tracks").json()["video"][0]["items"]]
 
 
-def test_a_shots_final_is_the_marked_one_then_the_latest_then_a_one_pass_clip():
-    """05 §1: the marked-final version's final first; else the latest final of any version; a one-pass version's clip is its final; none."""
-    def shot(versions, current="v1"):
-        return NS(id="s", current=current, versions=[NS(id=v, state=st, method=m, clip_id=c) for v, st, m, c in versions])
-
-    def fin(clip, version, at):
-        return NS(shot_id="s", shot_version=version, clip_id=clip, updated_at=at)
-    finals = [fin("c_old", "v1", "1"), fin("c_v2", "v2", "3"), fin("c_v1", "v1", "2"), fin(None, "v1", "9"), NS(shot_id="t", shot_version="v1", clip_id="x", updated_at="9")]
-    assert final_of(shot([("v1", "final", None, "c_take"), ("v2", "open", None, None)], current="v2"), finals) == ("v1", "c_v1")   # marked final
-    assert final_of(shot([("v1", "open", None, None), ("v2", "open", None, None)]), finals) == ("v2", "c_v2")                   # the latest
-    assert final_of(shot([("v1", "open", None, "c_take")]), finals[:0]) == ("v1", None)                                       # a clip is no final …
-    assert final_of(shot([("v1", "open", "start_still", "c_take")]), finals[:0]) == ("v1", "c_take")                          # … unless made in one pass
-    assert final_of(shot([("v1", "final", "one_pass", "c_take")]), finals[:0]) == ("v1", "c_take")
-    assert final_of(shot([("v1", "open", None, None)]), [NS(shot_id="s", shot_version=None, clip_id="c_pre", updated_at="1")]) == ("v1", "c_pre")   # before A1
-
-
 def test_assemble_places_only_what_changed_and_keeps_the_authors_edits(tmp_path: Path):
     app = _client(tmp_path)
     with TestClient(app) as cl:
@@ -87,35 +70,38 @@ def test_assemble_places_only_what_changed_and_keeps_the_authors_edits(tmp_path:
         _final(ws, na.shot_id, a.id)                                            # A: a final shot, rendered
         st.add_take(nb.shot_id, "v1", "clip", b.id, use=True)                   # B: made from its start still — its clip is its final
         st.patch_shot(nb.shot_id, {"revision": st.shot(nb.shot_id).revision, "versions": [{"id": "v1", "method": "start_still"}]})
-        st.add_take(nc.shot_id, "v1", "clip", c.id, use=True)                   # C: a take, not a final yet
+        st.add_take(nc.shot_id, "v1", "clip", c.id, use=True)                   # C: a take used — a draft (K8a, D214: any state is a strip)
         route = [{"shot_id": n.shot_id, "node_id": n.id} for n in (na, nb, nc)]
         tl = cl.post("/timelines", json={"name": "Episode 1", "fps": 24, "w": 64, "h": 36}).json()
         base = f"/timelines/{tl['id']}"
         r = cl.post(f"{base}/assemble", json={"revision": tl["revision"], "route": {}, "shots": route})
         assert r.status_code == 200, r.text
         rep = r.json()["report"]
-        assert (rep["placed"], rep["missing"], rep["kept"], rep["removed"]) == (["Arrival", "The seal"], ["Departure"], [], [])
+        assert (rep["placed"], rep["missing"], rep["kept"], rep["removed"]) == (["Arrival", "The seal", "Departure"], [], [], [])
         v1 = _v1(cl, base)
-        assert [(n, k, s, d) for _, n, k, s, d in v1] == [("Arrival", a.id, 0, 48), ("The seal", b.id, 48, 24)]          # F40: named after the shots
-        assert [(x["shot_id"], x["node_id"]) for x in r.json()["timeline"]["clips"]] == [(na.shot_id, na.id), (nb.shot_id, nb.id)]
-        # the author's ripple trim on Arrival; Departure's final lands; Assemble again keeps the trim and puts Departure after The seal
+        assert [(n, k, s, d) for _, n, k, s, d in v1] == [("Arrival", a.id, 0, 48), ("The seal", b.id, 48, 24), ("Departure", c.id, 72, 24)]   # F40: named after the shots
+        assert [(x["shot_id"], x["node_id"]) for x in r.json()["timeline"]["clips"]] == [(na.shot_id, na.id), (nb.shot_id, nb.id), (nc.shot_id, nc.id)]
+        # the author's ripple trim on Arrival; Assemble again keeps the trim and every strip as it is
         e = cl.post(f"{base}/edit", json={"revision": r.json()["timeline"]["revision"], "steps": [{"id": "timeline.trim", "params": {"clip": v1[0][0], "edge": "out", "mode": "ripple", "deltaFrames": -8}}]})
         assert e.status_code == 200, e.text
         rev = e.json()["timeline"]["revision"]
-        _final(ws, nc.shot_id, c.id)
         undo = cl.get(f"{base}/tracks").json()["undo"]
         r = cl.post(f"{base}/assemble", json={"revision": rev, "route": {}, "shots": route}).json()
-        assert (r["report"]["kept"], r["report"]["placed"], r["report"]["missing"], r["report"]["renamed"]) == (["Arrival", "The seal"], ["Departure"], [], 1)
+        assert (r["report"]["kept"], r["report"]["placed"], r["report"]["missing"], r["report"]["newer"]) == (["Arrival", "The seal", "Departure"], [], [], [])
         v1b = _v1(cl, base)
-        assert [(x[0], x[3], x[4]) for x in v1b[:2]] == [(v1[0][0], 0, 40), (v1[1][0], 40, 24)]                         # the same clips, the trim kept
-        assert v1b[2][1:] == ("Departure", c.id, 64, 24) and r["tracks"]["undo"] == undo + 1                            # one undo step
-        # a newer final of Arrival plays in place (its trim kept); the route without The seal takes it off and Departure closes up
+        assert [(x[0], x[3], x[4]) for x in v1b] == [(v1[0][0], 0, 40), (v1[1][0], 40, 24), (v1[2][0], 64, 24)]          # the same clips, the trim kept
+        assert r["tracks"]["undo"] == undo + 1                                                                          # one undo step
+        # a newer output of Arrival: Assemble lists it and leaves the strip as it is (Q13 — a fixed copy); the route without The seal
+        # takes it off and Departure closes up
         _final(ws, na.shot_id, a2.id)
         r = cl.post(f"{base}/assemble", json={"revision": r["timeline"]["revision"], "route": {"ch": "leave"}, "shots": [route[0], route[2]]}).json()
-        assert (r["report"]["updated"], r["report"]["removed"], r["report"]["kept"]) == (["Arrival"], ["The seal"], ["Departure"])
+        assert (r["report"]["newer"], r["report"]["removed"], r["report"]["kept"]) == (["Arrival"], ["The seal"], ["Departure"])
         v1c = _v1(cl, base)
-        assert [(x[0], x[2], x[3], x[4]) for x in v1c] == [(v1[0][0], a2.id, 0, 40), (v1b[2][0], c.id, 40, 24)]
+        assert [(x[0], x[2], x[3], x[4]) for x in v1c] == [(v1[0][0], a.id, 0, 40), (v1b[2][0], c.id, 40, 24)]
         assert r["timeline"]["route"] == {"ch": "leave"}
+        # *Update to the shot's newer output ▸* is the author's: it plays in place, the trim kept
+        r = cl.post(f"{base}/replace", json={"revision": r["timeline"]["revision"], "clip": v1c[0][0], "clip_id": a2.id, "shot_id": na.shot_id, "shot_version": "v1", "node_id": na.id}).json()
+        assert [(x[0], x[2], x[3], x[4]) for x in _v1(cl, base)] == [(v1[0][0], a2.id, 0, 40), (v1b[2][0], c.id, 40, 24)]
         # the route's order changed: Departure before Arrival — Arrival (the longest run in order) stays, Departure goes in before it
         r = cl.post(f"{base}/assemble", json={"revision": r["timeline"]["revision"], "route": {}, "shots": [route[2], route[0]]}).json()
         assert (r["report"]["kept"], r["report"]["removed"], r["report"]["placed"]) == (["Arrival"], ["Departure"], ["Departure"])

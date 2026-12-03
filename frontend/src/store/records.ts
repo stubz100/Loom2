@@ -77,6 +77,7 @@ function route(f: RecordFrame): void {
     case 'graph.updated':
       void import('../ui2/clay/draftStore').then((m) => { for (const s of [m.useDraft, m.usePost]) s.getState().onGraphUpdated(f.data as { id?: string; event?: string }) })   // K3b: Draft's graph moved; K4b: Post's, or one it reads
       void import('../ui2/levels/levelStore').then((m) => m.useLevel.getState().onGraphUpdated(f.data as { id?: string }))           // K6a: a shot's level shows its graphs' states
+      void import('../suites/story/episode/outputs').then((m) => m.useOutputs.getState().later())                                   // K8a: a graph's output is a shot's draft
       void import('../suites/animate/compositionStore').then((m) => {                                  // K4d: a composition written from a graph says what moved on
         const c = m.useComposition.getState()
         if ((c.final as { from_graph?: string | null } | null)?.from_graph) void c.reload()
@@ -90,6 +91,7 @@ function route(f: RecordFrame): void {
       const d = f.data as { kind?: string; id?: string } | null
       void import('../suites/story/storyStore').then((m) => m.useStory.getState().onChanged(f.data as never))
       void import('../ui2/levels/levelStore').then((m) => m.useLevel.getState().onStoryChanged(d))                                   // K6a
+      if (d?.kind === 'shot' || !d?.kind) void import('../suites/story/episode/outputs').then((m) => m.useOutputs.getState().later())   // K8a: a shot's outputs moved
       // RC0: an open recipe refetches (a shot's); D92 §4.2: a version, style, board or entry may name another group — review K83: only the
       // kinds the used-by lines are read from, and once per burst
       later(!(d?.kind && NOT_USED_BY.has(d.kind)), d?.kind === 'shot' && d.id ? d.id : null)

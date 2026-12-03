@@ -461,7 +461,8 @@ def test_k43_a_cancelled_assembly_leaves_the_compositions_footage(tmp_path: Path
 
 
 def test_k48_a_newer_shorter_final_ends_with_its_media(tmp_path: Path):
-    """Assemble plays a newer final in place keeping the run's length — a final remade shorter is trimmed to its end (no held last frame)."""
+    """*Update* (K8a: Assemble no longer swaps) plays a newer output in place keeping the clip's length — one remade shorter is trimmed to
+    its end (no held last frame)."""
     from fastapi.testclient import TestClient
     from loom2.story import StoryStore
     from loom2.workspace import Workspace
@@ -482,7 +483,9 @@ def test_k48_a_newer_shorter_final_ends_with_its_media(tmp_path: Path):
         assert [(x[1], x[3], x[4]) for x in _v1(cl, base)] == [("Arrival", 0, 48), ("The seal", 48, 24)]
         _final(ws, na.shot_id, a2.id)                                           # remade at 30 frames
         r = cl.post(f"{base}/assemble", json={"revision": r["timeline"]["revision"], "route": {}, "shots": route}).json()
-        assert r["report"]["updated"] == ["Arrival"]
+        assert r["report"]["newer"] == ["Arrival"]
+        first = _v1(cl, base)[0][0]
+        r = cl.post(f"{base}/replace", json={"revision": r["timeline"]["revision"], "clip": first, "clip_id": a2.id, "shot_id": na.shot_id, "shot_version": "v1", "node_id": na.id}).json()
         assert [(x[1], x[2], x[3], x[4]) for x in _v1(cl, base)] == [("Arrival", a2.id, 0, 30), ("The seal", b.id, 30, 24)]   # closed up
 
 

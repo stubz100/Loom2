@@ -55,6 +55,7 @@ from .clips import ClipRecord, ClipStore
 from .config import TRACK_ROLES, AudioSettings, TrackStrip
 from .filmcraft import TICK, TIMEBASES, FilmCraft, prefs, ticks
 from .fsio import atomic_copy, new_id, plain_name
+from .strips import ShotOutput, newer
 from .timelines import Timeline, TimelineClip, duration, line_spans, starts
 from .timelines import ticks as lane_ticks
 from .workspace import Workspace
@@ -460,12 +461,14 @@ LINE_BREATH_S = 0.25                                # U7b: between a shot's line
 
 
 class AssembleShot(BaseModel):
-    """U7b (05 §1): one shot of the route as Assemble lays it — the version and its final's clip (None: no final yet), its name, and how
-    long its voiced lines run one after another (a breath between)."""
+    """U7b (05 §1): one shot of the route as Assemble lays it — the version and the clip of its best output (K8a, D214: its final, else its
+    draft, else its animatic; None: nothing made yet), its outputs (what a strip already on the cut may update to), its name, and how long
+    its voiced lines run one after another (a breath between)."""
     shot_id: str
     node_id: str | None = None
     version: str
     clip_id: str | None = None
+    outputs: list[ShotOutput] = Field(default_factory=list)
     name: str = ""
     lines_s: float = 0.0
 
@@ -478,12 +481,12 @@ class ShortLines(BaseModel):
 
 
 class AssembleReport(BaseModel):
-    """U7b: what *Assemble* did to V1 — the shots placed, updated to a newer final, kept as they were, taken off (no longer on the route),
-    those without a final (left out, or kept as they are when already on the cut), held for their lines, too short for them, the clips
-    renamed after their shots."""
+    """U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by
+    Assemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left
+    out, or kept as they are when already on the cut), held for their lines, too short for them, the clips renamed after their shots."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     placed: list[str] = Field(default_factory=list)
-    updated: list[str] = Field(default_factory=list)
+    newer: list[str] = Field(default_factory=list)
     kept: list[str] = Field(default_factory=list)
     removed: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
@@ -1184,6 +1187,12 @@ class Cuts:
             if name:                                                   # review K90: the clip keeps its name (the replace names it after the item)
                 steps.append({"id": "clip.rename", "params": {"clip": clip, "name": name}})
             self.fc.batch(steps)
+            self.fc.save()
+            it = next((x for t in tracks(read(p)).video for x in t.items if x.id == clip), None)
+            fps = tl.fps
+            over = (it.source_in * fps + it.duration * abs(it.speed or 1.0)) - rec.frames / rec.fps * fps if it is not None else 0.0
+            if it is not None and over > 0.5 and not it.hold:            # review K48 (K8a: moved here from Assemble): a shorter output ends with its media
+                self.fc.batch([{"id": "timeline.trim", "params": {"clip": clip, "edge": "out", "mode": "ripple", "deltaFrames": -int(round(over / abs(it.speed or 1.0)))}}])
             self._markers(p)
             return {"clip": clip, "item": item}
         return self.changing(tl, run)
@@ -1493,14 +1502,15 @@ class Cuts:
     def assemble(self, tl: Timeline, want: list[AssembleShot], records: dict[str, ClipRecord], route: dict[str, str] | None) -> AssembleReport:
         """The route's shots onto V1 as one change (one undo step), keeping what the author did to what stays:
 
-        - a shot already on V1 in the route's order is kept with its trims, speed, grade and dissolves; with a newer final it plays it in
-          place (its start and length kept, as *Update* — shortened to the newer final's end when that is shorter, K48);
+        - a shot already on V1 in the route's order is kept as it is — its clip, trims, speed, grade and dissolves (K8a, D214: a strip is a
+          fixed copy; one whose shot has a newer output is listed, `newer`, and its *Update ▸* is the author's);
         - a shot no longer on the route (or out of the route's order) goes with its lines, the later clips closing up on every track;
-        - a shot not on V1 yet goes in after the one before it, the later clips moving on every track (an insert), at its final's length;
+        - a shot not on V1 yet goes in after the one before it, the later clips moving on every track (an insert), its best output (final,
+          draft or animatic) at its length;
         - a shot whose lines run longer than it is held for them when its final has the frames, else it is listed (F39);
         - every shot's clip is named after its shot (F40); the lines not on A1 yet are laid inside their shots; the route is kept.
 
-        A shot without a final is left out, or kept as it is when it is on the cut already. Plain clips (not shots) are never touched."""
+        A shot with nothing made is left out, or kept as it is when it is on the cut already. Plain clips (not shots) are never touched."""
         def run(p: Path) -> AssembleReport:
             rep = AssembleReport()
             fps = tl.fps
@@ -1537,23 +1547,14 @@ class Cuts:
             def runs_of(c: CutTracks) -> dict[int, list[CutItem]]:
                 return {r[0].id: r for r in run_pieces(c)}
 
-            # kept: a newer final plays in place; a shot without a final stays as it is
+            # kept: as they are (K8a, D214) — a newer output is listed for the author's Update, never played in by Assemble
             firsts: dict[int, int] = {i: on[match[i]][0].id for i in keep}        # a want → its run's first piece (ids survive the edits)
             for i in sorted(keep):
                 w, r = want[i], on[match[i]]                                        # type: ignore[index]
-                use = (w.clip_id or "", w.shot_id, w.version, w.node_id or "")
                 if not w.clip_id:
                     rep.unfinished.append(w.name)
-                elif (r[0].clip_id, r[0].shot_id, r[0].shot_version, r[0].node_id or "") != use:
-                    item = self._media_item(doc_now(), tl, use, records[w.clip_id])
-                    self.fc.batch([{"id": "clip.replaceFromBin", "params": {"clips": [x.id for x in r], "item": item, "keepSourceIn": True}}])
-                    rep.updated.append(w.name)
-                    r2, rec = runs_of(now()).get(firsts[i]), records[w.clip_id]
-                    last = r2[-1] if r2 else None
-                    over = (last.source_in * fps + last.duration * abs(last.speed or 1.0)) - rec.frames / rec.fps * fps if last else 0.0
-                    if last is not None and over > 0.5 and not last.hold:   # review K48: a final remade shorter ends with its media, no held frame
-                        self.fc.batch([{"id": "timeline.trim", "params": {"clip": last.id, "edge": "out", "mode": "ripple",
-                                                                           "deltaFrames": -int(round(over / abs(last.speed or 1.0)))}}])
+                elif newer(w.outputs, r[0].clip_id) is not None:
+                    rep.newer.append(w.name)
                 else:
                     rep.kept.append(w.name)
             # placed: after the shot before it on the route (or before the next one on the cut, or at V1's end), as an insert

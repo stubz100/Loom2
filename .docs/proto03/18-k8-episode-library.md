@@ -1,0 +1,108 @@
+<!-- markdownlint-disable MD013 -->
+# 18 · K8: the episode bench and the library
+
+Written 2026-12-03 at `6735cb3`, after K7 closed and the author answered Q13 and Q14 (D214). The wave of [07](07-plan.md): *Episode as a
+FilmCraft bench: the author picks shots, each becomes a movie strip (Q13, Q14), arranged, trimmed and processed there (CE1–CE5); the library's
+groups and scenes go in as copies that remember their source; the crowd, walkers and street generator retired into content (Q9). Done when an
+episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
+is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
+
+**K8a done 2026-12-03** (§5). **Next: K8b** (the library's groups as copies).
+
+## 1. What exists
+
+| Part | Where | What K8 takes from it |
+| --- | --- | --- |
+| **The cut** | `cuts.py` (D126, CE1–CE5): a FilmCraft project per cut, its tracks, sound, colour, captions, delivery; its takes link back to loom2 (`loom2.clip`, `loom2.shot`, `loom2.version`, `loom2.node`) | the bench, unchanged underneath (03 §11) |
+| **Assemble** | `Cuts.assemble` (U7b): the route's shots onto V1, the author's edits kept; it **swapped** a shot's newer final in place by itself | Q13: a strip is a fixed copy — the swap becomes the author's |
+| **Changed · Update** | `assemble.laneChanges` (D125 S13): a lane clip whose shot has a newer *approved take* (its final version, else its current) shows *changed · Update*; *Update every changed clip* | the same badge and commands, on a strip's newer *output* |
+| **The Shots bin** | `episode/bin.ts` (D90): one row per shot — its final version's clip, else its current one | Q14: one row per output, by state |
+| **A shot's states** | the version's animatic (C3), its Draft and Post graphs' outputs (K3, K4), its assembled finals (`Final.clip_id`), the clip it uses, *Mark final ✓* (`ShotVersion.state`) | the three states a strip is made from |
+| **Groups** | a `group` node holding a graph (K2a), packed from a selection (K3c); the starters are built in code (`nodegraph/starters.py`, K3d) | a group saved to the Library and dropped into a graph as a copy (Q4) |
+| **The street** | the set builder's fitted `street` kind (D143: road, pavements, fronts, far end), its facade and ground Fills (D170, D172), the kerb drawn closed (D209); E74–E76's rows of shop fronts | Q9: a starter scene of blocks (§4) |
+
+## 2. K8a: movie strips (D214)
+
+- **A shot's outputs, by state** (`strips.py`, `GET /story/shots/outputs`): **final** — the version marked final ✓, its assembled final else the
+  clip it fixed; **draft** — the current version's newest made clip (its Post graph's output, else its Draft graph's, else its latest assembled
+  final, else the clip it uses); **animatic** — Record's clip (C3). Best first; each a different clip.
+- **A strip is a fixed copy** (Q13). Its state is read, not stored: the output its clip is now, else *older* (a take no longer any output —
+  re-recorded, remade). It is offered the shot's best output when that is another clip at least as high as its own state (an animatic strip
+  the draft or the final; a draft strip the final; an older take whatever is best) — the badge *newer ‹state› · Update ▸*, *Update to the
+  shot's newer output ▸*, *Update every strip with a newer output*. Nothing on the bench changes without the author.
+- **Any state is a strip** (Q14): the Shots bin lists each output of each shot with its state; *Assemble* places a shot not on the cut yet at
+  its best output, keeps the strips already there as they are and lists those with a newer output; a shot with nothing made is left out.
+- *Update* keeps the clip's start and length; a newer output that is shorter ends with its media (K48, moved from Assemble).
+
+## 3. K8b: the library's groups as copies (Q4)
+
+- **Save to the Library…** on a group node's right-click: the group's graph is kept as a Library item of the project (`graphs/library/<id>.json`:
+  its name, its ports, its nodes, a revision) — no takes, nothing of the shot it came from.
+- **Add ▾ › From the Library** in Draft and Post lists them; one dropped in is a **copy**: a `group` node holding the item's graph and
+  remembering its source (`Node.source`: the item and its revision). Changing the item changes no shot (Q4).
+- **Copy again from the Library** on the copy's right-click replaces its graph with the item's as it is now (its wires kept by port name);
+  the copy shows a dot when the item has moved on.
+- K0's crowd group is the first item: the K7d rig saves it and drops it into a second shot.
+
+## 4. K8c: built sets as blocks (Q9, Q15 → D215)
+
+Q9 answered *yes*: the built street becomes a starter scene of blocks (04 §6.3: shop fronts as pictures on faces, the cobbles a tiling
+picture; the *Animate figure* fix for a figure that enters late). The set builder (D143) is how a place gets its set from its picture — the K7d
+rig used it for the second place — so what goes and what stays needs the author's word before code moves:
+
+| | (a) the street as blocks beside the set builder (proposed) | (b) the set builder's kinds as blocks |
+| --- | --- | --- |
+| what changes | a starter scene of blocks (a road, two pavements, rows of fronts, a far end) with pictures on their faces, in the Library; the set builder stays; the street-only paths that blocks make general go | the room, corridor, street and ground become block arrangements the fit places; every place's set is rebuilt as blocks |
+| risk | low: nothing a place has today moves | every built set in every project changes shape |
+
+**Q15** answered 2026-12-03: **(b)** (the author: *"Go with option (b)"*) → **D215**. Every place's set becomes blocks; the design is §4.1, written before K8c's code.
+
+### 4.1 The design (D215)
+
+- **A block** (`PlaceSet.blocks`): an id, its part (floor, ceiling, wall, road, pavement, facade, end, backdrop), its box (the bottom centre,
+  width × height × depth in metres, a turn about the vertical), and the side that faces into the space — that side **is a face** of today's
+  kind, with the same id (`wall_back`, `road`, `pavement_left`, `backdrop_3` …). So a block's face is baked, filled, named and listed exactly
+  as the face it replaces (D143, D170, D172): `faces`, their textures and materials need no change.
+- **The kinds are arrangements**: `blocks_of(kind, sizes, parts)` lays a room's floor and ceiling slabs and four walls outside its space, a
+  corridor's likewise, a street's road slab, two pavement blocks 0.12 m high (D209's kerb is the pavement block's own inner side and near
+  end — no more drawn folds), two rows of fronts as thick blocks and the far end, an open ground's floor slab and its ring of backdrop
+  blocks. The arrangement is one function on each side (`place_sets.blocks_of`, `placeSet.blocksOf`), the two kept in step by a shared
+  fixture. Each arrangement's inner faces are where today's faces are, to the millimetre, so a bake for the old faces still fits.
+- **The drawing**: every block drawn as a box — its inner side textured, its other sides the set's grey — so a camera outside sees solid
+  walls and fronts instead of a doll's house; the bake, the picture view's outlines and the coverage read the inner sides as today's faces.
+- **The fit** (`set_fit.py`) is unchanged: it reads a kind and its sizes from the picture; `place_set_from_fit` lays the blocks.
+- **The migration**: a set read without `blocks` (every set made before D215) gets them from its kind, sizes and parts at read; the next save
+  writes them. Its faces keep their ids and textures, so no place loses its bake, its Fills or its materials.
+- **What moves to the general parts**: the street's kerb folds (D209) and the drawn-past ground (W55) become blocks' own geometry; a block
+  can be moved, sized, added or removed in Clay like any object of the set (K8d), which is what makes Q9's street a starter arrangement of
+  blocks with pictures on their faces rather than a kind.
+- **Waves**: K8c — the block record, the arrangements, the drawing, the migration (no place changes look but its outside); K8d — blocks
+  edited in Clay, the street as a starter arrangement in the Library, the *Animate figure* fix for a figure that enters late (04 §6.3), the
+  street-only paths retired with their tests moved to the general parts.
+
+## 5. K8a as built (2026-12-03)
+
+- **The record:** none new. A strip's state is `strips.state_of(outputs, clip)`; the cut keeps its links as before.
+- **The server:**
+  - `strips.py` — `outputs_of`, `state_of`, `newer`, `graph_output_clip` (a graph's output node's shown take, inside a group too).
+  - `GET /story/shots/outputs` — every shot's outputs, each graph read once.
+  - `Cuts.assemble` — no swap: kept strips are `kept` or `newer` (`AssembleReport.newer` replaces `updated`); placed shots at their best output.
+  - `Cuts.replace` — K48's trim (a shorter output ends with its media).
+  - `timelines.final_of` removed (its one caller was Assemble).
+- **The screen** (Episode):
+  - each shot strip on the cut has its state tag (FINAL, DRAFT, ANIMATIC, OLDER);
+  - the badge *newer ‹state› · Update ▸*, its title naming both states;
+  - the checklist's line *‹shot› has a newer output (its ‹state›) — Update ▸*;
+  - the Shots bin lists one row per output with its state chip; its + and its drag stamp the strip with that output's version;
+  - the Assemble sheet counts the shots with nothing made yet.
+- **The outputs on the client** (`episode/outputs.ts`): `stateOf` / `newerOf` mirror `strips.py`; read on open and reloaded (debounced) on
+  `graph.updated` and a shot's `story.changed`; nothing is read without a project.
+- Tests:
+  - offline: `test_k8a_strips.py` 3 (the states and their order, the newer rule with an older take, the route); `test_cuts_u7b.py`
+    (Assemble keeps a strip and lists its newer output; *Update* plays it); `test_review_k.py` K48 on *Update*; `test_record_c3.py` (an
+    animatic strip);
+  - Vitest: `outputs.test.ts`, `assemble.test.ts` (best outputs; strips kept on Assemble again; newer from draft, animatic and an older
+    take), `bin.test.ts` (one row per output);
+  - e2e *movie strips*: a draft strip; a newer take marks it *older* with *newer draft · Update ▸*; *Assemble* again lists it and leaves the
+    clip; *Update ▸* takes it; marked final, the strip and the Shots bin read *final*. Screenshot `k8a-strips.png`. The Flow and U7b scenarios
+    read the new wording.

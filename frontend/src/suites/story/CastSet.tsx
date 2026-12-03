@@ -9,7 +9,9 @@ import { markUsed, sep } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { isGround, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../stage/placeSet'
+import { isGround, setBlocks, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetBlock, type SetKind } from '../stage/placeSet'
+import { withBlock } from '../stage/setBlocks'
+import { MenuButton } from '../../frame/CommandButton'
 import { changeKind, dragTo, handles, outlines, rescale, type Handle, type SourceCam } from '../stage/setOverlay'
 import { autoBake, faceNoun, saveSet, setCamera, setPicture, setStatus, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
 import { onStoryItem } from './storyCommands'
@@ -74,7 +76,8 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
         <div className="place-set-side">
           <span className={`hint${status.warn ? ' warn' : ''}`} data-status>{status.text}</span>
           {ps && <SetModel ps={ps} onEdit={edit} />}{/* D186: the set's painting model */}
-          {ps && cam && <>
+          {ps && cam && <fieldset className="set-layout" disabled={!!ps.blocks} data-own={ps.blocks ? 'yes' : 'no'}>{/* K8d: its own blocks lay it — these lay nothing until laid from the kind again */}
+            {ps.blocks && <span className="hint">its own blocks <Help text="The set keeps its own blocks (moved, sized, added or removed below): its kind, sizes and parts lay nothing while it does. Lay from the kind again (Blocks) goes back to them." /></span>}
             <div className="segmented set-kind" role="group" aria-label="the set's kind">
               {KINDS.map(([k, label]) => <button key={k} type="button" className={ps.kind === k ? 'active' : ''} aria-pressed={ps.kind === k}
                 onClick={() => edit(geometry((set, c) => changeKind(set, c, k)))}>{label}</button>)}
@@ -88,7 +91,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
               {Object.keys(SET_KIND_PARTS[ps.kind]).map((k) => <label key={k} className="chip-toggle"><input type="checkbox" checked={parts[k] !== false}
                 onChange={(e) => { const on = e.target.checked; edit((cur) => ({ ...cur, parts: { ...cur.parts, [k]: on } })) }} /> {PART_LABEL[k] ?? k}</label>)}
             </div>
-          </>}
+          </fieldset>}
           {/* RS2b (D197 G2): each run under its form — the fit's, then the painting's */}
           <SetFitForm p={p} v={v}>{!ps && <CommandButton id="cast.place.picture" text />}<CommandButton id="cast.place.build" text /></SetFitForm>
           {ps && <SetPaintForm p={p} v={v}><CommandButton id="cast.place.fill" text /></SetPaintForm>}
@@ -100,6 +103,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
         </div>
       </div>
       {ps && ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} />}
+      {ps && <BlockRows ps={ps} onEdit={edit} />}{/* K8d (D215): the set's blocks */}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
       {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
       {ps && <SetWords p={p} v={v} />}{/* RS2c (G1, G2): the sentences the set's jobs add to their prompts, the author's to rewrite */}
@@ -124,7 +128,7 @@ function SetOverlay({ pic, ps, cam, assumed, onEdit }: { pic: string; ps: PlaceS
   const svg = useRef<SVGSVGElement>(null)
   const shown = drag ?? (ps && cam ? { set: ps as PlaceSetDoc, camera: cam } : null)
   const lines = size && shown ? outlines(shown.set, shown.camera, size[0], size[1]) : []
-  const hs = size && ps && cam ? handles(ps as PlaceSetDoc, cam, size[0], size[1], assumed) : []
+  const hs = size && ps && cam && !ps.blocks ? handles(ps as PlaceSetDoc, cam, size[0], size[1], assumed) : []   // K8d: its own blocks are sized by their fields
   const at = (e: ReactPointerEvent): [number, number] => { const r = svg.current!.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * size![0], ((e.clientY - r.top) / r.height) * size![1]] }
   const shownHandles = drag && size ? handles(drag.set, drag.camera, size[0], size[1], assumed) : hs
   // review K113: the drag lives on the svg, not on the handle's group — a handle dragged past the picture is no longer drawn, its group went
@@ -169,7 +173,7 @@ function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
         <div key={f.id} role="listitem" className={`set-face${f.filled ? ' filled' : ''}`} data-face={f.id}
           onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.fillFace', on: onStoryItem({ face: f.id }) }, { cmd: 'cast.place.fill' }, { cmd: 'cast.place.bake' }])}>
           {f.texture_asset_id ? <img src={api.thumbUrl(f.texture_asset_id, 256)} alt="" /> : <span className="thumb" />}
-          <span className="name">{PART_LABEL[f.id.replace(/_\d+$/, '')] ?? f.id}</span>
+          <span className="name">{faceLabel(f.id)}</span>
           <span className="muted">{f.fill_job_id ? 'filling…' : f.filled ? 'filled' : (f.bad ?? 0) >= 0.002 ? `${Math.round((f.bad ?? 0) * 100)} % to fill` : 'seen'}</span>
           <input type="text" defaultValue={f.material} key={`${f.id}${f.material}`} maxLength={200} aria-label={`${f.id}: its material for the Fill`}
             className={(facade || ground) && !f.material.trim() ? 'want' : undefined}
@@ -181,6 +185,44 @@ function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         </div>
       ) })}
+    </div>
+  )
+}
+
+const BLOCK_PART: Record<string, string> = { floor: 'floor', ceiling: 'ceiling', wall: 'wall', road: 'road', pavement: 'pavement', facade: 'fronts', end: 'far end', backdrop: 'backdrop' }
+/** A face's (and its block's) name: the kind's own (back wall, left fronts), else its part and number (wall 2, fronts 3 — K8d). */
+const faceLabel = (id: string): string => PART_LABEL[id] ?? (/_(\d+)$/.test(id) && !id.startsWith('backdrop_') ? `${BLOCK_PART[id.split('_')[0]] ?? id.split('_')[0]} ${id.split('_').pop()}` : PART_LABEL[id.replace(/_\d+$/, '')] ?? id)
+const blockLabel = (b: SetBlock): string => faceLabel(b.id)
+/** K8d (D215, proto03 18 §4.2): the set's blocks — each one's place, size and turn as fields (metres, degrees); the first edit writes the
+ *  set's own blocks. Added from the head (a wall, a slab, a row of fronts), removed from a row's right-click; *Lay from the kind again*
+ *  drops the set's own. While the set keeps its own, its kind, sizes and parts above lay nothing. */
+function BlockRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void }) {
+  const open = useSetBuilder((s) => s.block)
+  const blocks = setBlocks(ps as PlaceSetDoc)
+  const own = !!ps.blocks
+  const num = (b: SetBlock, label: string, value: number, put: (v: number) => Partial<SetBlock>, min = -500) => (
+    <label key={label} className="set-block-num">{label}<input type="number" step={0.05} min={min} max={500} defaultValue={+value.toFixed(3)} key={`${b.id}${label}${value}`} aria-label={`${b.id}: ${label}`}
+      onBlur={(e) => { const x = Number(e.target.value); if (Number.isFinite(x) && x >= min && Math.abs(x - value) > 1e-4) onEdit((cur) => withBlock(cur, b.id, put(x))) }}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></label>)
+  return (
+    <div className="set-blocks" data-testid="set-blocks" data-own={own ? 'yes' : 'no'}>
+      <h4 className="set-run-head">Blocks <span className="hint">{blocks.length} · {own ? 'its own' : 'laid from its kind'}</span>
+        <Help text="The set is made of blocks: each part a box whose side facing the space is a face — baked, filled and named as one. Move, size and turn a block by its fields, add a wall, a slab or a row of fronts, or remove one from its right-click; the first change makes the blocks the set's own (its kind and sizes then lay nothing). Lay from the kind again goes back." />
+        <MenuButton label="Add a block" text items={() => [{ cmd: 'cast.place.block.add.wall' }, { cmd: 'cast.place.block.add.slab' }, { cmd: 'cast.place.block.add.front' }]} />
+        {own && <CommandButton id="cast.place.blocks.relay" text />}</h4>
+      {blocks.map((b) => (
+        <div key={b.id} className={`set-block${open === b.id ? ' open' : ''}`} data-block={b.id}
+          onContextMenu={(e) => showMenu(e, [{ cmd: 'cast.place.block.remove', on: onStoryItem({ block: b.id }) }, { cmd: 'cast.place.blocks.relay' }])}>
+          <button className="set-block-name quiet" onClick={() => useSetBuilder.setState({ block: open === b.id ? null : b.id })}
+            title={`${b.id} — a ${BLOCK_PART[b.part] ?? b.part} block, ${b.size.map((x) => x.toFixed(2)).join(' × ')} m; click: its fields`}>{blockLabel(b)}</button>
+          <span className="muted">{b.size.map((x) => +x.toFixed(2)).join(' × ')} m</span>
+          {open === b.id && <div className="set-block-fields">
+            {num(b, 'x', b.pos[0], (v) => ({ pos: [v, b.pos[1], b.pos[2]] }))}{num(b, 'y', b.pos[1], (v) => ({ pos: [b.pos[0], v, b.pos[2]] }))}{num(b, 'z', b.pos[2], (v) => ({ pos: [b.pos[0], b.pos[1], v] }))}
+            {num(b, 'width', b.size[0], (v) => ({ size: [v, b.size[1], b.size[2]] }), 0.01)}{num(b, 'height', b.size[1], (v) => ({ size: [b.size[0], v, b.size[2]] }), 0.01)}{num(b, 'depth', b.size[2], (v) => ({ size: [b.size[0], b.size[1], v] }), 0.01)}
+            {num(b, 'turn °', ((b.yaw ?? 0) * 180) / Math.PI, (v) => ({ yaw: (v * Math.PI) / 180 }), -360)}
+          </div>}
+        </div>
+      ))}
     </div>
   )
 }

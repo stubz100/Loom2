@@ -7,7 +7,7 @@ groups and scenes go in as copies that remember their source; the crowd, walkers
 episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
 is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
 
-**K8a, K8b and K8c done 2026-12-03** (§5–§7). **Next: K8d** (blocks edited; the street as a starter arrangement — §4.2), then K8e (the late entrant).
+**K8a, K8b, K8c and K8d-1 done 2026-12-03** (§5–§8). **Next: K8d-2** (the street as a starter arrangement — §4.2), then K8e (the late entrant).
 
 ## 1. What exists
 
@@ -85,7 +85,7 @@ rig used it for the second place — so what goes and what stays needs the autho
 
 ### 4.2 The waves after K8c
 
-- **K8d — blocks edited; the street as an arrangement.** In World's set builder (where the faces, bakes and Fills live): the set's blocks
+- **K8d — blocks edited (K8d-1 ✓, §8); the street as an arrangement (K8d-2).** In World's set builder (where the faces, bakes and Fills live): the set's blocks
   listed under its faces, each moved and sized by its fields, one added (a wall, a slab, a front) or removed — the first edit writes the
   set's own `blocks`, and a new block's inner side is a new face, baked and filled as any; *Lay from the kind again* drops the set's own.
   The street becomes a **starter arrangement** in the Library (a road, two pavements, rows of fronts, a far end — blocks, no picture),
@@ -164,3 +164,24 @@ rig used it for the second place — so what goes and what stays needs the autho
     its walls and slabs;
   - e2e 112/112 alone: *a place's set* — the bench's set drawn 0.4 m taller than its room (its floor and ceiling slabs); its bake, its Fills and
     CW7's plate as before. Screenshot `cw6-bench.png`.
+
+## 8. K8d-1 as built (2026-12-03): a set's blocks edited
+
+- **The edits** (`frontend/src/suites/stage/setBlocks.ts`, pure): `ownBlocks` (the set's own, or a copy of the ones its kind lays — the first
+  edit's start), `withBlock` (moved, sized, turned), `addBlock` (a wall, a slab whose top is a floor, a row of fronts — in the set's middle,
+  its id the next free of its part, `wall_2`, so its inner side is a face filled as its part is: plain, from above, as an elevation),
+  `withoutBlock` (the block and its face's record), `relaid` (the set's own dropped).
+- **The record:** `PlaceSet.blocks` refuses two blocks with one id; the bake key takes a set's own blocks in (`setOverlay.bakeKey`), and
+  only then, so a set baked before K8d keeps its key and is not baked again.
+- **The screen** (World › Clay › Set, the set builder): *Blocks* under the faces — each block a row (its name and size; a click opens its
+  fields: x, y, z, width, height, depth, turn °), *Add a block ▾* (a wall, a slab, a row of fronts), *Remove the block* on a row's right-click,
+  *Lay from the kind again…* (asked). While the set keeps its own blocks, its kind, sizes, parts and the picture's drag handles are greyed
+  (a ? says why). A new or moved block's face is baked by *Bake again ▶*, as after any change of the set; faces and blocks are named alike
+  (*wall 2*, *fronts 3*). Commands `cast.place.block.add.wall|slab|front`, `cast.place.block.remove`, `cast.place.blocks.relay`.
+- Tests:
+  - offline 1050 passed: `test_k8c_blocks.py` (two blocks with one id refused, with the rest);
+  - Vitest 885: `setBlocks.test.ts` 3 (the first edit copies the kind's blocks and moves only the one edited; added with the next free id,
+    its face new; removed with its face; laid again; the bake key as before without own blocks, and changed with them);
+  - e2e 113/113 alone: *a set's blocks* — a room baked as its kind laid it; *Add a block › a wall* makes the blocks its own (the kind's buttons
+    greyed), *Bake again ▶* bakes *wall 2*; its width set to 2 m; removed from its row's right-click with its face; *Lay from the kind again*
+    drops the own blocks. Screenshot `k8d-blocks.png`.

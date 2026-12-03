@@ -18973,3 +18973,16 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   (the late entrant, E76c — its own decision and a GPU rig).
 - Tests: offline 1049 passed, Vitest 882, e2e 112/112 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K8d.
+
+## 2026-12-03 11:10 — K8d-1: a set's blocks edited in World's set builder — moved, sized, added, removed, laid from the kind again (D215; proto03 18 §8)
+
+- `setBlocks.ts` (pure): the first edit copies the blocks the kind lays into the set's own; a block moved, sized, turned; added (a wall, a
+  slab, a row of fronts — its id the next free of its part, its inner side a face filled as its part is); removed with its face's record;
+  laid from the kind again.
+- The set builder's *Blocks* rows, *Add a block ▾*, *Remove the block*, *Lay from the kind again…*; the kind, sizes, parts and the picture's
+  handles greyed while the set keeps its own; faces and blocks named alike (*wall 2*).
+- The bake key takes a set's own blocks in, and only then — a set baked before keeps its key. `PlaceSet.blocks` refuses a repeated id.
+- K8d split: K8d-1 (this) and K8d-2 (the street as a starter arrangement: a set with no picture has nothing to bake, and Fill needs a bake —
+  a blank bake whose faces Fill paints whole is new and goes there).
+- Tests: offline 1050 passed, Vitest 885, e2e 113/113 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
+- Next: K8d-2, then K8e.

@@ -26,3 +26,11 @@ def test_a_sets_own_blocks_are_kept_and_checked():
         PlaceSet.model_validate({"kind": "room", "blocks": [{**b, "inner": "up"}]})
     obj = StageObject.model_validate({"id": "set_1", "kind": "set", "name": "the street", "preset": "built", "place_set": {"kind": "room", "blocks": [b]}})
     assert obj.place_set.blocks[0].id == "wall_back"
+
+
+def test_two_blocks_with_one_id_are_refused():
+    """K8d: each block's inner side is a face of its own — two blocks sharing an id would be one face twice."""
+    b = {"id": "wall_2", "part": "wall", "pos": [0, 0, 0], "size": [3, 2.6, 0.2], "inner": "pz"}
+    with pytest.raises(ValidationError, match="share an id"):
+        PlaceSet.model_validate({"kind": "room", "blocks": [b, {**b, "pos": [1, 0, 0]}]})
+    assert len(PlaceSet.model_validate({"kind": "room", "blocks": [b, {**b, "id": "wall_3"}]}).blocks) == 2

@@ -166,7 +166,7 @@ const NODE_LABEL = { start: 'Start', hub: 'Hub', dialogue: 'Dialogue', choice: '
 /** The viewport registers its fit, its centre and the screen → flow mapping (D90 B11) in flow coordinates (the canvas is not a store). */
 /** D90 (01 §11.2): the item a per-item command acts on — the take or the line whose button or menu ran it (commands take no
  *  arguments; the button sets this first). A run clears it, so the palette never acts on a stale one. */
-export const storyItem: { take?: { kind: 'image' | 'clip'; id: string }; line?: { node: string; index: number }; field?: string; face?: string } = {}   // D92: a library field's Add; CW6: a set's face
+export const storyItem: { take?: { kind: 'image' | 'clip'; id: string }; line?: { node: string; index: number }; field?: string; face?: string; block?: string } = {}   // D92: a library field's Add; CW6: a set's face; K8d: a block
 /** Run `id` on an item (a take card's ✓ use, a line's 🎙). */
 export function runOnItem(item: Partial<typeof storyItem>, id: string): boolean {
   Object.assign(storyItem, item)
@@ -539,6 +539,18 @@ const cmds: Command[] = [
   { id: 'cast.place.fillFace', scope: 'story', label: 'Fill this face ▶', icon: Paintbrush, hint: 'a filled face is filled again from its bake, with another seed — name its material first for a cleaner surface',
     placement: ['context'], when: () => isPlace() && !!storyItem.face && fillable().includes(storyItem.face) && !setBusy(),
     run: () => { const f = storyItem.face; if (f) void import('./setBuilder').then((m) => m.fillSet([f])) } },
+  // K8d (D215, proto03 18 §4.2): the set's blocks — added, removed, laid from the kind again (the first edit writes the set's own)
+  ...(['wall', 'slab', 'front'] as const).map((part) => ({ id: `cast.place.block.add.${part}`, scope: 'story' as const, label: part === 'wall' ? 'Add a wall' : part === 'slab' ? 'Add a slab' : 'Add a row of fronts',
+    icon: Plus, placement: ['panel', 'context'] as ['panel', 'context'], when: () => isPlace() && !!version()?.place_set && !setBusy(),
+    hint: part === 'wall' ? "a wall block in the set's middle — its inner side a new face, baked and filled as any; move and size it by its row"
+      : part === 'slab' ? "a slab whose top is a floor — a step, a stage, a raised ground" : 'a deep block whose inner side is a row of fronts, filled as an elevation (D170)',
+    run: () => void import('./setBuilder').then((m) => m.addSetBlock(part)) })),
+  { id: 'cast.place.block.remove', scope: 'story', label: 'Remove the block', icon: X, placement: ['context', 'inspector'], danger: true, when: () => isPlace() && !!storyItem.block && !setBusy(),
+    hint: 'the block and its face go; what the face baked and filled stays in the Bin', run: () => { const b = storyItem.block; if (b) void import('./setBuilder').then((m) => m.removeSetBlock(b)) } },
+  { id: 'cast.place.blocks.relay', scope: 'story', label: 'Lay from the kind again…', icon: RefreshCw, placement: ['panel', 'context'], when: () => isPlace() && !!version()?.place_set?.blocks && !setBusy(),
+    hint: "the set's own blocks dropped: its kind, sizes and parts lay it once more (the faces it added keep their records)",
+    run: () => void askConfirm({ title: 'Lay the set from its kind again?', okLabel: 'Lay it again', text: "The blocks you moved, sized, added or removed go back to the ones its kind lays; the faces' pictures stay in the Bin." })
+      .then((ok) => { if (ok) void import('./setBuilder').then((m) => m.saveSet((cur) => ({ ...cur, blocks: null }))) }) },
   { id: 'cast.place.clear', scope: 'story', label: 'Clear the set…', icon: X, danger: true, placement: ['inspector', 'context'], when: () => isPlace() && !!version()?.place_set && !setBusy(),
     run: () => void askConfirm({ title: 'Clear the set?', okLabel: 'Clear', text: 'Its kind, sizes and faces go; the baked and filled faces stay in the Bin. Build the set ▶ fits it again.' })
       .then((ok) => { if (ok) void import('./setBuilder').then((m) => m.saveSet(null)) }) },

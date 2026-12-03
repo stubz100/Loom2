@@ -188,5 +188,6 @@ export function bakeKey(ps: PlaceSetDoc, cam: SourceCam): string {
   const r = (v: number) => Math.round(v * 1000) / 1000
   const sizes = Object.fromEntries(Object.entries(ps.sizes).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, r(v)]))
   const parts = Object.fromEntries(Object.entries(ps.parts ?? {}).sort(([a], [b]) => a.localeCompare(b)))
-  return JSON.stringify({ k: ps.kind, s: sizes, p: parts, c: [...cam.pos, ...cam.target, cam.roll, cam.focal_mm].map(r) })
+  const own = ps.blocks ? { b: ps.blocks.map((b) => [b.id, b.inner, ...b.pos, ...b.size, b.yaw ?? 0].map((x) => (typeof x === 'number' ? r(x) : x))) } : {}   // K8d: a set's own blocks (none: the key it had)
+  return JSON.stringify({ k: ps.kind, s: sizes, p: parts, c: [...cam.pos, ...cam.target, cam.roll, cam.focal_mm].map(r), ...own })
 }

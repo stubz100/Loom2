@@ -7,6 +7,7 @@ import type { Job, Profile } from '../../api/types'
 import { useSession } from '../../store/session'
 import { bakeKey, type SourceCam } from '../stage/setOverlay'
 import { setFaces, type PlaceSetDoc } from '../stage/placeSet'
+import { addBlock, withoutBlock, type BlockPart } from '../stage/setBlocks'
 import { storeProfile, sy, useStory } from './storyStore'
 
 type Version = Profile['versions'][number]
@@ -101,7 +102,7 @@ export function saveSet(next: PlaceSet | SetEdit | null): Promise<boolean> {
   return run
 }
 
-export const useSetBuilder = create<{ baking: boolean }>(() => ({ baking: false }))
+export const useSetBuilder = create<{ baking: boolean; block: string | null }>(() => ({ baking: false, block: null }))   // K8d: the block whose row is open
 /** The noun a face's Fill names when the author gave no material (place_sets.py NOUN). */
 const NOUN: Record<string, string> = { floor: 'the floor', ceiling: 'the ceiling', wall: 'a wall', road: "the road's surface", pavement: 'the pavement', facade: "the buildings' fronts",
   end: 'the far end of the street', backdrop: 'the land and the sky in the distance' }
@@ -146,4 +147,16 @@ export async function fillSet(faces: string[] | null = null): Promise<void> {
     const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fill', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { faces } }))
     toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.p.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
   } catch (e) { toast(`Fill the set: ${detail(e)}`) }
+}
+
+/** K8d (D215): a block added to the set (its own blocks from now on), picked so its row shows. */
+export async function addSetBlock(part: BlockPart): Promise<void> {
+  let id = ''
+  const ok = await saveSet((cur) => { const r = addBlock(cur, part); id = r.id; return r.ps })
+  if (ok && id) useSetBuilder.setState({ block: id })
+}
+/** K8d: a block and its face taken out of the set. */
+export async function removeSetBlock(id: string): Promise<void> {
+  await saveSet((cur) => withoutBlock(cur, id))
+  if (useSetBuilder.getState().block === id) useSetBuilder.setState({ block: null })
 }

@@ -241,6 +241,13 @@ class PlaceSet(BaseModel):
     model_id: str | None = None                    # D186: the set's painting model (the Library's card): its Fills and cleans. None = the defaults
     blocks: list[SetBlock] | None = Field(None, max_length=200)   # K8c (D215): the set's own blocks (K8d); None: the ones its kind lays
 
+    @field_validator("blocks")
+    @classmethod
+    def _one_face_a_block(cls, v: list[SetBlock] | None) -> list[SetBlock] | None:
+        if v is not None and len({b.id for b in v}) != len(v):
+            raise ValueError("two blocks share an id — each block's inner side is a face of its own")
+        return v
+
 
 class StageObject(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)

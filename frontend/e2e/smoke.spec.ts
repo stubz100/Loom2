@@ -5991,3 +5991,49 @@ test("the Library's groups as copies (K8b, Q4 · proto03 18 §3): a group saved 
   await expect.poll(copyGrow, { timeout: 10_000 }).toBe(24)
   await expect(card('group').locator('.d-lib')).toHaveText('lib')
 })
+
+test("a set's blocks (K8d, D215 · proto03 18 §4.2): Add a block › a wall makes the blocks the set's own and its inner side a face, baked; its fields size it; removed from its row's right-click, its face goes; Lay from the kind again drops them", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  type Block = { id: string; pos: number[]; size: number[]; inner: string }
+  type PS = { kind: string; blocks: Block[] | null; faces: { id: string; baked_asset_id: string | null }[]; baked_key: string | null }
+  type ProfileLite = { id: string; revision: number; versions: { id: string; place_set: PS | null }[] }
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const place = await api<ProfileLite>('POST', '/story/profiles', { name: `Blocks ${tag}`, cls: 'place', appearance: 'a plain room' })
+  await api('PUT', `/story/profiles/${place.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
+  const prof = async () => api<ProfileLite>('GET', `/story/profiles/${place.id}`)
+  const ps = async () => (await prof()).versions[0].place_set
+  await api('PUT', `/story/profiles/${place.id}/versions/v1/set`, { revision: (await prof()).revision, place_set: { kind: 'room', sizes: { width: 5, depth: 6, height: 2.8 }, parts: {}, faces: [], baked_key: null,
+    sources: [{ asset_id: img, camera: { pos: [0.3, 1.6, 2], target: [0.1, 1.3, -3], roll: 0, focal_mm: 24, sensor_mm: 36 }, relief_asset_id: null, assumed: [], lens_deg: 73.7 }] } })
+  await openLibrary(page, 'place', place.id)
+  const sec = page.locator('section.place-set'), blocks = sec.locator('[data-testid="set-blocks"]')
+  await expect.poll(async () => (await ps())?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(5)   // baked as its kind laid it
+  await expect(blocks).toHaveAttribute('data-own', 'no')
+  await expect(blocks.locator('.set-block')).toHaveCount(5)
+  const key0 = (await ps())!.baked_key
+  // Add a block › a wall: the set's own blocks now, the new wall's inner side a face — Bake again ▶ bakes it as any face
+  await blocks.locator('button[aria-label="Add a block"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Add a wall' }).click()
+  await expect.poll(async () => (await ps())?.blocks?.map((b) => b.id).includes('wall_2') ?? false, { timeout: 10_000 }).toBe(true)
+  await expect(blocks).toHaveAttribute('data-own', 'yes')
+  await expect(sec.locator('fieldset.set-layout .set-kind button').first()).toBeDisabled()                // the kind and sizes lay nothing now
+  await sec.locator('button', { hasText: /^Bake again/ }).click()
+  await expect.poll(async () => { const p = (await ps())!; return p.baked_key !== key0 && !!p.faces.find((f) => f.id === 'wall_2')?.baked_asset_id }, { timeout: 30_000 }).toBe(true)
+  // its fields: 2 m wide
+  await expect(blocks.locator('.set-block[data-block="wall_2"] .set-block-fields')).toBeVisible()          // the new block's row is open
+  await expect(blocks.locator('.set-block[data-block="wall_2"] .set-block-name')).toHaveText('wall 2')
+  const width = blocks.locator('input[aria-label="wall_2: width"]')
+  await width.fill('2'); await width.press('Enter')
+  await expect.poll(async () => (await ps())!.blocks!.find((b) => b.id === 'wall_2')!.size[0], { timeout: 10_000 }).toBe(2)
+  await page.screenshot({ path: 'node_modules/.e2e/k8d-blocks.png' })
+  // removed from its row's right-click: the block and its face go
+  await blocks.locator('.set-block[data-block="wall_2"]').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Remove the block' }).click()
+  await expect.poll(async () => { const p = (await ps())!; return [p.blocks!.some((b) => b.id === 'wall_2'), p.faces.some((f) => f.id === 'wall_2')] }, { timeout: 10_000 }).toEqual([false, false])
+  // Lay from the kind again
+  await blocks.locator('button', { hasText: /^Lay from the kind again/ }).click()
+  await page.locator('.modal.ask button.primary').click()
+  await expect.poll(async () => (await ps())!.blocks, { timeout: 10_000 }).toBeNull()
+  await expect(blocks).toHaveAttribute('data-own', 'no')
+  await expect(sec.locator('fieldset.set-layout .set-kind button').first()).toBeEnabled()
+})

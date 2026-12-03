@@ -16,7 +16,7 @@ export const isGround = (id: string, kind: SetKind): boolean => kind !== 'room' 
 export type Side = 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'
 /** K8c (D215): a block of a set — its bottom centre, its width × height × depth (metres), its turn about the vertical (radians) and the side
  *  that faces into the space: that side is the face `id`. */
-export interface SetBlock { id: string; part: string; pos: [number, number, number]; size: [number, number, number]; yaw?: number; inner: Side }
+export interface SetBlock { id: string; part: string; pos: number[]; size: number[]; yaw?: number; inner: Side }   // pos and size: three numbers each
 export interface PlaceSetDoc { kind: SetKind; sizes: Record<string, number>; parts?: Record<string, boolean>; faces?: { id: string; texture_asset_id?: string | null; texel_m?: number }[]; blocks?: SetBlock[] | null }
 export interface Face { id: string; origin: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; w: number; h: number }
 
@@ -59,7 +59,7 @@ export function sideFrame(b: SetBlock, side: Side): Face {
   const [o, u, v, fw, fh] = localSide(b.size[0], b.size[1], b.size[2], side)
   const yaw = b.yaw ?? 0
   const at = (x: THREE.Vector3) => x.applyAxisAngle(Y, yaw)
-  return face(side === b.inner ? b.id : `${b.id}:${side}`, at(o).add(V(...b.pos)), at(u), at(v), fw, fh)
+  return face(side === b.inner ? b.id : `${b.id}:${side}`, at(o).add(V(b.pos[0], b.pos[1], b.pos[2])), at(u), at(v), fw, fh)
 }
 
 const block = (id: string, part: string, pos: [number, number, number], size: [number, number, number], inner: Side, yaw = 0): SetBlock => ({ id, part, pos, size, inner, ...(yaw ? { yaw } : {}) })

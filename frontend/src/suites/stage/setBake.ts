@@ -93,3 +93,21 @@ export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: 
     return out
   } finally { mat.dispose(); tex.dispose(); r.dispose(); r.forceContextLoss() }
 }
+
+/** K8d-2 (D215): a set with no picture (a starter laid from its kind) baked blank — each face a clear texture the size the picture's bake
+ *  would give it and a coverage that saw nothing, so the Fill takes every texel and paints the face whole from its material's words. */
+export async function bakeBlank(ps: PlaceSetDoc, texelM = 0.01, maxPx = 2048): Promise<BakedFace[]> {
+  const out: BakedFace[] = []
+  for (const f of setFaces(ps)) {
+    const tx = texelM * Math.max(1, Math.max(f.w, f.h) / texelM / maxPx)
+    const W = Math.max(1, Math.round(f.w / tx)), H = Math.max(1, Math.round(f.h / tx))
+    const canvas = (fill: string | null) => {
+      const c = document.createElement('canvas')
+      c.width = W; c.height = H
+      if (fill) { const g = c.getContext('2d')!; g.fillStyle = fill; g.fillRect(0, 0, W, H) }
+      return c
+    }
+    out.push({ id: f.id, w: f.w, h: f.h, px: [W, H], texel_m: +tx.toFixed(5), texture: await toBlob(canvas(null)), coverage: await toBlob(canvas('#000000')), seen: 0, bad: 1 })
+  }
+  return out
+}

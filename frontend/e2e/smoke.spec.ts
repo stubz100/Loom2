@@ -6037,3 +6037,30 @@ test("a set's blocks (K8d, D215 · proto03 18 §4.2): Add a block › a wall mak
   await expect(blocks).toHaveAttribute('data-own', 'no')
   await expect(sec.locator('fieldset.set-layout .set-kind button').first()).toBeEnabled()
 })
+
+test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a street of blocks from Lay a starter ›; its faces baked blank, every texel the Fill's; Fill ▶ paints each whole; Bench ▶ opens Clay on it", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  type Face = { id: string; baked_asset_id: string | null; texture_asset_id: string | null; seen: number | null; bad: number | null; filled: boolean }
+  type PS = { kind: string; sources: unknown[]; blocks: unknown[] | null; faces: Face[] }
+  type ProfileLite = { id: string; revision: number; versions: { id: string; place_set: PS | null }[] }
+  const place = await api<ProfileLite>('POST', '/story/profiles', { name: `Starter street ${tag}`, cls: 'place', appearance: 'a quiet market street of old stone houses' })
+  const ps = async () => (await api<ProfileLite>('GET', `/story/profiles/${place.id}`)).versions[0].place_set
+  await openLibrary(page, 'place', place.id)
+  const sec = page.locator('section.place-set')
+  await sec.locator('button[aria-label="Lay a starter"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'A street' }).click()
+  await expect.poll(async () => (await ps())?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(6)
+  const laid = (await ps())!
+  expect([laid.kind, laid.sources.length, laid.blocks]).toEqual(['street', 0, null])                       // blocks laid from its kind, no picture
+  expect(laid.faces.every((f) => f.seen === 0 && f.bad === 1)).toBe(true)                                    // blank: every texel the Fill's
+  await expect(sec.locator('[data-testid="set-blocks"] .set-block')).toHaveCount(6)
+  await expect(sec.locator('.set-face')).toHaveCount(6)
+  // Fill ▶: every face painted whole (the fake engine's)
+  await sec.locator('button', { hasText: /^Fill what the picture never saw/ }).click()
+  await expect.poll(async () => (await ps())?.faces.filter((f) => f.filled).length ?? 0, { timeout: 120_000 }).toBe(6)
+  await page.screenshot({ path: 'node_modules/.e2e/k8d-starter.png' })
+  // Bench ▶: Clay on the street (its own camera: there is no picture's)
+  await sec.locator('button', { hasText: /^Bench/ }).click()
+  await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
+})

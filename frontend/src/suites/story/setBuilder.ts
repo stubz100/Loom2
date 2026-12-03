@@ -6,7 +6,7 @@ import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import type { Job, Profile } from '../../api/types'
 import { useSession } from '../../store/session'
 import { bakeKey, type SourceCam } from '../stage/setOverlay'
-import { setFaces, type PlaceSetDoc } from '../stage/placeSet'
+import { setFaces, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../stage/placeSet'
 import { addBlock, withoutBlock, type BlockPart } from '../stage/setBlocks'
 import { storeProfile, sy, useStory } from './storyStore'
 
@@ -120,7 +120,8 @@ export function autoBake(pid: string, vid: string, ps: PlaceSet): void {
 /** The picture projected onto every face from its camera, at the kind's texel (D143), uploaded: the faces become the version's. */
 export async function bakeSet(): Promise<boolean> {
   const c = current(); const ps = c?.v.place_set; const cam = setCamera(ps)
-  if (!c || !ps || !cam || useSetBuilder.getState().baking) return false
+  if (!c || !ps || useSetBuilder.getState().baking) return false
+  if (!cam) return bakeBlankSet()                                      // K8d-2: a starter with no picture is baked blank
   useSetBuilder.setState({ baking: true })
   try {
     const img = new Image()
@@ -159,4 +160,32 @@ export async function addSetBlock(part: BlockPart): Promise<void> {
 export async function removeSetBlock(id: string): Promise<void> {
   await saveSet((cur) => withoutBlock(cur, id))
   if (useSetBuilder.getState().block === id) useSetBuilder.setState({ block: null })
+}
+
+/** K8d-2 (D215): a camera only to key the blank bake by (a starter has no picture). */
+const BLANK_CAM: SourceCam = { pos: [0, 0, 0], target: [0, 0, -1], roll: 0, focal_mm: 0, sensor_mm: 36 }
+/** K8d-2: the set baked blank — every face clear and unseen, so *Fill ▶* paints each whole from its material's words. */
+export async function bakeBlankSet(): Promise<boolean> {
+  const c = current(); const ps = c?.v.place_set
+  if (!c || !ps || useSetBuilder.getState().baking) return false
+  useSetBuilder.setState({ baking: true })
+  try {
+    const { bakeBlank, TEXEL_BY_KIND } = await import('../stage/setBake')
+    const doc = ps as PlaceSetDoc
+    const texel = (c.v.set_run as { texel_m?: number | null } | null | undefined)?.texel_m || TEXEL_BY_KIND[ps.kind]
+    const faces = await bakeBlank(doc, texel)
+    const up = async (b: Blob) => { const sha = await sha256Hex(await b.arrayBuffer()); await api.putBlob(sha, b); return sha }
+    const body = { key: bakeKey(doc, BLANK_CAM), faces: [] as { id: string; image: string; coverage: string; texel_m: number; seen: number; bad: number }[] }
+    for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
+    put(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/bake', { params: { path: { pid: c.p.id, vid: c.v.id } }, body })))
+    return true
+  } catch (e) { toast(`Bake the set: ${detail(e)}`); return false }
+  finally { useSetBuilder.setState({ baking: false }) }
+}
+
+/** K8d-2 (D215, Q9): a starter laid from a kind on a place with no set — blocks only, no picture — and baked blank, ready for *Fill ▶*. */
+export async function layStarter(kind: SetKind): Promise<boolean> {
+  const ok = await saveSet({ kind, sizes: { ...SET_KIND_SIZES[kind] }, parts: {}, faces: [], sources: [], baked_key: null, things: [], things_document_id: null,
+    clean_job_id: null, keep_fills_key: null, model_id: null, blocks: null })
+  return ok ? bakeBlankSet() : false
 }

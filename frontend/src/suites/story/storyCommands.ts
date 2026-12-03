@@ -524,7 +524,7 @@ const cmds: Command[] = [
     placement: ['panel', 'inspector', 'context'], when: () => isPlace() && !!version() && !!(version()!.anim_ref_asset_id ?? version()!.hero_asset_id) && !setBusy(),
     run: () => { const v = version(); const h = v?.place_set?.sources[0]?.camera.pos[1]; void import('./setBuilder').then((m) => m.buildSet(h ?? m.EYE_HEIGHT_M)) } },
   { id: 'cast.place.bake', scope: 'story', label: 'Bake again ▶', icon: RefreshCw, hint: 'the picture projected onto the faces again — after the set or its camera changed (the Fills are made again after it)',
-    placement: ['panel', 'context'], when: () => isPlace() && !!version()?.place_set?.sources.length && !setBusy(), run: () => void import('./setBuilder').then((m) => m.bakeSet()) },
+    placement: ['panel', 'context'], when: () => isPlace() && !!version()?.place_set && !setBusy(), run: () => void import('./setBuilder').then((m) => m.bakeSet()) },   // K8d-2: a starter bakes blank
   { id: 'cast.place.things', scope: 'story', label: 'Pick a thing that moves…', icon: Paintbrush, hint: 'D180: a part of the set that should move (the ferry, a cart) — picked on the set picture, cut out; Clay places it as an object you can key',
     placement: ['panel'], when: () => isPlace() && !!version()?.place_set?.sources.length,
     run: () => { const p = profile(), v = version(); if (p && v) void import('./placeThingsStore').then((m) => m.usePlaceThings.getState().open({ pid: p.id, vid: v.id })) } },
@@ -539,6 +539,12 @@ const cmds: Command[] = [
   { id: 'cast.place.fillFace', scope: 'story', label: 'Fill this face ▶', icon: Paintbrush, hint: 'a filled face is filled again from its bake, with another seed — name its material first for a cleaner surface',
     placement: ['context'], when: () => isPlace() && !!storyItem.face && fillable().includes(storyItem.face) && !setBusy(),
     run: () => { const f = storyItem.face; if (f) void import('./setBuilder').then((m) => m.fillSet([f])) } },
+  // K8d-2 (D215, Q9): a starter laid from a kind on a place with no set — blocks only, baked blank, its faces painted whole by Fill ▶
+  ...(['street', 'room', 'corridor', 'ground'] as const).map((kind) => ({ id: `cast.place.starter.${kind}`, scope: 'story' as const,
+    label: kind === 'street' ? 'A street' : kind === 'room' ? 'A room' : kind === 'corridor' ? 'A corridor' : 'Open ground', icon: Plus, placement: ['panel', 'context'] as ['panel', 'context'],
+    when: () => isPlace() && !version()?.place_set && !setBusy(),
+    hint: `a ${kind === 'ground' ? 'stretch of open ground' : kind} laid as blocks with no picture — its faces baked blank, so Fill ▶ paints each whole from its material's words (name them first); move and size its blocks below`,
+    run: () => void import('./setBuilder').then((m) => m.layStarter(kind)) })),
   // K8d (D215, proto03 18 §4.2): the set's blocks — added, removed, laid from the kind again (the first edit writes the set's own)
   ...(['wall', 'slab', 'front'] as const).map((part) => ({ id: `cast.place.block.add.${part}`, scope: 'story' as const, label: part === 'wall' ? 'Add a wall' : part === 'slab' ? 'Add a slab' : 'Add a row of fronts',
     icon: Plus, placement: ['panel', 'context'] as ['panel', 'context'], when: () => isPlace() && !!version()?.place_set && !setBusy(),

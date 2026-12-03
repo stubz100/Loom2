@@ -91,7 +91,8 @@ export function clayReadiness(p: Pick<Profile, 'cls'>, v: ProfileVersion): ClayR
     const ps = v.place_set, faces = ps?.faces ?? []
     const ok = faces.filter((f) => f.filled || !f.bad).length
     const pct = faces.length ? Math.round((100 * ok) / faces.length) : 0
-    items = [item('set_picture', 'set picture', !!ps?.sources.length, ps?.sources.length ? undefined : '— in Make'), item('set', 'set built', faces.length > 0),
+    const starter = !!ps && !ps.sources.length                         // K8d-2: a starter laid from its kind needs no picture
+    items = [...(starter ? [] : [item('set_picture', 'set picture', !!ps?.sources.length, ps?.sources.length ? undefined : '— in Make')]), item('set', 'set built', faces.length > 0),
       item('faces', 'faces filled', faces.length > 0 && ok === faces.length, faces.length ? `${pct} %` : undefined)]
   }
   const owed = items.filter((x) => x.state === 'owed').length

@@ -887,12 +887,12 @@ async def profile_set_bake(svc: Svc, pid: str, vid: str, body: SetBake):
     ws, cat, _ = svc.require_project()
     p, v = await _place(svc, pid, vid)
     ps = v.place_set
-    if ps is None or not ps.sources:
+    if ps is None:
         raise HTTPException(422, "the place has no set to bake — Build the set ▶ first")
     if svc.queue is not None and any(f.fill_job_id and svc.queue.job_live(f.fill_job_id) for f in ps.faces):
         raise HTTPException(409, "the set's Fill is running — wait for it, or stop its job, before baking again")
     files = [(f, _blob(ws, f.image), _blob(ws, f.coverage)) for f in body.faces]
-    source = ps.sources[0].asset_id
+    source = ps.sources[0].asset_id if ps.sources else None              # K8d-2: a starter set has no picture — its blank bake has no parent
     fills = {f.id: f.texture_asset_id for f in ps.faces if f.filled and f.texture_asset_id} if ps.keep_fills_key and ps.keep_fills_key == body.key else {}
 
     from ..bins import home_now
@@ -921,7 +921,7 @@ async def profile_set_bake(svc: Svc, pid: str, vid: str, body: SetBake):
         for f, img, cov in files:
             params = {"profile_id": pid, "version": vid, "face": f.id, "texel_m": f.texel_m}
             mine = JobOrigin(suite="story", surface="set_bake", ref=pid, payload={"version": vid})   # W57: the place's version owns its bakes
-            t = cat.make_thumbs(cat.ingest_file(img, kind="image", move=False, suite="story", lineage_kind="set-bake", parents=[source], params=params, origin=mine))
+            t = cat.make_thumbs(cat.ingest_file(img, kind="image", move=False, suite="story", lineage_kind="set-bake", parents=[source] if source else [], params=params, origin=mine))
             c = cat.ingest_file(cov, kind="image", move=False, suite="story", lineage_kind="set-coverage", parents=[t.id], params=params, origin=mine)
             k = kept(f.id, img, cov, t.id, params, mine) if f.id in fills else None
             home_now(getattr(svc, "groups", None), ws, t, c, k)                                      # W57: the place's version, not Imports

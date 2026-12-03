@@ -7,7 +7,7 @@ groups and scenes go in as copies that remember their source; the crowd, walkers
 episode cut from picked shots renders on the bench; D173 / D174 / D143 paths removed with their tests moved to the general parts.* The target
 is [03](03-target.md) §11 (the episode) and §13 (the library), and [04](04-walkthrough.md) §4 and §6.3.
 
-**K8a, K8b, K8c and K8d-1 done 2026-12-03** (§5–§8). **Next: K8d-2** (the street as a starter arrangement — §4.2), then K8e (the late entrant).
+**K8a–K8d done 2026-12-03** (§5–§9). **Next: K8e** (the late entrant — its decision first, then a GPU rig).
 
 ## 1. What exists
 
@@ -85,7 +85,7 @@ rig used it for the second place — so what goes and what stays needs the autho
 
 ### 4.2 The waves after K8c
 
-- **K8d — blocks edited (K8d-1 ✓, §8); the street as an arrangement (K8d-2).** In World's set builder (where the faces, bakes and Fills live): the set's blocks
+- **K8d — blocks edited (K8d-1 ✓, §8); the street as an arrangement (K8d-2 ✓, §9).** In World's set builder (where the faces, bakes and Fills live): the set's blocks
   listed under its faces, each moved and sized by its fields, one added (a wall, a slab, a front) or removed — the first edit writes the
   set's own `blocks`, and a new block's inner side is a new face, baked and filled as any; *Lay from the kind again* drops the set's own.
   The street becomes a **starter arrangement** in the Library (a road, two pavements, rows of fronts, a far end — blocks, no picture),
@@ -185,3 +185,22 @@ rig used it for the second place — so what goes and what stays needs the autho
   - e2e 113/113 alone: *a set's blocks* — a room baked as its kind laid it; *Add a block › a wall* makes the blocks its own (the kind's buttons
     greyed), *Bake again ▶* bakes *wall 2*; its width set to 2 m; removed from its row's right-click with its face; *Lay from the kind again*
     drops the own blocks. Screenshot `k8d-blocks.png`.
+
+## 9. K8d-2 as built (2026-12-03): a starter laid from a kind (Q9)
+
+- **Lay a starter ▾** in World's set builder, on a place with no set: *a street*, *a room*, *a corridor*, *open ground* (commands
+  `cast.place.starter.<kind>`). The set is its kind's blocks at the kind's sizes — no picture, no source camera — and is **baked blank**
+  (`setBake.bakeBlank`: each face a clear texture the size a picture's bake would give it and a coverage that saw nothing: seen 0, bad 1),
+  so *Fill ▶* paints every face whole from its material's words (a front as an elevation, the ground from above — D170, D172), the place's
+  words beside an unnamed face. Its blocks are moved, sized, added and removed as K8d-1's.
+- *Bake again ▶* on a set with no picture bakes it blank (after a block was added, its new face). The bake route takes a set with no source
+  (its bakes have no parent then). The readiness line asks a starter for no set picture.
+- What Q9 named is met with no generator of its own: the street is the `street` kind's blocks laid as a starter, its fronts and cobbles painted
+  by Fill; the bench and a scene take its own camera (the set has no picture's), as for any set without one.
+- Not built here: the plate's set-picture paths (a picture set's things, its clean) assume a picture and stay with the picture-built sets —
+  a starter has none to pick things on.
+- Tests:
+  - offline 1050 passed;
+  - Vitest 885; the readiness tests as before (a place with no set still owes its picture);
+  - e2e 114/114 alone: *a starter street* — a place with no picture lays *A street*: six faces baked blank (seen 0, bad 1), six block rows; *Fill ▶*
+    fills all six (the fake engine's); *Bench ▶* opens Clay on it. Screenshot `k8d-starter.png`.

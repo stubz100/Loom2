@@ -18986,3 +18986,13 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   a blank bake whose faces Fill paints whole is new and goes there).
 - Tests: offline 1050 passed, Vitest 885, e2e 113/113 alone; typecheck/lint/audits/agent docs clean; OpenAPI updated.
 - Next: K8d-2, then K8e.
+
+## 2026-12-03 11:28 — K8d-2: a starter laid from a kind — a street of blocks with no picture, baked blank, painted whole by Fill (D215, Q9; proto03 18 §9)
+
+- World's set builder: *Lay a starter ▾* (a street, a room, a corridor, open ground) on a place with no set — its kind's blocks at the kind's
+  sizes, no picture; baked blank (`bakeBlank`: clear textures, coverage that saw nothing), so *Fill ▶* paints every face whole from its
+  material's words. *Bake again ▶* bakes a set with no picture blank; the bake route takes one (no parent for its bakes); the readiness line
+  asks a starter for no picture.
+- Q9's built street is now the street kind's blocks laid as a starter — no generator of its own.
+- Tests: offline 1050 passed, Vitest 885, e2e 114/114 alone; typecheck/lint/audits/agent docs clean.
+- Next: K8e (the late entrant — perform a figure from its first frame in view; its decision first, then a GPU rig on E76c's passers-by).

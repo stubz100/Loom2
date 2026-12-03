@@ -149,6 +149,9 @@ keep them when adding code:
   a new key shows that tab — D217; a tab clicked by hand stays until the key changes). An inspector draws its frame with `<Pane>` (a pane
   inside Properties, its own `aside.w-insp` outside; its classes and test id kept). A part that reads a lazily loaded store exports its own
   `…Properties` wrapper (`SceneProperties`, `DraftProperties`, `LayerProperties`, `EpisodeProperties`) so the shell never imports the store.
+- **Adjust last (K9f, `adjustLast.ts`).** A `RunForm` given `adjust` (`{ key, label, thing, Form }`) remembers it when a button in its foot
+  runs; Properties' foot offers it while no form with that key is on screen. `Form` must draw the form for that thing with a ▶ bound to it
+  (pass the target — `fillSet(faces, target)`, `makeShell(target)`, `testAnimRef(target)`), never a command that reads the open entity.
 
 ## The detached loupe (D155)
 

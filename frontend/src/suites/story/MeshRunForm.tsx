@@ -3,6 +3,7 @@
 // (`meshDraft`) until the run sends and keeps it, so the commands that make a shell from anywhere (the skeleton screen, a ghost figure)
 // run what this form shows. K1b (D210, proto03 11): the rows — label, help, range, choices, default — are `ImageToMesh`'s declarations
 // (orchestrator/loom2/recipes.py, served in /capabilities.params); E14's measured defaults are said there, behind each ?.
+import type { LastRun } from '../../frame/adjustLast'
 import type { ReactNode } from 'react'
 import type { ParamCaps, Profile } from '../../api/types'
 import { paramDefaults, paramFields } from '../../frame/params'
@@ -26,8 +27,9 @@ function useMeshSettings(p: Pick<Profile, 'id'>, v: Version): MeshSettings {
   return draft ?? { ...meshDefaults(params), ...(v.mesh ?? {}) }
 }
 
-export function MeshRunForm({ p, v, children, testId, kept }: { p: Profile; v: Version; children?: ReactNode; testId?: string
-  kept?: boolean }) {                                                       // RS2b: a change is kept at once (a place: its things' models have no run of their own here)
+export function MeshRunForm({ p, v, children, testId, kept, adjust }: { p: Profile; v: Version; children?: ReactNode; testId?: string
+  kept?: boolean
+  adjust?: LastRun }) {                                                     // K9f: the shell's run, remembered for adjust last                                                       // RS2b: a change is kept at once (a place: its things' models have no run of their own here)
   const caps = useSession((s) => s.capabilities?.mesh)
   const params = useSession((s) => s.capabilities?.params?.image_to_mesh)
   const m = useMeshSettings(p, v)
@@ -39,7 +41,7 @@ export function MeshRunForm({ p, v, children, testId, kept }: { p: Profile; v: V
   const mins = caps.seconds ? Math.round(caps.seconds / 60) : null            // E14's, measured at 1024
   const cost = !mins ? undefined : m.resolution === 1024 ? `≈ ${mins} min warm${caps.cold_seconds ? ` · ${Math.round(caps.cold_seconds / 60)} min cold` : ''}` : `${m.resolution}: 84 s measured right after the same picture's 1024 (its first stages reused), peak 9.2 GB; alone it is not measured yet`   // RS2's rig (journal 2026-11-12)
   return (
-    <RunForm testId={testId} models={models} model={m.model_id ?? caps.model_id} onModel={(id) => set('model_id', id)}
+    <RunForm testId={testId} adjust={adjust} models={models} model={m.model_id ?? caps.model_id} onModel={(id) => set('model_id', id)}
       fields={paramFields(params, MESH_PARAMS)}
       values={{ resolution: m.resolution, faces: m.faces, seed: m.seed }} onChange={set} cost={cost}>{children}</RunForm>
   )

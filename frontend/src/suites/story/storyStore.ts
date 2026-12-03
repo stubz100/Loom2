@@ -129,7 +129,7 @@ export interface StoryState {
   /** CS2: *Fit again* — the body fitted at once to the bench's points (SDPose's, some dragged); the locked factors stay. */
   refitBody: (points: Record<string, unknown>) => Promise<boolean>
   /** CS2: the character's shell — made from its animation reference (a background job), or picked / cleared. */
-  makeShell: () => Promise<void>
+  makeShell: (target?: { pid: string; vid: string }) => Promise<void>   // K9f: `target` — another version than the open one (adjust last)
   /** RS2 (G2, Q16): the image → 3D run form's settings not run yet, per version (`meshKey`) — the next make sends them and the version keeps them. */
   meshDraft: Record<string, MeshSettings>
   setMeshDraft: (pid: string, vid: string, m: MeshSettings) => void
@@ -778,8 +778,10 @@ export const useStory = create<StoryState>()((set, get) => {
         return true
       } catch (e) { toast(`Fit again: ${detail(e)}`); return false }
     }),
-    makeShell: async () => {
-      const p = get().profile(); const v = get().version(); if (!p || !v) return
+    makeShell: async (target) => {
+      const p = target ? get().profiles.find((x) => x.id === target.pid) : get().profile()
+      const v = target ? p?.versions.find((x) => x.id === target.vid) : get().version()
+      if (!p || !v) return
       try {
         const draft = get().meshDraft[meshKey(p.id, v.id)]                           // RS2: what the run form shows (none: what the version keeps)
         await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/shell', { params: { path: { pid: p.id, vid: v.id } }, ...(draft ? { body: draft } : {}) } as never))

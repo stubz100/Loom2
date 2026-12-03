@@ -6166,3 +6166,37 @@ test("the command search (K9e · proto03 19 §3): a box in the top bar — a cli
   await expect.poll(cams, { timeout: 15_000 }).toBe(n + 1)
   await expect(box.locator('.cmd-search-list')).toHaveCount(0)
 })
+
+test("adjust last (K9f · proto03 19 §4): a set's Fill ▶ remembered — on another place the foot of Properties says Last: Fill ▶ · the first place's set; unfolded, a value changed and its ▶ fills that place again (new textures, the value kept on it)", async ({ page }) => {
+  test.setTimeout(240_000)
+  const tag = Date.now().toString(36)
+  type Face = { id: string; baked_asset_id: string | null; texture_asset_id: string | null; filled: boolean }
+  type ProfileLite = { id: string; versions: { id: string; place_set: { faces: Face[] } | null; set_run: { fill_expand?: number } | null }[] }
+  const name = `Adjust street ${tag}`
+  const place = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'place', appearance: 'a narrow street of brick houses' })
+  const other = await api<ProfileLite>('POST', '/story/profiles', { name: `Empty field ${tag}`, cls: 'place', appearance: 'an empty field' })
+  const v0 = async () => (await api<ProfileLite>('GET', `/story/profiles/${place.id}`)).versions[0]
+  await openLibrary(page, 'place', place.id)
+  const sec = page.locator('section.place-set')
+  await sec.locator('button[aria-label="Lay a starter"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'A street' }).click()
+  await expect.poll(async () => (await v0()).place_set?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(6)
+  await expect(page.locator('[data-testid="adjust-last"]')).toHaveCount(0)                                   // nothing run yet
+  await sec.locator('button', { hasText: /^Fill what the picture never saw/ }).click()
+  await expect.poll(async () => (await v0()).place_set?.faces.filter((f) => f.filled).length ?? 0, { timeout: 120_000 }).toBe(6)
+  await expect(page.locator('[data-testid="adjust-last"]')).toHaveCount(0)                                   // its form is on screen: no foot
+  const before = (await v0()).place_set!.faces.map((f) => f.texture_asset_id)
+  // another place: the foot remembers the first one's Fill
+  await openLibrary(page, 'place', other.id)
+  const foot = page.locator('[data-testid="adjust-last"]')
+  await expect(foot).toContainText(`Last: Fill ▶ · ${name}'s set`)
+  await foot.locator('.adjust-head .link').click()
+  const expand = foot.locator('[data-field="fill_expand"] input')
+  const was = Number(await expand.inputValue())
+  await expand.fill(String(was + 4)); await expand.press('Enter')
+  await expect.poll(async () => (await v0()).set_run?.fill_expand ?? null, { timeout: 10_000 }).toBe(was + 4)   // kept on the first place
+  await page.screenshot({ path: 'node_modules/.e2e/k9f-adjust.png' })
+  await foot.locator('button[data-adjust-run]').click()
+  await expect.poll(async () => (await v0()).place_set!.faces.filter((f, i) => f.texture_asset_id && f.texture_asset_id !== before[i]).length, { timeout: 120_000 }).toBe(6)   // a new take on each face
+  expect((await api<ProfileLite>('GET', `/story/profiles/${other.id}`)).versions[0].place_set).toBeNull()        // the open place untouched
+})

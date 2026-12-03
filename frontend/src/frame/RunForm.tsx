@@ -2,7 +2,8 @@
 // when one model can do it, so the model is still named), every parameter the recipe takes with the default the worker runs (T8) and its
 // measured reason behind the ? (rule 11), and the cost. The surface owns the values (kept on the thing the job makes, Q16) and the
 // command that runs; this part only shows and edits them.
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
+import { InAdjustFoot, rememberRun, useShownForm, type LastRun } from './adjustLast'
 import { Help } from './Help'
 import { ModelCards } from './ModelCards'
 import type { ModelCardItem } from './modelCardItems'
@@ -33,13 +34,16 @@ function Num({ f, value, onCommit }: { f: RunField; value: number; onCommit: (v:
     onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
 }
 
-export function RunForm({ testId, models, model, onModel, fields, values, onChange, cost, children }: {
+export function RunForm({ testId, models, model, onModel, fields, values, onChange, cost, children, adjust }: {
   testId?: string
+  adjust?: LastRun                                                         // K9f: what a run from this form remembers (adjust last at Properties' foot)
   models: ModelCardItem[]; model: string | null; onModel: (id: string) => void
   fields: RunField[]; values: Record<string, number | string>; onChange: (key: string, value: number | string) => void
   cost?: string                                                            // "≈ 4 min · 14 GB", said before the click
   children?: ReactNode                                                     // the run's own verbs (the command buttons)
 }) {
+  const inFoot = useContext(InAdjustFoot)
+  useShownForm(inFoot ? undefined : adjust?.key)                           // K9f: on screen, the foot does not repeat it
   return (
     <div className="run-form" data-testid={testId}>
       {models.length > 0 && <div className="run-row"><span>model</span><ModelCards items={models} value={model} onPick={onModel} label="the model that runs" time /></div>}{/* none: the surface shows its own card (the set's, D186) */}
@@ -56,7 +60,7 @@ export function RunForm({ testId, models, model, onModel, fields, values, onChan
           {f.fixed ? <small className="run-fixed">{f.fixed}</small> : null}
         </div>
       ))}
-      <div className="run-foot">{children}{cost ? <span className="run-cost">{cost}</span> : null}</div>
+      <div className="run-foot" onClickCapture={(e) => { const b = (e.target as HTMLElement).closest('button'); if (adjust && !inFoot && b && !b.disabled) rememberRun(adjust) }}>{children}{cost ? <span className="run-cost">{cost}</span> : null}</div>
     </div>
   )
 }

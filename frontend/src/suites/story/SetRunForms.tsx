@@ -8,6 +8,7 @@ import { Help } from '../../frame/Help'
 import type { Profile } from '../../api/types'
 import { declaredDefaults, paramFields } from '../../frame/params'
 import { RunForm } from '../../frame/RunForm'
+import type { LastRun } from '../../frame/adjustLast'
 import { useSession } from '../../store/session'
 import { useStory, type SetRun } from './storyStore'
 
@@ -36,9 +37,21 @@ export function SetFitForm({ p, v, children }: { p: Profile; v: Version; childre
 export function SetPaintForm({ p, v, children }: { p: Profile; v: Version; children?: ReactNode }) {
   const run = runOf(v)
   const params = useSession((s) => s.capabilities?.params?.set_run)
-  return <RunForm testId="set-paint-form" models={[]} model={null} onModel={() => undefined} fields={paramFields(params, PAINT)}
+  const adjust: LastRun = { key: `set-paint:${p.id}:${v.id}`, label: 'Fill ▶', thing: `${p.name}'s set`, Form: () => <LastSetPaint pid={p.id} vid={v.id} /> }   // K9f
+  return <RunForm testId="set-paint-form" adjust={adjust} models={[]} model={null} onModel={() => undefined} fields={paramFields(params, PAINT)}
     values={{ fill_expand: run.fill_expand, fill_feather: run.fill_feather, clean_feather: run.clean_feather, texel_m: run.texel_m ? +(run.texel_m * 100).toFixed(1) : 0 }}
     onChange={(k, x) => keep(p, v, k === 'texel_m' ? { texel_m: Number(x) >= 0.5 ? Number(x) / 100 : null } : { [k]: x } as Partial<SetRun>)}>{children}</RunForm>
+}
+
+/** K9f (proto03 19 §4): the paint form at Properties' foot for the place it last filled — its ▶ fills that place's filled faces again (a
+ *  new take of each, as *Fill this face ▶*), or the set when none is filled yet. */
+function LastSetPaint({ pid, vid }: { pid: string; vid: string }) {
+  const p = useStory((s) => s.profiles.find((x) => x.id === pid))
+  const v = p?.versions.find((x) => x.id === vid)
+  if (!p || !v) return <span className="hint">The place is gone.</span>
+  const filled = (v.place_set?.faces ?? []).filter((f) => f.filled).map((f) => f.id)          // a new take of what the Fill made (each face again, another seed)
+  return <SetPaintForm p={p} v={v}><button type="button" className="primary" data-adjust-run onClick={() => void import('./setBuilder').then((m) => m.fillSet(filled.length ? filled : null, { pid, vid, name: p.name }))}>
+    {filled.length ? `Fill ${p.name}'s ${filled.length} face${filled.length === 1 ? '' : 's'} again ▶` : `Fill ${p.name}'s set ▶`}</button></SetPaintForm>
 }
 
 /** RS2c (D197 G1 / G2, proto02 05 §B22–B25): the sentences the set's jobs add to their prompts — the Fills' and the

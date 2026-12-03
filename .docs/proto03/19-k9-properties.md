@@ -6,7 +6,7 @@ command search, the adjust last panel. Done when Clay's Inspector, the shot sett
 [03](03-target.md) §8 (Properties), §7 (the workspaces' areas) and §12 (operators and *adjust last*).
 
 **Q16–Q18 answered 2026-12-03 → D217** (§6): World's forms move into the Entity tab, Process's forms into the Render tab, a pick switches the
-tab. **K9a–K9e done 2026-12-03** (§7–§11). **Next: K9f** (adjust last).
+tab. **K9a–K9f done 2026-12-03** (§7–§12) — **K9 closed 2026-12-03.**
 
 ## 1. What exists
 
@@ -89,7 +89,7 @@ the settings of a shot, an entity and a run are spread over the left column, the
 | **K9c · Entity** (D217) ✓ (§9) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
 | **K9d · Output** ✓ (§10) | Post's Output and Episode's delivery as the Output tab | — |
 | **K9e · the command search** ✓ (§11) | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
-| **K9f · adjust last** | `adjustLast.ts`; the foot of Properties | a Fill ▶ re-run from the foot with one change makes a new take (e2e) |
+| **K9f · adjust last** ✓ (§12) | `adjustLast.ts`; the foot of Properties | a Fill ▶ re-run from the foot with one change makes a new take (e2e) |
 
 ## 6. Questions
 
@@ -189,3 +189,25 @@ recommendation); Q18 *switch on a pick* → **D217**.
 - Tests: Vitest 892 (`CommandSearch.test.tsx`: the matching and the order, *where it lives*, a greyed row with its reason that does not
   run, a click that runs and closes); e2e 117/117 alone — *the command search*: a click opens the list, *add camera* narrows it to Clay's *Add
   camera* with its places, a click adds a camera to the scene. Screenshot `k9e-search.png`.
+
+## 12. K9f as built (2026-12-03): adjust last
+
+- `frame/adjustLast.ts`: the last run — `{ key, label, thing, Form }` — and which run forms are on screen. `RunForm` takes `adjust`: a click
+  on an enabled button in its foot remembers it (not from the foot's own copy: that run is the last already, and remembering it again
+  remounted the foot under the click — found by the e2e); a form on screen with the same key keeps the foot empty.
+- **Properties' foot** (every workspace): *▸ Last: Fill ▶ · the street's set* while that form is not on screen; unfolded, the same form
+  for the same thing — its values are the thing's own (kept on it as they change) and its ▶ runs there, never on the open entity; ✕
+  forgets it.
+- Wired (each ▶ bound to its thing — `fillSet`, `makeShell` and `testAnimRef` take a target now):
+  - **Fill** (a set's paint form): its ▶ fills that place's filled faces again — a new take of each, as *Fill this face ▶* — or the set
+    when none is filled yet (*Fill what the picture never saw* fills only the unfilled);
+  - **the shell** (a character's mesh form): *Make …'s shell ▶*;
+  - **the turn test**: *Test … again ▶*;
+  - **a layer's performance** (Process › Render): the form's own ▶ names its final and layer.
+- Not wired: World's Make form (not a `RunForm`: its ▶ is the form's own foot and the form is the Entity tab), the set's fit (*Build the
+  set ▶* reads the open place's picture and camera), the plate's run form and the matte (no ▶ of their own in the form), the Node tab
+  (the node's form, takes and ▶ already are its adjust last).
+- Tests: Vitest 894 (`adjustLast.test.tsx`: remembered on a run, the foot empty while the form is shown, folded, unfolded, forgotten; the
+  foot's copy neither counts as shown nor remembers again); e2e 118/118 alone — *adjust last*: a starter street's Fill ▶; on another place the foot
+  says *Last: Fill ▶ · …'s set*; unfolded, the Fills' expand changed (kept on the first place) and its ▶ fills the first place's six faces
+  again (six new textures), the open place untouched. Screenshot `k9f-adjust.png`.

@@ -9,10 +9,11 @@ import { navigate } from '../../frame/router'
 
 const secs = (s: number | null | undefined) => (s == null ? 'unmeasured' : s < 90 ? `≈ ${Math.round(s)} s` : `≈ ${Math.round(s / 60)} min`)
 
-export async function testAnimRef(): Promise<void> {
+export async function testAnimRef(target?: { pid: string; vid: string }): Promise<void> {   // K9f: `target` — adjust last's version
   const { toast } = useSession.getState()
   const st = useStory.getState()
-  const p = st.profile(), v = st.version()
+  const p = target ? st.profiles.find((x) => x.id === target.pid) : st.profile()
+  const v = target ? p?.versions.find((x) => x.id === target.vid) : st.version()
   const caps = useSession.getState().capabilities?.stage?.animate
   if (!p || !v || !v.anim_ref_asset_id) return
   if (!caps) { toast('No pose-driven model in this build', 'error'); return }

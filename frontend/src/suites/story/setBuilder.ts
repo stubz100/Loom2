@@ -141,12 +141,15 @@ export async function bakeSet(): Promise<boolean> {
   finally { useSetBuilder.setState({ baking: false }) }
 }
 
-/** D143: the faces' Fill, most seen first, each with its material named — about 45 s a face on Klein (E38). */
-export async function fillSet(faces: string[] | null = null): Promise<void> {
-  const c = current(); if (!c) return
+/** D143: the faces' Fill, most seen first, each with its material named — about 45 s a face on Klein (E38). K9f: `target` — a place other
+ *  than the open one (adjust last's ▶ runs on the place it ran on). */
+export async function fillSet(faces: string[] | null = null, target?: { pid: string; vid: string; name: string }): Promise<void> {
+  const cur = current()
+  const c = target ?? (cur ? { pid: cur.p.id, vid: cur.v.id, name: cur.p.name } : null)
+  if (!c) return
   try {
-    const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fill', { params: { path: { pid: c.p.id, vid: c.v.id } }, body: { faces } }))
-    toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.p.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
+    const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fill', { params: { path: { pid: c.pid, vid: c.vid } }, body: { faces } }))
+    toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
   } catch (e) { toast(`Fill the set: ${detail(e)}`) }
 }
 

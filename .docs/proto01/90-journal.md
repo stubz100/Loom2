@@ -19067,3 +19067,14 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
   hide below 1700 px.
 - Tests: Vitest 892, e2e 117/117 alone; typecheck/lint/audits/agent docs clean; no server change.
 - Next: K9f (adjust last: the last run's form at Properties' foot).
+
+## 2026-12-03 18:01 — K9f: adjust last — the last run's form at the foot of Properties, its ▶ on the same thing (proto03 19 §12) — K9 closed
+
+- `adjustLast.ts` + `RunForm.adjust`: a run from a run form remembers it; Properties' foot shows *Last: … · …* while that form is not on
+  screen, unfolds into the same form for the same thing and runs there. Wired: Fill (a new take of the filled faces), the shell, the turn
+  test, a layer's performance (`fillSet`, `makeShell`, `testAnimRef` take a target).
+- Found by the e2e: the foot's copy remembered the run again on its own click, which swapped the foot's component under the click and lost
+  the run — the foot's copy no longer remembers. And *Fill what the picture never saw* refills nothing once every face is filled — the
+  foot's Fill names the filled faces (as *Fill this face ▶*).
+- Tests: Vitest 894, e2e 118/118 alone; typecheck/lint/audits/agent docs clean; no server change.
+- K9 closed (K9a–K9f). K10 (Blender exchange) and K11 (free workspaces) are optional in 07 — the author's call.

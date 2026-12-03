@@ -69,6 +69,14 @@ function MakeShells() {
     title={`${owed.map((x) => x.p.name).join(', ')} — Pixal3D makes each shell from its A-pose picture in the background; a scene's figure wears it when it lands (D183)`}>Make every owed shell ({owed.length})</button>
 }
 
+/** K9f (proto03 19 §4): the shell's form at Properties' foot for the version it last made — its ▶ makes that version's shell again. */
+function LastShell({ pid, vid }: { pid: string; vid: string }) {
+  const p = useStory((s) => s.profiles.find((x) => x.id === pid))
+  const v = p?.versions.find((x) => x.id === vid)
+  if (!p || !v) return <span className="hint">The version is gone.</span>
+  return <MeshRunForm p={p} v={v} testId="shell-run-form-last"><button type="button" className="primary" data-adjust-run onClick={() => void useStory.getState().makeShell({ pid, vid })}>Make {p.name}'s shell ▶</button></MeshRunForm>
+}
+
 /** The entity's builder — the body with its fit and shell; a prop's model and height; a place's set. K9c (D217): Properties' Entity tab. */
 export function WorldBuilder() {
   const { p, v } = useEntity()
@@ -82,7 +90,7 @@ function Builder({ p, v }: { p: Profile; v: Version }) {
       {p.cls === 'character' && <Part label="The body" quiet="line"><section className="w-build-body"><h3>Body <Help text="The figure Clay draws the character with: its height, build and proportions fitted to the A-pose front (picked in Make), its shell (the 3D model of the A-pose) and its skeleton." /></h3>
         <CastBody p={p} v={v} />
         <h3>Shell <Help text="The 3D model of the A-pose front, made in the background: the clay the character's figures are drawn in. The form is what runs — also when a fitted body queues the shell by itself (D183)." /></h3>
-        <MeshRunForm p={p} v={v} testId="shell-run-form"><CommandButton id="cast.shell.make" text /><MakeShells /></MeshRunForm>
+        <MeshRunForm p={p} v={v} testId="shell-run-form" adjust={{ key: `shell:${p.id}:${v.id}`, label: 'Make the shell ▶', thing: p.name, Form: () => <LastShell pid={p.id} vid={v.id} /> }}><CommandButton id="cast.shell.make" text /><MakeShells /></MeshRunForm>
         <h3>Test <Help text="The turn test: the figure turning on the spot, performed from the A-pose on the shots' own guide — a GPU job; its cost is asked first." /></h3>
         <AnimTestForm p={p} v={v}><CommandButton id="story.cast.testAnimRef" text /></AnimTestForm></section></Part>}
       {p.cls === 'prop' && <Part label="The model" quiet="line"><PropModel p={p} v={v} /></Part>}

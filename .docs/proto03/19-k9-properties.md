@@ -6,7 +6,7 @@ command search, the adjust last panel. Done when Clay's Inspector, the shot sett
 [03](03-target.md) §8 (Properties), §7 (the workspaces' areas) and §12 (operators and *adjust last*).
 
 **Q16–Q18 answered 2026-12-03 → D217** (§6): World's forms move into the Entity tab, Process's forms into the Render tab, a pick switches the
-tab. **K9a and K9b done 2026-12-03** (§7, §8). **Next: K9c** (World's forms into Entity).
+tab. **K9a–K9c done 2026-12-03** (§7–§9). **Next: K9d** (Output), then K9e (the command search) and K9f (adjust last).
 
 ## 1. What exists
 
@@ -86,7 +86,7 @@ the settings of a shot, an entity and a run are spread over the left column, the
 | --- | --- | --- |
 | **K9a · the Properties frame** ✓ (§7) | `Properties.tsx` and the tab registry; every workspace's right column becomes Properties with its Inspector as the first tab (Object, Node, Strip, Shot, Entity, Asset), unchanged inside; the Project tab (the new scene's length moved there) | every right column is Properties; e2e green with the test ids kept |
 | **K9b · Shot and Render** ✓ (§8) | the shot header's length, size · rate and description, the shot's words, lines and view layers move to the Shot tab; *Record ▶* and the size · rate to Render; Process's forms to Render (D217) | the shot settings live in Properties (07's *done when*) |
-| **K9c · Entity** (D217) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
+| **K9c · Entity** (D217) ✓ (§9) | World's Make form and the Clay mode's run forms (the set builder's, the shell's, the turn test) move into the Entity tab | World's run forms live in Properties |
 | **K9d · Output** | Post's Output and Episode's delivery as the Output tab | — |
 | **K9e · the command search** | the box in the top bar, *where it lives*, greyed with why; the modal palette retired | a command found and run with the mouse alone (e2e) |
 | **K9f · adjust last** | `adjustLast.ts`; the foot of Properties | a Fill ▶ re-run from the foot with one change makes a new take (e2e) |
@@ -141,3 +141,21 @@ recommendation); Q18 *switch on a pick* → **D217**.
 - Tests: Vitest 889; e2e 115/115 alone — *Properties* extended (the header without the length; the Shot tab's length, description and words;
   the Render tab's size, passes and still), the scenarios reading the moved parts go through the tabs (`propsTab`; `section('still')` opens
   Render). Screenshots `k9b-shot.png`, `k9b-render.png`, `k9b-process.png`.
+
+## 9. K9c as built (2026-12-03): Entity
+
+- **World › Make**: Properties' **Entity** tab is the Make form (the Sheet, the A-pose slots and candidates, the prompt with its framings,
+  references, the Look, the camera, the model, the size, the preview, and its foot *Give … a look ▶*) followed by the entity's facts (the
+  bin's count, the shots that use it, its versions, its voice, *Delete…*); the left column keeps the header (the entity, its version, what
+  it still owes) and Make · Edit · Clay. A creation picked in the bin shows the **Asset** tab (its picture, roles, words and verbs);
+  *Back to …* lets it go and Entity shows again.
+- A selection a form's own verb makes (*Front*, *Back*, *Side* on a candidate, its right-click) is the command's target, not a pick
+  (`useWorld.select(id, 'form')` — `binPick`): the form stays where the author works. Only a pick in the bin switches the tab.
+- **World › Clay › Build** (Figure / Model / Set): the builder — the body and its fit, the shell's run form, the turn test's; a prop's
+  model and height; a place's set builder with its faces, blocks and starters — is the Entity tab, then the facts. Skeleton, Poses, Bench
+  and the line-up keep their panels in the left column and show their selection in an **Object** tab beside Entity.
+- Where the forms are on the right (Make, Build), World's columns give Properties the width (`w-props-wide`: the left 240–280 px, the right
+  340–400 px). Edit (the Picture editor's own panel), Look and Sketches are unchanged.
+- Tests: Vitest 889; e2e 116/116 alone — *World's forms in Properties*: the Make form and the facts in Entity, the width, a picked creation's
+  Asset tab and *Back to …*, Clay's Build in Entity (screenshots `k9c-make.png`, `k9c-build.png`); *an animation reference picked by
+  hand* (a candidate's *Front* keeps the form) as before.

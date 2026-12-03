@@ -18,7 +18,7 @@ import { Part } from '../Part'
 import { PromptBlock } from '../PromptBlock'
 import { entityReadiness, type ReadyItem } from './readiness'
 import { WorldMake } from './WorldMake'
-import { ClayTabs, WorldClayCentre, WorldClayColumn, WorldClayInspector } from './WorldClay'
+import { ClayTabs, WorldBuilder, WorldClayCentre, WorldClayColumn, WorldClayInspector, worldClayObject } from './WorldClay'
 import { CLASSES, CLASS_LABEL, ONE, passes, startWorld, useWorld, type BinItem, type RoleFilter, type WorldRail } from './worldStore'
 import './worldCommands'
 import './world.css'
@@ -148,7 +148,7 @@ function EntityFacts({ p, binCount }: { p: Profile; binCount: number }) {
   useEffect(() => { void useStory.getState().loadCastUses(); void useStory.getState().loadVoices() }, [p.id])
   const HOW: Record<string, string> = { speaker: 'speaks', place: 'its place', figure: 'on its stage', prop: 'on its stage' }
   return (
-    <Pane testId="world-inspector">
+    <section className="w-entity-facts" data-testid="world-inspector">
       <h4>{p.name}</h4>
       <div className="kv"><span>in the bin</span><span>{binCount}</span></div>
       <div className="w-facts" data-testid="world-uses"><span>used in shots</span>
@@ -158,17 +158,17 @@ function EntityFacts({ p, binCount }: { p: Profile; binCount: number }) {
         {x.id}{x.label && x.label !== x.id ? ` · ${x.label}` : ''}</button><small> · {x.state === 'final' ? 'final' : 'open'}{x.id === p.current ? ' · current' : ''}</small></li>)}</ul></div>
       {p.cls === 'character' && <Suspense fallback={null}><Voices p={p} /></Suspense>}
       <div className="w-verbs"><CommandButton id="story.cast.delete" text label={`Delete ${p.name}…`} /></div>
-    </Pane>
+    </section>
   )
 }
 
-function Inspector() {
+/** K9c (D217): Properties' Asset tab in World — the picked creation, its roles, its words and its verbs. */
+function Creation() {
   const bin = useWorld((s) => s.bin)
   const selected = useWorld((s) => s.selected)
   const p = useStory((s) => s.profiles.find((x) => x.id === s.profileId))
   const it = bin?.items.find((x) => x.asset.id === selected)
-  if (!p) return <Pane />
-  if (!it) return <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
+  if (!p || !it) return <Pane />
   return (
     <Pane testId="world-inspector">
       <div className="w-verbs"><CommandButton id="world.creation.back" text label={`Back to ${p.name}`} /></div>{/* W12 */}
@@ -182,12 +182,24 @@ function Inspector() {
   )
 }
 
-/** K9a (proto03 19 §2): World's Properties — the entity's tab (its facts, the picked creation, Clay's selection; D217: a pick shows it). */
+/** K9a–K9c (proto03 19 §2, D217): World's Properties. Make: **Entity** — the Make form (moved from the left column), then the entity's facts
+ *  — and **Asset**, the picked creation (a pick shows it; *Back to …* lets it go). Clay: **Object** (the skeleton's parts, the bench's
+ *  selection) where the part has one, and **Entity** — the builder's forms on Build (moved from the left column), then the facts. */
 function WorldProperties({ clay }: { clay: boolean }) {
   const selected = useWorld((s) => s.selected)
-  const pid = useStory((s) => s.profileId)
-  return <Properties place="world" pick={selected ? { tab: 'entity', key: `${pid}|${selected}` } : null}
-    tabs={pid ? [{ id: 'entity', body: clay ? <WorldClayInspector facts={<Inspector />} /> : <Inspector /> }] : []} />
+  const binPick = useWorld((s) => s.binPick)
+  const bin = useWorld((s) => s.bin)
+  const clayTab = useWorld((s) => s.clayTab)
+  const lineup = useWorld((s) => s.lineup)
+  const p = useStory((s) => s.profiles.find((x) => x.id === s.profileId))
+  if (!p) return <Properties place="world" tabs={[]} />
+  const facts = <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
+  const it = !clay && selected ? bin?.items.find((x) => x.asset.id === selected) : undefined
+  const entity = { id: 'entity' as const, body: <Pane className="w-entity" testId="world-entity">{clay ? (clayTab === 'build' ? <WorldBuilder /> : null) : <WorldMake />}{facts}</Pane> }
+  const tabs = clay
+    ? [...(worldClayObject(clayTab, p.cls, lineup) ? [{ id: 'object' as const, body: <WorldClayInspector /> }] : []), entity]
+    : [entity, ...(it ? [{ id: 'asset' as const, body: <Creation /> }] : [])]
+  return <Properties place={clay ? `world.clay.${clayTab}` : 'world'} pick={it && binPick ? { tab: 'asset', key: `${p.id}|${it.asset.id}` } : null} tabs={tabs} />
 }
 
 function ModeSwitch() {
@@ -204,17 +216,19 @@ function ModeSwitch() {
 export function WorldLayer() {
   const rail = useWorld((s) => s.rail)
   const mode = useWorld((s) => s.mode)
+  const clayTab = useWorld((s) => s.clayTab)
   const project = useSession((s) => s.project)
   useEffect(() => startWorld(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>   // nothing reads before there is one
   const classRail = rail !== 'look' && rail !== 'sketches'
   const freeEdit = !classRail && mode === 'edit'                                    // B2a: a picture that is no entity's, in the editor
+  const formsRight = classRail && (mode === 'make' || (mode === 'clay' && clayTab === 'build'))   // K9c (D217): the forms are Properties' — it takes the width
   return (
-    <div className="w-layer" data-testid="world-layer">
+    <div className={`w-layer${formsRight ? ' w-props-wide' : ''}`} data-testid="world-layer">
       <Rail />
       {classRail ? <>
         <section className="w-left"><Header /><ModeSwitch />{mode === 'clay' && <ClayTabs />}<div className="w-panel">{mode === 'edit' ? <Part label="Edit" quiet="line"><EditColumn /></Part>
-          : mode === 'clay' ? <Part label="Clay" quiet="line"><WorldClayColumn /></Part> : <WorldMake />}</div></section>
+          : mode === 'clay' ? <Part label="Clay" quiet="line"><WorldClayColumn /></Part> : null}</div></section>{/* K9c (D217): Make's form and the builder are Properties' Entity tab */}
         <section className="w-centre" data-mode={mode}>{mode === 'edit' ? <Part label="Edit" fallback={<div className="w-empty">Loading the editor…</div>}><EditCentre /></Part>
           : mode === 'clay' ? <Part label="Clay" fallback={<div className="w-empty">Loading Clay…</div>}><WorldClayCentre empty={<Bin />} /></Part> : <Bin />}</section>
         {mode === 'edit' ? <Part label="Edit" quiet="hide" fallback={<aside className="w-insp" />}><EditInspector /></Part>

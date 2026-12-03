@@ -69,7 +69,13 @@ function MakeShells() {
     title={`${owed.map((x) => x.p.name).join(', ')} — Pixal3D makes each shell from its A-pose picture in the background; a scene's figure wears it when it lands (D183)`}>Make every owed shell ({owed.length})</button>
 }
 
-/** The entity's builder — the body with its fit and shell; a prop's model and height; a place's set. */
+/** The entity's builder — the body with its fit and shell; a prop's model and height; a place's set. K9c (D217): Properties' Entity tab. */
+export function WorldBuilder() {
+  const { p, v } = useEntity()
+  if (!p || !v) return null
+  return <Suspense fallback={null}><Builder p={p} v={v} /></Suspense>
+}
+
 function Builder({ p, v }: { p: Profile; v: Version }) {
   return (
     <div className="w-sheet cast-page" data-testid="world-clay-builder">
@@ -85,14 +91,15 @@ function Builder({ p, v }: { p: Profile; v: Version }) {
   )
 }
 
-/** Clay's left column: the part's builder, the skeleton panel, or the bench's own column (Poses is its Motion section). */
+/** Clay's left column: the skeleton panel, or the bench's own column (Poses is its Motion section). K9c (D217): the builder's forms are
+ *  Properties' Entity tab. */
 export function WorldClayColumn() {
   const tab = useWorld((s) => s.clayTab)
   const { p, v } = useEntity()
   if (!p || !v) return <span className="hint">Pick or make one in the header.</span>
   if (tab === 'skeleton' && p.cls === 'character') return <Part label="The skeleton panel" fallback={<div className="w-empty">Loading…</div>}><RigPanel /></Part>
   if (tab === 'poses' || tab === 'bench') return <Suspense fallback={null}><ClayColumn tab={tab === 'poses' ? 'motion' : 'scene'} /></Suspense>
-  return <Suspense fallback={null}><Builder p={p} v={v} /></Suspense>
+  return null
 }
 
 /** Clay's centre: the bench (opened for the version when it changes), the skeleton screen, or — nothing to stand on a bench yet — `empty`. */
@@ -110,12 +117,16 @@ export function WorldClayCentre({ empty }: { empty: React.ReactNode }) {
   return <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="world-clay" data-lineup={lineup || undefined}><ClayStage /></div></Suspense>
 }
 
-/** Clay's Inspector: the skeleton screen's parts, the bench's selected thing (Poses, Bench, the line-up), else `facts` (the entity's). */
-export function WorldClayInspector({ facts }: { facts: React.ReactNode }) {
+/** Clay's Object tab: the skeleton screen's parts, the bench's selected thing (Poses, Bench, the line-up); none on the builder. */
+export function worldClayObject(tab: string, cls: string | undefined, lineup: boolean): boolean {
+  return (tab === 'skeleton' && cls === 'character') || tab === 'poses' || tab === 'bench' || lineup
+}
+
+export function WorldClayInspector() {
   const tab = useWorld((s) => s.clayTab)
   const lineup = useWorld((s) => s.lineup)
   const { p } = useEntity()
   if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" quiet="hide" fallback={<Pane />}><Pane><SkeletonParts /></Pane></Part>
   if (tab === 'poses' || tab === 'bench' || lineup) return <Part label="The selection" quiet="hide" fallback={<Pane />}><Pane testId="world-clay-inspector"><SelectionInspector /></Pane></Part>
-  return <>{facts}</>
+  return null
 }

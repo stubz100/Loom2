@@ -22,7 +22,7 @@ export function Candidates({ p, v }: { p: Profile; v: Version }) {
   const place = p.cls === 'place'
   const verbs = place ? ['world.creation.setPicture'] : p.cls === 'character' ? ['world.creation.aposeFront', 'world.creation.aposeBack', 'world.creation.aposeSide'] : ['world.creation.aposeFront']
   const PART: Record<string, string> = { hand: 'world.creation.handPicture', feet: 'world.creation.feetPicture' }    // RG1: a hand or feet picture is used as that
-  const run = (id: string, cmd: string) => { useWorld.getState().select(id); runCommand(cmd) }
+  const run = (id: string, cmd: string) => { useWorld.getState().select(id, 'form'); runCommand(cmd) }   // K9c: the form's verb, not a pick (the form stays)
   for (const c of [...verbs, ...Object.values(PART), 'world.creation.trash']) markUsed(c)
   return (
     <div className="anim-ref-cands" data-testid="anim-ref-candidates">
@@ -34,7 +34,7 @@ export function Candidates({ p, v }: { p: Profile; v: Version }) {
         const part = side ? PART[side] : undefined
         return (
           <div key={it.asset.id} className="anim-ref-cand" data-id={it.asset.id} data-side={side ?? 'front'}
-            onContextMenu={(e) => { useWorld.getState().select(it.asset.id); showMenu(e, [...(part ? [part] : verbs).map((cmd) => ({ cmd })), { sep: true }, { cmd: 'world.creation.trash', label: 'Discard' }]) }}>
+            onContextMenu={(e) => { useWorld.getState().select(it.asset.id, 'form'); showMenu(e, [...(part ? [part] : verbs).map((cmd) => ({ cmd })), { sep: true }, { cmd: 'world.creation.trash', label: 'Discard' }]) }}>
             <img src={api.thumbUrl(it.asset.id, 256)} alt="" draggable={false} />
             <span className="anim-ref-cand-verbs">
               {part ? <button type="button" onClick={() => run(it.asset.id, part)}>{side === 'hand' ? 'Hand' : 'Feet'}</button>

@@ -6115,3 +6115,29 @@ test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Pro
   await propsTab(page, 'shot')
   await page.screenshot({ path: 'node_modules/.e2e/k9b-shot.png' })
 })
+
+test("World's forms in Properties (K9c, D217 · proto03 19 §9): Make's form and the entity's facts are the Entity tab, the column takes the width; a picked creation shows the Asset tab and Back to … the Entity tab again; Clay's Build puts the builder in the Entity tab", async ({ page }) => {
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const name = `Prop ${Date.now().toString(36)}`
+  const prof = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: img, appearance: 'a courier in a yellow coat' })
+  await openShell(page, `world/character/${prof.id}/v1`)
+  const props = page.locator('[data-testid="properties"][data-place="world"]')
+  await expect(props).toHaveAttribute('data-tab', 'entity')
+  await expect(page.locator('[data-testid="world-layer"]')).toHaveClass(/w-props-wide/)
+  await expect(page.locator('.w-left [data-testid="world-make"]')).toHaveCount(0)
+  await expect(props.locator('[data-testid="world-entity"] [data-testid="world-make"]')).toBeVisible()          // the Make form, moved
+  await expect(props.locator('[data-testid="world-entity"] [data-testid="world-inspector"]')).toContainText(name)  // then the facts
+  await page.screenshot({ path: 'node_modules/.e2e/k9c-make.png' })
+  // a picked creation: the Asset tab; Back to … lets it go
+  await page.locator(".w-tile").first().click()                                                                  // the hero, in its bin
+  await expect(props).toHaveAttribute('data-tab', 'asset')
+  await expect(props.locator('.props-tabs button')).toHaveText(['Entity', 'Asset', 'Project'])
+  await props.locator('button', { hasText: `Back to ${name}` }).click()
+  await expect(props).toHaveAttribute('data-tab', 'entity')
+  // Clay's Build: the builder is the Entity tab
+  await page.locator('.w-mode button[data-mode="clay"]').click()
+  const clay = page.locator('[data-testid="properties"][data-place="world.clay.build"]')
+  await expect(clay.locator('[data-testid="world-clay-builder"]')).toBeVisible()
+  await expect(page.locator('.w-left [data-testid="world-clay-builder"]')).toHaveCount(0)
+  await page.screenshot({ path: 'node_modules/.e2e/k9c-build.png' })
+})

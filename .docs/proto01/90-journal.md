@@ -19039,3 +19039,13 @@ Owed: the author's look at Detail's faces and tone (proto02 08 §7.10). Next: PO
 - A command opening Clay at the still shows Render (`showTab`); `useOpenScene` starts from the loaded scene (no *reading the scene…* flash).
 - Tests: Vitest 889, e2e 115/115 alone; typecheck/lint/audits/agent docs clean; no server change.
 - Next: K9c (World's Make form and the Clay mode's run forms into the Entity tab).
+
+## 2026-12-03 16:58 — K9c: Properties' Entity tab — World's Make form and Clay's builder moved; a picked creation is the Asset tab (D217; proto03 19 §9)
+
+- World › Make: Entity = the Make form, then the entity's facts; Asset = a creation picked in the bin (*Back to …* returns). World › Clay ›
+  Build: Entity = the builder (body, shell, turn test; a prop's model; a place's set). Skeleton, Poses, Bench keep their panels; their
+  selection is an Object tab. Properties takes the width where the forms are (`w-props-wide`).
+- Found by the e2e: a candidate's *Front* selected it, which switched to Asset and hid the form under the mouse — a form's verb now selects
+  without picking (`select(id, 'form')`, `binPick`).
+- Tests: Vitest 889, e2e 116/116 alone; typecheck/lint/audits/agent docs clean; no server change.
+- Next: K9d (the Output tab: Post's Output and Episode's delivery).

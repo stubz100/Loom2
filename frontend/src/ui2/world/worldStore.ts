@@ -91,6 +91,7 @@ export function benchShown(p: Pick<Profile, 'cls'> | undefined, v: { model_asset
 
 interface WorldState {
   rail: WorldRail; bin: VersionBin | null; binFor: string | null; loading: boolean; selected: string | null; filter: RoleFilter
+  binPick: boolean                                                       // K9c (D217): the selection was picked in the bin (Properties shows its Asset tab), not set by a form's verb
   mode: 'make' | 'edit' | 'clay'                                          // U3c: Make or the editor on a creation; RS1 (D197): Clay — the entity's 3D, here again (D181's Library kinds are gone)
   setMode: (mode: 'make' | 'edit' | 'clay') => void
   clayTab: ClayTab                                                        // RS1: the part of Clay shown
@@ -109,12 +110,12 @@ interface WorldState {
   /** K74: World shown again (the layer's tab, a reload at #world): its own rail, entity and mode, as it was left. */
   resume: () => void
   loadBin: () => Promise<void>
-  select: (id: string | null) => void
+  select: (id: string | null, from?: 'bin' | 'form') => void
   setFilter: (f: RoleFilter) => void
 }
 
 export const useWorld = create<WorldState>()((set, get) => ({
-  rail: placeOfHash(location.hash)?.rail ?? 'character', bin: null, binFor: null, loading: false, selected: null, filter: 'all', mode: 'make', free: null, clayTab: 'build', lineup: false, benchFor: null,
+  rail: placeOfHash(location.hash)?.rail ?? 'character', bin: null, binFor: null, loading: false, selected: null, binPick: false, filter: 'all', mode: 'make', free: null, clayTab: 'build', lineup: false, benchFor: null,
   setMode: (mode) => {
     const st = useStory.getState(), p = st.profile()
     if (mode === 'clay' && !p) return
@@ -215,7 +216,7 @@ export const useWorld = create<WorldState>()((set, get) => ({
     } catch (e) { useSession.getState().toast(`The bin could not be read: ${(e as { detail?: string }).detail ?? e}`, 'error') }
     finally { set({ loading: false }) }
   },
-  select: (selected) => set({ selected }),
+  select: (selected, from = 'bin') => set({ selected, binPick: !!selected && from === 'bin' }),
   setFilter: (filter) => set({ filter }),
 }))
 

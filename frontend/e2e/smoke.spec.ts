@@ -1223,7 +1223,7 @@ test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fak
   await page.locator('.ctx-menu button.item', { hasText: 'New prop…' }).click()
   await dialog.locator('input').fill('Lamp')
   await dialog.locator('button.primary').click()
-  await expect(page.locator('.toast', { hasText: 'Lamp is a Cast prop' })).toBeVisible()
+  await expect(page.locator('.toast', { hasText: 'Lamp is a World prop' })).toBeVisible()
   type PropLite = { id: string; name: string; cls: string; versions: { model_asset_id: string | null; hero_asset_id: string | null }[] }
   const lamp = async () => (await api<{ items: PropLite[] }>('GET', '/story/profiles')).items.find((p) => p.name === 'Lamp')
   await expect.poll(async () => (await lamp())?.versions[0].model_asset_id, { timeout: 10_000 }).toBe(m.id)
@@ -2175,7 +2175,7 @@ test('a subject is a Cast character (D92 · UI7): the subject card picks a profi
   await page.evaluate(() => { const g = (window as unknown as { __loom2Generate: GenHook }).__loom2Generate.getState(); g.set({ tree: { ...g.panel.tree, subjects: [] }, mentions: [] }) })   // World seeds Make with the entity open: start from none
   await page.locator('.gen-tree .full button', { hasText: 'subject' }).click()
   const card = page.locator('.gen-tree .subject').last()
-  const pick = card.locator(`[aria-label^="subject"][aria-label$="from the Cast"] button[aria-label="${name}"]`)
+  const pick = card.locator(`[aria-label^="subject"][aria-label$="from World"] button[aria-label="${name}"]`)
   await expect(pick.locator('img')).toBeVisible()                                         // the profile by its hero image
   await pick.click()
   await expect(card.locator('.subject-sheet')).toContainText(`${name}, a lighthouse keeper in a yellow oilskin`)   // D93 (B4): the sheet, read from Cast
@@ -2257,7 +2257,7 @@ test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on 
   await page.evaluate(() => { const g = (window as unknown as { __loom2Generate: GenHook }).__loom2Generate.getState(); g.set({ tree: { ...g.panel.tree, subjects: [] }, mentions: [] }) })   // World seeds Make with the entity open: start from none
   await page.locator('.gen-tree .full button', { hasText: 'subject' }).click()
   const card = page.locator('.gen-tree .subject').last()
-  await card.locator(`[aria-label^="subject"][aria-label$="from the Cast"] button[aria-label="${name}"]`).click()
+  await card.locator(`[aria-label^="subject"][aria-label$="from World"] button[aria-label="${name}"]`).click()
   await expect(card.locator('.subject-sheet')).toContainText('a yellow oilskin')
   await expect(card.locator('.version-chip')).toHaveText(/v2 · winter/)
   await col.locator('#gen-sec-preview summary').click()
@@ -2316,7 +2316,7 @@ test('a shot\'s place (D93 · C6, B2a): the Flow Inspector sets where a shot wit
   type Hook = { loadFlow: () => Promise<void>; selectNode: (id: string | null) => void }
   await page.waitForFunction(() => !!(window as unknown as { __loom2Story?: unknown }).__loom2Story)
   await page.evaluate(async (id) => { const h = (window as unknown as { __loom2Story: Hook }).__loom2Story; await h.loadFlow(); h.selectNode(id) }, node.id)
-  await page.locator('.s-insp select[aria-label="where (a Cast place)"]').selectOption(quay.id)
+  await page.locator('.s-insp select[aria-label="where (a World place)"]').selectOption(quay.id)
   await expect.poll(async () => (await nodeOf()).place_id).toBe(quay.id)
   await expect(page.locator(`.flow-node[data-id="${node.id}"] .place`)).toHaveText(`@ ${quay.name}`)
 })
@@ -2802,7 +2802,7 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
   await section(page, 'scene')
   const pic = (await doc()).objects.find((o) => o.kind === 'set' && o.preset === 'image')!
   await page.locator(`.outl-row[data-id="${pic.id}"] .name`).click({ button: 'right' })
-  await page.locator('.ctx-menu button.item', { hasText: /^Make it a Cast place/ }).click()
+  await page.locator('.ctx-menu button.item', { hasText: /^Make it a World place/ }).click()
   await dialog.locator('input').fill(`Quay ${tag}`)
   await dialog.locator('button.primary').click()
   type ProfileLite = { id: string; name: string; cls: string; versions: { anim_ref_asset_id: string | null }[] }
@@ -2883,7 +2883,7 @@ test('a body on the Cast sheet (CA0, 01 §9): height, build and an attachment sa
   await expect.poll(async () => (await grak())?.body?.height_m ?? null, { timeout: 15_000 }).toBe(2.4)
   await page.locator('#anim-sec-scene').scrollIntoViewIfNeeded()
   await page.locator('.outl-row[data-row="object"]').filter({ has: page.locator('.name', { hasText: /^Grak$/ }) }).click()
-  await expect(page.locator('.w-insp .sel-editor')).toContainText('from Cast — 2.40 m · heavy · horns')   // D119 (SC1) → C1: the figure's editor in the Inspector
+  await expect(page.locator('.w-insp .sel-editor')).toContainText('from World — 2.40 m · heavy · horns')   // D119 (SC1) → C1: the figure's editor in the Inspector
   await page.evaluate(async (id) => { await (window as unknown as { __loom2Stage: { open: (id: string) => Promise<void> } }).__loom2Stage.open(id) }, st.id)   // reopened: the body stays
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'node_modules/.e2e/ca0-body-stage.png' })                  // a look for the journal: the ogre beside nothing, 2.4 m

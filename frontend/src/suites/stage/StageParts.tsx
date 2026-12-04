@@ -115,7 +115,7 @@ export function SceneTab() {
   // CW3 (02 §9): Cast's characters first — a click adds the character's figure (its body and shell follow Cast), then the presets
   const castFigures = profiles.filter((p) => p.cls === 'character').map((p) => { const v = p.versions.find((x) => x.id === p.current)
     return { id: `char:${p.id}`, label: p.name, icon: <UserRound size={18} />, img: v?.hero_asset_id ? api.thumbUrl(v.hero_asset_id, 256) : null,
-      hint: current.objects.some((o) => o.kind === 'mannequin' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s figure, bound: its body${v?.shell_asset_id ? ' and shell' : ''} follow Cast` } })
+      hint: current.objects.some((o) => o.kind === 'mannequin' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s figure, bound: its body${v?.shell_asset_id ? ' and shell' : ''} follow World` } })
   const dummies = Object.entries(MANNEQUIN_PRESETS).map(([p, m]) => ({ id: p, label: m.label, icon: <User size={18} />, hint: "a mannequin, free — the animation bench's, for an animation that is nobody's" }))
   const figures = current.purpose === 'animation' ? dummies : castFigures           // D183 (C2c): a scene holds characters, as their shells; the dummy is the animation bench's
   // CW7 (02 §9): Cast's places with a set first — a click adds the place's set, bound (it follows Cast), then the presets
@@ -123,7 +123,7 @@ export function SceneTab() {
     if (!ps) return []
     const pic = ps.sources[0]?.asset_id ?? v?.hero_asset_id
     return [{ id: `place:${p.id}`, label: p.name, icon: <MapPin size={18} />, img: pic ? api.thumbUrl(pic, 256) : null,
-      hint: current.objects.some((o) => o.kind === 'set' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s set (a ${ps.kind}), bound: it follows Cast` }] })
+      hint: current.objects.some((o) => o.kind === 'set' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s set (a ${ps.kind}), bound: it follows World` }] })
   const sets = [...castSets, ...SET_PRESETS.map((p) => ({ id: p, label: p, icon: <Box size={18} />, hint: 'architecture only (D108)' }))]
   const standins = PROP_PRESETS.map((p) => ({ id: p, label: p, icon: <Box size={18} />, hint: 'a grey stand-in shape (D109)' }))
   const names = new Map(current.objects.filter((o) => o.kind === 'mesh' && o.asset_id).reverse().map((o) => [o.asset_id!, o.name]))   // a thing keeps its name on its stage (the first object that shows it)
@@ -139,12 +139,12 @@ export function SceneTab() {
         title={current.purpose === 'animation' ? 'A mannequin on the floor to play the animation' : "A character's figure on the floor in the camera's frame, facing it — bound: its body and shell follow the Library (D183); drag a tile onto the viewport to put it where the mouse points"} /> },
     { key: 'sets', label: 'Sets', of: (o) => o.kind === 'set',
       add: <><PresetPanel label="set presets" items={sets} showText onPick={(id) => (id.startsWith('place:') ? void st().placePlace(id.slice(6)) : runCommand(`stage.add.set.${id}`))}
-        title="A set: a Cast place's (bound, it follows Cast) or architecture only — room, street, deck, empty (D108)" />
+        title="A set: a World place's (bound, it follows World) or architecture only — room, street, deck, empty (D108)" />
         <CommandButton id="stage.add.set.image" text label="From an image…" /></> },                                       /* SC3 (D120) */
     { key: 'props', label: 'Props', of: (o) => o.kind === 'mesh' && !!o.profile_id, add: <LibraryProps centre={centre} /> },      /* D110 (PS3): Story · Props, each its 3D model bound to the prop */
     { key: 'standins', label: 'Stand-ins', of: (o) => o.kind === 'prop', help: 'Grey shapes for blocking (D109).',
       add: <PresetPanel label="stand-in presets" items={standins} showText drag={drag('standins')} onPick={(id) => runCommand(`stage.add.prop.${id}`)} title="A grey stand-in shape on the floor in the camera's frame; drag a tile onto the viewport to put it where the mouse points" /> },
-    { key: 'meshes', label: 'Meshes', of: (o) => o.kind === 'mesh' && !o.profile_id, help: `3D models not bound to a Cast prop, named by where they came from: a picture's "Make a 3D prop…", a picture set's thing, an imported GLB. A mesh's editor makes it a Cast prop.`,
+    { key: 'meshes', label: 'Meshes', of: (o) => o.kind === 'mesh' && !o.profile_id, help: `3D models not bound to a World prop, named by where they came from: a picture's "Make a 3D prop…", a picture set's thing, an imported GLB. A mesh's editor makes it a World prop.`,
       add: <PresetPanel label="mesh models" items={meshItems} showText drag={drag('meshes')} onPick={(id) => st().addObject('mesh', null, centre(), id)} empty="None yet — a picture's Make a 3D prop… lands here." title="A 3D model from the Bin, on the floor in the camera's frame; drag a tile onto the viewport to put it where the mouse points" /> },
     { key: 'lights', label: 'Lights', of: (o) => o.kind === 'light', add: <CommandButton id="stage.add.light" text /> },           /* D110 (PS4) */
     { key: 'scatters', label: 'Scatters', of: (o) => o.kind === 'scatter', add: <CommandButton id="stage.add.scatter" text label="Add scatter" />,   /* K7b (proto03 17) */
@@ -822,7 +822,7 @@ export function ShotTab() {
                 </div>
               ))}
               {figSlots.map((x) => (
-                <div key={x.image} className="ref-slot figure-slot" title={`image ${x.image}: ${x.name}'s reference — bound to figure ${x.figure} (the Cast's set, not the deck's)`}>
+                <div key={x.image} className="ref-slot figure-slot" title={`image ${x.image}: ${x.name}'s reference — bound to figure ${x.figure} (World's set, not the deck's)`}>
                   {x.asset_id ? <img src={api.thumbUrl(x.asset_id, 256)} alt="" /> : null}<span className="n">{x.image}</span><span className="fig-badge">fig {x.figure} · {x.name}</span>
                 </div>
               ))}
@@ -832,7 +832,7 @@ export function ShotTab() {
               {pv?.params?.bind_refs === false && <li className="muted">this method reads the figures' images by their notes — not bound in its prompt</li>}
               {/* journal 2026-10-17 18:03: exact pose (one reference slot) drew both figures as figure 1's character; clay carried each one's images */}
               {figs.length > 1 && figs.some((f) => !f.refs?.length) && <li className="warn">this model has room for {maxRefs} reference image{maxRefs === 1 ? '' : 's'}: {figs.filter((f) => !f.refs?.length).map((f) => `figure ${f.figure}`).join(', ')} only get{figs.filter((f) => !f.refs?.length).length === 1 ? 's' : ''} words — for several characters use a method or a model with more room (Clay reference; FLUX.2 dev takes 9)</li>}</ul>}
-            {!figLines.length && current.objects.some((o) => o.kind === 'mannequin') && <p className="hint">Figures not bound <Help text="Bind a figure to a Cast character (Inspector › character, or right-click ▸ Bind to a character): its reference images and sheet go into the frame, figure by figure, left to right." /></p>}
+            {!figLines.length && current.objects.some((o) => o.kind === 'mannequin') && <p className="hint">Figures not bound <Help text="Bind a figure to a World character (Inspector › character, or right-click ▸ Bind to a character): its reference images and sheet go into the frame, figure by figure, left to right." /></p>}
             {sh.method === 'refcontrol' && !sh.refs.length && <p className="disabled-why">Exact pose needs one reference image (image 2): drop a picture from the Bin on the deck.</p>}
           </div></div>
         {sh.refs.map((r, i) => <div key={r.asset_id} className="kv"><span>image {i + 2}</span><input value={r.note ?? ''} placeholder="shows … (one phrase)" onChange={(e) => st().setShot({ refs: sh.refs.map((x) => (x.asset_id === r.asset_id ? { ...x, note: e.target.value } : x)) })} /></div>)}
@@ -1138,10 +1138,10 @@ function Timeline() {
   }
   for (const o of skeletons) {                                                    // CS3: a skeleton key a diamond, its transition a bar after it
     const ks = k.skeleton![o.id]
-    const what = (x: { body: unknown; transition: number }) => `${x.body ? 'the body held as it was keyed' : "Cast's skeleton"}${x.transition ? `, reached over ${x.transition} frames` : ', a cut'}`
+    const what = (x: { body: unknown; transition: number }) => `${x.body ? 'the body held as it was keyed' : "World's skeleton"}${x.transition ? `, reached over ${x.transition} frames` : ', a cut'}`
     rows.push({ id: `skl:${o.id}`, label: `${o.name} · skeleton`, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'skl' },
-      bars: ks.filter((x) => x.transition > 0).map((x) => ({ id: `t${x.frame}`, from: x.frame, to: x.frame + x.transition, label: x.body ? '→ held' : '→ Cast', className: 'transition', title: `frames ${x.frame}–${x.frame + x.transition}: ${what(x)}` })),
-      keys: ks.map((x) => ({ frame: x.frame, title: `skeleton key at frame ${x.frame}: ${what(x)} — right-click: its transition, held or Cast's, remove it` })) })
+      bars: ks.filter((x) => x.transition > 0).map((x) => ({ id: `t${x.frame}`, from: x.frame, to: x.frame + x.transition, label: x.body ? '→ held' : '→ World', className: 'transition', title: `frames ${x.frame}–${x.frame + x.transition}: ${what(x)}` })),
+      keys: ks.map((x) => ({ frame: x.frame, title: `skeleton key at frame ${x.frame}: ${what(x)} — right-click: its transition, held or World's, remove it` })) })
   }
   // K5c (proto03 15): each sketch layer's lane — its keys (each holds until the next), its own key button a copy of the drawing here
   for (const l of sketchOf(current)) {
@@ -1174,7 +1174,7 @@ function Timeline() {
     showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
       { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().moveKey(r, f, frame) },   // D32: the drag's menu equivalent
       ...(skl ? [sep, ...[0, 12, 24, 48].map((n) => ({ label: n ? `Reached over ${n} frames` : 'A cut', checked: skl.transition === n, run: () => st().setSkeletonKey(id, { ...skl, transition: n }) })), sep,
-        { label: "Cast's skeleton from here", checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
+        { label: "World's skeleton from here", checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
         { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...eases,
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(r, f) }])
   }

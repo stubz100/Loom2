@@ -10,7 +10,7 @@ Written 2026-12-04, from the review of 2026-12-03 ([journal](../proto01/90-journ
   journal 11:51); **JF3** ✓ 2026-12-04 (J4–J9, J17–J20; journal 12:17, rig met — [img/jf3_sheet.jpg](img/jf3_sheet.jpg)); **JF4** ✓ 2026-12-04 (J11–J16,
   J21–J24; journal 12:59); **JF5** ✓ 2026-12-04 (J25–J27, J29–J31, J36; journal 13:17); **JF6** ✓ 2026-12-04 (J28, J32–J35,
   J37; journal 18:15). **The register is worked through: J1–J37 all fixed** (J2 corrected to defence in depth). The plan is
-  [03](03-plan.md). **Left for the author:** the noun "Cast" in about 60 visible strings — a naming choice, not a fault (03, JF6).
+  [03](03-plan.md). **JF7** ✓ 2026-12-04 (the author's yes): the noun "Cast" cleared from the visible strings — nothing is open.
 - **Answered:** RQ1–RQ6, all as recommended (the author, 2026-12-04; [04](04-questions.md) §2). Nothing is open.
 
 ## The documents

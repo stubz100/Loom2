@@ -82,7 +82,7 @@ function StoryNode({ id, data, selected }: NodeProps<StoryNodeT>) {
             {data.stale > 0 && <span className="stale" title={`${data.stale} part${data.stale === 1 ? '' : 's'} of its recipe changed since made — Run stale on the shot`} data-stale>{data.stale} stale</span>}</span>}</div>
       )}
       {data.pills && <div className="pills" aria-label="the shot's steps">{data.pills.map((p) => <span key={p.step} className={`pill ${p.state}`} title={`${p.label}: ${p.state}`}>{p.label.toLowerCase()}</span>)}</div>}{/* D125 (SP3): the shot's steps, as on the board */}
-      {data.place && <div className="place" title="where — a Cast place; Make frame links Generate's scene to it">@ {data.place}</div>}{/* D93 (C7) */}
+      {data.place && <div className="place" title="where — a World place; Make frame links Generate's scene to it">@ {data.place}</div>}{/* D93 (C7) */}
       {n.board_group_id && <div className="board" title={data.board ? `board: ${data.board.name} — its images seed Make frame's references` : 'its board group was deleted'}>
         {data.board?.cover ? <img src={api.thumbUrl(data.board.cover, 256)} alt="" /> : <span className="empty" />}<span>{data.board ? `${data.board.name} · ${data.board.total}` : 'board gone'}</span></div>}
       {ports.map((p, i) => (

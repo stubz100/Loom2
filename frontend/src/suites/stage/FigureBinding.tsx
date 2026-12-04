@@ -52,8 +52,8 @@ export function FigureCharacter({ o }: { o: StageObject }) {
       {p && p.versions.length > 1 && <div className="kv"><span>version</span><select value={o.version ?? ''} aria-label="the character's version" onChange={(e) => st().bindFigure(o.id, p.id, e.target.value || null)}>
         <option value="">current ({p.current})</option>{p.versions.map((v) => <option key={v.id} value={v.id}>{v.label && v.label !== v.id ? `${v.id} · ${v.label}` : v.id}</option>)}</select></div>}
       {p && <div className="kv"><span>body</span><span className="hint">{o.body
-        ? `from Cast — ${o.body.height_m.toFixed(2)} m · ${o.body.build}${o.body.attachments.length ? ` · ${o.body.attachments.map((a) => a.kind).join(', ')}` : ''}`
-        : 'the default dummy (no body on the Cast sheet)'}</span></div>}{/* CA0: the sheet's body shapes this figure */}
+        ? `from World — ${o.body.height_m.toFixed(2)} m · ${o.body.build}${o.body.attachments.length ? ` · ${o.body.attachments.map((a) => a.kind).join(', ')}` : ''}`
+        : 'the default dummy (no body on its sheet in World)'}</span></div>}{/* CA0: the sheet's body shapes this figure */}
       {p && <ShellLine o={o} p={p} />}{/* D183 (C2c): a character in Clay is its shell */}
       {p && <div className="kv" data-testid="figure-exact"><span>in a final</span><span className="hint"><label title="On: its own layer — performed by Wan Animate on its references and matted over the plate (D184). Off: on the plate as an extra, drawn by the plate's own model from the clay — cheaper, its identity loose.">
         <input type="checkbox" aria-label="exact — its own layer" checked={(o as { exact?: boolean }).exact !== false} onChange={(e) => st().updateObject(o.id, { exact: e.target.checked } as never)} /> {(o as { exact?: boolean }).exact !== false ? 'exact — its own layer' : 'on the plate — an extra'}</label></span></div>}
@@ -119,10 +119,10 @@ export function MeshProp({ o }: { o: StageObject }) {
   const p = o.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
   const ver = p?.versions.find((v) => v.id === (o.version ?? p.current))
   const items: PresetIcon[] = [...props.map((c): PresetIcon => ({ id: c.id, label: c.name, hint: `${c.current} — its 3D model, made in World`, icon: fieldGlyph('prop'), img: propThumb(c) })),
-    { id: NONE, label: 'no prop', hint: 'a mesh of its own, not a Cast prop', icon: fieldGlyph('free') }]
+    { id: NONE, label: 'no prop', hint: 'a mesh of its own, not a World prop', icon: fieldGlyph('free') }]
   return (
     <>
-      <div className="kv"><span>prop</span><span className="hint">{p ? `${p.name} — ${ver?.model_asset_id ? 'its version\'s 3D model follows' : 'this version has no 3D model yet (the mesh stays)'}` : props.length ? 'bind it to a Cast prop' : 'no props with a 3D model yet'}</span></div>
+      <div className="kv"><span>prop</span><span className="hint">{p ? `${p.name} — ${ver?.model_asset_id ? 'its version\'s 3D model follows' : 'this version has no 3D model yet (the mesh stays)'}` : props.length ? 'bind it to a World prop' : 'no props with a 3D model yet'}</span></div>
       <PresetIcons label="the mesh's prop" size={40} items={items} selected={o.profile_id ?? NONE} onPick={(id) => st().bindProp(o.id, id === NONE ? null : id)}
         onContext={(id, e) => { if (id !== NONE) showMenu(e, [{ label: 'Open in World', run: () => openProp(id) }]) }} />
       {p && p.versions.length > 1 && <div className="kv"><span>version</span><select value={o.version ?? ''} aria-label="the prop's version" onChange={(e) => st().bindProp(o.id, p.id, e.target.value || null)}>
@@ -133,7 +133,7 @@ export function MeshProp({ o }: { o: StageObject }) {
             onBlur={(e) => { const v = e.target.value.trim(), h = v ? Number(v) : null; if (h !== (o.height_m ?? null) && (h === null || h > 0)) st().setHeight(o.id, h) }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> m</span>}</div>
       {p && <div className="verbs"><button className="quiet" onClick={() => openProp(p.id)} title="The prop's page in World: its model, its height, its bench">Edit in World</button><CommandButton id="stage.object.freeCopy" text /></div>}
-      {!p && o.asset_id && <div className="verbs"><button className="quiet" data-verb="cast-prop" title="A new Cast prop with this model (bound here), or this model for a prop you have"
+      {!p && o.asset_id && <div className="verbs"><button className="quiet" data-verb="cast-prop" title="A new World prop with this model (bound here), or this model for a prop you have"
         onClick={(e) => { const id = o.asset_id!; const a = useStage.getState().meshes.find((m) => m.id === id)
           showMenu(e, castPropMenu({ id, parents: a?.parents ?? [] }, (pid) => st().bindProp(o.id, pid)).items) }}>Make it a Cast prop ▾</button><CommandButton id="stage.object.prototype" text /></div>}   {/* proto01_UIcast CF8; CW3: or an idea */}
     </>

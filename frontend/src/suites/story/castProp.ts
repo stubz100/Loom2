@@ -21,7 +21,7 @@ export async function newPropFrom(mesh: Mesh, name: string, done?: Done): Promis
   if (!next) return null
   const source = mesh.parents?.[0]
   if (source) await st.addToProfile(p.id, [source], 'hero')
-  useSession.getState().toast(`${p.name} is a Cast prop — this is its 3D model`, 'success', { label: `Open ${p.name} in World`, run: open(p.id, p.current) })
+  useSession.getState().toast(`${p.name} is a World prop — this is its 3D model`, 'success', { label: `Open ${p.name} in World`, run: open(p.id, p.current) })
   done?.(p.id)
   return next
 }
@@ -39,7 +39,7 @@ export async function intoProp(mesh: Mesh, p: Profile, done?: Done): Promise<Pro
 export function castPropMenu(mesh: Mesh, done?: Done): Extract<MenuItem, { items: MenuItem[] }> {
   const props = useStory.getState().profiles.filter((p) => p.cls === 'prop')
   const items: MenuItem[] = [
-    { label: 'New prop…', icon: PackagePlus, run: () => void askText({ title: 'A new Cast prop from this 3D model', text: 'The model becomes the prop\'s; the picture it was made from, its hero.', placeholder: 'prop name' })
+    { label: 'New prop…', icon: PackagePlus, run: () => void askText({ title: 'A new World prop from this 3D model', text: 'The model becomes the prop\'s; the picture it was made from, its hero.', placeholder: 'prop name' })
       .then((n) => { if (n?.trim()) void newPropFrom(mesh, n.trim(), done) }) },
     ...(props.length ? [{ heading: 'As the model of' } as MenuItem] : []),
     ...props.map((p): MenuItem => {
@@ -48,5 +48,5 @@ export function castPropMenu(mesh: Mesh, done?: Done): Extract<MenuItem, { items
       return { label: `${p.name} · ${p.current}${has ? ' (replaces its model)' : ''}`, disabled: v?.state !== 'open' || v?.model_asset_id === mesh.id, run: () => void intoProp(mesh, p, done) }
     }),
   ]
-  return { label: 'Make it a Cast prop', icon: Package, items }
+  return { label: 'Make it a World prop', icon: Package, items }
 }

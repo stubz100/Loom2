@@ -135,7 +135,7 @@ function CastTab() {
     <div className="story-panel cast-panel">
       <div className="segmented board-switch" role="group" aria-label="board">{/* proto01_UIcast CW1 (06 §2.1): the kept profiles, or the ideas before them */}
         {(['cast', 'ideas'] as const).map((b) => <button key={b} type="button" className={board === b ? 'active' : ''} aria-pressed={board === b} onClick={() => useIdeas.getState().setBoard(b)}>{b === 'cast' ? 'Cast' : 'Ideas'}</button>)}
-        <Help text={"Ideas come before Cast: loose pictures gathered as variants, with their clay, nothing in production yet. Keep ▶ makes one a Cast profile (or a new version of one)."} />
+        <Help text={"Ideas come before World: loose pictures gathered as variants, with their clay, nothing in production yet. Keep ▶ makes one a World entity (or a new version of one)."} />
       </div>
       <div className="segmented" aria-label="class">
         {(['all', 'character', 'place', 'prop'] as const).map((c) => <button key={c} className={filter === c ? 'active' : ''} onClick={() => sy().setCastFilter(c)}>{c === 'all' ? 'all' : `${CLASS_LABEL[c]}s`}</button>)}
@@ -1151,7 +1151,7 @@ function PlaceField({ n }: { n: FlowNode }) {
   return (
     <div className="kv place-field">
       <span>where</span>
-      <select value={n.place_id ?? ''} aria-label="where (a Cast place)" title="A Cast place: Make frame ▸ links Generate's scene to it (its sheet and references)" onChange={(e) => void sy().patchNode(n.id, { place_id: e.target.value || null })}>
+      <select value={n.place_id ?? ''} aria-label="where (a World place)" title="A World place: Make frame ▸ links Generate's scene to it (its sheet and references)" onChange={(e) => void sy().patchNode(n.id, { place_id: e.target.value || null })}>
         <option value="">(no place)</option>
         {n.place_id && !cur && <option value={n.place_id}>(a deleted place)</option>}
         {places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

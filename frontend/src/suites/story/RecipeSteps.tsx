@@ -43,7 +43,7 @@ export function RecipeSteps({ shotId, version, editable = true, run }: { shotId:
           </select>
         ) : <span>{r.label}</span>}
         <span className={`meta${r.stale ? ' warn' : ''}`}>{r.stale ? `${r.stale} stale${r.stale_seconds ? ` · ≈ ${secs(r.stale_seconds)} to run again` : ''}` : 'nothing stale'}</span>
-        <button type="button" className="quiet" title="Check again (after an edit elsewhere: the stage, a Cast sheet, the world style)" aria-label="check the recipe again" onClick={() => setAgain((n) => n + 1)}><RefreshCw size={13} /></button>
+        <button type="button" className="quiet" title="Check again (after an edit elsewhere: the stage, a sheet in World, the world style)" aria-label="check the recipe again" onClick={() => setAgain((n) => n + 1)}><RefreshCw size={13} /></button>
       </div>
       <ol className="recipe-steps">
         {r.steps.map((s) => (

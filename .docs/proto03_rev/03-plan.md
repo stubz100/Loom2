@@ -118,7 +118,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 - **J34** per RQ4 (recommended: 11 px floor — the 9, 9.5, 10 and 10.5 px rules move to 11 px; badges keep 10 px only where they sit in a
   fixed-size tile).
 - **J35** per RQ5 (recommended: `tabIndex={0}` on the ?, no visual change).
-- **Left by JF5 (J29), a vocabulary choice for the author:** "Cast" as a noun — "a Cast prop", "Cast's skeleton", "Cast's Ideas board" — in
+- **JF7 ✓ 2026-12-04** (the author: "Yes, let's clear up the old names"; journal) — done as below. **Was left by JF5 (J29), a vocabulary choice for the author:** "Cast" as a noun — "a Cast prop", "Cast's skeleton", "Cast's Ideas board" — in
   about 60 visible strings, from before D157 / D161 folded Cast into World. They no longer send the author anywhere wrong; whether the word
   goes is a naming decision (World's entities, the character's body) — asked, not done.
 - **As built (JF6):** J32 without the fold (its corner kept clear, it covers nothing; a fold would be a command of its own), the padding

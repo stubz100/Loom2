@@ -49,7 +49,7 @@ const READY_VERB: Record<string, string> = { ...Object.fromEntries(['a_pose_fron
 const warnTitle = (x: ReadyItem) => (x.id === 'tpose'
   ? 'The A-pose holds its arms level (a T-pose), not about 30° out: the fit took it, but the shell and Wan Animate follow the arms as drawn — make candidates in Make\'s A-pose section'
   : x.id === 'carried'
-  ? `${x.detail}: the A-pose leaves it out (its hands open, no props), so a performance has it only from the words and it comes and goes — a click makes it a Cast prop, which Clay's Hold ▸ puts in the hand`
+  ? `${x.detail}: the A-pose leaves it out (its hands open, no props), so a performance has it only from the words and it comes and goes — a click makes it a World prop, which Clay's Hold ▸ puts in the hand`
   : `${x.detail} — made before the sheet said so: make it again, or set the colour back`)
 const BADGE: Record<string, string> = { hero: '★', reference: 'ref', a_pose_front: 'A·F', a_pose_back: 'A·B', a_pose_side: 'A·S', hand_picture: 'hand', feet_picture: 'feet', set_picture: 'set', model: '3D' }
 const FILTERS: [RoleFilter, string][] = [['all', 'all'], ['hero', 'hero'], ['reference', 'references'], ['a_pose', 'A-pose'], ['set_picture', 'set'], ['model', 'model'], ['candidate', 'candidates']]

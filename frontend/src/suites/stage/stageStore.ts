@@ -1222,7 +1222,7 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!p || !ps) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its page in World (Clay › Set)`, 'info'); return null }
     const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps }
     const things = (ps.things ?? []).map((t, k) => { const f = thingFields(t, o); return { ...newObject(cur, f.kind, null, f.transform?.pos, f.asset_id), ...f, colour_id: ((cur.objects.length + 1 + k) % 12) + 1 } })   // D180: its parts that move, each its own
-    get().apply((d) => ({ ...d, objects: [...d.objects, o, ...things] }), 'place a Cast set')
+    get().apply((d) => ({ ...d, objects: [...d.objects, o, ...things] }), 'place a World set')
     set({ selected: o.id })
     return o.id
   },
@@ -1435,7 +1435,7 @@ export const useStage = create<StageState>()((set, get) => ({
         }
       }
       void import('../story/ideasStore').then((m) => { if (m.useIdeas.getState().loaded) void m.useIdeas.getState().load() })
-      s.toast(`New ${fig ? 'character' : 'prop'} idea “${idea.name}” on Cast's Ideas board`, 'success', { label: 'Open', run: () => void import('../../store/origin').then((m) => m.goToIdea(idea.id)) })
+      s.toast(`New ${fig ? 'character' : 'prop'} idea “${idea.name}” on the old ideas board`, 'success', { label: 'Open', run: () => void import('../../store/origin').then((m) => m.goToIdea(idea.id)) })
     } catch (e) { s.toast(`Prototype: ${(e as ApiError).detail ?? e}`, 'error') }
   },
   setHeight: (id, h) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mesh' && !o.profile_id ? { ...o, height_m: h } : o)) }), 'height'),
@@ -1443,7 +1443,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const o = get().object(id)
     const s = useSession.getState()
     if (!o || o.kind !== 'set' || o.preset !== 'image' || !o.plate_asset_id) return
-    const name = await s.askText({ title: 'Make it a Cast place', text: "A Cast place with this set's picture as its set picture; Build the set ▶ fits a room, a corridor or a street to it (the camera at eye level). The picture set stays here.",
+    const name = await s.askText({ title: 'Make it a World place', text: "A World place with this set's picture as its set picture; Build the set ▶ fits a room, a corridor or a street to it (the camera at eye level). The picture set stays here.",
       initial: o.name, placeholder: 'the place\'s name', okLabel: 'Make the place' })
     if (!name?.trim()) return
     try {
@@ -1451,8 +1451,8 @@ export const useStage = create<StageState>()((set, get) => ({
       await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/anim-ref', { params: { path: { pid: p.id, vid: p.current } }, body: { side: 'front', asset_id: o.plate_asset_id } }))
       await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fit', { params: { path: { pid: p.id, vid: p.current } }, body: { camera_height_m: 1.6 } }))
       void useStory.getState().loadProfiles()
-      s.toast(`${p.name} is a Cast place — its set is being built from the picture`, 'success', { label: 'Open', run: () => void import('../../store/origin').then((m) => m.goToStory({ tab: 'cast', id: p.id })) })
-    } catch (e) { s.toast(`Make it a Cast place: ${(e as ApiError).detail ?? e}`, 'error') }
+      s.toast(`${p.name} is a World place — its set is being built from the picture`, 'success', { label: 'Open', run: () => void import('../../store/origin').then((m) => m.goToStory({ tab: 'cast', id: p.id })) })
+    } catch (e) { s.toast(`Make it a World place: ${(e as ApiError).detail ?? e}`, 'error') }
   },
   bindFigure: (id, profileId, version = null) => {
     const o = get().object(id)

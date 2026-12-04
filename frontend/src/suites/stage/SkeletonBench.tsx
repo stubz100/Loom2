@@ -165,7 +165,7 @@ export default function SkeletonBench() {
 
 /** D139: the shell's state in the foot — made, fused (made from an arms-down picture), or why it waits (the tooltip says the whole). */
 function ShellState({ v }: { v: Profile['versions'][number] }) {
-  if (shellFromArmsDown(v)) return <span className="hint warn" data-shell="arms-down" title="Made from a reference whose arms touch the body: Pixal3D made them part of it. Draw the reference again in the A-pose (Cast's animation reference), fit, then make the shell again (D139)">· the shell's arms are fused</span>
+  if (shellFromArmsDown(v)) return <span className="hint warn" data-shell="arms-down" title="Made from a reference whose arms touch the body: Pixal3D made them part of it. Draw the reference again in the A-pose (World's animation reference), fit, then make the shell again (D139)">· the shell's arms are fused</span>
   if (v.shell_asset_id) return <span className="muted" data-shell="made">· shell</span>
   const why = shellBlocked(v)
   return why && v.anim_ref_asset_id ? <span className="muted" data-shell="blocked" title={why}>· {v.anim_ref_note === 'arms_close' ? 'the shell needs the A-pose' : 'the shell after the fit'}</span> : null

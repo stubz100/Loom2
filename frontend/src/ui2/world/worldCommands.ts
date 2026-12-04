@@ -53,7 +53,7 @@ registerCommands([
   { id: 'world.edit.saveHero', scope: 'world', label: 'Save as the hero', icon: Star, placement: ['panel'], when: () => w().mode === 'edit' && open(),
     run: () => void import('./editSave').then((m) => m.saveIntoBin('hero')) },
   { id: 'world.carried.prop', scope: 'world', label: 'Make what it carries a prop…', icon: Box, placement: ['panel'],
-    hint: 'the A-pose leaves out what the words have it carry (its hands open, no props); a Cast prop held in Clay (Hold ▸) keeps it',
+    hint: 'the A-pose leaves out what the words have it carry (its hands open, no props); a World prop held in Clay (Hold ▸) keeps it',
     when: () => { const v = sy().version(); return sy().profile()?.cls === 'character' && !!v && carriedThings(v).length > 0 },
     run: () => { const v = sy().version(), thing = v ? carriedThings(v)[0] : undefined; if (!thing) return       // M4
       const plain = thing.replace(/^an?\s+/i, '')

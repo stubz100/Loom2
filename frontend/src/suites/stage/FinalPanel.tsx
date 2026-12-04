@@ -198,7 +198,7 @@ function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {
   const skeleton = change ? [
     { label: 'Re-render with the new skeleton ▶', disabled: working, run: () => void useFinals.getState().skeletonRerender(f.id, l.id) },
     { label: `Apply from the playhead (frame ${playhead})…`, disabled: working || !inRange, run: () => void askConfirm({ title: `${l.name}: the new skeleton from frame ${playhead}`,
-      text: `The frames before ${playhead} keep the skeleton they were drawn with (skeleton keys on the figure's timeline); from ${playhead} the figure takes Cast's. The guide is drawn again, and the batches from the one frame ${playhead} falls in are performed again (the ones before kept).`,
+      text: `The frames before ${playhead} keep the skeleton they were drawn with (skeleton keys on the figure's timeline); from ${playhead} the figure takes the skeleton World has now. The guide is drawn again, and the batches from the one frame ${playhead} falls in are performed again (the ones before kept).`,
       okLabel: 'Apply' }).then((ok) => { if (ok) void useFinals.getState().skeletonFrom(f.id, l.id, playhead) }) },
   ] : []
   const picture = plate && (l.method === 'picture' || l.method === 'set')        // SC3e: the plate is the set's picture, rendered here; CW7: a built set's faces
@@ -238,7 +238,7 @@ function LayerRow({ f, l }: { f: Final; l: FinalLayer }) {
         title={`${strays} — the matte follows something else than the figure there (D163). Click to matte it again or re-take the layer`}>
         matte strays {mc!.strays.length}/{mc!.frames} ▾</button>}
       {change && <button className="chip skeleton-changed" data-from={change.frame} onClick={(e) => { e.stopPropagation(); showMenu(e, skeleton) }}
-        title={`The skeleton changed from frame ${change.frame} (batch ${change.batch + 1}): Cast's body is not the one this layer was drawn with. Nothing is done by itself — click to re-render it, or to apply the new skeleton from a frame`}>
+        title={`The skeleton changed from frame ${change.frame} (batch ${change.batch + 1}): the character's body in World is not the one this layer was drawn with. Nothing is done by itself — click to re-render it, or to apply the new skeleton from a frame`}>
         the skeleton changed ▾</button>}
       {plate && !picture && <button className="chip plate-method" data-method={l.method} onClick={(e) => { e.stopPropagation(); showMenu(e, methods) }}
         title={generated ? "Generated along the path: LTX-2.3 from the still on the bare set's depth — draws what comes into view, but drifts against the set. Click for the plate's other ways"

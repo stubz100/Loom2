@@ -25,7 +25,7 @@ export async function newIdeaFrom(cls: Cls, ids: string[]): Promise<void> {
   if (!idea) return
   let last = idea
   for (const id of ids.slice(1)) last = (await useIdeas.getState().addVariant(idea.id, id)) ?? last
-  useSession.getState().toast(`New ${cls} idea “${idea.name}” with ${last.variants.length} variant${last.variants.length === 1 ? '' : 's'} on Cast's Ideas board`, 'success', { label: 'Open', run: () => goToIdea(idea.id) })
+  useSession.getState().toast(`New ${cls} idea “${idea.name}” with ${last.variants.length} variant${last.variants.length === 1 ? '' : 's'} on the old ideas board`, 'success', { label: 'Open', run: () => goToIdea(idea.id) })
 }
 
 /** The pictures added to an idea, each a variant. */

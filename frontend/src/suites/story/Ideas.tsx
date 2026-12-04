@@ -140,7 +140,7 @@ export function IdeaBench() {
           <div className="verbs">
             {i.cls === 'character' && <CommandButton id="story.idea.clay" text />}
             <CommandButton id="story.idea.keep" text label={`Keep ▶ as a new ${CLASS_LABEL[i.cls]}`} />
-            <button type="button" className="quiet" disabled={!v} onClick={(e) => showMenu(e, ideaMenu(i).filter((m) => 'items' in m))} title="This variant as a new version of a Cast profile of its class">Keep as a new version ▾</button>
+            <button type="button" className="quiet" disabled={!v} onClick={(e) => showMenu(e, ideaMenu(i).filter((m) => 'items' in m))} title="This variant as a new version of a World entity of its class">Keep as a new version ▾</button>
             <CommandButton id="story.idea.explore" text />
           </div>
           {kept.length > 0 && <div className="kept">kept as {kept.map(({ k, p }) => <button key={`${k.profile_id}${k.version_id}`} type="button" className="link" data-id={k.profile_id}
@@ -152,7 +152,7 @@ export function IdeaBench() {
         <div className="story-cands" role="list" aria-label="variants">{i.variants.map((x) => <Variant key={x.id} i={i} v={x} />)}</div>
       </section>
       <section>
-        <h3>Clay <Help text={"Make the clay ▶ draws the variant in the A-pose, fits the body to it (about a minute), then makes its shell in the background (minutes). Keep ▶ takes the clay into Cast: the A-pose picture as the animation reference, the body, the shell."} /></h3>
+        <h3>Clay <Help text={"Make the clay ▶ draws the variant in the A-pose, fits the body to it (about a minute), then makes its shell in the background (minutes). Keep ▶ takes the clay into World: the A-pose picture as the animation reference, the body, the shell."} /></h3>
         {v ? <Clay i={i} v={v} /> : <span className="hint">no variant yet</span>}
       </section>
       <section>

@@ -356,7 +356,7 @@ const cmds: Command[] = [
   { id: 'story.idea.clay', scope: 'story', label: 'Make the clay ▶', icon: Shapes, placement: ['panel', 'context'], hint: 'the A-pose picture, the body fitted to it, then the shell in the background (a character)',
     when: () => { const i = idea(); const v = focused(); return i?.cls === 'character' && !!v && !(v.clay && v.clay.job_id && ['drawing', 'fitting', 'shell'].includes(v.clay.step)) },
     run: () => { const i = idea(); const v = focused(); if (i && v) void ideaStore()?.makeClay(i.id, v.id) } },
-  { id: 'story.idea.keep', scope: 'story', label: 'Keep ▶', icon: Check, placement: ['panel', 'context'], hint: 'a new Cast profile from the variant in focus: the hero, a sheet drafted from its prompt, its clay',
+  { id: 'story.idea.keep', scope: 'story', label: 'Keep ▶', icon: Check, placement: ['panel', 'context'], hint: 'a new World entity from the variant in focus: the hero, a sheet drafted from its prompt, its clay',
     when: () => !!focused(), run: () => { const i = idea(); const v = focused(); if (i && v) void ideaStore()?.keep(i.id, v.id) } },
   { id: 'story.idea.explore', scope: 'story', label: 'Explore in Image', icon: Wand2, placement: ['panel', 'context'], hint: "Image with the For chip on the idea, its picture as reference 1 and its prompt — what it makes is listed on the idea",
     when: () => !!idea(), run: () => { const i = idea(); if (i) void exploreIdea(i) } },

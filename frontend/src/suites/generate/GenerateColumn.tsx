@@ -136,10 +136,10 @@ function CastPicker({ s, i }: { s: Subject; i: number }) {
   const hero = (pid: string) => { const p = profiles.find((x) => x.id === pid); return p?.versions.find((v) => v.id === p.current)?.hero_asset_id ?? null }
   const items: PresetIcon[] = [
     ...cast.map((p): PresetIcon => { const h = hero(p.id); return { id: p.id, label: p.name, hint: `${p.cls} · ${p.current} — its reference set${p.versions.find((v) => v.id === p.current)?.lora ? ' and LoRA' : ''} follow`, icon: fieldGlyph(p.cls), img: h ? api.thumbUrl(h, 256) : null } }),
-    { id: FREE, label: 'free subject', hint: 'described in words only, no Cast profile', icon: fieldGlyph('free') },
+    { id: FREE, label: 'free subject', hint: 'described in words only, no World entity', icon: fieldGlyph('free') },
   ]
   return (
-    <PresetIcons label={`subject ${i + 1} from the Cast`} size={44} items={items} selected={s.profile_id ?? FREE}
+    <PresetIcons label={`subject ${i + 1} from World`} size={44} items={items} selected={s.profile_id ?? FREE}
       onPick={(id) => { if (id === FREE) g.unlinkSubject(i); else { const p = profiles.find((x) => x.id === id); if (p) g.linkSubject(i, p) } }}
       onContext={(id, e) => { if (id === FREE) return; sy().selectProfile(id); showMenu(e, [{ cmd: 'story.cast.openInStory' }]) }} />
   )
@@ -157,11 +157,11 @@ export function HoldsChip({ i, s }: { i: number; s: Subject }) {
   const held = s.holds ? profiles.find((p) => p.id === s.holds!.profile_id) : undefined
   const props = profiles.filter((p) => p.cls === 'prop')
   const slots = held ? slotsOf(preview?.bindings, sentIndex(subs ?? [], i), 'held') : null
-  const menu = () => [{ heading: `subject ${i + 1} holds — a prop of the Cast` },
+  const menu = () => [{ heading: `subject ${i + 1} holds — a prop of World` },
     ...(props.length ? props.map((p) => ({ label: p.name, checked: p.id === s.holds?.profile_id, run: () => useGenerate.getState().holdProp(i, p) })) : [{ label: 'no props yet — make one in World (its props)', disabled: true, run: () => {} }]),
     sep, { cmd: 'gen.subject.unhold', on: onSubject(i) }]
   markUsed('gen.subject.unhold')
-  if (!held) return <button type="button" className="quiet holds-btn" aria-haspopup="menu" title="This subject holds a Cast prop — its sheet and its images go with the subject" onPointerDown={(e) => openPressMenu(e, menu)}><Hand size={12} /> holds ▸</button>
+  if (!held) return <button type="button" className="quiet holds-btn" aria-haspopup="menu" title="This subject holds a World prop — its sheet and its images go with the subject" onPointerDown={(e) => openPressMenu(e, menu)}><Hand size={12} /> holds ▸</button>
   const img = heroUrl(held)
   return (
     <span className="holds-chip" title={`holding ${held.name} — its sheet and reference images follow from World`}>
@@ -188,20 +188,20 @@ export function SceneField() {
   const slots = link ? slotsOf(g.preview?.bindings, -1, 'scene') : null
   const items: PresetIcon[] = [
     ...places.map((p): PresetIcon => ({ id: p.id, label: p.name, hint: `place · ${p.current} — its sheet is the scene, its reference set follows`, icon: fieldGlyph('place'), img: heroUrl(p) })),
-    { id: FREE, label: 'free scene', hint: 'the scene in words only, no Cast place', icon: fieldGlyph('scene') },
+    { id: FREE, label: 'free scene', hint: 'the scene in words only, no World place', icon: fieldGlyph('scene') },
   ]
   markUsed('gen.scene.editSheet')
   return (
     <>
       {places.length > 0 && <><label>place</label>
-        <PresetIcons label="the scene from the Cast's places" size={40} items={items} selected={link?.profile_id ?? FREE}
+        <PresetIcons label="the scene from World's places" size={40} items={items} selected={link?.profile_id ?? FREE}
           onPick={(id) => { if (id === FREE) g.unlinkScene(); else { const p = places.find((x) => x.id === id); if (p) g.linkScene(p) } }}
           onContext={(id, e) => { if (id === FREE) return; sy().selectProfile(id); showMenu(e, [{ cmd: 'story.cast.openInStory' }]) }} /></>}
       {link ? <>
         <label>scene</label>
         <div className="field scene-linked">
           <div className="head"><span className="linked-to" title="its sheet and reference set follow through the profile mention">
-            {heroUrl(place, link.version) ? <img src={heroUrl(place, link.version)!} alt="" /> : <span className="glyph">{fieldGlyph('place')}</span>}{place?.name ?? 'a Cast place'}
+            {heroUrl(place, link.version) ? <img src={heroUrl(place, link.version)!} alt="" /> : <span className="glyph">{fieldGlyph('place')}</span>}{place?.name ?? 'a World place'}
             {place && v && <VersionChip v={v} pinned={!!link.version} onOpen={(e) => openPressMenu(e, () => versionItems(place, link.version, (vid) => g.setSceneLink({ version: vid }), [{ cmd: 'gen.scene.editSheet' }]))} />}
             <button className="quiet" aria-label="unlink the scene" title="Unlink: a free scene again (the place's words stay)" onClick={() => g.unlinkScene()}><X size={11} /> unlink</button></span>
             <SubjectSlots slots={slots} /></div>
@@ -209,7 +209,7 @@ export function SceneField() {
           <div className="row"><input type="text" value={link.note ?? ''} aria-label="the scene: this shot only" onChange={(e) => g.setSceneLink({ note: e.target.value })}
             placeholder="this shot only, after the place — e.g. rain on the stones, night" /></div>
         </div>
-      </> : <Field section="prompt" field="scene" multiline rows={2} value={t.scene ?? ''} onChange={(x) => g.setTree({ scene: x })} placeholder="the scene in a sentence — or pick a Cast place above" />}
+      </> : <Field section="prompt" field="scene" multiline rows={2} value={t.scene ?? ''} onChange={(x) => g.setTree({ scene: x })} placeholder="the scene in a sentence — or pick a World place above" />}
     </>
   )
 }
@@ -236,7 +236,7 @@ export function SubjectCard({ i, s }: { i: number; s: Subject }) {
     <div className={`subject${s.profile_id ? ' linked' : ''}`}>
       <div className="head"><b>subject {i + 1}</b>
         {s.profile_id && <span className="linked-to" title="its sheet, reference set and LoRA follow through the profile mention">
-          {hero ? <img src={api.thumbUrl(hero, 256)} alt="" /> : <span className="glyph">{fieldGlyph(linked?.cls ?? 'character')}</span>}{linked?.name ?? 'a Cast profile'}
+          {hero ? <img src={api.thumbUrl(hero, 256)} alt="" /> : <span className="glyph">{fieldGlyph(linked?.cls ?? 'character')}</span>}{linked?.name ?? 'a World entity'}
           {linked && v && <VersionChip v={v} pinned={!!s.version} onOpen={(e) => openPressMenu(e, () => versionItems(linked, s.version, (vid) => g.setSubjectVersion(i, vid), [{ cmd: 'gen.subject.editSheet', on: onSubject(i) }]))} />}
           <button className="quiet" aria-label={`unlink subject ${i + 1}`} title="Unlink: a free subject again (the sheet's words stay as its description)" onClick={() => g.unlinkSubject(i)}><X size={11} /> unlink</button></span>}
         <SubjectSlots slots={slots} />
@@ -289,7 +289,7 @@ export function PromptSection({ tree }: { tree?: ReactNode } = {}) {
         <div className="gen-form gen-tree">
           <SceneField />
           {(t.subjects ?? []).map((s, i) => <SubjectCard key={i} i={i} s={s} />)}
-          <div className="full"><button onClick={g.addSubject} title="Add a subject card: a Cast character or prop, or free words — where, doing what"><Plus size={12} /> subject</button></div>
+          <div className="full"><button onClick={g.addSubject} title="Add a subject card: a World character or prop, or free words — where, doing what"><Plus size={12} /> subject</button></div>
           <Field section="prompt" label="lead text" field="text" value={p.text} onChange={(v) => g.set({ text: v })} placeholder="optional sentence before the tree — the same text as Text mode" />
         </div>
       ))}

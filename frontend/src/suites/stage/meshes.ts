@@ -12,7 +12,7 @@ const day = (iso: string | null | undefined) => { const d = iso ? new Date(iso) 
 export function meshLabel(a: Pick<Asset, 'id' | 'lineage_kind' | 'origin' | 'params' | 'created_at'>, profiles: Pick<Profile, 'id' | 'name' | 'cls' | 'versions'>[],
                           names?: ReadonlyMap<string, string>): MeshLabel {
   const owner = profiles.find((p) => p.cls === 'prop' && p.versions.some((v) => v.model_asset_id === a.id))
-  if (owner) return { source: 'prop', label: owner.name, hint: `${owner.name}'s 3D model (a Cast prop)`, profileId: owner.id }
+  if (owner) return { source: 'prop', label: owner.name, hint: `${owner.name}'s 3D model (a World prop)`, profileId: owner.id }
   if (a.lineage_kind === 'image-to-set') return { source: 'relief', label: 'picture-set relief', hint: "a picture set's relief (Sets › From an image…)" }
   const o = a.origin
   if (o?.surface === 'set_thing_model') return { source: 'thing', label: names?.get(a.id) ?? 'a thing', hint: "a thing of a picture set (Things in the picture…)" }
@@ -20,7 +20,7 @@ export function meshLabel(a: Pick<Asset, 'id' | 'lineage_kind' | 'origin' | 'par
   if (imported) return { source: 'import', label: imported.split(/[\\/]/).pop()!.replace(/\.glb$/i, ''), hint: `imported from ${imported}` }
   if (o?.surface === 'prop_model' && o.ref) {
     const p = profiles.find((x) => x.id === o.ref)
-    return { source: 'prop', label: p ? `${p.name} · earlier model` : "a Cast prop's earlier model", hint: 'a model made for a Cast prop, no longer its current one', profileId: p?.id }
+    return { source: 'prop', label: p ? `${p.name} · earlier model` : "a World prop's earlier model", hint: 'a model made for a World prop, no longer its current one', profileId: p?.id }
   }
   return { source: 'picture', label: names?.get(a.id) ?? `3D model · ${day(a.created_at)}`.replace(/ · $/, ''), hint: 'made from a picture (Make a 3D prop…)' }
 }

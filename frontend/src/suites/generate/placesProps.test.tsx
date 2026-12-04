@@ -49,7 +49,7 @@ describe('D93 (C6) a Cast place is the scene', () => {
   it('the scene row shows the places by their heroes; a pick links it — the words typed become this shot\'s line, the server composes the scene', () => {
     g().setTree({ scene: 'rain on the stones' })
     const el = render(<SceneField />)
-    const tiles = el.querySelectorAll('[aria-label="the scene from the Cast\'s places"] img')
+    const tiles = el.querySelectorAll('[aria-label="the scene from World\'s places"] img')   // JF7: the old name gone
     expect([...tiles].map((t) => t.getAttribute('src'))).toEqual([expect.stringContaining('ast_hh2')])     // only the places, at their current version
     g().linkScene(HARBOUR)
     expect(g().panel.tree.scene_link).toEqual({ profile_id: 'prf_h', note: 'rain on the stones' })

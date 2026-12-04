@@ -99,11 +99,11 @@ registerCommands([
   { id: 'world.sketch.prop', scope: 'world', label: 'Prototype a prop', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('prop') },
   { id: 'world.sketch.place', scope: 'world', label: 'Prototype a place', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('place') },
   { id: 'world.ideas.fold', scope: 'world', label: 'Bring the ideas in', placement: ['panel'], when: () => useSketches.getState().ideas > 0,
-    hint: "each idea of the old Cast board becomes a draft entity of its class — its picture in focus the hero, the others its candidates",
+    hint: "each idea of the old ideas board becomes a draft entity of its class — its picture in focus the hero, the others its candidates",
     run: () => void (async () => {
       const n = useSketches.getState().ideas
       const ok = await askConfirm({ title: `Bring ${n} idea${n === 1 ? '' : 's'} in?`, okLabel: 'Bring them in',
-        text: 'Each becomes a draft character, prop or place: the picture in focus its hero, the other pictures its candidates. The ideas stay on the old Cast board, marked kept.' })
+        text: 'Each becomes a draft character, prop or place: the picture in focus its hero, the other pictures its candidates. The ideas stay on the old ideas board, marked kept.' })
       if (!ok) return
       try {
         const r = await unwrap(http.POST('/story/ideas/fold'))

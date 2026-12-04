@@ -183,10 +183,10 @@ registerCommands([
   // D93 (C8): a figure bound to a Cast character (the Inspector's tiles, "Bind to a character ▸" pick it; these end it or open the character)
   { id: 'stage.figure.unbind', scope: 'stage', label: 'Unbind the character', icon: UserX, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id, run: () => st().bindFigure(st().selected!, null) },
   // CS3 (proto01_UIcast 06 §2.10, D136 U19): skeleton keys — a change of body in a shot is deliberate: held from a frame, or Cast's from it
-  { id: 'stage.skeleton.hold', scope: 'stage', label: 'Hold the skeleton from here', icon: Diamond, hint: "a skeleton key at the playhead: the figure keeps the body it has here, whatever Cast's becomes",
+  { id: 'stage.skeleton.hold', scope: 'stage', label: 'Hold the skeleton from here', icon: Diamond, hint: "a skeleton key at the playhead: the figure keeps the body it has here, whatever World's becomes",
     placement: ['inspector', 'context'], when: () => sel()?.kind === 'mannequin' && !!st().sampledDoc()?.objects.find((o) => o.id === sel()?.id)?.body,
     run: () => { const o = st().sampledDoc()?.objects.find((x) => x.id === sel()?.id); if (o?.body) st().setSkeletonKey(o.id, { frame: st().frame, transition: 0, body: JSON.parse(JSON.stringify(o.body)) }) } },
-  { id: 'stage.skeleton.cast', scope: 'stage', label: "Cast's skeleton from here", icon: Diamond, hint: "a skeleton key at the playhead: from here the figure takes its character's body as Cast has it (a key before it holds the old one)",
+  { id: 'stage.skeleton.cast', scope: 'stage', label: "World's skeleton from here", icon: Diamond, hint: "a skeleton key at the playhead: from here the figure takes its character's body as World has it (a key before it holds the old one)",
     placement: ['inspector', 'context'], when: () => sel()?.kind === 'mannequin' && !!sel()?.profile_id,
     run: () => { const o = sel(); if (o) st().setSkeletonKey(o.id, { frame: st().frame, transition: 0, body: null }) } },
   { id: 'stage.figure.skeleton', scope: 'stage', label: 'Fine-tune the skeleton in World…', icon: PersonStanding, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id,   // CS2
@@ -206,11 +206,11 @@ registerCommands([
     when: () => { const o = sel(); return o?.kind === 'set' && !!o.profile_id && !!o.place_set?.things?.length },
     run: () => { const o = sel(); if (!o) return; const n = st().addSetThings(o.id)
       useSession.getState().toast(n ? `${n} thing${n === 1 ? '' : 's'} added — each an object you can key` : 'Its things are on the stage already', n ? 'success' : 'info') } },
-  { id: 'stage.object.freeCopy', scope: 'stage', label: 'Make a free copy', icon: Copy, placement: ['inspector', 'context'], hint: "beside it, free of Cast: its body and shell (or its model and height, or a set's faces) as they are now, to experiment with",
+  { id: 'stage.object.freeCopy', scope: 'stage', label: 'Make a free copy', icon: Copy, placement: ['inspector', 'context'], hint: "beside it, free of World: its body and shell (or its model and height, or a set's faces) as they are now, to experiment with",
     when: () => !!sel()?.profile_id && (sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' || (sel()?.kind === 'set' && sel()?.preset === 'built')), run: () => st().freeCopy(st().selected!) },
   // CW7 (02 §9): a picture set becomes a Cast place — the picture its set picture, its set built from it
-  { id: 'stage.set.toPlace', scope: 'stage', label: 'Make it a Cast place…', icon: MapPin, placement: ['inspector', 'context'],
-    hint: "a Cast place with this set's picture as its set picture, and Build the set ▶ on it: a room, a corridor or a street fitted to the picture",
+  { id: 'stage.set.toPlace', scope: 'stage', label: 'Make it a World place…', icon: MapPin, placement: ['inspector', 'context'],
+    hint: "a World place with this set's picture as its set picture, and Build the set ▶ on it: a room, a corridor or a street fitted to the picture",
     when: () => sel()?.kind === 'set' && sel()?.preset === 'image' && !!sel()?.plate_asset_id, run: () => void st().setToPlace(st().selected!) },
   { id: 'stage.figure.openInCast', scope: 'stage', label: 'Edit in World', icon: UserRound, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id,
     run: () => { const o = sel(); if (o?.profile_id) void import('../../store/origin').then((m) => m.goToStory({ tab: 'cast', id: o.profile_id!, ...(o.version ? { version: o.version } : {}) })) } },

@@ -101,7 +101,7 @@ export function BenchChip() {
     </div>
   )
   if (cur.purpose === 'bench') return (
-    <div className="for-chip bench-chip" data-testid="bench-chip" title="Clay opened for a Cast version: its figure (or its prop) follows Cast; what you change here is the bench's own scene">
+    <div className="for-chip bench-chip" data-testid="bench-chip" title="Clay opened for a World version: its figure (or its prop) follows World; what you change here is the bench's own scene">
       <span className="for-what"><Hammer size={14} /> Bench: <b>{cur.name.replace(/^Bench · /, '')}</b></span>
       <CommandButton id="stage.bench.back" text size={14} label="Back to the Library" />
     </div>

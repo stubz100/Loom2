@@ -933,7 +933,7 @@ def _pass_prepare(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: P
         if min(aw, w - x) < 8 or min(ah, h - y) < 8 or x < 0 or y < 0:
             raise ValueError("draw the area to repair first (at least 8 px a side, inside the picture)")
     depth = list(inputs["depth"].paths) if "depth" in inputs else None
-    return {"frames": paths, "depth": depth, "rate": int(v.meta.get("rate") or 16), "into": rel(ctx, here / "out") if here.is_relative_to(ctx.root) else "plan/out"}
+    return {"frames": paths, "depth": depth, "rate": int(v.meta.get("rate") or 16), "into": rel(ctx, here / "out") if here.is_relative_to(ctx.root) else PLAN_INTO}
 
 
 def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -941,7 +941,7 @@ def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dic
     strength = float(spec.recipes.detail_strength or 0.5) if p.preset == "detail" else p.strength   # Detail's IC-LoRA strength is its own (D206)
     r: dict[str, Any] = {"kind": "layer_pass", "preset": p.preset, "strength": strength, "model_id": spec.id, "seeds": [p.seed],
                          "scope": "below" if p.preset in ("detail", "repair") else "layer", "frames": prepared["frames"], "rate": prepared["rate"],
-                         "into": prepared.get("into") or "plan/out"}
+                         "into": prepared.get("into") or PLAN_INTO}
     if p.preset == "repair":
         r["area"] = list(p.area or [])
     if p.preset == "creative":
@@ -996,10 +996,13 @@ def _dry_pass(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value]) -> Outputs:
     return {"out": Value(type="frames", paths=[""] * len(v.paths), meta=meta)}
 
 
+PLAN_INTO = "graphs/grf_plan/plan/out"     # JF1 (review J1): the plan's stand-in for a node's folder, in a node folder's shape (recipes.node_folder)
+
+
 def _pass_placeholders(p: VideoPassProps, inputs: dict[str, Value]) -> dict[str, Any]:
     n = len(inputs["frames"].paths)
     return {"frames": [f"plan/{i:04d}.png" for i in range(n)], "depth": [f"plan/d{i:04d}.png" for i in range(n)] if "depth" in inputs else None,
-            "rate": int(inputs["frames"].meta.get("rate") or 16), "into": "plan/out"}
+            "rate": int(inputs["frames"].meta.get("rate") or 16), "into": PLAN_INTO}
 
 
 # ---- From another graph (CPU): a node's output in another graph, read where it is — K4a ---------------------------------------------------

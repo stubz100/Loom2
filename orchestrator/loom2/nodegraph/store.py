@@ -6,7 +6,7 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from ..fsio import atomic_write_json, new_id, read_json, unlink
+from ..fsio import atomic_write_json, new_id, plain_name, read_json, unlink
 from .model import Graph
 
 _LOCK = threading.RLock()
@@ -23,7 +23,7 @@ class GraphStore:
         self.dir = Path(root) / "graphs"
 
     def path(self, gid: str) -> Path:
-        return self.dir / f"{gid}.json"
+        return self.dir / f"{plain_name(gid)}.json"                  # JF1 (review J2): an id from a request never names a file outside
 
     def list(self) -> list[Graph]:
         if not self.dir.is_dir():

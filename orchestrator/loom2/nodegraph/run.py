@@ -8,14 +8,14 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from ..fsio import atomic_write_json, read_json, utc_now
+from ..fsio import atomic_write_json, plain_name, read_json, utc_now
 from .compile import plan
 from .kinds import KINDS, Ctx, with_keys
 from .model import Graph, Take, Value
 
 
 def graph_path(root: Path, gid: str) -> Path:
-    return Path(root) / "graphs" / f"{gid}.json"
+    return Path(root) / "graphs" / f"{plain_name(gid)}.json"         # JF1 (review J2), as GraphStore.path
 
 
 def load_graph(root: Path, gid: str) -> Graph:

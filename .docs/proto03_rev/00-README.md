@@ -6,7 +6,8 @@ Written 2026-12-04, from the review of 2026-12-03 ([journal](../proto01/90-journ
 - **Reviewed:** everything since the K register closed (79ebcfc, 2026-11-08) up to K9f (9ec674f): 120 commits, ≈ 28.9k source lines — proto02's
   RS waves, the Post suite (PO0–PO5b) and proto03's K0–K9.
 - **Found:** 37 items, **J1–J37** — 16 high and 9 low in the code, 4 medium, 7 low and 1 question in the UI.
-- **Fixed:** none yet. The plan is [03](03-plan.md): six waves, **JF1–JF6**, the destructive paths first.
+- **Fixed:** **JF1** ✓ 2026-12-04 (J1, J2 and the sweep; [journal](../proto01/90-journal.md) 11:06). The plan is [03](03-plan.md): six
+  waves, **JF1–JF6**, the destructive paths first. **Next: JF2** (one job at a time: J3, J10).
 - **Open:** six questions for the author, [04](04-questions.md) (RQ1–RQ6). JF1–JF5 do not wait on them; JF6 does.
 
 ## The documents

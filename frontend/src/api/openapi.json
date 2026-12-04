@@ -16424,12 +16424,14 @@
         "description": "K8b: a group of a graph kept in the Library — a new item, or `item` replaced (its revision bumped).",
         "properties": {
           "graph_id": {
+            "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
             "title": "Graph Id",
             "type": "string"
           },
           "item": {
             "anyOf": [
               {
+                "pattern": "^lib_[A-Za-z0-9_]{1,40}$",
                 "type": "string"
               },
               {

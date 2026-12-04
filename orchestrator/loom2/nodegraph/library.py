@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..fsio import atomic_write_json, new_id, read_json, unlink, utc_now
+from ..fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
 from .model import Graph, Node
 
 SCHEMA_VERSION = 1
@@ -42,7 +42,7 @@ class GroupLibrary:
         self.dir = Path(root) / "graphs" / "library"
 
     def path(self, lid: str) -> Path:
-        return self.dir / f"{lid}.json"
+        return self.dir / f"{plain_name(lid)}.json"                  # JF1 (review J2): `Node.source`'s id comes in a graph's body unchecked
 
     def list(self) -> list[LibraryGroup]:
         if not self.dir.is_dir():

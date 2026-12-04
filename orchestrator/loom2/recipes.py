@@ -7,6 +7,7 @@ are declared so the API and the queue carry them; their compilers arrive with th
 """
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
@@ -678,6 +679,22 @@ class PassStep(BaseModel):
     k: int = Field(0, ge=0, le=400)
 
 
+def inside_project(path: str) -> bool:
+    """JF1 (review J1): a path a recipe names, relative to the project — forward slashes, no drive, no root, no empty or dot segment — so
+    joined to the project it never lands outside it (an absolute path joined to a folder replaces it)."""
+    return bool(path) and "\\" not in path and ":" not in path and not path.startswith("/") and all(s not in ("", ".", "..") for s in path.split("/"))
+
+
+_GRAPH_ID = re.compile(r"grf_[A-Za-z0-9_]{1,40}")
+
+
+def node_folder(path: str) -> bool:
+    """JF1 (review J1): a graph node's own folder (`graphs/grf_…/<node>/…`) — the only place a pass over frames writes, and the folder its
+    finisher empties first, so never the project, a top-level folder or a graph's own record."""
+    parts = path.split("/")
+    return inside_project(path) and len(parts) >= 4 and parts[0] == "graphs" and bool(_GRAPH_ID.fullmatch(parts[1]))
+
+
 class LayerPass(BaseModel):
     """D118 (AE4a): a pass on a final's layer — its frames through a video model, the result a *take* the layer shows as its source (the
     original kept, switchable). `cleanup`: Wan 2.2's low-noise expert over the clip at a low strength (E24 A2 — the author saw the hands
@@ -709,8 +726,13 @@ class LayerPass(BaseModel):
     def _face_has_step(self) -> "LayerPass":
         if self.frames is None and not (self.final_id and self.layer_id):
             raise ValueError("a pass runs over a final's layer (final_id, layer_id) or over frames")
+        if self.into is not None and not node_folder(self.into):          # JF1 (J1): its finisher empties `into` first
+            raise ValueError(f"a pass's result goes into a graph node's folder inside the project (graphs/grf_…/<node>/…), not {self.into!r}")
+        bad = next((x for x in [*(self.frames or []), *(self.depth or [])] if not inside_project(x)), None)
+        if bad is not None:                                                # JF1: an absolute path would be read from outside the project
+            raise ValueError(f"a pass reads frames inside the project, not {bad!r}")
         if self.frames is not None:
-            if not self.frames or not self.rate or not self.into or ".." in self.into.split("/"):
+            if not self.frames or not self.rate or not self.into:
                 raise ValueError("a pass over frames names them, their rate and the folder its result goes to (inside the project)")
             if self.preset == "lipsync":
                 raise ValueError("Lip-sync over frames comes with Post's (PO5c): run it on a character layer for now")

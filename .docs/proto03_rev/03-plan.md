@@ -16,7 +16,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 
 | Wave | Fixes | Size | Done when |
 | --- | --- | --- | --- |
-| **JF1 · nothing outside its folder** | J1, J2, and the sweep for their class | S | the attacks below are refused by tests; the sweep's list is in the journal entry |
+| **JF1 · nothing outside its folder** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:06) | J1, J2, and the sweep for their class | S | the attacks below are refused by tests; the sweep's list is in the journal entry |
 | **JF2 · one job at a time** | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
 | **JF3 · the graph's pictures right** | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
 | **JF4 · adjust last and the command search** | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
@@ -31,6 +31,9 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
   the project root and any top-level folder before its `rmtree` (defence in depth: a recipe restored from an old queue.json skips the
   validator's new rule).
 - **J2:** `GraphStore.path` and `GroupLibrary.path` call `fsio.plain_name()`; the routes answer 404 on a `StateError`.
+- **As built:** `StateError` answers 400 app-wide (api.py), so a bad name is a 400, and the Library route's body ids are refused earlier with
+  422 by their patterns; `run.graph_path` got `plain_name` too. The frames and depth a pass reads are held inside the project as well
+  (`recipes.inside_project`) — they were read unchecked. J2's URL example was already refused by U0's guard ([01](01-code.md)).
 - **The sweep:** every `self.dir / f"{…}` (and `root / f"{…}"`) in `orchestrator/loom2` whose name can come from a URL or a recipe, and every
   `rmtree` / `unlink` on a path built from one. Each either goes through `plain_name` / a pattern or is listed with why it is safe.
 - **Tests (pytest):** `DELETE /graphs/..%5Cproject` and `DELETE /graphs/library/..%5C..%5Cproject` → 404 and `project.json` intact; a layer pass

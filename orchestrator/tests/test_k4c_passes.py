@@ -80,7 +80,7 @@ def test_its_settings_are_passes_own():
 
 
 def test_a_pass_over_frames_needs_them_and_creative_its_depth():
-    base = {"kind": "layer_pass", "preset": "cleanup", "model_id": "m", "frames": ["a.png"], "rate": 16, "into": "graphs/g/n/out"}
+    base = {"kind": "layer_pass", "preset": "cleanup", "model_id": "m", "frames": ["a.png"], "rate": 16, "into": "graphs/grf_g/n/out"}
     with pytest.raises(ValueError, match="inside the project"):
         LayerPass.model_validate({**base, "into": "graphs/../../x"})
     assert LayerPass.model_validate(base).final_id == ""
@@ -113,16 +113,16 @@ async def test_the_engine_runs_a_pass_over_frames(tmp_path: Path, object_info: d
         for i in range(9):
             Image.fromarray(np.full((48, 80, 3), 30 + i, np.uint8)).save(src / f"{i:04d}.png")
         paths = [f"graphs/g/src/{i:04d}.png" for i in range(9)]
-        job = rig.queue.submit({"kind": "layer_pass", "preset": "cleanup", "strength": 0.1, "model_id": spec.id, "frames": paths, "rate": 16, "into": "graphs/g/pass/out"})[0]
+        job = rig.queue.submit({"kind": "layer_pass", "preset": "cleanup", "strength": 0.1, "model_id": spec.id, "frames": paths, "rate": 16, "into": "graphs/grf_g/pass/out"})[0]
         j = await rig.wait(job.id, timeout=120)
         assert j.status == "done", (j.error, j.log_tail[-5:])
         assert len(j.result["frames"]) == 9 and j.result["size"] == [80, 48]
-        assert all((rig.ws.path / p).is_file() for p in j.result["frames"]) and j.result["frames"][0] == "graphs/g/pass/out/0000.png"
+        assert all((rig.ws.path / p).is_file() for p in j.result["frames"]) and j.result["frames"][0] == "graphs/grf_g/pass/out/0000.png"
         assert not list((rig.ws.path / "finals").glob("*/final.json"))                                    # no Final made or touched
         from loom2.nodegraph import Ctx
         ctx = Ctx(root=rig.ws.path)
         props = K.VideoPassProps(preset="cleanup")
         out, _ = KINDS["video_pass"].land(ctx, props, {"frames": Value(type="frames", paths=paths, meta={"rate": 16})}, j.model_dump(), rig.ws.path / "graphs" / "g" / "pass")
-        assert len(out["out"].paths) == 9 and out["out"].meta["size"] == [80, 48] and out["out"].paths[0].startswith("graphs/g/pass/out/")
+        assert len(out["out"].paths) == 9 and out["out"].meta["size"] == [80, 48] and out["out"].paths[0].startswith("graphs/grf_g/pass/out/")
     finally:
         await rig.close()

@@ -102,10 +102,10 @@ class LibraryGroupSummary(BaseModel):
 
 class LibrarySave(BaseModel):
     """K8b: a group of a graph kept in the Library — a new item, or `item` replaced (its revision bumped)."""
-    graph_id: str
+    graph_id: str = Field(pattern=r"^grf_[A-Za-z0-9_]{1,40}$")     # JF1 (review J2): ids in a body name files — their own shape only
     node: str = Field(min_length=1)                # the group's flat id (`group/inner` inside a group)
     name: str = Field(min_length=1, max_length=200)
-    item: str | None = None
+    item: str | None = Field(None, pattern=r"^lib_[A-Za-z0-9_]{1,40}$")
 
 
 def _summary(x: Any) -> dict[str, Any]:

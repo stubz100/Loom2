@@ -30,7 +30,7 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
@@ -1330,8 +1330,9 @@ async def finish_frames_pass(job: JobRecord, recipe: LayerPass, paths: list[Path
     if len(paths) != n:
         raise ValueError(f"the pass returned {len(paths)} frames for {n}")
     out = (q.ws.path / (recipe.into or "")).resolve()                 # the node's folder — the job's own work folder is swept after it
-    if not out.is_relative_to(q.ws.path.resolve()):
-        raise ValueError("the pass's result goes inside the project")
+    graphs = (q.ws.path / "graphs").resolve()                          # JF1 (review J1): emptied below — a node's folder only, checked again
+    if not (recipe.into and node_folder(recipe.into) and out.is_relative_to(graphs) and len(out.relative_to(graphs).parts) >= 3):
+        raise ValueError(f"the pass's result goes into a graph node's folder (graphs/grf_…/<node>/…), not {recipe.into!r}")
 
     def write() -> list[str]:
         shutil.rmtree(out, ignore_errors=True)

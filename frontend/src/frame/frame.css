@@ -254,6 +254,15 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 /* D116 (house rule 11): explanatory text behind a small ?, shown on hover */
 .help { display: inline-flex; align-items: center; vertical-align: -2px; margin-left: 4px; color: var(--fg3); cursor: help; }
 .help:hover { color: var(--fg); }
+/* JF6 (review J35, RQ5): reached by Tab, the ? shows its words under it — keyboard focus only, so a click or a hover looks as before */
+.help { position: relative; }
+.help:focus { outline: none; }
+.help:focus-visible { color: var(--fg); outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 50%; }
+.help:focus-visible::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 1000;
+  width: max-content; max-width: 320px; padding: 6px 8px; background: var(--bg4); color: var(--fg); border: 1px solid var(--line2); border-radius: var(--radius);
+  font: var(--font); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: normal; white-space: normal; text-align: left; box-shadow: 0 4px 12px var(--shadow); pointer-events: none; }
+.help[data-tip-side="end"]:focus-visible::after { left: auto; right: -6px; transform: none; }   /* a ? in the window's right half opens leftwards */
+.help[data-tip-side="start"]:focus-visible::after { left: -6px; transform: none; }
 h4 .help, .hint .help, label .help { margin-left: 3px; }
 .verbs .help { align-self: center; margin-left: auto; }
 .help.full { grid-column: 1 / -1; justify-self: start; }

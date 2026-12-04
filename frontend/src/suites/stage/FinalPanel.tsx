@@ -336,7 +336,9 @@ export function FinalSection() {
     <details className="step final-section" data-step="final" open>
       <summary><span className="tw" aria-hidden="true">▸</span><b>Final shot</b><Help text="The finished scene split into layers — the plate, each character, each prop, the shadows — performed, matted, assembled, then finished by hand at the Final level." />
         <span className="state hint">{mine.length ? `${mine.length} final${mine.length === 1 ? '' : 's'}` : 'none yet'}</span>
-        <span className="verb" onClick={(e) => e.preventDefault()}><CommandButton id="stage.final.make" text label={making ? 'Splitting…' : mine.some((f) => !f.from_clip) ? 'Make the layers again…' : 'Make the final shot…'} />{/* PO1b (D204): in place */}</span></summary>
+        {/* JF6 (review J28, RQ2): with no final yet the action is the foot's (Make the final shot… ▶) — the row says the state on one line;
+            once there is one, Make the layers again… (in place, PO1b) is the row's own verb, on a line of its own */}
+        {(making || mine.some((f) => !f.from_clip)) && <span className="verb" onClick={(e) => e.preventDefault()}><CommandButton id="stage.final.make" text label={making ? 'Splitting…' : 'Make the layers again…'} /></span>}</summary>
       <div className="step-body">
         {making && <div className="final-progress"><progress max={making.total} value={making.done} /><span className="hint">{making.what} · {making.done} / {making.total}</span></div>}
         {mine.map((f) => <FinalRow key={f.id} f={f} />)}

@@ -22,11 +22,11 @@
 .p-layer .final-lanes .tl-row { grid-template-columns: 210px 1fr; }
 .p-layer .final-lanes .tl-row.lane { min-height: 24px; }
 .final-lanes .lane-sw { display: inline-flex; gap: 2px; flex: none; }
-.final-lanes .lane-sw .sw { width: 20px; min-height: 18px; padding: 0; font-size: 10px; line-height: 1; border: 1px solid var(--line2); border-radius: 3px; background: var(--bg2); color: var(--fg3); }
+.final-lanes .lane-sw .sw { width: 20px; min-height: 18px; padding: 0; font-size: 11px; line-height: 1; border: 1px solid var(--line2); border-radius: 3px; background: var(--bg2); color: var(--fg3); }
 .final-lanes .lane-sw .sw.on { color: var(--fg); border-color: var(--accent); }
 .final-lanes .lane-sw .sw:not(.on) { opacity: .45; }   /* an off switch reads off (the lock is an emoji: its colour never changes) */
 .final-lanes .lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.final-lanes .stale { color: var(--warn, var(--accent)); font-size: 10px; flex: none; }
+.final-lanes .stale { color: var(--warn, var(--accent)); font-size: 11px; flex: none; }
 
 /* K4d: Write the composition, under the Post graph's stack */
 .p-compose { flex: none; display: flex; justify-content: flex-end; padding: 4px 8px; border-top: 1px solid var(--line, #333); }

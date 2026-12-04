@@ -15,7 +15,7 @@
 .outl-row.active { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--fg); }
 .outl-row.hidden .name { opacity: .5; text-decoration: line-through; }
 .outl-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.outl-row .kind { color: var(--fg3); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; min-width: 54px; }
+.outl-row .kind { color: var(--fg3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; min-width: 54px; }
 .outl-row .swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .outl-row .quiet { padding: 0 3px; min-height: 18px; }
 .outl-row { flex-wrap: wrap; }                                                       /* D119 (SC1): the selected row's editor under it */
@@ -79,7 +79,7 @@
 .shot-tab .method { display: grid; text-align: left; justify-items: start; gap: 1px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--bg2); }
 .shot-tab .method.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .shot-tab .method span { font-size: 11px; color: var(--fg2); }
-.shot-tab .method small { font-size: 10px; color: var(--fg3); }
+.shot-tab .method small { font-size: 11px; color: var(--fg3); }
 .shot-tab .pass-row { display: grid; grid-template-columns: 96px 1fr; gap: 8px; align-items: start; }
 .shot-tab .pass-side { display: grid; gap: 4px; font-size: 11px; }
 .shot-tab .check { display: flex; align-items: center; gap: 4px; }
@@ -166,6 +166,8 @@
 .step[open] > summary .tw { transform: rotate(90deg); }
 .step > summary .state { margin-left: auto; font-size: 11px; }
 .step > summary .verb { display: inline-flex; }
+.final-section > summary { flex-wrap: wrap; }                                         /* JF6 (J28): a narrow column wraps the verb, not the words */
+.final-section > summary .verb { flex-basis: 100%; padding-left: 18px; }
 .step > .step-body { display: grid; gap: 6px; padding: 4px 0 2px; }
 .shot-tab .kv.tall { align-items: start; }   /* not `top`: frame.css's .top is a grid area and would stack these rows in one cell */
 .shot-tab .kv.tall > span:first-child { padding-top: 4px; }
@@ -205,7 +207,7 @@
 .lens-readout { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); padding: 8px 18px; font-size: 22px; font-weight: 700; color: var(--fg); background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: none; z-index: 2; }
 .pip-frame { position: absolute; padding: 0; background: transparent; border: 1px solid var(--line2); border-radius: 2px; box-shadow: 0 2px 10px var(--shadow); cursor: pointer; z-index: 1; }
 .pip-frame:hover { border-color: var(--accent); }
-.pip-frame span { position: absolute; left: 4px; bottom: 3px; font-size: 10px; color: var(--fg2); background: color-mix(in srgb, var(--bg1) 70%, transparent); padding: 0 4px; border-radius: 2px; }
+.pip-frame span { position: absolute; left: 4px; bottom: 3px; font-size: 11px; color: var(--fg2); background: color-mix(in srgb, var(--bg1) 70%, transparent); padding: 0 4px; border-radius: 2px; }
 
 /* D123 (SC3c): the set's things and the sheet that picks them on the picture */
 .set-things { margin-top: 8px; display: grid; gap: 4px; }
@@ -235,9 +237,9 @@
 .motion-lib .motion-sub { font-size: 11px; color: var(--fg3); margin-top: 4px; }   /* U5c: Mine's two lists */
 .motion-lib .motion-clip.mine { cursor: default; align-items: center; }
 .motion-lib .motion-clip.mine .verbs { display: flex; gap: 6px; }
-.final-section .chip.identity { font-size: 10px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--fg2); }   /* U6b */
+.final-section .chip.identity { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--fg2); }   /* U6b */
 .final-section .chip.identity.low { border-color: var(--warn); color: var(--warn); }
-.final-section .chip.window { font-size: 10px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--fg2); }   /* D163: performed in its own window */
+.final-section .chip.window { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--fg2); }   /* D163: performed in its own window */
 .final-section .final-layers .matte-strays { padding: 0 6px; font-size: 11px; line-height: 16px; border-color: var(--warn, #d29922); color: var(--warn, #d29922); }   /* D163: the matte check */
 /* C1 (D181, 26 §2): ArtCraft's Build | Record over the viewport; Record's bar; the selected thing's editor in the Inspector */
 .mode-pill { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); z-index: 2; }
@@ -259,7 +261,7 @@
 .shot-tab .kv .model-grid { margin: 0; }
 /* RS4b (D197, 01 §5.4): the shot's camera on its row; a figure with no shell yet, a ghost, with its way to World */
 .outl-row .shot-cam { color: var(--accent); white-space: nowrap; }
-.outl-row .ghost-tag { font-size: 10px; color: var(--warn); white-space: nowrap; padding: 0 4px; }
+.outl-row .ghost-tag { font-size: 11px; color: var(--warn); white-space: nowrap; padding: 0 4px; }
 /* RS6d (A31): a character layer's performance form, folded under its row */
 .final-section li .perform-settings.active { border-color: var(--accent); }
 .final-section li .perform-form-wrap { flex-basis: 100%; width: 100%; margin-top: 4px; }
@@ -274,7 +276,7 @@
 .curves .curves-band { fill: transparent; stroke: var(--line); stroke-width: 0.5; }
 .curves g.focus .curves-band { fill: color-mix(in srgb, var(--accent) 6%, transparent); }
 .curves .curves-name { fill: var(--fg); font-size: 11px; }
-.curves .curves-label { fill: var(--fg3); font-size: 10px; }
+.curves .curves-label { fill: var(--fg3); font-size: 11px; }
 .curves .curves-line { stroke: var(--accent); stroke-width: 1.5; }
 .curves .curves-key { fill: var(--bg1); stroke: var(--accent); stroke-width: 2; cursor: grab; }
 .curves .curves-key.hold { fill: var(--accent); }

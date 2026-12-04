@@ -110,7 +110,7 @@
 .cast-page { height: 100%; overflow: auto; padding: 14px 22px 40px; box-sizing: border-box; background: var(--bg0); }
 .cast-page > section, .cast-page .cast-head { max-width: 1100px; margin: 0 auto 22px; }
 .cast-page h2 { margin: 0 0 8px; font-size: 16px; }
-.cast-page h3 { margin: 0 0 6px; font-size: 13px; color: var(--fg2); text-transform: uppercase; letter-spacing: .04em; }
+.cast-page h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--fg2); text-transform: uppercase; letter-spacing: .05em; }   /* JF6 (J33): the section heads' style (.gen-sec-head) */
 .cast-page h3 .hint { text-transform: none; letter-spacing: 0; font-weight: normal; margin-left: 8px; }
 .cast-head { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
 .hero-card { width: 200px; height: 200px; display: grid; place-items: center; background: var(--media-bg, var(--bg1)); border: 1px solid var(--line2); border-radius: var(--radius); overflow: hidden; }
@@ -165,20 +165,20 @@
 .flow-host { position: relative; width: 100%; height: 100%; min-height: 240px; background: var(--bg0); }
 .flow-host .react-flow { background: var(--bg0); }
 .flow-host .react-flow__minimap { background: var(--bg1); }
-.flow-host .react-flow__minimap.flow-minimap { width: 150px; height: 100px; opacity: 0.85; }   /* W24: it covered the node */
-.flow-host .react-flow__minimap.flow-minimap svg { width: 150px; height: 100px; }
+.flow-host .react-flow__minimap.flow-minimap { width: 105px; height: 70px; opacity: 0.85; }   /* W24: it covered the node; JF6 (J32): 30 % smaller, the fit keeps its corner */
+.flow-host .react-flow__minimap.flow-minimap svg { width: 105px; height: 70px; }
 .flow-host .react-flow__controls button { background: var(--bg2); color: var(--fg); border-color: var(--line2); fill: var(--fg); }
 .flow-host .react-flow__edge-path { stroke: var(--fg3); stroke-width: 1.5; }
 .flow-host .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); }
 .flow-host .react-flow__edge-textbg { fill: var(--bg1); }
-.flow-host .react-flow__edge-text { fill: var(--fg2); font-size: 10px; }
+.flow-host .react-flow__edge-text { fill: var(--fg2); font-size: 11px; }
 .flow-host .react-flow__handle { width: 10px; height: 10px; background: var(--fg3); border: 1px solid var(--bg0); }
 .flow-host .react-flow__handle.connectionindicator:hover { background: var(--accent); }
 .flow-node { position: relative; background: var(--bg1); border: 1px solid var(--line2); border-radius: var(--radius); font-size: 12px; color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
 .flow-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .flow-node.problem { border-color: var(--warn, #c7a23a); }
 .flow-node .head { display: flex; align-items: baseline; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line2); }
-.flow-node .type { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg3); }
+.flow-node .type { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg3); }
 .flow-node .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .flow-node .line { padding: 4px 8px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flow-node .shot { position: relative; margin: 4px 8px 6px; height: 56px; background: var(--bg3); border-radius: 4px; overflow: hidden; display: grid; place-items: center; color: var(--fg3); font-size: 11px; }
@@ -193,11 +193,11 @@
 .scene-frame.picked .scene-name { color: var(--accent); }
 /* RC2b: the card's length and stale count over the take */
 .flow-node .shot .facts { position: absolute; left: 4px; bottom: 3px; display: flex; gap: 4px; }
-.flow-node .shot .facts > span { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg1) 80%, transparent); color: var(--fg); font-size: 10px; line-height: 15px; }
+.flow-node .shot .facts > span { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg1) 80%, transparent); color: var(--fg); font-size: 11px; line-height: 15px; }
 .flow-node .shot .facts .len.over { color: var(--warn); }
 .flow-node .shot .facts .stale { color: var(--warn); }
 .flow-node .port { position: absolute; right: 0; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; pointer-events: none; }
-.flow-node .port .plabel { font-size: 10px; color: var(--fg3); background: var(--bg1); padding: 0 4px; transform: translateX(-10px); }
+.flow-node .port .plabel { font-size: 11px; color: var(--fg3); background: var(--bg1); padding: 0 4px; transform: translateX(-10px); }
 .flow-node.t-start .head .type { color: var(--ok, #4caf50); }
 .flow-node.t-choice .head .type { color: var(--accent); }
 .flow-node.t-condition .head .type, .flow-node.t-action .head .type { color: var(--warn, #c7a23a); }
@@ -304,7 +304,7 @@
 .cast-sheet .sheet-colour input[type="text"] { width: 130px; border: none; background: transparent; font: inherit; color: var(--fg); padding: 2px; }
 .cast-sheet .sheet-colour .x { min-height: 0; padding: 0 3px; }
 .cast-sheet .sheet-sent { grid-column: 1 / -1; margin: 4px 0 0; padding: 6px 8px; border-left: 2px solid var(--accent); background: var(--bg1); color: var(--fg); }
-.cast-sheet .sheet-sent span { display: block; font-size: 11px; color: var(--fg3); margin-bottom: 2px; }
+.cast-sheet .sheet-sent > span { display: block;   /* JF6: the label only — its ? stays on its line */ font-size: 11px; color: var(--fg3); margin-bottom: 2px; }
 .cast-sheet .sheet-sent i { color: var(--fg3); }
 /* D93 (C7): where a node happens — a Cast place */
 .flow-node .place { margin: 0 8px 4px; color: var(--fg2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -372,7 +372,7 @@
 .shots-board td.name { display: flex; gap: 8px; align-items: center; text-align: left; padding-left: 10px; min-width: 180px; }
 .shots-board td.name img, .shots-board td.name .ph { width: 48px; height: 27px; object-fit: cover; border-radius: 3px; background: var(--media-bg, #222); flex: none; }
 .shots-board td.name b { display: block; font-weight: 600; color: var(--fg); }
-.shots-board .route { font-size: 10.5px; color: var(--fg3); }
+.shots-board .route { font-size: 11px; color: var(--fg3); }
 .shots-board tr.row { cursor: pointer; }
 .shots-board tr.row:hover td { background: var(--bg2); }
 .shots-board tr.row.sel td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -392,7 +392,7 @@
 .modal.link-stage .body.form { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; min-width: 380px; }
 /* D125 (SP3): a visual node's card shows its shot's steps, as the board does */
 .flow-node .pills { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 8px 6px; }
-.flow-node .pill { font-size: 10px; line-height: 14px; padding: 0 5px; border-radius: 7px; border: 1px solid var(--line2); color: var(--fg3); }
+.flow-node .pill { font-size: 11px; line-height: 14px; padding: 0 5px; border-radius: 7px; border: 1px solid var(--line2); color: var(--fg3); }
 .flow-node .pill.done { color: var(--ok, #4caf50); border-color: color-mix(in srgb, var(--ok, #4caf50) 45%, transparent); }
 .flow-node .pill.running { color: var(--info, #58a6ff); }
 .flow-node .pill.stale { color: #b083f0; }

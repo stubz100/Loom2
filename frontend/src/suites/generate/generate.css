@@ -96,6 +96,7 @@
 /* D125 (I1): the For chip stays in the column's head while it scrolls; the section heads stick under it */
 .gen-column > .for-chip { position: sticky; top: -12px; z-index: 3; margin: 0; box-shadow: 0 -12px 0 var(--bg1), 0 6px 0 var(--bg1); }
 .gen-column:has(> .for-chip) .gen-sec-head { top: 26px; }
+.props-pane .gen-sec-head, .w-insp .gen-sec-head { top: 0; }   /* JF6: in Properties a section head sticks flush under the tabs (−12 px hid its top half) */
 .gen-column:has(> .for-chip) .gen-sec { scroll-margin-top: 42px; }
 .gen-sec-head .counter { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .gen-sec-head button.icon { padding: 2px 4px; min-height: 0; }
@@ -127,7 +128,7 @@ label.chk { display: inline-flex; gap: 6px; align-items: center; }
 .pose-grid .pose-tile { position: relative; padding: 2px; border: 1px solid var(--line2); border-radius: 4px; background: transparent; color: var(--fg2); display: grid; place-items: center; cursor: pointer; }
 .pose-grid .pose-tile:hover { border-color: var(--fg3); }
 .pose-grid .pose-tile.on { border-color: var(--accent); color: var(--fg); background: var(--overlay); }
-.pose-grid .pose-tile .badge { position: absolute; right: 1px; bottom: 1px; font-size: 9px; background: var(--accent); color: var(--bg0); border-radius: 999px; padding: 0 4px; }
+.pose-grid .pose-tile .badge { position: absolute; right: 1px; bottom: 1px; font-size: 10px; background: var(--accent); color: var(--bg0); border-radius: 999px; padding: 0 4px; }
 .pose-chips { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
 .pose-chips .chip { border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; font-size: 11px; background: transparent; color: var(--fg2); cursor: pointer; }
 .pose-chips .chip.on { border-color: var(--accent); color: var(--fg); background: var(--overlay); }

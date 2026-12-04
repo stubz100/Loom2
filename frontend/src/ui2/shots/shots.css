@@ -10,7 +10,7 @@
 .s-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .s-name { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-name b { color: var(--fg3); font-weight: 600; }
-.s-dots { font-size: 10px; letter-spacing: 3px; color: var(--fg3); }
+.s-dots { font-size: 11px; letter-spacing: 3px; color: var(--fg3); }
 .s-new { flex: 0 0 auto; display: flex; align-items: center; padding: 0 6px; }
 .s-lines { min-width: 0; }
 .s-flow { flex: 1; min-height: 0; display: flex; position: relative; }

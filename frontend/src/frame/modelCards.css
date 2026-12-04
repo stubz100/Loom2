@@ -9,4 +9,4 @@
 .model-grid.compact .model-card { grid-template-columns: 1fr auto; align-items: center; padding: 6px 8px; }
 .model-grid.compact .model-card .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fg3); }
 .model-grid.compact .model-card .dot.ok { background: var(--keep); } .model-grid.compact .model-card .dot.warn { background: var(--warn); }
-.model-grid.compact .model-card .secs { font-size: 10px; color: var(--fg3); grid-column: 1 / -1; }
+.model-grid.compact .model-card .secs { font-size: 11px; color: var(--fg3); grid-column: 1 / -1; }

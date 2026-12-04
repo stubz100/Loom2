@@ -100,3 +100,14 @@ describe("RS4c: the shot's forms (PG9)", () => {
     expect([kept.still.prompt_text, kept.clip.start]).toEqual(['kept', null])
   })
 })
+
+describe('JF6 (review J37, RQ1): the rail lays loose shots in the order they were made, as the storyboard numbers them', () => {
+  it('quay, horn, looks back — whatever order the server lists them in', () => {
+    const node = (id: string, shot: string | null = null) => ({ id, type: shot ? 'shot' : 'start', title: id, options: [], shot_id: shot, target: null })
+    const shot = (id: string, at: string) => ({ id, name: id, owner_node: id.toLowerCase(), current: 'v1', created_at: at, versions: [{ id: 'v1', state: 'open', stage_id: 'stg', clip_id: null }] })
+    const nodes = { st: node('st'), quay: node('quay', 'QUAY'), horn: node('horn', 'HORN'), back: node('back', 'BACK') }
+    const byChange = [shot('BACK', '2026-12-04T10:00:03Z'), shot('HORN', '2026-12-04T10:00:02Z'), shot('QUAY', '2026-12-04T10:00:01Z')]
+    const lay = railLayout({ start: 'st', edges: [{ from: 'st', to: 'quay', port: 'out' }] } as never, nodes as never, byChange as never)
+    expect(lay.items.sort((a, b) => a.col - b.col).map((x) => x.id)).toEqual(['quay', 'horn', 'back'])
+  })
+})

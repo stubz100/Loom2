@@ -4,7 +4,7 @@
 .tl-row { display: grid; grid-template-columns: 112px 1fr; align-items: center; min-height: 18px; }
 .tl-row.selected .tl-label { color: var(--accent); font-weight: 600; }
 .tl-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; display: flex; align-items: center; gap: 4px; }
-.tl-label .tl-keybtn { margin-left: auto; padding: 0 3px; min-height: 14px; line-height: 1; font-size: 10px; color: var(--fg3); background: none; border: 1px solid transparent; border-radius: 3px; }   /* C1 (P11): the row's key */
+.tl-label .tl-keybtn { margin-left: auto; padding: 0 3px; min-height: 14px; line-height: 1; font-size: 11px; color: var(--fg3); background: none; border: 1px solid transparent; border-radius: 3px; }   /* C1 (P11): the row's key */
 .tl-label .tl-keybtn:hover { color: var(--accent); border-color: var(--line2); }
 .tl-track { position: relative; height: 18px; }
 .tl-ruler-row .tl-track { height: 24px; cursor: pointer; background: var(--bg2); border: 1px solid var(--line); border-radius: 4px; }
@@ -17,7 +17,7 @@
 .tl-handle.out { background: var(--fg2); }
 .tl-head { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); pointer-events: none; transform: translateX(-1px); z-index: 3; }
 .tl-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; transform: translateX(-0.5px); opacity: .8; }
-.tl-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: var(--bg3); border: 1px solid var(--line2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; line-height: 12px; font-size: 10px; color: var(--fg2); box-sizing: border-box; }
+.tl-bar { position: absolute; top: 2px; bottom: 2px; border-radius: 3px; background: var(--bg3); border: 1px solid var(--line2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; line-height: 12px; font-size: 11px; color: var(--fg2); box-sizing: border-box; }
 .tl-bar[draggable], .tl-bar:has(.h) { cursor: grab; }
 .tl-bar.dragging { opacity: .75; cursor: grabbing; }
 .tl-bar.motion { background: color-mix(in srgb, var(--info) 25%, var(--bg3)); border-color: var(--info); }
@@ -30,7 +30,7 @@
 .tl-key { position: absolute; top: 5px; width: 7px; height: 7px; margin-left: -3.5px; background: var(--accent); transform: rotate(45deg); cursor: pointer; z-index: 1; }
 .tl-key.draggable { cursor: ew-resize; }
 .tl-key.here { background: var(--fg); }
-.tl-marker { position: absolute; top: 1px; transform: translateX(-50%); font-size: 10px; color: var(--fg2); background: var(--bg3); border-radius: 3px; padding: 0 4px; line-height: 14px; z-index: 1; }
+.tl-marker { position: absolute; top: 1px; transform: translateX(-50%); font-size: 11px; color: var(--fg2); background: var(--bg3); border-radius: 3px; padding: 0 4px; line-height: 14px; z-index: 1; }
 .tl-marker.beat { background: var(--info-bg); color: var(--info-fg); }
 .tl-marker.pin { background: var(--keep-bg); color: var(--keep); cursor: pointer; }
 /* the one transport — styled here, so every level's chunk that draws the timeline has it (Clay's does not load animate.css) */

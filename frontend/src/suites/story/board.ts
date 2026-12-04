@@ -40,6 +40,12 @@ export const hasWork = (s: Pick<Shot, 'versions'>): boolean =>
  *  as it lists them), each visual node's shot at its first visit; a Choice's or a Condition's branch names the rows under it (the latest
  *  branch wins). Then the shots of nodes off the routes (RC2a: a shot made elsewhere is a Shot node there); a shot without a node (before
  *  RC2a's merge) last. */
+/** JF6 (review J37, RQ1): shots in the order they were made — for those no route reaches (the storyboard, Clay's rail). The server lists
+ *  shots by their last change, newest first, so a tie in `created_at` (made in the same second) falls back to that list reversed. */
+export function madeOrder<S extends Pick<Shot, 'created_at'>>(shots: readonly S[]): S[] {
+  return shots.map((s, i) => ({ s, i })).sort((a, b) => (a.s.created_at < b.s.created_at ? -1 : a.s.created_at > b.s.created_at ? 1 : b.i - a.i)).map(({ s }) => s)
+}
+
 export function flowOrder(graph: Pick<FlowGraph, 'start' | 'edges'> | null, nodes: Record<string, FlowNode>, shots: Shot[]): Row[] {
   const byShot = new Map(shots.map((s) => [s.id, s]))
   const out: Row[] = []
@@ -67,7 +73,7 @@ export function flowOrder(graph: Pick<FlowGraph, 'start' | 'edges'> | null, node
     if (n.type === 'jump' && n.target) visit(n.target, group)
   }
   if (graph?.start) visit(graph.start, null)
-  const rest = shots.filter((s) => !placed.has(s.id)).map((s) => ({ shot: s, node: s.owner_node ? nodes[s.owner_node] ?? null : null }))
+  const rest = madeOrder(shots).filter((s) => !placed.has(s.id)).map((s) => ({ shot: s, node: s.owner_node ? nodes[s.owner_node] ?? null : null }))
   for (const r of rest) if (r.node) out.push({ ...r, group: 'Not on a route' })
   for (const r of rest) if (!r.node) out.push({ ...r, group: 'Unbound' })
   return out

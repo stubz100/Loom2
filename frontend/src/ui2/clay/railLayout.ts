@@ -3,6 +3,7 @@
 // other nodes (the start, hubs, actions, jumps, comments) are passed through. A shot reached twice is placed once and linked again. Shots not
 // on a route follow on the first lane, unlinked. Pure: clay.test.ts.
 import type { FlowGraph, FlowNode, Shot, ShotVersion } from '../../api/types'
+import { madeOrder } from '../../suites/story/board'
 
 export type RailState = 'none' | 'scene' | 'animatic' | 'processed' | 'final'
 export interface RailItem { id: string; kind: 'shot' | 'logic'; col: number; row: number; shot?: Shot; loose?: boolean }
@@ -69,7 +70,7 @@ export function railLayout(graph: Pick<FlowGraph, 'start' | 'edges'> | null, nod
   }
   if (graph?.start) visit(graph.start, 0, 0, null)
   let cols = Math.max(0, ...[...pos.values()].map((x) => x.col + 1))
-  for (const s of shots) {                                                        // not on a route: after the route on the first lane
+  for (const s of madeOrder(shots)) {                                             // not on a route: after the route on the first lane, in the order made (JF6, J37)
     if (placedShots.has(s.id) || !s.owner_node || !nodes[s.owner_node]) continue
     pos.set(s.owner_node, { id: s.owner_node, kind: 'shot', col: cols++, row: 0, shot: s, loose: true })
   }

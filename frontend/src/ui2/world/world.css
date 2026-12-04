@@ -47,6 +47,12 @@
 .w-prompt-block > .link { align-self: flex-start; }
 .w-verbs { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 button.w-ready-item { background: transparent; border: 1px dashed var(--line2); border-radius: 999px; padding: 0 6px; font-size: 11px; cursor: pointer; }
+span.w-ready-item { border: 1px dashed var(--line2); border-radius: 999px; padding: 0 6px; font-size: 11px; }   /* JF6 (J33): an item with no verb is a pill too */
+.w-own { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }   /* JF6 (J33, RQ3): Make's left column — the version's pictures */
+.w-own-tile { position: relative; aspect-ratio: 1; padding: 0; border: 2px solid transparent; border-radius: var(--radius); overflow: hidden; background: var(--bg2); }
+.w-own-tile.selected { border-color: var(--accent); }
+.w-own-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.w-own-tile .w-badge { font-size: 10px; }
 .w-make { display: flex; flex-direction: column; gap: 8px; }
 .w-make-tree { display: flex; flex-direction: column; gap: 8px; }
 .w-make > .w-foot { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px; background: var(--bg1); border-top: 1px solid var(--line); z-index: 1; }   /* the author, 2026-10-29: the column's sections above it */

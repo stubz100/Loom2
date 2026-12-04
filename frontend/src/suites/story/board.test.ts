@@ -120,3 +120,13 @@ describe('the Shots list (RC2d)', () => {
     expect(arrange(rows, '', 'name', sc, cards).every((r) => r.group === null)).toBe(true)
   })
 })
+
+describe('JF6 (review J37, RQ1): shots no route reaches keep the order they were made in', () => {
+  it('by created_at; made in the same second, by the server list reversed (it lists the last changed first)', () => {
+    const made = (id: string, at: string): Shot => ({ ...shot(id, null), created_at: at })
+    const byChange = [made('looks_back', '2026-12-04T10:00:03Z'), made('horn', '2026-12-04T10:00:02Z'), made('quay', '2026-12-04T10:00:01Z')]
+    expect(flowOrder(null, {}, byChange).map((r) => r.shot.id)).toEqual(['quay', 'horn', 'looks_back'])
+    const sameSecond = [made('looks_back', '2026-12-04T10:00:01Z'), made('horn', '2026-12-04T10:00:01Z'), made('quay', '2026-12-04T10:00:01Z')]
+    expect(flowOrder(null, {}, sameSecond).map((r) => r.shot.id)).toEqual(['quay', 'horn', 'looks_back'])
+  })
+})

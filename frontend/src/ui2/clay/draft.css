@@ -7,7 +7,7 @@
 .d-item.inner { margin-left: 12px; }
 .d-item.picked { border-color: var(--accent); color: var(--fg); }
 .d-item .d-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d-item .d-kind, .d-item .d-takes, .d-item .d-cost { font-size: 10px; color: var(--fg3); }
+.d-item .d-kind, .d-item .d-takes, .d-item .d-cost { font-size: 11px; color: var(--fg3); }
 .d-item .d-takes { grid-column: 1; }
 .d-item .d-cost { grid-column: 2 / 4; text-align: right; }
 .d-item .badge, .d-node .badge { font-size: 10px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--fg3); }
@@ -29,7 +29,7 @@
 .d-node.picked { border-color: var(--accent); color: var(--fg); }
 .d-node-head { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
 .d-node-head .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d-sock { position: absolute; font-size: 10px; color: var(--fg3); }
+.d-sock { position: absolute; font-size: 11px; color: var(--fg3); }
 .d-sock.in { left: 10px; }
 .d-sock.out { right: 10px; }
 .d-sock .react-flow__handle { width: 8px; height: 8px; }
@@ -40,7 +40,7 @@
 .react-flow__handle.t-frames { background: #9b7fd9; }
 .react-flow__handle.t-mask { background: #8c8c8c; }
 /* K3c: editing — a held take, the Inspector */
-.d-held { font-size: 9px; color: var(--accent); }
+.d-held { font-size: 10px; color: var(--accent); }
 .react-flow__handle.t-any { background: var(--fg3); }
 .react-flow__node.selected .d-node { box-shadow: 0 0 0 2px var(--accent); }
 .d-insp { overflow: auto; }
@@ -56,7 +56,7 @@
 .d-wire { color: var(--fg2); }
 .d-wire span { color: var(--fg3); }
 .d-takes-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.d-take { position: relative; width: 56px; height: 40px; padding: 0; border: 2px solid transparent; border-radius: var(--radius); background: var(--bg0); overflow: hidden; color: var(--fg3); font-size: 10px; }
+.d-take { position: relative; width: 56px; height: 40px; padding: 0; border: 2px solid transparent; border-radius: var(--radius); background: var(--bg0); overflow: hidden; color: var(--fg3); font-size: 11px; }
 .d-take img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .d-take small { position: absolute; right: 2px; bottom: 0; color: var(--fg); text-shadow: 0 0 2px #000; }
 .d-take.shown { border-color: var(--line2); }
@@ -70,5 +70,5 @@
 .d-keytrack input[type=range] { flex: 1; min-width: 0; }
 .d-keymark { position: absolute; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: var(--accent); cursor: pointer; }
 /* K8b: a copy of a Library item, and its mark when the item moved on */
-.d-node .d-lib { white-space: nowrap; margin-left: 4px; padding: 0 4px; font-size: 9.5px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg3); }
+.d-node .d-lib { white-space: nowrap; margin-left: 4px; padding: 0 4px; font-size: 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg3); }
 .d-node .d-lib.newer { border-color: var(--accent); color: var(--accent); }

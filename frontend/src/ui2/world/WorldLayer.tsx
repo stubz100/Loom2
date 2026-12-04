@@ -8,6 +8,7 @@ import { Box, MapPin, Palette, PenLine, User } from 'lucide-react'
 import { lazy, memo, Suspense, useEffect } from 'react'
 import { api } from '../../api/client'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
+import { Help } from '../../frame/Help'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { useSession } from '../../store/session'
@@ -104,6 +105,35 @@ function Header() {
     </div>
   )
 }
+
+/** JF6 (review J33, RQ3): Make's left column — the version's own pictures (its hero, references, A-pose and rig pictures, a set picture) as
+ *  tiles, picked and right-clicked as in the Bin, so what the form is made from stays in view while Properties scrolls (D217). */
+const OWN_ROLES = ['hero', 'reference', 'a_pose_front', 'a_pose_back', 'a_pose_side', 'hand_picture', 'feet_picture', 'set_picture']
+function VersionPictures() {
+  const bin = useWorld((s) => s.bin)
+  const rank = (it: BinItem) => Math.min(...it.roles.map((r) => (OWN_ROLES.includes(r) ? OWN_ROLES.indexOf(r) : 99)))
+  const own = (bin?.items ?? []).filter((it) => it.roles.some((r) => OWN_ROLES.includes(r))).sort((a, b) => rank(a) - rank(b))
+  if (!own.length) return <span className="hint">no pictures picked yet <Help text="The hero, the references and the A-pose pictures show here once picked — right-click a picture in the Bin (centre) to pick it." /></span>
+  return <div className="w-own" data-testid="world-own-pictures">{own.map((it) => <OwnTile key={it.asset.id} it={it} />)}</div>
+}
+
+const ROLE_WORDS: Record<string, string> = { hero: 'the hero', reference: 'a reference', a_pose_front: 'the A-pose front', a_pose_back: 'the A-pose back',
+  a_pose_side: 'the A-pose side', hand_picture: 'the hand picture', feet_picture: 'the feet picture', set_picture: 'the set picture' }
+/** A tile of Make's left column — picked and right-clicked as the Bin's (its menu is the creation's), named by its role, not a second Bin tile
+ *  (no data-id: the Bin's grid stays the one place a picture's tile is found by id). */
+const OwnTile = memo(function OwnTile({ it }: { it: BinItem }) {
+  const sel = useWorld((s) => s.selected === it.asset.id)
+  const role = it.roles.find((r) => ROLE_WORDS[r]) ?? 'reference'
+  const menu = (): MenuItem[] => [{ cmd: 'world.mode.edit' }, { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
+    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { sep: true }, { cmd: 'world.creation.back' }]
+  return (
+    <button className={`w-own-tile${sel ? ' selected' : ''}`} data-own={it.asset.id} aria-label={ROLE_WORDS[role]} title={it.asset.prompt_text ?? ROLE_WORDS[role]}
+      onClick={() => useWorld.getState().select(sel ? null : it.asset.id)} onContextMenu={(e) => { useWorld.getState().select(it.asset.id); showMenu(e, menu()) }}>
+      <img src={api.thumbUrl(it.asset.id, 256)} alt="" draggable={false} />
+      <span className="w-badge" aria-hidden="true">{BADGE[role] ?? ''}</span>
+    </button>
+  )
+})
 
 /** K83: a tile re-draws only when its own item or selection changes — a sheet keystroke re-rendered the whole grid. */
 const Tile = memo(function Tile({ it }: { it: BinItem }) {
@@ -232,7 +262,7 @@ export function WorldLayer() {
       <Rail />
       {classRail ? <>
         <section className="w-left"><Header /><ModeSwitch />{mode === 'clay' && <ClayTabs />}<div className="w-panel">{mode === 'edit' ? <Part label="Edit" quiet="line"><EditColumn /></Part>
-          : mode === 'clay' ? <Part label="Clay" quiet="line"><WorldClayColumn /></Part> : null}</div></section>{/* K9c (D217): Make's form and the builder are Properties' Entity tab */}
+          : mode === 'clay' ? <Part label="Clay" quiet="line"><WorldClayColumn /></Part> : <VersionPictures />}</div></section>{/* K9c (D217): Make's form and the builder are Properties' Entity tab */}
         <section className="w-centre" data-mode={mode}>{mode === 'edit' ? <Part label="Edit" fallback={<div className="w-empty">Loading the editor…</div>}><EditCentre /></Part>
           : mode === 'clay' ? <Part label="Clay" fallback={<div className="w-empty">Loading Clay…</div>}><WorldClayCentre empty={<Bin />} /></Part> : <Bin />}</section>
         {mode === 'edit' ? <Part label="Edit" quiet="hide" fallback={<aside className="w-insp" />}><EditInspector /></Part>

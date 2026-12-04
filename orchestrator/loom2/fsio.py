@@ -27,6 +27,12 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def utc_now_fine() -> str:
+    """JF6 (review J37): to the microsecond — for records whose order of making is read back (shots and their Flow nodes, made several in a
+    second). A second-only stamp of the same second sorts before it as text (`+` before `.`), so old records keep their place."""
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
 def new_id(prefix: str, n: int = 8) -> str:
     return f"{prefix}_{uuid.uuid4().hex[:n]}"
 

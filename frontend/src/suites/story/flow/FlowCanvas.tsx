@@ -22,6 +22,10 @@ import { canvasSelection, NODE_LABEL } from './types'
 import { cellsOf, lengthLine, owes, routeOf, staleFrom, STEPS, type CellState, type Step } from '../board'
 import { TriangleAlert } from 'lucide-react'
 
+/** JF6 (review J32): the fit keeps the minimap's corner (bottom right, 105 × 70) and the zoom buttons' (bottom left) clear of the nodes —
+ *  fractions of the pane, less in all than the old 0.2 a side, so a long Flow still fits at the least zoom (pixels did not, the e2e found). */
+const FIT_PADDING = { top: 0.05, left: 0.08, right: 0.15, bottom: 0.12 } as const
+
 const NODE_W = 220
 
 interface StoryData extends Record<string, unknown> { node: FlowNode; thumb: string | null; speaker: string | null; problem: string | null; shotState: string | null; pills: { step: Step; label: string; state: CellState }[] | null
@@ -97,7 +101,7 @@ const nodeTypes = { story: StoryNode }
 function FitBridge() {
   const rf = useReactFlow()
   useEffect(() => {
-    flowView.fit = () => void rf.fitView({ padding: 0.2, maxZoom: 1 })   // W24: one node is not zoomed to 2×
+    flowView.fit = () => void rf.fitView({ padding: FIT_PADDING, maxZoom: 1 })   // W24: one node is not zoomed to 2×
     flowView.centre = () => { const el = document.querySelector('.flow-host'); if (!el) return null; const r = el.getBoundingClientRect(); const p = rf.screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); return { x: Math.round(p.x), y: Math.round(p.y) } }
     flowView.toFlow = (x, y) => { const p = rf.screenToFlowPosition({ x, y }); return { x: Math.round(p.x), y: Math.round(p.y) } }
     return () => { flowView.fit = undefined; flowView.centre = undefined; flowView.toFlow = undefined }
@@ -190,7 +194,7 @@ export function FlowCanvas({ onOpen, paneItems }: { onOpen?: (shotId: string) =>
   }
   return (
     <div className="flow-host" data-testid="flow-canvas" tabIndex={0} onKeyDown={(e) => { storyKey('flow', e.nativeEvent) }}>
-      <ReactFlow<StoryNodeT, Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} minZoom={0.2} maxZoom={2} deleteKeyCode={null} proOptions={{ hideAttribution: true }}
+      <ReactFlow<StoryNodeT, Edge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: FIT_PADDING, maxZoom: 1 }} minZoom={0.2} maxZoom={2} deleteKeyCode={null} proOptions={{ hideAttribution: true }}
         onNodesChange={onNodesChange}
         onSelectionChange={({ nodes: sel }) => sy().setFlowSel(sel.map((x) => x.id))}
         onNodeDragStop={(_e, _n, dragged) => sy().moveNodes(dragged.map((d) => ({ id: d.id, x: Math.round(d.position.x), y: Math.round(d.position.y) })))}

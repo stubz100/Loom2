@@ -33,9 +33,9 @@ export function CastSheet({ p, v }: { p: Profile; v: ProfileVersion }) {
       <textarea id="cast-appearance" rows={3} value={v.appearance} readOnly={!open} aria-label="appearance" onChange={(e) => setSheet({ appearance: e.target.value })}
         placeholder={p.cls === 'place' ? `${p.name}'s look — e.g. a stone quay at dusk, fishing boats, wet cobbles` : p.cls === 'prop' ? `${p.name}'s look — e.g. a brass compass with a cracked glass`
           : `${p.name}'s look — face, hair, build: e.g. a wiry woman in her thirties, cropped black hair, olive skin`} />
-      {worn && <><label htmlFor="cast-outfit">outfit</label>
+      {worn && <><label htmlFor="cast-outfit">outfit <Help text="The default clothes — a shot may wear another (its subject card)." /></label>
         <input id="cast-outfit" type="text" value={v.outfit} readOnly={!open} aria-label="outfit" onChange={(e) => setSheet({ outfit: e.target.value })}
-          placeholder="the default clothes — a shot may wear another (Generate's subject card)" /></>}
+          placeholder="the default clothes" /></>}{/* JF6 (review J33): a placeholder that fits; the rest behind the ? */}
       <label>colours</label>
       <div className="sheet-colours" aria-label="bound colours">
         {colours.map((c, k) => (
@@ -50,9 +50,9 @@ export function CastSheet({ p, v }: { p: Profile; v: ProfileVersion }) {
         {open && colours.length < MAX_COLOURS && <button type="button" className="quiet" title={`Bind a colour to ${p.cls === 'character' ? 'something the character wears or carries' : p.cls === 'prop' ? 'a part of it' : 'a part of the place'} (a hex code before its object in the prompt)`}
           onClick={() => setSheet({ colours: [...colours, { hex: NEW_COLOUR, object: '' }] })}><Plus size={12} /> colour</button>}
       </div>
-      <label htmlFor="cast-marks">marks</label>
+      <label htmlFor="cast-marks">marks <Help text="Distinguishing features — what makes it this one and no other." /></label>
       <input id="cast-marks" type="text" value={v.marks} readOnly={!open} aria-label="marks" onChange={(e) => setSheet({ marks: e.target.value })}
-        placeholder={`distinguishing features — ${MARKS_EG[p.cls] ?? MARKS_EG.character}`} />
+        placeholder={MARKS_EG[p.cls] ?? MARKS_EG.character} />
       <p className="sheet-sent" aria-label="as sent"><span>carried <Help text="What a @mention and every linked subject carry — the sheet's words as the model gets them." /></span> {sent || <i>nothing yet — the model would see only the name</i>}</p>
     </div>
   )

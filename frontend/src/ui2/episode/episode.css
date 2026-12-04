@@ -9,4 +9,4 @@
 .e-mark { display: inline-block; width: 14px; text-align: center; color: var(--fg3); }
 .e-mark.m-done { color: var(--keep); }
 .e-mark.m-stale { color: var(--warn); }
-.e-lock { font-size: 10px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--keep); }
+.e-lock { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--keep); }

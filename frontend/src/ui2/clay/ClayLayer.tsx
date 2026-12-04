@@ -237,7 +237,8 @@ async function setSceneRate(fps: number, scene: { size: { fps?: number }; length
   useStage.getState().setSize({ fps })
 }
 
-/** The Process mode's foot: the level's verb, what the draft still owes, and the way on to Post. */
+/** The Process mode's foot: the level's verb and what the draft still owes. JF6 (review J28, RQ2): the way on to Post is the header's
+ *  Post ▸ only — one place per action. */
 function ProcessFoot() {
   const owed = useShots((x) => x.owed)
   return (
@@ -245,7 +246,6 @@ function ProcessFoot() {
       {owed && <span className="s-owed-work" data-owed={owed.queued} title={owedTitle(owed)}>
         {!!owed.queued && <CommandButton id="shots.performOwed" text label={`Perform the owed layers ▶ · ≈ ${owed.minutes} min on the GPU${owed.extra ? ` with ${owed.extra}` : ''}`} />}
         {owed.items.length > owed.queued && <span className="hint" data-owed-listed={owed.items.length - owed.queued}>{owed.items.length - owed.queued} not queued</span>}</span>}
-      <CommandButton id="clay.toPost" text label="Post ▸" />
     </div>
   )
 }

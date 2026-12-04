@@ -1308,7 +1308,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // half a second: 9 frames at F16
   await perfCardOf(page, 'Layered')                                                                        // D121: the layered route is Performance's
   await expect(page.locator('.s-foot button.primary')).toHaveText(/^Make the final shot/)              // the foot: the final shot's next step
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(dialog).toContainText(/4 layers/)
   await expect(dialog).toContainText(/9 frames/)
   await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText('projected · chosen: the camera moves little')   // CA3: the camera's travel advises — RS6e: preset, the author's to change
@@ -1906,7 +1906,7 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
     h.setFrame(12); h.updateCamera(cam.id, { pos: [cam.pos[0] + 3, cam.pos[1], cam.pos[2] - 1] }); h.keyCamera()
   })
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText(/^projected and filled · chosen: the camera turns \d+°$/)   // D135: the camera's travel advises it — RS6e: the choice preset
   await page.screenshot({ path: 'node_modules/.e2e/pf1-make-confirm.png' })
   await dialog.locator('button.primary').click()
@@ -2784,7 +2784,7 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
   const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
   const before = await shotJobs()
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(dialog).toContainText(/the plate from the built set/)
   await dialog.locator('button.primary').click()
   type FinP = { id: string; frames: number; layers: { id: string; method: string; status: string; frames_done: number; still_asset_id: string | null }[] }
@@ -3119,7 +3119,7 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // 9 frames at F16: one batch
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await dialog.locator('button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   type Lay = { id: string; kind: string; object_id: string | null; status: string; frames_done: number; body: Record<string, unknown> | null; body_hashes: string[]; batches: { job_id: string }[]; job_ids: string[]; guide_asset_id: string | null }
@@ -3374,7 +3374,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   const shotsBefore = await shotJobs()
   await api('PUT', `/story/shots/${made.shot}/versions/v1/source`, { stage_id: made.stage, camera_id: set2.plate_camera_id })   // Shots makes a final through the shot's camera: the picture's
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(dialog).toContainText(/the plate from the picture set's picture/)
   await dialog.locator('button.primary').click()
   type FinP = { id: string; frames: number; layers: { id: string; method: string; status: string; frames_done: number; still_asset_id: string | null }[] }
@@ -4204,7 +4204,7 @@ test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 
   await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
     { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
   await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)                         // PO0 (D204): Scene · Process (K3b: · Draft) — Final is Post
-  await page.locator('[data-testid="clay-shot"] .s-foot button', { hasText: 'Post ▸' }).click()
+  await page.locator('[data-testid="clay-shot"] button', { hasText: 'Post ▸' }).click()   // JF6 (J28, RQ2): the header's, the one way on
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect(page.locator('nav.tabs button.tab.active')).toHaveAttribute('data-layer', 'post')
   await expect(page.locator('[data-testid="post-header"]')).toContainText(`Lantern ${tag}`)
@@ -4739,7 +4739,7 @@ test("view layers (K7a, proto03 17): a crate put in a new view layer from its In
   // the final: Main without the crate, the crate's view layer alone
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(page.locator('.modal.ask')).toContainText(/4 layers/)
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
@@ -4797,7 +4797,7 @@ test("a Scatter (K7b, proto03 17): added from the Outliner, it draws its figures
   await page.locator('.modal.ask input').fill('Crowd'); await page.locator('.modal.ask button.primary').click()
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await expect(page.locator('.modal.ask')).toContainText(/4 layers/)                                            // the plate, the character, the Crowd, the shadows
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
@@ -5541,7 +5541,7 @@ test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setLength: (n: number) => void } }).__loom2Stage.setLength(192))   // C3 (Q4, F37): the scene lengthened first (8 s), then the range
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 144))
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   const dialog = page.locator('.modal.ask')
   await expect(dialog).toContainText(/3 layers — the plate with 1 figure on it, 1 exact figure/)
   await dialog.locator('button.primary').click()
@@ -5782,7 +5782,7 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   // the Final shot's plate shares the Still's pick
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 8))
   await perfCardOf(page, 'Layered')
-  await page.locator('.final-section button', { hasText: /^Make the final shot/ }).click()
+  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-testid="final-plate-model"] .model-card.active')).toHaveAttribute('data-model', dev)

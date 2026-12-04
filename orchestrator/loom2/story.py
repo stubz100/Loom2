@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .fsio import StateError, atomic_move, atomic_write_json, new_id, plain_name, read_json, read_json_or, unlink, utc_now
+from .fsio import StateError, atomic_move, atomic_write_json, new_id, plain_name, read_json, read_json_or, unlink, utc_now, utc_now_fine
 from .models import registry
 from .body import Body
 from .origin import JobOrigin
@@ -745,7 +745,7 @@ class FlowNode(BaseModel):
     scene_id: str | None = None                   # RC2c: the scene group it is framed in (`story/flow/scenes.json`)
     own: list[Literal["cast"]] = Field(default_factory=list)   # RC2f: the parts it keeps for itself in its scene (else linked: the scene's)
     revision: int = 0
-    created_at: str = Field(default_factory=utc_now)
+    created_at: str = Field(default_factory=utc_now_fine)   # JF6 (J37): the order shots are made in
     updated_at: str = Field(default_factory=utc_now)
 
     @field_validator("type", mode="before")
@@ -788,7 +788,7 @@ class ShotPart(BaseModel):
     current: str = "v1"
     versions: list[ShotVersion] = Field(default_factory=lambda: [ShotVersion(id="v1")])
     revision: int = 0
-    created_at: str = Field(default_factory=utc_now)
+    created_at: str = Field(default_factory=utc_now_fine)   # JF6 (J37): the order shots are made in
     updated_at: str = Field(default_factory=utc_now)
 
     def version(self, vid: str | None = None) -> ShotVersion:

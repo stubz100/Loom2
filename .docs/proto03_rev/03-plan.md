@@ -21,7 +21,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 | **JF3 · the graph's pictures right** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:17; rig [img/jf3_sheet.jpg](img/jf3_sheet.jpg)) | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
 | **JF4 · adjust last and the command search** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:59; [img/jf4_adjust_last.png](img/jf4_adjust_last.png)) | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
 | **JF5 · tokens, the light theme and the words** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 13:17; [img/jf5-light-clay.png](img/jf5-light-clay.png)) | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
-| **JF6 · layout** | J28, J32–J35, J37 | S–M | per the answers to RQ1–RQ5; screenshots retaken at 1600 and 1366 |
+| **JF6 · layout** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 18:15; [img/jf6-world.png](img/jf6-world.png)) | J28, J32–J35, J37 | S–M | per the answers to RQ1–RQ5; screenshots retaken at 1600 and 1366 |
 
 ## 2. The waves in detail
 
@@ -121,8 +121,12 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 - **Left by JF5 (J29), a vocabulary choice for the author:** "Cast" as a noun — "a Cast prop", "Cast's skeleton", "Cast's Ideas board" — in
   about 60 visible strings, from before D157 / D161 folded Cast into World. They no longer send the author anywhere wrong; whether the word
   goes is a naming decision (World's entities, the character's body) — asked, not done.
-- **Seen in JF4:** Properties' first section heading (World's THE SET) sits half under the tab row — the pane's top padding or the tabs'
-  stacking; check every workspace's Properties at 1600 and 1366.
+- **As built (JF6):** J32 without the fold (its corner kept clear, it covers nothing; a fold would be a command of its own), the padding
+  in fractions (pixels left too little room at the least zoom on a long Flow — the e2e found it); J33's tiles are their own (`OwnTile`, no
+  `data-id`); J37 needed a finer stamp on the server (`fsio.utc_now_fine` for shots and their Flow nodes — three made in one second tied)
+  and one helper for the storyboard and Clay's rail (`board.madeOrder`).
+- **Seen in JF4 — not a fault (JF6):** Properties' first section heading (World's THE SET) seemed half under the tab row; the screenshot had
+  the pane scrolled to its foot, and scrolled content passes under the tabs as it should. Section heads now stick flush inside Properties.
 - **J37** per RQ1: if unwired shots should keep the order they were made in, trace and fix the ordering; otherwise record the rule in the ?.
 - **Tests:** Vitest for J37's order if changed; e2e (alone) for the Flow's fit; screenshots at 1600×1000 and 1366×768 sent to the author.
 

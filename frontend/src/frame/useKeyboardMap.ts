@@ -30,7 +30,8 @@ export function onGlobalKeydown(e: KeyboardEvent): void {
   const menu = command('global.contextMenu'), palette = command('global.palette')
   if (menu && matchesCommand(e, menu)) { e.preventDefault(); openContextMenuAtFocus(); return }
   if (palette && matchesCommand(e, palette)) { e.preventDefault(); usePalette.getState().toggle(); return }
-  if (usePalette.getState().open) return
+  // JF4 (review J11): the search's list owns its keys only while the focus is in it — never just because it is drawn
+  if (usePalette.getState().open && (e.target as HTMLElement | null)?.closest?.('[data-testid="command-search"]')) return
   if (inField) return
   if ((e.ctrlKey || e.metaKey) && handleKeyFor('global', e)) return
   if (e.key === 'Escape') {

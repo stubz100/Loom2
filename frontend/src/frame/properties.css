@@ -10,6 +10,6 @@
 /* K9f: adjust last — the last run's form at the foot, folded */
 .adjust-last { position: sticky; bottom: 0; margin-top: auto; border-top: 1px solid var(--line); background: var(--bg1); padding: 6px 12px; display: flex; flex-direction: column; gap: 6px; max-height: 60%; overflow: auto; }
 .adjust-head { display: flex; align-items: center; gap: 6px; }
-.adjust-head .link { flex: 1; text-align: left; background: none; border: none; color: var(--fg2); cursor: pointer; padding: 0; font: inherit; font-size: 12px; }
+.adjust-head .link { flex: 1; text-align: left; justify-content: flex-start;   /* JF4: a CommandButton now */ background: none; border: none; color: var(--fg2); cursor: pointer; padding: 0; font: inherit; font-size: 12px; }
 .adjust-head .link:hover { color: var(--fg1); }
 .adjust-head .quiet { padding: 0 4px; min-height: 0; }

@@ -10,6 +10,7 @@ import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import type { BatchPlan, Composition, Final, FinalOwed, RenderSettings, StageDoc, StageObject } from '../../api/types'
 import { useComposition } from '../animate/compositionStore'
 import { askConfirm, askConfirmChoose, useSession } from '../../store/session'
+import { adjustKey, ranOn } from '../../frame/adjustLast'
 import type { Keypoint } from './passes'
 import { forLabel, useMakeFor } from '../../store/origin'
 import { useStory } from '../story/storyStore'
@@ -595,6 +596,7 @@ export const useFinals = create<FinalsState>((set, get) => ({
       if (draft) { const { [`${id}:${layer}`]: _gone, ...rest } = get().performDraft; set({ performDraft: rest }) }
       const how = opts?.stage ? 'staged' : 'queued'
       useSession.getState().toast(opts?.fromBatch ? `${l.name}: from batch ${opts.fromBatch + 1} of ${r.batches} again with a new seed — ${how}` : performedText(l.name, r, how), 'info')
+      ranOn(adjustKey.perform(id, layer))                                             // JF4 (review J13): remembered once it ran, not by the click
       await get().load()
       void get().loadPlan(id)
     } catch (e) { useSession.getState().toast(`Perform ${l.name}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error') }

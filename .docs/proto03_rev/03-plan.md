@@ -19,7 +19,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 | **JF1 · nothing outside its folder** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:06) | J1, J2, and the sweep for their class | S | the attacks below are refused by tests; the sweep's list is in the journal entry |
 | **JF2 · one job at a time** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:51) | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
 | **JF3 · the graph's pictures right** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:17; rig [img/jf3_sheet.jpg](img/jf3_sheet.jpg)) | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
-| **JF4 · adjust last and the command search** | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
+| **JF4 · adjust last and the command search** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:59; [img/jf4_adjust_last.png](img/jf4_adjust_last.png)) | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
 | **JF5 · tokens, the light theme and the words** | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
 | **JF6 · layout** | J28, J32–J35, J37 | S–M | per the answers to RQ1–RQ5; screenshots retaken at 1600 and 1366 |
 
@@ -93,6 +93,10 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
   one-face Fill redone as one face; a project change clears the foot; the search closed by a blur and by a pointerdown that calls
   `preventDefault`, and Ctrl+S works after; a bench pick shows Object after Entity was clicked; Episode remounted after an export shows Strip.
   e2e (alone) — the command search's scenario extended: open, click Edit's canvas, Ctrl+1 switches workspace.
+- **As built:** a form *offers* its redo while on screen and the run calls `ranOn` once it ran — so *Make every owed shell* stayed where it is
+  (nothing remembers a click any more). The e2e presses Clay's viewport rather than Edit's canvas (the scenario's own scene). The fourth K9f
+  run (a final layer's performance) was found and fixed the same way. Two faults of the change itself, seen on the screenshot and fixed: a
+  doubled play mark on the redo, a centred fold line.
 
 ### JF5 · tokens, the light theme and the words (J25–J27, J29–J31, J36)
 
@@ -114,6 +118,8 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 - **J34** per RQ4 (recommended: 11 px floor — the 9, 9.5, 10 and 10.5 px rules move to 11 px; badges keep 10 px only where they sit in a
   fixed-size tile).
 - **J35** per RQ5 (recommended: `tabIndex={0}` on the ?, no visual change).
+- **Seen in JF4:** Properties' first section heading (World's THE SET) sits half under the tab row — the pane's top padding or the tabs'
+  stacking; check every workspace's Properties at 1600 and 1366.
 - **J37** per RQ1: if unwired shots should keep the order they were made in, trace and fix the ordering; otherwise record the rule in the ?.
 - **Tests:** Vitest for J37's order if changed; e2e (alone) for the Flow's fit; screenshots at 1600×1000 and 1366×768 sent to the author.
 

@@ -7,10 +7,10 @@ Written 2026-12-04, from the review of 2026-12-03 ([journal](../proto01/90-journ
   RS waves, the Post suite (PO0–PO5b) and proto03's K0–K9.
 - **Found:** 37 items, **J1–J37** — 16 high and 9 low in the code, 4 medium, 7 low and 1 question in the UI.
 - **Fixed:** **JF1** ✓ 2026-12-04 (J1, J2 and the sweep; [journal](../proto01/90-journal.md) 11:06); **JF2** ✓ 2026-12-04 (J3, J10;
-  journal 11:51); **JF3** ✓ 2026-12-04 (J4–J9, J17–J20; journal 12:17, rig met — [img/jf3_sheet.jpg](img/jf3_sheet.jpg)). The plan is
-  [03](03-plan.md): six waves, **JF1–JF6**, the destructive paths first. **Next: JF4** (adjust last and the command search: J11–J16,
-  J21–J24; RQ6 taken as recommended).
-- **Open:** six questions for the author, [04](04-questions.md) (RQ1–RQ6). JF1–JF5 do not wait on them; JF6 does.
+  journal 11:51); **JF3** ✓ 2026-12-04 (J4–J9, J17–J20; journal 12:17, rig met — [img/jf3_sheet.jpg](img/jf3_sheet.jpg)); **JF4** ✓ 2026-12-04 (J11–J16,
+  J21–J24; journal 12:59). The plan is [03](03-plan.md): six waves, **JF1–JF6**, the destructive paths first. **Next: JF5** (tokens, the
+  light theme and the words: J25–J27, J29–J31, J36).
+- **Answered:** RQ1–RQ6, all as recommended (the author, 2026-12-04; [04](04-questions.md) §2). Nothing is open.
 
 ## The documents
 

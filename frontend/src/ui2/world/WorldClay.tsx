@@ -10,7 +10,8 @@ import type { Profile } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { useStory } from '../../suites/story/storyStore'
+import { shellBlocked, useStory } from '../../suites/story/storyStore'
+import { adjustKey } from '../../frame/adjustLast'
 import { Part } from '../Part'
 import { benchShown, CLAY_TABS, useWorld } from './worldStore'
 
@@ -22,6 +23,7 @@ const SelectionInspector = lazy(() => import('../../suites/stage/StageParts').th
 const SkeletonBench = lazy(() => import('../../suites/stage/SkeletonBench'))
 const SkeletonParts = lazy(() => import('../../suites/stage/SkeletonBench').then((m) => ({ default: m.SkeletonParts })))
 const RigPanel = lazy(() => import('../../suites/stage/RigPanel'))
+const ClayPickReporter = lazy(() => import('./clayPick'))                   // JF4 (J15): the bench's pick for Properties
 const CastBody = lazy(() => import('../../suites/story/CastBody').then((m) => ({ default: m.CastBody })))
 const PropModel = lazy(() => import('../../suites/story/CastParts').then((m) => ({ default: m.PropModel })))
 const AnimTestForm = lazy(() => import('../../suites/story/AnimTestForm').then((m) => ({ default: m.AnimTestForm })))   // RS2c: the turn test's run form
@@ -69,12 +71,20 @@ function MakeShells() {
     title={`${owed.map((x) => x.p.name).join(', ')} — Pixal3D makes each shell from its A-pose picture in the background; a scene's figure wears it when it lands (D183)`}>Make every owed shell ({owed.length})</button>
 }
 
-/** K9f (proto03 19 §4): the shell's form at Properties' foot for the version it last made — its ▶ makes that version's shell again. */
+/** JF4 (review J12): why the shell cannot be made again now — cast.shell.make's check for that version. */
+function shellAgainWhy(pid: string, vid: string): string | null {
+  const v = useStory.getState().profiles.find((x) => x.id === pid)?.versions.find((x) => x.id === vid)
+  if (!v) return 'the version is gone'
+  if (!useSession.getState().capabilities?.mesh?.model_id) return 'no image-to-3D model in this build'
+  return shellBlocked(v)
+}
+
+/** K9f (proto03 19 §4): the shell's form at Properties' foot for the version it last made — its ▶ (adjust.redo) makes it again. */
 function LastShell({ pid, vid }: { pid: string; vid: string }) {
   const p = useStory((s) => s.profiles.find((x) => x.id === pid))
   const v = p?.versions.find((x) => x.id === vid)
   if (!p || !v) return <span className="hint">The version is gone.</span>
-  return <MeshRunForm p={p} v={v} testId="shell-run-form-last"><button type="button" className="primary" data-adjust-run onClick={() => void useStory.getState().makeShell({ pid, vid })}>Make {p.name}'s shell ▶</button></MeshRunForm>
+  return <MeshRunForm p={p} v={v} testId="shell-run-form-last"><CommandButton id="adjust.redo" className="primary adjust-redo" text label={`Make ${p.name}'s shell ▶`} /></MeshRunForm>
 }
 
 /** The entity's builder — the body with its fit and shell; a prop's model and height; a place's set. K9c (D217): Properties' Entity tab. */
@@ -90,7 +100,8 @@ function Builder({ p, v }: { p: Profile; v: Version }) {
       {p.cls === 'character' && <Part label="The body" quiet="line"><section className="w-build-body"><h3>Body <Help text="The figure Clay draws the character with: its height, build and proportions fitted to the A-pose front (picked in Make), its shell (the 3D model of the A-pose) and its skeleton." /></h3>
         <CastBody p={p} v={v} />
         <h3>Shell <Help text="The 3D model of the A-pose front, made in the background: the clay the character's figures are drawn in. The form is what runs — also when a fitted body queues the shell by itself (D183)." /></h3>
-        <MeshRunForm p={p} v={v} testId="shell-run-form" adjust={{ key: `shell:${p.id}:${v.id}`, label: 'Make the shell ▶', thing: p.name, Form: () => <LastShell pid={p.id} vid={v.id} /> }}><CommandButton id="cast.shell.make" text /><MakeShells /></MeshRunForm>
+        <MeshRunForm p={p} v={v} testId="shell-run-form" adjust={{ key: adjustKey.shell(p.id, v.id), label: 'Make the shell ▶', thing: p.name, Form: () => <LastShell pid={p.id} vid={v.id} />,
+          redo: { label: 'Make the shell again ▶', why: () => shellAgainWhy(p.id, v.id), run: () => void useStory.getState().makeShell({ pid: p.id, vid: v.id }) } }}><CommandButton id="cast.shell.make" text /><MakeShells /></MeshRunForm>
         <h3>Test <Help text="The turn test: the figure turning on the spot, performed from the A-pose on the shots' own guide — a GPU job; its cost is asked first." /></h3>
         <AnimTestForm p={p} v={v}><CommandButton id="story.cast.testAnimRef" text /></AnimTestForm></section></Part>}
       {p.cls === 'prop' && <Part label="The model" quiet="line"><PropModel p={p} v={v} /></Part>}
@@ -119,10 +130,10 @@ export function WorldClayCentre({ empty }: { empty: React.ReactNode }) {
   const can = benchShown(p, v, tab)
   const key = p && v ? `${p.id}/${v.id}` : null
   useEffect(() => { if (tab !== 'skeleton' && !lineup && can) void useWorld.getState().ensureBench() }, [key, tab, lineup, can])
-  if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" fallback={<div className="w-empty">Loading the bench…</div>}><div className="w-skeleton" data-testid="world-skeleton"><SkeletonBench /></div></Part>
+  if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" fallback={<div className="w-empty">Loading the bench…</div>}><div className="w-skeleton" data-testid="world-skeleton"><SkeletonBench /></div><Suspense fallback={null}><ClayPickReporter skeleton /></Suspense></Part>
   if (!lineup && !can) return <>{empty}</>
   if (!lineup && benchFor !== key) return <div className="w-empty">Opening the bench…</div>
-  return <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="world-clay" data-lineup={lineup || undefined}><ClayStage /></div></Suspense>
+  return <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="world-clay" data-lineup={lineup || undefined}><ClayStage /></div><ClayPickReporter skeleton={false} /></Suspense>
 }
 
 /** Clay's Object tab: the skeleton screen's parts, the bench's selected thing (Poses, Bench, the line-up); none on the builder. */

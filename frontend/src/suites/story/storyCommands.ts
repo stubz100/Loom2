@@ -8,7 +8,7 @@ import { goBack, goBackToIdea, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
 import { useAlbum } from '../../store/album'
-import { CLASS_LABEL, latestModelJob, latestTrainJob, modelSource, nodesAfterWithoutPlace, revealClass, sy, ttsJobFor, useStory, type ProfileClass, shellBlocked, fitBlocked } from './storyStore'
+import { CLASS_LABEL, setBusyFor, latestModelJob, latestTrainJob, modelSource, nodesAfterWithoutPlace, revealClass, sy, ttsJobFor, useStory, type ProfileClass, shellBlocked, fitBlocked } from './storyStore'
 import { forShot, makeClipFor, makeFrameFor, makeTarget, speakersOf } from './makeFor'
 import { runStale, staleOf } from './runStale'
 import type { FlowNode, Profile, SceneOut, Shot, ShotVersion } from '../../api/types'
@@ -39,10 +39,7 @@ const version = () => sy().version()
 const openVersion = () => version()?.state === 'open'
 const animRefable = () => { const c = profile()?.cls; return c === 'character' || c === 'prop' }   // CA0: a place has its set picture instead (CW6)
 const isPlace = () => profile()?.cls === 'place'
-/** CW6: the place version's set jobs still running (its fit, a face's Fill). */
-const setJobs = (surface: string) => { const p = profile(); const v = version(); return p && v ? Object.values(useSession.getState().jobs).filter((j) => j.origin?.surface === surface && j.origin?.ref === p.id
-  && (j.origin?.payload as { version?: string } | null)?.version === v.id && !['done', 'failed', 'cancelled'].includes(j.status)) : [] }
-const setBusy = () => setJobs('set_fit').length > 0 || setJobs('set_fill').length > 0 || setJobs('place_things_clean').length > 0 || !!version()?.place_set?.faces.some((f) => f.fill_job_id)
+const setBusy = () => { const p = profile(), v = version(); return !!p && !!v && setBusyFor(p.id, v.id) }   // JF4: one check, the foot's redo's too
 const fillable = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && (f.bad ?? 0) >= 0.002).map((f) => f.id)
 const toFill = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && !f.filled && (f.bad ?? 0) >= 0.002).map((f) => f.id)
 const picked = () => sy().picked

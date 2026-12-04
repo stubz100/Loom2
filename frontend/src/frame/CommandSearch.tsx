@@ -52,9 +52,11 @@ export function CommandSearch() {
   useEffect(() => { if (focus) { input.current?.focus(); input.current?.select() } }, [focus])
   useEffect(() => {
     if (!open) return
-    const off = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) usePalette.getState().close() }
-    document.addEventListener('mousedown', off)
-    return () => document.removeEventListener('mousedown', off)
+    // JF4 (review J11): a pointerdown outside, in the capture phase — a surface whose own pointerdown calls preventDefault (Edit's canvas,
+    // the cut stage) cancels the mousedown, and the list used to stay open over the page, holding every global key
+    const off = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) usePalette.getState().close() }
+    document.addEventListener('pointerdown', off, true)
+    return () => document.removeEventListener('pointerdown', off, true)
   }, [open])
   const run = (c: Command) => {
     if (!isEnabled(c)) return
@@ -62,7 +64,8 @@ export function CommandSearch() {
     markUsed(c.id); c.run()
   }
   return (
-    <div className="cmd-search" ref={box} data-testid="command-search">
+    <div className="cmd-search" ref={box} data-testid="command-search"
+      onBlur={(e) => { if (!box.current?.contains(e.relatedTarget as Node | null)) usePalette.getState().close() }}>{/* JF4 (J11): Tab out closes it */}
       <Search size={13} className="cmd-search-icon" aria-hidden="true" />
       <input ref={input} type="search" value={q} placeholder="Search commands…" aria-label="search commands" title="Find any command by name (Ctrl+K)"
         onFocus={() => usePalette.setState({ open: true })} onChange={(e) => { setQ(e.target.value); setAt(0); usePalette.setState({ open: true }) }}

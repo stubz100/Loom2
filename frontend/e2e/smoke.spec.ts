@@ -6165,6 +6165,13 @@ test("the command search (K9e · proto03 19 §3): a box in the top bar — a cli
   await row.click()
   await expect.poll(cams, { timeout: 15_000 }).toBe(n + 1)
   await expect(box.locator('.cmd-search-list')).toHaveCount(0)
+  // JF4 (review J11): opened again, then a press on the viewport — the list closes and the global keys are the app's again
+  await box.locator('input').click()
+  await expect(box.locator('.cmd-search-list')).toBeVisible()
+  await page.locator('canvas.stage-canvas').click({ position: { x: 60, y: 420 } })                            // open floor, left of the list
+  await expect(box.locator('.cmd-search-list')).toHaveCount(0)
+  await page.keyboard.press('Control+1')
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^World/)
 })
 
 test("adjust last (K9f · proto03 19 §4): a set's Fill ▶ remembered — on another place the foot of Properties says Last: Fill ▶ · the first place's set; unfolded, a value changed and its ▶ fills that place again (new textures, the value kept on it)", async ({ page }) => {
@@ -6196,7 +6203,7 @@ test("adjust last (K9f · proto03 19 §4): a set's Fill ▶ remembered — on an
   await expand.fill(String(was + 4)); await expand.press('Enter')
   await expect.poll(async () => (await v0()).set_run?.fill_expand ?? null, { timeout: 10_000 }).toBe(was + 4)   // kept on the first place
   await page.screenshot({ path: 'node_modules/.e2e/k9f-adjust.png' })
-  await foot.locator('button[data-adjust-run]').click()
+  await foot.locator('button.adjust-redo').click()                                                        // JF4: adjust.redo (RQ6)
   await expect.poll(async () => (await v0()).place_set!.faces.filter((f, i) => f.texture_asset_id && f.texture_asset_id !== before[i]).length, { timeout: 120_000 }).toBe(6)   // a new take on each face
   expect((await api<ProfileLite>('GET', `/story/profiles/${other.id}`)).versions[0].place_set).toBeNull()        // the open place untouched
 })

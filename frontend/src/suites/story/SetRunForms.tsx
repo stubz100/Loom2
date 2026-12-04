@@ -8,9 +8,10 @@ import { Help } from '../../frame/Help'
 import type { Profile } from '../../api/types'
 import { declaredDefaults, paramFields } from '../../frame/params'
 import { RunForm } from '../../frame/RunForm'
-import type { LastRun } from '../../frame/adjustLast'
+import { adjustKey, useAdjustLast, type Offer } from '../../frame/adjustLast'
+import { CommandButton } from '../../frame/CommandButton'
 import { useSession } from '../../store/session'
-import { useStory, type SetRun } from './storyStore'
+import { setBusyFor, useStory, type SetRun } from './storyStore'
 
 type Version = Profile['versions'][number]
 type Card = { id: string; label: string; short?: string; hint?: string | null; presets?: string[]; seconds?: number | null }
@@ -37,21 +38,33 @@ export function SetFitForm({ p, v, children }: { p: Profile; v: Version; childre
 export function SetPaintForm({ p, v, children }: { p: Profile; v: Version; children?: ReactNode }) {
   const run = runOf(v)
   const params = useSession((s) => s.capabilities?.params?.set_run)
-  const adjust: LastRun = { key: `set-paint:${p.id}:${v.id}`, label: 'Fill ▶', thing: `${p.name}'s set`, Form: () => <LastSetPaint pid={p.id} vid={v.id} /> }   // K9f
+  const adjust: Offer = { key: adjustKey.setPaint(p.id, v.id), label: 'Fill ▶', thing: `${p.name}'s set`, Form: () => <LastSetPaint pid={p.id} vid={v.id} />,   // K9f
+    redo: { label: 'Fill again ▶', why: (faces) => fillAgainWhy(p.id, v.id, faces as string[] | undefined),
+      run: (faces) => void import('./setBuilder').then((m) => m.fillSet((faces as string[] | undefined) ?? null, { pid: p.id, vid: v.id, name: p.name })) } }
   return <RunForm testId="set-paint-form" adjust={adjust} models={[]} model={null} onModel={() => undefined} fields={paramFields(params, PAINT)}
     values={{ fill_expand: run.fill_expand, fill_feather: run.fill_feather, clean_feather: run.clean_feather, texel_m: run.texel_m ? +(run.texel_m * 100).toFixed(1) : 0 }}
     onChange={(k, x) => keep(p, v, k === 'texel_m' ? { texel_m: Number(x) >= 0.5 ? Number(x) / 100 : null } : { [k]: x } as Partial<SetRun>)}>{children}</RunForm>
 }
 
-/** K9f (proto03 19 §4): the paint form at Properties' foot for the place it last filled — its ▶ fills that place's filled faces again (a
- *  new take of each, as *Fill this face ▶*), or the set when none is filled yet. */
+/** JF4 (review J12): why the last Fill cannot run again now — its place gone, its set busy (a Fill or fit still on its way), its faces gone. */
+function fillAgainWhy(pid: string, vid: string, faces: string[] | undefined): string | null {
+  const v = useStory.getState().profiles.find((x) => x.id === pid)?.versions.find((x) => x.id === vid)
+  if (!v?.place_set) return 'the place or its set is gone'
+  if (setBusyFor(pid, vid)) return 'the set is still being fitted, filled or cleaned — wait for it'
+  if (faces?.length && !faces.some((f) => v.place_set!.faces.some((x) => x.id === f && x.baked_asset_id))) return 'the faces it filled are gone'
+  return null
+}
+
+/** K9f (proto03 19 §4): the paint form at Properties' foot for the place it last filled — its ▶ (adjust.redo) fills the faces that Fill
+ *  filled again (JF4, review J14: exactly those — a new take of each, another seed). */
 function LastSetPaint({ pid, vid }: { pid: string; vid: string }) {
   const p = useStory((s) => s.profiles.find((x) => x.id === pid))
   const v = p?.versions.find((x) => x.id === vid)
+  const faces = useAdjustLast((s) => s.last?.args) as string[] | undefined
   if (!p || !v) return <span className="hint">The place is gone.</span>
-  const filled = (v.place_set?.faces ?? []).filter((f) => f.filled).map((f) => f.id)          // a new take of what the Fill made (each face again, another seed)
-  return <SetPaintForm p={p} v={v}><button type="button" className="primary" data-adjust-run onClick={() => void import('./setBuilder').then((m) => m.fillSet(filled.length ? filled : null, { pid, vid, name: p.name }))}>
-    {filled.length ? `Fill ${p.name}'s ${filled.length} face${filled.length === 1 ? '' : 's'} again ▶` : `Fill ${p.name}'s set ▶`}</button></SetPaintForm>
+  const n = faces?.length ?? 0
+  return <SetPaintForm p={p} v={v}><CommandButton id="adjust.redo" className="primary adjust-redo" text
+    label={n ? `Fill ${p.name}'s ${n} face${n === 1 ? '' : 's'} again ▶` : `Fill ${p.name}'s set ▶`} /></SetPaintForm>
 }
 
 /** RS2c (D197 G1 / G2, proto02 05 §B22–B25): the sentences the set's jobs add to their prompts — the Fills' and the

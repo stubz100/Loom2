@@ -3,7 +3,7 @@
 // (`meshDraft`) until the run sends and keeps it, so the commands that make a shell from anywhere (the skeleton screen, a ghost figure)
 // run what this form shows. K1b (D210, proto03 11): the rows — label, help, range, choices, default — are `ImageToMesh`'s declarations
 // (orchestrator/loom2/recipes.py, served in /capabilities.params); E14's measured defaults are said there, behind each ?.
-import type { LastRun } from '../../frame/adjustLast'
+import type { Offer } from '../../frame/adjustLast'
 import type { ReactNode } from 'react'
 import type { ParamCaps, Profile } from '../../api/types'
 import { paramDefaults, paramFields } from '../../frame/params'
@@ -29,7 +29,7 @@ function useMeshSettings(p: Pick<Profile, 'id'>, v: Version): MeshSettings {
 
 export function MeshRunForm({ p, v, children, testId, kept, adjust }: { p: Profile; v: Version; children?: ReactNode; testId?: string
   kept?: boolean
-  adjust?: LastRun }) {                                                     // K9f: the shell's run, remembered for adjust last                                                       // RS2b: a change is kept at once (a place: its things' models have no run of their own here)
+  adjust?: Offer }) {                                                     // K9f: the shell's run, remembered for adjust last                                                       // RS2b: a change is kept at once (a place: its things' models have no run of their own here)
   const caps = useSession((s) => s.capabilities?.mesh)
   const params = useSession((s) => s.capabilities?.params?.image_to_mesh)
   const m = useMeshSettings(p, v)

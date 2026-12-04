@@ -8,7 +8,8 @@ import { useSession } from '../../store/session'
 import { bakeKey, type SourceCam } from '../stage/setOverlay'
 import { setFaces, SET_KIND_SIZES, type PlaceSetDoc, type SetKind } from '../stage/placeSet'
 import { addBlock, withoutBlock, type BlockPart } from '../stage/setBlocks'
-import { storeProfile, sy, useStory } from './storyStore'
+import { setBusyFor, storeProfile, sy, useStory } from './storyStore'
+import { adjustKey, ranOn } from '../../frame/adjustLast'
 
 type Version = Profile['versions'][number]
 export type PlaceSet = NonNullable<Version['place_set']>
@@ -147,9 +148,11 @@ export async function fillSet(faces: string[] | null = null, target?: { pid: str
   const cur = current()
   const c = target ?? (cur ? { pid: cur.p.id, vid: cur.v.id, name: cur.p.name } : null)
   if (!c) return
+  if (setBusyFor(c.pid, c.vid)) { toast(`Fill the set: ${c.name}'s set is still being fitted, filled or cleaned — wait for it`); return }   // JF4 (review J12)
   try {
     const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/fill', { params: { path: { pid: c.pid, vid: c.vid } }, body: { faces } }))
     toast(`${r.faces.length} face${r.faces.length === 1 ? '' : 's'} of ${c.name}'s set to fill, one after another — about ${Math.max(1, Math.round(r.faces.length * 45 / 60))} min`, 'info')
+    ranOn(adjustKey.setPaint(c.pid, c.vid), r.faces)                              // JF4 (review J13, J14): remembered once it ran, with the faces it filled
   } catch (e) { toast(`Fill the set: ${detail(e)}`) }
 }
 

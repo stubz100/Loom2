@@ -191,6 +191,7 @@ function WorldProperties({ clay }: { clay: boolean }) {
   const bin = useWorld((s) => s.bin)
   const clayTab = useWorld((s) => s.clayTab)
   const lineup = useWorld((s) => s.lineup)
+  const clayPick = useWorld((s) => s.clayPick)
   const p = useStory((s) => s.profiles.find((x) => x.id === s.profileId))
   if (!p) return <Properties place="world" tabs={[]} />
   const facts = <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
@@ -199,7 +200,10 @@ function WorldProperties({ clay }: { clay: boolean }) {
   const tabs = clay
     ? [...(worldClayObject(clayTab, p.cls, lineup) ? [{ id: 'object' as const, body: <WorldClayInspector /> }] : []), entity]
     : [entity, ...(it ? [{ id: 'asset' as const, body: <Creation /> }] : [])]
-  return <Properties place={clay ? `world.clay.${clayTab}` : 'world'} pick={it && binPick ? { tab: 'asset', key: `${p.id}|${it.asset.id}` } : null} tabs={tabs} />
+  // JF4 (review J15, D217): in Clay a bench or skeleton pick shows Object (the key changes with the pick, so a tab chosen by hand holds only until then)
+  const pick = clay ? (clayPick && worldClayObject(clayTab, p.cls, lineup) ? { tab: 'object' as const, key: `${p.id}|${clayPick}` } : null)
+    : it && binPick ? { tab: 'asset' as const, key: `${p.id}|${it.asset.id}` } : null
+  return <Properties place={clay ? `world.clay.${clayTab}` : 'world'} pick={pick} tabs={tabs} />
 }
 
 function ModeSwitch() {

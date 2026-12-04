@@ -79,7 +79,6 @@ export function Shell() {
       <Dock />
       <Toasts />
       <ContextMenuHost />
-      
       {settingsOpen && <SettingsModal />}
       {projectDialog && <ProjectDialog mode={projectDialog} />}
       {helpOpen && <HelpOverlay />}

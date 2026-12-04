@@ -54,3 +54,33 @@ describe('K9e: the box in the top bar', () => {
     expect(usePalette.getState().open).toBe(false)                                                // the list closes after a run
   })
 })
+
+describe('JF4 (review J11): the list never holds the keys once the focus left it', () => {
+  it('Tab out, or a press on a surface that cancels its mousedown, closes it; then the global keys answer again', async () => {
+    const { onGlobalKeydown } = await import('./useKeyboardMap')
+    const { useSession } = await import('../store/session')
+    host = document.createElement('div'); document.body.appendChild(host)
+    const canvas = document.createElement('div')                                  // a surface whose pointerdown calls preventDefault (Edit's canvas)
+    canvas.addEventListener('pointerdown', (e) => e.preventDefault())
+    canvas.tabIndex = 0
+    document.body.appendChild(canvas)
+    const root = createRoot(host)
+    act(() => root.render(<CommandSearch />))
+    const input = host.querySelector<HTMLInputElement>('input[type="search"]')!
+    act(() => input.focus())
+    expect(usePalette.getState().open).toBe(true)
+    act(() => canvas.focus())                                                    // Tab out: the focus left the box
+    expect(usePalette.getState().open).toBe(false)
+    act(() => input.focus())
+    expect(usePalette.getState().open).toBe(true)
+    act(() => { canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })) })
+    expect(usePalette.getState().open).toBe(false)                               // closed by the capture-phase listener
+    usePalette.setState({ open: true })                                          // even drawn open, a key from outside the box is the app's
+    useSession.setState({ helpOpen: true } as never)
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(ev, 'target', { value: canvas })
+    onGlobalKeydown(ev)
+    expect(useSession.getState().helpOpen).toBe(false)                           // Escape closed the help: the search did not swallow it
+    act(() => root.unmount()); canvas.remove()
+  })
+})

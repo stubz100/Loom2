@@ -1,7 +1,7 @@
 // D111 (PS5): the final shot in Animate's Shot section — *Make the final shot…* splits the finished scene into layers (their passes rendered
 // here and stored with the final); the stage's finals listed with their layers. PS5b: the plate's still (*Make the plate*) and its
 // projection along the camera path, which runs here when the still lands. PS5c–f add the characters, mattes, assembly and re-takes.
-import type { LastRun } from '../../frame/adjustLast'
+import { adjustKey, type Offer } from '../../frame/adjustLast'
 import { useEffect, useMemo, useState } from 'react'
 import { Help } from '../../frame/Help'
 import { api, http, unwrap } from '../../api/client'
@@ -106,6 +106,21 @@ function LastPerform({ fid, lid }: { fid: string; lid: string }) {
   return <PerformForm f={f} l={l} working={l.status === 'queued' || l.status === 'running'} />
 }
 
+/** JF4 (review J12): why the layer cannot be performed again now; and the run, as the form's ▶ makes it (the form's seed, else the next). */
+function performAgainWhy(fid: string, lid: string): string | null {
+  const l = useFinals.getState().finals.find((x) => x.id === fid)?.layers.find((x) => x.id === lid)
+  if (!l) return 'the layer is gone'
+  if (l.status === 'queued' || l.status === 'running') return 'it is being performed'
+  if (!useSession.getState().capabilities?.stage?.animate) return 'no pose-driven model in this build'
+  return null
+}
+function performAgain(fid: string, lid: string): void {
+  const st = useFinals.getState()
+  const l = st.finals.find((x) => x.id === fid)?.layers.find((x) => x.id === lid)
+  if (!l) return
+  void st.perform(fid, lid, st.performDraft[`${fid}:${lid}`]?.seed ?? (l.batches.length ? l.seed + 1 : undefined))
+}
+
 /** RS6d (D197 G2, A31 · B25): a character layer's performance form — Wan Animate's tile, its preset, how hard the pose holds it, the view it
  *  is performed from (auto: chosen by the frames) and the words after the sheet, with the seed; kept on the layer as it runs (Q16). */
 function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: boolean }) {
@@ -121,7 +136,8 @@ function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: bool
   const values = { ...now.settings, seed: now.seed ?? (l.batches.length ? l.seed + 1 : l.seed) } as unknown as Record<string, number | string>
   const set = (key: string, value: number | string) => useFinals.getState().setPerformDraft(f.id, l.id, key === 'seed' ? { ...now, seed: Number(value) }
     : { ...now, settings: { ...now.settings, [key]: key === 'tail' && !String(value).trim() ? (caps.perform?.tail ?? '') : value } as PerformSettings })
-  const adjust: LastRun = { key: `perform:${f.id}:${l.id}`, label: l.batches.length ? 'Re-take ▶' : 'Perform ▶', thing: l.name, Form: () => <LastPerform fid={f.id} lid={l.id} /> }   // K9f
+  const adjust: Offer = { key: adjustKey.perform(f.id, l.id), label: l.batches.length ? 'Re-take ▶' : 'Perform ▶', thing: l.name, Form: () => <LastPerform fid={f.id} lid={l.id} />,   // K9f
+    redo: { label: 'Re-take with these ▶', why: () => performAgainWhy(f.id, l.id), run: () => performAgain(f.id, l.id) } }   // JF4: as the form's own ▶ (the foot shows that one)
   return <RunForm testId="perform-form" adjust={adjust} models={[{ id: caps.model_id, label: caps.label, health: caps.health, seconds: caps.seconds ?? null, measured: true }]} model={caps.model_id} onModel={() => undefined}
     fields={fields} values={values} onChange={set}>
     <button type="button" className="quiet" disabled={working} onClick={() => void useFinals.getState().perform(f.id, l.id, now.seed ?? (l.batches.length ? l.seed + 1 : undefined))}>

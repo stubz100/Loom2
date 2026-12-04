@@ -55,7 +55,7 @@ describe('RS2: the image → 3D run form', () => {
   })
 
   it("a change is the version's draft, and the make sends it as the job's settings", async () => {
-    const p = prof(v())
+    const p = prof(v({ body_points: { nose: [0, 0] } } as never))                                        // JF4: a body fitted to the A-pose (makeShell checks shellBlocked)
     useStory.setState({ profiles: [p], profileId: 'prf_1', versionId: 'v1' })
     const h = mount(p)
     act(() => { [...h.querySelectorAll<HTMLButtonElement>('[data-field="resolution"] button')].find((b) => b.textContent === '1536')!.click() })

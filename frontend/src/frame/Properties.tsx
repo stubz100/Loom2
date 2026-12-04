@@ -7,7 +7,8 @@ import { create } from 'zustand'
 import { http, unwrap } from '../api/client'
 import { useSession } from '../store/session'
 import { SCENE_SECONDS_MAX } from '../suites/stage/sceneLength'
-import { forgetRun, InAdjustFoot, useAdjustLast } from './adjustLast'
+import { InAdjustFoot, useAdjustLast } from './adjustLast'
+import { CommandButton } from './CommandButton'
 import { Help } from './Help'
 import './properties.css'
 
@@ -78,20 +79,19 @@ export function Properties({ place, tabs, pick = null, className }: { place: str
 }
 
 /** K9f (proto03 19 §4, 03 §12): adjust last — the last run's form, folded at the foot while it is not on screen; unfolded, the same form
- *  bound to the thing it ran on (its ▶ runs there again, a new take). ✕ forgets it. */
+ *  bound to the thing it ran on (its ▶ runs there again, a new take). ✕ forgets it. JF4 (review J23): the fold and ✕ are commands
+ *  (`adjust.unfold`, `adjust.forget`), the form's ▶ `adjust.redo`. */
 function AdjustLastFoot() {
   const last = useAdjustLast((s) => s.last)
   const shown = useAdjustLast((s) => (s.last ? (s.shown[s.last.key] ?? 0) > 0 : false))
-  const [open, setOpen] = useState<string | null>(null)                       // the key unfolded (another run folds it again)
+  const unfolded = useAdjustLast((s) => s.open)
   if (!last || shown) return null
-  const unfolded = open === last.key
   const Form = last.Form
   return (
     <div className="adjust-last" data-testid="adjust-last" data-key={last.key}>
       <div className="adjust-head">
-        <button type="button" className="link" aria-expanded={unfolded} title="The last run's form — change a value and run it again on the same thing" onClick={() => setOpen(unfolded ? null : last.key)}>
-          {unfolded ? '▾' : '▸'} Last: {last.label} · {last.thing}</button>
-        <button type="button" className="quiet" aria-label="forget the last run" title="Forget the last run" onClick={forgetRun}>✕</button>
+        <CommandButton id="adjust.unfold" className="link" text label={`${unfolded ? '▾' : '▸'} Last: ${last.label} · ${last.thing}`} />
+        <CommandButton id="adjust.forget" className="quiet" size={13} />
       </div>
       {unfolded && <InAdjustFoot.Provider value={true}><div className="adjust-body"><Form /></div></InAdjustFoot.Provider>}
     </div>

@@ -48,4 +48,14 @@ is also why they skip their checks (J12).
 
 ## 2. Answers
 
-None yet.
+2026-12-04, the author: "I'll go with your recommendations" (for RQ6 and the GPU check, before JF3) and "I'd go with your recommendations
+regarding the questions" (RQ1–RQ5, after JF3). Every question takes its recommended answer:
+
+- **RQ1 (a):** unwired shots keep the order they were made in.
+- **RQ2 (a):** *Make the final shot* only in Process's foot; the Render row shows the state on one line; *Post ▸* only in the header.
+- **RQ3 (a):** the version's pictures (hero, references, A-pose slots) as tiles in World's left column.
+- **RQ4 (a):** an 11 px floor; badges in fixed-size tiles excepted at 10 px.
+- **RQ5 (a):** the ? focusable, no change on screen — D116 holds as written, no new decision.
+- **RQ6 (a):** adjust last's buttons are commands with an `inspector` placement.
+
+No answer changes a recorded decision, so none becomes a D-number.

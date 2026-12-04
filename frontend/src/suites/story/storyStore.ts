@@ -7,6 +7,7 @@ import { create } from 'zustand'
 import { type ApiError, api, http, unwrap } from '../../api/client'
 import type { CastReadiness, Clip, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
 import { askConfirm, useSession } from '../../store/session'
+import { adjustKey, ranOn } from '../../frame/adjustLast'
 import { useLibrary } from './libraryStore'
 import { startPlay, stepPlay, type PlayState } from './flow/play'
 import { spineEdges, spineRow, spineTodo } from './episodeVerbs'
@@ -782,11 +783,14 @@ export const useStory = create<StoryState>()((set, get) => {
       const p = target ? get().profiles.find((x) => x.id === target.pid) : get().profile()
       const v = target ? p?.versions.find((x) => x.id === target.vid) : get().version()
       if (!p || !v) return
+      const blocked = shellBlocked(v)                                                // JF4 (review J12): the command's check, for any target
+      if (blocked) { toast(`Shell: ${blocked}`); return }
       try {
         const draft = get().meshDraft[meshKey(p.id, v.id)]                           // RS2: what the run form shows (none: what the version keeps)
         await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/shell', { params: { path: { pid: p.id, vid: v.id } }, ...(draft ? { body: draft } : {}) } as never))
         if (draft) set({ meshDraft: Object.fromEntries(Object.entries(get().meshDraft).filter(([k]) => k !== meshKey(p.id, v.id))) })
         useSession.getState().toast(`Making ${p.name}'s shell in the background — the 3D model of the animation reference, about four minutes; the bench shows it when it lands`, 'info')
+        ranOn(adjustKey.shell(p.id, v.id))                                           // JF4 (review J13): the run remembers itself, once it ran
       } catch (e) { toast(`Shell: ${detail(e)}`) }
     },
     setShell: async (assetId) => {
@@ -1466,6 +1470,15 @@ export function styleFor(choice: string | null | undefined): string | null {
 }
 
 /** The profiles Generate's @ picker offers (loaded on first ask). */
+/** JF4 (review J12): the place version's set jobs still on their way (its fit, a Fill, a clean) — what greys Fill ▶, its redo and the set's
+ *  other verbs (storyCommands' setBusy is this for the open version). */
+export function setBusyFor(pid: string, vid: string): boolean {
+  const on = Object.values(useSession.getState().jobs).some((j) => ['set_fit', 'set_fill', 'place_things_clean'].includes(j.origin?.surface ?? '') && j.origin?.ref === pid
+    && (j.origin?.payload as { version?: string } | null)?.version === vid && !['done', 'failed', 'cancelled'].includes(j.status))
+  const v = useStory.getState().profiles.find((x) => x.id === pid)?.versions.find((x) => x.id === vid)
+  return on || !!v?.place_set?.faces.some((f) => f.fill_job_id)
+}
+
 /** CS2 / CS3: the points of the Cast version a shell asset is (its reference's SDPose read) — proxy.ts binds the shell in that stance. */
 type ShellVersion = Pick<Profile['versions'][number], 'anim_ref_asset_id' | 'body_points' | 'body_fit_from' | 'anim_ref_note' | 'shell_asset_id' | 'shell_from'>
 /** D139 (story.py shell_blocked): why the version's shell cannot be made from its animation reference now — the shell is made only from an

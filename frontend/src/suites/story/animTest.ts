@@ -5,6 +5,7 @@
 import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import { askConfirm, useSession } from '../../store/session'
 import { meshKey, useStory } from './storyStore'
+import { adjustKey, ranOn } from '../../frame/adjustLast'
 import { navigate } from '../../frame/router'
 
 const secs = (s: number | null | undefined) => (s == null ? 'unmeasured' : s < 90 ? `≈ ${Math.round(s)} s` : `≈ ${Math.round(s / 60)} min`)
@@ -26,6 +27,7 @@ export async function testAnimRef(target?: { pid: string; vid: string }): Promis
     toast('Drawing the turn…', 'info')
     await runAnimTest(p.id, v.id)
     toast(`${p.name}'s test animation is queued — the clip lands on the candidates page and beside the reference`, 'success')
+    ranOn(adjustKey.turnTest(p.id, v.id))                                          // JF4 (review J13): after the confirm and the queue, never before
   } catch (e) { toast(`Test animation: ${(e as ApiError).detail ?? e}`, 'error') }
 }
 

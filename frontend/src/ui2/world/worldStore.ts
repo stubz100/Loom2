@@ -96,6 +96,7 @@ interface WorldState {
   setMode: (mode: 'make' | 'edit' | 'clay') => void
   clayTab: ClayTab                                                        // RS1: the part of Clay shown
   lineup: boolean                                                         // RS1: the bench shows the class's line-up, not the entity's own bench
+  clayPick: string                                                        // JF4 (review J15): Clay's bench / skeleton pick, as a key ('' none; clayPick.tsx)
   benchFor: string | null                                                 // RS1: the entity version whose bench the stage store holds (profile/version), 'lineup' for the line-up
   setClayTab: (tab: ClayTab) => void
   /** RS1: the entity's 3D — World on it, in Clay, on the part named (every old way into Clay's Library lands here). */
@@ -115,7 +116,7 @@ interface WorldState {
 }
 
 export const useWorld = create<WorldState>()((set, get) => ({
-  rail: placeOfHash(location.hash)?.rail ?? 'character', bin: null, binFor: null, loading: false, selected: null, binPick: false, filter: 'all', mode: 'make', free: null, clayTab: 'build', lineup: false, benchFor: null,
+  rail: placeOfHash(location.hash)?.rail ?? 'character', bin: null, binFor: null, loading: false, selected: null, binPick: false, filter: 'all', mode: 'make', free: null, clayTab: 'build', lineup: false, benchFor: null, clayPick: '',
   setMode: (mode) => {
     const st = useStory.getState(), p = st.profile()
     if (mode === 'clay' && !p) return
@@ -271,3 +272,10 @@ export function startWorld(): () => void {
   })
   return () => { offSession(); offStory(); offSkel(); offRecords(); offNav(); window.removeEventListener('hashchange', onHash) }
 }
+
+/** JF4 (review J15): the bench's selection as a key: '' when nothing is picked (Properties keeps the tab chosen by hand). */
+export function benchPickKey(s: { selected: string | null; selectedCamera: string | null; selectedLine: unknown; stageSelected: boolean }): string {
+  const parts = [s.selected ?? '', s.selectedCamera ?? '', s.selectedLine != null ? JSON.stringify(s.selectedLine) : '', s.stageSelected ? 'stage' : '']
+  return parts.some(Boolean) ? `bench:${parts.join('|')}` : ''
+}
+

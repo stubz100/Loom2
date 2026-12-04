@@ -1297,7 +1297,11 @@ function NodeFields({ n }: { n: FlowNode }) {
 export function EpisodeProperties() {
   const sel = useSequence((s) => s.selected)
   const lastExport = useSequence((s) => s.lastExport)
-  useEffect(() => { if (lastExport) showTab('episode', 'output') }, [lastExport])
+  const seen = useRef(lastExport)                                               // JF4 (review J16): the export present at mount is not news —
+  useEffect(() => {                                                            // only one landing while Episode is open shows Output
+    if (lastExport && lastExport !== seen.current) showTab('episode', 'output')
+    seen.current = lastExport
+  }, [lastExport])
   return <Properties place="episode" pick={sel != null ? { tab: 'strip', key: String(sel) } : null}
     tabs={[{ id: 'strip', body: <Pane><Inspector /></Pane> }, { id: 'output', body: <Pane><SequenceOutput /></Pane> }]} />
 }

@@ -18,7 +18,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 | --- | --- | --- | --- |
 | **JF1 · nothing outside its folder** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:06) | J1, J2, and the sweep for their class | S | the attacks below are refused by tests; the sweep's list is in the journal entry |
 | **JF2 · one job at a time** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:51) | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
-| **JF3 · the graph's pictures right** | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
+| **JF3 · the graph's pictures right** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:17; rig [img/jf3_sheet.jpg](img/jf3_sheet.jpg)) | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
 | **JF4 · adjust last and the command search** | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
 | **JF5 · tokens, the light theme and the words** | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
 | **JF6 · layout** | J28, J32–J35, J37 | S–M | per the answers to RQ1–RQ5; screenshots retaken at 1600 and 1366 |
@@ -72,6 +72,11 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 - **Rig (one job at a time, rule 10):** E76c's passers-by as a Layered draft (engine/spikes/k8e_rig.py's scene): re-run the woman's and the man's
   Animate and Matte nodes; they start at frames 91 and 120 as in K8e and their mattes line up. Times, VRAM and images to the journal and the
   author.
+- **As built:** `engine/spikes/jf3_rig.py` — met (grey before, performed from 91 and 120, mattes first on there, IoU 0.92 / 0.90 against K8e;
+  four jobs, 332 s, at most 8.5 GB). A new fingerprint rule came with J9: `_Props.added_later` — a setting a kind gains later is left out of
+  the fingerprint at its default, so drafts made before keep their takes. A late entrant in a draft built before JF3 still has no start on its
+  node: set *starts at* in its panel, or make the draft again. The Matte node pads with empty masks (the product pads the frames with grey and
+  its matte finds nobody there).
 
 ### JF4 · adjust last and the command search (J11–J16, J21–J24)
 

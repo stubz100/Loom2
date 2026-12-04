@@ -13,6 +13,7 @@ An input nothing provides is left unwired: the draft says so (the plan's problem
 a task beyond the two starters the product had."""
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from .compile import fingerprints
@@ -141,16 +142,19 @@ def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[
             nodes.append(sp("shadow", shadows.id, "clay", "the lit clay", [520.0, -240.0]))
     job = getattr(ctx.backend, "job_record", None)
     w, h = final.size["w"], final.size["h"]
+    ids = figure_node_ids(performed(final))
     for i, lay in enumerate(performed(final)):
         first = job(lay.batches[0]["job_id"]) if job else None
         r0 = (first or {}).get("recipe") or {}
         s = lay.perform or PerformSettings()
         y = 220.0 * i
-        nodes.append(Node(id=f"{lay.id}_ref", kind="picture_asset", label=f"{lay.name}'s reference", props={"asset_id": lay.reference_asset_id}, at=[0.0, y]))
-        nodes.append(Node(id=f"{lay.id}_pose", kind="sequence_asset", label=f"{lay.name}'s pose", props={"asset_id": lay.guide_asset_id}, at=[0.0, y + 90]))
-        nodes.append(Node(id=lay.id, kind="animate_figure", label=lay.name, at=[260.0, y], inputs={"reference": Ref(node=f"{lay.id}_ref"), "guide": Ref(node=f"{lay.id}_pose")},
+        nid = ids[lay.id]
+        nodes.append(Node(id=f"{nid}_ref", kind="picture_asset", label=f"{lay.name}'s reference", props={"asset_id": lay.reference_asset_id}, at=[0.0, y]))
+        nodes.append(Node(id=f"{nid}_pose", kind="sequence_asset", label=f"{lay.name}'s pose", props={"asset_id": lay.guide_asset_id}, at=[0.0, y + 90]))
+        nodes.append(Node(id=nid, kind="animate_figure", label=lay.name, at=[260.0, y], inputs={"reference": Ref(node=f"{nid}_ref"), "guide": Ref(node=f"{nid}_pose")},
                           props=_props("animate_figure", {"prompt": r0.get("prompt_text") or "", "preset": s.preset, "pose_strength": s.pose_strength, "seed": lay.seed,
-                                                          "window": lay.window or None, "frame_size": [w, h] if lay.window else None})))
+                                                          "window": lay.window or None, "frame_size": [w, h] if lay.window else None,
+                                                          "start": getattr(lay, "start", 0) or None})))   # JF3 (J9, D216): a late entrant's start; its guide is a video
         out = sorted(store.frames_dir(final.id, lay.id).glob("*.png"))
         win = sorted(store.pass_dir(final.id, lay.id, "window/frames").glob("*.png")) if lay.window else out
         if out:
@@ -161,32 +165,55 @@ def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[
                      outputs={"out": Value(type="frames", paths=[rel(ctx, x) for x in out], meta={**meta, "size": [w, h]}),
                               "window": Value(type="frames", paths=[rel(ctx, x) for x in win], meta={**meta, "size": [gw, gh],
                                               **({"window_boxes": lay.window, "frame_size": [w, h]} if lay.window else {})})})
-            takes[lay.id] = [(t, "performance", True)]
-    _compose(store, ctx, final, nodes, takes, MatteSettings, matte_mode)
+            takes[nid] = [(t, "performance", True)]
+    _compose(store, ctx, final, nodes, takes, MatteSettings, matte_mode, ids)
     return nodes, takes
 
 
-def _compose(store: Any, ctx: Ctx, final: Any, nodes: list[Node], takes: dict[str, list[tuple[Take, str, bool]]], MatteSettings: Any, matte_mode: Any) -> None:
-    """K3e-2: the figures matted and laid over the shaded plate, far to near (each one's median depth on its silhouette at the first frame)."""
+_FIXED_IDS = frozenset({"plate", "plate_depth", "plate_clay", "shadow", "shaded"})
+
+
+def figure_node_ids(layers: list[Any]) -> dict[str, str]:
+    """JF3 (review J7): each performed layer's id as a node id. `Node.id` is `[A-Za-z0-9_]{1,40}` but a Scatter instance's layer is
+    `obj_x~3`: the other characters become `_`, the id is cut so the longest suffix (`_silhouette`) still fits, and two that come out
+    alike are told apart. The layer itself is named in the node's take (`meta.layer`), never by the node id."""
+    out: dict[str, str] = {}
+    taken = set(_FIXED_IDS)
+    for lay in layers:
+        base = re.sub(r"[^A-Za-z0-9_]", "_", lay.id)[:28] or "figure"
+        nid, k = base, 2
+        while nid in taken:
+            nid = f"{base[:25]}_{k}"
+            k += 1
+        taken.add(nid)
+        out[lay.id] = nid
+    return out
+
+
+def _compose(store: Any, ctx: Ctx, final: Any, nodes: list[Node], takes: dict[str, list[tuple[Take, str, bool]]], MatteSettings: Any, matte_mode: Any,
+             ids: dict[str, str]) -> None:
+    """K3e-2: the figures matted and laid over the shaded plate, far to near (each one's median depth on its silhouette at the first frame).
+    `ids`: each figure's node id (figure_node_ids) — the layer's own id stays in the scene pass's props, where it names the layer."""
     have = {n.id for n in nodes}
     if not {"plate", "plate_depth"} <= have:
         return
-    figs = [lay for lay in performed(final) if lay.id in have and lay.passes.get("depth")]
+    figs = [lay for lay in performed(final) if ids.get(lay.id) in have and lay.passes.get("depth")]
     sil: dict[str, str] = {}
     for i, lay in enumerate(figs):
         y = 220.0 * i
-        nodes.append(Node(id=f"{lay.id}_depth", kind="scene_pass", label=f"{lay.name}'s depth", props={"final_id": final.id, "layer": lay.id, "pass": "depth"}, at=[520.0, y + 110]))
-        nodes.append(Node(id=f"{lay.id}_silhouette", kind="depth_difference", label=f"{lay.name}'s silhouette", at=[780.0, y + 60],
-                          inputs={"depth": Ref(node=f"{lay.id}_depth"), "bare": Ref(node="plate_depth")}))
-        sil[lay.id] = f"{lay.id}_silhouette"
+        nid = ids[lay.id]
+        nodes.append(Node(id=f"{nid}_depth", kind="scene_pass", label=f"{lay.name}'s depth", props={"final_id": final.id, "layer": lay.id, "pass": "depth"}, at=[520.0, y + 110]))
+        nodes.append(Node(id=f"{nid}_silhouette", kind="depth_difference", label=f"{lay.name}'s silhouette", at=[780.0, y + 60],
+                          inputs={"depth": Ref(node=f"{nid}_depth"), "bare": Ref(node="plate_depth")}))
+        sil[lay.id] = f"{nid}_silhouette"
         ms = lay.matte or MatteSettings()
-        nodes.append(Node(id=f"{lay.id}_matte", kind="matte_performance", label=f"{lay.name}'s matte", at=[520.0, y],
+        nodes.append(Node(id=f"{nid}_matte", kind="matte_performance", label=f"{lay.name}'s matte", at=[520.0, y],
                           props=_props("matte_performance", {"mode": matte_mode(ctx.variant), "text": ms.text, "threshold": ms.threshold}),
-                          inputs={"figure": Ref(node=lay.id, out="window")}))
+                          inputs={"figure": Ref(node=nid, out="window")}))
         got = sorted(store.matte_dir(final.id, lay.id).glob("*.png"))
         if len(got) == final.frames:                                    # the matte the assembly read: the take
             m = [j for b in lay.job_ids for j in [b] if j not in {x.get("job_id") for x in lay.batches}][-1:]
-            takes[f"{lay.id}_matte"] = [(Take(fingerprint="", at=final.updated_at, job_ids=m, outputs={"out": Value(
+            takes[f"{nid}_matte"] = [(Take(fingerprint="", at=final.updated_at, job_ids=m, outputs={"out": Value(
                 type="mask", paths=[rel(ctx, x) for x in got], meta={"final_id": final.id, "layer": lay.id, "size": [final.size["w"], final.size["h"]]})}), "matte", True)]
     if not figs:
         return
@@ -200,10 +227,11 @@ def _compose(store: Any, ctx: Ctx, final: Any, nodes: list[Node], takes: dict[st
                           inputs={"picture": Ref(node="plate"), "lit": Ref(node="shadow"), "unlit": Ref(node="plate_clay"), "actors": Ref(node=actors)}))
         base = "shaded"
     for k, lay in enumerate(sorted(figs, key=lambda x: _nearness(store, final, x.id))):   # far to near: the depth pass is brighter nearer
-        nid = f"{lay.id}_over"
+        fid = ids[lay.id]
+        nid = f"{fid}_over"
         nodes.append(Node(id=nid, kind="over", label="the shot" if k == len(figs) - 1 else f"with {lay.name}", at=[1300.0, 220.0 * k],
                           props={"grow": 36, "soft": 1.2, "edge": 3, "contact": True},
-                          inputs={"bg": Ref(node=base), "fg": Ref(node=lay.id), "matte": Ref(node=f"{lay.id}_matte"), "region": Ref(node=sil[lay.id])}))
+                          inputs={"bg": Ref(node=base), "fg": Ref(node=fid), "matte": Ref(node=f"{fid}_matte"), "region": Ref(node=sil[lay.id])}))
         base = nid
 
 

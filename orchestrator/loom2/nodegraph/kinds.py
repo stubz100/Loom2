@@ -6,9 +6,10 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Literal, Protocol
+from typing import Any, Callable, ClassVar, Literal, Protocol
 
 import numpy as np
 from PIL import Image
@@ -95,6 +96,9 @@ def content_hash(paths: list[Path]) -> str:
 class _Props(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
     _keys: dict[str, list[Any]] = PrivateAttr(default_factory=dict)      # K7d: the node's keys, set by the run (`with_keys`), read per frame (`at_frame`)
+    # JF3: settings a kind gained after nodes of it were made — left out of the fingerprint while at their default (props_key), so a node
+    # made before keeps its take instead of turning stale (and asking for its GPU jobs again)
+    added_later: ClassVar[frozenset[str]] = frozenset()
 
 
 # ---- K7d (proto03 17 §2.3): keys on a node's settings --------------------------------------------------------------------------------
@@ -404,6 +408,17 @@ class AnimateFigureProps(_Props):
                                              json_schema_extra=decl("windows", more=True))
     frame_size: list[int] | None = Field(None, min_length=2, max_length=2, description="The frame a figure performed in a window is laid back into (w, h).",
                                          json_schema_extra=decl("frame size", unit="px", more=True))
+    start: int | None = Field(None, ge=0, description="The first frame the figure is whole in view (D216): performed from there, empty before; "
+                              "blank: read from a pose guide of frames (0 for a video).", json_schema_extra=decl("starts at", unit="frame", step=1, more=True))
+    added_later: ClassVar[frozenset[str]] = frozenset({"start"})          # JF3 (J9): the figures made before keep their takes
+
+
+def figure_start(p: AnimateFigureProps, ctx: Ctx | None, guide: Value) -> int:
+    """JF3 (review J9): where the figure's performance begins — the node's own `start` (the Layered starter sets the final layer's, D216),
+    else the guide's first posed frame when the guide is frames; a video guide (Layered's sequence asset) has none to read."""
+    if p.start is not None:
+        return p.start
+    return pose_start(files(ctx, guide)) if ctx is not None and guide.paths else 0
 
 
 def animate_spec(model_id: str | None, variant: str):
@@ -444,7 +459,7 @@ def figure_recipe(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dic
 
 def animate_figure_recipes(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> list[dict[str, Any]]:
     """Every batch's recipe (a later batch names the one before it: PLAN_CLIP until it is made — the plan's estimate)."""
-    bs = figure_batches(p, inputs["guide"])
+    bs = figure_batches(p, inputs["guide"], p.start or 0)               # JF3 (J9): a late entrant's batches from its start
     return [figure_recipe(p, inputs, prepared, variant, b, None if k == 0 else PLAN_CLIP) for k, b in enumerate(bs)]
 
 
@@ -465,7 +480,7 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
     from ..finals import paste_back, stitch
     prepared = _figure_prepare(ctx, p, inputs, here)
     guide = inputs["guide"]
-    start = pose_start(files(ctx, guide)) if guide.paths else 0              # D216: a figure coming in late is performed from its first posed frame
+    start = figure_start(p, ctx, guide)                                  # D216: a figure coming in late is performed from its first frame in view
     bs = figure_batches(p, guide, start)
     clips: list[str] = []
     jobs: list[str] = []
@@ -495,7 +510,8 @@ def _figure_perform(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value], h
             with Image.open(src) as im:
                 paste_back(im.convert("RGB"), p.window[min(i, len(p.window) - 1)], fw, fh, (128, 128, 128)).save(out_dir / f"{i:04d}.png")
             op.append(rel(ctx, out_dir / f"{i:04d}.png"))
-    meta = {**{k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "rate": int(guide.meta.get("rate") or 16), "seed": seed, "clips": clips}
+    meta = {**{k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "rate": int(guide.meta.get("rate") or 16), "seed": seed, "clips": clips,
+            "start": start}                                              # JF3 (J8): where its clips begin — a matte of them is stitched from there
     lay = {"window_boxes": p.window, "frame_size": [fw, fh]} if p.window else {}     # K3e-2: what a matte of it needs to lay it back
     return ({"out": Value(type="frames", paths=op or wp, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=wp, meta={**meta, "size": [gw, gh], **lay})},
             {"job_ids": jobs, "seed": seed})
@@ -506,7 +522,7 @@ def _dry_figure(ctx: Ctx, p: AnimateFigureProps, inputs: dict[str, Value]) -> Ou
     n = p.frames or seq_len(guide)
     gw, gh = guide.meta.get("size") or [848, 480]
     fw, fh = (p.frame_size or [gw, gh]) if p.window else (gw, gh)
-    meta = {k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}
+    meta = {**{k: v for k, v in guide.meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "start": p.start or 0}
     lay = {"window_boxes": p.window, "frame_size": [fw, fh]} if p.window else {}
     return {"out": Value(type="frames", paths=[""] * n, meta={**meta, "size": [fw, fh]}), "window": Value(type="frames", paths=[""] * n, meta={**meta, "size": [gw, gh], **lay})}
 
@@ -569,7 +585,13 @@ def _matte_perform(ctx: Ctx, p: MatteProps, inputs: dict[str, Value], here: Path
         for s in sorted((store.dir(cid) / "matte").glob("*.png")):
             shutil.copyfile(s, keep / s.name)
         seqs.append(sorted(keep.glob("*.png")))
-    got = stitch(seqs, len(fig.paths))
+    start = int(fig.meta.get("start") or 0)                              # JF3 (review J8, D216): the clips cover the frames from the figure's start
+    got = stitch(seqs, len(fig.paths) - start)
+    if start:                                                            # before it came in — nobody there: empty masks
+        with Image.open(got[0]) as im:
+            blank = here / "blank.png"
+            Image.new("L", im.size, 0).save(blank)
+        got = [blank] * start + got
     out = here / "out"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -1017,15 +1039,18 @@ class GraphOutputProps(_Props):
     out: str = Field("out", min_length=1, max_length=40, description="Which of the node's outputs.", json_schema_extra=decl("output", more=True))
 
 
-_READING: list[str] = []                         # the graphs being read now, outermost first — a ring of graphs reading each other is named
+_READING: ContextVar[tuple[str, ...]] = ContextVar("loom2_graphs_reading", default=())
+# the graphs being read now, outermost first — a ring of graphs reading each other is named. JF3 (review J4): per context, not per module —
+# each plan and run is its own `to_thread` worker (its own copy of the context), and two reading the same draft at once saw each other's entry
 
 
 def _other(ctx: Ctx, p: GraphOutputProps) -> tuple[Node, str, Any]:
     from .compile import flatten, fingerprints, held
     from .run import load_graph
-    if p.graph_id in _READING:
-        raise ValueError(f"graphs read each other in a ring: {' → '.join([*_READING, p.graph_id])}")
-    _READING.append(p.graph_id)
+    reading = _READING.get()
+    if p.graph_id in reading:
+        raise ValueError(f"graphs read each other in a ring: {' → '.join([*reading, p.graph_id])}")
+    token = _READING.set((*reading, p.graph_id))
     try:
         try:
             g = load_graph(ctx.root, p.graph_id)
@@ -1044,7 +1069,7 @@ def _other(ctx: Ctx, p: GraphOutputProps) -> tuple[Node, str, Any]:
             raise ValueError(f"{p.graph_id} has no node {nid}")
         fp = fingerprints(g, ctx)[nid]
     finally:
-        _READING.pop()
+        _READING.reset(token)
     take = held(n) or next((t for t in reversed(n.takes) if t.fingerprint == fp), None)
     return n, fp, take
 
@@ -1109,8 +1134,14 @@ def props_of(node: Node) -> BaseModel:
 
 
 def props_key(node: Node) -> str:
-    """The properties as the fingerprint sees them: validated, defaults filled, so an omitted default and a written one fingerprint alike."""
-    return json.dumps(props_of(node).model_dump(by_alias=True), sort_keys=True)
+    """The properties as the fingerprint sees them: validated, defaults filled, so an omitted default and a written one fingerprint alike;
+    a setting the kind gained later (`added_later`) only once it is set."""
+    p = props_of(node)
+    d = p.model_dump(by_alias=True)
+    for k in getattr(type(p), "added_later", ()):                       # a kind's settings may be any model (the tests' own kinds)
+        if d.get(k) == type(p).model_fields[k].default:
+            d.pop(k, None)
+    return json.dumps(d, sort_keys=True)
 
 
 __all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "animate_figure_recipes", "at_frame", "keyable_props", "value_at", "with_keys", "clip_from_depth_recipe", "figure_recipe", "guided_size", "matte_recipe", "props_of", "props_key",

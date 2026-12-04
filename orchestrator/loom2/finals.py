@@ -1032,6 +1032,9 @@ class FinalStore:
                 x.takes = [{**t, "stale": True} for t in prev.takes]
                 for k in ("perform", "matte", "plate_run", "window_keys", "head_keys", "seed", "prompt", "model_id", "heal"):
                     setattr(x, k, getattr(prev, k))
+                if x.kind == "figure" and x.window_keys is not None:      # JF3 (review J17): the author's keyed windows (D165), not D163's rule
+                    from .boxes import layer_windows
+                    x.window = layer_windows(x, keypoints.get(x.id), new.frames, (new.size["w"], new.size["h"]))
             layers.append(x)
         new.layers = layers
         check(new)

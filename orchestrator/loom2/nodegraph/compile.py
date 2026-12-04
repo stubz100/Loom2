@@ -71,12 +71,17 @@ def flatten(g: Graph) -> Graph:
     def level(nodes: list[Node], prefix: str, outer: dict[str, Ref | None], seen: tuple[str, ...]) -> dict[str, Ref]:
         by = {n.id: n for n in nodes}
         given: dict[str, dict[str, Ref]] = {}
+        opening: set[str] = set()                     # JF3 (review J5): groups whose inputs are being resolved at this level
 
         def opened(n: Node) -> dict[str, Ref]:
             if n.id not in given:
-                if prefix + n.id in seen:
+                if prefix + n.id in seen or n.id in opening:          # a group fed by its own output, or two feeding each other
                     raise ValueError(f"a loop through the group {prefix + n.id}")
-                given[n.id] = level(n.graph.nodes if n.graph else [], f"{prefix}{n.id}/", {p: src(r) for p, r in n.inputs.items()}, (*seen, prefix + n.id))
+                opening.add(n.id)
+                try:
+                    given[n.id] = level(n.graph.nodes if n.graph else [], f"{prefix}{n.id}/", {p: src(r) for p, r in n.inputs.items()}, (*seen, prefix + n.id))
+                finally:
+                    opening.discard(n.id)
             return given[n.id]
 
         def src(r: Ref) -> Ref | None:

@@ -1626,24 +1626,10 @@ async def shot_get(svc: Svc, sid: str):
 
 
 def _range_inside_scene(ws, sid: str, body: dict) -> None:
-    """C3 (Q4, F37): a version's range lies inside its scene's length — the scene is lengthened first, never by the range."""
-    from ..stages import scene_length
-    patches = [p for p in (body.get("versions") or []) if isinstance(p, dict) and isinstance(p.get("range"), dict)]
-    if not patches:
-        return
-    raise HTTPException(422, "a shot is its scene (RS3, D197 Q2b): its frames are the scene's range — set them on Clay's timeline")
-    s = StoryStore(ws).shot(sid)
-    if s is None:
-        return
-    stages = StageStore(ws)
-    for p in patches:
-        v = next((x for x in s.versions if x.id == p.get("id")), None)
-        st = stages.get(p.get("stage_id") or v.stage_id) if v is not None and (p.get("stage_id") or v.stage_id) else None
-        if st is None:
-            continue
-        n = scene_length(st)
-        if int(p["range"].get("end", -1)) >= n:
-            raise HTTPException(422, f"the range runs to frame {p['range'].get('end')} but the scene {st.name} is {n} frames long ({n / max(1, int(st.size.get('fps', 24))):.1f} s) — lengthen the scene in Clay first")
+    """RS3 (D197 Q2b): a shot is its scene — a version's range is the scene's, set on Clay's timeline, so a patch naming one is refused.
+    (C3's check that a range lay inside the scene's length went with it: no range is taken here any more — JF3, review J20.)"""
+    if any(isinstance(p, dict) and isinstance(p.get("range"), dict) for p in (body.get("versions") or [])):
+        raise HTTPException(422, "a shot is its scene (RS3, D197 Q2b): its frames are the scene's range — set them on Clay's timeline")
 
 
 @router.patch("/story/shots/{sid}", response_model=Shot)

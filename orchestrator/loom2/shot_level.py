@@ -83,7 +83,12 @@ def _take_thumb(graph: Any | None) -> tuple[str | None, bool]:
     """The graph's output node's shown take (held, else the latest): its asset and whether it is a clip."""
     if graph is None or not graph.output:
         return None, False
-    n = next((x for x in graph.nodes if x.id == graph.output), None)
+    from .nodegraph.compile import flatten
+    try:
+        nodes = flatten(graph).nodes               # JF3 (review J18): the output is a flat id — inside a group too (as strips.graph_output_clip)
+    except ValueError:                             # a loop through a group (J5): no picture; the level's plan says why
+        return None, False
+    n = next((x for x in nodes if x.id == graph.output), None)
     if n is None or not n.takes:
         return None, False
     t = n.takes[n.picked] if n.picked is not None and n.picked < len(n.takes) else n.takes[-1]

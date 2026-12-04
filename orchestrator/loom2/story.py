@@ -611,9 +611,19 @@ def copy_scene(ws: Any, stage_id: str, name: str) -> Any:
     if st is None:
         raise KeyError(stage_id)
     copy = stages.create(name, dict(st.size))
-    return stages.put(copy.id, {"revision": copy.revision, "objects": [o.model_dump() for o in st.objects], "cameras": [c.model_dump() for c in st.cameras],
-                                "active_camera": st.active_camera, "keyframes": st.keyframes, "range": st.range.model_dump(), "length": st.length, "ambient": st.ambient,
-                                "tracks": {k: [b.model_dump() for b in blocks] for k, blocks in (st.tracks or {}).items()}})
+    src = st.model_dump(mode="json")
+    try:                                           # JF3 (review J6): every field a scene is made of (SCENE_COPIED) — the sketch and view layers were left behind
+        return stages.put(copy.id, {"revision": copy.revision, **{k: src[k] for k in SCENE_COPIED}})
+    except Exception:
+        stages.delete(copy.id)                     # no empty stage left behind when the copy is refused
+        raise
+
+
+# JF3 (review J6): the fields copy_scene carries over — every Stage field but the record's own (id, name, revision, timestamps), what is
+# rendered from it (passes) and where it is filed (group_id, purpose, bound); `size` goes through create(). tests/test_graph_fixes_jf3.py
+# fails on a Stage field in neither list.
+SCENE_COPIED = ("objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "ambient", "sketch", "view_layers")
+SCENE_NOT_COPIED = ("schema_version", "id", "name", "size", "revision", "created_at", "updated_at", "passes", "group_id", "purpose", "bound")
 
 
 def copy_camera(ws: Any, stage_id: str, camera_id: str) -> tuple[Any, Any]:

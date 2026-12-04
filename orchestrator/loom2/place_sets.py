@@ -153,7 +153,7 @@ def set_words(run: Any, key: str, **vals: str) -> str:
     if own:
         try:
             return own.format_map(_Kept(vals))
-        except (ValueError, IndexError):                                    # a stray brace: the default runs, not a failed job
+        except Exception:                                                   # a stray brace, `{what.colour}`, `{what[x]}` (JF3, review J19): the default runs, not a failed job
             pass
     return default.format_map(_Kept(vals))
 

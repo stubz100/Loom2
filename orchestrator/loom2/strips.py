@@ -70,7 +70,11 @@ def graph_output_clip(graph: Any) -> str | None:
     if graph is None or not getattr(graph, "output", None):
         return None
     from .nodegraph.compile import flatten
-    n = next((x for x in flatten(graph).nodes if x.id == graph.output), None)                # a flat id: inside a group too
+    try:
+        flat = flatten(graph)
+    except ValueError:                             # JF3 (review J5): a graph that cannot be opened (a loop through a group) gives no clip —
+        return None                                # its own Draft says why; every other shot's outputs are still read
+    n = next((x for x in flat.nodes if x.id == graph.output), None)                           # a flat id: inside a group too
     if n is None or not n.takes:
         return None
     t = n.takes[n.picked] if n.picked is not None and n.picked < len(n.takes) else n.takes[-1]

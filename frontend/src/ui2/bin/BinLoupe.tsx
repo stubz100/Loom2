@@ -106,7 +106,7 @@ function CompareOf({ assets }: { assets: Asset[] }) {
         <span className="spacer" />
         <span>{Math.round(xf.s * 100)}%</span>
         <button className="quiet" onClick={fit}>Fit</button>
-        <button className="quiet" onClick={one}>1:1</button>
+        <button className="quiet" onClick={one} title="Actual size (1:1)">1:1</button>
         <CommandButton id="bin.unpinAll" text />
         <button className="quiet" onClick={closeCompare}>Back (Esc)</button>
       </div>

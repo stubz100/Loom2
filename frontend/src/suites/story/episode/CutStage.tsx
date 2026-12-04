@@ -3,6 +3,7 @@
 // transitions shaded, the playhead. A drag asks FilmCraft for one edit when it ends (the tool decides which, cut.ts); a click with the
 // razor cuts; a right-click opens the clip's or the track's verbs; a drop places a take, a picture or a sound where it falls. FilmCraft
 // keeps the cut: what is drawn is the server's last reply.
+import { Lock } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { api, baseUrl, getBackend } from '../../../api/client'
 import type { CutCaption, CutCaptionTrack, CutItem, CutTrack, CutTracks } from '../../../api/types'
@@ -158,7 +159,7 @@ function TrackRow({ cut, track, ppf, len, drag, onDown, frameAt, changed }: { cu
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); useSequence.getState().selectTrack(track.id); showMenu(e, cutTrackMenu()) }}>
         <span className="line">
           <span className="ref">{trackRef(cut, track)}</span><span className="name">{track.name}</span>
-          {role && role !== track.name && <i title="the track's role">{role.toLowerCase()}</i>}{track.locked && <i title="locked">🔒</i>}{track.muted && <i title="muted">∅</i>}
+          {role && role !== track.name && <i title="the track's role">{role.toLowerCase()}</i>}{track.locked && <i title="locked"><Lock size={11} aria-hidden /></i>}{track.muted && <i title="muted">∅</i>}
         </span>
         {strip && <span className="cut-strip">{strip}</span>}
       </div>

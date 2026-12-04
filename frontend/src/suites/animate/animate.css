@@ -80,7 +80,7 @@
 .final-viewer .mask-overlay.fill .mask.inverted path { fill: rgba(255, 70, 70, .42); }
 .final-viewer .mask-overlay .mask.inverted path { fill: none; }
 .final-viewer .mask-overlay .mask.drawing path { fill: none; stroke: var(--fg); stroke-dasharray: 2 2; opacity: 1; }
-.final-viewer .mask-overlay .vertex { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: auto; cursor: move; }
+.final-viewer .mask-overlay .vertex { fill: var(--bg0); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: auto; cursor: move; }
 .final-viewer .mask-overlay .vertex.first { stroke: var(--fg); cursor: pointer; }
 .final-viewer .mask-overlay .mask.drawing path, .final-viewer .mask-overlay .mask.drawing .vertex, .final-viewer .final-view.masking .mask-overlay .mask path, .final-viewer .final-view.masking .mask-overlay .vertex { pointer-events: none; }   /* while a tool is on, clicks reach the frame (the first point's circle closes the shape through the frame's click) */
 .final-viewer .final-transport .final-scrub { flex: 1; min-width: 120px; }

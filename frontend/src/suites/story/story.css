@@ -189,11 +189,11 @@
 .scene-frame { position: absolute; left: 0; top: 0; pointer-events: none; border: 1px dashed var(--line2, var(--fg3)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .scene-frame.picked { border-style: solid; border-color: var(--accent); }
 .scene-frame .scene-name { position: absolute; left: 8px; top: 4px; padding: 1px 8px; border-radius: 6px; pointer-events: all; cursor: grab; color: var(--fg2); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
-.scene-frame .scene-name:hover { background: var(--bg3); color: var(--fg1); }
+.scene-frame .scene-name:hover { background: var(--bg3); color: var(--fg); }
 .scene-frame.picked .scene-name { color: var(--accent); }
 /* RC2b: the card's length and stale count over the take */
 .flow-node .shot .facts { position: absolute; left: 4px; bottom: 3px; display: flex; gap: 4px; }
-.flow-node .shot .facts > span { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg1) 80%, transparent); color: var(--fg1); font-size: 10px; line-height: 15px; }
+.flow-node .shot .facts > span { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--bg1) 80%, transparent); color: var(--fg); font-size: 10px; line-height: 15px; }
 .flow-node .shot .facts .len.over { color: var(--warn); }
 .flow-node .shot .facts .stale { color: var(--warn); }
 .flow-node .port { position: absolute; right: 0; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; pointer-events: none; }
@@ -273,7 +273,7 @@
 .anim-ref-slot img { width: 100%; height: 100%; object-fit: contain; }
 .anim-ref-slot.empty { border-style: dashed; width: auto; aspect-ratio: auto; height: 30px; padding: 0 10px; }   /* W7: an empty slot is a line, not a card — the pictures to pick from stay in view */
 .anim-ref-slot.empty .cell { display: none; }
-.anim-ref-slot .cell { position: absolute; left: 4px; bottom: 3px; font-size: 11px; background: color-mix(in srgb, var(--bg) 70%, transparent); padding: 0 4px; border-radius: 3px; }
+.anim-ref-slot .cell { position: absolute; left: 4px; bottom: 3px; font-size: 11px; background: color-mix(in srgb, var(--bg0) 70%, transparent); padding: 0 4px; border-radius: 3px; }
 .anim-ref-row .verbs { display: flex; flex-direction: column; gap: 4px; }
 /* CA0: the body on the sheet — fields beside a front-view silhouette (the default adult as a ghost) */
 .cast-body { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }

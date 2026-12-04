@@ -1,6 +1,6 @@
 // U4 (D157, proto01_UI2 04 §8): Shots' commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // shot the header shows (the Story store's selection) and the level the rail shows.
-import { Box, Clapperboard, GitBranch, List, MonitorPlay, Play, Plus, SquarePlus, Text } from 'lucide-react'
+import { Box, Clapperboard, GitBranch, List, MonitorPlay, Play, Plus, Square, SquarePlus, Text } from 'lucide-react'
 import { registerCommands } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
@@ -40,7 +40,7 @@ registerCommands([
   { id: 'shots.board.play', scope: 'shots', label: 'Play the storyboard', icon: Play, placement: ['strip', 'context'], when: () => open() && !useShots.getState().playing,
     hint: "every card's current picture in order — the final where there is one, else the performance, else the animatic — for the shot's length",
     run: () => useShots.getState().setPlaying(true) },
-  { id: 'shots.board.stop', scope: 'shots', label: 'Stop', icon: Play, placement: ['strip'], when: () => useShots.getState().playing, run: () => useShots.getState().setPlaying(false) },
+  { id: 'shots.board.stop', scope: 'shots', label: 'Stop', icon: Square, placement: ['strip'], when: () => useShots.getState().playing, run: () => useShots.getState().setPlaying(false) },
   // G12 (04 §7): a new shot after the open one
   { id: 'shots.new.scene', scope: 'shots', label: 'New shot', icon: SquarePlus, placement: ['strip', 'context'], when: open,
     hint: 'a Shot after this one, and its scene — the place\'s set when the shot before has a place (RS3: a shot is its scene)',

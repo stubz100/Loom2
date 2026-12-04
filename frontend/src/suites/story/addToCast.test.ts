@@ -32,7 +32,7 @@ describe('D93 (A2) Add to Cast ▸', () => {
     expect(words(ines.items)).toEqual(['# every version is final — make a new version to add to it'])
   })
   it('an empty Cast says how to start one; made-for ids of deleted profiles are skipped', () => {
-    expect(words(addToCastItems([], ['gone']))).toEqual(['# Nothing in the Cast yet — "Make a character… / place… / prop…" starts one'])
+    expect(words(addToCastItems([], ['gone']))).toEqual(['# Nothing in World yet — "Make a character… / place… / prop…" starts one'])
     expect(madeFor(undefined)).toEqual([])
   })
   it("several open versions: each its own entry, the version and the Bin's tile set around the command (CF5)", () => {

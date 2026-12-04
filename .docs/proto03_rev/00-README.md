@@ -8,8 +8,8 @@ Written 2026-12-04, from the review of 2026-12-03 ([journal](../proto01/90-journ
 - **Found:** 37 items, **J1–J37** — 16 high and 9 low in the code, 4 medium, 7 low and 1 question in the UI.
 - **Fixed:** **JF1** ✓ 2026-12-04 (J1, J2 and the sweep; [journal](../proto01/90-journal.md) 11:06); **JF2** ✓ 2026-12-04 (J3, J10;
   journal 11:51); **JF3** ✓ 2026-12-04 (J4–J9, J17–J20; journal 12:17, rig met — [img/jf3_sheet.jpg](img/jf3_sheet.jpg)); **JF4** ✓ 2026-12-04 (J11–J16,
-  J21–J24; journal 12:59). The plan is [03](03-plan.md): six waves, **JF1–JF6**, the destructive paths first. **Next: JF5** (tokens, the
-  light theme and the words: J25–J27, J29–J31, J36).
+  J21–J24; journal 12:59); **JF5** ✓ 2026-12-04 (J25–J27, J29–J31, J36; journal 13:17). The plan is [03](03-plan.md): six waves,
+  **JF1–JF6**, the destructive paths first. **Next: JF6** (layout, after the answers: J28, J32–J35, J37).
 - **Answered:** RQ1–RQ6, all as recommended (the author, 2026-12-04; [04](04-questions.md) §2). Nothing is open.
 
 ## The documents

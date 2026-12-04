@@ -37,7 +37,7 @@ function IdeaRow({ i, active, picked }: { i: Idea; active: boolean; picked: bool
       {v ? <img className="pthumb" src={api.thumbUrl(v.asset_id, 256)} alt="" /> : <span className="pthumb empty" />}
       <span className="pname">{i.name}<span className="muted"> · {CLASS_LABEL[i.cls]} idea</span>
         <span className="owes">{i.variants.length} variant{i.variants.length === 1 ? '' : 's'}{v?.clay ? ` · ${clayWords(v)}` : ''}</span></span>
-      <span className="n">{picked ? <span title="picked for the line-up">☑</span> : null}{i.kept.length ? <span title="kept in Cast">kept ✓</span> : null}</span>
+      <span className="n">{picked ? <span title="picked for the line-up">☑</span> : null}{i.kept.length ? <span title="kept in World">kept ✓</span> : null}</span>
     </button>
   )
 }
@@ -86,7 +86,7 @@ function Clay({ i, v }: { i: Idea; v: IdeaVariant }) {
       <div className="kv"><span>model</span><span>from Clay</span><span>height</span><span>{c.height_m ? `${c.height_m.toFixed(2)} m` : 'its own size'}</span></div>
     </div>
   )
-  if (i.cls !== 'character') return <span className="hint">A {CLASS_LABEL[i.cls]}'s clay: Prototype ▸ on a mesh in Clay, or Keep ▶ then its 3D model in Cast{i.cls === 'place' ? ' (places get their set builder later)' : ''}.</span>
+  if (i.cls !== 'character') return <span className="hint">A {CLASS_LABEL[i.cls]}'s clay: Prototype ▸ on a mesh in Clay, or Keep ▶ then its 3D model in World{i.cls === 'place' ? ' (places get their set builder later)' : ''}.</span>
   if (!c) return <span className="hint">no clay yet</span>
   const pts = ((c.body_points as { pose?: unknown[] } | null)?.pose ?? []).length
   return (

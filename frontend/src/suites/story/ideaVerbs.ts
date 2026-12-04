@@ -14,10 +14,10 @@ export function ideaMenu(i: Idea): MenuItem[] {
     { cmd: 'story.idea.explore' }, { cmd: 'story.idea.clay' }, { cmd: 'story.idea.lineup' }, sep,
     { cmd: 'story.idea.keep' },
     { label: 'Keep as a new version of', items: profiles.length && v ? profiles.map((p): MenuItem => ({ label: `${p.name} (now ${p.current})`, run: () => void ideas().keep(i.id, v.id, p.id) }))
-      : [{ heading: `No ${CLASS_LABEL[i.cls]} in Cast yet — Keep ▶ makes one` } as MenuItem] },
+      : [{ heading: `No ${CLASS_LABEL[i.cls]} in World yet — Keep ▶ makes one` } as MenuItem] },
     sep, { cmd: 'story.idea.rename' }, { cmd: 'story.idea.delete' }, sep, { cmd: 'story.idea.new' },
   ]
 }
 
 /** The delete's confirmation words. */
-export const confirmDelete = (i: Idea) => askConfirm({ title: `Delete the idea "${i.name}"?`, text: `Its page "${i.name} · idea" and its ${i.variants.length} picture${i.variants.length === 1 ? '' : 's'} stay in the album; what was kept stays in Cast.`, okLabel: 'Delete', danger: true })
+export const confirmDelete = (i: Idea) => askConfirm({ title: `Delete the idea "${i.name}"?`, text: `Its page "${i.name} · idea" and its ${i.variants.length} picture${i.variants.length === 1 ? '' : 's'} stay in the album; what was kept stays in World.`, okLabel: 'Delete', danger: true })

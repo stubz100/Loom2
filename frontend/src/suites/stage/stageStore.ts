@@ -1219,7 +1219,7 @@ export const useStage = create<StageState>()((set, get) => ({
     if (here) { get().select(here.id); return here.id }
     const p = useStory.getState().profiles.find((x) => x.id === profileId)
     const ps = p?.versions.find((x) => x.id === p.current)?.place_set
-    if (!p || !ps) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its Cast page`, 'info'); return null }
+    if (!p || !ps) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its page in World (Clay › Set)`, 'info'); return null }
     const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps }
     const things = (ps.things ?? []).map((t, k) => { const f = thingFields(t, o); return { ...newObject(cur, f.kind, null, f.transform?.pos, f.asset_id), ...f, colour_id: ((cur.objects.length + 1 + k) % 12) + 1 } })   // D180: its parts that move, each its own
     get().apply((d) => ({ ...d, objects: [...d.objects, o, ...things] }), 'place a Cast set')

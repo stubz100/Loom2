@@ -28,7 +28,7 @@ function Finals() {
         const [mark, why] = MARK[state] ?? MARK.owed
         const marked = r.v.state === 'final'
         return <li key={r.shot.id} data-id={r.shot.id} data-final={state}>
-          <button className="link" title={`${r.label}: its final ${why}${marked ? ' · the shot is marked final' : ''} — open it in Shots`}
+          <button className="link" title={`${r.label}: its final ${why}${marked ? ' · the shot is marked final' : ''} — open it in Story`}
             onClick={() => { navigate({ suite: 'final' }); void import('../shots/shotsStore').then((m) => m.useShots.getState().open(r.shot.id, 'final')) }}>
             <span className={`e-mark m-${state}`}>{mark}</span> {r.n} · {r.label}</button>
           {marked && <span className="e-lock" title="marked final">final</span>}

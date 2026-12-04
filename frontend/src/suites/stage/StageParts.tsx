@@ -10,7 +10,7 @@ import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
-import { Aperture, Bookmark, Box, Camera, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
+import { Aperture, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
@@ -178,7 +178,7 @@ export function SceneTab() {
             <Camera size={13} /><span className="kind">camera</span>
             <span className="name" onDoubleClick={(e) => { e.stopPropagation(); renameCam(cam) }}>{cam.name}</span>
             {current.active_camera === cam.id && <span className="meta" title="The active camera: the one the viewport and Record look through">★</span>}
-            {shotCam === cam.id && <span className="meta shot-cam" data-shot-camera title={`${shotName}'s camera — its animatic, stills and clips look through it (right-click another: Use this camera for the shot)`}>🎬 the shot's</span>}
+            {shotCam === cam.id && <span className="meta shot-cam" data-shot-camera title={`${shotName}'s camera — its animatic, stills and clips look through it (right-click another: Use this camera for the shot)`}><Clapperboard size={11} aria-hidden /> the shot's</span>}
             <span className="meta">{cam.focal_mm} mm</span>
             <button className="quiet" title={`Look through ${cam.name}`} aria-label={`look through ${cam.name}`} onClick={(e) => { e.stopPropagation(); st().selectCamera(cam.id); st().setView('camera') }}><Video size={13} /></button>{/* C1: ArtCraft's look-through on the row */}
           </div>
@@ -597,7 +597,7 @@ function DetailLevel({ o }: { o: StageObject }) {
       <div className="kv"><span>figure</span>
         <span className="segmented" role="group" aria-label="figure">
           {([['female', '♀'], ['male', '♂']] as const).map(([k, label]) => (
-            <button key={k} type="button" className={detail === k ? 'active' : ''} aria-pressed={detail === k} title={`the starter set's skinned mannequin, ${k} (fingers, feet, a spine of three) — it follows this figure's joints${o.profile_id ? '; a bound character\'s is set in Cast' : ''}`}
+            <button key={k} type="button" className={detail === k ? 'active' : ''} aria-pressed={detail === k} title={`the starter set's skinned mannequin, ${k} (fingers, feet, a spine of three) — it follows this figure's joints${o.profile_id ? '; a bound character\'s is set in World' : ''}`}
               onClick={() => st().setDetail(o.id, k)}>{label}</button>))}
         </span>
       </div>
@@ -777,7 +777,7 @@ export function ShotTab() {
   return (
     <div className="stage-panel shot-tab tree">
       <div className="head"><b>Render</b><span className="hint">{cam ? `${cam.name} · ${cam.focal_mm} mm` : 'no camera'}</span><CameraShotVerb text={false} />
-        <Help text="A still of the scene through its active camera at the playhead: the method reads the scene from the pass (image 1), the model card says what draws it, the references and the figures' characters give the look. Render frame ▶ in the foot renders the passes first when they are stale. A still lands as the frame of every shot pointing at this camera; the stage's clip and its final shot are Shots › Performance's (D121, D186)." /></div>
+        <Help text="A still of the scene through its active camera at the playhead: the method reads the scene from the pass (image 1), the model card says what draws it, the references and the figures' characters give the look. Render frame ▶ in the foot renders the passes first when they are stale. A still lands as the frame of every shot pointing at this camera; the stage's clip and its final shot are Clay › Process's (D121, D186)." /></div>
       <Step id="frame" title="Frame" state={stills.length ? `${stills.length} rendered` : entry ? 'passes ready' : 'no passes'}
         verb={<CommandButton id="stage.shot.passes" text label={rendering ? 'Rendering…' : 'Render passes'} />}>
         <div className="kv tall"><DeclLabel as="span" kind="stage_shot" k="method" />{/* K1f: StageShot's declarations */}

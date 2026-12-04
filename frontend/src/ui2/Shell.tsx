@@ -53,7 +53,7 @@ function LayerTabs() {
 }
 
 /** Each layer's name (the main region's label). */
-const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', shots: 'Shots', episode: 'Episode', bin: 'Bin' }
+const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', shots: 'Story', episode: 'Episode', bin: 'Bin' }
 
 export function Shell() {
   const init = useSession((s) => s.init)

@@ -4,7 +4,7 @@
 .lv-bar .spacer { flex: 1; }
 .lv-crumbs { display: flex; align-items: center; gap: 2px; color: var(--fg2); }
 .lv-crumbs .link { background: none; border: none; color: var(--accent); cursor: pointer; padding: 0 2px; font: inherit; }
-.lv-crumbs .link:disabled { color: var(--fg1); cursor: default; font-weight: 600; }
+.lv-crumbs .link:disabled { color: var(--fg); cursor: default; font-weight: 600; }
 .lv-canvas { flex: 1; min-height: 0; position: relative; }
 .lv-node { width: 200px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg1); font-size: 12px; cursor: default; }
 .lv-node.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

@@ -71,7 +71,7 @@ function Storyboard() {
           <span className="s-dots" title="Clay · Performance · Final">{DOT[r.dots.clay]}{DOT[r.dots.performance]}{DOT[r.dots.final]}</span>
         </button>
       ))}
-      <div className="s-new"><MenuButton label="＋ New shot" items={() => NEW_SHOT} text /><CommandButton id="shots.board.play" text label="▶ Play" /></div>
+      <div className="s-new"><MenuButton label="＋ New shot" items={() => NEW_SHOT} text /><CommandButton id="shots.board.play" text label="Play" /></div>
     </div>
   )
 }

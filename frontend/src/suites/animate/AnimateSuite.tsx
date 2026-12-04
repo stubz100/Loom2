@@ -562,7 +562,7 @@ function Stage() {
   return (
     <div className="anim-stage">
       <div className="anim-view" onContextMenu={(e) => { if (clip) showMenu(e, playerMenu()) }}>
-        {!clip ? <div className="anim-empty"><h2>{route === 'final' ? 'Final shot' : route === 'clip' ? 'Stage clip' : 'Image to video'}</h2>{running ? 'rendering the first clip — it opens here when the proxy is ready' : route === 'clip' ? 'pick a frame of the stage, then Render clip ▶ — the clip opens here' : route === 'final' ? "the final shot's steps are in the column — Play ▶ shows the assembled shot here" : <>set a start frame (a picture's Set as the start frame in the Bin, or drop it on the start slot in Process › From the still), write the motion, Animate ▶
+        {!clip ? <div className="anim-empty"><h2>{route === 'final' ? 'Final shot' : route === 'clip' ? 'Stage clip' : 'Image to video'}</h2>{running ? 'rendering the first clip — it opens here when the proxy is ready' : route === 'clip' ? 'pick a frame of the stage, then Render clip ▶ — the clip opens here' : route === 'final' ? "the final shot's steps are in Properties' Render tab — Play ▶ shows the assembled shot here" : <>set a start frame (a picture's Set as the start frame in the Bin, or drop it on the start slot in Process › From the still), write the motion, Animate ▶
           {!startSet && <div className="quick-cards"><CommandCard id="global.start.animate" hint="pick a still in the Bin" /></div>}</>}</div>
           : view === 'compare' ? <Compare clip={clip} /> : <Player clip={clip} frame={frame} onion={onion} />}
       </div>
@@ -609,7 +609,7 @@ function ClipTab({ clip }: { clip: Clip }) {
           <dt>extend</dt><dd><CommandButton id="anim.extend" text />{' '}
             {experimental?.extend.models[clip.model_id] ? <span className="hint">{experimental.extend.caveat}</span> : <span className="hint">this model does not continue clips</span>}</dd>
           {clip.chained_from && <><dt>continues</dt><dd className="mono">{clip.chained_from} · its first {clip.overlap} frame{clip.overlap === 1 ? '' : 's'} repeat the end of it</dd></>}
-          <dt>lip-sync</dt><dd>{clip.audio_asset_id ? <><span className="badge experimental">lip-sync</span> the proxy carries the line</> : <span className="hint">made from a shot version with a voiced line: Shots › Make clip ▸ Lip-sync</span>}</dd>
+          <dt>lip-sync</dt><dd>{clip.audio_asset_id ? <><span className="badge experimental">lip-sync</span> the proxy carries the line</> : <span className="hint">made from a shot version with a voiced line: Clay › Process › Speaking</span>}</dd>
         </dl>
       </details>
     </div>

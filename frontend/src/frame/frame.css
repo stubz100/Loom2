@@ -8,6 +8,7 @@
   --fg: #e6e6e6; --fg2: #a8a8a8; --fg3: #8c8c8c;
   --accent: #f0a63a; --accent-dim: #8a5f1f; --accent-fg: #141414; --keep: #5cc26a; --reject: #e05a5a; --warn: #f0a63a; --error: #e05a5a; --info: #4f9fe0;
   --keep-bg: #1f3b25; --info-bg: #2b3a4a; --info-fg: #8fc1ea; --reject-bg: #4a2b2b; --reject-fg: #f0a0a0; --open-bg: #2c3a1f; --open-fg: #b8e08a;
+  --on-media-fg: #e6e6e6; --on-media-fg2: #b4b4b4; --on-media-bg: #000000a6;   /* JF5 (review J27): text over a picture or the 3D view — light on dark in both themes (not overridden below) */
   --media-bg: #0b0b0b; --deep: #080808; --canvas-bg: #141414; --checker-a: #2a2a2a; --checker-b: #3a3a3a;
   --overlay: #000a; --overlay-weak: #0008; --shadow: #0008; --shadow-strong: #000c; --scrim: #0009; --ring-gap: #000;
   --rail: 48px; --top: 40px; --strip: 36px; --dock: 32px; --dock-open: 240px;

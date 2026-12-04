@@ -28,7 +28,7 @@ export function BoundTag({ o }: { o: StageObject }) {
   const pic = place ? (o.place_set?.sources[0]?.asset_id ?? null) : null
   const img = place ? (pic ? api.thumbUrl(pic, 256) : heroOf(p, o.version)) : prop ? (p ? propThumb(p, o.version) : null) : heroOf(p, o.version)
   const what = place ? 'place' : prop ? 'prop' : 'character'
-  return <span className="bound-tag" title={p ? `bound to ${p.name}${o.version ? ` ${o.version}` : ''} — ${place ? 'its set follows the version (refitted, baked or filled in Cast)' : prop ? 'its 3D model follows the version' : 'its references and sheet go into the frame'}` : `bound to a ${what} no longer in Story`}>
+  return <span className="bound-tag" title={p ? `bound to ${p.name}${o.version ? ` ${o.version}` : ''} — ${place ? 'its set follows the version (refitted, baked or filled in World)' : prop ? 'its 3D model follows the version' : 'its references and sheet go into the frame'}` : `bound to a ${what} no longer in Story`}>
     {img ? <img src={img} alt="" /> : <span className="glyph">{fieldGlyph(what)}</span>}{p?.name ?? 'gone'}{o.version ? ` · ${o.version}` : ''}</span>
 }
 
@@ -43,7 +43,7 @@ export function FigureCharacter({ o }: { o: StageObject }) {
     { id: NONE, label: 'no character', hint: 'a grey figure the prompt describes', icon: fieldGlyph('free') }]
   return (
     <>
-      <div className="kv"><span>character</span><span className="hint">{p ? p.name : chars.length ? 'pick who this figure is' : 'no characters in the Cast yet'}{p && <Help text="Its reference images and sheet go into the frame, figure by figure, left to right." />}</span></div>
+      <div className="kv"><span>character</span><span className="hint">{p ? p.name : chars.length ? 'pick who this figure is' : 'no characters yet — make one in World'}{p && <Help text="Its reference images and sheet go into the frame, figure by figure, left to right." />}</span></div>
       {p                                                                                   /* M8: a bound figure shows who it is — not the tiles Figures + shows, a second click there re-bound it */
         ? <div className="verbs"><button type="button" className="quiet" data-verb="rebind" title={`Bind this figure to another character instead of ${p.name} (Figures + adds a figure)`}
             onClick={(e) => showMenu(e, [...chars.filter((c) => c.id !== p.id).map((c) => ({ label: c.name, run: () => st().bindFigure(o.id, c.id) })), { cmd: 'stage.figure.unbind' }])}>Change ▾</button></div>
@@ -128,7 +128,7 @@ export function MeshProp({ o }: { o: StageObject }) {
       {p && p.versions.length > 1 && <div className="kv"><span>version</span><select value={o.version ?? ''} aria-label="the prop's version" onChange={(e) => st().bindProp(o.id, p.id, e.target.value || null)}>
         <option value="">current ({p.current})</option>{p.versions.map((v) => <option key={v.id} value={v.id}>{v.label && v.label !== v.id ? `${v.id} · ${v.label}` : v.id}{v.model_asset_id ? '' : ' (no model)'}</option>)}</select></div>}
       <div className="kv"><span>height</span>{p                                                       /* CW4 (03 §4): the model at a height in metres */
-        ? <span className="hint">{heightWords(o.height_m ?? ver?.height_m ?? null)} — the prop's, set in Cast</span>
+        ? <span className="hint">{heightWords(o.height_m ?? ver?.height_m ?? null)} — the prop's, set in World</span>
         : <span><input type="number" key={`h${o.height_m ?? ''}`} defaultValue={o.height_m ?? ''} min={0.01} max={100} step={0.05} placeholder="its own size" aria-label="the mesh's height in metres"
             onBlur={(e) => { const v = e.target.value.trim(), h = v ? Number(v) : null; if (h !== (o.height_m ?? null) && (h === null || h > 0)) st().setHeight(o.id, h) }}
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /> m</span>}</div>

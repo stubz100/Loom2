@@ -46,7 +46,7 @@ export function addToCastItems(profiles: Profile[], made: string[], ids?: string
   const first = made.map((id) => profiles.find((p) => p.id === id)).filter((p): p is Profile => !!p)
   const rest = (['character', 'prop', 'place'] as const).flatMap((cls) => profiles.filter((p) => p.cls === cls && !first.includes(p)))
   const sub = (p: Profile): MenuItem => { const open = p.versions.filter((v) => v.state === 'open'); return { label: open.length > 1 ? p.name : `${p.name} · ${open[0]?.id ?? p.current}`, items: entries(p, ids, via) } }
-  if (!first.length && !rest.length) return [{ heading: via === 'bin' ? 'Nothing in World yet — "Make an entity from it" starts one' : 'Nothing in the Cast yet — "Make a character… / place… / prop…" starts one' }]
+  if (!first.length && !rest.length) return [{ heading: via === 'bin' ? 'Nothing in World yet — "Make an entity from it" starts one' : 'Nothing in World yet — "Make a character… / place… / prop…" starts one' }]
   return [
     ...(first.length ? [{ heading: 'made for' } as MenuItem, ...first.map(sub)] : []),
     ...(['character', 'prop', 'place'] as const).flatMap((cls) => { const ps = rest.filter((p) => p.cls === cls); return ps.length ? [{ heading: `${CLASS_LABEL[cls][0].toUpperCase()}${CLASS_LABEL[cls].slice(1)}s` } as MenuItem, ...ps.map(sub)] : [] }),

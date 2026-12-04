@@ -5,6 +5,7 @@
 // The line under it is what a mention and every linked subject carry (the composition rule, sheet.ts), so the author sees it as sent.
 // D93 (C6): a place or a prop has no outfit (the rule does not send one) — its appearance is its look, its colours and marks apply.
 import { Plus, X } from 'lucide-react'
+import { Help } from '../../frame/Help'
 import type { Profile, ProfileVersion } from '../../api/types'
 import { composeSheet } from '../generate/sheet'
 import { useStory } from './storyStore'
@@ -52,7 +53,7 @@ export function CastSheet({ p, v }: { p: Profile; v: ProfileVersion }) {
       <label htmlFor="cast-marks">marks</label>
       <input id="cast-marks" type="text" value={v.marks} readOnly={!open} aria-label="marks" onChange={(e) => setSheet({ marks: e.target.value })}
         placeholder={`distinguishing features — ${MARKS_EG[p.cls] ?? MARKS_EG.character}`} />
-      <p className="sheet-sent" aria-label="as sent"><span>a @mention and every linked subject carry</span> {sent || <i>nothing yet — the model would see only the name</i>}</p>
+      <p className="sheet-sent" aria-label="as sent"><span>carried <Help text="What a @mention and every linked subject carry — the sheet's words as the model gets them." /></span> {sent || <i>nothing yet — the model would see only the name</i>}</p>
     </div>
   )
 }

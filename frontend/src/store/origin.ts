@@ -11,7 +11,7 @@ import { navigate } from '../frame/router'
 
 type Origin = NonNullable<Job['origin']>
 
-const SUITE_LABEL: Record<Origin['suite'], string> = { generate: 'World · Make', edit: 'World · Edit', animate: 'Shots · Performance', catalogue: 'Bin', stage: 'Shots · Clay', story: 'Story', api: 'API' }   // B2 (D159): the layers' names
+const SUITE_LABEL: Record<Origin['suite'], string> = { generate: 'World · Make', edit: 'World · Edit', animate: 'Clay · Process', catalogue: 'Bin', stage: 'Clay', story: 'Story', api: 'API' }   // B2 (D159): the layers' names
 
 /** D90 (02 §5): `origin.surface` of a job made for a shot version (the server's `story.FOR_SHOT`). */
 export const FOR_SHOT = 'for_shot'

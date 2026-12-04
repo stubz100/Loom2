@@ -15,7 +15,7 @@ export function LookColumn() {
   if (!world) return <div className="w-empty">Reading the Look…</div>
   return (
     <div className="w-make" data-testid="world-look">
-      <h4 className="w-h">Look <Help text="The project's styles. Every picture made in World and in Shots uses the default ★ unless a run picks another; a style's sample is rendered on this project's own scene, so the looks compare on what the story is." /></h4>
+      <h4 className="w-h">Look <Help text="The project's styles. Every picture made in World and in Clay uses the default ★ unless a run picks another; a style's sample is rendered on this project's own scene, so the looks compare on what the story is." /></h4>
       <label className="w-field"><span>sample scene</span>
         <textarea rows={3} value={world.sample_scene} aria-label="sample scene" placeholder="e.g. a fishing harbour at dusk, a ferry at the pier" onChange={(e) => useStory.getState().edit({ sample_scene: e.target.value })} /></label>
       <div className="w-foot"><CommandButton id="story.world.addStyle" text /></div>

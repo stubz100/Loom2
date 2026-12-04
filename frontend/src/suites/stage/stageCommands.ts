@@ -177,7 +177,7 @@ registerCommands([
     when: () => sel()?.kind === 'mannequin' && !!sel()?.profile_id,
     run: () => {
       const o = sel(); const who = useStory.getState().profiles.find((p) => p.id === o?.profile_id)?.name ?? 'the character'
-      if (o) void askText({ title: `Save the pose for ${who}`, text: `Kept with ${who} in Cast, fitted to this body. A starter pose's name (crouch, sit …) makes that preset take it on ${who}'s figures.`, initial: o.pose?.preset ?? '', placeholder: 'pose name' })
+      if (o) void askText({ title: `Save the pose for ${who}`, text: `Kept with ${who} in World, fitted to this body. A starter pose's name (crouch, sit …) makes that preset take it on ${who}'s figures.`, initial: o.pose?.preset ?? '', placeholder: 'pose name' })
         .then((n) => { if (n?.trim()) void st().saveForCharacter(o.id, n.trim()) })
     } },
   // D93 (C8): a figure bound to a Cast character (the Inspector's tiles, "Bind to a character ▸" pick it; these end it or open the character)
@@ -189,7 +189,7 @@ registerCommands([
   { id: 'stage.skeleton.cast', scope: 'stage', label: "Cast's skeleton from here", icon: Diamond, hint: "a skeleton key at the playhead: from here the figure takes its character's body as Cast has it (a key before it holds the old one)",
     placement: ['inspector', 'context'], when: () => sel()?.kind === 'mannequin' && !!sel()?.profile_id,
     run: () => { const o = sel(); if (o) st().setSkeletonKey(o.id, { frame: st().frame, transition: 0, body: null }) } },
-  { id: 'stage.figure.skeleton', scope: 'stage', label: 'Fine-tune the skeleton in Cast…', icon: PersonStanding, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id,   // CS2
+  { id: 'stage.figure.skeleton', scope: 'stage', label: 'Fine-tune the skeleton in World…', icon: PersonStanding, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id,   // CS2
     run: () => { const o = sel(); if (o?.profile_id) void Promise.all([import('../../store/origin'), import('../story/storyStore')]).then(([m, s]) => { m.goToStory({ tab: 'cast', id: o.profile_id!, ...(o.version ? { version: o.version } : {}) }); s.useStory.getState().setSkeleton(true) }) } },
   // D142 / CW3–CW5: the way back from a bench or the line-up; the line-up's verbs; a free copy of a bound thing
   { id: 'stage.bench.back', scope: 'stage', label: 'Back to World', icon: X, placement: ['panel'], hint: 'where the bench or the line-up was opened from',
@@ -252,7 +252,7 @@ registerCommands([
     hint: "the animatic: the scene's lit clay through the shot's camera over the shot's range, frame-stepped to a clip on the CPU — the storyboard's first deliverable, before any GPU minute",
     run: () => void import('../../ui2/clay/clayStore').then(async ({ useClay }) => {
       const f = useClay.getState().from
-      if (!f) { useSession.getState().toast("Open the scene from its shot (Shots › Clay): the animatic is the shot's", 'info'); return }
+      if (!f) { useSession.getState().toast("Open the scene from its shot (Story, then Clay): the animatic is the shot's", 'info'); return }
       await (await import('./animatic')).recordAnimatic({ shot: f.shot, version: f.version })
     }) },
   { id: 'stage.object.standHere', scope: 'stage', label: 'Stand it here', icon: MapPin, placement: ['context'], hint: 'the selected thing moved to where you right-clicked on the floor',
@@ -275,7 +275,7 @@ export function bindItems(): MenuItem[] {
   if (!o || o.kind !== 'mannequin') return []
   const chars = profilesForMentions().filter((p) => p.cls === 'character')
   return [{ label: 'Bind to a character', icon: UserRound, items: [
-    ...(chars.length ? chars.map((p): MenuItem => ({ label: p.name, checked: o.profile_id === p.id, run: () => st().bindFigure(o.id, p.id) })) : [{ label: 'no characters in the Cast yet', disabled: true, run: () => {} }]),
+    ...(chars.length ? chars.map((p): MenuItem => ({ label: p.name, checked: o.profile_id === p.id, run: () => st().bindFigure(o.id, p.id) })) : [{ label: 'no characters yet — make one in World', disabled: true, run: () => {} }]),
     sep, { cmd: 'stage.figure.unbind' }, { cmd: 'stage.figure.openInCast' }, { cmd: 'stage.figure.skeleton' }, sep, { cmd: 'stage.skeleton.hold' }, { cmd: 'stage.skeleton.cast' }] }]
 }
 

@@ -20,7 +20,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 | **JF2 · one job at a time** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:51) | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
 | **JF3 · the graph's pictures right** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:17; rig [img/jf3_sheet.jpg](img/jf3_sheet.jpg)) | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
 | **JF4 · adjust last and the command search** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 12:59; [img/jf4_adjust_last.png](img/jf4_adjust_last.png)) | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
-| **JF5 · tokens, the light theme and the words** | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
+| **JF5 · tokens, the light theme and the words** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 13:17; [img/jf5-light-clay.png](img/jf5-light-clay.png)) | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
 | **JF6 · layout** | J28, J32–J35, J37 | S–M | per the answers to RQ1–RQ5; screenshots retaken at 1600 and 1366 |
 
 ## 2. The waves in detail
@@ -118,6 +118,9 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 - **J34** per RQ4 (recommended: 11 px floor — the 9, 9.5, 10 and 10.5 px rules move to 11 px; badges keep 10 px only where they sit in a
   fixed-size tile).
 - **J35** per RQ5 (recommended: `tabIndex={0}` on the ?, no visual change).
+- **Left by JF5 (J29), a vocabulary choice for the author:** "Cast" as a noun — "a Cast prop", "Cast's skeleton", "Cast's Ideas board" — in
+  about 60 visible strings, from before D157 / D161 folded Cast into World. They no longer send the author anywhere wrong; whether the word
+  goes is a naming decision (World's entities, the character's body) — asked, not done.
 - **Seen in JF4:** Properties' first section heading (World's THE SET) sits half under the tab row — the pane's top padding or the tabs'
   stacking; check every workspace's Properties at 1600 and 1366.
 - **J37** per RQ1: if unwired shots should keep the order they were made in, trace and fix the ordering; otherwise record the rule in the ?.

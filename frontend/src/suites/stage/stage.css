@@ -46,7 +46,8 @@
 .frame-guides .thirds { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.333% - .5px), var(--fg3) calc(33.333% - .5px), var(--fg3) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--fg3) calc(66.667% - .5px), var(--fg3) calc(66.667% + .5px), transparent calc(66.667% + .5px)), linear-gradient(180deg, transparent calc(33.333% - .5px), var(--fg3) calc(33.333% - .5px), var(--fg3) calc(33.333% + .5px), transparent calc(33.333% + .5px), transparent calc(66.667% - .5px), var(--fg3) calc(66.667% - .5px), var(--fg3) calc(66.667% + .5px), transparent calc(66.667% + .5px)); opacity: .45; }
 .frame-guides .centre { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 1px solid var(--fg3); border-radius: 50%; opacity: .6; }
 .view-tag { position: absolute; right: 10px; top: 10px; font-size: 11px; color: var(--fg2); background: color-mix(in srgb, var(--bg1) 85%, transparent); border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 8px; pointer-events: none; }
-.stage-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--fg2); font-size: 13px; text-align: center; }
+.stage-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--on-media-fg2); font-size: 13px; text-align: center; }   /* JF5 (J27): over the 3D view, which stays dark */
+.stage-empty .cmd-btn { background: var(--on-media-bg); color: var(--on-media-fg); }   /* its Add set ▶ — light on dark in both themes */
 .stage-empty > div { pointer-events: auto; max-width: 360px; }
 .stage-empty .quick-cards { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
 .stage-insp h4 { margin: 10px 0 4px; font-size: 12px; }
@@ -186,7 +187,7 @@
 .stage-picker select { flex: 1; min-width: 120px; }
 .shot-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .shot-stepper .step { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: 11px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--fg2); }
-.shot-stepper .step:hover { border-color: var(--line); color: var(--fg1); }
+.shot-stepper .step:hover { border-color: var(--line); color: var(--fg); }
 .shot-stepper .step small { color: var(--fg3); }
 .shot-stepper .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--fg3); box-sizing: border-box; }
 .shot-stepper .s-fresh .dot { background: var(--keep); border-color: var(--keep); }
@@ -272,7 +273,7 @@
 .curves-empty { padding: 16px; }
 .curves .curves-band { fill: transparent; stroke: var(--line); stroke-width: 0.5; }
 .curves g.focus .curves-band { fill: color-mix(in srgb, var(--accent) 6%, transparent); }
-.curves .curves-name { fill: var(--fg1); font-size: 11px; }
+.curves .curves-name { fill: var(--fg); font-size: 11px; }
 .curves .curves-label { fill: var(--fg3); font-size: 10px; }
 .curves .curves-line { stroke: var(--accent); stroke-width: 1.5; }
 .curves .curves-key { fill: var(--bg1); stroke: var(--accent); stroke-width: 2; cursor: grab; }

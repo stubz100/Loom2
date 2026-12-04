@@ -42,7 +42,7 @@ export function MotionLibrary() {
       </div>
       {m.error && <span className="hint error">{m.error}</span>}
       {m.loaded && !m.files.length && <span className="hint">No motion files found — the starter set lives in &lt;models root&gt;/motion; your own clips go in Settings › Motion.</span>}
-      {m.loaded && m.filter !== 'starter' && !m.localDir && <span className="hint">No local folder yet: set one in Settings › Motion for your own downloads (Mixamo FBX at 24 fps, without skin).</span>}
+      {m.loaded && m.filter !== 'starter' && !m.localDir && <span className="hint">No local folder yet <Help text="Set one in Settings › Motion for your own downloads (FBX at 24 fps, without skin)." /></span>}
       {m.filter === 'mine' ? <MineList q={m.q} fig={fig?.name ?? null} /> : <div className="motion-list" role="list">
         {files.map((f) => <FileRow key={f.id} f={f} />)}
       </div>}

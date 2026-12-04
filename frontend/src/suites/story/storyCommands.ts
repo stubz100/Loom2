@@ -122,7 +122,7 @@ export const STEP_VERB: Record<Step, (v: ShotVersion, c: Cell) => { label: strin
   lines: () => ({ label: 'Write its lines in Flow' }),
   voice: () => ({ label: 'Voice its lines' }),
   frame: (v) => ({ label: v.stage_id ? 'Make frame from the stage (Image)' : 'Make frame in Image', always: true }),
-  stage: (v) => ({ label: v.stage_id ? 'Open the stage (Shots · Clay)' : 'Link a stage camera…', always: true }),
+  stage: (v) => ({ label: v.stage_id ? 'Open the stage (Clay)' : 'Link a stage camera…', always: true }),
   clip: (v) => ({ label: v.stage_id ? 'Make clip on the stage (Animate)' : 'Make clip in Animate', always: true }),
   final: (v) => ({ label: v.stage_id ? 'The final shot (Animate)' : 'Link a stage camera first', always: !!v.stage_id }),
   lipsync: (v) => ({ label: routeOf(v).startsWith('clay') ? 'The Lip-sync pass (the final shot)' : 'Lip-sync ▶ (experimental)', always: true }),
@@ -606,15 +606,15 @@ const cmds: Command[] = [
   // D90 (01 §11.2): a take becomes the version's frame or clip (the take card's ✓ use and its right-click)
   { id: 'story.shot.useTake', scope: 'story', label: 'Use this take', icon: Check, placement: ['toolbar', 'context'], hint: 'a frame take becomes the version\'s frame, a clip take its clip', when: takeUsable,
     run: () => { const t = storyItem.take; storyItem.take = undefined; if (t) void sy().useTake(t.kind, t.id) } },
-  { id: 'story.shot.openStage', scope: 'story', label: 'Open the stage (Shots · Clay)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.stage_id,
+  { id: 'story.shot.openStage', scope: 'story', label: 'Open the stage (Clay)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.stage_id,
     run: () => { if (shotTarget()?.stage_id) { openStageRoute('clay'); return } const v = shotVersion(); if (v?.stage_id) openStageAt(v.stage_id, v.camera_id) } },   // D125: in context while open
   // D125 (S11): an existing shot pointed at a stage camera (no second shot); a new stage made for it; its final shot opened in context
   { id: 'story.shot.linkStage', scope: 'story', label: 'Link a stage camera…', icon: Link, hint: 'this version takes a stage camera as its source — its stills and clips come back by the camera', placement: ['inspector', 'context'],
     when: () => projectOpen() && !!shotTarget(), run: () => { const s = shot(); const v = shotTarget(); if (s && v) sy().setLinkFor({ shotId: s.id, version: v.id }) } },
-  { id: 'story.shot.blockOnStage', scope: 'story', label: 'Block it on a stage…', icon: Shapes, hint: 'a new stage named after the shot, its camera linked; Shots · Clay opens on it for this shot', placement: ['inspector', 'context'],
+  { id: 'story.shot.blockOnStage', scope: 'story', label: 'Block it on a stage…', icon: Shapes, hint: 'a new stage named after the shot, its camera linked; Clay opens on it for this shot', placement: ['inspector', 'context'],
     when: () => projectOpen() && !!shotTarget() && !shotTarget()?.stage_id,
     run: () => { const s = shot(); const v = shotTarget(); if (!s || !v) return
-      void askConfirm({ title: `Block ${s.name} on a new stage?`, okLabel: 'Make the stage', text: `A stage named ${s.name} with one camera, linked to ${s.name} ${v.id}; Shots · Clay opens on it, the speakers bound to its figures as you add them.` })
+      void askConfirm({ title: `Block ${s.name} on a new stage?`, okLabel: 'Make the stage', text: `A stage named ${s.name} with one camera, linked to ${s.name} ${v.id}; Clay opens on it, the speakers bound to its figures as you add them.` })
         .then(async (ok) => { if (!ok) return
           try {
             const { http, unwrap } = await import('../../api/client')
@@ -641,7 +641,7 @@ const cmds: Command[] = [
   { id: 'gen.for.clear', scope: 'generate', label: 'Stop making for the shot (results stay in the Bin only)', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().generate,
     run: () => useMakeFor.getState().set('generate', null) },
   // proto01_UIcast CW2: the idea chip's verbs
-  { id: 'gen.idea.back', scope: 'generate', label: 'Back to the idea', icon: ArrowLeft, placement: ['panel'], hint: 'its bench in Cast, and stop making for it', when: () => !!useMakeFor.getState().idea, run: () => goBackToIdea() },
+  { id: 'gen.idea.back', scope: 'generate', label: 'Back to the idea', icon: ArrowLeft, placement: ['panel'], hint: 'its bench in World, and stop making for it', when: () => !!useMakeFor.getState().idea, run: () => goBackToIdea() },
   { id: 'gen.idea.clear', scope: 'generate', label: 'Stop making for the idea', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().idea, run: () => useMakeFor.getState().setIdea(null) },
   // RC0 (D96): Run stale — the shown version in Story, the For chip's version in Animate (the recipe list under it shows the button)
   { id: 'story.shot.runStale', scope: 'story', label: 'Run stale steps…', icon: RotateCcw, hint: 'the plan and its cost first; the results become the frame and clip', placement: ['inspector', 'context'],

@@ -4,6 +4,7 @@
 // D90: the lane is the drop target — a clip goes to the end, a Shots-bin card stamped (B7, episode/bin.ts); the stage takes the
 // Episode tab's keys, Ctrl+Z / Ctrl+Shift+Z among them (B2).
 import { ALL_FORMATS, CanvasSink, Input, UrlSource } from 'mediabunny'
+import { Help } from '../../../frame/Help'
 import { useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { api } from '../../../api/client'
 import type { Clip } from '../../../api/types'
@@ -229,7 +230,7 @@ function LaneStage() {
   const byId = useMemo(() => new Map(clips.map((c) => [c.id, c])), [clips])
   usePlayback(lane)
   if (!current || !lane) {
-    return <div className="anim-empty"><h2>Episode</h2>pick a cut in the panel, or make one — shots and clips from the bin go on one lane; a clip dragged over the one before it dissolves.</div>
+    return <div className="anim-empty"><h2>Episode</h2>no cut open <Help text="Pick a cut in the panel, or make one — shots and clips from the Bin go on one lane; a clip dragged over the one before it dissolves." /></div>
   }
   const total = duration(lane)
   const what = at(lane, playhead, starts(lane))

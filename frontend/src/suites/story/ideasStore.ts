@@ -88,7 +88,7 @@ export const useIdeas = create<IdeasState>()((set, get) => {
         revealClass(p.cls)
         set({ board: 'cast' })
         useStory.getState().selectProfile(p.id, p.current)
-        toast(profileId ? `Kept as ${p.name} ${p.current}` : `Kept: ${p.name} is in Cast — the sheet drafted from the prompt`, 'success')
+        toast(profileId ? `Kept as ${p.name} ${p.current}` : `Kept: ${p.name} is in World — the sheet drafted from the prompt`, 'success')
         return p
       } catch (e) { toast(`Keep: ${detail(e)}`); return null }
     },

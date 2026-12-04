@@ -5,7 +5,7 @@
 // version selector; Stage: the readiness row (D125), the version page (hero, the character sheet — D93 B4, the coverage grid, the candidates and Add to the reference set);
 // Inspector: the profile and the version. Mouse-first (D32): every verb is a button or a menu entry.
 import { Pane, Properties, showTab } from '../../frame/Properties'
-import { CopyPlus, Film, ImagePlus, Lock, Pencil, Trash2 } from 'lucide-react'
+import { CopyPlus, Film, ImagePlus, Lock, Mic, Pencil, Trash2 } from 'lucide-react'
 import { IdeaBench, IdeaInspector, IdeasList } from './Ideas'
 import { useIdeas } from './ideasStore'
 import { Help } from '../../frame/Help'
@@ -196,7 +196,7 @@ function FlowTab() {
       <h4>Variables<span className="n"> · {world?.variables.length ?? 0}</span></h4>
       <div className="vars">
         {(world?.variables ?? []).map((v) => <div key={v.name} className="kv"><span>{v.name}</span><span>{play ? String(play.vars[v.name]) : `${v.type} · ${String(v.default)}`}</span></div>)}
-        {!world?.variables.length && <span className="hint">none <Help text={"Declare them in the Flow's left column (Shots › Flow › Variables)."} /></span>}
+        {!world?.variables.length && <span className="hint">none <Help text={"Declare them in the Flow's left column (Story › Flow, Variables)."} /></span>}
       </div>
     </div>
   )
@@ -669,7 +669,7 @@ function CastPage() {
         <h3>In {uses.length} shot{uses.length === 1 ? '' : 's'} <Help text={"The shots that use this profile — a line's speaker, a node's place, a stage figure or a prop's mesh bound to it — with each shot's route and what it still needs from this version. A click opens the shot."} /></h3>
         {uses.length ? <div className="use-list">{uses.map((u) => { const need = shotNeeds(u, cells, p.cls)
           return (
-            <button key={u.shot_id} type="button" className="use-row" data-id={u.shot_id} onClick={() => openShotRow(u.shot_id)} title="Open the shot in Shots">
+            <button key={u.shot_id} type="button" className="use-row" data-id={u.shot_id} onClick={() => openShotRow(u.shot_id)} title="Open the shot in Story">
               <b>{u.name}</b><span className="route">{ROUTE_LABEL[u.route] ?? u.route} · {u.how.join(', ')}</span><span className={need.length ? 'needs' : 'ok'}>{need.length ? `needs ${need.join(', ')}` : 'ready'}</span>
             </button>
           ) })}</div> : <span className="hint">in no shot yet</span>}
@@ -1004,7 +1004,7 @@ export function LinesEditor({ n }: { n: FlowNode }) {
       <button className="quiet" onClick={() => setLines([...n.lines, { speaker: null, text: '', audio_asset_id: null, audio_text: null, speed: null, audio_speed: null }])} title="Add a line">+ line</button>
       {caps?.available && n.lines.length > 0 && (
         <div className="voice-row">
-          <select aria-label="fallback voice" value={voiceId ?? ''} title="The voice for lines whose speaker has none (a character's own voice is set in Cast)" onChange={(e) => sy().setVoiceId(e.target.value || null)}>
+          <select aria-label="fallback voice" value={voiceId ?? ''} title="The voice for lines whose speaker has none (a character's own voice is set in World)" onChange={(e) => sy().setVoiceId(e.target.value || null)}>
             <option value="">voice for lines without a speaker's own…</option>{voices.map((v) => <option key={v.id} value={v.id}>{voiceLabel(v)}</option>)}
           </select>
           <CommandButton id="story.flow.voiceAll" text />
@@ -1072,7 +1072,7 @@ function LineVoice({ n, i, l, available }: { n: FlowNode; i: number; l: FlowNode
       {audio && <button className={`quiet play${stale ? ' stale' : ''}`} title={stale ? 'Play the spoken line — the words changed since; voice it again' : 'Play the spoken line'} aria-label={`play line ${i + 1}`} onClick={() => sy().playLine(audio)}>▶</button>}
       <button className="quiet" disabled={busy || !available || !l.text.trim()} aria-label={`voice line ${i + 1}`}
         title={busy ? `speaking… (${job?.status}${job?.progress_text ? ` · ${job.progress_text}` : ''})` : job?.status === 'failed' ? `the last voice job failed: ${job.error ?? ''} — try again` : audio ? 'Voice this line again' : "Voice this line (its speaker's voice, else the voice picked below)"}
-        onClick={() => runOnItem({ line: { node: n.id, index: i } }, 'story.flow.voiceLine')}>{busy ? '…' : '🎙'}</button>
+        onClick={() => runOnItem({ line: { node: n.id, index: i } }, 'story.flow.voiceLine')}>{busy ? '…' : <Mic size={13} aria-hidden />}</button>
     </span>
   )
 }
@@ -1157,7 +1157,7 @@ function PlaceField({ n }: { n: FlowNode }) {
         {places.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
       {cur && <><span /><span className="place-hero">{hero ? <img className="place-thumb" src={api.thumbUrl(hero, 256)} alt="" /> : null}<span className="hint">{cur.name} · {cur.current}</span></span></>}
-      {!places.length && <><span /><span className="hint">no places in the Cast yet <Help text={"Story › Cast › New place…"} /></span></>}
+      {!places.length && <><span /><span className="hint">no places yet <Help text={"Make one in World: its places."} /></span></>}
       {n.place_id && <><span /><span><CommandButton id="story.flow.placeForward" text size={14} /></span></>}{/* D125 (S7) */}
     </div>
   )

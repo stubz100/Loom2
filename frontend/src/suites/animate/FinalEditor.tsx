@@ -4,6 +4,7 @@
 // (drawn on the frame: rectangle, ellipse, the pen, from the layer's content, EffectCraft's object matte; mode, inverted, feather, opacity,
 // expansion; tracked) and Effects (Effects.tsx). Every action is one engine command on the composition (a mouse home here, the toolbar's
 // commands and the row's right-click menu too, D32); the viewer follows the new revision. Help hides behind ? (D116).
+import { Lock, Volume2 } from 'lucide-react'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { paramOf } from '../../frame/params'
 import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
@@ -372,7 +373,7 @@ async function pickLine(at: { clientX: number; clientY: number }): Promise<void>
   const items: MenuItem[] = lines.length
     ? lines.map((ln) => ({ label: `${ln.speaker_name ?? 'someone'}: "${ln.text.length > 40 ? `${ln.text.slice(0, 40)}…` : ln.text}"${ln.duration_s ? ` · ${ln.duration_s.toFixed(1)} s` : ''}${ln.layer_id ? '' : ' · no layer of theirs here'}`,
         run: () => { void cp().attachLine(ln) } }))
-    : [{ label: "No voiced line in this shot — voice one in Shots' Flow (🎙)", disabled: true, run: () => {} }]
+    : [{ label: "No voiced line in this shot — voice one in Story's Flow (Voice all lines)", disabled: true, run: () => {} }]
   showMenu(at, items)
 }
 
@@ -381,14 +382,14 @@ async function pickLine(at: { clientX: number; clientY: number }): Promise<void>
 export function LaneSwitches({ l }: { l: CompLayer }) {
   const busy = useComposition((s) => s.busy)
   const audio = useComposition((s) => s.audioOf(l.id))
-  if (audio) return <span className="sw on" title="A spoken line: it plays where its bar sits on the lanes">🔊</span>
+  if (audio) return <span className="sw on" title="A spoken line: it plays where its bar sits on the lanes"><Volume2 size={12} aria-hidden /></span>
   const on = (k: string) => !!l.switches[k]
   const flip = (k: 'video' | 'solo' | 'lock', key: string) => (e: ReactMouseEvent) => { e.stopPropagation(); void cp().layerSwitch(l.id, k, !on(key)) }
   const stop = (e: ReactPointerEvent) => e.stopPropagation()
   return <span className="lane-sw">
     <button type="button" className={`sw ${on('video') ? 'on' : ''}`} title="Video: the layer is shown" disabled={busy} aria-pressed={on('video')} onPointerDown={stop} onClick={flip('video', 'video')}>◉</button>
     <button type="button" className={`sw ${on('solo') ? 'on' : ''}`} title="Solo: only the soloed layers are shown" disabled={busy} aria-pressed={on('solo')} onPointerDown={stop} onClick={flip('solo', 'solo')}>S</button>
-    <button type="button" className={`sw ${on('locked') ? 'on' : ''}`} title="Lock: the layer cannot be changed" disabled={busy} aria-pressed={on('locked')} onPointerDown={stop} onClick={flip('lock', 'locked')}>🔒</button>
+    <button type="button" className={`sw ${on('locked') ? 'on' : ''}`} title="Lock: the layer cannot be changed" disabled={busy} aria-pressed={on('locked')} onPointerDown={stop} onClick={flip('lock', 'locked')}><Lock size={12} aria-hidden /></button>
   </span>
 }
 

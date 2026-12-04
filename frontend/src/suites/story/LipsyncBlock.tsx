@@ -28,7 +28,7 @@ export function LipsyncBlock({ v, ownerNode }: { v: ShotVersion; ownerNode: stri
         <div className="kv">
           <span>line</span>
           <select aria-label="lip-sync line" value={key} onChange={(e) => { const [n, i] = e.target.value.split(':'); sy().setLipsyncOpts({ node_id: n || null, index: i ? Number(i) : null }) }}>
-            {!first && <option value="">{lines.length ? `every voiced line runs over ${caps.seconds_max} s — shorten one` : 'no voiced line yet — voice one in the Flow (🎙)'}</option>}
+            {!first && <option value="">{lines.length ? `every voiced line runs over ${caps.seconds_max} s — shorten one` : 'no voiced line yet — voice one in the Flow (its voice button)'}</option>}
             {lines.map((l) => <option key={`${l.node_id}:${l.index}`} value={`${l.node_id}:${l.index}`} disabled={l.too_long}>{l.label}{l.seconds !== null ? ` · ${l.seconds} s` : ''}{l.too_long ? ` (over ${caps.seconds_max} s)` : ''}</option>)}
           </select>
           <span>preset</span>

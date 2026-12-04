@@ -206,7 +206,7 @@ export function FlowCanvas({ onOpen, paneItems }: { onOpen?: (shotId: string) =>
           showMenu(e, [...(paneItems ?? []), { heading: 'Add a node here' }, ...(['start', 'hub', 'choice', 'condition', 'action', 'shot', 'jump', 'comment'] as const).map((t) => ({ cmd: `story.flow.add.${t}` })),
             ...templateItems(null, flowView.toFlow?.(e.clientX, e.clientY) ?? null), sep, { cmd: 'story.flow.voiceEpisode' }, { cmd: 'story.flow.validate' }, { cmd: 'story.flow.play' }, { cmd: 'story.flow.fit' }]) }}>
         <Background gap={24} />
-        <MiniMap pannable zoomable className="flow-minimap" bgColor="var(--bg1)" maskColor="color-mix(in srgb, var(--bg) 55%, transparent)" nodeColor="var(--fg3)" />{/* W24: small, dark, out of the way */}
+        <MiniMap pannable zoomable className="flow-minimap" bgColor="var(--bg1)" maskColor="color-mix(in srgb, var(--bg0) 55%, transparent)" nodeColor="var(--fg3)" />{/* W24: small, dark, out of the way */}
         <Controls showInteractive={false} />
         <FitBridge />
         <SceneFrames frames={frames} picked={sceneId} onMove={onFrameMove} onDrop={onFrameDrop} />

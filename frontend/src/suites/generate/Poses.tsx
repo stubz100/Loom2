@@ -22,7 +22,7 @@ export function PoseGlyph({ shot, angle }: { shot: string; angle: string }) {
     <svg viewBox="0 0 28 28" width={28} height={28} aria-hidden>
       <rect x="1" y="1" width="26" height="26" rx="3" fill="none" stroke="currentColor" opacity=".3" />
       <circle cx="14" cy={head.cy} r={head.r} fill={back ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth="1.2" strokeDasharray={back ? '2 1.5' : undefined} opacity=".9" />
-      {!back && <circle cx={14 + x * head.r * 0.75} cy={head.cy + head.r * 0.08} r={Math.max(0.9, head.r * 0.24)} fill="var(--bg)" />}
+      {!back && <circle cx={14 + x * head.r * 0.75} cy={head.cy + head.r * 0.08} r={Math.max(0.9, head.r * 0.24)} fill="var(--bg0)" />}
       {body && <path d={body} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity=".8" />}
     </svg>
   )

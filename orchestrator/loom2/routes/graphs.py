@@ -31,6 +31,7 @@ class _Run:
     node: str | None = None
     error: str | None = None
     made: int = 0
+    starting: bool = False                         # JF2 (review J3): held from the request's first line, before any await, until its task exists
 
 
 _RUNS: dict[tuple[str, str], _Run] = {}
@@ -40,14 +41,18 @@ def _key(ws: Any, gid: str) -> tuple[str, str]:
     return (str(ws.path), gid)
 
 
+def _live(r: _Run | None) -> bool:
+    return bool(r and (r.starting or (r.task and not r.task.done())))
+
+
 def _running(ws: Any, gid: str) -> _Run | None:
     r = _RUNS.get(_key(ws, gid))
-    return r if r and r.task and not r.task.done() else None
+    return r if _live(r) else None
 
 
 def _state(ws: Any, gid: str) -> dict[str, Any]:
     r = _RUNS.get(_key(ws, gid))
-    live = bool(r and r.task and not r.task.done())
+    live = _live(r)
     return {"id": gid, "running": live, "node": r.node if r and live else None, "error": r.error if r else None, "made": r.made if r else 0}
 
 
@@ -290,14 +295,32 @@ async def graphs_run_state(svc: Svc, gid: str):
 async def graphs_run(svc: Svc, gid: str):
     """Makes what is owed or stale, in the background: a node at a time, a GPU node as a job behind the queue's others."""
     ws, cat, q = svc.require_project()
+    key = _key(ws, gid)
     if _running(ws, gid):
         raise HTTPException(409, "the graph is already running")
-    g = await asyncio.to_thread(_get, ws, gid)
-    problems = await asyncio.to_thread(validate, g)
-    if problems:
-        raise HTTPException(422, "; ".join(problems))
+    prev, r = _RUNS.get(key), _Run(starting=True)
+    _RUNS[key] = r                                                  # JF2 (review J3): before the first await — a second ▶ meanwhile is refused,
+    try:                                                            # never a second run of the same graph (duplicate GPU jobs, rule 10)
+        g = await asyncio.to_thread(_get, ws, gid)
+        problems = await asyncio.to_thread(validate, g)
+        if problems:
+            raise HTTPException(422, "; ".join(problems))
+        r.task = _start(svc, ws, cat, q, gid, g, r)
+    except BaseException:
+        if _RUNS.get(key) is r:                                     # the last run's state (its error, what it made) stays as it was
+            if prev is None:
+                _RUNS.pop(key, None)
+            else:
+                _RUNS[key] = prev
+        raise
+    finally:
+        r.starting = False
+    return _state(ws, gid)
+
+
+def _start(svc: Any, ws: Any, cat: Any, q: Any, gid: str, g: Graph, r: _Run) -> asyncio.Task:
+    """The run's task, on the loop: the runner in a thread, its events said as `graph.updated`."""
     loop = asyncio.get_running_loop()
-    r = _Run()
     r.backend = InProcessBackend(ws, cat, q, loop, gid)
     store = GraphStore(ws.path)
     ctx = Ctx(root=ws.path, backend=r.backend, variant=svc.app.settings.variant)
@@ -320,9 +343,7 @@ async def graphs_run(svc: Svc, gid: str):
             r.node = None
             svc.hub.broadcast("graph.updated", {"id": gid, "event": "run.ended", "error": r.error, "made": r.made})
 
-    r.task = asyncio.create_task(go())
-    _RUNS[_key(ws, gid)] = r
-    return _state(ws, gid)
+    return asyncio.create_task(go())
 
 
 @router.post("/graphs/{gid}/stop", response_model=GraphRun)

@@ -17,7 +17,7 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
 | Wave | Fixes | Size | Done when |
 | --- | --- | --- | --- |
 | **JF1 · nothing outside its folder** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:06) | J1, J2, and the sweep for their class | S | the attacks below are refused by tests; the sweep's list is in the journal entry |
-| **JF2 · one job at a time** | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
+| **JF2 · one job at a time** ✓ 2026-12-04 ([journal](../proto01/90-journal.md) 11:51) | J3, J10 | S | a second Run is refused while the first runs; opening an old Draft starts no render |
 | **JF3 · the graph's pictures right** | J4–J9, J17–J20 | M | the offline tests below pass; the rig re-runs a late entrant's Draft nodes and matches K8e's product run |
 | **JF4 · adjust last and the command search** | J11–J16, J21–J24 | M | the foot's actions are commands remembered from their runs; the search never holds the keys |
 | **JF5 · tokens, the light theme and the words** | J25–J27, J29–J31, J36 | S–M | no `var()` names a missing token (checked in CI); the six screenshots retaken show the fixes |
@@ -48,6 +48,9 @@ the house style (rule 9: the journal entry, the J numbers fixed, test counts, ri
   `useStage.current.id === v.stage_id`.
 - **Tests:** pytest — two concurrent POST /graphs/{gid}/run → one 200, one 409, one set of jobs queued. Vitest — the quiet migration calls
   neither `renderScene` nor `renderStill`; a deliberate one with another scene loaded refuses with a sentence.
+- **As built:** a One pass version that never ran is **not migrated** quietly (rather than built with its passes owed — the starter leaves out
+  passes that were never rendered, which would have baked a half-empty draft); the author's New draft ▸ One pass makes it. A Stop while a run
+  is starting sets its stop, so it ends before its first node.
 
 ### JF3 · the graph's pictures right (J4–J9, J17–J20)
 

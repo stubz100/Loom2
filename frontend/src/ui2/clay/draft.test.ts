@@ -136,3 +136,64 @@ describe('K6a: an edit made again when a run moved the graph', () => {
     expect(puts).toEqual([{ base: 4, label: 'named' }, { base: 5, label: 'named' }])   // the second from the newer record
   })
 })
+
+describe('JF2 (review J10, rule 10): a new draft renders only when the author asks, and only its own scene', () => {
+  const B = { host: '127.0.0.1', port: 8766, token: 't' }
+  afterEach(() => vi.unstubAllGlobals())
+  async function rig(loaded: string, runs: boolean) {
+    const { setBackend } = await import('../../api/client')
+    const { useSession } = await import('../../store/session')
+    const { useStory } = await import('../../suites/story/storyStore')
+    const { useStage } = await import('../../suites/stage/stageStore')
+    const { useDraft } = await import('./draftStore')
+    const posts: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      const method = input instanceof Request ? input.method : init?.method ?? 'GET'
+      if (method === 'POST') { posts.push(url.pathname); return Response.json({ id: 'sht_1', versions: [{ id: 'v1', draft_graph_id: null }] }) }
+      return Response.json([])
+    }))
+    setBackend(B); useSession.setState({ backend: B })
+    const v = { id: 'v1', method: 'one_pass', stage_id: 'stg_1', draft_graph_id: null, recipe: { steps: runs ? [{ runs: [{}] }] : [] } }
+    useStory.setState({ shot: () => ({ id: 'sht_1' }) as never, shotVersion: () => v as never, loadShots: async () => undefined } as never)
+    const renders: string[] = []
+    useStage.setState({ current: { id: loaded } as never, passesEntry: () => null, passesStale: () => true, guideStale: () => true, guideKind: 'depth',
+      renderPasses: async () => { renders.push(`passes:${useStage.getState().current?.id}`); return true },
+      renderGuide: async () => { renders.push(`guide:${useStage.getState().current?.id}`); return true } } as never)
+    const toasts: string[] = []
+    useSession.setState({ toast: (t: string) => { toasts.push(t) } } as never)
+    return { draft: useDraft.getState(), posts, renders, toasts }
+  }
+  it('the quiet migration of a One pass that never ran renders nothing and makes nothing, whichever scene is loaded', async () => {
+    for (const loaded of ['stg_other', 'stg_1']) {
+      const r = await rig(loaded, false)
+      await r.draft.newDraft('own', true)
+      expect([r.renders, r.posts, r.toasts]).toEqual([[], [], []])
+    }
+  })
+  it('the quiet migration of a version that ran still makes its draft, without a render', async () => {
+    const r = await rig('stg_other', true)
+    await r.draft.newDraft('own', true)
+    expect(r.renders).toEqual([])
+    expect(r.posts).toEqual(['/story/shots/sht_1/versions/v1/draft'])
+  })
+  it("the author's One pass renders the shot's own scene; with another scene loaded it says so and renders nothing", async () => {
+    const other = await rig('stg_other', false)
+    await other.draft.newDraft('one_pass')
+    expect([other.renders, other.posts]).toEqual([[], []])
+    expect(other.toasts[0]).toMatch(/open the shot's scene in Clay first/)
+    const own = await rig('stg_1', false)
+    await own.draft.newDraft('one_pass')
+    expect(own.renders).toEqual(['passes:stg_1', 'guide:stg_1'])
+    expect(own.posts).toEqual(['/story/shots/sht_1/versions/v1/draft'])
+  })
+  it('(review J3) a double-click on ▶ asks for one run', async () => {
+    const r = await rig('stg_1', true)
+    const { useDraft } = await import('./draftStore')
+    useDraft.setState({ gid: 'grf_a' })
+    await Promise.all([useDraft.getState().run(), useDraft.getState().run()])
+    expect(r.posts).toEqual(['/graphs/grf_a/run'])
+    await useDraft.getState().run()                                                     // a later ▶ is asked for again
+    expect(r.posts).toEqual(['/graphs/grf_a/run', '/graphs/grf_a/run'])
+  })
+})

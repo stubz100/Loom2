@@ -93,6 +93,7 @@ export function readsOf(g: Graph | null): string[] {
 
 function makeGraphStore(role: 'draft' | 'post') {
   let timer: ReturnType<typeof setTimeout> | null = null
+  let starting = false                                // JF2 (review J3): a second ▶ while the first is being asked for is the same click
   const what = role === 'draft' ? 'Draft' : 'Post'
   return create<DraftState>()((set, get) => {
   /** The level's node (at the editor's level) in a copy being edited. */
@@ -119,8 +120,9 @@ function makeGraphStore(role: 'draft' | 'post') {
     select: (id) => set({ selected: id, target: null }),
     run: async () => {
       const gid = get().gid
-      if (!gid) return
-      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`${what}: ${msg(e)}`) }
+      if (!gid || starting) return
+      starting = true
+      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`${what}: ${msg(e)}`) } finally { starting = false }
     },
     stop: async () => {
       const gid = get().gid
@@ -139,8 +141,14 @@ function makeGraphStore(role: 'draft' | 'post') {
       }
       try {
         const kind = starter === 'own' ? starterOf(v.method) : starter
-        if (kind === 'one_pass' && !hasRuns(v)) await renderScene()                     // nothing ran: the scene's passes and depth sequence first
-        if (kind === 'from_sketch') await renderStill()                                  // K5d: the sketch pass as the scene shows now
+        // nothing ran: the scene's passes and depth sequence first (One pass); K5d: the sketch pass as the scene shows now (From a sketch).
+        // JF2 (review J10, rule 10): a render is the author's — the quiet migration on open renders nothing (a One pass that never ran has
+        // nothing to keep: New draft ▸ One pass makes it), and a render is of this shot's own scene, never whichever happens to be loaded
+        if ((kind === 'one_pass' && !hasRuns(v)) || kind === 'from_sketch') {
+          if (quiet) return
+          if (v.stage_id && !(await sceneLoaded(v.stage_id))) { toast("New draft: open the shot's scene in Clay first — its passes are rendered from it"); return }
+          await (kind === 'from_sketch' ? renderStill() : renderScene())
+        }
         const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: { starter } }))
         await st.loadShots()
         const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
@@ -303,6 +311,12 @@ async function renderScene(): Promise<void> {
   if (!sg.passesEntry() || sg.passesStale()) await sg.renderPasses()
   if (useStage.getState().guideKind !== 'depth') useStage.getState().setGuideKind('depth')
   if (useStage.getState().guideStale()) await useStage.getState().renderGuide()
+}
+
+/** JF2 (review J10): the scene the stage store has loaded is this one — the renders below read whichever is current. */
+export async function sceneLoaded(stageId: string): Promise<boolean> {
+  const { useStage } = await import('../../suites/stage/stageStore')
+  return useStage.getState().current?.id === stageId
 }
 
 /** K5d: the scene's still passes (the sketch among them) rendered when missing or stale. */

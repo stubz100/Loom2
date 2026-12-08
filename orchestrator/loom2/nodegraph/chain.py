@@ -32,7 +32,7 @@ def _name(n: Node) -> str:
     if n.label:
         return n.label
     if n.kind == "video_pass":
-        return {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face"}.get(str(n.props.get("preset") or "detail"), "A pass")
+        return {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face", "lipsync": "Lip-sync"}.get(str(n.props.get("preset") or "detail"), "A pass")
     if n.kind == "graph_output":
         return "The draft"
     k = KINDS.get(n.kind)

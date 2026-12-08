@@ -26,7 +26,7 @@ from .nodegraph.compile import fingerprints
 from .nodegraph.kinds import Ctx, VideoPassProps
 from .nodegraph.store import GraphStore
 
-LABELS = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face"}
+LABELS = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face", "lipsync": "Lip-sync"}   # PO5c-2: Lip-sync too
 
 
 def step_props(rec: ProcessingLayer, job: dict[str, Any] | None) -> dict[str, Any]:
@@ -41,6 +41,11 @@ def step_props(rec: ProcessingLayer, job: dict[str, Any] | None) -> dict[str, An
         p["pick"] = list(rec.pick)
     if rec.ref_asset:
         p["ref_asset"] = rec.ref_asset
+    if rec.preset == "lipsync":                                           # PO5c-2: the node reads the shot's lines at Clay's places from now on
+        if rec.speaker:
+            p["speaker"] = rec.speaker
+        if rec.mouth:
+            p["mouth"] = rec.mouth
     if job and job.get("seed") is not None:
         p["seed"] = int(job["seed"])
     return VideoPassProps.model_validate(p).model_dump(exclude_defaults=True) | {"preset": rec.preset}
@@ -67,7 +72,7 @@ def _frames(ws: Any, store: FinalStore, f: Final, pid: str) -> tuple[list[str], 
 
 def make_graph(ws: Any, ec: Any, f: Final, post_graph: Callable[[], str], job_of: Callable[[str], dict[str, Any] | None]) -> tuple[Final, Any, Graph, list[str]]:
     """The conversion. `post_graph()` names the version's Post graph (made when it has none — the draft at its bottom); `job_of` reads a
-    job's record. Returns the final, its composition, the graph and what was left as it was (a Lip-sync step: no node for it yet)."""
+    job's record. Returns the final, its composition, the graph and what was left as it was (a step of a preset no node has)."""
     cs, store, gs = CompositionStore(ws), FinalStore(ws), GraphStore(ws.path)
     if f.from_graph:
         raise ValueError("this final is a graph's already")
@@ -90,7 +95,7 @@ def make_graph(ws: Any, ec: Any, f: Final, post_graph: Callable[[], str], job_of
         eid = c.processing.get(rec.id)
         if eid is None or eid not in place:
             continue
-        if rec.preset not in LABELS:                                      # Lip-sync over everything below: Post's PO5c first
+        if rec.preset not in LABELS:                                      # a preset no node has (none since PO5c-2)
             left.append(rec.id)
             continue
         groups.setdefault((rec.above, rec.preset), []).append(rec)
@@ -119,7 +124,13 @@ def make_graph(ws: Any, ec: Any, f: Final, post_graph: Callable[[], str], job_of
             job = job_of(r.job_id) or {}
             takes.append(Take(fingerprint=f"converted:{r.id}", outputs={"out": Value(type="frames", paths=paths, meta={"rate": f.rate, "size": [size[0], size[1]]})},
                               at=r.made_at, job_ids=[r.job_id], seed=job.get("seed")))
-        node = Node(id=nid, kind="video_pass", label=LABELS[key[1]], props=step_props(pick, job_of(pick.job_id)),
+        props = step_props(pick, job_of(pick.job_id))
+        if props.get("speaker"):                                          # PO5c-2: the speaker by name in the node's Inspector (it reads either)
+            from .story import StoryStore
+            who = StoryStore(ws).profile(str(props["speaker"]))
+            if who is not None:
+                props["speaker"] = who.name
+        node = Node(id=nid, kind="video_pass", label=LABELS[key[1]], props=props,
                     inputs={"frames": {"node": below[0], "out": below[1]}}, takes=takes)
         nodes.append(node)
         g2 = g.model_copy(update={"nodes": nodes, "output": nid})

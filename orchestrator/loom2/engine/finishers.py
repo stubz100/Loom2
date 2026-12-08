@@ -1240,10 +1240,10 @@ class LayerPassFinisher:
         from ..finals import FinalStore
         from ..fsio import new_id
         paths = [p for p in (output_path(q, f) for f in sorted((x for x in files if x.get("filename")), key=lambda x: x["filename"])) if p.is_file()]   # D208: the read's text beside
-        if recipe.frames and recipe.preset != "face":                    # K4c (proto03 14): a node's frames — the result beside the job, no Final
+        if recipe.frames and recipe.preset not in ("face", "lipsync"):   # K4c (proto03 14): a node's frames — the result beside the job, no Final (PO5c-2: Lip-sync chains as Face)
             await finish_frames_pass(job, recipe, paths, sub, q)
             return
-        if recipe.frames:                                                # K4c-2: the face chain over a node's frames — its place, no Final
+        if recipe.frames:                                                # K4c-2: the face chain over a node's frames — its place, no Final (PO5c-2: Lip-sync's too)
             from .pipeline import FramesPlace
             place = FramesPlace(q.ws, recipe)
             if recipe.step is not None and recipe.step.stage == "read":

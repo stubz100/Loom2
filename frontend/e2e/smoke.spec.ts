@@ -5124,6 +5124,22 @@ test("Lip-sync over everything below (PO5c-1, D218): a character's line laid on 
   await expect.poll(async () => (await stage('head'))?.status, { timeout: 90_000 }).toBe('done')
   await expect.poll(async () => (await mine())?.processing.find((p) => p.preset === 'lipsync')?.speaker ?? null, { timeout: 30_000 }).toBe(prof.id)
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Lip-sync', { timeout: 15_000 })
+  // PO5c-2 (D218): Make it a graph — the Lip-sync step becomes a node of the Post graph, its speaker (by name) and mouth kept; its Inspector
+  // names the lines it reads: the shot's, at Clay's places
+  const draft = page.locator('[data-testid="post-draft"]')
+  await draft.locator('button', { hasText: 'Make it a graph' }).click()
+  await page.locator('.modal.ask button', { hasText: 'Make it a graph' }).click()
+  await expect(draft).toHaveAttribute('data-graph', 'true', { timeout: 20_000 })
+  const pid = (await api<{ versions: { post_graph_id: string | null }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0].post_graph_id!
+  const pg = await api<{ nodes: { id: string; kind: string; props: Record<string, unknown> }[] }>('GET', `/graphs/${pid}`)
+  const lipsNode = pg.nodes.find((n) => n.kind === 'video_pass')!
+  expect(lipsNode.props).toMatchObject({ preset: 'lipsync', speaker: `Mara ${tag}` })
+  await page.locator('[data-testid="post-views"] button[data-view="graph"]').click()
+  await page.locator(`.d-item[data-id="${lipsNode.id}"]`).click()
+  const props = page.locator('[data-testid="draft-props"]')
+  await expect(props.locator('[data-prop="preset"]')).toHaveValue('lipsync')
+  await expect(props.locator('[data-prop="speaker"]')).toHaveValue(`Mara ${tag}`)
+  await expect(props.locator('[data-prop-label="speaker"]')).toContainText('the lines of')
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

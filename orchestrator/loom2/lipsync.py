@@ -98,9 +98,14 @@ async def run_mouth(job: "JobRecord", recipe: "LayerPass", q: "JobQueue") -> boo
     if step is None or step.stage != "mouth":
         raise ValueError("the mouth step runs inside the face pass's chain")
     from .engine.finishers import finish_face_below
-    from .engine.pipeline import face_dirs
-    store = FinalStore(q.ws)
-    f = store.get(recipe.final_id)
+    from .engine.pipeline import FramesPlace, face_dirs
+    store: Any
+    if recipe.frames:                                                     # PO5c-2: over a node's frames — the node's folder, no Final
+        store = FramesPlace(q.ws, recipe)
+        f = store.f
+    else:
+        store = FinalStore(q.ws)
+        f = store.get(recipe.final_id)
     if f is None:
         raise ValueError(f"the final {recipe.final_id} is gone")
     below = recipe.scope == "below"                                       # PO5c (D218): over everything below — the step's own folder, the lines handed
@@ -241,5 +246,5 @@ async def run_mouth(job: "JobRecord", recipe: "LayerPass", q: "JobQueue") -> boo
         shutil.rmtree(rdir, ignore_errors=True)                                 # V37: the run folder goes with the take finished
         return True
     except Exception:
-        shutil.rmtree(take_dir, ignore_errors=True)
+        shutil.rmtree(work if recipe.frames else take_dir, ignore_errors=True)   # K4c-2: a node's folder is the node's — only its work goes
         raise

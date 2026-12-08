@@ -19228,3 +19228,26 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   - typecheck, build, lint, the settings and exposure audits: clean.
 - **Screenshots:** `proto02/08-shots/po5c-01-lipsync-form.jpg`, `po5c-02-lipsync-step.jpg`.
 - **Next:** PO5c-2 the Post-graph node, then PO5c-3 the rig (one GPU job at a time).
+
+## 2026-12-08 09:37 — PO5c-2: Lip-sync as a node of the Post graph (D218; proto02 08 §7.15)
+
+*A pass over frames* gains **Lip-sync**, speaking the shot's lines at Clay's places (D218 (b)). No GPU job: the card is PO5c-3.
+
+- **The lines.** `shot_lines.py`:
+  - `clay_places` is Clay's Lines lane rule (`tracks.ts` `lineSpans`, its own test case reproduced, JavaScript's rounding);
+  - `speaker_lines` gives a speaker's voiced lines as `LayerPass.lines` (the speaker by name or id; blank means the only one);
+  - `shot_of_graph` finds the shot version whose Post (or draft) graph the node's graph is;
+  - the node reads the voices' lengths and files from the Bin through the backend.
+- **The node.** Two new settings: *the lines of* (its ? says the lines are Clay's and a line moved on Post's lanes is not followed) and
+  *mouth*. Both are `added_later`, so older passes keep their takes. A salt makes the fingerprint see the shot's lines and the scene's rate
+  (`kinds.GRAPH_ID` set while fingerprints are drawn); the other presets' fingerprints are unchanged.
+  - The chain over frames is Face's path: the finisher's over-frames switch now covers Lip-sync, and `run_mouth` works on a node's folder.
+  - The plan counts the read, the talking heads and the batches (or the mouth).
+- ***Make it a graph*** converts a Lip-sync step to a node too (its person, picture, mouth and speaker by name).
+- **Checks.**
+  - Offline 1111 passed (`test_post_lipsync_node_po5c2`: the places, the speaker, the fingerprint, the plan, the chain over a node's frames
+    for both mouths on the fake engine, the real shot lookup at a new scene's 24 fps).
+  - e2e 119/119 alone; the Lip-sync scenario now goes on to *Make it a graph* and the node's Inspector.
+  - Settings and exposure audits clean.
+- **Screenshot:** `proto02/08-shots/po5c-03-lipsync-node.jpg`.
+- **Next:** PO5c-3, the rig on the card (one GPU job at a time).

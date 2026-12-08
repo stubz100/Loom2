@@ -135,5 +135,5 @@ def test_a_step_s_settings_from_its_job():
         {"preset": "repair", "strength": 0.45, "area": [1.0, 2.0, 30.0, 40.0], "words": "her coat", "seed": 7}
     face = rec.model_copy(update={"preset": "face", "pick": [10.0, 5.0, 0.0], "ref_asset": "ast_1"})
     assert step_props(face, None) == {"preset": "face", "strength": 0.3, "pick": [10.0, 5.0, 0.0], "ref_asset": "ast_1"}
-    with pytest.raises(ValueError):
-        step_props(rec.model_copy(update={"preset": "lipsync"}), None)
+    lips = face.model_copy(update={"preset": "lipsync", "speaker": "prf_mara", "mouth": "model"})   # PO5c-2: a Lip-sync step becomes a node too
+    assert step_props(lips, None) == {"preset": "lipsync", "strength": 0.3, "pick": [10.0, 5.0, 0.0], "ref_asset": "ast_1", "speaker": "prf_mara", "mouth": "model"}

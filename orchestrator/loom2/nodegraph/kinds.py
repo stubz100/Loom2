@@ -884,25 +884,34 @@ def _cheap(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outputs]:
 # ---- A pass over frames (GPU, layer_pass over a node's frames): Post's steps as a node — K4c ------------------------------------------------
 # Detail, Repair, Clean up and Creative over a sequence (D206, D207, D118): the engine's own pass (`layer_pass` with `frames`), its model the
 # route's for the preset; Detail first brings the frames to the detail size (as Post grows its composition), Repair paints its area out
-# of them, Creative is locked to the depth given. Face and Lip-sync come with K4c-2.
+# of them, Creative is locked to the depth given. Face came with K4c-2; Lip-sync with PO5c-2 (D218): the shot's lines at Clay's places.
+
+GRAPH_ID: ContextVar[str | None] = ContextVar("loom2_graph_fingerprinted", default=None)   # PO5c-2: the graph whose fingerprints are drawn (a salt reads its shot)
+
 
 class VideoPassProps(_Props):
-    preset: Literal["cleanup", "creative", "detail", "repair", "face"] = Field("detail", json_schema_extra=decl(same_as="pass.preset"))
+    preset: Literal["cleanup", "creative", "detail", "repair", "face", "lipsync"] = Field("detail", json_schema_extra=decl(same_as="pass.preset"))
     strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=decl(same_as="pass.strength"))
     words: str | None = Field(None, max_length=1000, json_schema_extra=decl(same_as="pass.words"))
     area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=decl(same_as="pass.area"))
     pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=decl(same_as="pass.pick"))       # K4c-2: Face's person [x, y, frame]
     ref_asset: str | None = Field(None, json_schema_extra=decl(same_as="pass.ref_asset"))                                 # K4c-2: … made from this picture
     seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
+    speaker: str | None = Field(None, max_length=80, description="Lip-sync: whose lines move the mouth — a character's name (blank: the only one "
+                                "with a voiced line). The lines are the shot's, at their places on Clay's Lines lane (each as long as its voice, one after "
+                                "another): a line moved on Post's lanes is not followed here — the composition's Lip-sync step follows those.",
+                                json_schema_extra=decl("the lines of", placeholder="the only speaker"))   # PO5c-2 (D218)
+    mouth: Literal["head", "model"] = Field("head", json_schema_extra=decl(same_as="pass.mouth"))                       # PO5c-2: AE4d's switch
+    added_later: ClassVar[frozenset[str]] = frozenset({"speaker", "mouth"})   # JF3: the passes made before PO5c-2 keep their takes
 
 
 def pass_model(preset: str, variant: str):
     """The pass's model, as Post's route picks it (routes/finals.py final_layer_pass) — for Face, its first step's: the pose reader (D208)."""
     from ..models import registry
-    if preset == "face":
+    if preset in ("face", "lipsync"):                                     # PO5c-2: Lip-sync's chain starts with the same read
         spec = next((s for s in registry.SPECS.values() if s.recipes.keypoints and s.roles.extra.get("detector") and registry.offered(s, variant)), None)
         if spec is None or not any(registry.offered(s, variant) for s in registry.animate_specs()):
-            raise ValueError("the face over frames needs SDPose and Wan Animate in this build")
+            raise ValueError(f"the {'face' if preset == 'face' else 'lip-sync'} over frames needs SDPose and Wan Animate in this build")
         return spec
     if preset == "detail":
         spec = next((s for s in registry.SPECS.values() if s.recipes.detail and registry.offered(s, variant)), None)
@@ -945,17 +954,66 @@ def _pass_prepare(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: P
                     x, y = (big.width - sw) // 2, (big.height - sh) // 2
                     big.crop((x, y, x + sw, y + sh)).save(out / f"{i:04d}.png")
                 paths.append(rel(ctx, out / f"{i:04d}.png"))
-    if p.preset == "face":                                               # D208: the person picked by a click on their head
+    lines: dict[str, Any] = {}
+    if p.preset in ("face", "lipsync"):                                  # D208: the person picked by a click on their head
         w, h = _frames_size(ctx, v)
         if not p.pick or not (0 <= p.pick[0] < w and 0 <= p.pick[1] < h and 0 <= p.pick[2] < max(1, len(v.paths))):
             raise ValueError("pick the person first: click their head on the frame")
+    if p.preset == "lipsync":                                            # PO5c-2 (D218): the shot's lines at Clay's places
+        lines = _lipsync_lines(ctx, p, here)
     if p.preset == "repair":
         w, h = _frames_size(ctx, v)
         x, y, aw, ah = p.area or (0.0, 0.0, 0.0, 0.0)
         if min(aw, w - x) < 8 or min(ah, h - y) < 8 or x < 0 or y < 0:
             raise ValueError("draw the area to repair first (at least 8 px a side, inside the picture)")
     depth = list(inputs["depth"].paths) if "depth" in inputs else None
-    return {"frames": paths, "depth": depth, "rate": int(v.meta.get("rate") or 16), "into": rel(ctx, here / "out") if here.is_relative_to(ctx.root) else PLAN_INTO}
+    return {"frames": paths, "depth": depth, "rate": int(v.meta.get("rate") or 16), "into": rel(ctx, here / "out") if here.is_relative_to(ctx.root) else PLAN_INTO,
+            **lines}
+
+
+def _graph_of(ctx: Ctx, here: Path | None) -> str | None:
+    """The graph a node belongs to: its folder's (`graphs/<gid>/<node>/`), else the backend's, else the one being fingerprinted."""
+    if here is not None:
+        try:
+            parts = Path(here).resolve().relative_to(ctx.root.resolve()).parts
+            if len(parts) >= 2 and parts[0] == "graphs":
+                return parts[1]
+        except ValueError:
+            pass
+    return getattr(ctx.backend, "gid", None) or GRAPH_ID.get()
+
+
+def _lipsync_lines(ctx: Ctx, p: VideoPassProps, here: Path | None) -> dict[str, Any]:
+    """PO5c-2 (D218): the speaker's voiced lines of the node's shot at Clay's places (shot_lines), their audio and length the Bin's."""
+    from ..models import registry
+    from ..shot_lines import speaker_lines
+    from ..workspace import Workspace
+    if ctx.backend is None:
+        raise ValueError("Lip-sync reads the lines' voices from the Bin: run it from the app")
+    if p.mouth == "head" and not any(registry.offered(s, ctx.variant) for s in registry.lipsync_specs()):
+        raise ValueError("Lip-sync needs the talking-head model (S2V) in this build")
+    gid = _graph_of(ctx, here)
+    if not gid:
+        raise ValueError("Lip-sync over frames speaks a shot's lines: this graph is no shot's")
+    be = ctx.backend
+
+    def seconds_of(aid: str) -> float | None:
+        try:
+            d = be.asset_record(aid).get("duration_s")
+        except KeyError:
+            return None
+        return float(d) if d else None
+    speaker, lines, left = speaker_lines(Workspace(ctx.root), gid, p.speaker, seconds_of, be.asset_path)
+    return {"lines": lines, "speaker": speaker, "unvoiced": left}
+
+
+def _pass_salt(ctx: Ctx, p: VideoPassProps) -> str:
+    """PO5c-2: Lip-sync's fingerprint sees its shot's lines (shot_lines.salt) — the other presets none (their fingerprints as before)."""
+    if p.preset != "lipsync":
+        return ""
+    from ..shot_lines import salt
+    from ..workspace import Workspace
+    return salt(Workspace(ctx.root), _graph_of(ctx, None))
 
 
 def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -968,23 +1026,34 @@ def video_pass_recipe(p: VideoPassProps, inputs: dict[str, Value], prepared: dic
         r["area"] = list(p.area or [])
     if p.preset == "creative":
         r["depth"] = prepared.get("depth")
-    if p.preset == "face":                                               # D208 (PO5b): the read first; its finisher queues the head batches, then the paste
+    if p.preset in ("face", "lipsync"):                                  # D208 (PO5b): the read first; its finisher queues the head batches, then the paste
         r |= {"scope": "below", "strength": 0.10, "step": {"take_id": "take_node", "stage": "read", "k": 0},
               "pick": [float(p.pick[0]), float(p.pick[1]), int(p.pick[2])] if p.pick else None, "ref_asset": p.ref_asset}
+    if p.preset == "lipsync":                                            # PO5c-2 (D218): the lines the chain speaks, the mouth
+        r |= {"lines": prepared.get("lines"), "speaker": prepared.get("speaker"), "mouth": p.mouth}
     if p.words and p.words.strip():
         r["prompt_text"] = p.words.strip()
     return r
 
 
 def video_pass_recipes(p: VideoPassProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> list[dict[str, Any]]:
-    """Every job the pass makes, for the plan's cost: one; Face's read and its head batches (finals.plan_batches)."""
+    """Every job the pass makes, for the plan's cost: one; Face's read and its head batches (finals.plan_batches); Lip-sync's read, a talking
+    head per line (S2V) or the lip-sync model's mouth after the heads (PO5c-2)."""
     first = video_pass_recipe(p, inputs, prepared, variant)
-    if p.preset != "face":
+    if p.preset not in ("face", "lipsync"):
         return [first]
     from ..finals import plan_batches
     animate = animate_spec(None, variant)
     n = len(prepared.get("frames") or [])
-    return [first, *({**first, "model_id": animate.id, "step": {"take_id": "take_node", "stage": "head", "k": k}} for k in range(len(plan_batches(max(1, n)))))]
+    heads = [{**first, "model_id": animate.id, "step": {"take_id": "take_node", "stage": "head", "k": k}} for k in range(len(plan_batches(max(1, n))))]
+    if p.preset == "face":
+        return [first, *heads]
+    if p.mouth == "model":
+        return [first, *heads, {**first, "model_id": animate.id, "step": {"take_id": "take_node", "stage": "mouth", "k": 0}}]
+    from ..models import registry
+    s2v = next((s for s in registry.lipsync_specs() if registry.offered(s, variant)), None)
+    talk = [{**first, "model_id": s2v.id, "step": {"take_id": "take_node", "stage": "face_video", "k": k}} for k in range(len(prepared.get("lines") or []))] if s2v else []
+    return [first, *talk, *heads]
 
 
 def _pass_perform(ctx: Ctx, p: VideoPassProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
@@ -1024,7 +1093,8 @@ PLAN_INTO = "graphs/grf_plan/plan/out"     # JF1 (review J1): the plan's stand-i
 def _pass_placeholders(p: VideoPassProps, inputs: dict[str, Value]) -> dict[str, Any]:
     n = len(inputs["frames"].paths)
     return {"frames": [f"plan/{i:04d}.png" for i in range(n)], "depth": [f"plan/d{i:04d}.png" for i in range(n)] if "depth" in inputs else None,
-            "rate": int(inputs["frames"].meta.get("rate") or 16), "into": PLAN_INTO}
+            "rate": int(inputs["frames"].meta.get("rate") or 16), "into": PLAN_INTO,
+            **({"lines": [{"path": "plan/line.wav", "t_in": 0.0, "t_out": 1.0}], "speaker": p.speaker} if p.preset == "lipsync" else {})}   # PO5c-2: a line stands in
 
 
 # ---- From another graph (CPU): a node's output in another graph, read where it is — K4a ---------------------------------------------------
@@ -1120,7 +1190,7 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("shade", "Shade (lit over unlit)", {"picture": "frames", "lit": "frames", "unlit": "frames", "actors": "mask"}, {"out": "frames"}, ShadeProps,
              optional=frozenset({"actors"}), make=_shade, dry=lambda ctx, p, i: {"out": Value(type="frames", paths=[""] * len(i["picture"].paths), meta=dict(i["picture"].meta))}),
     NodeKind("video_pass", "A pass over frames", {"frames": "frames", "depth": "frames"}, {"out": "frames"}, VideoPassProps, gpu=True, optional=frozenset({"depth"}),
-             prepare=_pass_prepare, recipe=video_pass_recipes, land=_pass_land, perform=_pass_perform, dry=_dry_pass, placeholders=_pass_placeholders),
+             salt=_pass_salt, prepare=_pass_prepare, recipe=video_pass_recipes, land=_pass_land, perform=_pass_perform, dry=_dry_pass, placeholders=_pass_placeholders),
     NodeKind("graph_output", "From another graph", {}, {"picture": "picture", "clip": "clip", "frames": "frames", "mask": "mask"}, GraphOutputProps,
              salt=_graph_output_salt, make=_graph_output, dry=_cheap(_graph_output)),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),

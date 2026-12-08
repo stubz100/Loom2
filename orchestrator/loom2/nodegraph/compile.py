@@ -233,8 +233,14 @@ def _fingerprints_flat(g: Graph, ctx: Ctx, opaque: frozenset[str] = frozenset())
 
 
 def fingerprints(g: Graph, ctx: Ctx, opaque: frozenset[str] = frozenset()) -> dict[str, str]:
-    """Every node's fingerprint, the flat ids (`group/inner` inside a group). K4e: the `opaque` nodes stand for themselves (not read)."""
-    return _fingerprints_flat(flatten(g), ctx, opaque)
+    """Every node's fingerprint, the flat ids (`group/inner` inside a group). K4e: the `opaque` nodes stand for themselves (not read).
+    PO5c-2: the graph's id is set while they are drawn (`kinds.GRAPH_ID`) — a Lip-sync node's salt reads its shot's lines."""
+    from .kinds import GRAPH_ID
+    token = GRAPH_ID.set(g.id)
+    try:
+        return _fingerprints_flat(flatten(g), ctx, opaque)
+    finally:
+        GRAPH_ID.reset(token)
 
 
 @dataclass

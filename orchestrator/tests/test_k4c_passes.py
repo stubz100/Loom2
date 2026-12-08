@@ -1,7 +1,7 @@
 """K4c (D210, D206, D207; proto03 14): Post's steps as a node — A pass over frames. Three jobs recorded on Followed (`fixtures/k4c_post_passes.json`:
 Creative on the plate's frames, Detail over everything below at the grown size, Repair of an area over everything below): the node's recipe
 compiles to the very ComfyUI graph the recorded job ran, given the same uploads. The engine runs a pass over a node's frames on the fake engine —
-no Final — and leaves the result for the node; the node takes it; its settings are Passes' own declarations, Face and Lip-sync not offered."""
+no Final — and leaves the result for the node; the node takes it; its settings are Passes' own declarations (Face since K4c-2, Lip-sync since PO5c-2)."""
 from __future__ import annotations
 
 import json
@@ -75,8 +75,9 @@ def test_the_node_compiles_to_the_recorded_graph(jid: str, tmp_path: Path):
 def test_its_settings_are_passes_own():
     d = {x.key: x for x in declare("node.video_pass")}
     p = {x.key: x for x in declare("pass")}
-    assert [o.value for o in d["preset"].options] == ["cleanup", "creative", "face", "detail", "repair"]   # K4c-2: Face; Lip-sync not (Post's PO5c)
-    assert all((d[k].label, d[k].help) == (p[k].label, p[k].help) for k in ("preset", "strength", "area", "words", "pick", "ref_asset"))
+    assert [o.value for o in d["preset"].options] == ["cleanup", "creative", "face", "detail", "repair", "lipsync"]   # K4c-2: Face; PO5c-2: Lip-sync
+    assert all((d[k].label, d[k].help) == (p[k].label, p[k].help) for k in ("preset", "strength", "area", "words", "pick", "ref_asset", "mouth"))
+    assert d["speaker"].label == "the lines of" and "Clay" in (d["speaker"].help or "") and "not followed" in (d["speaker"].help or "")   # PO5c-2: its own help
 
 
 def test_a_pass_over_frames_needs_them_and_creative_its_depth():

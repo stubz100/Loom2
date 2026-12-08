@@ -421,3 +421,39 @@ so ("none is laid yet").
   (read → talking head → head), and checks that the step keeps its speaker.
 - **Not measured yet:** the card (PO5c-3). Screenshots: `08-shots/po5c-01-lipsync-form.jpg` (the form, Mara's line on its lane, the ring
   at frame 0) and `po5c-02-lipsync-step.jpg` (after the run: *Processed · Lip-sync* above the take, on the fake engine).
+
+### 7.15 PO5c-2 — as built (2026-12-08): Lip-sync as a node of the Post graph
+
+*A pass over frames* now has **Lip-sync**. It has Face's person and picture, plus two settings of its own: **the lines of** (a character's
+name; blank means the only speaker with a voiced line) and **mouth** (Passes' switch). Its ? says where the lines come from: the shot's own,
+at Clay's places, and it does not follow a line moved on Post's lanes. The composition's Lip-sync step (§7.14) is the one that follows those.
+
+- **Clay's places** (`shot_lines.py`). `clay_places` is Clay's Lines lane rule (`tracks.ts` `lineSpans`, checked against its own test case):
+  - the shot's lines are laid one after another from the shot's first frame;
+  - each is as long as its voice (an unvoiced line takes the length of its words at 2.6 a second);
+  - six frames of breath separate them, at the scene's rate, rounded as JavaScript rounds.
+  
+  `speaker_lines` keeps the speaker's voiced lines, sent as `LayerPass.lines` (the field the column step fills). A line not voiced yet is
+  left out.
+- **Its shot.** The node finds its shot through its graph: the version whose Post (or draft) graph it is. A graph of no shot is refused by
+  name. The lines' lengths and files are read from the Bin through the backend.
+- **The fingerprint sees the lines.** The pass node has a salt: for Lip-sync it is the shot's lines (order, words, speakers, voices) and the
+  scene's rate; for the other presets it is empty, so their fingerprints are unchanged. A line voiced again, added or removed makes the
+  node stale. The graph's id reaches the salt through `kinds.GRAPH_ID`, set while the fingerprints are drawn. `speaker` and `mouth` are
+  `added_later` (JF3), so the passes made before keep their takes.
+- **The chain over frames.**
+  - Lip-sync over a node's frames takes Face's path (`FramesPlace`): the read, a talking head per window or, with the model, the heads
+    rendered calm and then `run_mouth` on the node's folder.
+  - The paste goes into the node's `out/`, and on a failure only `work/` is dropped.
+  - The plan's cost counts the read, a talking head per line and the head batches (or the batches and the mouth).
+- ***Make it a graph*** now converts a Lip-sync step too. The node keeps the step's person, picture, mouth and speaker (by name). From then
+  on it reads the shot's lines at Clay's places; the composition's laid places are not carried over.
+- **Tests.** `test_post_lipsync_node_po5c2.py` covers:
+  - the places, and the speaker by name and by default;
+  - the fingerprint, and the plan's jobs;
+  - the chain over a node's frames on the fake engine, for both mouths;
+  - the shot found from its Post graph with no stand-ins (24 fps, a new scene's rate).
+  
+  The e2e scenario goes on from §7.14's step: *Make it a graph* turns it into a node with `speaker: Mara …`, and the node's Inspector shows
+  Lip-sync and *the lines of*.
+- **Screenshot:** `08-shots/po5c-03-lipsync-node.jpg`. Not measured yet: the card (PO5c-3).

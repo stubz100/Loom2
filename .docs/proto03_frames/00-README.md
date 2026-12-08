@@ -1,0 +1,32 @@
+<!-- markdownlint-disable MD013 -->
+# loom2 · proto03_frames — a bench to work on animations frame by frame
+
+Written 2026-12-08, after PO5c-3 and D221 ([journal](../proto01/90-journal.md) 2026-12-08 14:15;
+[decision log](../proto01/13-decision-log-and-open-questions.md) D220, D221).
+
+**Why.** PO5c-3's runs of Lip-sync over everything below showed several faults:
+- the mouth spoke on the line, but Nora stayed expressive outside it;
+- tuning the chain (D220) drew a hand over her face in some runs;
+- Wan Animate varied at the same seed.
+
+The author: *not solutions to specific problems, only the tools to help fix them — a bench where we can work with animations frame by frame,
+including lip-sync correction frame by frame.*
+
+**Status:** a study. Nothing is built. The questions in [04](04-questions.md) wait for the author.
+
+## The documents
+
+| | What |
+| --- | --- |
+| [01](01-what-exists.md) | What loom2 has frame by frame today, place by place; what EffectCraft has and loom2 does not use (Paint with clone in time, Roto Brush, Timewarp); PO5c's faults as the test case |
+| [02](02-the-bench.md) | The bench: what it opens, the screen, the tools (paint and clone, frames, Edit and back, make again here, lip-sync frame by frame), where the work lives, what it is not |
+| [03](03-plan.md) | Waves FB0–FB6 and spike E82, their order and size, how each is checked |
+| [04](04-questions.md) | FQ1–FQ8, each with a recommendation |
+
+## How this folder is kept
+
+- The author's answers go into [04](04-questions.md) under each question. A direction they set becomes a D-number in the decision log
+  before the work.
+- A wave's row in [03](03-plan.md) gets ✓ and its journal time when it closes, and this README's status follows.
+- The PO5c-3 rig (`engine/spikes/po5c_rig.py`, the runs in `engine/spikes/out/po5c*`) is the bench's test case. FB4's and FB5's rigs fix
+  those runs' faults by hand.

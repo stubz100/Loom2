@@ -19291,3 +19291,26 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
 - **D220 not taken.** Code reverted to PO5c-2's chain (the Lip-sync tests green, 16). Kept: `po5c_rig.py`'s run name, `PO5C_ONLY` and
   `PO5C_SEED`.
 - Sheets: `proto02/08-shots/po5c-07…09`. Next: the study of the frame-by-frame bench.
+
+## 2026-12-08 14:21 — proto03_frames: the study of a frame-by-frame bench (D221)
+
+- **Written:** `.docs/proto03_frames` 00–04.
+- **01, what loom2 has frame by frame**, place by place:
+  - Clay › Process extracts frames and sends one to Edit, but nothing comes back.
+  - Edit is one picture only.
+  - Post runs every pass over the whole shot and has no paint.
+  - The face chain's heads, windows and batches are out of the author's reach.
+  - Pinned EffectCraft 0.12.0 (f36b2b3e) has Paint (Brush, **Clone Stamp with Clone Time Shift**, Eraser, one-frame strokes), Roto Brush
+    with propagation, Timewarp and Time Remapping; loom2 has never used them.
+  - PO5c-3's faults are the test case.
+- **02, the bench:**
+  - It opens a sequence (Post's stack at a layer, a layer, later a graph node or a Clay take): the frame, a strip of every frame, a range
+    looped with its sound, onion skin, compare.
+  - Tools: paint, clone, erase on a frame or range; hold, replace, drop and fill, slip; Edit and back; *make again here* (a region over a
+    range through Repair, Head, Mouth or per-frame inpaint).
+  - Lip-sync frame by frame: the words on the frames, a mouth lane with a shape per frame from the character's mouth chart, and three ways
+    from the lane to the picture (2D paste, Animate following the lane, LatentSync).
+  - One edit list (fsio), one step.
+- **03:** waves FB0–FB6 and spike E82, the hand tools (no model) first.
+- **04:** FQ1–FQ8, each with a recommendation.
+- Nothing built; no GPU job.

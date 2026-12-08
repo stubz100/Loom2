@@ -12,7 +12,10 @@ Written 2026-12-08, after PO5c-3 and D221 ([journal](../proto01/90-journal.md) 2
 The author: *not solutions to specific problems, only the tools to help fix them — a bench where we can work with animations frame by frame,
 including lip-sync correction frame by frame.*
 
-**Status:** a study. Nothing is built. The questions in [04](04-questions.md) wait for the author.
+**Status:** a study. Nothing is built.
+- **Answered 2026-12-08** → **D222**: FQ1 (b), its own top-rail place; FQ7, the hand tools first; FQ4 + FQ8, a model places the words
+  first and E82 may fetch one; FQ5 (c), the mouth chart World first.
+- **Open:** FQ2 and FQ3 before FB0 / FB1; FQ6 after E82.
 
 ## The documents
 

@@ -19314,3 +19314,16 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
 - **03:** waves FB0–FB6 and spike E82, the hand tools (no model) first.
 - **04:** FQ1–FQ8, each with a recommendation.
 - Nothing built; no GPU job.
+
+## 2026-12-08 14:25 — proto03_frames: the author's answers → D222
+
+- **FQ1 (b)** (against the recommendation of a view in Post): the bench is its own place on the top rail, *Frames*, opened from Post,
+  Clay and the Bin.
+  - What it makes goes back where the sequence came from: a Post step; a take of a node after the opened one; a new take of the shot; a
+    new Bin clip (02 §5).
+  - FB0 and FB6 are re-sized.
+- **FQ7:** the hand tools first.
+- **FQ4 + FQ8:** a model places a line's words on the frames first, then the author by hand; E82 may fetch an aligner (D17 / D26, losers
+  deleted).
+- **FQ5 (c):** the mouth chart is made in World from the character's picture first, and also from a talking head's frames.
+- **Open:** FQ2 (one step per session) and FQ3 (paint strokes kept) before FB0 / FB1; FQ6 after E82. Docs only.

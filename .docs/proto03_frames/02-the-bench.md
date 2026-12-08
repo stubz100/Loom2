@@ -107,13 +107,22 @@ The line's sound under the strip, and a **mouth lane**: one mouth shape per fram
 
 ## 5. Where the work lives
 
+**D222 (FQ1):** the bench is its own place on the top rail, *Frames*. What it makes goes back to where the sequence came from:
+
+| Opened from | What the bench writes |
+| --- | --- |
+| Post: the stack at a layer, or a layer | a step of that Post (D203, hideable) |
+| Post › Graph: a node's output | a take of a node after it, in the same graph |
+| Clay › Process: a take | a new take of the shot, beside the one opened (the original kept) |
+| The Bin: a clip | a new clip in the Bin, its lineage the clip opened |
+
 - **The edit list** (`frames/<id>.json` beside the step or node, fsio, `schema_version`):
   - what was opened (the source and its signature);
   - each edit: kind, frames, region (box keys or roto), tool settings, source frames for clones and holds, the job ids of model runs;
   - its state (on / off).
   
   The bench reads it back as it left it.
-- **The frames it makes** are a step in Post (D203; the step layer the stack shows), or the node's take in the Post graph.
+- **The frames it makes** go where the table above says.
 - **EffectCraft's paint strokes** live in the step's own composition effect (non-destructive, animatable). A model run's frames are files
   under the step's folder, composited by the list.
 - **Stale** as a step is stale (Post's rule): when the stack below changes, the bench's step says so. Running it again is the list

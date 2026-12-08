@@ -14,8 +14,8 @@ A line for Nora is written on the shot's own node, voiced by Kokoro (the CPU, th
                   the mouth's motion in and out of the line's window
   sheet  (no GPU) head crops before / in / after the window — the stack below · column · node; a close-up video of each with the line's sound
 
-    orchestrator/.venv/Scripts/python.exe engine/spikes/po5c_rig.py run|check|sheet
-Outputs under engine/spikes/out/po5c/ (git-ignored)."""
+    orchestrator/.venv/Scripts/python.exe engine/spikes/po5c_rig.py run|check|sheet [name]
+Outputs under engine/spikes/out/<name>/ (default po5c; git-ignored). 2026-12-08: po5c before D220, po5c2 after."""
 from __future__ import annotations
 
 import json
@@ -36,11 +36,13 @@ sys.path[:0] = [str(ROOT / "orchestrator"), str(ROOT / "scripts"), str(ROOT / "e
 sys.stdout.reconfigure(encoding="utf-8")
 
 SRC = ROOT / "engine" / "spikes" / "out" / "e76" / "proj"
-OUT = ROOT / "engine" / "spikes" / "out" / "po5c"
+OUT = ROOT / "engine" / "spikes" / "out" / (sys.argv[2] if len(sys.argv) > 2 else "po5c")   # a run's own folder (D220's re-run: po5c2)
 PROJ = OUT / "proj"
 FID, LID, SID, VID = "fin_3dfcdecf", "fig_7pe3mq4s", "sht_9c8ebc78", "v2"
 NORA, PICK, REF = "prf_4e491085", [650.0, 224.0, 0], "ast_5a39c904"
 GID = "grf_po5c"
+ONLY = os.environ.get("PO5C_ONLY")                                # "column" or "node": that run alone (D220's repeat)
+SEED = int(os.environ.get("PO5C_SEED", "0"))
 LINE = "Wait. I know this street."
 LAID_AT = 3.0                                                     # seconds into the shot, on the lanes (the column step)
 SKIP = {"clips", "thumbs", "_temp"}
@@ -195,7 +197,9 @@ def cmd_run() -> None:
 
         # ---- column: Post's route, the line as laid ----
         t0 = time.time()
-        first = P.api("POST", f"/finals/{FID}/layers/{LID}/pass", {"preset": "lipsync", "scope": "below", "mouth": "head", "pick": PICK, "ref_asset": REF, "seed": 0})["job_id"]
+        if ONLY == "node":
+            raise SystemExit(0)
+        first = P.api("POST", f"/finals/{FID}/layers/{LID}/pass", {"preset": "lipsync", "scope": "below", "mouth": "head", "pick": PICK, "ref_asset": REF, "seed": SEED})["job_id"]
         ids = chain(first)
         f = json.loads((PROJ / "finals" / FID / "final.json").read_text(encoding="utf-8"))
         rec = next(p for p in f["processing"] if p["job_id"] == ids[-1])
@@ -203,10 +207,12 @@ def cmd_run() -> None:
         log(f"column: {ids} → {rec['id']} in {made['column']['s']} s")
         save()
 
+        if ONLY == "column":
+            return
         # ---- node: the shot's Post graph, the line at Clay's place ----
         g = Graph.model_validate({"id": GID, "name": "PO5c rig", "nodes": [
             {"id": "below", "kind": "po5c_below"},
-            {"id": "lips", "kind": "video_pass", "props": {"preset": "lipsync", "pick": PICK, "ref_asset": REF, "speaker": "Nora", "mouth": "head", "seed": 0},
+            {"id": "lips", "kind": "video_pass", "props": {"preset": "lipsync", "pick": PICK, "ref_asset": REF, "speaker": "Nora", "mouth": "head", "seed": SEED},
              "inputs": {"frames": {"node": "below", "out": "out"}}}]})
         save_graph(PROJ, g)
         StoryStore(Workspace(PROJ)).set_shot_post(SID, VID, GID)

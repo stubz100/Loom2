@@ -19274,3 +19274,20 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   - My mouth-motion measure (lower-half frame-to-frame change) did not separate in from out (walk-dominated); judged by eye.
 - **Files.** Sheets in `proto02/08-shots/po5c-04…06`; the close-up videos with the line's sound in `engine/spikes/out/po5c/`. The engine
   stopped, the ports free.
+
+## 2026-12-08 14:15 — D220 tried on the card and not taken; D221: a frame-by-frame bench, not tuned fixes (proto02 08 §7.17)
+
+- **D220** (after PO5c-3; the author chose *fix per frame too*):
+  - batches the line does not reach rendered calm (no face video, then a still of the reference head, with Face's words);
+  - the face video eased over 6 frames at the line's edges;
+  - the Lip-sync words reworded, then put back.
+- **Five rig runs** (`po5c2`–`po5c5`, about 19 min each, one GPU job at a time, no fault, 0 levels outside the head, ≤ 9.9 GB):
+  - the batches after the line came out calm like Face's;
+  - a hand over Nora's face appeared in 3 of 4 column runs with the ease, and in the last batch without a face video;
+  - `po5c4` and `po5c5` gave batch 0 the same inputs and seed, and one drew the hand while the other didn't: Wan Animate varies run to run,
+    so single runs proved nothing.
+- **The author:** *not solutions to specific problems, only the tools to help fix them — a bench to work with animations frame by frame,
+  including lip-sync correction frame by frame* → **D221**.
+- **D220 not taken.** Code reverted to PO5c-2's chain (the Lip-sync tests green, 16). Kept: `po5c_rig.py`'s run name, `PO5C_ONLY` and
+  `PO5C_SEED`.
+- Sheets: `proto02/08-shots/po5c-07…09`. Next: the study of the frame-by-frame bench.

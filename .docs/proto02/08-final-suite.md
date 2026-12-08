@@ -495,3 +495,34 @@ the walk dominates it; the pictures are the measure here.
 The layer-level Lip-sync (AE4c) has always done the same; PO5c inherits it. **Proposed (the author's call):** a head batch that no line
 window touches runs as Face does (no face video, the calm prompt). A batch that holds a window keeps both. Measured again on this rig
 (≈ 19 min of GPU): the batches after the line should come out as Face's, and the frames before it in the same batch remain to be seen.
+
+### 7.17 D220 tried and not taken → D221: a frame-by-frame bench (2026-12-08)
+
+**Asked after PO5c-3:** the author chose *fix per frame too*. I tried a tuned Lip-sync chain (D220) on the same rig, five runs of about
+19 min each, one GPU job at a time:
+- the batches the line does not reach rendered calm (first with no face video, then held to a still of the reference head, with Face's words);
+- the face video eased from the talking head to the reference over 6 frames at the line's edges;
+- the Lip-sync words reworded, then put back.
+
+| run (`engine/spikes/out/…`) | words | face video at the line's edges | calm batches | hand over the face |
+| --- | --- | --- | --- | --- |
+| `po5c` column · node (before) | E29b's | hard cut | — (every batch speaks) | no · no |
+| `po5c2` column · node | reworded | eased | no face video | **yes** (whole shot) · no |
+| `po5c3` column | reworded | eased | no face video | **yes** (whole shot, the same seed again) |
+| `po5c4` column | E29b's | eased | no face video | only in the last batch (frames 150–160) |
+| `po5c5` column | E29b's | eased | held to a still | **yes** (whole shot) |
+
+**What worked, and what didn't:**
+- The batches after the line came out calm like Face's where no hand appeared (`po5c4` frames 80–148, `po5c2`'s node).
+- The mouth spoke inside the line in every run.
+- Wan Animate is not deterministic here: `po5c4` and `po5c5` had batch 0 with the same inputs and seed, and one drew a hand while the
+  other didn't.
+- So one run per setup proves nothing. With the ease, a hand appeared in 3 of 4 column runs; with the hard cut, in none of 2.
+
+Sheets: `08-shots/po5c-07-d220-runs.jpg` (Face · before · two runs after), `po5c-08-d220-last-batch.jpg`, `po5c-09-d220-node.jpg`.
+
+**The author's direction (D221):** *We should not create solutions to specific problems, but only the tools to help fixing them … rather a
+bench where we can work with animations using a frame-by-frame method — including lip-sync correction frame-by-frame.*
+- D220 is not taken. The code is reverted, and the Lip-sync chain is PO5c-2's.
+- Kept: the rig script's run name, `PO5C_ONLY` and `PO5C_SEED`.
+- Next is a study of the frame-by-frame bench: what loom2 already has frame by frame, the bench proposed, and the author's questions.

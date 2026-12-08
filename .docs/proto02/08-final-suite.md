@@ -346,3 +346,49 @@ Still as before (PO1's work): the shot's three finals listed under Draft, *Make 
 - **Next: PO5c** — Lip-sync over everything below on the person picked (the lines attached to the step's point). Screenshots:
   `08-shots/po5-01-face-frame.jpg` (the frame at 60 with the changed box), `po5-02-face-crops.jpg` (frames 0 / 60 / 120 / 155, without · with),
   `po5-03-face-form.jpg` (the form, the ring on Nora, the Face step on top of the stack).
+
+### 7.13 PO5c — the plan (2026-12-04, after proto03's K4)
+
+**What changed since PO5b.** Post became a graph (proto03 K4, D210): Face over everything below is both a step of the composition (the column's
+*Passes › Everything below*) and a node of the Post graph (*A pass over frames*, K4c-2). Lip-sync was kept out of both until now (`LayerPass`
+refuses it over frames and over everything below; *Make it a graph* leaves a Lip-sync take a layer). PO5c lets it in — the same chain as
+Face below (D208: the read, the person followed from the click, the head batches on Wan Animate), with the lines' talking heads (AE4d: an S2V
+head per line window as Animate's face video, or the mouth redrawn by the lip-sync model) — still **experimental** (D88: English, a window
+≤ 4.8 s, S2V's 520–999 s a line measured in E18).
+
+**Where the lines come from is the question.** A line's timing lives in two places today:
+
+- **the composition's lanes** — *Lay the lines* puts each voiced line on a lane, and the author moves it there (that is where a mouth is
+  matched to a cut); a line is attached to a figure's layer on a layered build, to nothing on a take or a graph's final;
+- **Clay's Lines lane** (RS4b) — derived, not stored: the shot's lines one after another from the shot's start, each as long as its voice.
+
+The column step sees the composition; a Post-graph node does not (the composition is written *from* the graph, K4d, its lines kept beside).
+
+| | Lines of the step | Timing | Moves with a line moved on its lane |
+| --- | --- | --- | --- |
+| **(a) the column step only** | the composition's laid lines of one speaker, picked on the step (default: the character whose picture is the face) | the lanes | yes |
+| **(b) the column step, and a node reading Clay's lines** | the shot's lines of one speaker | Clay's derived places | no — the node's mouth drifts when the line is moved in Post |
+| **(c) the column step, and the composition's line places written back to the shot** (a line keeps its place, Clay's lane shows it) | one speaker's | one truth, stored on the shot | yes, both |
+
+**Recommended: (a) now, (c) later if the graph needs it.** (a) is PO5b's chain plus the windows, and it is where a mouth is timed against a
+cut. (b) gives the graph a Lip-sync that silently disagrees with the cut. (c) is the right shape for the graph but moves the lines' timing
+into the shot's record (a decision of its own: Clay's lane stops being derived).
+
+**The waves (on (a)).**
+
+- **PO5c-1 · the step.** *Lip-sync* beside *Face* in *Everything below*: *Pick the person* (as Face), *the lines of* — the speakers whose lines
+  are laid (default as above), *face from* (as Face), *mouth* (the talking head, or the lip-sync model — AE4d's switch). The read (D208) plus
+  the windows of that speaker's laid lines (`heads.windows`, their audio cut from the lines' files); a `face_video` step per window (S2V),
+  then the head batches with the composed face video, then the mouth step when chosen; the paste as Face below. `LayerPass` allows Lip-sync
+  over everything below (a pick and a speaker required); over frames stays refused (the node: (c)). *Run again* repeats it; the step keeps
+  its person, speaker and picture.
+- **PO5c-2 · the rig** (one GPU job at a time): the walk copy of *Followed*, shot 2 — a line voiced for Nora (Kokoro, the CPU), laid, Nora
+  picked; the read, one window's talking head, the head batches; times, VRAM, a sheet (frames in and out of the line's window: the mouth
+  moves inside it, the head is Nora's outside it), outside the head box 0 levels.
+
+**Asked:** RQ-L1 — (a), (b) or (c).
+
+**Answered 2026-12-04 → D218: (b).** The column step reads the composition's laid lines of a speaker; a Post-graph node reads the shot's lines
+of that speaker at Clay's derived places and says it does not follow a line moved in Post. Both hand the chain the same thing — the lines as
+audio files at times on the frames (`LayerPass.lines`) — so the pipeline does not care where they came from. The waves: **PO5c-1** the step,
+**PO5c-2** the node, **PO5c-3** the rig.

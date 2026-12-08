@@ -62,19 +62,53 @@ CLASSES = [
     # D193 (E64): MiniMax H3 — the core's own image-to-video node, the scheduler, the sound's decode and its save (merged from a v0.39.0
     # capture 2026-11-05, engine/spikes/out/object_info_v0.39.0_h3.json)
     "MiniMaxH3ImageToVideo", "BasicScheduler", "VAEDecodeAudio", "SaveAudio",
+    # merged into the fixture by hand since 2026-10-28 (PO3 Detail on LTX-2.5, PO4 Repair on VACE, D208 SDPose draw), listed at the v0.47.3 bump (D219)
+    "ImageFromBatch", "LTXVAddLatentGuide", "LTXVImgToVideoInplace", "LTXVLatentUpsampler", "LatentUpscaleModelLoader", "ManualSigmas", "RepeatImageBatch",
+    "SDPoseDrawKeypoints", "WanVaceToVideo",
 ]
+
+
+def _members(spec: object) -> list | None:
+    """An enum input's members — the old form (`[[...], {...}]`) or the COMBO form (`["COMBO", {"options": [...]}]`); None for any other input."""
+    if isinstance(spec, list) and spec and isinstance(spec[0], list):
+        return spec[0]
+    if isinstance(spec, list) and len(spec) > 1 and spec[0] == "COMBO" and isinstance(spec[1], dict) and isinstance(spec[1].get("options"), list):
+        return spec[1]["options"]
+    return None
+
+
+def keep_enums(reduced: dict, old: dict) -> int:
+    """D219: the members a previous fixture's enum inputs had (the files the tests name — `image.png`, a model's file) kept beside the
+    capture's (the files on this machine at capture time): a list is the engine's view of a folder, not the node's contract."""
+    kept = 0
+    for cls, c in reduced.items():
+        oc = old.get(cls)
+        if not oc:
+            continue
+        for grp in ("required", "optional"):
+            for k, spec in (c.get("input", {}).get(grp) or {}).items():
+                mine, theirs = _members(spec), _members((oc.get("input", {}).get(grp) or {}).get(k))
+                if mine is None or theirs is None:
+                    continue
+                add = [x for x in theirs if x not in mine]
+                mine.extend(add)
+                kept += len(add)
+    return kept
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--capture", default="engine/spikes/out/object_info_v0.39.0.json")
     ap.add_argument("--out", default="orchestrator/tests/fixtures/object_info.json")
+    ap.add_argument("--keep-enums-from", default=None, help="a previous fixture whose enum members (the files tests name) are kept beside the capture's")
     a = ap.parse_args()
     cap = json.loads(Path(a.capture).read_text(encoding="utf-8"))
     info = cap["object_info"]
     missing = [c for c in CLASSES if c not in info]
     reduced = {c: info[c] for c in CLASSES if c in info}
     # enum inputs list the files present at capture time; keep them (tests resolve names by basename against them)
+    if a.keep_enums_from:
+        print(f"kept {keep_enums(reduced, json.loads(Path(a.keep_enums_from).read_text(encoding='utf-8'))['object_info'])} enum member(s) from {a.keep_enums_from}")
     out = {"system": cap.get("system"), "classes": sorted(reduced), "missing_at_capture": missing, "object_info": reduced}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")

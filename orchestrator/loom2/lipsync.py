@@ -97,24 +97,32 @@ async def run_mouth(job: "JobRecord", recipe: "LayerPass", q: "JobQueue") -> boo
     step = recipe.step
     if step is None or step.stage != "mouth":
         raise ValueError("the mouth step runs inside the face pass's chain")
+    from .engine.finishers import finish_face_below
+    from .engine.pipeline import face_dirs
     store = FinalStore(q.ws)
     f = store.get(recipe.final_id)
     if f is None:
         raise ValueError(f"the final {recipe.final_id} is gone")
+    below = recipe.scope == "below"                                       # PO5c (D218): over everything below — the step's own folder, the lines handed
     layer = next((x for x in f.layers if x.id == recipe.layer_id), None)
-    if layer is None:
+    if layer is None and not below:
         raise ValueError(f"the final has no layer {recipe.layer_id}")
-    take_dir = store.pass_dir(f.id, layer.id, f"passes/{step.take_id}")
-    work = take_dir / "work"
+    take_dir, work = face_dirs(store, f, recipe)
     try:
         plan = read_json(work / "plan.json")
         n, rate = f.frames, f.rate
         heads = stitch([sorted((work / "head" / str(k)).glob("*.png")) for k in range(len(plan["batches"]))], n)
-        cs = CompositionStore(q.ws)
-        c = cs.get(f)
-        timing = [t for t in (cs.audio_timing(f, c) if c else []) if t.get("final_layer") == layer.id and t.get("path")]
-        if not timing:
-            raise ValueError(f"no line is attached to {layer.name} — the mouth follows the lines on the layer")
+        if below:
+            timing = [{"in": ln.t_in, "out": ln.t_out, "start": ln.start, "path": str(q.ws.path / ln.path), "text": ln.text, "layer": None} for ln in recipe.lines or []]
+            if not timing:
+                raise ValueError("the speaker's lines did not come with the step — run Lip-sync again")
+        else:
+            assert layer is not None
+            cs = CompositionStore(q.ws)
+            c = cs.get(f)
+            timing = [t for t in (cs.audio_timing(f, c) if c else []) if t.get("final_layer") == layer.id and t.get("path")]
+            if not timing:
+                raise ValueError(f"no line is attached to {layer.name} — the mouth follows the lines on the layer")
         rdir = run_dir(q.ws, job.id)
         shutil.rmtree(rdir, ignore_errors=True)
         rdir.mkdir(parents=True, exist_ok=True)
@@ -224,6 +232,10 @@ async def run_mouth(job: "JobRecord", recipe: "LayerPass", q: "JobQueue") -> boo
         job.log_tail.append(f"mouth by the model: {n25} frames at {MODEL_FPS} fps in {seconds} s → {n} heads"
                             + (f"; {reused} frame(s) without a detectable face took the last face's geometry" if reused else ""))
         lines = [{"layer": t.get("layer"), "text": t.get("text"), "f0": max(0, int(round(float(t["in"]) * rate))), "f1": min(n, int(round(float(t["out"]) * rate)))} for t in timing]
+        if below:                                                           # PO5c: pasted over the stack below, a step of the Post
+            await finish_face_below(job, recipe, q, store, f, take_dir, work, plan, mouth_heads)
+            shutil.rmtree(rdir, ignore_errors=True)
+            return True
         await finish_face_take(job, recipe, q, store, f, layer, take_dir, work, plan, mouth_heads,
                                {"mouth": "model", "mouth_s": seconds, "mouth_steps": int(settings.lipsync.steps), "lines": lines})
         shutil.rmtree(rdir, ignore_errors=True)                                 # V37: the run folder goes with the take finished

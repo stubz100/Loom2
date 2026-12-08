@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import { useSession } from '../../store/session'
-import { chipText, useComposition } from './compositionStore'
+import { chipText, speakerFor, useComposition } from './compositionStore'
 
 const FINAL = { id: 'fin_1', name: 'Shot', rate: 16, frames: 8, size: { w: 832, h: 480 }, layers: [], assembled_at: 'now', revision: 3 }
 let comp = { final_id: 'fin_1', revision: 0, stale: false, clip_id: null, rendered_revision: null, layers: [], stack: [] }
@@ -82,5 +82,23 @@ describe('AP1 thin: the composition viewer', () => {
     comp = { ...comp, revision: 0, final_revision: 4 } as typeof comp           // a layer re-performed, the composition made again
     await useComposition.getState().reload()
     await vi.waitFor(() => expect(half0()).toBe(n + 1))                         // fetched again, not served from the old composition's cache
+  })
+})
+
+describe('PO5c (D218): Lip-sync over everything below — whose lines', () => {
+  const audio = (layer: number, speaker: string | null) => ({ layer, final_layer: null, asset_id: `a${layer}`, node_id: null, index: null, speaker, text: '', duration_s: 1, file: '' })
+  const lane = (id: number, name: string) => ({ id, index: id, name, blendMode: 'normal', trackMatte: null, parent: null, in: 0, out: 1, start: 0, switches: {} })
+  it('names the laid speakers from their lines’ lanes and sends the one the select shows', () => {
+    useComposition.setState({ comp: { audio: [audio(5, 'prf_mara'), audio(6, 'prf_mara'), audio(7, null)] } as never, layers: [lane(5, 'Mara · Hello'), lane(6, 'Mara · Go'), lane(7, 'line · x')], passSpeaker: null })
+    const s = () => useComposition.getState()
+    expect(s().laidSpeakers()).toEqual([{ id: 'prf_mara', name: 'Mara', lines: 2 }])           // a line without its speaker is no one's
+    expect(speakerFor(s())).toBe('prf_mara')                                                 // the only one: what the select shows
+    useComposition.setState({ passSpeaker: 'prf_gone' })
+    expect(speakerFor(s())).toBe('prf_mara')                                                 // a speaker no longer laid is not sent
+    useComposition.setState({ comp: { audio: [audio(5, 'prf_mara'), audio(8, 'prf_nora')] } as never, layers: [lane(5, 'Mara · Hello'), lane(8, 'Nora · No')], passSpeaker: null })
+    expect(s().laidSpeakers().map((x) => x.name)).toEqual(['Mara', 'Nora'])
+    expect(speakerFor(s())).toBeNull()                                                       // two laid, none picked: the server asks which
+    s().setSpeaker('prf_nora')
+    expect(speakerFor(s())).toBe('prf_nora')
   })
 })

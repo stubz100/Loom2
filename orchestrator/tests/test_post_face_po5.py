@@ -152,7 +152,7 @@ def test_the_route(tmp_path: Path):
         assert cl.post(url, json={"preset": "face", "scope": "below"}).status_code == 422                          # nobody picked
         assert cl.post(url, json={"preset": "face", "scope": "below", "pick": [500, 40, 0]}).status_code == 422     # outside the picture
         assert cl.post(url, json={"preset": "face", "scope": "below", "pick": [40, 40, 9]}).status_code == 422      # past the last frame
-        assert cl.post(url, json={"preset": "lipsync", "scope": "below", "pick": [40, 40, 0]}).status_code == 422   # PO5c
+        assert cl.post(url, json={"preset": "lipsync", "scope": "below", "pick": [40, 40, 0]}).status_code == 422   # PO5c: no line laid
         assert cl.post(url, json={"preset": "face", "scope": "below", "pick": [40, 40, 1], "ref_asset": "ast_nope"}).status_code == 422
         r = cl.post(url, json={"preset": "face", "scope": "below", "pick": [40.5, 30, 1], "words": "her face, sharp"})
         assert r.status_code == 200, r.text

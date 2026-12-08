@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, Field, model_serializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from .models import registry
 from .params import p
@@ -695,6 +695,19 @@ def node_folder(path: str) -> bool:
     return inside_project(path) and len(parts) >= 4 and parts[0] == "graphs" and bool(_GRAPH_ID.fullmatch(parts[1]))
 
 
+class LineAt(BaseModel):
+    """PO5c (D218): a spoken line as the face chain needs it — its audio file (project-relative) playing over `t_in`…`t_out` of the frames
+    (seconds), from `start` of the file (heads.windows' `in`, `out`, `start`). The column step reads them off the composition's lanes; the
+    Post graph's node off the shot's lines at Clay's places — the chain does not care which."""
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=400)
+    t_in: float = Field(ge=0.0)
+    t_out: float = Field(ge=0.0)
+    start: float = 0.0
+    text: str = Field("", max_length=2000)
+    asset_id: str | None = None
+
+
 class LayerPass(BaseModel):
     """D118 (AE4a): a pass on a final's layer — its frames through a video model, the result a *take* the layer shows as its source (the
     original kept, switchable). `cleanup`: Wan 2.2's low-noise expert over the clip at a low strength (E24 A2 — the author saw the hands
@@ -721,6 +734,8 @@ class LayerPass(BaseModel):
     rate: int | None = Field(None, ge=1, le=120)               # K4c: their rate
     depth: list[str] | None = Field(None, max_length=2000)    # K4c: Creative's depth lock, frame for frame (project-relative)
     into: str | None = Field(None, max_length=400, pattern=r"^[A-Za-z0-9_./-]+$")   # K4c: the folder the result goes to (project-relative; the node's)
+    lines: list[LineAt] | None = Field(None, max_length=200)  # PO5c (D218): Lip-sync over everything below / over frames — the speaker's lines, timed on the frames
+    speaker: str | None = Field(None, max_length=80, json_schema_extra=p(same_as="pass.speaker"))   # PO5c: whose lines those are (a profile; kept on the step so Run again repeats it)
 
     @model_validator(mode="after")
     def _face_has_step(self) -> "LayerPass":
@@ -728,28 +743,29 @@ class LayerPass(BaseModel):
             raise ValueError("a pass runs over a final's layer (final_id, layer_id) or over frames")
         if self.into is not None and not node_folder(self.into):          # JF1 (J1): its finisher empties `into` first
             raise ValueError(f"a pass's result goes into a graph node's folder inside the project (graphs/grf_…/<node>/…), not {self.into!r}")
-        bad = next((x for x in [*(self.frames or []), *(self.depth or [])] if not inside_project(x)), None)
+        bad = next((x for x in [*(self.frames or []), *(self.depth or []), *(ln.path for ln in self.lines or [])] if not inside_project(x)), None)
         if bad is not None:                                                # JF1: an absolute path would be read from outside the project
             raise ValueError(f"a pass reads frames inside the project, not {bad!r}")
         if self.frames is not None:
             if not self.frames or not self.rate or not self.into:
                 raise ValueError("a pass over frames names them, their rate and the folder its result goes to (inside the project)")
-            if self.preset == "lipsync":
-                raise ValueError("Lip-sync over frames comes with Post's (PO5c): run it on a character layer for now")
-            if self.preset == "face" and (self.scope != "below" or not self.pick):   # K4c-2: the face over the frames, on the person picked (D208)
-                raise ValueError("the face over frames is on a person picked: click their head first")
+            if self.preset in ("face", "lipsync") and (self.scope != "below" or not self.pick):   # K4c-2 / PO5c: over the frames, on the person picked (D208)
+                raise ValueError(f"the {'face' if self.preset == 'face' else 'lip-sync'} over frames is on a person picked: click their head first")
             if self.preset == "creative" and (not self.depth or len(self.depth) != len(self.frames)):
                 raise ValueError("Creative over frames is locked to their depth: give it a depth sequence of as many frames")
         if self.preset in ("face", "lipsync") and self.step is None:
             raise ValueError("the face pass runs in steps: give it its first step (the route does)")
         if self.preset not in ("face", "lipsync") and self.step is not None:
             raise ValueError(f"the {self.preset} pass runs in one job: no step")
-        if self.scope == "below" and self.preset == "lipsync":
-            raise ValueError("Lip-sync over everything below comes next (PO5c): run it on a character layer for now")
-        if self.scope == "below" and self.preset == "face" and not self.pick:                       # D208 (PO5): on the person picked
-            raise ValueError("the face over everything below needs the person: click their head on the frame")
-        if (self.pick is not None or self.ref_asset) and not (self.scope == "below" and self.preset == "face"):
+        below_face = self.scope == "below" and self.preset in ("face", "lipsync")    # D208 (PO5b) / PO5c (D218): on the person picked
+        if below_face and not self.pick:
+            raise ValueError(f"the {'face' if self.preset == 'face' else 'lip-sync'} over everything below needs the person: click their head on the frame")
+        if (self.pick is not None or self.ref_asset) and not below_face:
             raise ValueError("a picked person (and their picture) is the face pass's over everything below")
+        if self.scope == "below" and self.preset == "lipsync" and not self.lines:   # PO5c: the speaker's lines drive the mouth
+            raise ValueError("Lip-sync over everything below needs the speaker's lines: lay a line of theirs first")
+        if (self.lines or self.speaker) and not (self.scope == "below" and self.preset == "lipsync"):
+            raise ValueError("lines and a speaker are Lip-sync's over everything below")
         if self.preset == "detail" and self.scope != "below":                # D206 (PO3): Detail is a step over the whole picture
             raise ValueError("Detail runs over everything below: a step of the Post, not a layer's take")
         if self.preset == "repair":                                            # D207 (PO4a): Repair paints an area out of the whole picture

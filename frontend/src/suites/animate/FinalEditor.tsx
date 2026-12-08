@@ -7,7 +7,7 @@
 import { Lock, Volume2 } from 'lucide-react'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { paramOf } from '../../frame/params'
-import { useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useMemo, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
@@ -232,6 +232,26 @@ function FaceLine() {
   )
 }
 
+/** PO5c (D218): Lip-sync over everything below — whose laid lines move the mouth (the only speaker by default), how many of theirs are laid. */
+function SpeakerLine() {
+  const comp = useComposition((s) => s.comp)
+  const layers = useComposition((s) => s.layers)
+  const speaker = useComposition((s) => s.passSpeaker)
+  const ds = paramOf(usePassParams(), 'speaker')                                                    // K1d: PassBody.speaker's declaration
+  const speakers = useMemo(() => (comp && layers ? useComposition.getState().laidSpeakers() : []), [comp, layers])
+  const shown = speaker && speakers.some((x) => x.id === speaker) ? speaker : speakers.length === 1 ? speakers[0].id : ''
+  return (
+    <label className="kv speaker-line" data-speaker={shown || undefined}>
+      <span>{ds?.label ?? 'the lines of'}</span>
+      <span><select aria-label="whose lines" value={shown} onChange={(e) => cp().setSpeaker(e.target.value || null)}>
+        {speakers.length !== 1 && <option value="">{speakers.length ? 'pick the speaker' : 'no line laid'}</option>}
+        {speakers.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.lines} line{x.lines === 1 ? '' : 's'}</option>)}
+      </select>
+        {ds?.help ? <Help text={ds.help} /> : null}</span>
+    </label>
+  )
+}
+
 /** D206 (PO3): what Detail does to the Post — the size it runs at (the Post grows to it the first time), its frames, its estimate. */
 function DetailLine() {
   const final = useComposition((s) => s.final)
@@ -287,6 +307,7 @@ function PassesBody() {
   const target = scope === 'below' || proc ? point : lid
   const running = useSession((s) => Object.values(s.jobs).find((j) => j.kind === 'layer_pass' && j.origin?.ref === finalId && (j.origin?.payload as { layer?: string } | undefined)?.layer === target && (j.status === 'queued' || j.status === 'running')))
   const hasLine = useComposition((s) => !!s.comp?.audio.some((a) => a.final_layer === s.finalLayerId()))
+  const spoken = useComposition((s) => !!s.comp?.audio.some((a) => a.speaker))              // PO5c: a line with its speaker is laid
   const mouth = useComposition((s) => s.passMouth)
   const mm = useSession((s) => (s.capabilities?.experimental as { mouth_model?: { available: boolean; why: string | null; seconds_per_77: number; licence: string } } | undefined)?.mouth_model)
   const PASSES = usePasses()
@@ -299,7 +320,7 @@ function PassesBody() {
   const takes = (!below && layer ? (layer.takes ?? []) : []) as unknown as Take[]
   const source = (!below && layer ? layer.source : null) ?? null
   const isFigure = !below && layer?.kind === 'figure'
-  const off = (p: typeof PASSES[number]) => below ? p.id === 'lipsync' : (!lid || !!p.step || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))   // D208: Face over everything below
+  const off = (p: typeof PASSES[number]) => below ? p.id === 'lipsync' && !spoken : (!lid || !!p.step || (p.head && !isFigure) || (p.id === 'lipsync' && !hasLine))   // D208: Face over everything below
   const head = PASSES.find((p) => p.id === preset)?.head
   return (
     <>{proc && selected !== null && <ProcessingBody layer={selected} />}
@@ -313,10 +334,10 @@ function PassesBody() {
       </div>}
       <div className="pass-tiles" role="radiogroup" aria-label="the pass">
         {PASSES.map((p) => <button key={p.id} type="button" className={`pass-tile${preset === p.id ? ' active' : ''}`} role="radio" aria-checked={preset === p.id} disabled={off(p)} data-pass={p.id}
-          title={off(p) ? (p.step ? `${p.label} is a step over the whole picture: pick everything below` : below ? 'Lip-sync over everything below comes next: run it on a character layer for now' : p.head && !isFigure ? 'The face pass on this layer renders a character\'s head: a character layer — or everything below, on the person you pick' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
+          title={off(p) ? (p.step ? `${p.label} is a step over the whole picture: pick everything below` : below ? 'Lip-sync over everything below speaks a character’s lines laid on the lanes: none is laid yet (Voice and lip-sync › Lay the lines)' : p.head && !isFigure ? 'The face pass on this layer renders a character\'s head: a character layer — or everything below, on the person you pick' : !lid ? 'A pass on this layer: a character layer or the plate — or everything below' : 'Attach a line to this layer first (Layers › Attach a line…)') : p.hint}
           onClick={() => !off(p) && cp().setPass(p.id, p.strength)}>{p.label}</button>)}
       </div>
-      {preset === 'lipsync' && !below && <div className="pass-mouth">
+      {preset === 'lipsync' && <div className="pass-mouth">
         <span className="hint">{dMouth?.label ?? 'mouth'}</span>
         <span className="segmented" role="group" aria-label="the mouth" data-mouth={mouth}>
           <button type="button" className={mouth === 'head' ? 'active' : ''} aria-pressed={mouth === 'head'} title={hint(dMouth, 'head')?.hint ?? undefined} onClick={() => cp().setMouth('head')}>{hint(dMouth, 'head')?.label ?? 'talking head'}</button>
@@ -329,7 +350,8 @@ function PassesBody() {
       <PassRunFields preset={preset} />
       {below && preset === 'detail' && <DetailLine />}
       {below && preset === 'repair' && <RepairLine />}
-      {below && preset === 'face' && <FaceLine />}
+      {below && (preset === 'face' || preset === 'lipsync') && <FaceLine />}
+      {below && preset === 'lipsync' && <SpeakerLine />}
       <div className="verbs">
         {!head && preset !== 'detail' && preset !== 'repair' && <label title={dStr?.help ?? undefined}>{dStr?.label ?? 'strength'} <NumField key={`s:${strength}`} value={strength} step={dStr?.step ?? 0.05} onCommit={(v) => cp().setPass(preset, Math.max(lo, Math.min(hi, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />

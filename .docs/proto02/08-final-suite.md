@@ -392,3 +392,32 @@ into the shot's record (a decision of its own: Clay's lane stops being derived).
 of that speaker at Clay's derived places and says it does not follow a line moved in Post. Both hand the chain the same thing — the lines as
 audio files at times on the frames (`LayerPass.lines`) — so the pipeline does not care where they came from. The waves: **PO5c-1** the step,
 **PO5c-2** the node, **PO5c-3** the rig.
+
+### 7.14 PO5c-1 — as built (2026-12-08)
+
+*Lip-sync* sits beside *Face* in *Passes › Everything below*. It is off until a line with its speaker is laid on the lanes. Its tooltip says
+so ("none is laid yet").
+
+- **The form.** It has the person and *face from* (Face's own fields), then *the lines of*, then *mouth*. *The lines of* is a select of the
+  speakers whose lines are laid, each named from its line's lane ("Mara · 1 line"). With one speaker, the select shows them; with several,
+  "pick the speaker". *Mouth* is AE4d's switch: the talking head, or the lip-sync model. What the select shows is what is sent
+  (`speakerFor`): a speaker no longer laid is not sent.
+- **The route.** `laid_lines` reads `CompositionStore.audio_timing` and keeps the lines of that speaker. They are sent as `LayerPass.lines`
+  (`LineAt`: the audio path inside the project, `t_in` / `t_out` on the frames, `start` in the file, the text). With no speaker given,
+  the route takes the only one, and refuses when there are several or none. The talking head needs S2V, and the model needs its venv
+  (`lipsync_available`).
+- **The recipe.** `LayerPass` allows Lip-sync below only with a pick and lines. Its line paths must be inside the project, and `lines` and
+  `speaker` are refused anywhere else. Over frames, it still needs a person picked; the node is PO5c-2.
+- **The chain.** The read (D208) writes the plan, then `lipsync_windows` cuts each window's audio into `work/line_<k>.wav`.
+  - With the talking head: a `face_video` step per window (S2V), then the head batches with the composed face video, then the paste below.
+  - With the model: the windows are checked but not rendered. The heads are rendered calm, then `run_mouth` runs with the step's own
+    folders (`face_dirs`) and the step's lines, and `finish_face_below` pastes the result.
+  - The processing step keeps `preset`, `speaker` and `mouth`. *Run again* repeats all three with the lines where they are laid now. The
+    lane is named *Lip-sync*.
+- **Voice and lip-sync.** When the laid lines sit on no character layer (a take, a graph's final), the section says *On no character layer ·
+  Lip-sync over everything below*, with a ? that explains it.
+- **Tests.** `test_post_lipsync_po5c.py` covers the recipe, the windows and the laid lines, and runs the chain on the fake engine for both
+  mouths. The e2e scenario *Lip-sync over everything below (PO5c-1)* lays a voiced line through the API, picks the person, runs the chain
+  (read → talking head → head), and checks that the step keeps its speaker.
+- **Not measured yet:** the card (PO5c-3). Screenshots: `08-shots/po5c-01-lipsync-form.jpg` (the form, Mara's line on its lane, the ring
+  at frame 0) and `po5c-02-lipsync-step.jpg` (after the run: *Processed · Lip-sync* above the take, on the fake engine).

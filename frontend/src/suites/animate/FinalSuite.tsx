@@ -162,6 +162,7 @@ function VoiceSection() {
       {speakers.length ? speakers.map((l) => (
         <div key={l.id} className="kv" data-speaker={l.id}><span>{l.name}</span><span>{lipsynced(l.id) ? 'lip-synced ✓' : 'not lip-synced'}
           <button type="button" className="quiet" disabled={busy} title="The Lip-sync pass over this character's layer — its lines drive the mouth (Passes has the settings)" onClick={() => void sync(l.id)}>{lipsynced(l.id) ? 'Again ▶' : 'Lip-sync ▶'}</button></span></div>))
+        : audio.some((x) => x.speaker) ? <span className="hint">On no character layer · Lip-sync over everything below <Help text="On a take or a graph's final the lines sit on no character's layer: pick the footage, Passes › Everything below › Lip-sync, then click the speaker's head on the frame." /></span>
         : <span className="hint">No line on a character's layer yet.</span>}
     </div>
   )

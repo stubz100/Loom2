@@ -90,7 +90,7 @@ def test_a_pass_over_frames_needs_them_and_creative_its_depth():
         LayerPass.model_validate({**base, "preset": "creative"})
     with pytest.raises(ValueError, match="person picked"):
         LayerPass.model_validate({**base, "preset": "face", "scope": "below", "step": {"take_id": "t", "stage": "read", "k": 0}})
-    with pytest.raises(ValueError, match="PO5c"):
+    with pytest.raises(ValueError, match="person picked"):   # PO5c (D218): Lip-sync over frames is on a person picked, as Face
         LayerPass.model_validate({**base, "preset": "lipsync", "step": {"take_id": "t", "stage": "head", "k": 0}})
 
 

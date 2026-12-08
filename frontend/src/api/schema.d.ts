@@ -13628,6 +13628,11 @@ export interface components {
              */
             seed?: number | null;
             /**
+             * Speaker
+             * @description Whose lines move the mouth: the lines of that character laid on the lanes, at their places there (move a line on its lane to time it). Blank when only one speaker's lines are laid.
+             */
+            speaker?: string | null;
+            /**
              * Strength
              * @description How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.
              * @default 0.1
@@ -14393,6 +14398,8 @@ export interface components {
             made_at: string;
             /** Model Id */
             model_id: string;
+            /** Mouth */
+            mouth: string | null;
             /** Pick */
             pick: number[] | null;
             /** Preset */
@@ -14401,6 +14408,8 @@ export interface components {
             ref_asset: string | null;
             /** Signature */
             signature: string;
+            /** Speaker */
+            speaker: string | null;
             /** Strength */
             strength: number;
         };

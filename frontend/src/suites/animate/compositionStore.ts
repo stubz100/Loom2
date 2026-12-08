@@ -45,6 +45,12 @@ export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'
 export type ProcessingRec = NonNullable<Final['processing']>[number]
+/** PO5c (D218): the speaker a Lip-sync over everything below sends — the one picked while their lines are laid, else the only one laid
+ *  (what the speaker select shows: display == reality), else none (the server answers which). */
+export const speakerFor = (s: { passSpeaker: string | null; laidSpeakers: () => { id: string }[] }): string | null => {
+  const sp = s.laidSpeakers()
+  return s.passSpeaker && sp.some((x) => x.id === s.passSpeaker) ? s.passSpeaker : sp.length === 1 ? sp[0].id : null
+}
 /** PO2d (D204, S5): a snapshot of the composition (kept before a rebuild, or by hand). */
 export type CompSnapshot = components['schemas']['CompositionSnapshot']
 /** D206 (PO3): the Post's size — grown for Detail, else the draft's. */
@@ -286,6 +292,10 @@ interface CompState {
   setFacePick: (pick: [number, number, number] | null) => void
   faceRef: { id: string; label: string; thumb?: string } | null   // D208: … the character's picture from the Bin (none: the person's own face)
   setFaceRef: (ref: { id: string; label: string; thumb?: string } | null) => void
+  passSpeaker: string | null                             // PO5c (D218): Lip-sync over everything below — whose laid lines move the mouth (none: the only speaker)
+  setSpeaker: (speaker: string | null) => void
+  /** PO5c: the speakers whose lines are laid on the lanes, each with their name (the line's layer is named for them). */
+  laidSpeakers: () => { id: string; name: string; lines: number }[]
   setPassWords: (words: string) => void
   setPassSeed: (seed: number | null) => void
   setPass: (preset: PassPreset, strength?: number) => void
@@ -471,7 +481,7 @@ export const useComposition = create<CompState>((set, get) => {
   }
   return {
     finalId: null, final: null, comp: null, frame: 0, playing: false, shown: null, fetching: false, filled: 0, error: null,
-    layers: [], selected: null, props: [], propsAt: null, parentXfs: [], keysOf: {}, uidOf: {}, busy: false, masks: [], maskTool: 'off', selectedMask: null, poly: [], maskView: 'lines', editorTab: 'props', passPreset: 'cleanup', passStrength: 0.1, passMouth: 'head', passScope: 'layer', passWords: '', passSeed: null, repairArea: null, facePick: null, faceRef: null, effects: [], fxValues: {}, catalog: {}, before: null,
+    layers: [], selected: null, props: [], propsAt: null, parentXfs: [], keysOf: {}, uidOf: {}, busy: false, masks: [], maskTool: 'off', selectedMask: null, poly: [], maskView: 'lines', editorTab: 'props', passPreset: 'cleanup', passStrength: 0.1, passMouth: 'head', passScope: 'layer', passWords: '', passSeed: null, repairArea: null, facePick: null, faceRef: null, passSpeaker: null, effects: [], fxValues: {}, catalog: {}, before: null,
     binRecent: [],
     loadBinRecent: async () => {
       try {
@@ -611,6 +621,19 @@ export const useComposition = create<CompState>((set, get) => {
     setRepairArea: (repairArea) => set({ repairArea }),
     setFacePick: (facePick) => set({ facePick }),
     setFaceRef: (faceRef) => set({ faceRef }),
+    setSpeaker: (passSpeaker) => set({ passSpeaker }),
+    laidSpeakers: () => {
+      const s = get()
+      const out = new Map<string, { id: string; name: string; lines: number }>()
+      for (const a of s.comp?.audio ?? []) {
+        if (!a.speaker) continue
+        const name = s.layers.find((l) => l.id === a.layer)?.name.split(' · ')[0] || a.speaker
+        const e = out.get(a.speaker) ?? { id: a.speaker, name, lines: 0 }
+        e.lines += 1
+        out.set(a.speaker, e)
+      }
+      return [...out.values()]
+    },
     setMouth: (mouth) => set({ passMouth: mouth }),
     setScope: (scope) => set({ passScope: scope }),
     pointLayerId: () => { const s = get(); const cl = s.comp?.layers.find((l) => l.layer === s.selected); return cl ? cl.id : null },   // PO2a (R3): a step is a point too
@@ -629,7 +652,8 @@ export const useComposition = create<CompState>((set, get) => {
       const proc = s.selected !== null ? s.processingOf(s.selected) : null
       if (!proc) return false
       set({ passScope: 'below', passPreset: proc.preset as PassPreset, passStrength: proc.strength,
-        ...(proc.preset === 'face' && proc.pick?.length === 3 ? { facePick: proc.pick as [number, number, number], faceRef: proc.ref_asset ? { id: proc.ref_asset, label: 'the picture it was made from' } : null } : {}) })   // D208
+        ...((proc.preset === 'face' || proc.preset === 'lipsync') && proc.pick?.length === 3 ? { facePick: proc.pick as [number, number, number], faceRef: proc.ref_asset ? { id: proc.ref_asset, label: 'the picture it was made from' } : null } : {}),   // D208
+        ...(proc.preset === 'lipsync' ? { passSpeaker: proc.speaker ?? null, passMouth: (proc.mouth ?? 'head') as PassMouth } : {}) })   // PO5c (D218): the same speaker's lines (where they are laid now), the same mouth
       return get().runPass(proc.above)
     },
     removeProcessing: async (pid) => {
@@ -687,12 +711,14 @@ export const useComposition = create<CompState>((set, get) => {
       const lid = point ?? (below ? s.pointLayerId() : s.finalLayerId())
       if (!s.finalId || !lid) { useSession.getState().toast(below ? 'Pick the layer the processing starts from' : 'A pass runs on a character layer or the plate', 'info'); return false }
       if (s.passPreset === 'repair' && !s.repairArea) { useSession.getState().toast('Draw the area to repair on the frame first (Repair › Draw the area)', 'info'); return false }
-      const face = below && s.passPreset === 'face'                     // D208 (PO5b): on the person picked
-      if (face && !s.facePick) { useSession.getState().toast('Pick the person first: Face › Pick the person, then click their head on the frame', 'info'); return false }
+      const face = below && (s.passPreset === 'face' || s.passPreset === 'lipsync')   // D208 (PO5b): on the person picked; PO5c (D218): Lip-sync too
+      const lips = below && s.passPreset === 'lipsync'
+      if (face && !s.facePick) { useSession.getState().toast(`Pick the person first: ${passLabel(s.passPreset)} › Pick the person, then click their head on the frame`, 'info'); return false }
       const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: below ? 'below' : s.passScope, ...(s.passPreset === 'repair' && s.repairArea ? { area: s.repairArea } : {}),
-        ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
+        ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), ...(lips ? { speaker: speakerFor(s) } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
-      useSession.getState().toast(face ? 'Face queued over the stack from the layer down — the pose read first, then the head in batches; a new step lands above it'
+      useSession.getState().toast(lips ? 'Lip-sync queued over the stack from the layer down — the pose read, a talking head per line, then the head in batches; a new step lands above it'
+        : face ? 'Face queued over the stack from the layer down — the pose read first, then the head in batches; a new step lands above it'
         : below ? `${passLabel(s.passPreset)} pass queued over the stack from the layer down — a new step lands above it`
         : `${passLabel(s.passPreset)} pass queued on the layer — its take lands as the layer's source`
         + (s.passPreset === 'face' || s.passPreset === 'lipsync' ? ' (several jobs: the head in batches, then the paste)' : ''), 'success')

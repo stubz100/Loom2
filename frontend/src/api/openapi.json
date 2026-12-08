@@ -19832,6 +19832,22 @@
             },
             "title": "Seed"
           },
+          "speaker": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose lines move the mouth: the lines of that character laid on the lanes, at their places there (move a line on its lane to time it). Blank when only one speaker's lines are laid.",
+            "loom": {
+              "label": "the lines of"
+            },
+            "title": "Speaker"
+          },
           "strength": {
             "default": 0.1,
             "description": "How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.",
@@ -21769,6 +21785,17 @@
             "title": "Model Id",
             "type": "string"
           },
+          "mouth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mouth"
+          },
           "pick": {
             "anyOf": [
               {
@@ -21802,6 +21829,17 @@
             "title": "Signature",
             "type": "string"
           },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
           "strength": {
             "title": "Strength",
             "type": "number"
@@ -21819,7 +21857,9 @@
           "signature",
           "below",
           "pick",
-          "ref_asset"
+          "ref_asset",
+          "speaker",
+          "mouth"
         ],
         "title": "ProcessingLayer",
         "type": "object"

@@ -151,7 +151,7 @@ export function FinalViewer() {
           {selected !== null && <MaskOverlay w={ps.w} h={ps.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
           {repairArea && passPreset === 'repair' && <svg className="repair-area" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-repair-box>
             <rect x={repairArea[0]} y={repairArea[1]} width={repairArea[2]} height={repairArea[3]} /></svg>}
-          {facePick && passPreset === 'face' && passScope === 'below' && <svg className="face-pick" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-face-marker={facePick[2] === frame ? 'here' : 'elsewhere'}>
+          {facePick && (passPreset === 'face' || passPreset === 'lipsync') && passScope === 'below' && <svg className="face-pick" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-face-marker={facePick[2] === frame ? 'here' : 'elsewhere'}>
             <circle cx={facePick[0]} cy={facePick[1]} r={Math.max(6, ps.h * 0.03)} /><text x={facePick[0] + Math.max(8, ps.h * 0.035)} y={facePick[1]} fontSize={Math.max(10, ps.h * 0.03)}>frame {facePick[2]}</text></svg>}
           {(compare === 'wipe' || compare === 'diff') && compareUrl && <img className={`final-frame compare-b ${compare}`} src={compareUrl} alt="" draggable={false} data-compare={compare}
             style={compare === 'wipe' ? { clipPath: `inset(0 0 0 ${wipe * 100}%)` } : undefined} />}

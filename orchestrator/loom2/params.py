@@ -37,6 +37,7 @@ ALLOW: dict[str, str] = {
     "LayerPass.rate": "K4c — the frames' own rate, set by the node from its input",
     "LayerPass.depth": "K4c — Creative's depth lock, the node's depth input",
     "LayerPass.into": "K4c — where the result goes: the node's own folder, set by the node",
+    "LayerPass.lines": "PO5c (D218) — the speaker's lines as laid on the lanes (the column step) or at Clay's places (the node), read by the route; moved on their lane, not typed",
     "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
     "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",

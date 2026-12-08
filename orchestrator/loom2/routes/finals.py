@@ -1139,6 +1139,9 @@ class PassBody(BaseModel):
     ref_asset: str | None = Field(None, json_schema_extra=p("face from"),   # D208: the character's picture from the Bin; none: the person's own face
         description="Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's "
         "reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is.")
+    speaker: str | None = Field(None, max_length=80, json_schema_extra=p("the lines of"),   # PO5c (D218): Lip-sync over everything below — whose laid lines
+        description="Whose lines move the mouth: the lines of that character laid on the lanes, at their places there (move a line on its lane to "
+        "time it). Blank when only one speaker's lines are laid.")
 
 
 class SourceBody(BaseModel):
@@ -1333,6 +1336,25 @@ async def final_layer_matte(svc: Svc, fid: str, lid: str, body: MatteBody):
     return {"job_id": jobs[0].id}
 
 
+def laid_lines(ws: Any, cs: Any, f: Any, c: Any, speaker: str | None) -> tuple[str, list[dict[str, Any]]]:
+    """PO5c (D218): a speaker's lines as laid on the composition's lanes — each line's audio (project-relative), where it plays on the shot
+    and from where in its file. Blank `speaker`: the one speaker whose lines are laid (refused when there are several, or none)."""
+    laid = [t for t in cs.audio_timing(f, c) if t.get("path")]
+    speakers = sorted({t.get("speaker") for t in laid if t.get("speaker")})
+    if not laid:
+        raise HTTPException(422, "no line is laid on the lanes yet — Voice and lip-sync › Lay the lines first")
+    if speaker is None:
+        if len(speakers) != 1:
+            raise HTTPException(422, f"say whose lines move the mouth: {len(speakers)} speakers have lines laid" if speakers else "the laid lines have no speaker: give each line its speaker in the Flow")
+        speaker = speakers[0]
+    mine = [t for t in laid if t.get("speaker") == speaker]
+    if not mine:
+        raise HTTPException(422, "that character has no line laid on the lanes")
+    root = Path(ws.path)
+    return speaker, [{"path": Path(t["path"]).resolve().relative_to(root.resolve()).as_posix(), "t_in": float(t["in"]), "t_out": float(t["out"]),
+                      "start": float(t.get("start", 0.0)), "text": t.get("text") or "", "asset_id": t.get("asset_id")} for t in mine]
+
+
 @router.post("/finals/{fid}/layers/{lid}/pass", response_model=JobQueued)
 async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     """D118 (AE4a): a pass on the layer's frames — Clean up (Wan 2.2's low-noise expert at a low strength) or Creative (LTX-2.3 locked to
@@ -1352,8 +1374,6 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     if f is None or (layer is None and step is None):
         raise HTTPException(404, "final or layer not found")
     if body.scope == "below":                                         # AE4e: the stack from this layer down — any layer the composition has
-        if body.preset == "lipsync":
-            raise HTTPException(422, "Lip-sync over everything below comes next (PO5c): run it on a character layer for now")
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
         if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
@@ -1369,7 +1389,7 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     seed = (layer.seed if layer is not None else 0) if body.seed is None else body.seed
     recipe: dict[str, Any] = {"kind": "layer_pass", "final_id": fid, "layer_id": lid, "preset": body.preset, "strength": body.strength, "seeds": [seed], "scope": body.scope}
     payload: dict[str, Any] = {"layer": lid, "pass": body.preset, "strength": body.strength, "scope": body.scope}
-    if body.preset == "face" and body.scope == "below":                    # D208 (PO5b): on the person picked — the pose read first, then the head
+    if body.preset in ("face", "lipsync") and body.scope == "below":     # D208 (PO5b): on the person picked — the pose read first, then the head; PO5c (D218): Lip-sync too
         from ..fsio import new_id
         reader = next((s for s in registry.SPECS.values() if s.recipes.keypoints and s.roles.extra.get("detector") and registry.offered(s, variant)), None)
         if reader is None or not any(registry.offered(s, variant) for s in registry.animate_specs()):
@@ -1384,6 +1404,17 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
             a = await asyncio.to_thread(svc.catalogue.get, body.ref_asset) if svc.catalogue else None
             if a is None or a.kind != "image":
                 raise HTTPException(422, "the character's picture is not an image in the Bin")
+        if body.preset == "lipsync":                                    # PO5c (D218): the speaker's lines as laid on the lanes
+            if body.mouth == "model":                                   # AE4d: the lip-sync model on the rendered heads
+                from ..lipsync import lipsync_available
+                why = lipsync_available(svc.app.settings)
+                if why:
+                    raise HTTPException(422, why)
+            elif not any(registry.offered(s, variant) for s in registry.lipsync_specs()):
+                raise HTTPException(422, "Lip-sync needs the talking-head model (S2V) in this build")
+            speaker, lines = await asyncio.to_thread(laid_lines, ws, cs, f, c0, body.speaker)
+            recipe |= {"lines": lines, "speaker": speaker, "mouth": body.mouth}
+            payload |= {"speaker": speaker, "mouth": body.mouth}
         take_id = new_id("take")
         recipe |= {"model_id": reader.id, "step": {"take_id": take_id, "stage": "read", "k": 0}, "pick": [float(body.pick[0]), float(body.pick[1]), int(body.pick[2])],
                    "ref_asset": body.ref_asset, "strength": 0.10}

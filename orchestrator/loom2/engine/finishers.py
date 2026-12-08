@@ -1396,6 +1396,32 @@ async def _queue_face_step(job: JobRecord, recipe: LayerPass, q: JobQueue, store
     return nj
 
 
+def _talking_head_model(q: JobQueue) -> str:
+    """PO5c (D218): the talking head's model (S2V, D88) — Lip-sync's `face_video` steps."""
+    spec = next((s for s in registry.lipsync_specs() if registry.offered(s, q.app.settings.variant)), None)
+    if spec is None:
+        raise ValueError("no talking-head model (S2V) in this build: Lip-sync needs it")
+    return spec.id
+
+
+def lipsync_windows(recipe: LayerPass, root: Path, rate: int, n: int, work: Path) -> list[dict[str, Any]]:
+    """PO5c (D218): the line windows of a Lip-sync over everything below — from the lines the step was handed (the composition's lanes, or
+    the shot's lines at Clay's places), each line's audio for its window cut into `work/line_<k>.wav` (AE4d's layer chain does the same from
+    the lines attached to the layer)."""
+    from ..heads import slice_audio, windows
+    timing = [{"in": ln.t_in, "out": ln.t_out, "start": ln.start, "path": str(root / ln.path), "text": ln.text, "asset_id": ln.asset_id} for ln in recipe.lines or []]
+    wins = windows(timing, rate, n)
+    if not wins:
+        raise ValueError("none of the speaker's lines plays over the shot's frames — place a line inside the shot")
+    for wnd in wins:
+        src = Path(wnd["path"])
+        if not src.is_file():
+            raise ValueError(f"a line's audio is missing: {src.name}")
+        slice_audio(src, float(wnd["file_t0"]), wnd["frames"] / rate, work / f"line_{wnd['k']}.wav")
+        wnd.pop("path", None)
+    return wins
+
+
 def _animate_model(q: JobQueue) -> str:
     spec = next((s for s in registry.animate_specs() if registry.offered(s, q.app.settings.variant)), None)
     if spec is None:
@@ -1467,10 +1493,17 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
         ref_src = work / "ref_src.png" if recipe.ref_asset else None
         plan = await asyncio.to_thread(face_read_plan, texts, paths, frames, list(recipe.pick or [0, 0, 0]), work, f.rate, ref_src)
         plan |= {"processing": summ.get("processing") or {}}
+        if recipe.preset == "lipsync":                                    # PO5c (D218): the speaker's lines' windows, their audio cut
+            wins = await asyncio.to_thread(lipsync_windows, recipe, q.ws.path, f.rate, f.frames, work)   # (checks the lines play over the frames)
+            plan["windows"] = wins if recipe.mouth == "head" else []      # AE4d: the model's mouth — the head rendered calm, no talking head
         atomic_write_json(work / "plan.json", plan)
         job.log_tail.append(f"the person picked followed in {plan['seen']} of {f.frames} frames ({max(plan['people'] or [0])} people at most), "
-                            f"the head {min(b[2] for b in plan['boxes'])}–{max(b[2] for b in plan['boxes'])} px, the face from the {plan['ref']}")
-        await _queue_face_step(job, recipe, q, store, f, {"take_id": step.take_id, "stage": "head", "k": 0}, _animate_model(q))
+                            f"the head {min(b[2] for b in plan['boxes'])}–{max(b[2] for b in plan['boxes'])} px, the face from the {plan['ref']}"
+                            + (f"; {len(plan['windows'])} line window(s) to speak" if plan["windows"] else "")
+                            + ("; the mouth by the lip-sync model after the head" if recipe.preset == "lipsync" and recipe.mouth == "model" else ""))
+        first = (({"take_id": step.take_id, "stage": "face_video", "k": 0}, _talking_head_model(q)) if plan["windows"]
+                 else ({"take_id": step.take_id, "stage": "head", "k": 0}, _animate_model(q)))
+        await _queue_face_step(job, recipe, q, store, f, *first)
     except Exception:
         shutil.rmtree(work if recipe.frames else take_dir, ignore_errors=True)   # K4c-2: the node's folder is the node's — only the work goes
         raise
@@ -1508,12 +1541,12 @@ async def finish_face_below(job: JobRecord, recipe: LayerPass, q: JobQueue, stor
         job.log_tail.append(f"face over {n} frames: {n} heads pasted back → {recipe.into}/")
         return
     pid = take_dir.name
-    rec = ProcessingLayer(id=pid, above=recipe.layer_id, preset="face", strength=recipe.strength, model_id=recipe.model_id, job_id=job.id, frames=n, made_at=utc_now(),
+    rec = ProcessingLayer(id=pid, above=recipe.layer_id, preset=recipe.preset, strength=recipe.strength, model_id=recipe.model_id, job_id=job.id, frames=n, made_at=utc_now(),
                           signature=str(proc.get("signature") or ""), below=[int(x) for x in proc.get("below") or []], pick=list(recipe.pick or []) or None,
-                          ref_asset=recipe.ref_asset)
+                          ref_asset=recipe.ref_asset, speaker=recipe.speaker, mouth=recipe.mouth if recipe.preset == "lipsync" else None)   # PO5c: a Lip-sync step keeps its speaker and mouth
     f = await asyncio.to_thread(store.set_processing, f.id, rec)
     job.result["final_id"], job.result["layer_id"], job.result["processing_id"] = f.id, recipe.layer_id, pid
-    job.log_tail.append(f"face over the stack from {recipe.layer_id} down: {n} heads pasted back → processing layer {pid}")
+    job.log_tail.append(f"{'lip-sync' if recipe.preset == 'lipsync' else 'face'} over the stack from {recipe.layer_id} down: {n} heads pasted back → processing layer {pid}")
     q.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
 
 
@@ -1580,12 +1613,12 @@ async def _finish_face_step(job: JobRecord, recipe: LayerPass, paths: list[Path]
                 model = recipe.model_id
             else:
                 heads = stitch([sorted((work / "head" / str(k)).glob("*.png")) for k in range(len(plan["batches"]))], f.frames)
-                if recipe.scope == "below":                               # D208 (PO5b): pasted over the stack below, a step of the Post
-                    await finish_face_below(job, recipe, q, store, f, take_dir, work, plan, heads)
-                    return
-                if recipe.mouth == "model":                               # AE4d: the lip-sync model redraws the mouth on the rendered heads first
+                if recipe.preset == "lipsync" and recipe.mouth == "model":   # AE4d: the lip-sync model redraws the mouth on the rendered heads first (PO5c: below too)
                     nxt = {"take_id": step.take_id, "stage": "mouth", "k": 0}
                     model = recipe.model_id
+                elif recipe.scope == "below":                             # D208 (PO5b): pasted over the stack below, a step of the Post
+                    await finish_face_below(job, recipe, q, store, f, take_dir, work, plan, heads)
+                    return
                 else:
                     await finish_face_take(job, recipe, q, store, f, layer, take_dir, work, plan, heads, {})
                     return

@@ -5031,7 +5031,8 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
   await insp.locator('.pass-tile[data-pass="face"]').click()
   await expect(insp.locator('.face-line')).toContainText('none yet')
-  await expect(insp.locator('.pass-tile[data-pass="lipsync"]')).toBeDisabled()
+  await expect(insp.locator('.pass-tile[data-pass="lipsync"]')).toBeDisabled()                        // PO5c (D218): no line laid on the lanes yet
+  await expect(insp.locator('.pass-tile[data-pass="lipsync"]')).toHaveAttribute('title', /none is laid yet/)
   await insp.locator('.face-line button[data-pick-person]').click()
   const fm = /frame (\d+) \/ (\d+)/.exec(await page.locator('.final-transport').innerText())!
   const fr = Number(fm[1]), lastFr = Number(fm[2])
@@ -5059,6 +5060,70 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await openShell(page, `post/${a.shot_id}`)
   await expect(page.locator('[data-testid="post-draft"]')).toHaveAttribute('data-newer', 'true', { timeout: 15_000 })
   await expect(page.locator('[data-testid="post-older"]')).toHaveCount(0)                                              // one final: nothing older
+})
+test("Lip-sync over everything below (PO5c-1, D218): a character's line laid on the lanes — the Lip-sync tile opens, the form names the speaker, the person is picked; run: the pose read, the talking head for the line, the head batch, a Lip-sync step on top that keeps its speaker", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Lips ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `lips ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  // Mara's line voiced on the fake runner
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier in a grey coat' })
+  const voice = await api<{ id: string }>('POST', '/story/voices', { name: `Lips voice ${tag}`, voice: 'af_heart' })
+  const talk = await api<{ id: string; revision: number }>('POST', '/story/flow/nodes', { type: 'dialogue', title: `Talk ${tag}` })
+  await api('PATCH', `/story/flow/nodes/${talk.id}`, { revision: talk.revision, lines: [{ speaker: prof.id, text: 'Over here.', audio_asset_id: null, audio_text: null }] })
+  type JobLite = { id: string; status: string }
+  const tts = await api<{ job_ids: string[] }>('POST', `/story/flow/nodes/${talk.id}/lines/0/voice`, { voice_id: voice.id })
+  await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === tts.job_ids[0])?.status, { timeout: 60_000 }).toBe('done')
+  const cue = (await api<{ nodes: { id: string; lines: { audio_asset_id: string | null }[] }[] }>('GET', '/story/flow')).nodes.find((n) => n.id === talk.id)!.lines[0].audio_asset_id!
+  // the Post from the take, the line laid on its lane at 0.1 s
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null; processing: { preset: string; speaker?: string | null }[] }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const fid = (await mine())!.id
+  await expect.poll(async () => (await api<{ layers: unknown[] } | null>('GET', `/finals/${fid}/composition`))?.layers.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(0)
+  const laid = await api<{ audio: { speaker: string | null }[] }>('POST', `/finals/${fid}/composition/audio`, { asset_id: cue, layer_id: null, node_id: talk.id, index: 0, t: 0.1 })
+  expect(laid.audio.map((x) => x.speaker)).toEqual([prof.id])
+  await expect.poll(async () => (await api<{ audio: unknown[] }>('GET', `/finals/${fid}/composition`)).audio.length, { timeout: 10_000 }).toBe(1)
+  await page.reload()                                                                       // laid through the API: the page reads the composition again
+  await expect(page.locator('.frame.ui2')).toBeVisible()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.and(page.locator('.audio'))).toHaveCount(1, { timeout: 15_000 })
+  await lanes.and(page.locator(':not(.audio)')).last().locator('.lane-name').click()
+  const insp = page.locator('[data-testid="post-inspector"]')
+  await insp.locator('.layer-editor .segmented button', { hasText: 'Passes' }).click()
+  await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
+  await expect(insp.locator('.pass-tile[data-pass="lipsync"]')).toBeEnabled()
+  await insp.locator('.pass-tile[data-pass="lipsync"]').click()
+  await expect(insp.locator('.speaker-line')).toHaveAttribute('data-speaker', prof.id)
+  await expect(insp.locator('.speaker-line select')).toContainText(`Mara ${tag} · 1 line`)
+  await expect(insp.locator('.pass-mouth button[aria-pressed="true"]')).toHaveText('talking head')   // AE4d's switch: the talking head by default
+  await insp.locator('.verbs button[title^="Run the pass"]').click()                         // nobody picked yet: said, nothing queued
+  await expect(page.locator('.toast', { hasText: 'Pick the person first: Lip-sync' })).toBeVisible()
+  await insp.locator('.face-line button[data-pick-person]').click()
+  const fm = /frame (\d+) \/ (\d+)/.exec(await page.locator('.final-transport').innerText())!
+  const fr = Number(fm[1]), lastFr = Number(fm[2])
+  const ib = (await page.locator('.final-viewer img.final-frame').boundingBox())!
+  const sc = Math.min(ib.width / 832, ib.height / 480), pw = 832 * sc, ph = 480 * sc
+  await page.mouse.click(ib.x + (ib.width - pw) / 2 + pw * (0.3 + (0.2 * fr) / Math.max(1, lastFr)), ib.y + (ib.height - ph) / 2 + ph * 0.15)
+  await expect(insp.locator('.face-line [data-face-pick]')).toHaveAttribute('data-face-pick', new RegExp(`^\\d+,\\d+,${fr}$`))
+  await expect(page.locator('.final-viewer svg[data-face-marker="here"] circle')).toHaveCount(1)
+  await insp.locator('.verbs button[title^="Run the pass"]').click()
+  type FJ = { items: { kind: string; status: string; error?: string | null; recipe: { preset?: string; speaker?: string | null; final_id?: string; step?: { stage: string } } }[] }
+  const stage = async (s: string) => (await api<FJ>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.final_id === fid && j.recipe.preset === 'lipsync' && j.recipe.step?.stage === s)
+  await expect.poll(async () => (await stage('read'))?.status, { timeout: 90_000 }).toBe('done')
+  expect((await stage('read'))!.recipe.speaker).toBe(prof.id)
+  await expect.poll(async () => (await stage('face_video'))?.status, { timeout: 90_000 }).toBe('done')
+  await expect.poll(async () => (await stage('head'))?.status, { timeout: 90_000 }).toBe('done')
+  await expect.poll(async () => (await mine())?.processing.find((p) => p.preset === 'lipsync')?.speaker ?? null, { timeout: 30_000 }).toBe(prof.id)
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Lip-sync', { timeout: 15_000 })
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

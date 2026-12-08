@@ -19204,3 +19204,27 @@ The author: "full review, then move the pin if numbers hold". Upstream is at v0.
 - **The bump, as D150's** (the submodule to e99239bf staged; `engine-setup.ps1 -SkipTorch` — nine packages: comfy-kitchen 0.2.37 → 0.2.42, comfy-aimdo 0.5.5 → **0.6.0** (D150's version), the frontend 1.53.10 → 1.59.15, the templates 0.11.76 → 0.11.126 with their parts, the docs 0.5.13 → 0.5.18; torch 2.13.0+rocm10 untouched): the fixture re-captured from the live engine (`object_info_v0.47.3.json`). **The fixture maker had fallen behind again** — nine classes merged by hand since (LTX-2.5 Detail's, VACE Repair's, SDPose's draw) were not in its list: added. And a re-capture empties the file lists the tests name (the engine's input folder was empty: `LoadImage`'s enum `[]` → 42 offline failures): the maker gained `--keep-enums-from` (a previous fixture's file members kept beside the capture's). With both, the parity guard's snapshot held unchanged and **offline 1099 passed**.
 - **The card** (one job at a time; `engine/spikes/out/bump-v0.47.3/`): `m1_acceptance.py` **20/20** in 155 s; the CN rig's Wan Animate (E11's walk, PCK@0.1, the bar 0.8) **0.979 · 0.569 · 0.882** in 155–207 s. Rolled back to v0.39.0 (the submodule, the venv's nine packages back) and the same rig the same morning: **0.924 · 1.0 · 0.979** in 203–206 s. D150's Dynamic VRAM fault — Aimdo 0.6.0 still — is rarer at v0.47.3 but there: one clip in three performs the walk wrong. m6 and m5 not run: the red came first.
 - **Not moved: the pin stays v0.39.0** (`b0b7435`), the fixture the committed one, the scratch worktree and side folder removed. Kept: the maker's nine classes and `--keep-enums-from`, the capture and the logs, `engine-setup.ps1`'s line naming the attempt. The next candidate — when upstream's Dynamic VRAM moves past Aimdo 0.6.0 — is reviewed the same way. No product code changed.
+
+## 2026-12-08 08:26 — PO5c-1: Lip-sync over everything below, the column step (D218; proto02 08 §7.14)
+
+Built after the pin review (D219, the pin stays v0.39.0). **Lip-sync** in *Passes › Everything below*, on the person picked, speaking a
+speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c-3.
+
+- **Lines to the chain.** `LayerPass.lines` (`LineAt`: a project-relative audio path, `t_in` / `t_out` on the frames, `start` in the
+  file) and `speaker`. The route's `laid_lines` reads them off `audio_timing`: the only speaker by default, refused among several or none.
+  The recipe takes them only for Lip-sync below, its paths inside the project. The PO5c-2 node will hand the same field from Clay's places.
+- **The chain.** The read's finisher cuts each window's audio (`lipsync_windows`).
+  - The talking head: a `face_video` per window on S2V, the head batches with the face video, then the paste below.
+  - The model (AE4d's switch, which the plan named): the heads rendered calm, then `run_mouth` over the step's own folder from the step's
+    lines, then `finish_face_below`.
+  - The processing step keeps preset, speaker and mouth; *Run again* repeats them. The lane is named *Lip-sync*.
+- **The form.** *The lines of* (the laid speakers, named from their lanes; what it shows is what is sent), the mouth switch, Face's person
+  and picture. The tile is off until a line with its speaker is laid. The Voice section points at it when the lines sit on no character layer.
+- **Checks.**
+  - Offline 1104 passed (`test_post_lipsync_po5c`: the recipe, the windows, the laid lines, the chain for both mouths on the fake engine).
+  - Vitest 909 (the speaker rule).
+  - e2e 119/119 alone, including the new scenario: a voiced line laid, Mara named, the person picked, read → talking head → head, a step
+    keeping its speaker.
+  - typecheck, build, lint, the settings and exposure audits: clean.
+- **Screenshots:** `proto02/08-shots/po5c-01-lipsync-form.jpg`, `po5c-02-lipsync-step.jpg`.
+- **Next:** PO5c-2 the Post-graph node, then PO5c-3 the rig (one GPU job at a time).

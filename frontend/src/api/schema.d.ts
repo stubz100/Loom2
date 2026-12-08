@@ -1877,6 +1877,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frames List
+         * @description The bench's sessions, newest first (those of one final when named).
+         */
+        get: operations["frames_list_frames_get"];
+        put?: never;
+        /**
+         * Frames Open
+         * @description A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`).
+         */
+        post: operations["frames_open_frames_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frames Get */
+        get: operations["frames_get_frames__sid__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Frames Delete
+         * @description The session's folder goes; what it wrote back (a step, a take) stays in Post.
+         */
+        delete: operations["frames_delete_frames__sid__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/frame/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frames Frame
+         * @description A frame of the session as PNG — `out` (what the edit list makes) or `in` (as opened); with `size` a WebP thumbnail for the strip.
+         */
+        get: operations["frames_frame_frames__sid__frame__n__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/sound.wav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frames Sound
+         * @description The shot's lines mixed over the session's length (404 when no line plays).
+         */
+        get: operations["frames_sound_frames__sid__sound_wav_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Write
+         * @description D222: the session's frames written back — the stack as a step of the Post over its layer, a layer as a take of it; again: the same
+         *     one takes the new frames (FQ2).
+         */
+        post: operations["frames_write_frames__sid__write_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/graphs": {
         parameters: {
             query?: never;
@@ -9906,10 +10012,132 @@ export interface components {
              */
             toe_up: number;
         };
+        /**
+         * FrameEdit
+         * @description One entry of the edit list (FB1 on): what it does, on which frames, with what; switched on or off on its own.
+         */
+        FrameEdit: {
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Frames */
+            frames?: number[];
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * On
+             * @default true
+             */
+            on?: boolean;
+        };
+        /** FrameSession */
+        FrameSession: {
+            /** Below */
+            below: number[];
+            /** Created At */
+            created_at: string;
+            /** Edits */
+            edits: components["schemas"]["FrameEdit"][];
+            /** Error */
+            error: string | null;
+            /**
+             * Frames
+             * @default 0
+             */
+            frames: number;
+            /** Id */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Rate
+             * @default 16
+             */
+            rate: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Shot Id */
+            shot_id: string | null;
+            /** Signature */
+            signature: string | null;
+            /** Size */
+            size: number[];
+            source: components["schemas"]["FrameSource"];
+            /**
+             * State
+             * @default opening
+             * @enum {string}
+             */
+            state: "opening" | "ready" | "failed";
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Writes
+             * @default 0
+             */
+            writes: number;
+            /** Written At */
+            written_at: string | null;
+            /** Written To */
+            written_to: string | null;
+        };
+        /** FrameSessionList */
+        FrameSessionList: {
+            /** Items */
+            items: components["schemas"]["FrameSession"][];
+        };
+        /**
+         * FrameSource
+         * @description Where the frames came from, and so where they go back.
+         */
+        FrameSource: {
+            /** Final Id */
+            final_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "post_below" | "post_layer";
+            /** Layer Id */
+            layer_id: string;
+        };
         /** FramesBody */
         FramesBody: {
             /** Frames */
             frames: string[];
+        };
+        /** FramesOpenBody */
+        FramesOpenBody: {
+            /** Final Id */
+            final_id: string;
+            /** Layer Id */
+            layer_id: string;
+            /**
+             * Scope
+             * @description Everything from the layer down as Post shows it (a step's input), or the layer's own frames (written back as a take of it, under its matte).
+             * @default below
+             * @enum {string}
+             */
+            scope?: "below" | "layer";
+        };
+        /** FramesWritten */
+        FramesWritten: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "step" | "take";
+            session: components["schemas"]["FrameSession"];
         };
         /** Freed */
         Freed: {
@@ -22570,6 +22798,229 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Final"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_list_frames_get: {
+        parameters: {
+            query?: {
+                final_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSessionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_open_frames_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FramesOpenBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_get_frames__sid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_delete_frames__sid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["loom2__schemas__Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_frame_frames__sid__frame__n__get: {
+        parameters: {
+            query?: {
+                size?: number;
+                which?: "in" | "out";
+            };
+            header?: never;
+            path: {
+                sid: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_sound_frames__sid__sound_wav_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_write_frames__sid__write_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FramesWritten"];
                 };
             };
             /** @description Validation Error */

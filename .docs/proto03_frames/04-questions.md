@@ -20,7 +20,7 @@ Each question has a recommendation. An answer that changes a decision becomes a 
 *Recommended: (a).* Fifty clone strokes as fifty layers is not a stack anyone can read. The list shows each entry, and the step is one layer
 to hide.
 
-> *Open:* asked before FB0.
+> **Answered 2026-12-08: (a)**, one step per session.
 
 **FQ3 · Paint strokes: kept or baked.**
 - **(a)** Kept as EffectCraft strokes, editable and animatable, as After Effects keeps them.
@@ -28,7 +28,7 @@ to hide.
 
 *Recommended: (a)*, with the step's frames rendered from them as any composition renders.
 
-> *Open:* asked before FB1.
+> **Answered 2026-12-08: (a)**, kept as strokes.
 
 **FQ4 · Lip-sync: where the words come from.**
 - **(a)** Placed by hand only: drag each word onto its frame.

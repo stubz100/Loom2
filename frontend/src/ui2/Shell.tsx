@@ -18,12 +18,14 @@ import { applyTheme } from '../frame/theme'
 import { Toasts } from '../frame/Toasts'
 import { TopBar } from '../frame/TopBar'
 import { useKeyboardMap } from '../frame/useKeyboardMap'
-import { followNavigation, LAYERS, useLayer } from './layers'
+import { FRAMES_AFTER, followNavigation, LAYERS, useLayer } from './layers'
+import type { Layer } from '../frame/router'
 import { EpisodeLayer } from './episode/EpisodeLayer'
 import { BinLayer } from './bin/BinLayer'
 import { ShotsLayer } from './shots/ShotsLayer'
 import { ClayLayer } from './clay/ClayLayer'
 import { PostLayer } from './post/PostLayer'
+import { FramesLayer } from './frames/FramesLayer'
 import { WorldLayer } from './world/WorldLayer'
 import { KeyHosts } from '../frame/keyHosts'
 import { AngleSheet } from '../suites/generate/AngleTab'
@@ -42,18 +44,22 @@ import './shell.css'
 }
 
 /** The layer tabs — each the global command its key runs (Ctrl+1–6), so the tab, the key, the palette and the help list agree. */
+const TAB_CMD: Record<Layer, string> = { world: 'global.suite.story', clay: 'global.suite.clay', post: 'global.suite.post', frames: 'global.suite.frames', shots: 'global.suite.image',
+  episode: 'global.suite.animate', bin: 'global.suite.catalogue' }
+/** FB0 (D222): the tabs in the order of the work — Frames right after Post — whatever their keys. */
+const tabOrder = (): typeof LAYERS => { const rest = LAYERS.filter((l) => l.id !== 'frames'); const at = rest.findIndex((l) => l.id === FRAMES_AFTER) + 1
+  return [...rest.slice(0, at), ...LAYERS.filter((l) => l.id === 'frames'), ...rest.slice(at)] }
 function LayerTabs() {
   const layer = useLayer((s) => s.layer)
-  const ids = ['global.suite.story', 'global.suite.clay', 'global.suite.post', 'global.suite.image', 'global.suite.animate', 'global.suite.catalogue']
-  return <>{LAYERS.map((l, i) => (
-    <button key={l.id} className={`tab${layer === l.id ? ' active' : ''}`} onClick={() => runCommand(ids[i])} title={`${l.label} (Ctrl+${l.key})`} data-layer={l.id}>
+  return <>{tabOrder().map((l) => (
+    <button key={l.id} className={`tab${layer === l.id ? ' active' : ''}`} onClick={() => runCommand(TAB_CMD[l.id])} title={`${l.label} (Ctrl+${l.key})`} data-layer={l.id}>
       {l.label}<kbd>Ctrl+{l.key}</kbd>
     </button>
   ))}</>
 }
 
 /** Each layer's name (the main region's label). */
-const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', shots: 'Story', episode: 'Episode', bin: 'Bin' }
+const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', frames: 'Frames', shots: 'Story', episode: 'Episode', bin: 'Bin' }
 
 export function Shell() {
   const init = useSession((s) => s.init)
@@ -74,7 +80,7 @@ export function Shell() {
       <TopBar tabs={<LayerTabs />} />
       <Banner />
       <main className="ui2-layer filled" aria-label={name}>
-        <ErrorBoundary key={layer} label={name}>{layer === 'world' ? <WorldLayer /> : layer === 'clay' ? <ClayLayer /> : layer === 'post' ? <PostLayer /> : layer === 'shots' ? <ShotsLayer /> : layer === 'episode' ? <EpisodeLayer /> : <BinLayer />}</ErrorBoundary>{/* B2a: a layer that fails says so; the shell stays */}
+        <ErrorBoundary key={layer} label={name}>{layer === 'world' ? <WorldLayer /> : layer === 'clay' ? <ClayLayer /> : layer === 'post' ? <PostLayer /> : layer === 'frames' ? <FramesLayer /> : layer === 'shots' ? <ShotsLayer /> : layer === 'episode' ? <EpisodeLayer /> : <BinLayer />}</ErrorBoundary>{/* B2a: a layer that fails says so; the shell stays */}
       </main>
       <Dock />
       <Toasts />

@@ -12,16 +12,17 @@ import { CommandButton } from './CommandButton'
 import { Help } from './Help'
 import './properties.css'
 
-export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'project'
+export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'session' | 'project'   // FB0: the Frames bench's session
 
 const ICON: Record<TabId, LucideIcon> = { object: Box, node: Network, layer: SlidersHorizontal, shot: Clapperboard, story: Waypoints, render: Camera,
-  output: Film, strip: Film, entity: User, asset: Image, project: FolderCog }
+  output: Film, strip: Film, entity: User, asset: Image, session: Film, project: FolderCog }
 const LABEL: Record<TabId, string> = { object: 'Object', node: 'Node', layer: 'Layer', shot: 'Shot', story: 'Story', render: 'Render', output: 'Output',
-  strip: 'Strip', entity: 'Entity', asset: 'Asset', project: 'Project' }
+  strip: 'Strip', entity: 'Entity', asset: 'Asset', session: 'Session', project: 'Project' }
 const HINT: Record<TabId, string> = {
   object: 'The picked object, camera or line in the scene', node: 'The picked node: its model, every setting, its takes', layer: 'The picked layer of the composition',
   shot: "The shot's settings", story: 'The picked part of the story', render: 'How the shot is rendered', output: 'What the shot or the episode is delivered as',
-  strip: 'The picked strip on the episode bench', entity: 'The entity: its pictures, words and model', asset: 'The picked thing in the Bin', project: "The project's settings",
+  strip: 'The picked strip on the episode bench', entity: 'The entity: its pictures, words and model', asset: 'The picked thing in the Bin', session: 'The open Frames session: where it came from, its edits, writing it back',
+  project: "The project's settings",
 }
 
 export interface PropTab { id: TabId; body: ReactNode; label?: string }

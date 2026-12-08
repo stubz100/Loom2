@@ -25,7 +25,7 @@ from PIL import Image
 from .. import native
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
@@ -65,7 +65,7 @@ class Plan:
 def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = None) -> Plan:
     """Raises CompileError for parameters no graph accepts (an unsupported size, a beat past the clip)."""
     mouth = isinstance(recipe, LayerPass) and recipe.step is not None and recipe.step.stage == "mouth"   # AE4d: the lip-sync model in its venv
-    quick = (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, TrainLora, TTS, AssembleFinal, CompRender, EnhanceWords)) or mouth   # D201: the enhancer's own engine
+    quick = (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, TrainLora, TTS, AssembleFinal, CompRender, FramesOpen, EnhanceWords)) or mouth   # D201: the enhancer's own engine
     needs: list[str] = []
     if isinstance(recipe, TrainLora):
         needs.append("reference set")
@@ -87,6 +87,8 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
         needs.append("source")
+    if isinstance(recipe, FramesOpen):
+        needs.append("session")
     if isinstance(recipe, (MatteSequence, AssembleFinal, CompRender, LayerPass)):
         needs.append("clip" if isinstance(recipe, MatteSequence) and recipe.clip_id else "frames" if isinstance(recipe, LayerPass) and recipe.frames else "final")
     if isinstance(recipe, T2I):
@@ -141,6 +143,9 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
     elif isinstance(recipe, AssembleFinal):                           # D111 (PS5e): a CPU job — the final's layers composited
         params = {"final_id": recipe.final_id}
         est = {"seconds": None, "source": "CPU (the layers' PNG sequences → clip); the Dock shows frames done"}
+    elif isinstance(recipe, FramesOpen):                              # FB0 (D222): a CPU job — the stack at a layer rendered for the Frames bench
+        params = {"session_id": recipe.session_id}
+        est = {"seconds": 5.0, "source": "as AE1's render: effectcraft-cli, 81 frames at 832×480 in 2.2 s on the CPU (E27)"}
     elif isinstance(recipe, CompRender):                              # AE1: a CPU job — the composition rendered by effectcraft-cli
         params = {"final_id": recipe.final_id}
         est = {"seconds": 5.0, "source": "E27 2026-10-20: effectcraft-cli render, 81 frames at 832×480 in 2.2 s on the CPU"}
@@ -287,7 +292,7 @@ def preview_problems(recipe: AnyRecipe, roster: Roster, object_info: dict | None
     """The contract problems a submission would hit, or None before the engine has answered once (no object_info to check against)."""
     if not object_info:
         return None
-    if (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, AssembleFinal, CompRender)):
+    if (isinstance(recipe, Inpaint) and recipe.mode == "quick_remove") or isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen)):
         return []
     img = _placeholder_image(object_info)
     refs = {(r.asset_id or r.blob or ""): img for r in getattr(recipe, "refs", []) or []}
@@ -850,10 +855,7 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     """D118 (AE4e): the composition rendered with only the layers from this one down (a copy of the project with the layers above
     switched off, `effectcraft-cli render` on the CPU beside the idle engine — D113's on-demand render) into the processing layer's
     `in/`; the engine layers that went in and their signature ride along for the record."""
-    import subprocess
     from ..compositions import CompositionStore
-    from ..effectcraft import render_argv
-    from ..fsio import utc_now
     cs = CompositionStore(q.ws)
     c = cs.get(f)
     if c is None:
@@ -863,7 +865,18 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
         raise ValueError(f"the composition has no layer for {recipe.layer_id}")
     pid = pid or store.next_processing_id(f, recipe.layer_id)                         # PO2a: every run a layer of its own (R1); D208: the face's from its take
     pdir = store.processing_dir(f.id, pid)
-    in_dir = pdir / "in"
+    frames, below, signature = await render_stack(job, q, f, c, point, pdir / "in")
+    return frames, {"pid": pid, "below": below, "signature": signature}
+
+
+async def render_stack(job: JobRecord, q: JobQueue, f: Any, c: Any, point: Any, in_dir: Path) -> tuple[list[Path], list[int], str]:
+    """The composition rendered with only the layers from `point` down into `in_dir` (render_below's render; FB0: the Frames bench opens
+    the stack at a layer the same way). Returns the frames, the engine layers that went in and their signature."""
+    import subprocess
+    from ..compositions import CompositionStore
+    from ..effectcraft import render_argv
+    from ..fsio import utc_now
+    cs = CompositionStore(q.ws)
     shutil.rmtree(in_dir, ignore_errors=True)
     in_dir.mkdir(parents=True)
     tmp_proj = cs.folder(f.id) / f"comp.below.{job.id}.ecproj"
@@ -890,7 +903,7 @@ async def render_below(job: JobRecord, recipe: LayerPass, q: JobQueue, store: An
     if len(frames) != f.frames:
         raise ValueError(f"the render of the stack below wrote {len(frames)} frames, the final has {f.frames}")
     job.log_tail.append(f"the stack from {point.name} down rendered: {len(below)} layer(s), {len(frames)} frames")
-    return frames, {"pid": pid, "below": below, "signature": signature}
+    return frames, below, signature
 
 
 class FramesPlace:

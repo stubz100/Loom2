@@ -667,6 +667,14 @@ class CompRender(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
+class FramesOpen(BaseModel):
+    """FB0 (D222, proto03_frames): the Frames bench opens the stack at a Post layer — the composition rendered from that layer down by the
+    pinned `effectcraft-cli` (on the CPU, D113's on-demand render) into the session's `in/`. Queued like any render: one job at a time."""
+    kind: Literal["frames_open"] = "frames_open"
+    session_id: str = Field(pattern=r"^frs_[0-9a-f]{8}$")
+    seeds: list[int] = Field(default_factory=lambda: [0])
+
+
 LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"]   # D206 (PO3): Detail; D207 (PO4a): Repair
 
 
@@ -790,9 +798,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen
 
 
 class RecipeEnvelope(BaseModel):
@@ -836,7 +844,7 @@ def warm_group(recipe: AnyRecipe, variant: str = "full") -> str:
         return stage_model_id(recipe, variant)     # ST3: the model the Stage method runs in this build
     if isinstance(recipe, Segment):
         return segment_model_id(recipe)            # K5: SAM 3 for points / text / box
-    if isinstance(recipe, (Render, AssembleFinal, CompRender)):
+    if isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen)):
         return "cpu"                               # P17: the draft render never touches the engine; D111: nor the final's assembly
     if isinstance(recipe, TrainLora):
         return "trainer"                           # LT2: the engine is stopped for it; no weights of the engine's stay warm

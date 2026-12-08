@@ -22,6 +22,12 @@ import { navigate } from '../../frame/router'
 
 const an = () => useAnimate.getState()
 const cp = () => useComposition.getState()
+/** FB0 (D222): the picked layer opened on the Frames bench — the stack from it down, or its own frames — and the bench shown when it opens. */
+const openFrames = (scope: 'below' | 'layer') => {
+  const fid = cp().finalId, lid = cp().pointLayerId()
+  if (!fid || !lid) return
+  void import('../../ui2/frames/framesStore').then(async ({ useFrames }) => { if (await useFrames.getState().openFrom(fid, lid, scope)) navigate({ suite: 'frames' }) })
+}
 const hasClip = () => !!an().clip()
 /** W50: a clip a model made (not an assembly's, a composition's or a cut's render) — the only kind new seeds or the other model can make again. */
 const RENDERS = new Set(['final', 'composition', 'sequence'])
@@ -101,6 +107,11 @@ registerCommands([
   // AE4e: a processing layer — the pass over the stack below, run again when stale, dropped
   { id: 'anim.final.proc.again', scope: 'animate', label: 'Run again', hint: 'the same pass from the same point as a new attempt above this one — this one is kept, switched off (its eye brings it back)', icon: RotateCcw, placement: ['toolbar', 'context'], when: () => cp().selected !== null && !!cp().processingOf(cp().selected!), run: () => void cp().runProcessingAgain() },
   { id: 'anim.final.proc.remove', scope: 'animate', label: 'Remove the processing layer', hint: 'its frames too; the layers below stay as they are', icon: SquareX, placement: ['toolbar', 'context'], when: () => cp().selected !== null && !!cp().processingOf(cp().selected!), run: () => { const p = cp().selected !== null ? cp().processingOf(cp().selected!) : null; if (p) void cp().removeProcessing(p.id) } },
+  // FB0 (D221, D222): the Frames bench — a sequence of Post's worked on frame by frame, written back where it came from
+  { id: 'anim.final.frames.below', scope: 'animate', label: 'Open in Frames · everything from here down', hint: 'the stack from this layer down as Post shows it, on the Frames bench; written back as a step over this layer', icon: Film, placement: ['context', 'inspector'],
+    when: () => !!cp().finalId && cp().pointLayerId() !== null, run: () => openFrames('below') },
+  { id: 'anim.final.frames.layer', scope: 'animate', label: 'Open in Frames · this layer only', hint: "the layer's own frames on the Frames bench; written back as a take of the layer, under its matte", icon: Film, placement: ['context', 'inspector'],
+    when: () => !!cp().finalId && cp().pointLayerId() !== null, run: () => openFrames('layer') },
   { id: 'anim.final.trimIn', scope: 'animate', label: 'Trim in to the playhead', icon: TrimInIcon, placement: ['toolbar', 'context'], when: hasSel, run: () => void cp().setTiming(cp().selected!, { in: cp().frame / (cp().final?.rate ?? 16) }) },
   { id: 'anim.final.trimOut', scope: 'animate', label: 'Trim out to the playhead', icon: TrimOutIcon, placement: ['toolbar', 'context'], when: hasSel, run: () => void cp().setTiming(cp().selected!, { out: (cp().frame + 1) / (cp().final?.rate ?? 16) }) },
   // AE3: before / after — the frame with every effect off (nothing saved)

@@ -30,7 +30,7 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
@@ -1702,6 +1702,9 @@ async def run_cpu(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> bool:
         return await run_assemble(job, recipe, q)
     if isinstance(recipe, CompRender):                                # AE1: the composition rendered by effectcraft-cli
         return await run_comp_render(job, recipe, q)
+    if isinstance(recipe, FramesOpen):                                # FB0 (D222): the stack at a layer rendered for the Frames bench
+        from ..frames_bench import run_open
+        return await run_open(job, recipe.session_id, q)
     if isinstance(recipe, TrainLora):                                 # LT2: ai-toolkit in its venv, the engine stopped by the queue
         from ..trainer import run_train
         return await run_train(job, recipe, q)

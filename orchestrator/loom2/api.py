@@ -35,7 +35,7 @@ log = logging.getLogger("loom2.api")
 OPEN_PATHS = {"/health"}
 DEV_DOCS = {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
 DRIVE = re.compile(r"^[A-Za-z]:")
-MEDIA_PATH = re.compile(r"^/(thumbs/[^/]+/[^/]+|assets/[^/]+/file|clips/[^/]+/(proxy\.mp4|frames/[^/]+)|documents/[^/]+/thumbnail|blobs/[^/]+|preset-icons/[^/]+/file|finals/[^/]+/layers/[^/]+/[^/]+/\d+|finals/[^/]+/composition/frame)$")   # D90: + the preset swatches; AE1: + the composition's frames
+MEDIA_PATH = re.compile(r"^/(thumbs/[^/]+/[^/]+|assets/[^/]+/file|clips/[^/]+/(proxy\.mp4|frames/[^/]+)|documents/[^/]+/thumbnail|blobs/[^/]+|preset-icons/[^/]+/file|finals/[^/]+/layers/[^/]+/[^/]+/\d+|finals/[^/]+/composition/frame|frames/[^/]+/(frame/[^/]+|sound\.wav))$")   # D90: + the preset swatches; AE1: + the composition's frames; FB0: the Frames bench's frames and sound
 DEV_ORIGINS = ["http://localhost:1420", "http://127.0.0.1:1420", "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"]
 ERROR_STATUS = {StaleStack: 409,       # C1: the editor merges the newer server layers and saves again
                 StaleGroup: 409,       # D34: the page reloads the group and redoes the drag

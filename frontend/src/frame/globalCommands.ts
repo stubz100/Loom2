@@ -1,6 +1,6 @@
 // Global commands (07 §4): the dock, settings, help, the command palette. The layer tabs (Ctrl+1–6) are registered here so the help
 // overlay lists them.
-import { Boxes, Clapperboard, FilePlus, Images, Layers, Menu, FolderOpen, FolderPlus, Info, Keyboard, LayoutGrid, NotebookPen, PanelBottom, RefreshCw, Settings, Shapes } from 'lucide-react'
+import { Boxes, Clapperboard, FilePlus, Film, Images, Layers, Menu, FolderOpen, FolderPlus, Info, Keyboard, LayoutGrid, NotebookPen, PanelBottom, RefreshCw, Settings, Shapes } from 'lucide-react'
 const CircleHelp = Info
 import { askText, useSession } from '../store/session'
 import { registerCommands } from './commands'
@@ -30,6 +30,7 @@ registerCommands([
   { id: 'global.suite.image', scope: 'global', label: 'Story', keys: 'Ctrl+4', placement: ['topbar'], run: () => openLayer('shots') },
   { id: 'global.suite.animate', scope: 'global', label: 'Episode', keys: 'Ctrl+5', placement: ['topbar'], run: () => openLayer('episode') },
   { id: 'global.suite.catalogue', scope: 'global', label: 'Bin', icon: Images, keys: 'Ctrl+6', placement: ['topbar'], run: () => openLayer('bin') },
+  { id: 'global.suite.frames', scope: 'global', label: 'Frames', icon: Film, keys: 'Ctrl+7', placement: ['topbar'], run: () => openLayer('frames') },   // FB0 (D222)
   { id: 'global.suite.stage', scope: 'global', label: 'Clay · the scene', icon: Shapes, placement: ['toolbar'], run: () => navigate({ suite: 'stage' }) },   // From a stage's *Edit the stage*: Clay's Scenes
   { id: 'global.suite.models', scope: 'global', label: 'Models & engine…', icon: Boxes, placement: ['topbar'], run: () => s().openModels() },
   // D71 (P15): quick actions — the empty states' cards, the app menu and the palette

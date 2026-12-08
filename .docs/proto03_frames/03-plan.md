@@ -9,7 +9,7 @@ D-number first.
 
 | Wave | What it adds | Built on | Size |
 | --- | --- | --- | --- |
-| **FB0 · the bench** | *Frames* on the top rail (D222), opened from a Post layer or the stack at a point; the big frame, the strip (every frame), a range picked and looped with its sound, onion skin, compare; the edit list (empty) and the step it writes back to Post (a pass-through, nothing changed yet) | the shell's top rail (D157), Post's viewer and steps (PO2), `render_below`, `/clips/…/frames` thumbnails | ≈ 3–4 days |
+| **FB0 · the bench** ✓ 2026-12-08 15:57 | *Frames* on the top rail (D222), opened from a Post layer or the stack at a point; the big frame, the strip (every frame), a range picked and looped with its sound, onion skin, compare; the edit list (empty) and the step it writes back to Post (a pass-through, nothing changed yet) | the shell's top rail (D157), Post's viewer and steps (PO2), `render_below`, `/clips/…/frames` thumbnails | ≈ 3–4 days |
 | **FB1 · paint and clone** | Brush, Clone Stamp, Eraser on a frame or a range; clone from another frame (time shift) or from the stack below | EffectCraft Paint (`paint.stroke`, `paint.options`) in the pinned 0.12.0 (f36b2b3e has it) — the first loom2 use of it | ≈ 3 days |
 | **FB2 · frames** | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
 | **FB3 · Edit and back** | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
@@ -47,3 +47,35 @@ Run on a copy of E76's *Followed*, shot 2, Nora's line from PO5c-3, one GPU job 
   - *street* moved a frame.
   
   0 levels outside the region; a sheet and a close-up with the sound.
+
+## 4. FB0 as built (2026-12-08)
+
+- ***Frames* on the top rail** (D222): a place of its own, keyed Ctrl+7, its tab after Post (World · Clay · Post · Frames · Story ·
+  Episode · Bin; the first six keep Ctrl+1–6). Suite and scope `frames`.
+- **The way in** is Post's layer menu, *Open in Frames ›*:
+  - *everything from here down* (`anim.final.frames.below`);
+  - *this layer only* (`anim.final.frames.layer`).
+  
+  Either one opens the session and switches to the bench.
+- **A session** (`orchestrator/loom2/frames_bench.py`, `frames/<id>/`: `session.json` with fsio and `schema_version`, `in/` as opened,
+  `out/` as the edit list makes it):
+  - **the stack at a layer** is rendered by a queued CPU job, `frames_open`. It uses the same render Post's steps read
+    (`pipeline.render_stack`, split out of `render_below`), one job at a time, and the session shows *opening* until it lands;
+  - **a layer** is linked at once.
+- **The bench** (`frontend/src/ui2/frames/`):
+  - the sessions on the left;
+  - the frame, big;
+  - the onion skin: off, then 1–3 frames each side, the frames before reddish and after greenish;
+  - the transport;
+  - a strip of every frame: a click shows one, a drag picks a range;
+  - Play loops the range with the shot's lines (`/frames/<id>/sound.wav`, the composition's audio mixed), or at the sequence's rate
+    when no line plays;
+  - Properties' new *Session* tab: where it came from, the edit list (empty until FB1), *Write back ▶*, *Drop the session…*.
+  - Every verb is a command with a button; keys are Home, ←, Space, →, End, Esc, O and Ctrl+Enter.
+- **Write back** (D222, FQ2): the stack becomes a step over the layer (*Processed · Frames*); a layer becomes a take of it, shown as its
+  source. Written again, the same step or take takes the new frames (the step's footage is replaced in place). The route syncs the
+  composition, and the bench reloads Post's when that final is open there.
+- **The routes** (`routes/frames.py`):
+  - `GET/POST /frames`, `GET/DELETE /frames/{sid}`;
+  - `GET /frames/{sid}/frame/{n}` (PNG, or WebP with `size`) and `GET /frames/{sid}/sound.wav`, both on the media key;
+  - `POST /frames/{sid}/write`.

@@ -21,7 +21,8 @@ NOT_JSON = {"GET /finals/{fid}/composition/frame", "GET /timelines/{tl_id}/frame
             "GET /preset-icons/{key}/file",                                                                       # D90: the swatch webp
             "GET /motion/files/{file_id}",                                                                        # CA1: a motion glb / fbx
             "GET /finals/{fid}/layers/{lid}/{name}/{n}",                                                          # D111: a layer's frame (PNG)
-            "GET /stages/{st_id}/sets/{set_id}/things/shadows"}                                                  # D124: raw grey bytes
+            "GET /stages/{st_id}/sets/{set_id}/things/shadows",                                                  # D124: raw grey bytes
+            "GET /frames/{sid}/frame/{n}", "GET /frames/{sid}/sound.wav"}                                         # FB0: the bench's frames (PNG / WebP) and sound (WAV)
 
 
 def test_every_json_route_declares_its_reply(tmp_path: Path):

@@ -1,5 +1,5 @@
 """The orchestrator's routes, one module per domain (D37). `api.create_app` includes `ROUTERS` in this order."""
-from . import assets, audio, blobs, clips, documents, engine, events_ws, finals, graphs, groups, ideas, jobs, meta, models, motion, preset_icons, projects, retouch, settings, stages, story, timelines
+from . import assets, audio, blobs, clips, documents, engine, events_ws, finals, frames, graphs, groups, ideas, jobs, meta, models, motion, preset_icons, projects, retouch, settings, stages, story, timelines
 
 ROUTERS = [meta.router, settings.router, projects.router, assets.router, groups.router, documents.router, clips.router, timelines.router,
-           stages.router, finals.router, graphs.router, ideas.router, story.router, motion.router, jobs.router, models.router, engine.router, blobs.router, retouch.router, preset_icons.router, audio.router, events_ws.router]
+           stages.router, finals.router, frames.router, graphs.router, ideas.router, story.router, motion.router, jobs.router, models.router, engine.router, blobs.router, retouch.router, preset_icons.router, audio.router, events_ws.router]

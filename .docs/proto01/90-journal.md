@@ -19327,3 +19327,27 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   deleted).
 - **FQ5 (c):** the mouth chart is made in World from the character's picture first, and also from a talking head's frames.
 - **Open:** FQ2 (one step per session) and FQ3 (paint strokes kept) before FB0 / FB1; FQ6 after E82. Docs only.
+
+## 2026-12-08 15:57 — FB0: the Frames bench (D221, D222; proto03_frames 03 §4)
+
+- ***Frames*** is its own place on the top rail: Ctrl+7, its tab after Post, the first six keys unchanged.
+  - Opened from Post's layer menu, *Open in Frames ›*: *everything from here down*, or *this layer only*.
+  - A session (`frames_bench.py`, `frames/<id>/`: `session.json`, `in/`, `out/`).
+  - The stack is rendered by a queued CPU job, `frames_open` (`pipeline.render_stack`, split out of `render_below`, one job at a time).
+    A layer is linked at once.
+- **The bench:**
+  - the frame, big;
+  - the onion skin, 0–3 frames each side;
+  - the transport;
+  - a strip of every frame (click one, drag a range);
+  - Play loops the range with the shot's lines (`sound.wav` mixed from the composition);
+  - Properties' new *Session* tab with the edit list (empty until FB1), *Write back ▶* and *Drop the session…*.
+- **Write back:** the stack becomes a step over the layer (*Processed · Frames*); a layer becomes its take. One per session (FQ2), the
+  step's footage replaced in place; the composition is synced.
+- **Checks:**
+  - offline 1113 passed (`test_frames_bench_fb0`; the route snapshot +7, the recipe kinds 21, the media key and contract lists);
+  - Vitest 914;
+  - e2e: 118 in the full run, plus the tab-order scenario (Frames added) and the drawer scenario (the known flake under load) passing
+    alone — 120, with the new bench scenario;
+  - typecheck, build, lint, the settings and exposure audits: clean.
+- No GPU job. Screenshots: `proto03_frames/img/fb0-1…3`.

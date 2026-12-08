@@ -29,7 +29,7 @@ test('open the project: the Bin shows tiles and their thumbnails load; the Proje
   await projectTab.click()
   await expect(page.locator('.menu.project-menu')).toHaveCount(0)
   // D157: the layers in the work's order; Models & engine is a sheet in ☰
-  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Story/, /^Episode/, /^Bin/])
+  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Frames/, /^Story/, /^Episode/, /^Bin/])   // FB0 (D222): Frames after Post
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
   await page.locator('button[aria-label="app menu"]').click()
   await page.locator('.menu button', { hasText: 'Models & engine' }).click()
@@ -5140,6 +5140,59 @@ test("Lip-sync over everything below (PO5c-1, D218): a character's line laid on 
   await expect(props.locator('[data-prop="preset"]')).toHaveValue('lipsync')
   await expect(props.locator('[data-prop="speaker"]')).toHaveValue(`Mara ${tag}`)
   await expect(props.locator('[data-prop-label="speaker"]')).toContainText('the lines of')
+})
+test("the Frames bench (FB0, D221 · D222): from Post's layer menu, the stack from the footage down opens on the bench (a queued render) — the strip of every frame, a frame picked, a range dragged, the onion skin; written back as a Post step named Frames; the footage alone opens at once and is written back as its take", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Bench ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `bench ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null; processing: { id: string; preset: string }[]; layers: { id: string; source: string | null; takes: { id: string; preset: string }[] }[] }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const fid = (await mine())!.id
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first()).toBeVisible({ timeout: 20_000 })
+  const openIn = async (which: RegExp) => {
+    await lanes.last().locator('.lane-name').click({ button: 'right' })
+    await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+    await page.locator('.ctx-menu button', { hasText: which }).click()
+  }
+  // the stack from the footage down: a queued render, then the bench
+  await openIn(/everything from here down/)
+  await expect(page.locator('[data-testid="frames-layer"]')).toBeVisible()
+  await expect(page.locator('.tab[data-layer="frames"]')).toHaveClass(/active/)
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 60_000 })
+  const thumbs = page.locator('[data-testid="frames-strip"] .fr-thumb')
+  await expect(thumbs).toHaveCount(9)
+  await thumbs.nth(3).click()
+  await expect(page.locator('[data-testid="frames-counter"]')).toContainText('frame 3 / 8')
+  const b2 = (await thumbs.nth(2).boundingBox())!, b5 = (await thumbs.nth(5).boundingBox())!
+  await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2); await page.mouse.down()
+  await page.mouse.move(b5.x + b5.width / 2, b5.y + b5.height / 2, { steps: 8 }); await page.mouse.up()
+  await expect(page.locator('.fr-range')).toHaveAttribute('data-range', '2-5')
+  await expect(page.locator('[data-testid="frames-strip"] .fr-thumb.in-range')).toHaveCount(4)
+  await page.locator('[data-testid="frames-transport"] button[title^="Onion skin"]').click()
+  await expect(page.locator('[data-testid="frames-view"] .fr-onion')).toHaveCount(2)                 // frame 2: one before, one after
+  await expect(page.locator('[data-testid="frames-edits"]')).toContainText('none yet')
+  await page.locator('[data-testid="frames-session"] button', { hasText: 'Write back' }).click()
+  await expect(page.locator('.toast', { hasText: 'Written back as a step of the Post' })).toBeVisible()
+  await expect.poll(async () => (await mine())!.processing.map((p) => p.preset), { timeout: 10_000 }).toContain('frames')
+  await page.locator('.tab[data-layer="post"]').click()
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane .lane-name', { hasText: 'Processed · Frames' })).toHaveCount(1, { timeout: 20_000 })
+  // the footage alone: ready at once, written back as its take
+  await openIn(/this layer only/)
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-testid="frames-sessions"] .fr-session')).toHaveCount(2)
+  await page.locator('[data-testid="frames-session"] button', { hasText: 'Write back' }).click()
+  await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
+  await expect.poll(async () => { const l = (await mine())!.layers.find((x) => x.takes.some((t) => t.preset === 'frames')); return l ? l.source === l.takes.find((t) => t.preset === 'frames')!.id : false }, { timeout: 10_000 }).toBe(true)
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

@@ -23,6 +23,7 @@ STRUCTURAL = {
     "kind", "document_id", "layer_id", "asset_id", "stage_id", "camera_id", "final_id", "clip_id", "timeline_id", "group_id", "profile_id", "version",
     "replace_set_id", "start_asset", "end_asset", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
     "prompt_json", "chain", "frame", "empty", "extend_from", "audio", "bind_refs", "auto_lora", "outpaint", "settings", "voice_id", "step", "scope", "conform",
+    "session_id",
 }
 
 # not the author's to set, each with its reason
@@ -33,6 +34,7 @@ ALLOW: dict[str, str] = {
     "TTS.speed": "RS4b — each line's own pace (FlowLine.speed, the Lines track's editor) sets it; the job is grouped by voice and pace",
     "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",
     "LayerPass.seeds": "RS6f — the Passes form's `seed` (one run, one seed; none: the layer's) — the route's PassBody.seed sets it",
+    "FramesOpen.seeds": "FB0 — a render has no seed: the queue's batch seam",
     "LayerPass.frames": "K4c (proto03 14) — the Post graph's frames (a node's input), set by the node, not a setting",
     "LayerPass.rate": "K4c — the frames' own rate, set by the node from its input",
     "LayerPass.depth": "K4c — Creative's depth lock, the node's depth input",

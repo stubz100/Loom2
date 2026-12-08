@@ -10502,6 +10502,251 @@
         "title": "FootShape",
         "type": "object"
       },
+      "FrameEdit": {
+        "additionalProperties": false,
+        "description": "One entry of the edit list (FB1 on): what it does, on which frames, with what; switched on or off on its own.",
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "frames": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Frames",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "on": {
+            "default": true,
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "title": "FrameEdit",
+        "type": "object"
+      },
+      "FrameSession": {
+        "properties": {
+          "below": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Below",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/FrameEdit"
+            },
+            "title": "Edits",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "frames": {
+            "default": 0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rate": {
+            "default": 16,
+            "title": "Rate",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "shot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "size": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Size",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FrameSource"
+          },
+          "state": {
+            "default": "opening",
+            "enum": [
+              "opening",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "writes": {
+            "default": 0,
+            "title": "Writes",
+            "type": "integer"
+          },
+          "written_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written At"
+          },
+          "written_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written To"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "name",
+          "source",
+          "shot_id",
+          "state",
+          "error",
+          "job_id",
+          "frames",
+          "rate",
+          "size",
+          "signature",
+          "below",
+          "edits",
+          "written_to",
+          "writes",
+          "written_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FrameSession",
+        "type": "object"
+      },
+      "FrameSessionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FrameSession"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FrameSessionList",
+        "type": "object"
+      },
+      "FrameSource": {
+        "additionalProperties": false,
+        "description": "Where the frames came from, and so where they go back.",
+        "properties": {
+          "final_id": {
+            "title": "Final Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "post_below",
+              "post_layer"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layer_id": {
+            "title": "Layer Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "final_id",
+          "layer_id"
+        ],
+        "title": "FrameSource",
+        "type": "object"
+      },
       "FramesBody": {
         "properties": {
           "frames": {
@@ -10516,6 +10761,60 @@
           "frames"
         ],
         "title": "FramesBody",
+        "type": "object"
+      },
+      "FramesOpenBody": {
+        "properties": {
+          "final_id": {
+            "title": "Final Id",
+            "type": "string"
+          },
+          "layer_id": {
+            "title": "Layer Id",
+            "type": "string"
+          },
+          "scope": {
+            "default": "below",
+            "description": "Everything from the layer down as Post shows it (a step's input), or the layer's own frames (written back as a take of it, under its matte).",
+            "enum": [
+              "below",
+              "layer"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "final_id",
+          "layer_id"
+        ],
+        "title": "FramesOpenBody",
+        "type": "object"
+      },
+      "FramesWritten": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "step",
+              "take"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/FrameSession"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "session"
+        ],
+        "title": "FramesWritten",
         "type": "object"
       },
       "Freed": {
@@ -39759,6 +40058,337 @@
         "summary": "Final Render Settings",
         "tags": [
           "finals"
+        ]
+      }
+    },
+    "/frames": {
+      "get": {
+        "description": "The bench's sessions, newest first (those of one final when named).",
+        "operationId": "frames_list_frames_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "final_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Final Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSessionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames List",
+        "tags": [
+          "frames"
+        ]
+      },
+      "post": {
+        "description": "A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`).",
+        "operationId": "frames_open_frames_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FramesOpenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Open",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}": {
+      "delete": {
+        "description": "The session's folder goes; what it wrote back (a step, a take) stays in Post.",
+        "operationId": "frames_delete_frames__sid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/loom2__schemas__Deleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Delete",
+        "tags": [
+          "frames"
+        ]
+      },
+      "get": {
+        "operationId": "frames_get_frames__sid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Get",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/frame/{n}": {
+      "get": {
+        "description": "A frame of the session as PNG — `out` (what the edit list makes) or `in` (as opened); with `size` a WebP thumbnail for the strip.",
+        "operationId": "frames_frame_frames__sid__frame__n__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "title": "N",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "which",
+            "required": false,
+            "schema": {
+              "default": "out",
+              "enum": [
+                "in",
+                "out"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Frame",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/sound.wav": {
+      "get": {
+        "description": "The shot's lines mixed over the session's length (404 when no line plays).",
+        "operationId": "frames_sound_frames__sid__sound_wav_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Sound",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/write": {
+      "post": {
+        "description": "D222: the session's frames written back — the stack as a step of the Post over its layer, a layer as a take of it; again: the same\none takes the new frames (FQ2).",
+        "operationId": "frames_write_frames__sid__write_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FramesWritten"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Write",
+        "tags": [
+          "frames"
         ]
       }
     },

@@ -12,7 +12,7 @@ import type { Clip } from '../../api/types'
 
 describe('PO0: the Post layer', () => {
   it('sits after Clay on the top rail, keyed in order', () => {
-    expect(LAYERS.map((l) => [l.id, l.key])).toEqual([['world', '1'], ['clay', '2'], ['post', '3'], ['shots', '4'], ['episode', '5'], ['bin', '6']])
+    expect(LAYERS.map((l) => [l.id, l.key])).toEqual([['world', '1'], ['clay', '2'], ['post', '3'], ['shots', '4'], ['episode', '5'], ['bin', '6'], ['frames', '7']])   // FB0 (D222): Frames keyed 7, its tab after Post
   })
   it('is the final suite\'s home and its hash names the shot', () => {
     expect(layerOf({ suite: 'final' })).toBe('post')

@@ -39,6 +39,7 @@ export function layerMenu(l: CompLayer): MenuItem[] {
     { label: 'To the front', run: () => { void cp().arrange(l.id, 'front') }, disabled: l.index === 1 },
     { label: 'To the back', run: () => { void cp().arrange(l.id, 'back') }, disabled: l.index === layers.length }, sep,
     { label: 'Add above', items: addLayerMenu() }, sep,
+    { label: 'Open in Frames', items: [{ cmd: 'anim.final.frames.below' }, { cmd: 'anim.final.frames.layer' }] }, sep,   // FB0 (D222)
     { cmd: 'anim.final.key.position' }, { cmd: 'anim.final.key.opacity' }, sep,
     { cmd: 'anim.final.mask.rect' }, { cmd: 'anim.final.mask.ellipse' }, { cmd: 'anim.final.mask.poly' }, { cmd: 'anim.final.mask.layer' }, { cmd: 'anim.final.mask.object' },
     { cmd: 'anim.final.mask.track' }, { cmd: 'anim.final.mask.view' }, sep,

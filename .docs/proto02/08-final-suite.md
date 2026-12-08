@@ -457,3 +457,41 @@ at Clay's places, and it does not follow a line moved on Post's lanes. The compo
   The e2e scenario goes on from §7.14's step: *Make it a graph* turns it into a node with `speaker: Mara …`, and the node's Inspector shows
   Lip-sync and *the lines of*.
 - **Screenshot:** `08-shots/po5c-03-lipsync-node.jpg`. Not measured yet: the card (PO5c-3).
+
+### 7.16 PO5c-3 — the rig (2026-12-08)
+
+**Where.** `engine/spikes/po5c_rig.py` runs on a copy of E76's *Followed* (the pictures hard-linked; `F:/loom2-projects/propo02-followed`
+is no longer on the machine). It uses shot 2 (`fin_3dfcdecf`, 161 f at 16, the Post 1216×704), a private orchestrator, and the engine on
+8188, one GPU job at a time. Nora is picked where Face picked her (650, 224 at frame 0), with her hero picture as the face.
+
+**The line.** "Wait. I know this street." is written for Nora on the shot's own node. Kokoro voices it in 27.9 s on the CPU, through the
+queue (1.95 s of speech), and it is laid on the lanes at 3.0 s. The stack from Nora down is rendered once: 161 frames with K4f's
+signature (`[75, 51, 27, 3]`).
+
+| run | read (SDPose) | talking head (S2V, 1 window) | head batches (Wan Animate) | total | VRAM peak | outside the head |
+| --- | --- | --- | --- | --- | --- | --- |
+| **column step** (the line as laid, frames 48–79) | 274 s · 3.0 GB | 205 s · 8.8 GB | 353 + 235 + 77 s · ≤ 8.6 GB | 1145 s | 8.8 GB | 0 levels |
+| **node** (Clay's place, frames 0–31) | 236 s · 3.8 GB | 184 s · 8.2 GB | 357 + 236 + 77 s · ≤ 8.7 GB | 1090 s | 8.7 GB | 0 levels |
+
+No fault. All 161 frames changed, always inside one head-sized square (60–135 px).
+
+**What the eye sees** (`08-shots/po5c-04-rig-sheet.jpg`, `po5c-06-strip-column.jpg`, the close-up videos with the line's sound under
+`engine/spikes/out/po5c/`):
+- Inside the line's window the mouth speaks: it opens and shapes the words, in the column step and in the node alike.
+- The expression is exaggerated (brows up, eyes wide), as E29b warned for S2V on a small head.
+- The head box's lower edge shows across the scarf, as with Face (§7.12).
+
+**Not met: "the head is Nora's outside the window."** Outside the line, Nora's lips stay parted and her brows raised over the whole shot,
+including after the line. The November Face step on the same shot keeps her calm with her mouth closed (`po5c-05-face-vs-lipsync.jpg`).
+My mouth-motion number (frame-to-frame change in the lower half of the head) does not separate in from out (31.4 against 32.5), because
+the walk dominates it; the pictures are the measure here.
+
+**The cause** (`graphs.py`, the head step):
+- A Lip-sync pass gives *every* head batch `LIPSYNC_PROMPT` ("speaking the line with natural mouth movements") instead of Face's "a calm
+  natural face".
+- It also gives every batch a face video, which is a still of the reference head where no line plays.
+- Here batches 1 and 2 (frames ≈ 81–160) hold no line at all.
+
+The layer-level Lip-sync (AE4c) has always done the same; PO5c inherits it. **Proposed (the author's call):** a head batch that no line
+window touches runs as Face does (no face video, the calm prompt). A batch that holds a window keeps both. Measured again on this rig
+(≈ 19 min of GPU): the batches after the line should come out as Face's, and the frames before it in the same batch remain to be seen.

@@ -19251,3 +19251,26 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   - Settings and exposure audits clean.
 - **Screenshot:** `proto02/08-shots/po5c-03-lipsync-node.jpg`.
 - **Next:** PO5c-3, the rig on the card (one GPU job at a time).
+
+## 2026-12-08 12:16 — PO5c-3: Lip-sync over everything below on the card — the rig (proto02 08 §7.16)
+
+- **Rig.** `engine/spikes/po5c_rig.py` on a copy of E76's *Followed* (the propo02 folder is no longer on the machine), shot 2
+  (`fin_3dfcdecf`). It uses a private orchestrator and the engine, one GPU job at a time; VRAM was sampled from `/system_stats` every 2 s.
+  Nora is picked where Face picked her, with her hero picture.
+- **The line.** "Wait. I know this street." is written on the shot's node. Kokoro voices it in 27.9 s on the CPU, through the queue
+  (1.95 s), and it is laid at 3.0 s. The stack below (161 f) has K4f's signature.
+- **Column step** (PO5c-1, Post's route, frames 48–79): read 274 s / 3.0 GB, S2V 205 s / 8.8 GB, Animate 353 + 235 + 77 s ≤ 8.6 GB; in
+  all 1145 s, no fault.
+- **Node** (PO5c-2, the shot's Post graph, Clay's place, frames 0–31): read 236 s / 3.8 GB, S2V 184 s / 8.2 GB, Animate 357 + 236 + 77 s
+  ≤ 8.7 GB; in all 1090 s.
+- **Both runs**: 0 levels outside the head (every change inside one square of 60–135 px).
+- **Seen.** The mouth speaks inside the window in both runs. The expression is exaggerated (brows, eyes), as E29b warned, and the box edge
+  shows on the scarf (as Face).
+- **Not met: calm outside the window.** Nora keeps her lips parted and brows up over the whole shot, where the November Face step keeps her
+  calm (`proto02/08-shots/po5c-05-face-vs-lipsync.jpg`).
+  - Cause: every head batch of a Lip-sync pass gets `LIPSYNC_PROMPT` and a face video, even batches with no line in them (here batches 1
+    and 2). AE4c's layer-level Lip-sync does the same.
+  - Proposed (asked): a batch no window touches runs as Face does.
+  - My mouth-motion measure (lower-half frame-to-frame change) did not separate in from out (walk-dominated); judged by eye.
+- **Files.** Sheets in `proto02/08-shots/po5c-04…06`; the close-up videos with the line's sound in `engine/spikes/out/po5c/`. The engine
+  stopped, the ports free.

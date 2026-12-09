@@ -8,12 +8,13 @@ import { Help } from '../../frame/Help'
 import { Pane, Properties } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { NoProject } from '../NoProject'
-import { frameAt, frameUrl, nextFrame, onionFrames, rangeOf, soundUrl, useFrames, type FrameSession } from './framesStore'
+import { frameAt, frameUrl, nextFrame, onionFrames, rangeOf, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession } from './framesStore'
 import { PauseIcon } from './framesCommands'
 import '../world/world.css'
 import './frames.css'
 
 const STATE: Record<FrameSession['state'], string> = { opening: 'opening', ready: 'ready', failed: 'failed' }
+const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser' }
 const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
 
 function Sessions() {
@@ -45,7 +46,80 @@ function FrameView({ s }: { s: FrameSession }) {
       <img className="fr-frame" src={frameUrl(s, frame)} alt={`frame ${frame}`} draggable={false} />
       {before.map((f, k) => <img key={`b${f}`} className="fr-onion before" src={frameUrl(s, f)} alt="" draggable={false} style={{ opacity: 0.35 / (k + 1) }} data-onion={f} />)}
       {after.map((f, k) => <img key={`a${f}`} className="fr-onion after" src={frameUrl(s, f)} alt="" draggable={false} style={{ opacity: 0.35 / (k + 1) }} data-onion={f} />)}
+      <DrawLayer s={s} />
     </div></div>
+  )
+}
+
+/** FB1: where the tool draws — the frame's own pixels (an SVG letterboxed as the picture is): the brush's ring under the pointer, the stroke
+ *  while it is drawn, the clone's source picked. A stroke is sent when the button is let go; a click while picking the source sets it. */
+function DrawLayer({ s }: { s: FrameSession }) {
+  const tool = useFrames((x) => x.tool)
+  const opts = useFrames((x) => x.opts)
+  const pick = useFrames((x) => x.pickSource)
+  const busy = useFrames((x) => x.busy)
+  const svg = useRef<SVGSVGElement | null>(null)
+  const [at, setAt] = useState<[number, number] | null>(null)
+  const [path, setPath] = useState<[number, number][] | null>(null)
+  const active = tool !== 'look' || pick === 'waiting'
+  if (!active) return null
+  const px = (e: React.PointerEvent): [number, number] | null => { const r = svg.current?.getBoundingClientRect(); return r ? toFramePx(e.clientX, e.clientY, r, [s.size[0], s.size[1]]) : null }
+  return (
+    <svg ref={svg} className={`fr-draw tool-${tool}${pick === 'waiting' ? ' picking' : ''}`} data-testid="frames-draw" viewBox={`0 0 ${s.size[0]} ${s.size[1]}`} preserveAspectRatio="xMidYMid meet"
+      onPointerMove={(e) => { const p = px(e); setAt(p); if (p && path) setPath([...path, p]) }}
+      onPointerLeave={() => setAt(null)}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || busy) return
+        const p = px(e)
+        if (!p) return
+        if (pick === 'waiting') { useFrames.getState().setPickSource(p); return }
+        ;(e.target as Element).setPointerCapture?.(e.pointerId)
+        setPath([p])
+      }}
+      onPointerUp={() => { if (path) { const pts = path; setPath(null); void useFrames.getState().stroke(pts) } }}>
+      {path && path.length > 0 && <polyline points={path.map((q) => q.join(',')).join(' ')} className="fr-path" strokeWidth={opts.diameter} />}
+      {at && pick !== 'waiting' && <circle cx={at[0]} cy={at[1]} r={opts.diameter / 2} className="fr-ring" />}
+      {Array.isArray(pick) && <g className="fr-source" data-source={pick.map(Math.round).join(',')}><circle cx={pick[0]} cy={pick[1]} r={opts.diameter / 2} /><path d={`M${pick[0] - 8} ${pick[1]}h16M${pick[0]} ${pick[1] - 8}v16`} /></g>}
+    </svg>
+  )
+}
+
+/** FB1: the tool and its settings (Properties' Session tab) — what a stroke lasts, the brush's size, hardness and opacity, the brush's colour,
+ *  the clone's source in time and in place. */
+function ToolSection({ s }: { s: FrameSession }) {
+  const tool = useFrames((x) => x.tool)
+  const opts = useFrames((x) => x.opts)
+  const frame = useFrames((x) => x.frame)
+  const range = useFrames((x) => x.range)
+  const pick = useFrames((x) => x.pickSource)
+  const set = useFrames.getState().setOpts
+  const [a, b] = strokeFrames(frame, range)
+  const num = (label: string, v: number, lo: number, hi: number, on: (n: number) => void, unit = '') => (
+    <label className="kv"><span>{label}</span><span><input type="number" aria-label={label} min={lo} max={hi} value={v} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) on(Math.max(lo, Math.min(hi, n))) }} />{unit}</span></label>)
+  return (
+    <div className="d-insp-sec fr-tool" data-testid="frames-tool" data-tool={tool}>
+      <div className="d-insp-h">Tool <Help text="Draw on the frame. A stroke lasts the range picked on the strip when the frame shown is inside it, else the frame alone. Each stroke is an entry of the list below — switch it off or remove it there." /></div>
+      <div className="fr-tools"><CommandButton id="frames.tool.look" active={tool === 'look'} /><CommandButton id="frames.tool.brush" active={tool === 'brush'} />
+        <CommandButton id="frames.tool.clone" active={tool === 'clone'} /><CommandButton id="frames.tool.eraser" active={tool === 'eraser'} /></div>
+      {tool !== 'look' && <>
+        <div className="kv"><span>lasts</span><span data-lasts={`${a}-${b}`}>{a === b ? `frame ${a}` : `frames ${a}–${b} (the range)`}</span></div>
+        {num('size', opts.diameter, 1, 2000, (n) => set({ diameter: n }), ' px')}
+        {num('hardness', opts.hardness, 0, 100, (n) => set({ hardness: n }), ' %')}
+        {num('opacity', opts.opacity, 1, 100, (n) => set({ opacity: n }), ' %')}
+        {tool === 'brush' && <label className="kv"><span>colour</span><span><input type="color" aria-label="colour" value={opts.color} onChange={(e) => set({ color: e.target.value })} /></span></label>}
+        {tool === 'clone' && <>
+          <label className="kv"><span>from</span><span>
+            <select aria-label="clone from" value={opts.source.mode} onChange={(e) => set({ source: { mode: e.target.value as 'shift' | 'frame', value: e.target.value === 'frame' ? Math.max(0, frame - 1) : -1 } })}>
+              <option value="shift">frames earlier (−) or later (+)</option><option value="frame">one frame</option></select>
+            <input type="number" aria-label="clone frames" value={opts.source.value} min={opts.source.mode === 'frame' ? 0 : -(s.frames - 1)} max={s.frames - 1}
+              onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) set({ source: { ...opts.source, value: n } }) }} />
+            <Help text="Frames earlier or later: each frame painted reads that many frames away (−2: two frames earlier). One frame: every frame painted reads the same frame — a clean frame copied over a range." /></span></label>
+          <div className="kv"><span>place</span><span data-offset={opts.offset.map(Math.round).join(',')}>{opts.offset[0] || opts.offset[1] ? `${Math.round(opts.offset[0])}, ${Math.round(opts.offset[1])} px away` : 'the same place'}
+            <CommandButton id="frames.clone.pick" text label={pick === 'waiting' ? 'Click the frame…' : 'Pick the source'} />
+            {(opts.offset[0] !== 0 || opts.offset[1] !== 0) && <button type="button" className="quiet" title="Read from the same place again" onClick={() => set({ offset: [0, 0] })}>Reset</button>}</span></div>
+        </>}
+      </>}
+    </div>
   )
 }
 
@@ -139,9 +213,18 @@ function SessionPane() {
         {s.error && <div className="kv"><span>why</span><span className="error">{s.error}</span></div>}
         <div className="kv"><span>written</span><span data-written={s.written_to ?? ''}>{s.written_to ? `${s.written_to.startsWith('take_') ? 'a take of the layer' : 'a step of the Post'} · ${s.writes}×` : 'not yet'}</span></div>
       </div>
+      {s.state === 'ready' && <ToolSection s={s} />}
       <div className="d-insp-sec" data-testid="frames-edits">
-        <div className="d-insp-h">Edits <Help text="The changes made on this session's frames, each on its frames, each switched on or off. Paint and clone come with the next wave (FB1)." /></div>
-        {s.edits.length ? s.edits.map((e) => <div key={e.id} className="kv"><span>{e.kind}</span><span>{(e.frames ?? []).join('–')}</span></div>) : <span className="hint">none yet</span>}
+        <div className="d-insp-h">Edits <Help text="The changes made on this session's frames, newest last: each lasts its frames, each switched on or off on its own (the frames it touched rendered again), each removable. Written back, the frames are as the list makes them." /></div>
+        {s.edits.length ? <ul className="fr-edits">{s.edits.map((e, i) => {
+          const fs = e.frames ?? []
+          return (
+            <li key={e.id} className={`fr-edit${e.on ? '' : ' off'}`} data-edit={e.id} data-kind={e.kind}>
+              <input type="checkbox" aria-label={`edit ${i + 1} on`} checked={e.on} onChange={(x) => void useFrames.getState().switchEdit(e.id, x.target.checked)} />
+              <button type="button" className="link" title="Show its first frame" onClick={() => useFrames.getState().setFrame(fs[0] ?? 0)}>{EDIT_LABEL[e.kind] ?? e.kind} · {fs[0] === fs[1] ? `frame ${fs[0]}` : `${fs[0]}–${fs[1]}`}</button>
+              <button type="button" className="quiet danger" title="Remove the edit (its frames rendered again without it)" aria-label="Remove the edit" onClick={() => void useFrames.getState().removeEdit(e.id)}>×</button>
+            </li>)
+        })}</ul> : <span className="hint">none yet</span>}
       </div>
       <div className="d-insp-sec fr-actions"><CommandButton id="frames.write" text label="Write back ▶" /><CommandButton id="frames.delete" text /></div>
     </Pane>

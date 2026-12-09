@@ -11,7 +11,9 @@ from pydantic import BaseModel, Field
 
 from ..compositions import CompositionStore
 from ..finals import FinalStore
-from ..frames_bench import FrameSession, FrameStore, open_session, sound, write_back
+from ..effectcraft import EffectCraftError
+from ..frames_bench import FrameEdit, FrameSession, FrameStore, add_stroke, change_edit, covered, open_session, render_frames, sound, write_back
+from ..fsio import new_id
 from ..origin import JobOrigin
 from ..schemas import Deleted
 from .deps import Svc
@@ -25,6 +27,30 @@ class FramesOpenBody(BaseModel):
     layer_id: str
     scope: Literal["below", "layer"] = Field("below", description="Everything from the layer down as Post shows it (a step's input), or "
                                              "the layer's own frames (written back as a take of it, under its matte).")
+
+
+class CloneSource(BaseModel):
+    mode: Literal["shift", "frame"] = Field("shift", description="Where the clone reads: frames earlier or later than each frame it paints "
+                                            "(shift), or one frame for all of them (frame).")
+    value: int = Field(-1, description="The shift in frames (−2: two frames earlier), or the frame read.")
+
+
+class StrokeBody(BaseModel):
+    """FB1: one Paint stroke on a frame or a range, as the author drew it (the frame's pixels)."""
+    kind: Literal["brush", "clone", "eraser"]
+    frames: list[int] = Field(min_length=2, max_length=2, description="The first and last frame the stroke lasts (the same for one frame).")
+    points: list[list[float]] = Field(min_length=1, max_length=4000)
+    diameter: float = Field(24.0, ge=1.0, le=2000.0)
+    hardness: float = Field(80.0, ge=0.0, le=100.0)
+    opacity: float = Field(100.0, ge=1.0, le=100.0)
+    color: list[float] | None = Field(None, min_length=3, max_length=4, description="Brush: RGB(A), 0–1.")
+    source: CloneSource | None = None
+    offset: list[float] | None = Field(None, min_length=2, max_length=2, description="Clone: where it reads, from where it paints (source − "
+                                       "destination, pixels).")
+
+
+class EditBody(BaseModel):
+    on: bool
 
 
 class FrameSessionList(BaseModel):
@@ -131,6 +157,62 @@ async def frames_sound(svc: Svc, sid: str):
     return FileResponse(p, media_type="audio/wav", headers=NO_STORE)
 
 
+def _ec(svc):
+    if svc.effectcraft is None:
+        raise HTTPException(503, "EffectCraft is not available")
+    return svc.effectcraft
+
+
+@router.post("/frames/{sid}/strokes", response_model=FrameSession)
+async def frames_stroke(svc: Svc, sid: str, body: StrokeBody):
+    """FB1: a Paint stroke — Brush, Clone Stamp (from another frame, or another place) or Eraser (the bench's own paint) — on a frame or a
+    range: an entry of the session's edit list, drawn into its project, its frames rendered (D113's on-demand render, no job)."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    data = {"points": [[float(v) for v in q[:3]] for q in body.points], "diameter": body.diameter, "hardness": body.hardness, "opacity": body.opacity}
+    if body.kind == "brush":
+        data["color"] = [*(body.color or [1.0, 1.0, 1.0]), 1.0][:4]
+    if body.kind == "clone":
+        data |= {"source": (body.source or CloneSource()).model_dump(), "offset": list(body.offset or [0.0, 0.0])}
+    e = FrameEdit(id=new_id("edt"), kind=body.kind, frames=list(body.frames), data=data)
+    try:
+        s = await asyncio.to_thread(add_stroke, ws, _ec(svc), s, e)
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+    return s.model_dump()
+
+
+@router.patch("/frames/{sid}/edits/{eid}", response_model=FrameSession)
+async def frames_edit_switch(svc: Svc, sid: str, eid: str, body: EditBody):
+    """An edit switched on or off: the project made again from the list, its frames rendered again."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        s = await asyncio.to_thread(change_edit, ws, _ec(svc), s, eid, body.on)
+    except KeyError as x:
+        raise HTTPException(404, str(x.args[0]))
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    return s.model_dump()
+
+
+@router.delete("/frames/{sid}/edits/{eid}", response_model=FrameSession)
+async def frames_edit_remove(svc: Svc, sid: str, eid: str):
+    """An edit removed from the list: the project made again without it, its frames rendered again."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        s = await asyncio.to_thread(change_edit, ws, _ec(svc), s, eid, None)
+    except KeyError as x:
+        raise HTTPException(404, str(x.args[0]))
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    return s.model_dump()
+
+
 @router.post("/frames/{sid}/write", response_model=FramesWritten)
 async def frames_write(svc: Svc, sid: str):
     """D222: the session's frames written back — the stack as a step of the Post over its layer, a layer as a take of it; again: the same
@@ -138,7 +220,11 @@ async def frames_write(svc: Svc, sid: str):
     ws, _, _ = svc.require_project()
     s = await asyncio.to_thread(_get, ws, sid)
     try:
+        if covered(s) and s.ec_layer is not None:                       # FB1: the edited frames as the project makes them now
+            await asyncio.to_thread(render_frames, ws, _ec(svc), s, covered(s))
         kind, out_id = await asyncio.to_thread(write_back, ws, s)
+    except EffectCraftError as e:
+        raise HTTPException(502, f"EffectCraft: {e}")
     except ValueError as e:
         raise HTTPException(422, str(e))
     f = await asyncio.to_thread(FinalStore(ws).get, s.source.final_id)

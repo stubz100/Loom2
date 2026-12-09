@@ -19351,3 +19351,35 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
     alone — 120, with the new bench scenario;
   - typecheck, build, lint, the settings and exposure audits: clean.
 - No GPU job. Screenshots: `proto03_frames/img/fb0-1…3`.
+
+## 2026-12-09 07:32 — FB1: paint, clone and erase on the Frames bench (D222, FQ3; proto03_frames 03 §5)
+
+- **The tools** (Properties › *Session* › *Tool*): Look, Brush, Clone, Eraser.
+  - A stroke drawn on the frame lasts the range picked (or the frame alone).
+  - Settings: size, hardness, opacity, colour.
+  - Clone from frames earlier or later, or one frame held, at the same place or from a source picked on the frame.
+  - The eraser takes back the bench's paint only.
+- **The edit list:** each stroke an entry that can be switched on or off, removed, or clicked to its first frame.
+- **EffectCraft paints** (`frames_bench.py`):
+  - each session has its own project `bench.ecproj`;
+  - a stroke is `paint.stroke` with every option named (Single Frame or Custom; Clone Time Shift, or Lock Source Time with the frame
+    held; Clone Position);
+  - switching or removing an edit makes the project again from the list (G1);
+  - the touched frames are rendered into `out/` with `in/` never written; the untouched frames stay byte for byte;
+  - routes: `POST /frames/{sid}/strokes`, `PATCH` / `DELETE /frames/{sid}/edits/{eid}`.
+- **The real EffectCraft 0.12.0, on a scratch sequence:**
+  - the clone held on frame 1 over a square on frame 3 → 0 levels against frame 1, 0 outside the stroke;
+  - the brush paints its colour;
+  - the eraser restores the frame exactly;
+  - switched off, the frame is the frame opened again.
+- **PO5c-3's `po5c4` hand (150–160)** cloned away by one stroke held on frame 149, the other 150 frames untouched
+  (`proto03_frames/img/fb1-2-hand-cloned-away.jpg`). Her face holds still there; where the street moved behind her head, the stroke shows
+  frame 149's street.
+- **Fixed on the way:** session times are stamped to the microsecond, because two strokes in one second kept the frame's URL and the
+  earlier render showed.
+- **Checks:**
+  - offline 1116 passed (`test_frames_bench_fb1`, the fake EffectCraft's `paint.stroke` / `removeStroke`, the route snapshot +3);
+  - Vitest 917;
+  - e2e 121/121 alone (the FB1 scenario draws a brush and a range clone, switches one off, removes one, writes back);
+  - typecheck, build, lint, the audits and the OpenAPI check: clean.
+- No GPU job.

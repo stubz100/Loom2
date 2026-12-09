@@ -15,7 +15,7 @@ including lip-sync correction frame by frame.*
 **Status:** a study. Nothing is built.
 - **Answered 2026-12-08** → **D222**: FQ1 (b), its own top-rail place; FQ7, the hand tools first; FQ4 + FQ8, a model places the words
   first and E82 may fetch one; FQ5 (c), the mouth chart World first.
-- **Answered later the same day:** FQ2 (a), one step per session; FQ3 (a), strokes kept. **FB0 built 2026-12-08 15:57** (03 §4; screenshots in [img](img/)); next FB1, paint and clone.
+- **Answered later the same day:** FQ2 (a), one step per session; FQ3 (a), strokes kept. **FB0 built 2026-12-08 15:57** (03 §4; screenshots in [img](img/)); **FB1 built 2026-12-09 07:32** (03 §5: paint, clone in time and place, the eraser, the edit list; PO5c's hand cloned away on the real frames); next FB2, the frames themselves.
 - **Open:** FQ6, after E82.
 
 ## The documents

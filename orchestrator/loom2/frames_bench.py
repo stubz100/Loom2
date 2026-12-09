@@ -11,6 +11,11 @@ Two sources in FB0:
 - the stack at a layer (`post_below`): rendered by a queued CPU job (`frames_open`, D113's on-demand render), as a step reads it;
 - one layer's own frames (`post_layer`): linked at once.
 
+FB1 (FQ3, strokes kept): the session's own EffectCraft project, `bench.ecproj` — one comp the size of the frames, the frames opened as its one
+layer, every Paint stroke of the edit list on it (`paint.stroke`: Brush, Clone Stamp from another frame or place, Eraser of the bench's
+paint). The edit list is the truth: an edit switched off or removed, the project is made again from the list (G1). The frames an edit
+touches are rendered by the session (`render_frame`) into `out/`; the others stay the frames opened.
+
 Written back (D222):
 - the stack → a step of that Post over the point (D203, hideable);
 - a layer → a take of that layer, shown as its source (as a pass on a layer, under its matte).
@@ -26,7 +31,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .fsio import atomic_write_json, new_id, read_json, utc_now
+from .fsio import atomic_write_json, new_id, read_json, utc_now, utc_now_fine
 
 SCHEMA_VERSION = 1
 SESSION_ID = re.compile(r"^frs_[0-9a-f]{8}$")
@@ -64,6 +69,7 @@ class FrameSession(BaseModel):
     rate: int = 16
     size: list[int] = Field(default_factory=lambda: [0, 0])
     signature: str | None = None                                 # post_below: the stack's signature when opened (Post's stale rule)
+    ec_layer: int | None = None                                  # FB1: the frames' layer in the session's own EffectCraft project
     below: list[int] = Field(default_factory=list)
     edits: list[FrameEdit] = Field(default_factory=list)
     written_to: str | None = None                                # the step (proc_…) or take (take_…) it wrote
@@ -117,7 +123,7 @@ class FrameStore:
         return sorted(out, key=lambda s: s.created_at, reverse=True)
 
     def save(self, s: FrameSession) -> FrameSession:
-        s.updated_at = utc_now()
+        s.updated_at = utc_now_fine()                                 # to the microsecond: the bench's frame URLs change with it (two strokes in one second)
         d = self.dir(s.id)
         d.mkdir(parents=True, exist_ok=True)
         atomic_write_json(d / "session.json", s.model_dump())
@@ -165,18 +171,160 @@ def open_session(ws: Any, f: Any, kind: Literal["post_below", "post_layer"], lay
 
 
 def render_out(ws: Any, s: FrameSession) -> list[Path]:
-    """The frames the edit list makes, into `out/`. FB0: no edit kinds yet — `out/` is the frames opened, linked."""
+    """`out/` complete: the frames an edit made where it made them (FB1, rendered by `render_frames`), the frames opened everywhere else."""
     st = FrameStore(ws)
-    if any(e.on for e in s.edits):
-        raise ValueError("this build has no edit kinds yet (FB1 brings paint and clone)")
     out = st.out_dir(s.id)
-    shutil.rmtree(out, ignore_errors=True)
+    touched = covered(s)
     files = []
     for i in range(s.frames):
         dst = out / f"{i:04d}.png"
-        _link(st.in_dir(s.id) / f"{i:04d}.png", dst)
+        if i not in touched or not dst.is_file():
+            if dst.is_file():
+                dst.unlink()
+            _link(st.in_dir(s.id) / f"{i:04d}.png", dst)
         files.append(dst)
     return files
+
+
+# ---- FB1: paint, clone, erase — the session's own EffectCraft project ----------------------------------------------------------------
+
+PROJECT, COMP = "bench.ecproj", "frames"
+STROKES = ("brush", "clone", "eraser")
+
+
+def covered(s: FrameSession) -> set[int]:
+    """The frames an edit that is on acts on."""
+    return {f for e in s.edits if e.on and e.frames for f in range(e.frames[0], e.frames[-1] + 1)}
+
+
+def stroke_params(e: FrameEdit, layer: int, rate: int) -> dict[str, Any]:
+    """An edit of the list as EffectCraft's `paint.stroke` — every option named (the session's Paint panel state never leaks in). A stroke
+    lasts its edit's frames (*Single Frame*, or *Custom* that many frames from the first); a clone reads the same layer at another time
+    (a shift in frames, or a frame held) and, with an offset, another place; the eraser takes back the bench's own paint only."""
+    d = e.data
+    a, b = e.frames[0], e.frames[-1]
+    p: dict[str, Any] = {"comp": COMP, "layer": layer, "kind": e.kind, "frame": a, "points": d["points"], "diameter": float(d.get("diameter", 24)),
+                         "hardness": float(d.get("hardness", 80)), "opacity": float(d.get("opacity", 100)), "flow": 100.0, "spacing": 10.0,
+                         "roundness": 100.0, "angle": 0.0, "sizePressure": False, "opacityPressure": False, "flowPressure": False,
+                         "durationMode": "singleFrame" if a == b else "custom", "customFrames": b - a + 1}
+    if e.kind == "brush":
+        p["color"] = list(d.get("color") or [1.0, 1.0, 1.0, 1.0])
+    if e.kind == "eraser":
+        p["eraseMode"] = "paintOnly"
+    if e.kind == "clone":
+        src = d.get("source") or {"mode": "shift", "value": 0}
+        dx, dy = (d.get("offset") or [0.0, 0.0])[:2]
+        x0, y0 = d["points"][0][:2]
+        p |= {"clonePosition": [x0 + dx, y0 + dy], "lockSourceTime": src["mode"] == "frame"}
+        p |= {"cloneTime": int(src["value"]) / rate} if src["mode"] == "frame" else {"cloneTimeShift": int(src["value"]) / rate}
+    return p
+
+
+def check_stroke(s: FrameSession, e: FrameEdit) -> None:
+    """A stroke the bench can draw: on the session's frames; a clone reads frames that exist, and from somewhere else than itself."""
+    if e.kind not in STROKES:
+        raise ValueError(f"no edit kind {e.kind!r} here (brush, clone, eraser)")
+    if len(e.frames) != 2 or not 0 <= e.frames[0] <= e.frames[1] < s.frames:
+        raise ValueError(f"the frames {e.frames} are not the session's (0–{s.frames - 1})")
+    pts = e.data.get("points") or []
+    if not pts or any(len(q) < 2 for q in pts):
+        raise ValueError("a stroke needs its points [[x, y], …] in the frame's pixels")
+    if e.kind == "clone":
+        src = e.data.get("source") or {}
+        if src.get("mode") not in ("shift", "frame"):
+            raise ValueError("a clone reads frames earlier or later (shift) or one frame (frame)")
+        v = int(src.get("value", 0))
+        reads = [v] if src["mode"] == "frame" else [f + v for f in range(e.frames[0], e.frames[1] + 1)]
+        if any(not 0 <= f < s.frames for f in reads):
+            raise ValueError(f"the clone reads frames outside the session (0–{s.frames - 1})")
+        if src["mode"] == "shift" and v == 0 and not any(e.data.get("offset") or [0, 0]):
+            raise ValueError("a clone from the same frame and the same place copies nothing: shift it in time or move its source")
+
+
+def _save(ws: Any, ec: Any, s: FrameSession, save_as: bool) -> None:
+    """The session's project to `bench.ecproj` (its footage relative, an atomic replace), as the composition is written."""
+    import uuid
+    from .compositions import relativise
+    from .fsio import atomic_write_text
+    d = FrameStore(ws).dir(s.id)
+    tmp = d / f"bench.ecproj.{uuid.uuid4().hex[:8]}.tmp"
+    if save_as:
+        ec.tool("save_project", {"path": str(tmp)})
+    else:
+        ec.save_copy(tmp)
+    atomic_write_text(d / PROJECT, relativise(tmp.read_text(encoding="utf-8"), d, ws.path))
+    tmp.unlink(missing_ok=True)
+    if save_as:
+        ec.project = None                                             # the session saved the temp name: hold the real file
+        ec.open(d / PROJECT)
+
+
+def build_project(ws: Any, ec: Any, s: FrameSession) -> FrameSession:
+    """The session's project made from the frames opened and every edit that is on (the list replayed). Holds the session (op_lock)."""
+    st = FrameStore(ws)
+    with ec.op_lock:
+        ec.new_project()
+        ec.command("comp.new", {"name": COMP, "width": s.size[0], "height": s.size[1], "frameRate": s.rate, "duration": s.frames / s.rate})
+        r = ec.command("file.import", {"paths": [str(st.in_dir(s.id) / "0000.png")], "sequence": True, "frameRate": s.rate})
+        if r.get("errors") or not r.get("items"):
+            raise ValueError(f"the frames would not import: {'; '.join(map(str, r.get('errors') or ['no item']))}")
+        s.ec_layer = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0})["layer"])
+        for e in s.edits:
+            if e.on and e.kind in STROKES:
+                ec.command("paint.stroke", stroke_params(e, s.ec_layer, s.rate))
+        _save(ws, ec, s, save_as=True)
+    return st.save(s)
+
+
+def render_frames(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
+    """The frames named rendered by the session into `out/` (an atomic replace: the link to `in/` goes, `in/` is never written); a frame no
+    edit acts on any more goes back to the frame opened."""
+    from .fsio import atomic_write_bytes
+    st = FrameStore(ws)
+    touched = covered(s)
+    with ec.op_lock:
+        if touched & frames:
+            ec.open(st.dir(s.id) / PROJECT)
+        for n in sorted(frames):
+            dst = st.out_dir(s.id) / f"{n:04d}.png"
+            if n in touched:
+                atomic_write_bytes(dst, ec.frame(n / s.rate, 0, comp=COMP))
+            else:
+                dst.unlink(missing_ok=True)
+                _link(st.in_dir(s.id) / f"{n:04d}.png", dst)
+
+
+def add_stroke(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
+    """A stroke added to the list and drawn into the project (made first when it is not there), its frames rendered."""
+    if s.state != "ready":
+        raise ValueError("the frames are not opened yet")
+    check_stroke(s, e)
+    st = FrameStore(ws)
+    s.edits.append(e)
+    with ec.op_lock:
+        if s.ec_layer is None or not (st.dir(s.id) / PROJECT).is_file():
+            build_project(ws, ec, s)                                   # replays the list, this stroke with it
+        else:
+            ec.open(st.dir(s.id) / PROJECT)
+            ec.command("paint.stroke", stroke_params(e, s.ec_layer, s.rate))
+            _save(ws, ec, s, save_as=False)
+        render_frames(ws, ec, s, set(range(e.frames[0], e.frames[1] + 1)))
+    return st.save(s)
+
+
+def change_edit(ws: Any, ec: Any, s: FrameSession, eid: str, on: bool | None) -> FrameSession:
+    """An edit switched on / off (`on`), or removed (None); the project made again from the list, the edit's frames rendered again."""
+    e = next((x for x in s.edits if x.id == eid), None)
+    if e is None:
+        raise KeyError(f"no edit {eid}")
+    if on is None:
+        s.edits = [x for x in s.edits if x.id != eid]
+    else:
+        e.on = on
+    with ec.op_lock:
+        build_project(ws, ec, s)
+        render_frames(ws, ec, s, set(range(e.frames[0], e.frames[-1] + 1)) if e.frames else set())
+    return FrameStore(ws).save(s)
 
 
 async def run_open(job: Any, session_id: str, q: Any) -> bool:

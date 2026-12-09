@@ -497,6 +497,25 @@ class Fake:
         if cid == "time.nextFrame":
             self.p["time"] += 1 / self.comp(p.get("comp"))["frameRate"]
             return {}
+        if cid == "paint.stroke":                                   # FB1 (D222): a Paint stroke recorded on the layer, as the engine's Paint effect keeps it
+            self.edit()
+            c = self.comp(p.get("comp"))
+            l = self.layer(c, p.get("layer"))
+            if not p.get("points"):
+                raise ValueError("`points` is empty")
+            if p.get("kind", "brush") not in ("brush", "clone", "eraser"):
+                raise ValueError(f"unknown kind `{p.get('kind')}` (brush | clone | eraser)")
+            uid = self.nid()
+            l.setdefault("paint", []).append({"uid": uid, **{k: p[k] for k in p if k not in ("layer", "comp")}})
+            return {"effect": 0, "stroke": uid}
+        if cid == "paint.removeStroke":
+            self.edit()
+            l = self.layer(self.comp(p.get("comp")), p.get("layer"))
+            before = len(l.get("paint", []))
+            l["paint"] = [x for x in l.get("paint", []) if x["uid"] != p.get("stroke")]
+            if len(l["paint"]) == before:
+                raise ValueError("no such stroke")
+            return None
         if cid == "fake.sleep":                                     # the tests: a request that never answers in time
             time.sleep(float(p.get("seconds", 2)))
             return {}

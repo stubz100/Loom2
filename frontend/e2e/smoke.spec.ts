@@ -5194,6 +5194,67 @@ test("the Frames bench (FB0, D221 · D222): from Post's layer menu, the stack fr
   await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
   await expect.poll(async () => { const l = (await mine())!.layers.find((x) => x.takes.some((t) => t.preset === 'frames')); return l ? l.source === l.takes.find((t) => t.preset === 'frames')!.id : false }, { timeout: 10_000 }).toBe(true)
 })
+test("paint and clone on the Frames bench (FB1, D222 · FQ3): a brush stroke drawn on the frame is an entry of the edit list; a clone over a range reads one frame held; an entry switched off and one removed; written back as the layer's take", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Paint ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `paint ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null; layers: { id: string; source: string | null; takes: { id: string; preset: string }[] }[] }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first()).toBeVisible({ timeout: 20_000 })
+  await lanes.last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const tool = page.locator('[data-testid="frames-tool"]')
+  const edits = page.locator('[data-testid="frames-edits"] .fr-edit')
+  const draw = async () => {
+    const b = (await page.locator('[data-testid="frames-draw"]').boundingBox())!
+    await page.mouse.move(b.x + b.width * 0.4, b.y + b.height * 0.4); await page.mouse.down()
+    await page.mouse.move(b.x + b.width * 0.6, b.y + b.height * 0.5, { steps: 10 }); await page.mouse.up()
+  }
+  // a brush stroke on frame 2
+  await page.locator('[data-testid="frames-strip"] .fr-thumb').nth(2).click()
+  await tool.locator('button[title^="Brush"]').click()
+  await expect(tool).toHaveAttribute('data-tool', 'brush')
+  await expect(tool.locator('[data-lasts]')).toHaveAttribute('data-lasts', '2-2')
+  await draw()
+  await expect(edits).toHaveCount(1, { timeout: 15_000 })
+  await expect(edits.first()).toHaveAttribute('data-kind', 'brush')
+  await expect(edits.first()).toContainText('Brush · frame 2')
+  // a clone over the range 3–5, every frame reading frame 1
+  const thumbs = page.locator('[data-testid="frames-strip"] .fr-thumb')
+  const b3 = (await thumbs.nth(3).boundingBox())!, b5 = (await thumbs.nth(5).boundingBox())!
+  await page.mouse.move(b3.x + b3.width / 2, b3.y + b3.height / 2); await page.mouse.down()
+  await page.mouse.move(b5.x + b5.width / 2, b5.y + b5.height / 2, { steps: 8 }); await page.mouse.up()
+  await tool.locator('button[title^="Clone"]').click()
+  await tool.locator('select[aria-label="clone from"]').selectOption('frame')
+  await tool.locator('input[aria-label="clone frames"]').fill('1')
+  await expect(tool.locator('[data-lasts]')).toHaveAttribute('data-lasts', '3-5')
+  const before = await page.locator('[data-testid="frames-view"] img.fr-frame').getAttribute('src')
+  await draw()
+  await expect(edits).toHaveCount(2, { timeout: 15_000 })
+  await expect(edits.nth(1)).toContainText('Clone · 3–5')
+  await expect(page.locator('[data-testid="frames-view"] img.fr-frame')).not.toHaveAttribute('src', before!)   // the frame shown fetched again (two strokes in one second too)
+  // the brush switched off, the clone removed
+  await edits.first().locator('input[type="checkbox"]').click()                                   // controlled: it turns off when the server answers
+  await expect(edits.first()).toHaveClass(/off/, { timeout: 15_000 })
+  await edits.nth(1).locator('button[aria-label="Remove the edit"]').click()
+  await expect(edits).toHaveCount(1, { timeout: 15_000 })
+  // written back: the layer's take
+  await page.locator('[data-testid="frames-session"] button', { hasText: 'Write back' }).click()
+  await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
+  await expect.poll(async () => (await mine())!.layers.some((l) => l.takes.some((t) => t.preset === 'frames' && t.id === l.source)), { timeout: 10_000 }).toBe(true)
+})
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
   test.setTimeout(90_000)

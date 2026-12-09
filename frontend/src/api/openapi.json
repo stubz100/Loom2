@@ -4394,6 +4394,28 @@
         "title": "ClipUpdatedEvent",
         "type": "object"
       },
+      "CloneSource": {
+        "properties": {
+          "mode": {
+            "default": "shift",
+            "description": "Where the clone reads: frames earlier or later than each frame it paints (shift), or one frame for all of them (frame).",
+            "enum": [
+              "shift",
+              "frame"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "value": {
+            "default": -1,
+            "description": "The shift in frames (−2: two frames earlier), or the frame read.",
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "title": "CloneSource",
+        "type": "object"
+      },
       "Closed": {
         "properties": {
           "closed": {
@@ -7278,6 +7300,19 @@
           "label"
         ],
         "title": "DraftVoice",
+        "type": "object"
+      },
+      "EditBody": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "EditBody",
         "type": "object"
       },
       "EffectCraftSettings": {
@@ -10552,6 +10587,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "ec_layer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ec Layer"
+          },
           "edits": {
             "items": {
               "$ref": "#/components/schemas/FrameEdit"
@@ -10691,6 +10737,7 @@
           "rate",
           "size",
           "signature",
+          "ec_layer",
           "below",
           "edits",
           "written_to",
@@ -29950,6 +29997,114 @@
         "title": "StoryVariable",
         "type": "object"
       },
+      "StrokeBody": {
+        "description": "FB1: one Paint stroke on a frame or a range, as the author drew it (the frame's pixels).",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Brush: RGB(A), 0–1.",
+            "title": "Color"
+          },
+          "diameter": {
+            "default": 24.0,
+            "maximum": 2000.0,
+            "minimum": 1.0,
+            "title": "Diameter",
+            "type": "number"
+          },
+          "frames": {
+            "description": "The first and last frame the stroke lasts (the same for one frame).",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Frames",
+            "type": "array"
+          },
+          "hardness": {
+            "default": 80.0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Hardness",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "brush",
+              "clone",
+              "eraser"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clone: where it reads, from where it paints (source − destination, pixels).",
+            "title": "Offset"
+          },
+          "opacity": {
+            "default": 100.0,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Opacity",
+            "type": "number"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 4000,
+            "minItems": 1,
+            "title": "Points",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CloneSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "frames",
+          "points"
+        ],
+        "title": "StrokeBody",
+        "type": "object"
+      },
       "SubjectShot": {
         "description": "D93 (B4): a linked subject's words for this shot only — an outfit in place of the sheet's, and a line after the sheet (\"soaked, hood\nup\"). The character's sheet itself is read from Cast at submit (story.compose_subject), never copied into the panel.",
         "properties": {
@@ -40234,6 +40389,118 @@
         ]
       }
     },
+    "/frames/{sid}/edits/{eid}": {
+      "delete": {
+        "description": "An edit removed from the list: the project made again without it, its frames rendered again.",
+        "operationId": "frames_edit_remove_frames__sid__edits__eid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Edit Remove",
+        "tags": [
+          "frames"
+        ]
+      },
+      "patch": {
+        "description": "An edit switched on or off: the project made again from the list, its frames rendered again.",
+        "operationId": "frames_edit_switch_frames__sid__edits__eid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Edit Switch",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
     "/frames/{sid}/frame/{n}": {
       "get": {
         "description": "A frame of the session as PNG — `out` (what the edit list makes) or `in` (as opened); with `size` a WebP thumbnail for the strip.",
@@ -40344,6 +40611,59 @@
           }
         },
         "summary": "Frames Sound",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/strokes": {
+      "post": {
+        "description": "FB1: a Paint stroke — Brush, Clone Stamp (from another frame, or another place) or Eraser (the bench's own paint) — on a frame or a\nrange: an entry of the session's edit list, drawn into its project, its frames rendered (D113's on-demand render, no job).",
+        "operationId": "frames_stroke_frames__sid__strokes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StrokeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Stroke",
         "tags": [
           "frames"
         ]

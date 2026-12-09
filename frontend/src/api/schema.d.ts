@@ -1922,6 +1922,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frames/{sid}/edits/{eid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Frames Edit Remove
+         * @description An edit removed from the list: the project made again without it, its frames rendered again.
+         */
+        delete: operations["frames_edit_remove_frames__sid__edits__eid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Frames Edit Switch
+         * @description An edit switched on or off: the project made again from the list, its frames rendered again.
+         */
+        patch: operations["frames_edit_switch_frames__sid__edits__eid__patch"];
+        trace?: never;
+    };
     "/frames/{sid}/frame/{n}": {
         parameters: {
             query?: never;
@@ -1956,6 +1980,27 @@ export interface paths {
         get: operations["frames_sound_frames__sid__sound_wav_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/strokes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Stroke
+         * @description FB1: a Paint stroke — Brush, Clone Stamp (from another frame, or another place) or Eraser (the bench's own paint) — on a frame or a
+         *     range: an entry of the session's edit list, drawn into its project, its frames rendered (D113's on-demand render, no job).
+         */
+        post: operations["frames_stroke_frames__sid__strokes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7630,6 +7675,22 @@ export interface components {
              */
             type: "clip.updated";
         };
+        /** CloneSource */
+        CloneSource: {
+            /**
+             * Mode
+             * @description Where the clone reads: frames earlier or later than each frame it paints (shift), or one frame for all of them (frame).
+             * @default shift
+             * @enum {string}
+             */
+            mode?: "shift" | "frame";
+            /**
+             * Value
+             * @description The shift in frames (−2: two frames earlier), or the frame read.
+             * @default -1
+             */
+            value?: number;
+        };
         /** Closed */
         Closed: {
             /** Closed */
@@ -8776,6 +8837,11 @@ export interface components {
             label: string;
         } & {
             [key: string]: unknown;
+        };
+        /** EditBody */
+        EditBody: {
+            /** On */
+            on: boolean;
         };
         /**
          * EffectCraftSettings
@@ -10039,6 +10105,8 @@ export interface components {
             below: number[];
             /** Created At */
             created_at: string;
+            /** Ec Layer */
+            ec_layer: number | null;
             /** Edits */
             edits: components["schemas"]["FrameEdit"][];
             /** Error */
@@ -17646,6 +17714,50 @@ export interface components {
             values: string[];
         };
         /**
+         * StrokeBody
+         * @description FB1: one Paint stroke on a frame or a range, as the author drew it (the frame's pixels).
+         */
+        StrokeBody: {
+            /**
+             * Color
+             * @description Brush: RGB(A), 0–1.
+             */
+            color?: number[] | null;
+            /**
+             * Diameter
+             * @default 24
+             */
+            diameter?: number;
+            /**
+             * Frames
+             * @description The first and last frame the stroke lasts (the same for one frame).
+             */
+            frames: number[];
+            /**
+             * Hardness
+             * @default 80
+             */
+            hardness?: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "brush" | "clone" | "eraser";
+            /**
+             * Offset
+             * @description Clone: where it reads, from where it paints (source − destination, pixels).
+             */
+            offset?: number[] | null;
+            /**
+             * Opacity
+             * @default 100
+             */
+            opacity?: number;
+            /** Points */
+            points: number[][];
+            source?: components["schemas"]["CloneSource"] | null;
+        };
+        /**
          * SubjectShot
          * @description D93 (B4): a linked subject's words for this shot only — an outfit in place of the sheet's, and a line after the sheet ("soaked, hood
          *     up"). The character's sheet itself is read from Cast at submit (story.compose_subject), never copied into the panel.
@@ -22937,6 +23049,74 @@ export interface operations {
             };
         };
     };
+    frames_edit_remove_frames__sid__edits__eid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_edit_switch_frames__sid__edits__eid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     frames_frame_frames__sid__frame__n__get: {
         parameters: {
             query?: {
@@ -22990,6 +23170,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_stroke_frames__sid__strokes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StrokeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
                 };
             };
             /** @description Validation Error */

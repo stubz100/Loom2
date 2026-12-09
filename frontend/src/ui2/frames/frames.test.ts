@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { layerOf } from '../../frame/router'
 import { LAYERS } from '../layers'
-import { frameAt, nextFrame, onionFrames, rangeOf } from './framesStore'
+import { frameAt, nextFrame, onionFrames, rangeOf, rgb01, strokeFrames, thin, toFramePx } from './framesStore'
 
 describe('FB0: the Frames bench', () => {
   it('picks a range either way, inside the sequence', () => {
@@ -30,5 +30,20 @@ describe('FB0: the Frames bench', () => {
   it('is its own place: the frames suite on the Frames layer, keyed Ctrl+7', () => {
     expect(layerOf({ suite: 'frames' })).toBe('frames')
     expect(LAYERS.find((l) => l.id === 'frames')).toMatchObject({ label: 'Frames', key: '7' })
+  })
+  it('FB1: a stroke lasts the range when the frame shown is inside it, else the frame', () => {
+    expect(strokeFrames(4, [2, 6])).toEqual([2, 6])
+    expect(strokeFrames(8, [2, 6])).toEqual([8, 8])
+    expect(strokeFrames(3, null)).toEqual([3, 3])
+  })
+  it('FB1: a point on the screen in the frame’s own pixels, through the letterbox', () => {
+    const box = { left: 100, top: 50, width: 400, height: 300 }                // a 320×180 frame in a 400×300 box: k 1.25, 37.5 px bars top and bottom
+    expect(toFramePx(300, 200, box, [320, 180])).toEqual([160, 90])          // the centre
+    expect(toFramePx(100, 87.5, box, [320, 180])).toEqual([0, 0])            // the picture's corner
+    expect(toFramePx(300, 60, box, [320, 180])).toBeNull()                   // on the bar above
+  })
+  it('FB1: a drawn path thinned, its last point kept; a colour in 0–1', () => {
+    expect(thin([[0, 0], [0.5, 0], [3, 0], [3.5, 0]], 2)).toEqual([[0, 0], [3, 0], [3.5, 0]])
+    expect(rgb01('#ff8000')).toEqual([1, 128 / 255, 0])
   })
 })

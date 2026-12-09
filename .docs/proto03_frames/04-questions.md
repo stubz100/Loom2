@@ -50,7 +50,7 @@ to hide.
 **FQ6 · Lip-sync: from the lane to the picture.** Which of (a) 2D paste, (b) Wan Animate following the lane, (c) LatentSync to build?
 *Recommended: all three as choices per range, after E82 shows what each looks like on Nora. The author picks per range.*
 
-> *Open:* asked after E82, with its sheet.
+> **Answered 2026-12-09: all three**, as choices per range (against the recommendation) → **D223**.
 >
 > **E82's answer (2026-12-09, 03 §9, `img/e82-2-three-ways.jpg`):**
 > - (c) LatentSync looks the most natural, and no hand appears.

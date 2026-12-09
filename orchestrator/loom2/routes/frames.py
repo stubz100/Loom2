@@ -1,4 +1,4 @@
-"""FB0 (D221, D222; .docs/proto03_frames): the Frames bench — sessions opened from Post, their frames and sound, written back."""
+"""FB0 (D221, D222; .docs/proto03_frames): the Frames bench — sessions opened from Post, their frames and sound, the edit list (FB1–FB4), written back."""
 from __future__ import annotations
 
 import asyncio
@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from ..compositions import CompositionStore
 from ..finals import FinalStore
 from ..effectcraft import EffectCraftError
-from ..frames_bench import (FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, covered, open_in_edit, open_session, put_back, render_frames,
-                            sound, write_back)
+from ..frames_bench import (REMAKE, FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, check_remake, covered, fail_remake, finish_remake, laid_speakers,
+                            open_in_edit, open_session, put_back, remake_recipe, render_frames, sound, write_back)
 from ..fsio import StateError, new_id
 from ..origin import JobOrigin
 from ..schemas import Deleted
@@ -70,6 +70,37 @@ class EditFrameOpened(BaseModel):
 
 class PutBackBody(BaseModel):
     document_id: str
+
+
+class RegionKey(BaseModel):
+    frame: int = Field(ge=0)
+    box: list[float] = Field(min_length=4, max_length=4, description="[x, y, w, h] in the frame's pixels.")
+
+
+class RemakeBody(BaseModel):
+    """FB4: make a region of a range again with a model — the frames under the paint, the region's boxes eased between their keys."""
+    preset: Literal["repair", "cleanup", "face", "lipsync"]
+    frames: list[int] = Field(min_length=2, max_length=2, description="The first and last frame made again.")
+    keys: list[RegionKey] = Field(min_length=1, max_length=200, description="The region at some frames; between two keys it moves "
+                                  "evenly, before the first and after the last it stays.")
+    feather: float = Field(12.0, ge=0.0, le=200.0, description="How far in from the region's edge the new frames fade in (pixels); "
+                           "outside the region the frames are exactly as they were.")
+    strength: float = Field(0.10, ge=0.02, le=0.9)
+    words: str | None = Field(None, max_length=1000)
+    seed: int = 0
+    ref_asset: str | None = Field(None, description="Face / Lip-sync: the face made from this Bin picture (none: the person's own).")
+    speaker: str | None = Field(None, max_length=80, description="Lip-sync: whose lines move the mouth (blank: the only speaker).")
+    mouth: Literal["head", "model"] = "head"
+
+
+class Speaker(BaseModel):
+    id: str
+    name: str
+    lines: int
+
+
+class SpeakerList(BaseModel):
+    items: list[Speaker]
 
 
 class EditBody(BaseModel):
@@ -129,7 +160,10 @@ async def frames_open(svc: Svc, body: FramesOpenBody):
 @router.get("/frames/{sid}", response_model=FrameSession)
 async def frames_get(svc: Svc, sid: str):
     ws, _, _ = svc.require_project()
-    return (await asyncio.to_thread(_get, ws, sid)).model_dump()
+    s = await asyncio.to_thread(_get, ws, sid)
+    if svc.queue is not None:
+        resume_remakes(svc, s)                                         # FB4
+    return s.model_dump()
 
 
 @router.delete("/frames/{sid}", response_model=Deleted)
@@ -228,7 +262,7 @@ async def frames_frame_op(svc: Svc, sid: str, body: FrameOpBody):
 
 @router.post("/frames/{sid}/edit-frame", response_model=EditFrameOpened)
 async def frames_edit_frame(svc: Svc, sid: str, body: EditFrameBody):
-    """FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference."""
+    """FB3: the frame as the list makes it now under the paint, opened as an Edit document — its neighbours beside it, hidden, for reference."""
     ws, _, _ = svc.require_project()
     s = await asyncio.to_thread(_get, ws, sid)
     try:
@@ -255,6 +289,113 @@ async def frames_put_back(svc: Svc, sid: str, body: PutBackBody):
     return s.model_dump()
 
 
+_FOLLOWED: set[str] = set()                                    # FB4: the remakes a follower watches (one each)
+DONE, FAILED = ("done",), ("failed", "cancelled")
+
+
+def follow_remake(svc, sid: str, eid: str, job_id: str, poll_s: float = 0.5) -> None:
+    """FB4: the remake's job chain followed on the loop — each step's `next_job_id` in turn (the face's heads, the lip-sync's voices); the
+    last one's frames composited into the session when it is done, the remake failed with the reason otherwise."""
+    if eid in _FOLLOWED:
+        return
+    _FOLLOWED.add(eid)
+
+    async def run() -> None:
+        jid = job_id
+        try:
+            ws = svc.ws
+            while True:
+                j = svc.queue.get(jid) if svc.queue is not None else None
+                if j is None:
+                    raise ValueError(f"the job {jid} is gone")
+                if j.status in FAILED:
+                    raise ValueError(f"{j.status}: {j.error or 'no reason given'}")
+                if j.status in DONE:
+                    nxt = (j.result or {}).get("next_job_id")
+                    if not nxt:
+                        break
+                    jid = nxt
+                    await _mark(ws, sid, eid, {"job_id": jid})
+                    continue
+                if j.status == "running":
+                    await _mark(ws, sid, eid, {"status": "running"})
+                await asyncio.sleep(poll_s)
+            s = FrameStore(ws).get(sid)
+            if s is None:
+                return
+            s = await asyncio.to_thread(finish_remake, ws, svc.effectcraft, s, eid, list(j.result.get("frames") or []))
+            svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+        except Exception as x:                                          # the reason kept on the edit, shown in the list
+            s = FrameStore(svc.ws).get(sid) if svc.ws is not None else None
+            if s is not None:
+                await asyncio.to_thread(fail_remake, svc.ws, s, eid, str(x))
+                svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+        finally:
+            _FOLLOWED.discard(eid)
+    asyncio.get_running_loop().create_task(run())
+
+
+async def _mark(ws, sid: str, eid: str, data: dict) -> None:
+    s = FrameStore(ws).get(sid)
+    e = next((x for x in s.edits if x.id == eid), None) if s else None
+    if e is None or all(e.data.get(k) == v for k, v in data.items()):
+        return
+    e.data |= data
+    await asyncio.to_thread(FrameStore(ws).save, s)
+
+
+def resume_remakes(svc, s: FrameSession) -> None:
+    """A remake queued or running that no follower watches (the orchestrator restarted) followed again from its last job."""
+    for e in s.edits:
+        if e.kind == REMAKE and e.data.get("status") in ("queued", "running") and e.data.get("job_id") and e.id not in _FOLLOWED:
+            follow_remake(svc, s.id, e.id, e.data["job_id"])
+
+
+@router.get("/frames/{sid}/speakers", response_model=SpeakerList)
+async def frames_speakers(svc: Svc, sid: str):
+    """FB4: whose lines are laid on the shot's lanes — Lip-sync's choice of speaker."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    return {"items": await asyncio.to_thread(laid_speakers, ws, s)}
+
+
+@router.post("/frames/{sid}/remakes", response_model=FrameSession)
+async def frames_remake(svc: Svc, sid: str, body: RemakeBody):
+    """FB4: make again here — a region of a range through Repair, Clean up, Face or Lip-sync (the Post graph's pass over frames, one job
+    on the GPU at a time through the queue); the result composited inside the region and standing for those frames under the paint."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    if s.state != "ready":
+        raise HTTPException(422, "the frames are not opened yet")
+    if svc.queue is None:
+        raise HTTPException(503, "the queue is not running")
+    eid = new_id("edt")
+    region = {"keys": sorted([k.model_dump() for k in body.keys], key=lambda k: k["frame"])}
+    data = {"preset": body.preset, "region": region, "feather": body.feather, "strength": body.strength, "words": body.words, "seed": body.seed,
+            "ref_asset": body.ref_asset, "speaker": body.speaker, "mouth": body.mouth, "dir": f"runs/{eid}", "status": "queued", "job_id": None, "error": None}
+    e = FrameEdit(id=eid, kind=REMAKE, frames=list(body.frames), data=data)
+    try:
+        check_remake(s, e)
+        if body.preset == "lipsync":
+            from ..lipsync import lipsync_available
+            why = lipsync_available(svc.app.settings) if body.mouth == "model" else None
+            if why:
+                raise ValueError(why)
+        recipe = await asyncio.to_thread(remake_recipe, ws, s, e, svc.app.settings.variant)
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    try:
+        job = svc.queue.submit(recipe, origin=JobOrigin(suite="stage", surface="frames_remake", ref=sid))[0]
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    e.data["job_id"] = job.id
+    s.edits.append(e)
+    s = await asyncio.to_thread(FrameStore(ws).save, s)
+    follow_remake(svc, sid, eid, job.id)
+    svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+    return s.model_dump()
+
+
 @router.patch("/frames/{sid}/edits/{eid}", response_model=FrameSession)
 async def frames_edit_switch(svc: Svc, sid: str, eid: str, body: EditBody):
     """An edit switched on or off: the project made again from the list, its frames rendered again."""
@@ -266,6 +407,8 @@ async def frames_edit_switch(svc: Svc, sid: str, eid: str, body: EditBody):
         raise HTTPException(404, str(x.args[0]))
     except EffectCraftError as x:
         raise HTTPException(502, f"EffectCraft: {x}")
+    except ValueError as x:                                              # FB4: a remake still running
+        raise HTTPException(409, str(x))
     return s.model_dump()
 
 
@@ -280,6 +423,8 @@ async def frames_edit_remove(svc: Svc, sid: str, eid: str):
         raise HTTPException(404, str(x.args[0]))
     except EffectCraftError as x:
         raise HTTPException(502, f"EffectCraft: {x}")
+    except ValueError as x:                                              # FB4: a remake still running
+        raise HTTPException(409, str(x))
     return s.model_dump()
 
 

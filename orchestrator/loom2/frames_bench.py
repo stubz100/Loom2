@@ -21,9 +21,15 @@ slipped by some frames), *drop* (a range filled by blending the frames either si
 frame operations, in order, map each frame to the opened frames it is made of (`frame_map`), written as `base/` (a link where it is one
 frame, a blend where it is two); the paint of FB1 is drawn on `base/`.
 
-FB3: a frame in Edit and back — the frame as the list makes it opened as an Edit document (its neighbours as hidden, locked layers for
+FB3: a frame in Edit and back — the frame under the paint opened as an Edit document (its neighbours as hidden, locked layers for
 reference), every Edit tool on it, and *Put back*: the document flattened (the neighbours left out) is a `picture` entry of the list, kept
-in `pictures/`, shown on that frame over everything else (it was made from the frame as finished).
+in `pictures/`, standing for that frame.
+
+FB4: make again here — a region (a box at some frames, eased between) of a range made again by a model (Repair, Clean up, Face, Lip-sync:
+the Post graph's pass over frames, `video_pass_recipe`) from the frames under the paint, in the session's own `runs/<edit>/` (in/, the
+model's res/, out/); its frames composited inside the region only (an inward feather), standing for those frames. The stack, bottom up:
+the frames opened → the frame operations (`frame_map`) → pictures and remakes (`overrides`, the last on in the list per frame) = `base/` →
+the paint (the project imports `base/`) = `out/`.
 
 Written back (D222):
 - the stack → a step of that Post over the point (D203, hideable);
@@ -175,26 +181,25 @@ def open_session(ws: Any, f: Any, kind: Literal["post_below", "post_layer"], lay
         with Image.open(files[0]) as im:
             s.size = [im.width, im.height]
         s.frames, s.state = len(files), "ready"
+        build_base(ws, s)
         render_out(ws, s)
     return st.save(s)
 
 
 def render_out(ws: Any, s: FrameSession) -> list[Path]:
-    """`out/` complete: the frames an edit made where it made them (FB1, rendered by `render_frames`), the frames opened everywhere else."""
+    """`out/` complete: a painted frame as rendered (FB1, `render_frames`), any other the `base/` frame (FB4: the stack — the frame
+    operations, then the pictures and remakes over them, then the paint on top)."""
     st = FrameStore(ws)
+    if not (st.dir(s.id) / "base" / f"{max(0, s.frames - 1):04d}.png").is_file():
+        build_base(ws, s)
     out = st.out_dir(s.id)
-    pics = pictures(s)
-    paint, moved = painted(s) - set(pics), retimed(s)
+    paint = painted(s)
     files = []
     for i in range(s.frames):
         dst = out / f"{i:04d}.png"
-        if i in pics:
+        if i not in paint or not dst.is_file():
             dst.unlink(missing_ok=True)
-            _link(st.dir(s.id) / pics[i], dst)
-        elif i not in paint or not dst.is_file():
-            if dst.is_file():
-                dst.unlink()
-            _link((st.dir(s.id) / "base" if i in moved else st.in_dir(s.id)) / f"{i:04d}.png", dst)
+            _link(st.dir(s.id) / "base" / f"{i:04d}.png", dst)
         files.append(dst)
     return files
 
@@ -205,6 +210,8 @@ PROJECT, COMP = "bench.ecproj", "frames"
 STROKES = ("brush", "clone", "eraser")
 OPS = ("hold", "replace", "drop")                                # FB2: the frame operations
 PICTURE = "picture"                                              # FB3: a frame from Edit
+REMAKE = "remake"                                                # FB4: a model over a region and a range
+REMAKE_PRESETS = ("repair", "cleanup", "face", "lipsync")
 
 
 def _range(e: FrameEdit) -> range:
@@ -256,14 +263,24 @@ def retimed(s: FrameSession) -> set[int]:
     return {f for f, src in enumerate(frame_map(s)) if src != [(f, 1.0)]}
 
 
-def pictures(s: FrameSession) -> dict[int, str]:
-    """FB3: the frames a picture from Edit stands for (the last one on, per frame) → its file under the session's folder."""
-    return {e.frames[0]: str(e.data["file"]) for e in s.edits if e.on and e.kind == PICTURE and e.frames}
+def overrides(s: FrameSession) -> dict[int, str]:
+    """FB3 / FB4: the frames a picture from Edit or a finished remake stands for (the last one on in the list, per frame) → its file under
+    the session's folder. They sit over the frame operations and under the paint."""
+    out: dict[int, str] = {}
+    for e in s.edits:
+        if not e.on or not e.frames:
+            continue
+        if e.kind == PICTURE:
+            out[e.frames[0]] = str(e.data["file"])
+        elif e.kind == REMAKE and e.data.get("status") == "done":
+            for f in _range(e):
+                out[f] = f"{e.data['dir']}/out/{f:04d}.png"
+    return out
 
 
 def covered(s: FrameSession) -> set[int]:
-    """The frames the list changes: painted, retimed, or a picture from Edit."""
-    return painted(s) | retimed(s) | set(pictures(s))
+    """The frames the list changes: retimed, standing for a picture or a remake, or painted."""
+    return painted(s) | retimed(s) | set(overrides(s))
 
 
 def check_op(s: FrameSession, e: FrameEdit) -> None:
@@ -300,8 +317,14 @@ def build_base(ws: Any, s: FrameSession) -> set[int]:
     base = st.dir(s.id) / "base"
     base.mkdir(parents=True, exist_ok=True)
     changed = set()
+    over = overrides(s)
     for f, src in enumerate(frame_map(s)):
         dst = base / f"{f:04d}.png"
+        if f in over:                                                  # FB3 / FB4: a picture or a remake stands for the frame
+            dst.unlink(missing_ok=True)
+            _link(st.dir(s.id) / over[f], dst)
+            changed.add(f)
+            continue
         if len(src) == 1:
             want = st.in_dir(s.id) / f"{src[0][0]:04d}.png"
             if dst.is_file() and dst.stat().st_ino == want.stat().st_ino and dst.stat().st_ino != 0:
@@ -405,20 +428,18 @@ def build_project(ws: Any, ec: Any, s: FrameSession) -> FrameSession:
 
 
 def render_frames(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
-    """The frames named made again in `out/`: a painted frame rendered by the session (an atomic replace — the link goes, nothing opened is
-    ever written), a retimed one the `base/` frame (FB2), any other the frame opened. EffectCraft is asked only for painted frames."""
+    """The frames named made again in `out/`: a painted frame rendered by the session over `base/` (an atomic replace — the link goes,
+    nothing opened is ever written), any other the `base/` frame. EffectCraft is asked only for painted frames."""
     from .fsio import atomic_write_bytes
     st = FrameStore(ws)
-    pics = pictures(s)
-    paint, moved = painted(s) - set(pics), retimed(s)
+    paint = painted(s)
+    if not (st.dir(s.id) / "base" / f"{max(0, s.frames - 1):04d}.png").is_file():
+        build_base(ws, s)
 
     def place(n: int) -> None:
         dst = st.out_dir(s.id) / f"{n:04d}.png"
         dst.unlink(missing_ok=True)
-        if n in pics:                                                  # FB3: the picture from Edit stands for the frame
-            _link(st.dir(s.id) / pics[n], dst)
-            return
-        _link((st.dir(s.id) / "base" if n in moved else st.in_dir(s.id)) / f"{n:04d}.png", dst)
+        _link(st.dir(s.id) / "base" / f"{n:04d}.png", dst)
     if not paint & frames:
         for n in sorted(frames):
             place(n)
@@ -455,6 +476,8 @@ def change_edit(ws: Any, ec: Any, s: FrameSession, eid: str, on: bool | None) ->
     e = next((x for x in s.edits if x.id == eid), None)
     if e is None:
         raise KeyError(f"no edit {eid}")
+    if e.kind == REMAKE and e.data.get("status") in ("queued", "running"):
+        raise ValueError("the remake is still running — cancel its jobs in the Queue first")
     before = frame_map(s)
     if on is None:
         s.edits = [x for x in s.edits if x.id != eid]
@@ -463,13 +486,7 @@ def change_edit(ws: Any, ec: Any, s: FrameSession, eid: str, on: bool | None) ->
     frames = set(_range(e))
     if e.kind in OPS:                                                   # FB2: every frame whose map moved (a replace reading a held frame too)
         frames |= _moved(before, frame_map(s))
-        build_base(ws, s)
-    if any(x.kind in STROKES for x in s.edits) or s.ec_layer is not None:
-        with ec.op_lock:
-            build_project(ws, ec, s)
-            render_frames(ws, ec, s, frames)
-    else:
-        render_frames(ws, ec, s, frames)
+    restack(ws, ec, s, frames)                                          # FB3 / FB4: a picture or a remake sits in base/ too
     return FrameStore(ws).save(s)
 
 
@@ -481,14 +498,7 @@ def add_frame_op(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSessio
     check_op(s, e)
     before = frame_map(s)
     s.edits.append(e)
-    frames = set(_range(e)) | _moved(before, frame_map(s))
-    build_base(ws, s)
-    if any(x.kind in STROKES for x in s.edits):
-        with ec.op_lock:
-            build_project(ws, ec, s)
-            render_frames(ws, ec, s, frames)
-    else:
-        render_frames(ws, ec, s, frames)
+    restack(ws, ec, s, set(_range(e)) | _moved(before, frame_map(s)))
     return FrameStore(ws).save(s)
 
 
@@ -517,6 +527,7 @@ async def run_open(job: Any, session_id: str, q: Any) -> bool:
         with Image.open(frames[0]) as im:
             s.size = [im.width, im.height]
         s.frames, s.below, s.signature, s.state, s.error = len(frames), below, signature, "ready", None
+        await asyncio.to_thread(build_base, q.ws, s)
         await asyncio.to_thread(render_out, q.ws, s)
         st.save(s)
         job.result["session_id"] = s.id
@@ -593,7 +604,7 @@ def sound(ws: Any, s: FrameSession) -> Path | None:
 # ---- FB3: a frame in Edit and back ---------------------------------------------------------------------------------------------------
 
 def open_in_edit(ws: Any, docs: Any, s: FrameSession, n: int) -> str:
-    """The frame as the list makes it now, an Edit document: the frame its editable layer; the frames before and after above it, hidden and
+    """The frame under the bench's paint (the paint stays the top of the stack, editable), an Edit document: the frame its editable layer; the frames before and after above it, hidden and
     locked, for reference (left out when it is put back). The document names its session and frame (`meta.frames`). A frame put back
     before opens that document again. Returns its id."""
     import numpy as np
@@ -607,10 +618,10 @@ def open_in_edit(ws: Any, docs: Any, s: FrameSession, n: int) -> str:
         if e.on and e.kind == PICTURE and e.frames and e.frames[0] == n and docs.path_for(str(e.data.get("document_id"))).is_file():
             return str(e.data["document_id"])
     st = FrameStore(ws)
-    render_out(ws, s)
+    build_base(ws, s)
 
-    def rgba(k: int) -> np.ndarray:
-        with Image.open(st.frame_path(s, k)) as im:
+    def rgba(k: int) -> np.ndarray:                                      # FB4: the frame under the paint (the paint stays on top, editable)
+        with Image.open(st.dir(s.id) / "base" / f"{k:04d}.png") as im:
             return np.ascontiguousarray(np.asarray(im.convert("RGBA")))
     od = docs.create(f"{s.name} · frame {n}", s.size[0], s.size[1], base_pixels=rgba(n))
     refs = []
@@ -652,5 +663,183 @@ def put_back(ws: Any, ec: Any, docs: Any, s: FrameSession, doc_id: str) -> Frame
     buf = io.BytesIO()
     bg.convert("RGB").save(buf, "PNG")
     atomic_write_bytes(FrameStore(ws).dir(s.id) / e.data["file"], buf.getvalue())
-    render_frames(ws, ec, s, {n})
+    restack(ws, ec, s, {n})
+    return FrameStore(ws).save(s)
+
+
+def restack(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
+    """`base/` written again (the frame operations, the pictures and remakes over them), the project made again when paint sits on it, the
+    frames named made again."""
+    build_base(ws, s)
+    if any(x.kind in STROKES for x in s.edits) or s.ec_layer is not None:
+        with ec.op_lock:
+            build_project(ws, ec, s)
+            render_frames(ws, ec, s, frames)
+    else:
+        render_frames(ws, ec, s, frames)
+
+
+# ---- FB4: make again here — a model over a region and a range --------------------------------------------------------------------------
+
+def region_box(region: dict[str, Any], f: int) -> list[float]:
+    """The region's box [x, y, w, h] at frame `f`: its keys (frame → box) eased linearly between, held before the first and after the last."""
+    keys = sorted(region.get("keys") or [], key=lambda k: int(k["frame"]))
+    if not keys:
+        raise ValueError("draw the region on the frame first")
+    if f <= int(keys[0]["frame"]):
+        return [float(v) for v in keys[0]["box"]]
+    for k0, k1 in zip(keys, keys[1:]):
+        a, b = int(k0["frame"]), int(k1["frame"])
+        if a <= f <= b:
+            t = (f - a) / max(1, b - a)
+            return [float(x) + (float(y) - float(x)) * t for x, y in zip(k0["box"], k1["box"])]
+    return [float(v) for v in keys[-1]["box"]]
+
+
+def region_mask(box: list[float], w: int, h: int, feather: float) -> "Any":
+    """The region at a frame as a weight (H×W, 0–1): 1 inside, ramping to 0 over `feather` pixels *inward* from the box's edge — outside the
+    box the frame is exactly what it was."""
+    import numpy as np
+    x, y, bw, bh = box
+    xs = np.arange(w, dtype=np.float32) + 0.5
+    ys = np.arange(h, dtype=np.float32) + 0.5
+    dx = np.minimum(xs - x, x + bw - xs)
+    dy = np.minimum(ys - y, y + bh - ys)
+    d = np.minimum(dy[:, None], dx[None, :])
+    return np.clip(d / max(1.0, feather), 0.0, 1.0) if feather > 0 else (d > 0).astype(np.float32)
+
+
+def check_remake(s: FrameSession, e: FrameEdit) -> None:
+    """A remake the bench can run: a preset it offers, on the session's frames, its region inside the frame on every one of them."""
+    d = e.data
+    if d.get("preset") not in REMAKE_PRESETS:
+        raise ValueError(f"make again here with {', '.join(REMAKE_PRESETS)} — not {d.get('preset')!r}")
+    if len(e.frames) != 2 or not 0 <= e.frames[0] <= e.frames[1] < s.frames:
+        raise ValueError(f"the frames {e.frames} are not the session's (0–{s.frames - 1})")
+    if d["preset"] in ("face", "lipsync") and e.frames[1] - e.frames[0] < 4:
+        raise ValueError("the head is followed over frames: give it at least five")
+    for f in _range(e):
+        x, y, bw, bh = region_box(d.get("region") or {}, f)
+        if bw < 16 or bh < 16 or x < -1 or y < -1 or x + bw > s.size[0] + 1 or y + bh > s.size[1] + 1:
+            raise ValueError(f"the region at frame {f} is not inside the frame (or smaller than 16 px a side)")
+
+
+def laid_speakers(ws: Any, s: FrameSession) -> list[dict[str, Any]]:
+    """The speakers whose lines are laid on the shot's lanes (Post's composition): id (the profile), name, how many lines."""
+    from .compositions import CompositionStore
+    from .finals import FinalStore
+    from .story import StoryStore
+    f = FinalStore(ws).get(s.source.final_id)
+    cs = CompositionStore(ws)
+    c = cs.get(f) if f is not None else None
+    if c is None:
+        return []
+    names = {p.id: p.name for p in StoryStore(ws).profiles()}
+    out: dict[str, dict[str, Any]] = {}
+    for a in c.audio:
+        if a.speaker:
+            e = out.setdefault(a.speaker, {"id": a.speaker, "name": names.get(a.speaker, a.speaker), "lines": 0})
+            e["lines"] += 1
+    return list(out.values())
+
+
+def remake_lines(ws: Any, s: FrameSession, a: int, b: int, speaker: str | None) -> tuple[str, list[dict[str, Any]]]:
+    """Lip-sync's lines for a remake of frames a–b: the speaker's lines as laid on the composition's lanes, timed from the range's first
+    frame (a line starting before it is read from where the range starts)."""
+    from .compositions import CompositionStore
+    from .finals import FinalStore
+    f = FinalStore(ws).get(s.source.final_id)
+    cs = CompositionStore(ws)
+    c = cs.get(f) if f is not None else None
+    if c is None:
+        raise ValueError("the shot's composition is gone: no line to speak")
+    laid = [t for t in cs.audio_timing(f, c) if t.get("path")]
+    who = sorted({t.get("speaker") for t in laid if t.get("speaker")})
+    speaker = speaker or (who[0] if len(who) == 1 else None)
+    if speaker is None:
+        raise ValueError(f"say whose lines move the mouth: {len(who)} speakers have lines laid" if who else "no line is laid on the shot's lanes")
+    t0, t1 = a / s.rate, (b + 1) / s.rate
+    root = Path(ws.path).resolve()
+    out = []
+    for t in laid:
+        if t.get("speaker") != speaker or float(t["out"]) <= t0 or float(t["in"]) >= t1:
+            continue
+        # the file's sample at time t of the shot is t − start: counted from the range's first frame, start moves by as much (a line begun
+        # before the range is read from where the range starts)
+        out.append({"path": Path(t["path"]).resolve().relative_to(root).as_posix(), "t_in": round(max(0.0, float(t["in"]) - t0), 4),
+                    "t_out": round(min(t1, float(t["out"])) - t0, 4), "start": round(float(t.get("start", 0.0)) - t0, 4), "text": t.get("text") or "",
+                    "asset_id": t.get("asset_id")})
+    if not out:
+        raise ValueError("none of that speaker's lines plays in these frames")
+    return speaker, out
+
+
+def remake_recipe(ws: Any, s: FrameSession, e: FrameEdit, variant: str = "full") -> dict[str, Any]:
+    """The remake's first job — the same recipe the Post graph's *A pass over frames* sends (nodegraph.kinds.video_pass_recipe), over the
+    range's frames under the paint, written into the run's own folder: Repair's area the region's bounds over the range; the face's person
+    the region's centre at its first frame."""
+    from .nodegraph.kinds import VideoPassProps, video_pass_recipe
+    d = e.data
+    a, b = e.frames[0], e.frames[1]
+    st = FrameStore(ws)
+    run = f"frames/{s.id}/{d['dir']}"
+    inp = st.dir(s.id) / d["dir"] / "in"
+    shutil.rmtree(inp, ignore_errors=True)
+    build_base(ws, s)
+    frames = []
+    for i, f in enumerate(range(a, b + 1)):
+        _link(st.dir(s.id) / "base" / f"{f:04d}.png", inp / f"{i:04d}.png")
+        frames.append(f"{run}/in/{i:04d}.png")
+    boxes = [region_box(d["region"], f) for f in range(a, b + 1)]
+    x0, y0 = min(bx[0] for bx in boxes), min(bx[1] for bx in boxes)
+    x1, y1 = max(bx[0] + bx[2] for bx in boxes), max(bx[1] + bx[3] for bx in boxes)
+    props: dict[str, Any] = {"preset": d["preset"], "strength": float(d.get("strength", 0.10)), "seed": int(d.get("seed", 0)), "words": d.get("words") or None}
+    if d["preset"] == "repair":
+        props["area"] = [max(0.0, x0), max(0.0, y0), min(float(s.size[0]), x1) - max(0.0, x0), min(float(s.size[1]), y1) - max(0.0, y0)]
+    if d["preset"] in ("face", "lipsync"):
+        bx = boxes[0]
+        props |= {"pick": [bx[0] + bx[2] / 2, bx[1] + bx[3] / 2, 0], "ref_asset": d.get("ref_asset")}
+    prepared: dict[str, Any] = {"frames": frames, "rate": s.rate, "into": f"{run}/res"}
+    if d["preset"] == "lipsync":
+        props["mouth"] = d.get("mouth", "head")
+        speaker, lines = remake_lines(ws, s, a, b, d.get("speaker"))
+        prepared |= {"lines": lines, "speaker": speaker}
+    return video_pass_recipe(VideoPassProps.model_validate(props), {}, prepared, variant)
+
+
+def finish_remake(ws: Any, ec: Any, s: FrameSession, eid: str, result: list[str]) -> FrameSession:
+    """The remake's frames back: each composited over the frame it was made from, inside the region only (its feather ramping inward), as
+    `out/<frame>.png` of the run; the remake done, standing for its frames; the stack made again."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from .fsio import atomic_write_bytes
+    e = next((x for x in s.edits if x.id == eid), None)
+    if e is None:
+        raise KeyError(f"no edit {eid}")
+    st = FrameStore(ws)
+    a, b = e.frames[0], e.frames[1]
+    if len(result) < b - a + 1:
+        raise ValueError(f"the model made {len(result)} frames for {b - a + 1}")
+    d = st.dir(s.id) / e.data["dir"]
+    w, h = s.size
+    for i, f in enumerate(range(a, b + 1)):
+        with Image.open(d / "in" / f"{i:04d}.png") as im:
+            under = np.asarray(im.convert("RGB"), np.float32)
+        with Image.open(Path(ws.path) / result[i]) as im:
+            im = im.convert("RGB")
+            made = np.asarray(im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS), np.float32)
+        m = region_mask(region_box(e.data["region"], f), w, h, float(e.data.get("feather", 12)))[..., None]
+        buf = io.BytesIO()
+        Image.fromarray(np.clip(np.rint(made * m + under * (1 - m)), 0, 255).astype(np.uint8)).save(buf, "PNG")
+        atomic_write_bytes(d / "out" / f"{f:04d}.png", buf.getvalue())
+    e.data["status"], e.data["error"] = "done", None
+    restack(ws, ec, s, set(_range(e)))
+    return st.save(s)
+
+
+def fail_remake(ws: Any, s: FrameSession, eid: str, why: str) -> FrameSession:
+    e = next((x for x in s.edits if x.id == eid), None)
+    if e is not None:
+        e.data["status"], e.data["error"] = "failed", why[:400]
     return FrameStore(ws).save(s)

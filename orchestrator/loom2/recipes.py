@@ -694,13 +694,15 @@ def inside_project(path: str) -> bool:
 
 
 _GRAPH_ID = re.compile(r"grf_[A-Za-z0-9_]{1,40}")
+_BENCH_RUN = re.compile(r"frames/frs_[0-9a-f]{8}/runs/edt_[0-9a-f]{8}/.+")
 
 
 def node_folder(path: str) -> bool:
     """JF1 (review J1): a graph node's own folder (`graphs/grf_…/<node>/…`) — the only place a pass over frames writes, and the folder its
-    finisher empties first, so never the project, a top-level folder or a graph's own record."""
+    finisher empties first, so never the project, a top-level folder or a graph's own record. FB4 (D222): or a Frames bench run's own folder
+    (`frames/frs_…/runs/edt_…/…`), a *make again here* writing there."""
     parts = path.split("/")
-    return inside_project(path) and len(parts) >= 4 and parts[0] == "graphs" and bool(_GRAPH_ID.fullmatch(parts[1]))
+    return inside_project(path) and ((len(parts) >= 4 and parts[0] == "graphs" and bool(_GRAPH_ID.fullmatch(parts[1]))) or bool(_BENCH_RUN.fullmatch(path)))
 
 
 class LineAt(BaseModel):

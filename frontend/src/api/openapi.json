@@ -24906,6 +24906,31 @@
         "title": "RefsSuggest",
         "type": "object"
       },
+      "RegionKey": {
+        "properties": {
+          "box": {
+            "description": "[x, y, w, h] in the frame's pixels.",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Box",
+            "type": "array"
+          },
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame",
+          "box"
+        ],
+        "title": "RegionKey",
+        "type": "object"
+      },
       "Released": {
         "properties": {
           "released": {
@@ -24920,6 +24945,114 @@
           "released"
         ],
         "title": "Released",
+        "type": "object"
+      },
+      "RemakeBody": {
+        "description": "FB4: make a region of a range again with a model — the frames under the paint, the region's boxes eased between their keys.",
+        "properties": {
+          "feather": {
+            "default": 12.0,
+            "description": "How far in from the region's edge the new frames fade in (pixels); outside the region the frames are exactly as they were.",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Feather",
+            "type": "number"
+          },
+          "frames": {
+            "description": "The first and last frame made again.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Frames",
+            "type": "array"
+          },
+          "keys": {
+            "description": "The region at some frames; between two keys it moves evenly, before the first and after the last it stays.",
+            "items": {
+              "$ref": "#/components/schemas/RegionKey"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Keys",
+            "type": "array"
+          },
+          "mouth": {
+            "default": "head",
+            "enum": [
+              "head",
+              "model"
+            ],
+            "title": "Mouth",
+            "type": "string"
+          },
+          "preset": {
+            "enum": [
+              "repair",
+              "cleanup",
+              "face",
+              "lipsync"
+            ],
+            "title": "Preset",
+            "type": "string"
+          },
+          "ref_asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Face / Lip-sync: the face made from this Bin picture (none: the person's own).",
+            "title": "Ref Asset"
+          },
+          "seed": {
+            "default": 0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lip-sync: whose lines move the mouth (blank: the only speaker).",
+            "title": "Speaker"
+          },
+          "strength": {
+            "default": 0.1,
+            "maximum": 0.9,
+            "minimum": 0.02,
+            "title": "Strength",
+            "type": "number"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "preset",
+          "frames",
+          "keys"
+        ],
+        "title": "RemakeBody",
         "type": "object"
       },
       "RenderSettings": {
@@ -28523,6 +28656,45 @@
           }
         },
         "title": "SpawnBody",
+        "type": "object"
+      },
+      "Speaker": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lines"
+        ],
+        "title": "Speaker",
+        "type": "object"
+      },
+      "SpeakerList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Speaker"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SpeakerList",
         "type": "object"
       },
       "Stage": {
@@ -40491,7 +40663,7 @@
     },
     "/frames/{sid}/edit-frame": {
       "post": {
-        "description": "FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference.",
+        "description": "FB3: the frame as the list makes it now under the paint, opened as an Edit document — its neighbours beside it, hidden, for reference.",
         "operationId": "frames_edit_frame_frames__sid__edit_frame_post",
         "parameters": [
           {
@@ -40834,6 +41006,59 @@
         ]
       }
     },
+    "/frames/{sid}/remakes": {
+      "post": {
+        "description": "FB4: make again here — a region of a range through Repair, Clean up, Face or Lip-sync (the Post graph's pass over frames, one job\non the GPU at a time through the queue); the result composited inside the region and standing for those frames under the paint.",
+        "operationId": "frames_remake_frames__sid__remakes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemakeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Remake",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
     "/frames/{sid}/sound.wav": {
       "get": {
         "description": "The shot's lines mixed over the session's length (404 when no line plays).",
@@ -40870,6 +41095,49 @@
           }
         },
         "summary": "Frames Sound",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/speakers": {
+      "get": {
+        "description": "FB4: whose lines are laid on the shot's lanes — Lip-sync's choice of speaker.",
+        "operationId": "frames_speakers_frames__sid__speakers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeakerList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Speakers",
         "tags": [
           "frames"
         ]

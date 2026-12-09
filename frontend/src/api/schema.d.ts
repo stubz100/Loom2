@@ -1933,7 +1933,7 @@ export interface paths {
         put?: never;
         /**
          * Frames Edit Frame
-         * @description FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference.
+         * @description FB3: the frame as the list makes it now under the paint, opened as an Edit document — its neighbours beside it, hidden, for reference.
          */
         post: operations["frames_edit_frame_frames__sid__edit_frame_post"];
         delete?: never;
@@ -2027,6 +2027,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frames/{sid}/remakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Remake
+         * @description FB4: make again here — a region of a range through Repair, Clean up, Face or Lip-sync (the Post graph's pass over frames, one job
+         *     on the GPU at a time through the queue); the result composited inside the region and standing for those frames under the paint.
+         */
+        post: operations["frames_remake_frames__sid__remakes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/frames/{sid}/sound.wav": {
         parameters: {
             query?: never;
@@ -2039,6 +2060,26 @@ export interface paths {
          * @description The shot's lines mixed over the session's length (404 when no line plays).
          */
         get: operations["frames_sound_frames__sid__sound_wav_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/speakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frames Speakers
+         * @description FB4: whose lines are laid on the shot's lanes — Lip-sync's choice of speaker.
+         */
+        get: operations["frames_speakers_frames__sid__speakers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -15802,10 +15843,75 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** RegionKey */
+        RegionKey: {
+            /**
+             * Box
+             * @description [x, y, w, h] in the frame's pixels.
+             */
+            box: number[];
+            /** Frame */
+            frame: number;
+        };
         /** Released */
         Released: {
             /** Released */
             released: string[];
+        };
+        /**
+         * RemakeBody
+         * @description FB4: make a region of a range again with a model — the frames under the paint, the region's boxes eased between their keys.
+         */
+        RemakeBody: {
+            /**
+             * Feather
+             * @description How far in from the region's edge the new frames fade in (pixels); outside the region the frames are exactly as they were.
+             * @default 12
+             */
+            feather?: number;
+            /**
+             * Frames
+             * @description The first and last frame made again.
+             */
+            frames: number[];
+            /**
+             * Keys
+             * @description The region at some frames; between two keys it moves evenly, before the first and after the last it stays.
+             */
+            keys: components["schemas"]["RegionKey"][];
+            /**
+             * Mouth
+             * @default head
+             * @enum {string}
+             */
+            mouth?: "head" | "model";
+            /**
+             * Preset
+             * @enum {string}
+             */
+            preset: "repair" | "cleanup" | "face" | "lipsync";
+            /**
+             * Ref Asset
+             * @description Face / Lip-sync: the face made from this Bin picture (none: the person's own).
+             */
+            ref_asset?: string | null;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Speaker
+             * @description Lip-sync: whose lines move the mouth (blank: the only speaker).
+             */
+            speaker?: string | null;
+            /**
+             * Strength
+             * @default 0.1
+             */
+            strength?: number;
+            /** Words */
+            words?: string | null;
         };
         /**
          * RenderSettings
@@ -17240,6 +17346,20 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /** Speaker */
+        Speaker: {
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: number;
+            /** Name */
+            name: string;
+        };
+        /** SpeakerList */
+        SpeakerList: {
+            /** Items */
+            items: components["schemas"]["Speaker"][];
         };
         /** Stage */
         Stage: {
@@ -23360,6 +23480,41 @@ export interface operations {
             };
         };
     };
+    frames_remake_frames__sid__remakes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemakeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     frames_sound_frames__sid__sound_wav_get: {
         parameters: {
             query?: never;
@@ -23378,6 +23533,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_speakers_frames__sid__speakers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeakerList"];
                 };
             };
             /** @description Validation Error */

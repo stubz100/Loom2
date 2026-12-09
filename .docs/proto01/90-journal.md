@@ -19438,3 +19438,37 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
     document; SC3c's picture-set scenario passed this time);
   - typecheck, build, lint, the audits and the OpenAPI check: clean.
 - No GPU job. Screenshots: `proto03_frames/img/fb3-1…2`.
+
+## 2026-12-09 09:23 — FB4: make again here on the Frames bench (D222; proto03_frames 03 §8)
+
+- **The region:** the Region tool's box drawn on the frame. A box at another frame makes it move evenly between the two; the strip marks
+  the boxed frames.
+- ***Make again here ▶*** covers the range (or the frame shown) and runs Repair, Clean up, Face or Lip-sync. It is the Post graph's
+  *A pass over frames* (`video_pass_recipe`), through the Queue, one GPU job at a time.
+  - It reads the frames under the paint, in the run's own folder (`frames/<id>/runs/<edit>/`; `node_folder` takes it).
+  - Repair's area is the region's bounds; Face and Lip-sync pick the region's centre.
+  - Lip-sync reads the speaker's laid lines from the range's first frame (`GET /frames/{sid}/speakers`).
+  - The orchestrator follows the chain; reading the session resumes a lost follow. A running remake refuses to be switched off or
+    removed (409).
+- **What comes back** is laid inside the region only, fading in from its edge; outside, the frame is exactly what it was. It is a
+  *Made again* entry of the list.
+- **The stack, settled:** the frames opened → the frame operations → pictures and remakes (`base/`) → the paint → `out/`.
+  - FB3's picture now sits under the paint, and *Open in Edit* opens the frame under the paint.
+  - `restack` rebuilds after every change.
+  - Pass labels moved to `suites/animate/passChoices.ts`, shared with Post.
+- **Rig** (`engine/spikes/fb4_rig.py`, Followed shot 2, 161 frames at 1216×704, one GPU job at a time; `out/fb4`):
+  - Repair, frames 10–17 (the sandwich board): VACE 89 s, 8.9 GB.
+  - Face, 40–79, two boxes, her hero picture: SDPose 57 s + Animate 152 s, 9.0 GB peak, 215 s in all.
+  - Lip-sync, 40–79, the line laid at 3.0 s: SDPose 52 s + S2V 191 s + Animate 148 s, 9.4 GB peak, 397 s in all.
+  - 0 px changed outside every region; every frame inside changed; the 121 untouched frames byte for byte as opened.
+  - A real-EffectCraft brush stroke over the lip-sync changed only its own 576 px. Written back as a Post step.
+  - By eye: Repair removed the board cleanly. Face shows a soft seam where the box cuts the scarf. Lip-sync drew a hand over her mouth,
+    the PO5c fault again: confined to the region, not tuned (D221); the list's entry, the seed, a smaller region or the clone are the
+    tools.
+- **Checks:**
+  - offline 1124 passed (`test_frames_bench_fb4`: the region eased and feathered, the refusals, the recipe as submitted, the frames under
+    a hold read, composited, painted over, switched, written back; the follower over a chain and a failure; route snapshot +2);
+  - Vitest 920;
+  - e2e 124/124 alone (the FB4 scenario: two boxes, Repair over 2–4 on the fake engine, done, switched off and on);
+  - typecheck, build, lint, the audits and the OpenAPI check: clean.
+- Screenshots: `proto03_frames/img/fb4-1…3`.

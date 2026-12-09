@@ -13,7 +13,7 @@ D-number first.
 | **FB1 · paint and clone** ✓ 2026-12-09 07:32 | Brush, Clone Stamp, Eraser on a frame or a range; clone from another frame (time shift) or from the stack below | EffectCraft Paint (`paint.stroke`, `paint.options`) in the pinned 0.12.0 (f36b2b3e has it) — the first loom2 use of it | ≈ 3 days |
 | **FB2 · frames** ✓ 2026-12-09 08:03 | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
 | **FB3 · Edit and back** ✓ 2026-12-09 08:33 | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
-| **FB4 · make again here** | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
+| **FB4 · make again here** ✓ 2026-12-09 09:13 | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
 | **E82 · spike** | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
 | **FB5 · lip-sync frame by frame** | The words on the frames, the mouth lane, the character's mouth chart (World), the three ways from the lane to the picture, slip | FB1–FB4, E82's answers | ≈ 5 days + rig |
 | **FB6 · the other sources** | The bench opened from a Post-graph node, a Clay take and a Bin clip, each writing back where 02 §5 says | FB0's source table | ≈ 2–3 days |
@@ -157,3 +157,54 @@ Run on a copy of E76's *Followed*, shot 2, Nora's line from PO5c-3, one GPU job 
   put back, the next.
 - Screenshots: `img/fb3-1-frame-in-edit.jpg` (World's Edit, the references hidden, *Put back into Frames*), `img/fb3-2-put-back.jpg` (the
   bench on frame 2, the Picture entry).
+
+## 8. FB4 as built (2026-12-09)
+
+- **The region** is the Region tool's box, drawn on the frame (the toolbar, *R*, or *Draw* in the section). A box at another frame makes
+  the region move evenly between the two; it holds still before the first box and after the last (`region_box`, `regionAt` in the
+  frontend). The strip marks the frames with a box; *Clear the region* removes them all. Roto (`roto.propagate`) is left for later: a
+  box per key covered every case the rig needed.
+- ***Make again here ▶*** (Properties' *Make again here* section, and the strip's right-click) covers the range picked, or else the frame
+  shown. It runs one of four models:
+  - **Repair** and **Clean up**, with their words and strength;
+  - **Face**, the face made from a Bin picture dropped on *face from*, or else their own;
+  - **Lip-sync**: whose lines (`GET /frames/{sid}/speakers`, the speakers laid on the shot's lanes), the mouth (the talking head or the
+    lip-sync model);
+  - all four take the feather and the seed.
+  It is the Post graph's *A pass over frames* (`video_pass_recipe`), unchanged: one job, or Face's and Lip-sync's chain, in the Queue,
+  one at a time on the GPU.
+  - The frames it reads are the list's, **under the paint**, copied to the run's own folder (`frames/<id>/runs/<edit>/in/`); the model
+    writes into `res/` (`recipes.node_folder` takes a bench run's folder now, as a graph node's).
+  - Repair's area is the region's bounds over the range. Face and Lip-sync pick the person at the region's centre on its first frame.
+  - Lip-sync's lines are the speaker's as laid on the composition's lanes, read from the range's first frame: a line that began
+    earlier is read from where the range starts (`start` moves by as much).
+  - The orchestrator follows the chain (`next_job_id`). Reading the session picks up a follow the orchestrator lost (a restart).
+    While a remake runs it can't be switched off or removed (409), and the bench looks again every two seconds.
+- **What comes back** (`finish_remake`): each frame laid over the frame it was made from, **inside the region only**, fading in over
+  the feather from the box's edge inward. Outside the box the frame is exactly what it was. The result is a **Made again** entry of the
+  list (`remake`: preset, region, status, the reason when it failed), kept in `runs/<edit>/out/`.
+- **The stack, bottom up** (FB4 settles it): the frames opened → the frame operations (`frame_map`) → pictures from Edit and remakes, the
+  last one on in the list for each frame (`overrides`), together `base/` → the paint (the project imports `base/`) → `out/`.
+  - This changes FB3's rule: a picture no longer sits over the paint. *Open frame N in Edit* now opens the frame under the paint, and
+    the picture goes back under it.
+  - Every change rebuilds `base/` and then the project when paint sits on it (`restack`).
+- **Rig** (`engine/spikes/fb4_rig.py`, on a copy of E76's *Followed* shot 2, 161 frames at 1216×704; the stack from Nora down opened in
+  4.7 s; one GPU job at a time):
+
+  | Remake | Frames | Jobs (wall, VRAM peak) | Total | Outside the region | Inside |
+  | --- | --- | --- | --- | --- | --- |
+  | Repair, the sandwich board | 10–17 | VACE 89 s, 8.9 GB | 91 s | 0 px changed | 8/8 frames changed (mean 33.9 levels) |
+  | Face, Nora's head (two boxes), her hero picture | 40–79 | SDPose 57 s, 3.1 GB · Animate 152 s, 9.0 GB | 215 s | 0 px | 40/40 (9.9) |
+  | Lip-sync, *Wait. I know this street.* laid at 3.0 s | 40–79 | SDPose 52 s, 4.5 GB · S2V 191 s, 9.4 GB · Animate 148 s, 8.2 GB | 397 s | 0 px | 40/40 (9.7) |
+
+  - The 121 frames no remake touched came out byte for byte as opened.
+  - A brush stroke on frame 45 rendered by the real EffectCraft over the lip-sync changed only the stroke's own pixels (576 px, inside
+    its 60×10 box): the paint sits on top.
+  - Written back as a step of the Post (`proc_…`).
+  - **By eye** (`img/fb4-3-rig-sheet.jpg`):
+    - Repair removed the board cleanly.
+    - Face remade the face. The scarf shows a soft seam where the box's lower edge cuts it; a taller box avoids it.
+    - Lip-sync drew a hand over her mouth, the PO5c fault again. The bench confined it to the region. Per D221 nothing was tuned: the
+      entry can be switched off, run with another seed or a smaller region, or the hand cloned away (FB1).
+- Screenshots: `img/fb4-1-region.jpg` (the region between its keys, the section), `img/fb4-2-made-again.jpg` (the entry done, the
+  frames back inside the region), `img/fb4-3-rig-sheet.jpg` (the rig: before and after, three frames of each remake).

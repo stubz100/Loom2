@@ -1330,9 +1330,10 @@ async def finish_frames_pass(job: JobRecord, recipe: LayerPass, paths: list[Path
     if len(paths) != n:
         raise ValueError(f"the pass returned {len(paths)} frames for {n}")
     out = (q.ws.path / (recipe.into or "")).resolve()                 # the node's folder — the job's own work folder is swept after it
-    graphs = (q.ws.path / "graphs").resolve()                          # JF1 (review J1): emptied below — a node's folder only, checked again
-    if not (recipe.into and node_folder(recipe.into) and out.is_relative_to(graphs) and len(out.relative_to(graphs).parts) >= 3):
-        raise ValueError(f"the pass's result goes into a graph node's folder (graphs/grf_…/<node>/…), not {recipe.into!r}")
+    graphs, bench = (q.ws.path / "graphs").resolve(), (q.ws.path / "frames").resolve()   # JF1 (review J1): emptied below — checked again
+    if not (recipe.into and node_folder(recipe.into) and ((out.is_relative_to(graphs) and len(out.relative_to(graphs).parts) >= 3)
+                                                          or (out.is_relative_to(bench) and len(out.relative_to(bench).parts) >= 4))):   # FB4: a bench run's folder
+        raise ValueError(f"the pass's result goes into a graph node's folder (graphs/grf_…/<node>/…) or a Frames run's, not {recipe.into!r}")
 
     def write() -> list[str]:
         shutil.rmtree(out, ignore_errors=True)

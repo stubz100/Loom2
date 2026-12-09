@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { layerOf } from '../../frame/router'
 import { LAYERS } from '../layers'
-import { editedFrames, frameAt, nextFrame, onionFrames, rangeOf, rgb01, slipFrom, strokeFrames, thin, toFramePx, type FrameSession } from './framesStore'
+import { boxFrom, editedFrames, frameAt, nextFrame, onionFrames, rangeOf, regionAt, remaking, rgb01, slipFrom, strokeFrames, thin, toFramePx, withKey, type FrameSession, type RegionKey } from './framesStore'
 
 describe('FB0: the Frames bench', () => {
   it('picks a range either way, inside the sequence', () => {
@@ -53,5 +53,21 @@ describe('FB0: the Frames bench', () => {
     expect(slipFrom([6, 7], 0, 10)).toBeNull()
     const s = { edits: [{ id: 'a', kind: 'hold', on: true, frames: [3, 5], data: {} }, { id: 'b', kind: 'brush', on: false, frames: [8, 8], data: {} }] } as unknown as FrameSession
     expect([...editedFrames(s)].sort()).toEqual([3, 4, 5])
+  })
+  it('FB4: the region moves evenly between its keys, held before the first and after the last (as the orchestrator eases it)', () => {
+    const keys: RegionKey[] = [{ frame: 6, box: [50, 30, 40, 60] }, { frame: 2, box: [10, 10, 40, 40] }]
+    expect(regionAt(keys, 0)).toEqual([10, 10, 40, 40])
+    expect(regionAt(keys, 4)).toEqual([30, 20, 40, 50])
+    expect(regionAt(keys, 9)).toEqual([50, 30, 40, 60])
+    expect(regionAt([], 3)).toBeNull()
+    expect(withKey(keys, 2, [0, 0, 20, 20]).map((k) => [k.frame, k.box[2]])).toEqual([[2, 20], [6, 40]])   // a key at a frame replaced, in order
+  })
+  it('FB4: a box dragged either way, kept inside the frame; a remake with the model', () => {
+    expect(boxFrom([60, 50], [20, 10], [160, 128])).toEqual([20, 10, 40, 40])
+    expect(boxFrom([150, 120], [200, 200], [160, 128])).toEqual([150, 120, 10, 8])
+    const s = (status: string) => ({ edits: [{ id: 'a', kind: 'remake', on: true, frames: [1, 4], data: { status } }] }) as unknown as FrameSession
+    expect(remaking(s('running'))).toBe(true)
+    expect(remaking(s('queued'))).toBe(true)
+    expect(remaking(s('done'))).toBe(false)
   })
 })

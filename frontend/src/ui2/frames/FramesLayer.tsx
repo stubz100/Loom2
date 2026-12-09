@@ -8,17 +8,21 @@ import { Help } from '../../frame/Help'
 import { Pane, Properties } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { NoProject } from '../NoProject'
-import { editedFrames, frameAt, frameUrl, nextFrame, onionFrames, rangeOf, slipFrom, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession } from './framesStore'
+import { boxFrom, editedFrames, frameAt, frameUrl, nextFrame, onionFrames, rangeOf, regionAt, REMAKE_PRESETS, remaking, slipFrom, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession, type RemakePreset } from './framesStore'
+import { onlyAssets, useDropTarget } from '../../frame/drag'
+import { passLabel, passStrength } from '../../suites/animate/passChoices'
 import { showMenu } from '../../frame/ContextMenu'
 import { PauseIcon } from './framesCommands'
 import '../world/world.css'
 import './frames.css'
 
 const STATE: Record<FrameSession['state'], string> = { opening: 'opening', ready: 'ready', failed: 'failed' }
-const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop', picture: 'Picture' }
+const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop', picture: 'Picture', remake: 'Made again' }
+const REMAKE_STATE: Record<string, string> = { queued: 'queued', running: 'with the model', done: 'done', failed: 'failed' }
 /** FB2: what an operation reads, after its frames in the list. */
-const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : e.kind === 'picture' ? ' (from Edit)' : '')
-const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
+const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : e.kind === 'picture' ? ' (from Edit)'
+  : e.kind === 'remake' ? ` (${passLabel(String(e.data?.preset))} · ${REMAKE_STATE[String(e.data?.status)] ?? String(e.data?.status)})` : '')
+const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.remake' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
 const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
 
 function Sessions() {
@@ -65,9 +69,31 @@ function DrawLayer({ s }: { s: FrameSession }) {
   const svg = useRef<SVGSVGElement | null>(null)
   const [at, setAt] = useState<[number, number] | null>(null)
   const [path, setPath] = useState<[number, number][] | null>(null)
+  const [drag, setDrag] = useState<[[number, number], [number, number]] | null>(null)   // FB4: a region's box being drawn
+  const frame = useFrames((x) => x.frame)
+  const keys = useFrames((x) => x.regionKeys)
   const active = tool !== 'look' || pick === 'waiting'
   if (!active) return null
   const px = (e: React.PointerEvent): [number, number] | null => { const r = svg.current?.getBoundingClientRect(); return r ? toFramePx(e.clientX, e.clientY, r, [s.size[0], s.size[1]]) : null }
+  const size: [number, number] = [s.size[0], s.size[1]]
+  if (tool === 'region') {
+    const shown = drag ? boxFrom(drag[0], drag[1], size) : regionAt(keys, frame)
+    const keyed = keys.some((k) => k.frame === frame)
+    return (
+      <svg ref={svg} className="fr-draw tool-region" data-testid="frames-draw" viewBox={`0 0 ${size[0]} ${size[1]}`} preserveAspectRatio="xMidYMid meet"
+        onPointerDown={(e) => { if (e.button !== 0 || busy) return; const p = px(e); if (!p) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag([p, p]) }}
+        onPointerMove={(e) => { if (!drag) return; const p = px(e); if (p) setDrag([drag[0], p]) }}
+        onPointerUp={() => {
+          if (!drag) return
+          const b = boxFrom(drag[0], drag[1], size)
+          setDrag(null)
+          if (b[2] >= 16 && b[3] >= 16) useFrames.getState().setKey(frame, b)
+          else useSession.getState().toast('Drag a box at least 16 px a side', 'info')
+        }}>
+        {shown && <rect x={shown[0]} y={shown[1]} width={shown[2]} height={shown[3]} className={`fr-region${keyed || drag ? ' keyed' : ''}`} data-region={shown.map(Math.round).join(',')} />}
+      </svg>
+    )
+  }
   return (
     <svg ref={svg} className={`fr-draw tool-${tool}${pick === 'waiting' ? ' picking' : ''}`} data-testid="frames-draw" viewBox={`0 0 ${s.size[0]} ${s.size[1]}`} preserveAspectRatio="xMidYMid meet"
       onPointerMove={(e) => { const p = px(e); setAt(p); if (p && path) setPath([...path, p]) }}
@@ -104,8 +130,10 @@ function ToolSection({ s }: { s: FrameSession }) {
     <div className="d-insp-sec fr-tool" data-testid="frames-tool" data-tool={tool}>
       <div className="d-insp-h">Tool <Help text="Draw on the frame. A stroke lasts the range picked on the strip when the frame shown is inside it, else the frame alone. Each stroke is an entry of the list below — switch it off or remove it there." /></div>
       <div className="fr-tools"><CommandButton id="frames.tool.look" active={tool === 'look'} /><CommandButton id="frames.tool.brush" active={tool === 'brush'} />
-        <CommandButton id="frames.tool.clone" active={tool === 'clone'} /><CommandButton id="frames.tool.eraser" active={tool === 'eraser'} /></div>
-      {tool !== 'look' && <>
+        <CommandButton id="frames.tool.clone" active={tool === 'clone'} /><CommandButton id="frames.tool.eraser" active={tool === 'eraser'} />
+        <CommandButton id="frames.tool.region" active={tool === 'region'} /></div>
+      {tool === 'region' && <div className="kv"><span>region</span><span className="hint">drag a box on the frame · see Make again here</span></div>}
+      {tool !== 'look' && tool !== 'region' && <>
         <div className="kv"><span>lasts</span><span data-lasts={`${a}-${b}`}>{a === b ? `frame ${a}` : `frames ${a}–${b} (the range)`}</span></div>
         {num('size', opts.diameter, 1, 2000, (n) => set({ diameter: n }), ' px')}
         {num('hardness', opts.hardness, 0, 100, (n) => set({ hardness: n }), ' %')}
@@ -185,6 +213,8 @@ function Strip({ s }: { s: FrameSession }) {
   const drag = useRef<number | null>(null)
   const cur = useRef<HTMLButtonElement | null>(null)
   const edited = editedFrames(s)
+  const keys = useFrames((x) => x.regionKeys)
+  const keyed = new Set(keys.map((k) => k.frame))
   useEffect(() => { cur.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [frame])
   useEffect(() => { const up = () => { drag.current = null }; window.addEventListener('pointerup', up); return () => window.removeEventListener('pointerup', up) }, [])
   return (
@@ -192,7 +222,7 @@ function Strip({ s }: { s: FrameSession }) {
       {Array.from({ length: s.frames }, (_, i) => {
         const inRange = !!range && i >= range[0] && i <= range[1]
         return (
-          <button key={i} ref={i === frame ? cur : undefined} type="button" role="option" aria-selected={i === frame} className={`fr-thumb${i === frame ? ' current' : ''}${inRange ? ' in-range' : ''}${edited.has(i) ? ' edited' : ''}`} data-frame={i}
+          <button key={i} ref={i === frame ? cur : undefined} type="button" role="option" aria-selected={i === frame} className={`fr-thumb${i === frame ? ' current' : ''}${inRange ? ' in-range' : ''}${edited.has(i) ? ' edited' : ''}${keyed.has(i) ? ' key' : ''}`} data-frame={i}
             title={`frame ${i} — drag across frames to pick a range`}
             onPointerDown={(e) => { if (e.button !== 0) return; drag.current = i; useFrames.getState().setPlaying(false); useFrames.getState().setRange(null); useFrames.getState().setFrame(i) }}
             onPointerEnter={() => { if (drag.current !== null && drag.current !== i) useFrames.getState().setRange(rangeOf(drag.current, i, s.frames)) }}>
@@ -227,7 +257,60 @@ function FramesSection({ s }: { s: FrameSession }) {
         <span className="hint">{slipTo === null ? 'past the ends' : `reads ${slipTo}–${slipTo + r[1] - r[0]}`}</span></span></div>
       <div className="kv"><span>drop</span><span><CommandButton id="frames.op.drop" text label="Drop and fill ▶" /></span></div>
       <div className="kv"><span>in Edit</span><span><CommandButton id="frames.edit" text label={`Open frame ${frame} in Edit`} />
-        <Help text="The frame as the list makes it now becomes an Edit document — every Edit tool on it, AI inpaint too; the frames before and after sit above it, hidden, to compare. In Edit, Put back into Frames brings it here: an entry of the list that stands for that frame." /></span></div>
+        <Help text="The frame as the list makes it now, under the paint, becomes an Edit document — every Edit tool on it, AI inpaint too; the frames before and after sit above it, hidden, to compare. In Edit, Put back into Frames brings it here: an entry of the list that stands for that frame, the bench's paint still over it." /></span></div>
+    </div>
+  )
+}
+
+/** FB4: make again here — the region (a box drawn at some frames, moving evenly between them) of the range picked (else the frame shown)
+ *  made again by a model: Repair and Clean up with their words and strength, Face and Lip-sync with the person's face (theirs, or from a
+ *  Bin picture) and, for Lip-sync, whose lines move the mouth. The frames read are the list's, under the paint. */
+function RemakeSection({ s }: { s: FrameSession }) {
+  const frame = useFrames((x) => x.frame)
+  const range = useFrames((x) => x.range)
+  const keys = useFrames((x) => x.regionKeys)
+  const o = useFrames((x) => x.remakeOpts)
+  const speakers = useFrames((x) => x.speakers)
+  const tool = useFrames((x) => x.tool)
+  const set = useFrames.getState().setRemake
+  const r: [number, number] = range ?? [frame, frame]
+  const face = o.preset === 'face' || o.preset === 'lipsync'
+  useEffect(() => { if (o.preset === 'lipsync') void useFrames.getState().loadSpeakers() }, [o.preset, s.id])
+  const { ref: dropRef, over } = useDropTarget((p) => onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image',
+    (p) => set({ ref: { id: p.items[0].id, label: p.label ?? p.items[0].id, thumb: p.thumb } }),
+    (p) => (onlyAssets(p) && p.items.length === 1 && p.items[0].media === 'image' ? { ok: true, label: 'Their face from this picture' } : { ok: false, reason: 'One picture of the character' }))
+  const shownSpeaker = o.speaker && speakers.some((x) => x.id === o.speaker) ? o.speaker : speakers.length === 1 ? speakers[0].id : ''
+  const short = face && r[1] - r[0] < 4
+  return (
+    <div className="d-insp-sec fr-remake" data-testid="frames-remake" data-preset={o.preset}>
+      <div className="d-insp-h">Make again here <Help text="A model makes the region of the range again: draw the region with the Region tool (a box at one frame, another box at a later frame and the region moves between them). The frames it reads are the list's as they are now, under the paint; what comes back is laid inside the region only, fading in from its edge, and stands for those frames — switch it off in the list to see them as before. It runs as a job in the Queue, one at a time on the GPU." /></div>
+      <div className="kv"><span>acts on</span><span data-acts={`${r[0]}-${r[1]}`}>{r[0] === r[1] ? `frame ${r[0]}` : `frames ${r[0]}–${r[1]}`}{short && <span className="hint"> · a face needs five frames or more</span>}</span></div>
+      <div className="kv"><span>region</span><span data-keys={keys.map((k) => k.frame).join(',')}>
+        {keys.length ? keys.map((k) => <span key={k.frame} className="fr-key"><button type="button" className="link" title="Show that frame" onClick={() => useFrames.getState().setFrame(k.frame)}>{k.frame}</button>
+          <button type="button" className="quiet" aria-label={`Remove the box at frame ${k.frame}`} title="Remove this box" onClick={() => useFrames.getState().removeKey(k.frame)}>×</button></span>)
+          : <span className="hint">none drawn</span>}
+        {tool !== 'region' && <CommandButton id="frames.tool.region" text label="Draw" />}<CommandButton id="frames.region.clear" /></span></div>
+      <label className="kv"><span>model</span><span><select aria-label="make again with" value={o.preset} onChange={(e) => { const p = e.target.value as RemakePreset; set({ preset: p, strength: passStrength(p) }) }}>
+        {REMAKE_PRESETS.map((p) => <option key={p} value={p}>{passLabel(p)}</option>)}</select></span></label>
+      {!face && <label className="kv"><span>strength</span><span><input type="number" aria-label="strength" min={0.02} max={0.9} step={0.01} value={o.strength}
+        onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) set({ strength: Math.max(0.02, Math.min(0.9, n)) }) }} /></span></label>}
+      <label className="kv"><span>words</span><span><input type="text" aria-label="words" placeholder={o.preset === 'repair' ? 'what fills the region' : 'optional'} maxLength={1000} value={o.words} onChange={(e) => set({ words: e.target.value })} /></span></label>
+      {face && <div ref={dropRef} className={`kv face-ref${over ? ' drop-over' : ''}`} data-face-ref={o.ref?.id}>
+        <span>face from</span><span>{o.ref ? <>{o.ref.thumb && <img className="face-ref-thumb" src={o.ref.thumb} alt="" />}{o.ref.label}
+          <button type="button" className="quiet" title="Their own face instead" onClick={() => set({ ref: null })}>Clear</button></> : 'their own face'}
+          <Help text="Drop a picture of the character from the Bin here and the face is made from it; else from their own face in the region at its first frame." /></span></div>}
+      {o.preset === 'lipsync' && <>
+        <label className="kv"><span>the lines of</span><span><select aria-label="whose lines" value={shownSpeaker} onChange={(e) => set({ speaker: e.target.value || null })}>
+          {speakers.length !== 1 && <option value="">{speakers.length ? 'pick the speaker' : 'no line laid'}</option>}
+          {speakers.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.lines} line{x.lines === 1 ? '' : 's'}</option>)}</select>
+          <Help text="The speaker's lines as laid on the shot's lanes in Post, timed from the range's first frame." /></span></label>
+        <label className="kv"><span>mouth</span><span><select aria-label="mouth" value={o.mouth} onChange={(e) => set({ mouth: e.target.value as 'head' | 'model' })}>
+          <option value="head">the talking head</option><option value="model">the lip-sync model</option></select></span></label>
+      </>}
+      <label className="kv"><span>feather</span><span><input type="number" aria-label="feather" min={0} max={200} value={o.feather} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) set({ feather: Math.max(0, Math.min(200, n)) }) }} /> px
+        <Help text="How far in from the region's edge the new frames fade in. Outside the region the frames stay exactly as they are." /></span></label>
+      <label className="kv"><span>seed</span><span><input type="number" aria-label="seed" min={0} value={o.seed} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) set({ seed: Math.max(0, n) }) }} /></span></label>
+      <div className="kv"><span /><span><CommandButton id="frames.remake" text label="Make again ▶" />{remaking(s) && <span className="hint"> · one with the model</span>}</span></div>
     </div>
   )
 }
@@ -248,15 +331,18 @@ function SessionPane() {
       </div>
       {s.state === 'ready' && <ToolSection s={s} />}
       {s.state === 'ready' && <FramesSection s={s} />}
+      {s.state === 'ready' && <RemakeSection s={s} />}
       <div className="d-insp-sec" data-testid="frames-edits">
         <div className="d-insp-h">Edits <Help text="The changes made on this session's frames, newest last: each lasts its frames, each switched on or off on its own (the frames it touched rendered again), each removable. Written back, the frames are as the list makes them." /></div>
         {s.edits.length ? <ul className="fr-edits">{s.edits.map((e, i) => {
           const fs = e.frames ?? []
+          const busyRemake = e.kind === 'remake' && ['queued', 'running'].includes(String(e.data?.status))
           return (
             <li key={e.id} className={`fr-edit${e.on ? '' : ' off'}`} data-edit={e.id} data-kind={e.kind}>
-              <input type="checkbox" aria-label={`edit ${i + 1} on`} checked={e.on} onChange={(x) => void useFrames.getState().switchEdit(e.id, x.target.checked)} />
+              <input type="checkbox" aria-label={`edit ${i + 1} on`} checked={e.on} disabled={busyRemake} onChange={(x) => void useFrames.getState().switchEdit(e.id, x.target.checked)} />
               <button type="button" className="link" title="Show its first frame" onClick={() => useFrames.getState().setFrame(fs[0] ?? 0)}>{EDIT_LABEL[e.kind] ?? e.kind} · {fs[0] === fs[1] ? `frame ${fs[0]}` : `${fs[0]}–${fs[1]}`}{editNote(e)}</button>
-              <button type="button" className="quiet danger" title="Remove the edit (its frames rendered again without it)" aria-label="Remove the edit" onClick={() => void useFrames.getState().removeEdit(e.id)}>×</button>
+              <button type="button" className="quiet danger" title="Remove the edit (its frames rendered again without it)" aria-label="Remove the edit" disabled={busyRemake} onClick={() => void useFrames.getState().removeEdit(e.id)}>×</button>
+              {e.kind === 'remake' && e.data?.status === 'failed' && <span className="error fr-why" title={String(e.data?.error ?? '')}>{String(e.data?.error ?? '')}</span>}
             </li>)
         })}</ul> : <span className="hint">none yet</span>}
       </div>

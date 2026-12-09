@@ -11,6 +11,7 @@ import type { components } from '../../api/schema'
 import { useSession } from '../../store/session'
 import { registerTransport } from './transport'
 import { contextSlot } from '../../store/contexts'
+import { passLabel, passStrength } from './passChoices'
 
 export type Side = 'half' | 'full'
 export const REST_MS = 300                 // the playhead still this long: the full frame
@@ -33,14 +34,7 @@ export type MaskView = 'lines' | 'fill'
 export type EditorTab = 'props' | 'masks' | 'effects' | 'passes'
 /** D118 (AE4a): a pass on a layer — the preset and its strength; AE4c: Face and Lip-sync (the head as its own layer, E29b; no strength). */
 export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail' | 'repair'   // D206 (PO3): detail; D207 (PO4a): repair
-/** K1d (D210, proto03 11): a pass's name, hint and own strength are `PassBody.preset`'s declared choices (orchestrator/loom2/routes/finals.py). */
-type PassChoice = { value: string; label: string; hint?: string | null; sets?: { strength?: number } | null }
-const passChoices = (): PassChoice[] => ((useSession.getState().capabilities?.params?.pass ?? []).find((d) => d.key === 'preset')?.options ?? []) as unknown as PassChoice[]
-export const passLabel = (preset: string): string => passChoices().find((c) => c.value === preset)?.label ?? preset
-export const passStrength = (preset: string): number => {
-  const own = passChoices().find((c) => c.value === preset)?.sets?.strength
-  return own ?? Number((useSession.getState().capabilities?.params?.pass ?? []).find((d) => d.key === 'strength')?.default ?? 0.1)
-}
+export { passLabel, passStrength }                         // FB4: in a module of their own (passChoices.ts — the Frames bench reads them too)
 export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
 export type PassScope = 'layer' | 'below'

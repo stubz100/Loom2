@@ -40,7 +40,7 @@ export function frameUrl(s: FrameSession, n: number, which: 'in' | 'out' = 'out'
 }
 
 // ---- FB1: paint, clone, erase ----
-export type Tool = 'look' | 'brush' | 'clone' | 'eraser'
+export type Tool = 'look' | 'brush' | 'clone' | 'eraser' | 'region'
 export interface ToolOptions {
   diameter: number; hardness: number; opacity: number
   color: string                                  // brush: #rrggbb
@@ -85,6 +85,40 @@ export function slipFrom(range: [number, number], d: number, n: number): number 
   return from < 0 || from + (range[1] - range[0]) > n - 1 || d === 0 ? null : from
 }
 
+// ---- FB4: make again here ----
+export type Box = [number, number, number, number]                 // x, y, w, h in the frame's pixels
+export interface RegionKey { frame: number; box: Box }
+export type RemakePreset = 'repair' | 'cleanup' | 'face' | 'lipsync'
+export const REMAKE_PRESETS: RemakePreset[] = ['repair', 'cleanup', 'face', 'lipsync']
+export interface RemakeOptions { preset: RemakePreset; strength: number; feather: number; words: string; seed: number
+  ref: { id: string; label: string; thumb?: string } | null; speaker: string | null; mouth: 'head' | 'model' }
+export const DEFAULT_REMAKE: RemakeOptions = { preset: 'repair', strength: 0.1, feather: 12, words: '', seed: 0, ref: null, speaker: null, mouth: 'head' }
+
+/** The region's box at frame `f` — its keys eased evenly between, held before the first and after the last (frames_bench.region_box). */
+export function regionAt(keys: RegionKey[], f: number): Box | null {
+  const ks = [...keys].sort((a, b) => a.frame - b.frame)
+  if (!ks.length) return null
+  if (f <= ks[0].frame) return ks[0].box
+  for (let i = 0; i + 1 < ks.length; i++) {
+    const a = ks[i], b = ks[i + 1]
+    if (f >= a.frame && f <= b.frame) { const t = (f - a.frame) / Math.max(1, b.frame - a.frame); return a.box.map((v, j) => v + (b.box[j] - v) * t) as Box }
+  }
+  return ks[ks.length - 1].box
+}
+
+/** A box dragged from one point to another, inside the frame. */
+export function boxFrom(p: [number, number], q: [number, number], size: [number, number]): Box {
+  const x0 = Math.max(0, Math.min(p[0], q[0])), y0 = Math.max(0, Math.min(p[1], q[1]))
+  const x1 = Math.min(size[0], Math.max(p[0], q[0])), y1 = Math.min(size[1], Math.max(p[1], q[1]))
+  return [Math.round(x0), Math.round(y0), Math.round(x1 - x0), Math.round(y1 - y0)]
+}
+
+/** The keys with the one at `frame` set (replacing a key already there). */
+export const withKey = (keys: RegionKey[], frame: number, box: Box): RegionKey[] => [...keys.filter((k) => k.frame !== frame), { frame, box }].sort((a, b) => a.frame - b.frame)
+
+/** A remake still with the model (queued or running). */
+export const remaking = (s: FrameSession): boolean => s.edits.some((e) => e.kind === 'remake' && ['queued', 'running'].includes(String(e.data?.status)))
+
 /** #rrggbb → [r, g, b] in 0–1. */
 export const rgb01 = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
 export const soundUrl = (s: FrameSession): string => api.fileUrl(`/frames/${s.id}/sound.wav?v=${encodeURIComponent(s.updated_at)}`)
@@ -118,7 +152,19 @@ interface FramesState {
   /** FB3: back from Edit — the session shown again on the frame put back. */
   back: (sid: string, n: number) => Promise<void>
   removeEdit: (eid: string) => Promise<void>
+  /** FB4: the region (a box at some frames) and the model's settings; the region made again over the range picked (else the frame shown). */
+  regionKeys: RegionKey[]
+  remakeOpts: RemakeOptions
+  speakers: { id: string; name: string; lines: number }[]
+  setKey: (frame: number, box: Box) => void
+  removeKey: (frame: number) => void
+  clearRegion: () => void
+  setRemake: (o: Partial<RemakeOptions>) => void
+  loadSpeakers: () => Promise<void>
+  remake: () => Promise<boolean>
   load: () => Promise<void>
+  /** FB4: while a remake is with the model, the session looked at again every two seconds (its frames come back by themselves). */
+  watch: () => void
   openSession: (id: string) => Promise<void>
   /** From Post: the stack from a layer down (`below`) or the layer's own frames (`layer`); the bench shows it when it is ready. */
   openFrom: (finalId: string, layerId: string, scope: 'below' | 'layer') => Promise<FrameSession | null>
@@ -132,10 +178,39 @@ interface FramesState {
 }
 
 let poll: number | null = null
+let watcher: number | null = null
+const seenFailed = new Set<string>()
 
 export const useFrames = create<FramesState>()((set, get) => ({
   sessions: [], current: null, frame: 0, range: null, onion: 0, playing: false, busy: false, tool: 'look', opts: DEFAULT_OPTIONS, pickSource: 'off',
   opHold: 0, opFrom: 0, opSlip: 1,
+  regionKeys: [], remakeOpts: DEFAULT_REMAKE, speakers: [],
+  setKey: (frame, box) => set({ regionKeys: withKey(get().regionKeys, frame, box) }),
+  removeKey: (frame) => set({ regionKeys: get().regionKeys.filter((k) => k.frame !== frame) }),
+  clearRegion: () => set({ regionKeys: [] }),
+  setRemake: (o) => set({ remakeOpts: { ...get().remakeOpts, ...o } }),
+  loadSpeakers: async () => {
+    const s = get().current
+    if (!s) return
+    try { set({ speakers: (await unwrap(http.GET('/frames/{sid}/speakers', { params: { path: { sid: s.id } } }))).items }) } catch { set({ speakers: [] }) }
+  },
+  remake: async () => {
+    const st = get(), s = st.current, o = st.remakeOpts
+    if (!s || !st.regionKeys.length) return false
+    const frames = st.range ?? [st.frame, st.frame]
+    set({ busy: true })
+    try {
+      const lips = o.preset === 'lipsync', face = o.preset === 'face' || lips
+      const body = { preset: o.preset, frames, keys: st.regionKeys.map((k) => ({ frame: k.frame, box: k.box })), feather: o.feather, strength: o.strength, seed: o.seed,
+        words: o.words.trim() || null, ...(face ? { ref_asset: o.ref?.id ?? null } : {}), ...(lips ? { speaker: o.speaker, mouth: o.mouth } : {}) }
+      set({ current: await unwrap(http.POST('/frames/{sid}/remakes', { params: { path: { sid: s.id } }, body })) })
+      get().watch()
+      return true
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return false
+    } finally { set({ busy: false }) }
+  },
   setOp: (o) => set(o),
   frameOp: async (kind, arg) => {
     const st = get(), s = st.current
@@ -182,7 +257,8 @@ export const useFrames = create<FramesState>()((set, get) => ({
   setPickSource: (pickSource) => set({ pickSource }),
   stroke: async (points) => {
     const st = get(), s = st.current
-    if (!s || st.tool === 'look' || !points.length) return false
+    if (!s || st.tool === 'look' || st.tool === 'region' || !points.length) return false
+    const kind = st.tool
     let offset = st.opts.offset
     if (st.tool === 'clone' && Array.isArray(st.pickSource)) {                 // the source picked: the offset from this stroke's start
       offset = [st.pickSource[0] - points[0][0], st.pickSource[1] - points[0][1]]
@@ -191,7 +267,7 @@ export const useFrames = create<FramesState>()((set, get) => ({
     const o = get().opts
     set({ busy: true })
     try {
-      const body = { kind: st.tool, frames: strokeFrames(st.frame, st.range), points: thin(points).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]),
+      const body = { kind, frames: strokeFrames(st.frame, st.range), points: thin(points).map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]),
         diameter: o.diameter, hardness: o.hardness, opacity: o.opacity, ...(st.tool === 'brush' ? { color: rgb01(o.color) } : {}),
         ...(st.tool === 'clone' ? { source: o.source, offset } : {}) }
       const r = await unwrap(http.POST('/frames/{sid}/strokes', { params: { path: { sid: s.id } }, body }))
@@ -218,6 +294,23 @@ export const useFrames = create<FramesState>()((set, get) => ({
     catch (e) { useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
     finally { set({ busy: false }) }
   },
+  watch: () => {
+    if (watcher !== null) return
+    const tick = () => {
+      watcher = null
+      const s = get().current
+      if (!s || !remaking(s)) return
+      void unwrap(http.GET('/frames/{sid}', { params: { path: { sid: s.id } } })).then((x) => {
+        if (get().current?.id !== x.id) return
+        set({ current: x })
+        if (remaking(x)) watcher = window.setTimeout(tick, 2000)
+        else if (x.edits.some((e) => e.kind === 'remake' && e.data?.status === 'failed' && !seenFailed.has(e.id))) {
+          for (const e of x.edits) if (e.kind === 'remake' && e.data?.status === 'failed' && !seenFailed.has(e.id)) { seenFailed.add(e.id); useSession.getState().toast(`Make again failed: ${String(e.data?.error ?? '')}`, 'error') }
+        }
+      }).catch(() => { watcher = window.setTimeout(tick, 4000) })
+    }
+    watcher = window.setTimeout(tick, 2000)
+  },
   load: async () => {
     const r = await unwrap(http.GET('/frames'))
     const cur = get().current
@@ -225,8 +318,10 @@ export const useFrames = create<FramesState>()((set, get) => ({
   },
   openSession: async (id) => {
     const s = await unwrap(http.GET('/frames/{sid}', { params: { path: { sid: id } } }))
-    set({ current: s, frame: Math.min(get().current?.id === id ? get().frame : 0, Math.max(0, s.frames - 1)), range: get().current?.id === id ? get().range : null, playing: false })
+    const same = get().current?.id === id
+    set({ current: s, frame: Math.min(same ? get().frame : 0, Math.max(0, s.frames - 1)), range: same ? get().range : null, playing: false, ...(same ? {} : { regionKeys: [], speakers: [] }) })
     if (poll !== null) { window.clearTimeout(poll); poll = null }
+    if (remaking(s)) get().watch()
     if (s.state === 'opening') poll = window.setTimeout(() => { poll = null; if (get().current?.id === id) void get().openSession(id).then(() => get().load()) }, 1000)   // the render job runs: look again
   },
   openFrom: async (finalId, layerId, scope) => {

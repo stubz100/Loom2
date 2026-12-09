@@ -38,3 +38,15 @@
 /* FB2: the frames section, the edited marks on the strip */
 .fr-ops input[type='number'] { width: 64px; margin: 0 4px; }
 .fr-thumb.edited::after { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px #000; }
+/* FB4: the region, its keys on the strip, the Make again section */
+.fr-draw.tool-region { cursor: crosshair; }
+.fr-region { fill: var(--accent); fill-opacity: 0.08; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.fr-region.keyed { stroke-dasharray: none; fill-opacity: 0.14; }
+.fr-thumb.key::before { content: ''; position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; transform: rotate(45deg); background: var(--fg); box-shadow: 0 0 0 1px #000; }
+.fr-remake input[type='number'] { width: 72px; }
+.fr-remake input[type='text'] { width: 100%; }
+.fr-key { display: inline-flex; align-items: center; margin-right: 4px; }
+.fr-remake .face-ref-thumb { height: 28px; width: auto; margin-right: 4px; vertical-align: middle; }
+.fr-remake .drop-over { outline: 1px dashed var(--accent); }
+.fr-why { flex-basis: 100%; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-edit { flex-wrap: wrap; }

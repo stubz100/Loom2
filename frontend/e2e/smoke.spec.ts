@@ -5349,6 +5349,67 @@ test("a frame in Edit and back (FB3, D222): Open frame 2 in Edit — an Edit doc
   await expect(page.locator('[data-testid="world-edit"] .edit-canvas')).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc?.id)).toBe(docId)
 })
+test("make again here (FB4, D222): a region drawn at frame 2 and moved at frame 4, Repair over 2–4 with words — a job in the Queue, the entry of the list with the model until its frames come back, then done; switched off and on; the strip marks the region's keys", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Remake ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `remake ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first()).toBeVisible({ timeout: 20_000 })
+  await lanes.last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const thumbs = page.locator('[data-testid="frames-strip"] .fr-thumb')
+  const remake = page.locator('[data-testid="frames-remake"]')
+  const edits = page.locator('[data-testid="frames-edits"] .fr-edit')
+  const box = async (x0: number, y0: number, x1: number, y1: number) => {
+    const b = (await page.locator('[data-testid="frames-draw"]').boundingBox())!
+    await page.mouse.move(b.x + b.width * x0, b.y + b.height * y0); await page.mouse.down()
+    await page.mouse.move(b.x + b.width * x1, b.y + b.height * y1, { steps: 8 }); await page.mouse.up()
+  }
+  // the region: a box at frame 2, another at frame 4 (the Region tool from the section's Draw)
+  await thumbs.nth(2).click()
+  await remake.locator('button', { hasText: 'Draw' }).click()
+  await expect(page.locator('[data-testid="frames-tool"]')).toHaveAttribute('data-tool', 'region')
+  await box(0.2, 0.2, 0.45, 0.6)
+  await expect(remake.locator('[data-keys]')).toHaveAttribute('data-keys', '2')
+  await thumbs.nth(4).click()
+  await expect(page.locator('.fr-region')).toHaveCount(1)                                              // held after its only key
+  await box(0.5, 0.3, 0.75, 0.7)
+  await expect(remake.locator('[data-keys]')).toHaveAttribute('data-keys', '2,4')
+  await expect(page.locator('[data-testid="frames-strip"] .fr-thumb.key')).toHaveCount(2)
+  await thumbs.nth(3).click()
+  await expect(page.locator('.fr-region')).not.toHaveClass(/keyed/)                                     // between the keys: eased, not a key
+  // Repair over 2–4, with words
+  const bx = (await thumbs.nth(2).boundingBox())!, by = (await thumbs.nth(4).boundingBox())!
+  await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down()
+  await page.mouse.move(by.x + by.width / 2, by.y + by.height / 2, { steps: 6 }); await page.mouse.up()
+  await expect(remake.locator('[data-acts]')).toHaveAttribute('data-acts', '2-4')
+  await remake.locator('select[aria-label="make again with"]').selectOption('repair')
+  await remake.locator('input[aria-label="words"]').fill(`a clean wall ${tag}`)
+  await remake.locator('button', { hasText: 'Make again' }).click()
+  await expect(edits).toHaveCount(1, { timeout: 15_000 })
+  await expect(edits.first()).toHaveAttribute('data-kind', 'remake')
+  type J = { items: { kind: string; status: string; recipe: { preset?: string; prompt_text?: string; into?: string; area?: number[] } }[] }
+  const job = async () => (await api<J>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.prompt_text === `a clean wall ${tag}`)
+  await expect.poll(async () => (await job())?.recipe.into ?? '', { timeout: 15_000 }).toMatch(/^frames\/frs_[0-9a-f]{8}\/runs\/edt_[0-9a-f]{8}\/res$/)
+  expect((await job())!.recipe.area!.length).toBe(4)
+  await expect(edits.first()).toContainText('Made again · 2–4 (Repair · done)', { timeout: 120_000 })
+  await expect(page.locator('[data-testid="frames-strip"] .fr-thumb.edited')).toHaveCount(3)
+  // switched off and on again
+  await edits.first().locator('input[type="checkbox"]').click()
+  await expect(edits.first()).toHaveClass(/off/, { timeout: 15_000 })
+  await edits.first().locator('input[type="checkbox"]').click()
+  await expect(edits.first()).not.toHaveClass(/off/, { timeout: 15_000 })
+})
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
   test.setTimeout(90_000)

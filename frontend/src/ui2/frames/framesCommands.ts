@@ -1,9 +1,9 @@
 // FB0 (D221, D222): the Frames bench's verbs — the transport, the range, the onion skin, writing back, the session dropped. Each has a
 // button (D32); the keys are accelerators shown in the tooltips. The way in is Post's layer menu (Open in Frames · …, animateCommands).
-import { ArrowRightLeft, Brush, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
+import { ArrowRightLeft, BoxSelect, Brush, Sparkles, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
 import { registerCommands } from '../../frame/commands'
 import { askConfirm } from '../../store/session'
-import { slipFrom, useFrames } from './framesStore'
+import { regionAt, slipFrom, useFrames } from './framesStore'
 
 const fr = () => useFrames.getState()
 const ready = () => fr().current?.state === 'ready'
@@ -38,8 +38,15 @@ registerCommands([
     placement: ['inspector', 'context'], when: () => { const s = fr().current, r = fr().range ?? [fr().frame, fr().frame]; return ready() && !fr().busy && !!s && r[0] >= 1 && r[1] <= s.frames - 2 },
     run: () => void fr().frameOp('drop') },
   // FB3: a frame in Edit and back
-  { id: 'frames.edit', scope: 'frames', label: 'Open the frame in Edit', hint: 'the frame as the list makes it now, with the frames before and after beside it (hidden); Put back brings it here', icon: ImageUp,
+  { id: 'frames.edit', scope: 'frames', label: 'Open the frame in Edit', hint: 'the frame as the list makes it now (under the paint), with the frames before and after beside it (hidden); Put back brings it here', icon: ImageUp,
     placement: ['inspector', 'context'], when: () => ready() && !fr().busy, run: () => void fr().openInEdit(fr().frame) },
+  // FB4: make again here — a region over the range through a model (one job on the GPU at a time, through the queue)
+  { id: 'frames.tool.region', scope: 'frames', label: 'Region', hint: 'drag a box on the frame: the region a model makes again — a box at another frame makes it move between them',
+    icon: BoxSelect, keys: 'R', placement: ['toolbar'], when: ready, run: () => fr().setTool('region') },
+  { id: 'frames.region.clear', scope: 'frames', label: 'Clear the region', hint: 'every box of the region goes', icon: SquareX, placement: ['inspector'], when: () => fr().regionKeys.length > 0,
+    run: () => fr().clearRegion() },
+  { id: 'frames.remake', scope: 'frames', label: 'Make again here', hint: 'the region of the range made again by the model picked; outside the region the frames stay exactly as they are',
+    icon: Sparkles, placement: ['inspector', 'context'], when: () => ready() && !fr().busy && regionAt(fr().regionKeys, fr().frame) !== null, run: () => void fr().remake() },
   { id: 'frames.write', scope: 'frames', label: 'Write back', hint: 'the frames where they came from: a step of the Post over the layer (the stack), or a take of the layer — the same one each time', icon: Upload,
     keys: 'Ctrl+Enter', placement: ['toolbar', 'inspector'], when: () => ready() && !fr().busy, run: () => void fr().write() },
   { id: 'frames.delete', scope: 'frames', label: 'Drop the session…', hint: 'its folder goes; what it wrote back stays in Post', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => fr().current !== null,

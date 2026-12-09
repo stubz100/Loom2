@@ -71,6 +71,20 @@ export function thin(points: [number, number][], gap = 2): [number, number][] {
   return out
 }
 
+/** FB2: the frames an edit that is on acts on (marked on the strip). */
+export function editedFrames(s: FrameSession): Set<number> {
+  const out = new Set<number>()
+  for (const e of s.edits) if (e.on && e.frames?.length) for (let f = e.frames[0]; f <= e.frames[e.frames.length - 1]; f++) out.add(f)
+  return out
+}
+
+/** FB2: a slip of the range by `d` frames (later when positive) as the replace it is — the first frame read, or null when it reads past the
+ *  sequence's ends. */
+export function slipFrom(range: [number, number], d: number, n: number): number | null {
+  const from = range[0] - d
+  return from < 0 || from + (range[1] - range[0]) > n - 1 || d === 0 ? null : from
+}
+
 /** #rrggbb → [r, g, b] in 0–1. */
 export const rgb01 = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
 export const soundUrl = (s: FrameSession): string => api.fileUrl(`/frames/${s.id}/sound.wav?v=${encodeURIComponent(s.updated_at)}`)
@@ -93,6 +107,12 @@ interface FramesState {
   /** A stroke drawn on the frame shown (its points in the frame's pixels), lasting the range or the frame. */
   stroke: (points: [number, number][]) => Promise<boolean>
   switchEdit: (eid: string, on: boolean) => Promise<void>
+  /** FB2: the frames themselves — over the range picked (or the frame shown). */
+  opHold: number                                 // the frame held
+  opFrom: number                                 // replace: the first frame read
+  opSlip: number                                 // slip: frames later (+) or earlier (−)
+  setOp: (o: Partial<{ opHold: number; opFrom: number; opSlip: number }>) => void
+  frameOp: (kind: 'hold' | 'replace' | 'drop', arg?: number) => Promise<boolean>
   removeEdit: (eid: string) => Promise<void>
   load: () => Promise<void>
   openSession: (id: string) => Promise<void>
@@ -111,6 +131,22 @@ let poll: number | null = null
 
 export const useFrames = create<FramesState>()((set, get) => ({
   sessions: [], current: null, frame: 0, range: null, onion: 0, playing: false, busy: false, tool: 'look', opts: DEFAULT_OPTIONS, pickSource: 'off',
+  opHold: 0, opFrom: 0, opSlip: 1,
+  setOp: (o) => set(o),
+  frameOp: async (kind, arg) => {
+    const st = get(), s = st.current
+    if (!s) return false
+    const frames = st.range ?? [st.frame, st.frame]
+    set({ busy: true })
+    try {
+      const body = { kind, frames, ...(kind === 'hold' ? { source: arg ?? st.opHold } : kind === 'replace' ? { from: arg ?? st.opFrom } : {}) }
+      set({ current: await unwrap(http.POST('/frames/{sid}/frame-ops', { params: { path: { sid: s.id } }, body })) })
+      return true
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return false
+    } finally { set({ busy: false }) }
+  },
   setTool: (tool) => set({ tool, playing: false, pickSource: tool === 'clone' ? get().pickSource : 'off' }),
   setOpts: (o) => set({ opts: { ...get().opts, ...o } }),
   setPickSource: (pickSource) => set({ pickSource }),

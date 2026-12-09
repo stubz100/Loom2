@@ -11,7 +11,7 @@ D-number first.
 | --- | --- | --- | --- |
 | **FB0 · the bench** ✓ 2026-12-08 15:57 | *Frames* on the top rail (D222), opened from a Post layer or the stack at a point; the big frame, the strip (every frame), a range picked and looped with its sound, onion skin, compare; the edit list (empty) and the step it writes back to Post (a pass-through, nothing changed yet) | the shell's top rail (D157), Post's viewer and steps (PO2), `render_below`, `/clips/…/frames` thumbnails | ≈ 3–4 days |
 | **FB1 · paint and clone** ✓ 2026-12-09 07:32 | Brush, Clone Stamp, Eraser on a frame or a range; clone from another frame (time shift) or from the stack below | EffectCraft Paint (`paint.stroke`, `paint.options`) in the pinned 0.12.0 (f36b2b3e has it) — the first loom2 use of it | ≈ 3 days |
-| **FB2 · frames** | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
+| **FB2 · frames** ✓ 2026-12-09 08:03 | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
 | **FB3 · Edit and back** | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
 | **FB4 · make again here** | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
 | **E82 · spike** | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
@@ -110,3 +110,29 @@ Run on a copy of E76's *Followed*, shot 2, Nora's line from PO5c-3, one GPU job 
     a smaller brush, or a few strokes, are the author's to choose.
 - **Fixed on the way:** a session's `updated_at` is stamped to the microsecond (`utc_now_fine`). The frame URLs change with it, and two
   strokes in one second showed the earlier render; the e2e now checks it.
+
+## 6. FB2 as built (2026-12-09)
+
+- **The frames themselves** (Properties › *Session* › *Frames*, and the strip's right-click). Each acts on the range picked, else on the
+  frame shown:
+  - **Hold** shows one frame over the range.
+  - **Replace** shows the frames from the one named on.
+  - **Slip** moves the range's frames later (+) or earlier (−): a replace from the range's first frame minus the slip; it says which frames
+    it reads, and is off past the ends.
+  - **Drop and fill** makes the range from the frames either side, blended linearly with the nearer one weighing more. It keeps the first
+    and last frame.
+  - Each is an entry of the edit list (*Hold · 3–5 (frame 1)*, *Replace · 6–7 (from 4)*, *Drop · frame 1 (filled)*), and the strip marks
+    every frame an entry that is on acts on.
+- **Before any paint** (`frames_bench.py`):
+  - The operations that are on map each frame, in the list's order, to the opened frames it is made of (`frame_map`; a later operation
+    reads what an earlier one left).
+  - `base/` holds them: a link for one frame, an 8-bit blend for two.
+  - The session's EffectCraft project imports `base/`, so FB1's strokes paint on the retimed frames.
+  - EffectCraft is asked only when a frame is painted; a frame operation alone is files.
+  - Whenever an operation changes, every frame whose map moved is made again — a replace reading a held frame too. The offline test found that
+    case: frame 6, outside the hold's own range.
+- **Slip of a region** (the mouth against the sound) needs FB4's region, so it comes with FB5. A whole range's slip is here.
+- **Checked against the real EffectCraft 0.12.0:** a brush stroke on frame 4, then frame 1 held over 3–5 under it. Frame 4 shows frame 1's
+  pixels outside the stroke and the red stroke inside it. Switched off, it shows the frame opened again; dropped and filled, it shows the
+  blend (120 between 90 and 150) under the stroke. No stale footage when `base/` changes at the same path.
+- Screenshot: `img/fb2-1-bench-frames.jpg`.

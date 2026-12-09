@@ -16,6 +16,11 @@ layer, every Paint stroke of the edit list on it (`paint.stroke`: Brush, Clone S
 paint). The edit list is the truth: an edit switched off or removed, the project is made again from the list (G1). The frames an edit
 touches are rendered by the session (`render_frame`) into `out/`; the others stay the frames opened.
 
+FB2: the frames themselves — *hold* (one frame shown over a range), *replace* (a range shows another range's frames, or the same range
+slipped by some frames), *drop* (a range filled by blending the frames either side). They act on the frames before any paint: the list's
+frame operations, in order, map each frame to the opened frames it is made of (`frame_map`), written as `base/` (a link where it is one
+frame, a blend where it is two); the paint of FB1 is drawn on `base/`.
+
 Written back (D222):
 - the stack → a step of that Post over the point (D203, hideable);
 - a layer → a take of that layer, shown as its source (as a pass on a layer, under its matte).
@@ -174,14 +179,14 @@ def render_out(ws: Any, s: FrameSession) -> list[Path]:
     """`out/` complete: the frames an edit made where it made them (FB1, rendered by `render_frames`), the frames opened everywhere else."""
     st = FrameStore(ws)
     out = st.out_dir(s.id)
-    touched = covered(s)
+    paint, moved = painted(s), retimed(s)
     files = []
     for i in range(s.frames):
         dst = out / f"{i:04d}.png"
-        if i not in touched or not dst.is_file():
+        if i not in paint or not dst.is_file():
             if dst.is_file():
                 dst.unlink()
-            _link(st.in_dir(s.id) / f"{i:04d}.png", dst)
+            _link((st.dir(s.id) / "base" if i in moved else st.in_dir(s.id)) / f"{i:04d}.png", dst)
         files.append(dst)
     return files
 
@@ -190,11 +195,118 @@ def render_out(ws: Any, s: FrameSession) -> list[Path]:
 
 PROJECT, COMP = "bench.ecproj", "frames"
 STROKES = ("brush", "clone", "eraser")
+OPS = ("hold", "replace", "drop")                                # FB2: the frame operations
+
+
+def _range(e: FrameEdit) -> range:
+    return range(e.frames[0], e.frames[-1] + 1) if e.frames else range(0)
+
+
+def painted(s: FrameSession) -> set[int]:
+    """The frames a stroke that is on lasts."""
+    return {f for e in s.edits if e.on and e.kind in STROKES for f in _range(e)}
+
+
+def frame_map(s: FrameSession) -> list[list[tuple[int, float]]]:
+    """FB2: each frame as the opened frames it is made of (index, weight) — the frame operations that are on, in the list's order, each
+    reading the frames as the ones before it left them: *hold* shows frame k over the range; *replace* shows the frames from `from` on;
+    *drop* blends the frames either side of the range, the nearer weighing more."""
+    m: list[list[tuple[int, float]]] = [[(i, 1.0)] for i in range(s.frames)]
+    for e in s.edits:
+        if not e.on or e.kind not in OPS or not e.frames:
+            continue
+        prev = [list(x) for x in m]
+        a, b = e.frames[0], e.frames[-1]
+        if e.kind == "hold":
+            for f in range(a, b + 1):
+                m[f] = list(prev[int(e.data["source"])])
+        elif e.kind == "replace":
+            c = int(e.data["from"])
+            for i, f in enumerate(range(a, b + 1)):
+                m[f] = list(prev[c + i])
+        else:                                                          # drop: a linear blend of a − 1 and b + 1
+            lo, hi = prev[a - 1], prev[b + 1]
+            span = b - a + 2
+            for f in range(a, b + 1):
+                t = (f - a + 1) / span
+                mix: dict[int, float] = {}
+                for (k, w) in lo:
+                    mix[k] = mix.get(k, 0.0) + w * (1 - t)
+                for (k, w) in hi:
+                    mix[k] = mix.get(k, 0.0) + w * t
+                m[f] = sorted(mix.items())
+    return m
+
+
+def _moved(before: list[list[tuple[int, float]]], after: list[list[tuple[int, float]]]) -> set[int]:
+    return {f for f, (x, y) in enumerate(zip(before, after)) if x != y}
+
+
+def retimed(s: FrameSession) -> set[int]:
+    """The frames the frame operations change (their map is not the frame itself)."""
+    return {f for f, src in enumerate(frame_map(s)) if src != [(f, 1.0)]}
 
 
 def covered(s: FrameSession) -> set[int]:
-    """The frames an edit that is on acts on."""
-    return {f for e in s.edits if e.on and e.frames for f in range(e.frames[0], e.frames[-1] + 1)}
+    """The frames the list changes: painted or retimed."""
+    return painted(s) | retimed(s)
+
+
+def check_op(s: FrameSession, e: FrameEdit) -> None:
+    """A frame operation the bench can make: on the session's frames, reading frames that exist."""
+    if e.kind not in OPS:
+        raise ValueError(f"no frame operation {e.kind!r} here (hold, replace, drop)")
+    if len(e.frames) != 2 or not 0 <= e.frames[0] <= e.frames[1] < s.frames:
+        raise ValueError(f"the frames {e.frames} are not the session's (0–{s.frames - 1})")
+    a, b = e.frames
+    if e.kind == "hold":
+        k = int(e.data.get("source", -1))
+        if not 0 <= k < s.frames:
+            raise ValueError(f"hold which frame? {k} is not one of the session's (0–{s.frames - 1})")
+        if a == b == k:
+            raise ValueError("holding a frame over itself changes nothing")
+    elif e.kind == "replace":
+        c = int(e.data.get("from", -1))
+        if not 0 <= c or c + (b - a) >= s.frames:
+            raise ValueError(f"the frames read ({c}–{c + b - a}) are not all the session's (0–{s.frames - 1})")
+        if c == a:
+            raise ValueError("replacing frames by themselves changes nothing: read them from elsewhere")
+    elif a < 1 or b > s.frames - 2:
+        raise ValueError("a drop is filled from the frames either side: keep the first and the last frame")
+
+
+def build_base(ws: Any, s: FrameSession) -> set[int]:
+    """`base/` written from the frame map: a link to the opened frame where a frame is one frame, a blend (8-bit, rounded) where it is
+    several. Returns the frames that differ from the frames opened."""
+    import numpy as np
+    from PIL import Image
+    from .fsio import atomic_write_bytes
+    import io
+    st = FrameStore(ws)
+    base = st.dir(s.id) / "base"
+    base.mkdir(parents=True, exist_ok=True)
+    changed = set()
+    for f, src in enumerate(frame_map(s)):
+        dst = base / f"{f:04d}.png"
+        if len(src) == 1:
+            want = st.in_dir(s.id) / f"{src[0][0]:04d}.png"
+            if dst.is_file() and dst.stat().st_ino == want.stat().st_ino and dst.stat().st_ino != 0:
+                pass
+            else:
+                dst.unlink(missing_ok=True)
+                _link(want, dst)
+        else:
+            acc = None
+            for k, w in src:
+                with Image.open(st.in_dir(s.id) / f"{k:04d}.png") as im:
+                    a = np.asarray(im.convert("RGB"), np.float32)
+                acc = a * w if acc is None else acc + a * w
+            buf = io.BytesIO()
+            Image.fromarray(np.clip(np.rint(acc), 0, 255).astype(np.uint8)).save(buf, "PNG")
+            atomic_write_bytes(dst, buf.getvalue())
+        if src != [(f, 1.0)]:
+            changed.add(f)
+    return changed
 
 
 def stroke_params(e: FrameEdit, layer: int, rate: int) -> dict[str, Any]:
@@ -262,10 +374,12 @@ def _save(ws: Any, ec: Any, s: FrameSession, save_as: bool) -> None:
 def build_project(ws: Any, ec: Any, s: FrameSession) -> FrameSession:
     """The session's project made from the frames opened and every edit that is on (the list replayed). Holds the session (op_lock)."""
     st = FrameStore(ws)
+    if not (st.dir(s.id) / "base" / "0000.png").is_file():
+        build_base(ws, s)
     with ec.op_lock:
         ec.new_project()
         ec.command("comp.new", {"name": COMP, "width": s.size[0], "height": s.size[1], "frameRate": s.rate, "duration": s.frames / s.rate})
-        r = ec.command("file.import", {"paths": [str(st.in_dir(s.id) / "0000.png")], "sequence": True, "frameRate": s.rate})
+        r = ec.command("file.import", {"paths": [str(st.dir(s.id) / "base" / "0000.png")], "sequence": True, "frameRate": s.rate})   # FB2: the frames as retimed
         if r.get("errors") or not r.get("items"):
             raise ValueError(f"the frames would not import: {'; '.join(map(str, r.get('errors') or ['no item']))}")
         s.ec_layer = int(ec.command("layer.addItem", {"item": int(r["items"][0]), "time": 0})["layer"])
@@ -277,21 +391,27 @@ def build_project(ws: Any, ec: Any, s: FrameSession) -> FrameSession:
 
 
 def render_frames(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
-    """The frames named rendered by the session into `out/` (an atomic replace: the link to `in/` goes, `in/` is never written); a frame no
-    edit acts on any more goes back to the frame opened."""
+    """The frames named made again in `out/`: a painted frame rendered by the session (an atomic replace — the link goes, nothing opened is
+    ever written), a retimed one the `base/` frame (FB2), any other the frame opened. EffectCraft is asked only for painted frames."""
     from .fsio import atomic_write_bytes
     st = FrameStore(ws)
-    touched = covered(s)
-    with ec.op_lock:
-        if touched & frames:
-            ec.open(st.dir(s.id) / PROJECT)
+    paint, moved = painted(s), retimed(s)
+
+    def place(n: int) -> None:
+        dst = st.out_dir(s.id) / f"{n:04d}.png"
+        dst.unlink(missing_ok=True)
+        _link((st.dir(s.id) / "base" if n in moved else st.in_dir(s.id)) / f"{n:04d}.png", dst)
+    if not paint & frames:
         for n in sorted(frames):
-            dst = st.out_dir(s.id) / f"{n:04d}.png"
-            if n in touched:
-                atomic_write_bytes(dst, ec.frame(n / s.rate, 0, comp=COMP))
+            place(n)
+        return
+    with ec.op_lock:
+        ec.open(st.dir(s.id) / PROJECT)
+        for n in sorted(frames):
+            if n in paint:
+                atomic_write_bytes(st.out_dir(s.id) / f"{n:04d}.png", ec.frame(n / s.rate, 0, comp=COMP))
             else:
-                dst.unlink(missing_ok=True)
-                _link(st.in_dir(s.id) / f"{n:04d}.png", dst)
+                place(n)
 
 
 def add_stroke(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
@@ -317,13 +437,40 @@ def change_edit(ws: Any, ec: Any, s: FrameSession, eid: str, on: bool | None) ->
     e = next((x for x in s.edits if x.id == eid), None)
     if e is None:
         raise KeyError(f"no edit {eid}")
+    before = frame_map(s)
     if on is None:
         s.edits = [x for x in s.edits if x.id != eid]
     else:
         e.on = on
-    with ec.op_lock:
-        build_project(ws, ec, s)
-        render_frames(ws, ec, s, set(range(e.frames[0], e.frames[-1] + 1)) if e.frames else set())
+    frames = set(_range(e))
+    if e.kind in OPS:                                                   # FB2: every frame whose map moved (a replace reading a held frame too)
+        frames |= _moved(before, frame_map(s))
+        build_base(ws, s)
+    if any(x.kind in STROKES for x in s.edits) or s.ec_layer is not None:
+        with ec.op_lock:
+            build_project(ws, ec, s)
+            render_frames(ws, ec, s, frames)
+    else:
+        render_frames(ws, ec, s, frames)
+    return FrameStore(ws).save(s)
+
+
+def add_frame_op(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
+    """FB2: a frame operation added to the list — `base/` written again, the project made again when strokes paint on it, the range's
+    frames made again."""
+    if s.state != "ready":
+        raise ValueError("the frames are not opened yet")
+    check_op(s, e)
+    before = frame_map(s)
+    s.edits.append(e)
+    frames = set(_range(e)) | _moved(before, frame_map(s))
+    build_base(ws, s)
+    if any(x.kind in STROKES for x in s.edits):
+        with ec.op_lock:
+            build_project(ws, ec, s)
+            render_frames(ws, ec, s, frames)
+    else:
+        render_frames(ws, ec, s, frames)
     return FrameStore(ws).save(s)
 
 

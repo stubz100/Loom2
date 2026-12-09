@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { layerOf } from '../../frame/router'
 import { LAYERS } from '../layers'
-import { frameAt, nextFrame, onionFrames, rangeOf, rgb01, strokeFrames, thin, toFramePx } from './framesStore'
+import { editedFrames, frameAt, nextFrame, onionFrames, rangeOf, rgb01, slipFrom, strokeFrames, thin, toFramePx, type FrameSession } from './framesStore'
 
 describe('FB0: the Frames bench', () => {
   it('picks a range either way, inside the sequence', () => {
@@ -45,5 +45,13 @@ describe('FB0: the Frames bench', () => {
   it('FB1: a drawn path thinned, its last point kept; a colour in 0–1', () => {
     expect(thin([[0, 0], [0.5, 0], [3, 0], [3.5, 0]], 2)).toEqual([[0, 0], [3, 0], [3.5, 0]])
     expect(rgb01('#ff8000')).toEqual([1, 128 / 255, 0])
+  })
+  it('FB2: a slip is a replace from the range moved; the edited frames are the frames an edit that is on acts on', () => {
+    expect(slipFrom([6, 7], 2, 10)).toBe(4)                                  // two frames later: the range reads 4–5
+    expect(slipFrom([6, 7], -2, 10)).toBe(8)                                 // two frames earlier: 8–9
+    expect(slipFrom([6, 7], -3, 10)).toBeNull()                              // reads past the end
+    expect(slipFrom([6, 7], 0, 10)).toBeNull()
+    const s = { edits: [{ id: 'a', kind: 'hold', on: true, frames: [3, 5], data: {} }, { id: 'b', kind: 'brush', on: false, frames: [8, 8], data: {} }] } as unknown as FrameSession
+    expect([...editedFrames(s)].sort()).toEqual([3, 4, 5])
   })
 })

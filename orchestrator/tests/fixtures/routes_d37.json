@@ -203,6 +203,7 @@
  "POST /finals/{fid}/plate/keys",
  "POST /finals/{fid}/rebuild",
  "POST /frames",
+ "POST /frames/{sid}/frame-ops",
  "POST /frames/{sid}/strokes",
  "POST /frames/{sid}/write",
  "POST /graphs",

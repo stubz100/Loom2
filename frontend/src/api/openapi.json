@@ -10574,6 +10574,62 @@
         "title": "FrameEdit",
         "type": "object"
       },
+      "FrameOpBody": {
+        "description": "FB2: an operation on the frames of a range (before any paint).",
+        "properties": {
+          "frames": {
+            "description": "The first and last frame the operation acts on.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Frames",
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Replace: the first frame read — the range shows the frames from there on (the range's own first frame minus some frames: the range slipped later by as many).",
+            "title": "From"
+          },
+          "kind": {
+            "enum": [
+              "hold",
+              "replace",
+              "drop"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hold: the frame shown over the range.",
+            "title": "Source"
+          }
+        },
+        "required": [
+          "kind",
+          "frames"
+        ],
+        "title": "FrameOpBody",
+        "type": "object"
+      },
       "FrameSession": {
         "properties": {
           "below": {
@@ -40496,6 +40552,59 @@
           }
         },
         "summary": "Frames Edit Switch",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/frame-ops": {
+      "post": {
+        "description": "FB2: hold a frame over a range, replace a range by other frames (or slip it), drop a range and fill it from its neighbours — an\nentry of the edit list, acting before any paint.",
+        "operationId": "frames_frame_op_frames__sid__frame_ops_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrameOpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Frame Op",
         "tags": [
           "frames"
         ]

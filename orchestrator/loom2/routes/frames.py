@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from ..compositions import CompositionStore
 from ..finals import FinalStore
 from ..effectcraft import EffectCraftError
-from ..frames_bench import FrameEdit, FrameSession, FrameStore, add_stroke, change_edit, covered, open_session, render_frames, sound, write_back
+from ..frames_bench import FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, covered, open_session, render_frames, sound, write_back
 from ..fsio import new_id
 from ..origin import JobOrigin
 from ..schemas import Deleted
@@ -47,6 +47,15 @@ class StrokeBody(BaseModel):
     source: CloneSource | None = None
     offset: list[float] | None = Field(None, min_length=2, max_length=2, description="Clone: where it reads, from where it paints (source − "
                                        "destination, pixels).")
+
+
+class FrameOpBody(BaseModel):
+    """FB2: an operation on the frames of a range (before any paint)."""
+    kind: Literal["hold", "replace", "drop"]
+    frames: list[int] = Field(min_length=2, max_length=2, description="The first and last frame the operation acts on.")
+    source: int | None = Field(None, ge=0, description="Hold: the frame shown over the range.")
+    from_: int | None = Field(None, ge=0, alias="from", description="Replace: the first frame read — the range shows the frames from there on "
+                              "(the range's own first frame minus some frames: the range slipped later by as many).")
 
 
 class EditBody(BaseModel):
@@ -180,6 +189,24 @@ async def frames_stroke(svc: Svc, sid: str, body: StrokeBody):
     except EffectCraftError as x:
         raise HTTPException(502, f"EffectCraft: {x}")
     except ValueError as x:
+        raise HTTPException(422, str(x))
+    svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+    return s.model_dump()
+
+
+@router.post("/frames/{sid}/frame-ops", response_model=FrameSession)
+async def frames_frame_op(svc: Svc, sid: str, body: FrameOpBody):
+    """FB2: hold a frame over a range, replace a range by other frames (or slip it), drop a range and fill it from its neighbours — an
+    entry of the edit list, acting before any paint."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    data = {"source": body.source} if body.kind == "hold" else {"from": body.from_} if body.kind == "replace" else {"fill": "blend"}
+    e = FrameEdit(id=new_id("edt"), kind=body.kind, frames=list(body.frames), data=data)
+    try:
+        s = await asyncio.to_thread(add_frame_op, ws, svc.effectcraft, s, e)
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    except (ValueError, TypeError) as x:
         raise HTTPException(422, str(x))
     svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
     return s.model_dump()

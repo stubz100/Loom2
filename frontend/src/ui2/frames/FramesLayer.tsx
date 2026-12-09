@@ -8,13 +8,17 @@ import { Help } from '../../frame/Help'
 import { Pane, Properties } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { NoProject } from '../NoProject'
-import { frameAt, frameUrl, nextFrame, onionFrames, rangeOf, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession } from './framesStore'
+import { editedFrames, frameAt, frameUrl, nextFrame, onionFrames, rangeOf, slipFrom, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession } from './framesStore'
+import { showMenu } from '../../frame/ContextMenu'
 import { PauseIcon } from './framesCommands'
 import '../world/world.css'
 import './frames.css'
 
 const STATE: Record<FrameSession['state'], string> = { opening: 'opening', ready: 'ready', failed: 'failed' }
-const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser' }
+const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop' }
+/** FB2: what an operation reads, after its frames in the list. */
+const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : '')
+const STRIP_MENU = [{ cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
 const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
 
 function Sessions() {
@@ -180,14 +184,15 @@ function Strip({ s }: { s: FrameSession }) {
   const range = useFrames((x) => x.range)
   const drag = useRef<number | null>(null)
   const cur = useRef<HTMLButtonElement | null>(null)
+  const edited = editedFrames(s)
   useEffect(() => { cur.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [frame])
   useEffect(() => { const up = () => { drag.current = null }; window.addEventListener('pointerup', up); return () => window.removeEventListener('pointerup', up) }, [])
   return (
-    <div className="fr-strip" data-testid="frames-strip" role="listbox" aria-label="the frames">
+    <div className="fr-strip" data-testid="frames-strip" role="listbox" aria-label="the frames" onContextMenu={(e) => { e.preventDefault(); showMenu(e, STRIP_MENU) }}>
       {Array.from({ length: s.frames }, (_, i) => {
         const inRange = !!range && i >= range[0] && i <= range[1]
         return (
-          <button key={i} ref={i === frame ? cur : undefined} type="button" role="option" aria-selected={i === frame} className={`fr-thumb${i === frame ? ' current' : ''}${inRange ? ' in-range' : ''}`} data-frame={i}
+          <button key={i} ref={i === frame ? cur : undefined} type="button" role="option" aria-selected={i === frame} className={`fr-thumb${i === frame ? ' current' : ''}${inRange ? ' in-range' : ''}${edited.has(i) ? ' edited' : ''}`} data-frame={i}
             title={`frame ${i} — drag across frames to pick a range`}
             onPointerDown={(e) => { if (e.button !== 0) return; drag.current = i; useFrames.getState().setPlaying(false); useFrames.getState().setRange(null); useFrames.getState().setFrame(i) }}
             onPointerEnter={() => { if (drag.current !== null && drag.current !== i) useFrames.getState().setRange(rangeOf(drag.current, i, s.frames)) }}>
@@ -195,6 +200,32 @@ function Strip({ s }: { s: FrameSession }) {
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/** FB2: the frames themselves, over the range picked (else the frame shown) — hold one, replace them by others, slip them, drop and fill
+ *  them. They act before any paint; each is an entry of the list. */
+function FramesSection({ s }: { s: FrameSession }) {
+  const frame = useFrames((x) => x.frame)
+  const range = useFrames((x) => x.range)
+  const hold = useFrames((x) => x.opHold)
+  const from = useFrames((x) => x.opFrom)
+  const slip = useFrames((x) => x.opSlip)
+  const set = useFrames.getState().setOp
+  const r: [number, number] = range ?? [frame, frame]
+  const slipTo = slipFrom(r, slip, s.frames)
+  const field = (label: string, v: number, on: (n: number) => void, lo: number, hi: number) => (
+    <input type="number" aria-label={label} min={lo} max={hi} value={v} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) on(Math.max(lo, Math.min(hi, n))) }} />)
+  return (
+    <div className="d-insp-sec fr-ops" data-testid="frames-ops">
+      <div className="d-insp-h">Frames <Help text="The frames themselves, over the range picked on the strip (else the frame shown): hold one frame over them, show other frames in their place, slip them later or earlier, or drop them and fill the gap from the frames either side. They act before any paint — a stroke on a held frame paints the held frame. Right-click the strip for the same." /></div>
+      <div className="kv"><span>acts on</span><span data-acts={`${r[0]}-${r[1]}`}>{r[0] === r[1] ? `frame ${r[0]}` : `frames ${r[0]}–${r[1]}`}</span></div>
+      <div className="kv"><span>hold</span><span>frame {field('the frame held', hold, (n) => set({ opHold: n }), 0, s.frames - 1)}<CommandButton id="frames.op.hold" text label="Hold ▶" /></span></div>
+      <div className="kv"><span>replace</span><span>from {field('the first frame read', from, (n) => set({ opFrom: n }), 0, s.frames - 1)}<CommandButton id="frames.op.replace" text label="Replace ▶" /></span></div>
+      <div className="kv"><span>slip</span><span>by {field('frames slipped', slip, (n) => set({ opSlip: n }), -(s.frames - 1), s.frames - 1)}<CommandButton id="frames.op.slip" text label="Slip ▶" />
+        <span className="hint">{slipTo === null ? 'past the ends' : `reads ${slipTo}–${slipTo + r[1] - r[0]}`}</span></span></div>
+      <div className="kv"><span>drop</span><span><CommandButton id="frames.op.drop" text label="Drop and fill ▶" /></span></div>
     </div>
   )
 }
@@ -214,6 +245,7 @@ function SessionPane() {
         <div className="kv"><span>written</span><span data-written={s.written_to ?? ''}>{s.written_to ? `${s.written_to.startsWith('take_') ? 'a take of the layer' : 'a step of the Post'} · ${s.writes}×` : 'not yet'}</span></div>
       </div>
       {s.state === 'ready' && <ToolSection s={s} />}
+      {s.state === 'ready' && <FramesSection s={s} />}
       <div className="d-insp-sec" data-testid="frames-edits">
         <div className="d-insp-h">Edits <Help text="The changes made on this session's frames, newest last: each lasts its frames, each switched on or off on its own (the frames it touched rendered again), each removable. Written back, the frames are as the list makes them." /></div>
         {s.edits.length ? <ul className="fr-edits">{s.edits.map((e, i) => {
@@ -221,7 +253,7 @@ function SessionPane() {
           return (
             <li key={e.id} className={`fr-edit${e.on ? '' : ' off'}`} data-edit={e.id} data-kind={e.kind}>
               <input type="checkbox" aria-label={`edit ${i + 1} on`} checked={e.on} onChange={(x) => void useFrames.getState().switchEdit(e.id, x.target.checked)} />
-              <button type="button" className="link" title="Show its first frame" onClick={() => useFrames.getState().setFrame(fs[0] ?? 0)}>{EDIT_LABEL[e.kind] ?? e.kind} · {fs[0] === fs[1] ? `frame ${fs[0]}` : `${fs[0]}–${fs[1]}`}</button>
+              <button type="button" className="link" title="Show its first frame" onClick={() => useFrames.getState().setFrame(fs[0] ?? 0)}>{EDIT_LABEL[e.kind] ?? e.kind} · {fs[0] === fs[1] ? `frame ${fs[0]}` : `${fs[0]}–${fs[1]}`}{editNote(e)}</button>
               <button type="button" className="quiet danger" title="Remove the edit (its frames rendered again without it)" aria-label="Remove the edit" onClick={() => void useFrames.getState().removeEdit(e.id)}>×</button>
             </li>)
         })}</ul> : <span className="hint">none yet</span>}

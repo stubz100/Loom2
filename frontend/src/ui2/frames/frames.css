@@ -35,3 +35,6 @@
 .fr-edit { display: flex; align-items: center; gap: 6px; }
 .fr-edit.off .link { opacity: 0.5; text-decoration: line-through; }
 .fr-edit .link { flex: 1; text-align: left; }
+/* FB2: the frames section, the edited marks on the strip */
+.fr-ops input[type='number'] { width: 64px; margin: 0 4px; }
+.fr-thumb.edited::after { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px #000; }

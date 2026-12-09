@@ -5255,6 +5255,64 @@ test("paint and clone on the Frames bench (FB1, D222 · FQ3): a brush stroke dra
   await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
   await expect.poll(async () => (await mine())!.layers.some((l) => l.takes.some((t) => t.preset === 'frames' && t.id === l.source)), { timeout: 10_000 }).toBe(true)
 })
+test("the frames themselves on the Frames bench (FB2, D222): frame 1 held over 3–5 (the strip marks them), 6–7 slipped two frames later, frame 1 dropped and filled from the strip's right-click — entries of the list, the hold switched off; written back as the layer's take", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Retime ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `retime ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null; layers: { id: string; source: string | null; takes: { id: string; preset: string }[] }[] }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first()).toBeVisible({ timeout: 20_000 })
+  await lanes.last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const thumbs = page.locator('[data-testid="frames-strip"] .fr-thumb')
+  const ops = page.locator('[data-testid="frames-ops"]')
+  const edits = page.locator('[data-testid="frames-edits"] .fr-edit')
+  const pick = async (x: number, y: number) => {
+    const bx = (await thumbs.nth(x).boundingBox())!, by = (await thumbs.nth(y).boundingBox())!
+    await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down()
+    await page.mouse.move(by.x + by.width / 2, by.y + by.height / 2, { steps: 6 }); await page.mouse.up()
+  }
+  // frame 1 held over 3–5
+  await pick(3, 5)
+  await expect(ops.locator('[data-acts]')).toHaveAttribute('data-acts', '3-5')
+  await ops.locator('input[aria-label="the frame held"]').fill('1')
+  await ops.locator('button', { hasText: 'Hold' }).click()
+  await expect(edits).toHaveCount(1, { timeout: 15_000 })
+  await expect(edits.first()).toContainText('Hold · 3–5 (frame 1)')
+  await expect(page.locator('[data-testid="frames-strip"] .fr-thumb.edited')).toHaveCount(3)
+  // 6–7 slipped two frames later: they show 4–5
+  await pick(6, 7)
+  await ops.locator('input[aria-label="frames slipped"]').fill('2')
+  await expect(ops).toContainText('reads 4–5')
+  await ops.locator('button', { hasText: 'Slip' }).click()
+  await expect(edits).toHaveCount(2, { timeout: 15_000 })
+  await expect(edits.nth(1)).toContainText('Replace · 6–7 (from 4)')
+  // frame 1 dropped from the strip's right-click
+  await thumbs.nth(1).click()
+  await thumbs.nth(1).click({ button: 'right' })
+  await page.locator('.ctx-menu button', { hasText: 'Drop the range and fill it' }).click()
+  await expect(edits).toHaveCount(3, { timeout: 15_000 })
+  await expect(edits.nth(2)).toContainText('Drop · frame 1 (filled)')
+  // the hold switched off: 3–5 no longer marked
+  await edits.first().locator('input[type="checkbox"]').click()
+  await expect(edits.first()).toHaveClass(/off/, { timeout: 15_000 })
+  await expect(page.locator('[data-testid="frames-strip"] .fr-thumb.edited')).toHaveCount(3)          // 1, 6, 7
+  await page.locator('[data-testid="frames-session"] button', { hasText: 'Write back' }).click()
+  await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
+  await expect.poll(async () => (await mine())!.layers.some((l) => l.takes.some((t) => t.preset === 'frames' && t.id === l.source)), { timeout: 10_000 }).toBe(true)
+})
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
   test.setTimeout(90_000)

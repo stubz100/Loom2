@@ -1946,6 +1946,27 @@ export interface paths {
         patch: operations["frames_edit_switch_frames__sid__edits__eid__patch"];
         trace?: never;
     };
+    "/frames/{sid}/frame-ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Frame Op
+         * @description FB2: hold a frame over a range, replace a range by other frames (or slip it), drop a range and fill it from its neighbours — an
+         *     entry of the edit list, acting before any paint.
+         */
+        post: operations["frames_frame_op_frames__sid__frame_ops_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/frames/{sid}/frame/{n}": {
         parameters: {
             query?: never;
@@ -10098,6 +10119,32 @@ export interface components {
              * @default true
              */
             on?: boolean;
+        };
+        /**
+         * FrameOpBody
+         * @description FB2: an operation on the frames of a range (before any paint).
+         */
+        FrameOpBody: {
+            /**
+             * Frames
+             * @description The first and last frame the operation acts on.
+             */
+            frames: number[];
+            /**
+             * From
+             * @description Replace: the first frame read — the range shows the frames from there on (the range's own first frame minus some frames: the range slipped later by as many).
+             */
+            from?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hold" | "replace" | "drop";
+            /**
+             * Source
+             * @description Hold: the frame shown over the range.
+             */
+            source?: number | null;
         };
         /** FrameSession */
         FrameSession: {
@@ -23094,6 +23141,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EditBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_frame_op_frames__sid__frame_ops_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FrameOpBody"];
             };
         };
         responses: {

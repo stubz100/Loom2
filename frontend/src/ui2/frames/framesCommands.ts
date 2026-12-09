@@ -1,9 +1,9 @@
 // FB0 (D221, D222): the Frames bench's verbs — the transport, the range, the onion skin, writing back, the session dropped. Each has a
 // button (D32); the keys are accelerators shown in the tooltips. The way in is Post's layer menu (Open in Frames · …, animateCommands).
-import { Brush, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
+import { ArrowRightLeft, Brush, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
 import { registerCommands } from '../../frame/commands'
 import { askConfirm } from '../../store/session'
-import { useFrames } from './framesStore'
+import { slipFrom, useFrames } from './framesStore'
 
 const fr = () => useFrames.getState()
 const ready = () => fr().current?.state === 'ready'
@@ -26,6 +26,17 @@ registerCommands([
   { id: 'frames.tool.eraser', scope: 'frames', label: 'Eraser', hint: "takes back the bench's paint where it passes — the frame as opened shows again", icon: Eraser, keys: 'E', placement: ['toolbar'], when: ready, run: () => fr().setTool('eraser') },
   { id: 'frames.clone.pick', scope: 'frames', label: 'Pick the clone source', hint: 'then click the frame where the clone should read: the next stroke reads from there (the offset kept for the strokes after)', icon: Crosshair,
     placement: ['inspector'], when: () => ready() && fr().tool === 'clone', run: () => fr().setPickSource(fr().pickSource === 'waiting' ? 'off' : 'waiting') },
+  // FB2: the frames themselves, over the range picked (else the frame shown) — before any paint
+  { id: 'frames.op.hold', scope: 'frames', label: 'Hold a frame over the range', hint: "every frame of the range shows the frame named (a clean frame over a bad stretch)", icon: HoldIcon,
+    placement: ['inspector', 'context'], when: () => ready() && !fr().busy, run: () => void fr().frameOp('hold') },
+  { id: 'frames.op.replace', scope: 'frames', label: 'Replace the range by other frames', hint: 'the range shows the frames from the one named on', icon: Replace,
+    placement: ['inspector', 'context'], when: () => ready() && !fr().busy, run: () => void fr().frameOp('replace') },
+  { id: 'frames.op.slip', scope: 'frames', label: 'Slip the range', hint: 'the range shows its frames that many frames later (+) or earlier (−)', icon: ArrowRightLeft,
+    placement: ['inspector', 'context'], when: () => { const s = fr().current; return ready() && !fr().busy && !!s && slipFrom(fr().range ?? [fr().frame, fr().frame], fr().opSlip, s.frames) !== null },
+    run: () => { const s = fr().current; const from = s ? slipFrom(fr().range ?? [fr().frame, fr().frame], fr().opSlip, s.frames) : null; if (from !== null) void fr().frameOp('replace', from) } },
+  { id: 'frames.op.drop', scope: 'frames', label: 'Drop the range and fill it', hint: 'the frames of the range made from the frames either side, blended', icon: CopyX,
+    placement: ['inspector', 'context'], when: () => { const s = fr().current, r = fr().range ?? [fr().frame, fr().frame]; return ready() && !fr().busy && !!s && r[0] >= 1 && r[1] <= s.frames - 2 },
+    run: () => void fr().frameOp('drop') },
   { id: 'frames.write', scope: 'frames', label: 'Write back', hint: 'the frames where they came from: a step of the Post over the layer (the stack), or a take of the layer — the same one each time', icon: Upload,
     keys: 'Ctrl+Enter', placement: ['toolbar', 'inspector'], when: () => ready() && !fr().busy, run: () => void fr().write() },
   { id: 'frames.delete', scope: 'frames', label: 'Drop the session…', hint: 'its folder goes; what it wrote back stays in Post', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => fr().current !== null,

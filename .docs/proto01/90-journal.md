@@ -19383,3 +19383,34 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   - e2e 121/121 alone (the FB1 scenario draws a brush and a range clone, switches one off, removes one, writes back);
   - typecheck, build, lint, the audits and the OpenAPI check: clean.
 - No GPU job.
+
+## 2026-12-09 08:03 — FB2: the frames themselves on the Frames bench (D222; proto03_frames 03 §6)
+
+- **The operations** (Properties › *Session* › *Frames*, and the strip's right-click), each on the range picked or the frame shown:
+  - **hold** a frame over it;
+  - **replace** it by the frames from one named on;
+  - **slip** it later or earlier (a replace from its first frame minus the slip; off past the ends);
+  - **drop and fill** it from the frames either side, blended, the nearer weighing more.
+  
+  Each is an entry of the list, and the strip marks the frames an entry that is on acts on.
+- **Before any paint** (`frames_bench.py`):
+  - `frame_map` gives each frame the opened frames it is made of, the operations in order (a later one reads what an earlier left);
+  - `base/` holds them: a link for one frame, a blend for two;
+  - the EffectCraft project imports `base/`, so strokes paint on the retimed frames;
+  - EffectCraft is asked only for painted frames;
+  - a change makes again every frame whose map moved;
+  - route: `POST /frames/{sid}/frame-ops`.
+- **Slip of a region** (the mouth against the sound) waits for FB4's region, so it comes with FB5.
+- **The real EffectCraft:** a stroke on frame 4, then frame 1 held under it → frame 1's pixels around the stroke. Switched off → the frame
+  opened again. Dropped → the blend under the stroke. No stale footage.
+- **Fixed on the way:** a replace reading a held frame changed when the hold was switched off, outside the hold's range. Every frame whose
+  map moved is now made again; the offline test found it.
+- **Checks:**
+  - offline 1119 passed (`test_frames_bench_fb2`, the route snapshot +1);
+  - Vitest 918;
+  - e2e: 121 in the full run alone, plus the new FB2 scenario (hold, slip, drop from the strip's menu, the hold switched off, write back),
+    passed alone and in the full run.
+  - One scenario failed: *the things of a picture set* (SC3c), its set editor closing between *Make* enabled and the click. It also failed
+    once alone, then passed on the third run. FB2 doesn't touch it, but it is a flake to look into.
+  - typecheck, build, lint, the audits and the OpenAPI check: clean.
+- No GPU job. Screenshot: `proto03_frames/img/fb2-1-bench-frames.jpg`.

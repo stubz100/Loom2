@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field
 from ..compositions import CompositionStore
 from ..finals import FinalStore
 from ..effectcraft import EffectCraftError
-from ..frames_bench import FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, covered, open_session, render_frames, sound, write_back
-from ..fsio import new_id
+from ..frames_bench import (FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, covered, open_in_edit, open_session, put_back, render_frames,
+                            sound, write_back)
+from ..fsio import StateError, new_id
 from ..origin import JobOrigin
 from ..schemas import Deleted
 from .deps import Svc
@@ -56,6 +57,19 @@ class FrameOpBody(BaseModel):
     source: int | None = Field(None, ge=0, description="Hold: the frame shown over the range.")
     from_: int | None = Field(None, ge=0, alias="from", description="Replace: the first frame read — the range shows the frames from there on "
                               "(the range's own first frame minus some frames: the range slipped later by as many).")
+
+
+class EditFrameBody(BaseModel):
+    frame: int = Field(ge=0)
+
+
+class EditFrameOpened(BaseModel):
+    document_id: str
+    session: FrameSession
+
+
+class PutBackBody(BaseModel):
+    document_id: str
 
 
 class EditBody(BaseModel):
@@ -207,6 +221,35 @@ async def frames_frame_op(svc: Svc, sid: str, body: FrameOpBody):
     except EffectCraftError as x:
         raise HTTPException(502, f"EffectCraft: {x}")
     except (ValueError, TypeError) as x:
+        raise HTTPException(422, str(x))
+    svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+    return s.model_dump()
+
+
+@router.post("/frames/{sid}/edit-frame", response_model=EditFrameOpened)
+async def frames_edit_frame(svc: Svc, sid: str, body: EditFrameBody):
+    """FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        doc_id = await asyncio.to_thread(open_in_edit, ws, svc.require_documents(), s, body.frame)
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    return {"document_id": doc_id, "session": (await asyncio.to_thread(_get, ws, sid)).model_dump()}
+
+
+@router.post("/frames/{sid}/put-back", response_model=FrameSession)
+async def frames_put_back(svc: Svc, sid: str, body: PutBackBody):
+    """FB3: the Edit document put back at its frame — a `picture` entry of the list (the same entry when put back again)."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        s = await asyncio.to_thread(put_back, ws, svc.effectcraft, svc.require_documents(), s, body.document_id)
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    except StateError as x:                                              # no such document
+        raise HTTPException(404, str(x))
+    except (ValueError, KeyError) as x:
         raise HTTPException(422, str(x))
     svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
     return s.model_dump()

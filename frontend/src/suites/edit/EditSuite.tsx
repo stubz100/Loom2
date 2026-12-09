@@ -756,8 +756,10 @@ function PrimaryAction() {
   const forShot = useMakeFor((f) => !!f.generate)                       // D95 (UX0 #23): only while Image makes for a Shot (the For chip)
   if (!doc) return <div><span className="muted">no document open</span></div>
   markUsed('edit.save'); markUsed('edit.saveForShot')
+  const fromFrames = (doc as unknown as { meta?: { frames?: { frame: number } } }).meta?.frames
   return (
     <div>
+      {fromFrames && <div style={{ marginBottom: 6 }}><CommandButton id="edit.frames.putBack" text label={`Put back into Frames (frame ${fromFrames.frame}) ▶`} /></div>}
       <button className="primary" disabled={saving} onClick={() => runCommand('edit.save')} title="Save (Ctrl+S)">{saving ? 'Saving…' : dirty ? 'Save •' : 'Save'}</button>
       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
         {forShot && <CommandButton id="edit.saveForShot" text />}<CommandButton id="edit.exportPng" text /><CommandButton id="edit.exportPsd" text /><CommandButton id="edit.close" text />

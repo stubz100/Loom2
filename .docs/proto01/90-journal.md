@@ -19414,3 +19414,27 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
     once alone, then passed on the third run. FB2 doesn't touch it, but it is a flake to look into.
   - typecheck, build, lint, the audits and the OpenAPI check: clean.
 - No GPU job. Screenshot: `proto03_frames/img/fb2-1-bench-frames.jpg`.
+
+## 2026-12-09 08:33 — FB3: a frame of the Frames bench in Edit and back (D222; proto03_frames 03 §7)
+
+- ***Open frame N in Edit*** (the bench's *Frames* section, and the strip's right-click): the frame as the list makes it now becomes an
+  Edit document (`open_in_edit`).
+  - The frame is editable; the frames before and after sit above it, hidden, locked, as references.
+  - The document carries `meta.frames` (its session and frame).
+  - It opens in World's Edit as a free edit; reopened, it is the same document.
+- ***Put back into Frames (frame N) ▶*** replaces *Save beside it* in World's Edit foot (`edit.frames.putBack`, panel only — the
+  command audit asks a context command to be in a menu).
+  - The document is synced, then flattened without its references, a hole showing the frame opened.
+  - It becomes a **Picture** entry of the list (`pictures/`), one per document, replaced when put back again, standing for its frame
+    over everything else.
+  - The bench comes back on that frame.
+  - Routes: `POST /frames/{sid}/edit-frame`, `POST /frames/{sid}/put-back`.
+- **Not done yet:** a region as Edit's selection waits for FB4's regions. The hand tools (FB1–FB3) are done.
+- **Checks:**
+  - offline 1120 passed (`test_frames_bench_fb3`: the references hidden, locked and left out even when shown, the hole, put back again,
+    switched off, written back, reopened, the refusals; the route snapshot +2);
+  - Vitest 918;
+  - e2e 123/123 alone (the FB3 scenario: Edit opened from the bench with three layers, put back, the Picture entry, reopened as the same
+    document; SC3c's picture-set scenario passed this time);
+  - typecheck, build, lint, the audits and the OpenAPI check: clean.
+- No GPU job. Screenshots: `proto03_frames/img/fb3-1…2`.

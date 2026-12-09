@@ -1922,6 +1922,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frames/{sid}/edit-frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Edit Frame
+         * @description FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference.
+         */
+        post: operations["frames_edit_frame_frames__sid__edit_frame_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/frames/{sid}/edits/{eid}": {
         parameters: {
             query?: never;
@@ -1981,6 +2001,26 @@ export interface paths {
         get: operations["frames_frame_frames__sid__frame__n__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Put Back
+         * @description FB3: the Edit document put back at its frame — a `picture` entry of the list (the same entry when put back again).
+         */
+        post: operations["frames_put_back_frames__sid__put_back_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8864,6 +8904,17 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /** EditFrameBody */
+        EditFrameBody: {
+            /** Frame */
+            frame: number;
+        };
+        /** EditFrameOpened */
+        EditFrameOpened: {
+            /** Document Id */
+            document_id: string;
+            session: components["schemas"]["FrameSession"];
+        };
         /**
          * EffectCraftSettings
          * @description AE1 (proto01_animate 20 §2, D114): the animation editor's engine — the pinned `effectcraft-cli` (engine/effectcraft.pin.json, built by
@@ -15165,6 +15216,11 @@ export interface components {
             ids: string[];
             /** Purged */
             purged: number;
+        };
+        /** PutBackBody */
+        PutBackBody: {
+            /** Document Id */
+            document_id: string;
         };
         /** QueueState */
         QueueState: {
@@ -23096,6 +23152,41 @@ export interface operations {
             };
         };
     };
+    frames_edit_frame_frames__sid__edit_frame_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditFrameBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditFrameOpened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     frames_edit_remove_frames__sid__edits__eid__delete: {
         parameters: {
             query?: never;
@@ -23221,6 +23312,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_put_back_frames__sid__put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutBackBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
                 };
             };
             /** @description Validation Error */

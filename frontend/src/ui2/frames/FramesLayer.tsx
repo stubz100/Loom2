@@ -15,10 +15,10 @@ import '../world/world.css'
 import './frames.css'
 
 const STATE: Record<FrameSession['state'], string> = { opening: 'opening', ready: 'ready', failed: 'failed' }
-const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop' }
+const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop', picture: 'Picture' }
 /** FB2: what an operation reads, after its frames in the list. */
-const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : '')
-const STRIP_MENU = [{ cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
+const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : e.kind === 'picture' ? ' (from Edit)' : '')
+const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
 const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
 
 function Sessions() {
@@ -226,6 +226,8 @@ function FramesSection({ s }: { s: FrameSession }) {
       <div className="kv"><span>slip</span><span>by {field('frames slipped', slip, (n) => set({ opSlip: n }), -(s.frames - 1), s.frames - 1)}<CommandButton id="frames.op.slip" text label="Slip ▶" />
         <span className="hint">{slipTo === null ? 'past the ends' : `reads ${slipTo}–${slipTo + r[1] - r[0]}`}</span></span></div>
       <div className="kv"><span>drop</span><span><CommandButton id="frames.op.drop" text label="Drop and fill ▶" /></span></div>
+      <div className="kv"><span>in Edit</span><span><CommandButton id="frames.edit" text label={`Open frame ${frame} in Edit`} />
+        <Help text="The frame as the list makes it now becomes an Edit document — every Edit tool on it, AI inpaint too; the frames before and after sit above it, hidden, to compare. In Edit, Put back into Frames brings it here: an entry of the list that stands for that frame." /></span></div>
     </div>
   )
 }

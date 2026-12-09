@@ -21,6 +21,10 @@ slipped by some frames), *drop* (a range filled by blending the frames either si
 frame operations, in order, map each frame to the opened frames it is made of (`frame_map`), written as `base/` (a link where it is one
 frame, a blend where it is two); the paint of FB1 is drawn on `base/`.
 
+FB3: a frame in Edit and back — the frame as the list makes it opened as an Edit document (its neighbours as hidden, locked layers for
+reference), every Edit tool on it, and *Put back*: the document flattened (the neighbours left out) is a `picture` entry of the list, kept
+in `pictures/`, shown on that frame over everything else (it was made from the frame as finished).
+
 Written back (D222):
 - the stack → a step of that Post over the point (D203, hideable);
 - a layer → a take of that layer, shown as its source (as a pass on a layer, under its matte).
@@ -179,11 +183,15 @@ def render_out(ws: Any, s: FrameSession) -> list[Path]:
     """`out/` complete: the frames an edit made where it made them (FB1, rendered by `render_frames`), the frames opened everywhere else."""
     st = FrameStore(ws)
     out = st.out_dir(s.id)
-    paint, moved = painted(s), retimed(s)
+    pics = pictures(s)
+    paint, moved = painted(s) - set(pics), retimed(s)
     files = []
     for i in range(s.frames):
         dst = out / f"{i:04d}.png"
-        if i not in paint or not dst.is_file():
+        if i in pics:
+            dst.unlink(missing_ok=True)
+            _link(st.dir(s.id) / pics[i], dst)
+        elif i not in paint or not dst.is_file():
             if dst.is_file():
                 dst.unlink()
             _link((st.dir(s.id) / "base" if i in moved else st.in_dir(s.id)) / f"{i:04d}.png", dst)
@@ -196,6 +204,7 @@ def render_out(ws: Any, s: FrameSession) -> list[Path]:
 PROJECT, COMP = "bench.ecproj", "frames"
 STROKES = ("brush", "clone", "eraser")
 OPS = ("hold", "replace", "drop")                                # FB2: the frame operations
+PICTURE = "picture"                                              # FB3: a frame from Edit
 
 
 def _range(e: FrameEdit) -> range:
@@ -247,9 +256,14 @@ def retimed(s: FrameSession) -> set[int]:
     return {f for f, src in enumerate(frame_map(s)) if src != [(f, 1.0)]}
 
 
+def pictures(s: FrameSession) -> dict[int, str]:
+    """FB3: the frames a picture from Edit stands for (the last one on, per frame) → its file under the session's folder."""
+    return {e.frames[0]: str(e.data["file"]) for e in s.edits if e.on and e.kind == PICTURE and e.frames}
+
+
 def covered(s: FrameSession) -> set[int]:
-    """The frames the list changes: painted or retimed."""
-    return painted(s) | retimed(s)
+    """The frames the list changes: painted, retimed, or a picture from Edit."""
+    return painted(s) | retimed(s) | set(pictures(s))
 
 
 def check_op(s: FrameSession, e: FrameEdit) -> None:
@@ -395,11 +409,15 @@ def render_frames(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
     ever written), a retimed one the `base/` frame (FB2), any other the frame opened. EffectCraft is asked only for painted frames."""
     from .fsio import atomic_write_bytes
     st = FrameStore(ws)
-    paint, moved = painted(s), retimed(s)
+    pics = pictures(s)
+    paint, moved = painted(s) - set(pics), retimed(s)
 
     def place(n: int) -> None:
         dst = st.out_dir(s.id) / f"{n:04d}.png"
         dst.unlink(missing_ok=True)
+        if n in pics:                                                  # FB3: the picture from Edit stands for the frame
+            _link(st.dir(s.id) / pics[n], dst)
+            return
         _link((st.dir(s.id) / "base" if n in moved else st.in_dir(s.id)) / f"{n:04d}.png", dst)
     if not paint & frames:
         for n in sorted(frames):
@@ -570,3 +588,69 @@ def sound(ws: Any, s: FrameSession) -> Path | None:
         old.unlink(missing_ok=True)
     timing = [t for t in cs.audio_timing(f, c) if t.get("path")]
     return mix_audio(timing, s.frames / max(1, s.rate), out) if timing else None
+
+
+# ---- FB3: a frame in Edit and back ---------------------------------------------------------------------------------------------------
+
+def open_in_edit(ws: Any, docs: Any, s: FrameSession, n: int) -> str:
+    """The frame as the list makes it now, an Edit document: the frame its editable layer; the frames before and after above it, hidden and
+    locked, for reference (left out when it is put back). The document names its session and frame (`meta.frames`). A frame put back
+    before opens that document again. Returns its id."""
+    import numpy as np
+    from PIL import Image
+    from .documents import RasterLayer
+    if s.state != "ready":
+        raise ValueError("the frames are not opened yet")
+    if not 0 <= n < s.frames:
+        raise ValueError(f"frame {n} is not the session's (0–{s.frames - 1})")
+    for e in reversed(s.edits):                                         # put back before: that document again, the work going on
+        if e.on and e.kind == PICTURE and e.frames and e.frames[0] == n and docs.path_for(str(e.data.get("document_id"))).is_file():
+            return str(e.data["document_id"])
+    st = FrameStore(ws)
+    render_out(ws, s)
+
+    def rgba(k: int) -> np.ndarray:
+        with Image.open(st.frame_path(s, k)) as im:
+            return np.ascontiguousarray(np.asarray(im.convert("RGBA")))
+    od = docs.create(f"{s.name} · frame {n}", s.size[0], s.size[1], base_pixels=rgba(n))
+    refs = []
+    for k, label in ((n - 1, "before"), (n + 1, "after")):
+        if 0 <= k < s.frames:
+            layer = RasterLayer(name=f"frame {k} ({label}, reference)", visible=False, locked=True, opacity=0.5)
+            od.doc.layers.insert(0, layer)
+            od.set_pixels(layer.id, rgba(k))
+            refs.append(layer.id)
+    od.doc.meta["frames"] = {"session": s.id, "frame": n, "refs": refs}
+    od.save()
+    return od.doc.id
+
+
+def put_back(ws: Any, ec: Any, docs: Any, s: FrameSession, doc_id: str) -> FrameSession:
+    """The Edit document flattened (its reference frames left out) as the `picture` entry for its frame — one entry per document, its file
+    replaced when put back again; the frame made again."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from .fsio import atomic_write_bytes
+    od = docs.get(doc_id)
+    ref = od.doc.meta.get("frames") or {}
+    if ref.get("session") != s.id:
+        raise ValueError("this document was not opened from this Frames session")
+    n = int(ref["frame"])
+    if (od.doc.w, od.doc.h) != (s.size[0], s.size[1]):
+        raise ValueError(f"the document is {od.doc.w}×{od.doc.h}, the frames {s.size[0]}×{s.size[1]}: put back a frame of the same size")
+    flat = od.flatten(exclude=set(ref.get("refs") or []))
+    rgb = Image.fromarray(np.ascontiguousarray(flat)).convert("RGBA")
+    bg = Image.open(FrameStore(ws).in_dir(s.id) / f"{n:04d}.png").convert("RGBA")   # a hole left in Edit shows the frame opened (never black)
+    bg.alpha_composite(rgb)
+    e = next((x for x in s.edits if x.kind == PICTURE and x.data.get("document_id") == doc_id), None)
+    if e is None:
+        e = FrameEdit(id=new_id("edt"), kind=PICTURE, frames=[n, n], data={"document_id": doc_id, "file": ""})
+        s.edits.append(e)
+    e.on = True
+    e.data["file"] = f"pictures/{e.id}.png"
+    buf = io.BytesIO()
+    bg.convert("RGB").save(buf, "PNG")
+    atomic_write_bytes(FrameStore(ws).dir(s.id) / e.data["file"], buf.getvalue())
+    render_frames(ws, ec, s, {n})
+    return FrameStore(ws).save(s)

@@ -7315,6 +7315,37 @@
         "title": "EditBody",
         "type": "object"
       },
+      "EditFrameBody": {
+        "properties": {
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame"
+        ],
+        "title": "EditFrameBody",
+        "type": "object"
+      },
+      "EditFrameOpened": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/FrameSession"
+          }
+        },
+        "required": [
+          "document_id",
+          "session"
+        ],
+        "title": "EditFrameOpened",
+        "type": "object"
+      },
       "EffectCraftSettings": {
         "description": "AE1 (proto01_animate 20 §2, D114): the animation editor's engine — the pinned `effectcraft-cli` (engine/effectcraft.pin.json, built by\nscripts/build_effectcraft.py into engine/tools/, never in git) driven as one MCP session beside the orchestrator (loom2/effectcraft.py).\nA `.py` runs under the orchestrator's interpreter (the tests' fake).",
         "properties": {
@@ -23450,6 +23481,19 @@
           "failed"
         ],
         "title": "Purged",
+        "type": "object"
+      },
+      "PutBackBody": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "PutBackBody",
         "type": "object"
       },
       "QueueState": {
@@ -40445,6 +40489,59 @@
         ]
       }
     },
+    "/frames/{sid}/edit-frame": {
+      "post": {
+        "description": "FB3: the frame as the list makes it now, opened as an Edit document — its neighbours beside it, hidden, for reference.",
+        "operationId": "frames_edit_frame_frames__sid__edit_frame_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditFrameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditFrameOpened"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Edit Frame",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
     "/frames/{sid}/edits/{eid}": {
       "delete": {
         "description": "An edit removed from the list: the project made again without it, its frames rendered again.",
@@ -40679,6 +40776,59 @@
           }
         },
         "summary": "Frames Frame",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/put-back": {
+      "post": {
+        "description": "FB3: the Edit document put back at its frame — a `picture` entry of the list (the same entry when put back again).",
+        "operationId": "frames_put_back_frames__sid__put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutBackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Put Back",
         "tags": [
           "frames"
         ]

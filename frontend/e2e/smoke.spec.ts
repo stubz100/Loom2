@@ -5313,6 +5313,42 @@ test("the frames themselves on the Frames bench (FB2, D222): frame 1 held over 3
   await expect(page.locator('.toast', { hasText: 'Written back as a take of the layer' })).toBeVisible()
   await expect.poll(async () => (await mine())!.layers.some((l) => l.takes.some((t) => t.preset === 'frames' && t.id === l.source)), { timeout: 10_000 }).toBe(true)
 })
+test("a frame in Edit and back (FB3, D222): Open frame 2 in Edit — an Edit document of the frame with its neighbours hidden beside it; Put back into Frames — the bench on frame 2 again, a Picture entry of the list; opened again, the same document", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `EditBack ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `editback ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first()).toBeVisible({ timeout: 20_000 })
+  await lanes.last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  await page.locator('[data-testid="frames-strip"] .fr-thumb').nth(2).click()
+  await page.locator('[data-testid="frames-ops"] button', { hasText: 'Open frame 2 in Edit' }).click()
+  await expect(page.locator('[data-testid="world-edit"] .edit-canvas')).toBeVisible({ timeout: 90_000 })
+  await expect(page.locator('.layer-row')).toHaveCount(3, { timeout: 20_000 })                          // the frame and its two neighbours
+  type Ed = { getState: () => { doc: { id: string; meta: { frames?: { frame: number } } } | null } }
+  const docId = await page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc?.id)
+  expect(await page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc?.meta.frames?.frame)).toBe(2)
+  await page.locator('[data-testid="world-edit"] button', { hasText: 'Put back into Frames (frame 2)' }).click()
+  await expect(page.locator('[data-testid="frames-layer"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-testid="frames-counter"]')).toContainText('frame 2 / 8')
+  const edits = page.locator('[data-testid="frames-edits"] .fr-edit')
+  await expect(edits).toHaveCount(1)
+  await expect(edits.first()).toContainText('Picture · frame 2 (from Edit)')
+  // opened again: the same document, the work going on
+  await page.locator('[data-testid="frames-ops"] button', { hasText: 'Open frame 2 in Edit' }).click()
+  await expect(page.locator('[data-testid="world-edit"] .edit-canvas')).toBeVisible({ timeout: 30_000 })
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc?.id)).toBe(docId)
+})
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
   test.setTimeout(90_000)

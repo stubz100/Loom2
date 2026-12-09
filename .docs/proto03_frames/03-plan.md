@@ -12,7 +12,7 @@ D-number first.
 | **FB0 · the bench** ✓ 2026-12-08 15:57 | *Frames* on the top rail (D222), opened from a Post layer or the stack at a point; the big frame, the strip (every frame), a range picked and looped with its sound, onion skin, compare; the edit list (empty) and the step it writes back to Post (a pass-through, nothing changed yet) | the shell's top rail (D157), Post's viewer and steps (PO2), `render_below`, `/clips/…/frames` thumbnails | ≈ 3–4 days |
 | **FB1 · paint and clone** ✓ 2026-12-09 07:32 | Brush, Clone Stamp, Eraser on a frame or a range; clone from another frame (time shift) or from the stack below | EffectCraft Paint (`paint.stroke`, `paint.options`) in the pinned 0.12.0 (f36b2b3e has it) — the first loom2 use of it | ≈ 3 days |
 | **FB2 · frames** ✓ 2026-12-09 08:03 | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
-| **FB3 · Edit and back** | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
+| **FB3 · Edit and back** ✓ 2026-12-09 08:33 | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
 | **FB4 · make again here** | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
 | **E82 · spike** | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
 | **FB5 · lip-sync frame by frame** | The words on the frames, the mouth lane, the character's mouth chart (World), the three ways from the lane to the picture, slip | FB1–FB4, E82's answers | ≈ 5 days + rig |
@@ -136,3 +136,24 @@ Run on a copy of E76's *Followed*, shot 2, Nora's line from PO5c-3, one GPU job 
   pixels outside the stroke and the red stroke inside it. Switched off, it shows the frame opened again; dropped and filled, it shows the
   blend (120 between 90 and 150) under the stroke. No stale footage when `base/` changes at the same path.
 - Screenshot: `img/fb2-1-bench-frames.jpg`.
+
+## 7. FB3 as built (2026-12-09)
+
+- **Open the frame in Edit** (the bench's *Frames* section, *Open frame N in Edit*, and the strip's right-click): the frame as the list makes
+  it now becomes an Edit document (`frames_bench.open_in_edit`).
+  - Its layers: the frame, editable; above it the frames before and after, hidden, locked, at 50 %, named as references.
+  - The document names its session and frame (`meta.frames`).
+  - It opens in World's Edit as a free edit (the way `editAnywhere` opens a picture that is no entity's). Every Edit tool works on it,
+    AI inpaint too.
+  - A frame put back before opens its document again, so the work goes on.
+- **Put back into Frames (frame N) ▶** replaces *Save beside it* in World's Edit foot for such a document (`edit.frames.putBack`).
+  - The document is synced, then flattened with its references left out, even when shown.
+  - A hole in it shows the frame opened (composited over it, never black).
+  - The result is a **Picture** entry of the list (`picture`, kept in `pictures/`), one per document, replaced when put back again.
+  - The bench comes back on that frame.
+- **A picture stands for its frame over everything else:** it was made from the frame as finished. Switched off, the frame is the list's
+  again. Written back, the take or step carries it.
+- **Left for FB4:** a region opened as Edit's selection — the bench has no regions yet. A range in Edit is one frame after another: open,
+  put back, the next.
+- Screenshots: `img/fb3-1-frame-in-edit.jpg` (World's Edit, the references hidden, *Put back into Frames*), `img/fb3-2-put-back.jpg` (the
+  bench on frame 2, the Picture entry).

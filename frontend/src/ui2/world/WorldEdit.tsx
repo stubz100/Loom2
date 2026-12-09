@@ -3,6 +3,7 @@
 // the editor's keys, paste and autosave come alive with it). Saving writes a new creation into the same bin, as a candidate, a reference
 // or the hero. Loaded lazily: the editor's Pixi code stays out of World until Edit is asked for.
 import { CommandButton } from '../../frame/CommandButton'
+import '../../suites/edit/editCommands'                                         // FB3: Put back into Frames is Edit's command
 import { EditSuite } from '../../suites/edit/EditSuite'
 import { useEditor } from '../../suites/edit/editorStore'
 import { saveIntoBin } from './editSave'
@@ -19,17 +20,19 @@ export function WorldEditCentre() {
   const dirty = useEditor((s) => s.docDirty)
   const free = useWorld((s) => s.free)
   const mark = dirty ? ' •' : ''                                                    // B2a: Edit's own foot — the unsaved mark, the exports, Close
+  const frames = (doc as unknown as { meta?: { frames?: { frame: number } } } | null)?.meta?.frames   // FB3 (D222): a frame of a Frames session — it goes back there
   return (
     <div className="w-edit" data-testid="world-edit">
       <div className="strip w-edit-strip"><EditSuite.Strip /></div>{/* the frame's strip row (frame.css), as the old shell hosts it */}
       <div className="w-edit-stage"><EditSuite.Stage /></div>
       {doc && <div className="w-edit-foot">
-        {free
+        {frames ? <CommandButton id="edit.frames.putBack" text label={`Put back into Frames (frame ${frames.frame}) ▶${mark}`} />
+          : free
           ? <button className="primary" disabled={saving} title={`a new version, beside the picture in bin/${free.name}`} onClick={() => void saveBeside()}>{saving ? 'Saving…' : `Save beside it${mark}`}</button>
           : <><button className="primary" disabled={saving} onClick={() => void saveIntoBin('candidate')}>{saving ? 'Saving…' : `Save into the bin${mark}`}</button>
             <CommandButton id="world.edit.saveReference" text /><CommandButton id="world.edit.saveHero" text /></>}
         <CommandButton id="edit.exportPng" text /><CommandButton id="edit.exportPsd" text /><CommandButton id="edit.close" text />
-        <CommandButton id="world.mode.make" text label={free ? 'Back to the Sketches' : undefined} />
+        {!frames && <CommandButton id="world.mode.make" text label={free ? 'Back to the Sketches' : undefined} />}
       </div>}
     </div>
   )

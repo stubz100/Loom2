@@ -113,6 +113,10 @@ interface FramesState {
   opSlip: number                                 // slip: frames later (+) or earlier (−)
   setOp: (o: Partial<{ opHold: number; opFrom: number; opSlip: number }>) => void
   frameOp: (kind: 'hold' | 'replace' | 'drop', arg?: number) => Promise<boolean>
+  /** FB3: the frame as the list makes it now, opened in Edit (its neighbours beside it, hidden). */
+  openInEdit: (n: number) => Promise<boolean>
+  /** FB3: back from Edit — the session shown again on the frame put back. */
+  back: (sid: string, n: number) => Promise<void>
   removeEdit: (eid: string) => Promise<void>
   load: () => Promise<void>
   openSession: (id: string) => Promise<void>
@@ -146,6 +150,32 @@ export const useFrames = create<FramesState>()((set, get) => ({
       useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
       return false
     } finally { set({ busy: false }) }
+  },
+  openInEdit: async (n) => {
+    const s = get().current
+    if (!s) return false
+    set({ busy: true, playing: false })
+    try {
+      const r = await unwrap(http.POST('/frames/{sid}/edit-frame', { params: { path: { sid: s.id } }, body: { frame: n } }))
+      set({ current: r.session })
+      const [{ useEditor }, { navigate }, { useWorld }] = await Promise.all([import('../../suites/edit/editorStore'), import('../../frame/router'), import('../world/worldStore')])
+      navigate({ suite: 'generate' })                                          // World's Edit, as a free edit (editAnywhere's way): the frame is no entity's picture
+      useWorld.getState().setRail('sketches')
+      useWorld.setState({ mode: 'edit', free: { id: '', home: null, name: `frames · ${s.name} · frame ${n}` } })
+      navigate({ suite: 'edit' })
+      await useEditor.getState().openDocument(r.document_id)
+      return true
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return false
+    } finally { set({ busy: false }) }
+  },
+  back: async (sid, n) => {
+    await get().load()
+    await get().openSession(sid)
+    get().setFrame(n)
+    const { navigate } = await import('../../frame/router')
+    navigate({ suite: 'frames' })
   },
   setTool: (tool) => set({ tool, playing: false, pickSource: tool === 'clone' ? get().pickSource : 'off' }),
   setOpts: (o) => set({ opts: { ...get().opts, ...o } }),

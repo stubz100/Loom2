@@ -2,6 +2,7 @@
 // canvas and layer right-click menus, the keys and the help overlay.
 import { Type, ArrowDown, ArrowUp, Bandage, Check, Circle, CircleDashed, Clapperboard, ClipboardCopy, Orbit, ClipboardPaste, Copy, Crop, Dices, Expand, Eraser, Eye, EyeOff, FileDown, FileImage, FlipHorizontal, FlipVertical, FolderPlus, Group, Hand, Hourglass, ImageUpscale, Lasso, Layers, Layers2, Link, Lock, LockOpen, Maximize, Merge, Minus, MousePointer2, Paintbrush, PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCcw, RotateCw, Save, Scan, ScanFace, Scissors, Shuffle, SlidersHorizontal, Sparkles, Square, SquareCheck, SquareDashed, SquareX, Trash, Undo2, Wand2, WandSparkles, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { registerCommands, sep, type MenuItem } from '../../frame/commands'
+import { http, unwrap } from '../../api/client'
 import { askText, useSession } from '../../store/session'
 import { useMakeFor } from '../../store/origin'
 import { ADJUSTMENT_DEFAULTS, FILTER_DEFAULTS, findNode, useEditor, type Node, type Tool } from './editorStore'
@@ -15,6 +16,8 @@ import { setRailTab } from '../../frame/router'
 
 const ed = () => useEditor.getState()
 const hasDoc = () => !!ed().doc
+/** FB3 (D222): the open document came from a Frames session — its session and frame. */
+export const framesOrigin = (): { session: string; frame: number } | null => (ed().doc as unknown as { meta?: { frames?: { session: string; frame: number } } } | null)?.meta?.frames ?? null
 const active = (): Node | null => findNode(ed().doc, ed().activeId)
 const textNode = (): Node | null => { const n = active(); return n && n.kind === 'raster' && n.text ? n : null }   // D154
 const activeRaster = () => { const n = active(); return !!n && n.kind === 'raster' }
@@ -55,6 +58,19 @@ export const TOOLS: [Tool, string, string, typeof Hand][] = [
 
 const OPACITY_DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as const
 
+/** FB3: the document synced, put back at its frame, the Frames session shown on it. */
+async function putBack(): Promise<void> {
+  const o = framesOrigin(), doc = ed().doc
+  if (!o || !doc) return
+  if (!(await ed().sync())) return
+  try {
+    await unwrap(http.POST('/frames/{sid}/put-back', { params: { path: { sid: o.session } }, body: { document_id: doc.id } }))
+    useSession.getState().toast(`Put back as frame ${o.frame} of the Frames session`, 'success')
+    const { useFrames } = await import('../../ui2/frames/framesStore')
+    await useFrames.getState().back(o.session, o.frame)
+  } catch (e) { useSession.getState().toast(`Put back: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+}
+
 registerCommands([
   // D72: keys that lived only in useEditKeys. While AI candidates show, 1–4 keep one and Enter keeps the visible one (10 §10); otherwise
   // the digits set the brush opacity (0 = 100 %). Registered first so Enter keeps a candidate before it closes a polygon, as before.
@@ -69,6 +85,8 @@ registerCommands([
   { id: 'edit.undo', scope: 'edit', label: 'Undo', icon: Undo2, keys: 'Ctrl+Z', placement: ['strip', 'context'], when: () => ed().history.length > 0, run: () => ed().undo() },
   { id: 'edit.redo', scope: 'edit', label: 'Redo', icon: Redo2, keys: 'Ctrl+Shift+Z', alt: ['Ctrl+Y'], placement: ['strip', 'context'], when: () => ed().future.length > 0, run: () => ed().redo() },
   // D95 (IM1, UX0 #4): one Save — the document and a new Catalogue version with lineage (Save to Catalogue merged into it); #23 with a Shot
+  { id: 'edit.frames.putBack', scope: 'edit', label: 'Put back into Frames', hint: 'this picture, flattened (the reference frames left out), stands for its frame in the Frames session it came from', icon: Undo2,
+    placement: ['panel'], when: () => hasDoc() && framesOrigin() !== null, run: () => void putBack() },
   { id: 'edit.save', scope: 'edit', label: 'Save', icon: Save, keys: 'Ctrl+S', placement: ['panel', 'context'], when: hasDoc, hint: 'the document and a new version in the Bin, with lineage; unchanged since the last version: no second one', run: () => void ed().saveVersion() },
   // D95 (IM1, UX0 #8): a new camera angle of what is in Edit — Save makes (or keeps) its Catalogue version, the New angle sheet opens on it
   { id: 'edit.ai.angle', scope: 'edit', label: 'New angle…', icon: Orbit, placement: ['panel'], when: hasDoc, hint: 'save, then the New angle sheet with this image as its source',

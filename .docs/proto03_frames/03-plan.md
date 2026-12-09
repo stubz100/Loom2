@@ -14,7 +14,7 @@ D-number first.
 | **FB2 · frames** ✓ 2026-12-09 08:03 | Hold, replace a range, drop and fill (blend; Timewarp); slip | EffectCraft Time Remapping / Timewarp, or files | ≈ 2 days |
 | **FB3 · Edit and back** ✓ 2026-12-09 08:33 | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
 | **FB4 · make again here** ✓ 2026-12-09 09:13 | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
-| **E82 · spike** | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
+| **E82 · spike** ✓ 2026-12-09 16:27 | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
 | **FB5 · lip-sync frame by frame** | The words on the frames, the mouth lane, the character's mouth chart (World), the three ways from the lane to the picture, slip | FB1–FB4, E82's answers | ≈ 5 days + rig |
 | **FB6 · the other sources** | The bench opened from a Post-graph node, a Clay take and a Bin clip, each writing back where 02 §5 says | FB0's source table | ≈ 2–3 days |
 
@@ -208,3 +208,52 @@ Run on a copy of E76's *Followed*, shot 2, Nora's line from PO5c-3, one GPU job 
       entry can be switched off, run with another seed or a smaller region, or the hand cloned away (FB1).
 - Screenshots: `img/fb4-1-region.jpg` (the region between its keys, the section), `img/fb4-2-made-again.jpg` (the entry done, the
   frames back inside the region), `img/fb4-3-rig-sheet.jpg` (the rig: before and after, three frames of each remake).
+
+## 9. E82 as measured (2026-12-09)
+
+Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engine/spikes/e82_words.py`, `e82_chart.py`, `e82_ways.py`;
+outputs in `engine/spikes/out/e82/`.
+
+**1. Words on the frames: a model is already on disk, and it holds up.**
+- S2V's audio encoder, `audio_encoders/wav2vec2_large_english_fp16.safetensors`, kept its CTC head. It is Comfy-Org's repack of
+  jonatasgrosman/wav2vec2-large-xlsr-53-english, Apache-2.0, so both variants can use it.
+- Only its 33-letter vocabulary (`vocab.json`, the same repo and licence) was fetched, into `F:/loom2-models/_spikes/e82/`. No weights
+  were fetched and none are to delete.
+- It runs in transformers' `Wav2Vec2ForCTC` (the engine's venv) on the CPU: 4.6 s to load, about 2.4 s for a 3 s line. Forced
+  alignment of the known words over its letter probabilities gives each word's start and end.
+- **Measured** against eight Kokoro lines (65 words, five voices), whose pipeline reports each word's timing:
+  - every word came out late by about the same amount (CTC heads fire after a sound begins): 65 ms;
+  - with that offset taken out (fitted on the other lines each time), the error is mean 18 ms, p90 40 ms, max 59 ms;
+  - **60 of 60 words land within one frame at 16 fps, 55 of 60 at 24 fps.**
+- The greedy transcript reads the lines almost word for word (*the* for *this*, *rein* for *rain*).
+- English only: a German line needs another model, for later.
+
+**2. The mouth chart: World's way works, with retries.**
+- Her hero picture is full length, the head about 70 px tall: too small to paint a mouth on. A close-up comes first: the head cropped
+  to 128 px and run through Edit's *Upscale* (Real-ESRGAN ×4, detailed refine with Klein base 9B): 512 px, sharp, 71 s.
+- Nine shapes painted with Edit's AI Fill (Klein 9B with LanPaint), one selection on the mouth, one seed each: about 49 s a shape
+  (81 s for the first).
+- By eye:
+  - usable: rest, M-B-P (both closed, hard to tell apart), U-W (strongly puckered), F-V, C-D-G;
+  - A-I and E came out alike, open with the teeth showing;
+  - O came out barely open;
+  - L-Th stuck the tongue out instead of touching the teeth.
+- About six of nine from one seed. A chart is made once per character, so another seed or other words per shape is the author's tool
+  (D221). `img/e82-1-mouth-chart.jpg`.
+
+**3. From a lane to the picture,** frames 40–79, the line laid at 3.0 s (`img/e82-2-three-ways.jpg`, and a close-up video with the sound,
+`engine/spikes/out/e82/ways/e82_ways_closeup.mp4`).
+- The lane came from part 1's words, each word's letters spread over its frames and mapped to shapes. It's crude on purpose: the author
+  sets the shapes.
+
+| Way | How | Time | By eye |
+| --- | --- | --- | --- |
+| (a) 2D paste | the chart's mouth per frame pasted on the frames opened: scaled by the head box, centred on her lips (found by colour), colour-matched, feathered | 4 s, CPU | follows the lane exactly; flat and stuck-on at this size; the open shapes sit a little low |
+| (b) the head follows the lane | the bench's Lip-sync, its talking head's frames replaced by her head with the lane's mouths (queue paused after S2V), Wan Animate following them | 434 s (S2V 199 s spent for nothing) | Animate does not follow the shapes frame by frame: an open, surprised mouth through the line, even on *rest*; no hand |
+| (c) LatentSync | the bench's Lip-sync with the lip-sync model's mouth (a calm head, then LatentSync 1.5) | 350 s | the most natural: the mouth moves with the words and closes between them; no hand |
+
+- **Where the hand comes from:** (b) ran the same chain as FB4's Lip-sync with only S2V's frames swapped, and no hand appeared. S2V's
+  talking head draws the hand over the mouth. (c) has no S2V and no hand.
+- (b) and (c) remake the whole head from the hero picture, so her face drifts from the opened one (lighter, a different nose).
+  (a) keeps the frame and changes only the mouth.
+- **For FQ6** (04): (c) as the model way over a range, (a) as the hand way frame by frame, and (b) not built.

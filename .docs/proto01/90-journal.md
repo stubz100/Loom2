@@ -19472,3 +19472,29 @@ speaker's lines as laid on the composition's lanes. No GPU job: the card is PO5c
   - e2e 124/124 alone (the FB4 scenario: two boxes, Repair over 2–4 on the fake engine, done, switched off and on);
   - typecheck, build, lint, the audits and the OpenAPI check: clean.
 - Screenshots: `proto03_frames/img/fb4-1…3`.
+
+## 2026-12-09 16:28 — E82: what the lip-sync lane needs (D222; proto03_frames 03 §9)
+
+Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engine/spikes/e82_words.py`, `e82_chart.py`, `e82_ways.py`.
+
+- **The words on the frames** (CPU):
+  - S2V's own `wav2vec2_large_english_fp16` (Comfy-Org's repack of jonatasgrosman/wav2vec2-large-xlsr-53-english, Apache-2.0) keeps its
+    CTC head. Only its `vocab.json` was fetched (`F:/loom2-models/_spikes/e82/`, FQ8); five Kokoro voice files were fetched into HF_HOME
+    on first use, as the app does.
+  - Forced alignment in transformers' `Wav2Vec2ForCTC`: 4.6 s to load, about 2.4 s for a 3 s line.
+  - Against eight Kokoro lines (65 words, Kokoro's own word timings as the truth): every word 65 ms late. With that offset taken out
+    (fitted on the other lines), mean 18 ms, p90 40, max 59; 60/60 words within a frame at 16 fps, 55/60 at 24.
+- **The mouth chart** (GPU):
+  - Her head from the hero picture made a 512 close-up by Edit's Upscale (Real-ESRGAN ×4 + Klein base refine): 71 s.
+  - Nine shapes by AI Fill (Klein 9B + LanPaint): about 49 s each. About six of nine usable from one seed. A-I and E came out alike, O
+    barely open, and L-Th put the tongue out.
+- **Three ways from a lane to the picture** (frames 40–79, the lane from the words):
+  - (a) the 2D paste: 4 s on the CPU; exact but flat. The first paste trusted the hero's head box, clamped at the picture's top, and
+    landed on her nose; it is now centred on her lips, found by colour, and scaled by the head box.
+  - (b) Wan Animate following the lane (the bench's Lip-sync, S2V's frames swapped while the queue was paused): 434 s. The mouth opens
+    through the whole line and does not follow the shapes.
+  - (c) LatentSync (the bench's Lip-sync, the model's mouth): 350 s. The most natural.
+  - No hand in (b) or (c): the hand over the mouth comes from S2V's talking head.
+  - (b) and (c) remake the head from the hero picture, so her face drifts from the opened one.
+- **FQ6 recommendation:** (c) over a range, (a) by hand frame by frame, (b) not built. Asked; FB5 waits on the answer.
+- Sheets: `proto03_frames/img/e82-1…2`; the close-up video with the sound in `engine/spikes/out/e82/ways/`.

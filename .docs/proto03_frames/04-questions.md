@@ -51,6 +51,18 @@ to hide.
 *Recommended: all three as choices per range, after E82 shows what each looks like on Nora. The author picks per range.*
 
 > *Open:* asked after E82, with its sheet.
+>
+> **E82's answer (2026-12-09, 03 §9, `img/e82-2-three-ways.jpg`):**
+> - (c) LatentSync looks the most natural, and no hand appears.
+> - (a) the 2D paste follows the lane exactly but looks flat and stuck-on.
+> - (b) Wan Animate does not follow the shapes frame by frame: it opens the mouth through the whole line.
+>
+> **Recommended now:**
+> - (c) as the model way over a range (the bench's Lip-sync, *the lip-sync model* mouth);
+> - (a) as the hand way, frame by frame on the mouth lane;
+> - (b) not built.
+>
+> The hand over the mouth comes from S2V's talking head.
 
 **FQ7 · Order.** FB1–FB3 (hand tools, no model) before FB4 (make again here) and FB5 (lip-sync)?
 *Recommended: yes.* They fix what PO5c-3 got wrong without a GPU run, and FB4–FB5 build on them.

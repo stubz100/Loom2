@@ -15,7 +15,7 @@ from loom2.recipes import ImageToMesh
 
 def test_every_kind_declares_and_marks_its_roles():
     kinds = recipe_models()
-    assert len(kinds) == 21 and "frames_open" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
+    assert len(kinds) == 22 and "frames_open" in kinds and "frames_words" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
     for k in kinds:
         ps = declare(k)
         assert ps and all(x.key != "kind" for x in ps)

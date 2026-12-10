@@ -263,6 +263,8 @@ export interface StoryState {
   importModel: (path: string) => Promise<void>
   /** CA0: the author's pick (an image in the Catalogue) or null to clear it; a final version takes it too. */
   setAnimRef: (side: 'front' | 'back' | 'side' | 'hand' | 'feet', assetId: string | null) => Promise<void>
+    /** FB5 (D222 FQ5): a slot of the character version's mouth chart — its close-up or a shape's picture; null clears it. */
+    setMouth: (key: 'closeup' | 'rest' | 'MBP' | 'AI' | 'E' | 'O' | 'UW' | 'FV' | 'LTh' | 'CDG', assetId: string | null) => Promise<void>
   newVersion: () => Promise<void>
   lockVersion: () => Promise<void>
   deleteProfile: () => Promise<void>
@@ -826,6 +828,11 @@ export const useStory = create<StoryState>()((set, get) => {
       const p = get().profile(); const v = get().version(); if (!p || !v) return
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/anim-ref', { params: { path: { pid: p.id, vid: v.id } }, body: { side, asset_id: assetId } }))) }
       catch (e) { toast(`Animation reference: ${detail(e)}`) }
+    },
+    setMouth: async (key, assetId) => {
+      const p = get().profile(); const v = get().version(); if (!p || !v) return
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/mouth', { params: { path: { pid: p.id, vid: v.id } }, body: { key, asset_id: assetId } }))) }
+      catch (e) { toast(`Mouth chart: ${detail(e)}`) }
     },
     setHero: async (assetId) => {                                            // D93 (A2): a hero joins the reference set as its cover (the add route)
       const p = get().profile(); const v = get().version(); if (!p || !v) return

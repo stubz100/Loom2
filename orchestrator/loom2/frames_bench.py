@@ -70,6 +70,33 @@ class FrameEdit(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+class LipWord(BaseModel):
+    """FB5: a word of a line on the session's frames — from its first frame to the frame after its last; placed by the aligner or by hand."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    w: str
+    f0: int
+    f1: int
+    by: Literal["model", "hand"] = "model"
+
+
+class LipLine(BaseModel):
+    """FB5: a line laid on the shot's lanes (its audio layer), its words on the frames once placed."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    layer: int
+    asset_id: str
+    speaker: str | None = None
+    text: str = ""
+    words: list[LipWord] = Field(default_factory=list)
+
+
+class LipLane(BaseModel):
+    """FB5 (02 §4.5): the session's lip-sync lane — the lines' words on the frames, and the mouth lane: a shape of the mouth chart per frame
+    (None: no shape set there — the mouth is left as it is)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    lines: list[LipLine] = Field(default_factory=list)
+    shapes: list[str | None] = Field(default_factory=list)
+
+
 class FrameSession(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = SCHEMA_VERSION
@@ -90,6 +117,7 @@ class FrameSession(BaseModel):
     written_to: str | None = None                                # the step (proc_…) or take (take_…) it wrote
     writes: int = 0
     written_at: str | None = None
+    lip: LipLane = Field(default_factory=LipLane)                # FB5: the lip-sync lane
     created_at: str = Field(default_factory=utc_now)
     updated_at: str = Field(default_factory=utc_now)
 
@@ -212,6 +240,7 @@ OPS = ("hold", "replace", "drop")                                # FB2: the fram
 PICTURE = "picture"                                              # FB3: a frame from Edit
 REMAKE = "remake"                                                # FB4: a model over a region and a range
 REMAKE_PRESETS = ("repair", "cleanup", "face", "lipsync")
+MOUTH = "mouth"                                                  # FB5 (D223 a): the mouth lane's shapes pasted from the chart
 
 
 def _range(e: FrameEdit) -> range:
@@ -272,7 +301,7 @@ def overrides(s: FrameSession) -> dict[int, str]:
             continue
         if e.kind == PICTURE:
             out[e.frames[0]] = str(e.data["file"])
-        elif e.kind == REMAKE and e.data.get("status") == "done":
+        elif e.kind in (REMAKE, MOUTH) and e.data.get("status") == "done":
             for f in _range(e):
                 out[f] = f"{e.data['dir']}/out/{f:04d}.png"
     return out
@@ -800,11 +829,44 @@ def remake_recipe(ws: Any, s: FrameSession, e: FrameEdit, variant: str = "full")
         bx = boxes[0]
         props |= {"pick": [bx[0] + bx[2] / 2, bx[1] + bx[3] / 2, 0], "ref_asset": d.get("ref_asset")}
     prepared: dict[str, Any] = {"frames": frames, "rate": s.rate, "into": f"{run}/res"}
+    if d["preset"] == "lipsync" and d.get("lane"):                        # FB5 (D223 b): the head follows the mouth lane — the chart's pictures
+        lane = lane_pictures(ws, s, a, b, d.get("profile"), d.get("version"))   # as its face video, the chart's close-up as its picture
+        props |= {"ref_asset": lane["closeup"], "mouth": "head"}
+        r = video_pass_recipe(VideoPassProps.model_validate(props), {}, prepared, variant)
+        r |= {"face_lane": lane["paths"], "lines": None, "speaker": None}
+        return r
     if d["preset"] == "lipsync":
         props["mouth"] = d.get("mouth", "head")
         speaker, lines = remake_lines(ws, s, a, b, d.get("speaker"))
         prepared |= {"lines": lines, "speaker": speaker}
     return video_pass_recipe(VideoPassProps.model_validate(props), {}, prepared, variant)
+
+
+def lane_pictures(ws: Any, s: FrameSession, a: int, b: int, profile: str | None, version: str | None) -> dict[str, Any]:
+    """FB5 (D223 b): the mouth lane over frames a–b as the chart's pictures (project-relative; `rest` the close-up when the chart has no
+    rest of its own), None where the lane has no shape; the chart's close-up."""
+    from .catalogue import Catalogue
+    chart = chart_of(ws, profile, version)
+    if chart is None:
+        raise ValueError("the speaker has no mouth chart (its close-up first) — make it in World")
+    lane = list(s.lip.shapes) + [None] * max(0, s.frames - len(s.lip.shapes))
+    cat = Catalogue(ws)
+    paths: list[str | None] = []
+    for f in range(a, b + 1):
+        k = lane[f]
+        if not k:
+            paths.append(None)
+            continue
+        aid = chart["shapes"].get(k) or (chart["closeup"] if k == "rest" else None)
+        if aid is None:
+            raise ValueError(f"the chart has no {k} yet — make it in World, or set another shape there")
+        rec = cat.get(aid)
+        if rec is None:
+            raise ValueError(f"the mouth chart's picture {aid} is gone from the Bin")
+        paths.append(rec.path)
+    if not any(paths):
+        raise ValueError("the mouth lane has no shape on these frames — propose it from the words, or set shapes")
+    return {"closeup": chart["closeup"], "paths": paths}
 
 
 def finish_remake(ws: Any, ec: Any, s: FrameSession, eid: str, result: list[str]) -> FrameSession:
@@ -842,4 +904,375 @@ def fail_remake(ws: Any, s: FrameSession, eid: str, why: str) -> FrameSession:
     e = next((x for x in s.edits if x.id == eid), None)
     if e is not None:
         e.data["status"], e.data["error"] = "failed", why[:400]
+    return FrameStore(ws).save(s)
+
+
+# ---- FB5: lip-sync frame by frame — the words on the frames --------------------------------------------------------------------------
+
+ALIGN_BIAS_S = 0.065                 # E82 (journal 2026-12-09 16:27): the aligner places every word about 65 ms late (a CTC head fires after
+                                     # a sound begins); taken out, 60 of 60 words land within a frame at 16 fps
+
+
+def laid_lines(ws: Any, s: FrameSession) -> list[dict[str, Any]]:
+    """The lines laid on the shot's lanes that play over the session: their audio layer, asset, speaker (and the character's name), words,
+    file, and where they play in seconds of the shot (in, out, start: the file's sample at shot time t is t − start)."""
+    from .compositions import CompositionStore
+    from .finals import FinalStore
+    from .story import StoryStore
+    f = FinalStore(ws).get(s.source.final_id)
+    cs = CompositionStore(ws)
+    c = cs.get(f) if f is not None else None
+    if c is None:
+        return []
+    names = {p.id: p.name for p in StoryStore(ws).profiles()}
+    end = s.frames / max(1, s.rate)
+    out = []
+    for t in cs.audio_timing(f, c):
+        if not t.get("path") or float(t["out"]) <= 0 or float(t["in"]) >= end:
+            continue
+        out.append({"layer": int(t["layer"]), "asset_id": t.get("asset_id"), "speaker": t.get("speaker"), "name": names.get(t.get("speaker") or "", t.get("speaker") or ""),
+                    "text": t.get("text") or "", "in": float(t["in"]), "out": float(t["out"]), "start": float(t.get("start", 0.0)), "path": str(t["path"])})
+    return sorted(out, key=lambda x: x["in"])
+
+
+def words_on_frames(placed: list[dict[str, Any]], line: dict[str, Any], rate: int, frames: int) -> list[LipWord]:
+    """The aligner's words (seconds of the line's file) on the session's frames: the bias taken out, moved to where the line plays on the
+    lanes (shot time = file time + start), kept where the line plays, each at least one frame long."""
+    out = []
+    for w in placed:
+        t0 = float(w["start"]) - ALIGN_BIAS_S + line["start"]
+        t1 = float(w["end"]) - ALIGN_BIAS_S + line["start"]
+        if t1 <= line["in"] or t0 >= line["out"]:
+            continue
+        f0 = max(0, min(frames - 1, int(round(max(t0, line["in"]) * rate))))
+        f1 = max(f0 + 1, min(frames, int(round(min(t1, line["out"]) * rate))))
+        out.append(LipWord(w=str(w["w"]), f0=f0, f1=f1))
+    return out
+
+
+def words_available(settings: Any, roster: Any) -> tuple[str | None, str | None]:
+    """(the weights' path, None) when the aligner can run; else (None, the reason)."""
+    if not Path(settings.voices.python).is_file():
+        return None, f"the voices venv is missing ({settings.voices.python}) — run scripts/voices-setup.ps1"
+    if not Path(settings.voices.align).is_file():
+        return None, f"the word aligner is missing ({settings.voices.align})"
+    try:
+        r = roster.resolve("wav2vec2-large-english")
+    except KeyError:
+        return None, "the aligner's weights are not on the roster"
+    if r.path is None:
+        return None, "the aligner reads S2V's audio encoder (wav2vec2-large-english): fetch it in Models"
+    return r.path, None
+
+
+async def run_words(job: Any, recipe: Any, q: Any) -> bool:
+    """The `frames_words` job: the line's sound and words handed to `voices/align.py` in the voices venv (its log in a file, a cancel
+    killing it), the words read back and written on the session's lane in frames — a word placed by hand before stays as it was."""
+    import asyncio
+    import os
+    import subprocess
+    import time
+    from .engine.pipeline import JobCancelled
+    from .engine.supervisor import _assign_to_job
+    from .fsio import atomic_write_json
+    from .trainer import _kill
+    st = FrameStore(q.ws)
+    s = st.get(recipe.session_id)
+    if s is None:
+        raise ValueError(f"the Frames session {recipe.session_id} is gone")
+    line = next((x for x in laid_lines(q.ws, s) if x["layer"] == recipe.layer), None)
+    if line is None:
+        raise ValueError("that line is not laid over the session's frames any more")
+    if not line["text"].strip():
+        raise ValueError("the line has no words to place")
+    weights, why = words_available(q.app.settings, q.roster)
+    if why:
+        raise ValueError(why)
+    settings = q.app.settings
+    rdir = Path(q.ws.path) / "_temp" / "align" / job.id
+    shutil.rmtree(rdir, ignore_errors=True)
+    rdir.mkdir(parents=True)
+    request = {"weights": weights, "vocab": str(Path(settings.voices.align).with_name("align_vocab.json")), "result": str(rdir / "result.json"),
+               "items": [{"i": 0, "wav": line["path"], "text": line["text"]}]}
+    atomic_write_json(rdir / "request.json", request)
+    log_path = q.app.logs_dir / f"align-{job.id}.log"
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+    q.progress(job, "words: loading the aligner")
+    with log_path.open("ab") as lf:
+        proc = subprocess.Popen([settings.voices.python, settings.voices.align, str(rdir / "request.json")], cwd=str(Path(settings.voices.align).parent), env=env,
+                                stdout=lf, stderr=subprocess.STDOUT)
+        _assign_to_job(proc)
+    t0 = time.time()
+    try:
+        while proc.poll() is None:
+            await asyncio.sleep(0.5)
+            if job.id in q._cancel_requested:
+                _kill(proc.pid)
+                await asyncio.to_thread(proc.wait)
+                raise JobCancelled(job.id)
+    except asyncio.CancelledError:
+        if proc.poll() is None:
+            _kill(proc.pid)
+            await asyncio.to_thread(proc.wait)
+        raise
+    if proc.returncode != 0 or not (rdir / "result.json").is_file():
+        tail = [ln.strip() for ln in log_path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()][-5:]
+        raise ValueError(f"the word aligner exited with {proc.returncode}: " + " | ".join(tail)[-700:])
+    got = read_json(rdir / "result.json")["items"][0]
+    s = st.get(recipe.session_id) or s                                   # the session as it is now (the bench may have moved on)
+    words = words_on_frames(got["words"], line, s.rate, s.frames)
+    old = next((x for x in s.lip.lines if x.layer == line["layer"]), None)
+    if old is not None:                                                  # a word set by hand stays where the author put it
+        hand = {k: w for k, w in enumerate(old.words) if w.by == "hand"}
+        words = [hand.get(k, w) if k < len(old.words) and old.words[k].w == w.w else w for k, w in enumerate(words)]
+    rec = LipLine(layer=line["layer"], asset_id=str(line["asset_id"]), speaker=line["speaker"], text=line["text"], words=words)
+    s.lip.lines = [x for x in s.lip.lines if x.layer != line["layer"]] + [rec]
+    s.lip.lines.sort(key=lambda x: min((w.f0 for w in x.words), default=0))
+    st.save(s)
+    job.result["session_id"] = s.id
+    job.log_tail.append(f"words: {len(words)} of {len(line['text'].split())} placed on frames {words[0].f0 if words else '-'}–{words[-1].f1 - 1 if words else '-'} "
+                        f"in {round(time.time() - t0, 1)} s (read as {got.get('greedy')!r})")
+    q.hub.broadcast("frames.updated", {"id": s.id, "state": s.state})
+    shutil.rmtree(rdir, ignore_errors=True)
+    return True
+
+
+def move_word(s: FrameSession, layer: int, index: int, f0: int, f1: int) -> FrameSession:
+    """A word placed by hand: its frames set (inside the session, at least one frame), marked as the author's; the words either side give
+    way (they never overlap) but are never covered."""
+    line = next((x for x in s.lip.lines if x.layer == layer), None)
+    if line is None or not 0 <= index < len(line.words):
+        raise KeyError(f"no word {index} on line {layer}")
+    if not 0 <= f0 < f1 <= s.frames:
+        raise ValueError(f"a word lies on the session's frames (0–{s.frames - 1}), at least one frame long")
+    prev = line.words[index - 1] if index > 0 else None
+    nxt = line.words[index + 1] if index + 1 < len(line.words) else None
+    if (prev is not None and f0 <= prev.f0) or (nxt is not None and f1 >= nxt.f1):
+        raise ValueError("a word keeps its order: it would cover the word before or after it")
+    if prev is not None and prev.f1 > f0:                               # the neighbours give way: words never overlap
+        prev.f1 = f0
+    if nxt is not None and nxt.f0 < f1:
+        nxt.f0 = f1
+    w = line.words[index]
+    w.f0, w.f1, w.by = f0, f1, "hand"
+    return s
+
+
+# ---- FB5: the mouth lane --------------------------------------------------------------------------------------------------------------
+
+
+
+def letters_to_shapes(word: str) -> list[str]:
+    """A word's letters read as the chart's shapes, in order, a shape not repeated (E82's rule — where the lane starts; the author sets the
+    frames): m b p → MBP, f v → FV, o → O, u w q oo ou ow → UW, a i y → AI, e ee → E, l th → LTh, h and ' silent, the rest CDG."""
+    w, out, i = word.lower(), [], 0
+    while i < len(w):
+        two = w[i:i + 2]
+        if two == "th":
+            sh, i = "LTh", i + 2
+        elif two in ("oo", "ou", "ow"):
+            sh, i = "UW", i + 2
+        elif two == "ee":
+            sh, i = "E", i + 2
+        else:
+            c = w[i]
+            i += 1
+            if not c.isalpha():
+                continue
+            sh = ("MBP" if c in "mbp" else "FV" if c in "fv" else "O" if c == "o" else "UW" if c in "uwq" else "AI" if c in "aiy"
+                  else "E" if c == "e" else "LTh" if c == "l" else None if c == "h" else "CDG")
+        if sh and (not out or out[-1] != sh):
+            out.append(sh)
+    return out or ["rest"]
+
+
+def propose_shapes(s: FrameSession, layer: int) -> FrameSession:
+    """The mouth lane over a line's frames proposed from its placed words: each word's shapes spread evenly over its frames, `rest` between
+    the words; the lane's other frames kept."""
+    line = next((x for x in s.lip.lines if x.layer == layer), None)
+    if line is None or not line.words:
+        raise ValueError("place the line's words first")
+    lane = list(s.lip.shapes) + [None] * max(0, s.frames - len(s.lip.shapes))
+    a, b = line.words[0].f0, line.words[-1].f1
+    for f in range(a, b):
+        lane[f] = "rest"
+    for w in line.words:
+        shapes = letters_to_shapes(w.w)
+        n = max(1, w.f1 - w.f0)
+        for f in range(w.f0, w.f1):
+            lane[f] = shapes[min(len(shapes) - 1, (f - w.f0) * len(shapes) // n)]
+    s.lip.shapes = lane[: s.frames]
+    return s
+
+
+def set_shapes(s: FrameSession, frames: list[int], shape: str | None) -> FrameSession:
+    """A shape set on a frame or a range by hand (None: no shape there)."""
+    from .story import MOUTH_SHAPES
+    if shape is not None and shape not in MOUTH_SHAPES:
+        raise ValueError(f"no mouth shape {shape!r} ({', '.join(MOUTH_SHAPES)})")
+    a, b = frames[0], frames[-1]
+    if not 0 <= a <= b < s.frames:
+        raise ValueError(f"the frames {frames} are not the session's (0–{s.frames - 1})")
+    lane = list(s.lip.shapes) + [None] * max(0, s.frames - len(s.lip.shapes))
+    for f in range(a, b + 1):
+        lane[f] = shape
+    s.lip.shapes = lane[: s.frames]
+    return s
+
+
+def slip_shapes(s: FrameSession, by: int) -> FrameSession:
+    """The mouth lane moved against the sound by whole frames (later when positive); what slides past an end goes, the gap is no shape."""
+    lane = list(s.lip.shapes) + [None] * max(0, s.frames - len(s.lip.shapes))
+    s.lip.shapes = [lane[f - by] if 0 <= f - by < s.frames else None for f in range(s.frames)]
+    return s
+
+
+# ---- FB5 (D223 a): the 2D paste — the chart's mouths on the frames -------------------------------------------------------------------
+
+def chart_of(ws: Any, profile_id: str | None, version: str | None = None) -> dict[str, Any] | None:
+    """A character's mouth chart as the bench reads it: {profile, version, name, closeup, shapes: {key: asset}} (the version named, else
+    the current one); None when it has no close-up."""
+    from .story import StoryStore
+    if not profile_id:
+        return None
+    p = StoryStore(ws).profile(profile_id)
+    if p is None or p.cls != "character":
+        return None
+    v = next((x for x in p.versions if x.id == (version or p.current)), None)
+    if v is None or not v.mouth.get("closeup"):
+        return None
+    return {"profile": p.id, "version": v.id, "name": p.name, "closeup": v.mouth["closeup"], "shapes": {k: a for k, a in v.mouth.items() if k != "closeup"}}
+
+
+def _lips(rgb: "Any") -> tuple[float, float] | None:
+    """Her lips in a picture: the centroid of the reddest 3 % (R − (G + B) / 2) — E82's finder, in the lower middle of a head box."""
+    import numpy as np
+    r = rgb[..., 0] - 0.5 * (rgb[..., 1] + rgb[..., 2])
+    t = np.percentile(r, 97)
+    ys, xs = np.nonzero(r >= t)
+    return (float(xs.mean()), float(ys.mean())) if len(xs) >= 4 else None
+
+
+def mouth_patches(ws: Any, chart: dict[str, Any]) -> tuple[dict[str, "Any"], "Any", tuple[float, float], tuple[int, int]]:
+    """The chart's shapes as RGB arrays the close-up's size, the mouth's soft mask (where the shapes differ from the close-up: their
+    bounds, an ellipse, feathered), the close-up's lips and its size."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    from .catalogue import Catalogue
+
+    def load(aid: str) -> "Any":
+        rec = Catalogue(ws).get(aid)
+        if rec is None:
+            raise ValueError(f"the mouth chart's picture {aid} is gone from the Bin")
+        with Image.open(Path(ws.path) / rec.path) as im:
+            return np.asarray(im.convert("RGB"), np.float32)
+    close = load(chart["closeup"])
+    h, w = close.shape[:2]
+    shapes: dict[str, Any] = {}
+    diff = np.zeros((h, w), bool)
+    for k, aid in chart["shapes"].items():
+        a = load(aid)
+        if a.shape != close.shape:
+            a = np.asarray(Image.fromarray(a.astype(np.uint8)).resize((w, h), Image.LANCZOS), np.float32)
+        shapes[k] = a
+        diff |= np.abs(a - close).max(axis=2) > 25
+    shapes.setdefault("rest", close)
+    shapes["closeup"] = close
+    lip = _lips(close[int(h * 0.45):int(h * 0.95), int(w * 0.25):int(w * 0.75)])
+    lips = (lip[0] + int(w * 0.25), lip[1] + int(h * 0.45)) if lip else (w / 2, h * 0.68)
+    win = np.zeros_like(diff)                                           # the mouth's own change: near the lips (an open jaw moves the chin too —
+    wx, wy = int(w * 0.16), int(h * 0.12)                               # rig 2026-12-10: the whole lower face pasted left a halo)
+    win[max(0, int(lips[1]) - wy):int(lips[1]) + wy, max(0, int(lips[0]) - wx):int(lips[0]) + wx] = True
+    diff &= win
+    if diff.sum() > 50:
+        ys, xs = np.nonzero(diff)
+        x0, x1, y0, y1 = (float(np.percentile(v, q)) for v, q in ((xs, 5), (xs, 95), (ys, 5), (ys, 95)))
+    else:                                                               # one shape, or none: around the lips
+        x0, x1, y0, y1 = lips[0] - w * 0.12, lips[0] + w * 0.12, lips[1] - h * 0.08, lips[1] + h * 0.1
+    if diff.sum() > 50:                                                 # the close-up's lips found again inside the mouth's change (rig 2026-12-10:
+        fine = _lips(close[int(y0):int(y1) + 1, int(x0):int(x1) + 1])   # across the lower face the reddest were the nose's, 40 px too high)
+        if fine:
+            lips = (fine[0] + int(x0), fine[1] + int(y0))
+    pad = float(0.08 * max(x1 - x0, y1 - y0))
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).ellipse([x0 - pad, y0 - pad, x1 + pad, y1 + pad], fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(max(1.0, pad)))
+    return shapes, np.asarray(m, np.float32) / 255, lips, (w, h)
+
+
+def paste_mouths(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
+    """FB5 (D223 a): the mouth lane over the edit's range pasted from the chart onto the frames under the paint — each frame with a shape:
+    the shape's picture scaled so the close-up fills the region's box (the head, as the close-up was cut), centred on the frame's own lips
+    (found in the lower middle of the box), its light matched to the frame's over the mouth, laid under the mouth's soft mask; a frame
+    with no shape as it was. Done at once (the CPU), the entry standing for its frames like a remake."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from .fsio import atomic_write_bytes
+    d = e.data
+    chart = chart_of(ws, d.get("profile"), d.get("version"))
+    if chart is None:
+        raise ValueError("the speaker has no mouth chart (its close-up first) — make it in World")
+    lane = list(s.lip.shapes) + [None] * max(0, s.frames - len(s.lip.shapes))
+    a, b = e.frames[0], e.frames[1]
+    missing = sorted({lane[f] for f in range(a, b + 1) if lane[f] and lane[f] != "rest" and lane[f] not in chart["shapes"]})
+    if missing:
+        raise ValueError(f"the chart has no {', '.join(missing)} yet — make them in World, or set other shapes there")
+    if not any(lane[f] for f in range(a, b + 1)):
+        raise ValueError("the mouth lane has no shape on these frames — propose it from the words, or set shapes")
+    shapes, mask, (lx, ly), (cw, chh) = mouth_patches(ws, chart)
+    st = FrameStore(ws)
+    build_base(ws, s)
+    run = st.dir(s.id) / d["dir"]
+    for f in range(a, b + 1):
+        with Image.open(st.dir(s.id) / "base" / f"{f:04d}.png") as im:
+            frame = np.asarray(im.convert("RGB"), np.float32).copy()
+        shp = lane[f]
+        if shp:
+            x, y, bw, bh = region_box(d["region"], f)
+            k0 = bw / cw                                                 # the close-up fills the region's box
+            k = k0 * float(d.get("scale", 1.0))                          # … the mouth at the author's size
+            ex, ey = x + lx * k0, y + ly * k0                            # where the close-up puts the lips in the region (cut alike), refined on the
+            hx, hy = max(6.0, 0.12 * bw), max(4.0, 0.10 * bh)            # frame's own lips close by (rig 2026-12-10: searching the whole lower
+            rx0, ry0 = int(max(0, ex - hx)), int(max(0, ey - hy))        # face found the scarf's shadows)
+            found = _lips(frame[ry0:int(ey + hy), rx0:int(ex + hx)]) if hx >= 6 else None
+            cx, cy = (found[0] + rx0, found[1] + ry0) if found else (ex, ey)
+            dx, dy = (d.get("offset") or [0.0, 0.0])[:2]                  # the author's nudge
+            cx, cy = cx + float(dx), cy + float(dy)
+            ox, oy = int(round(cx - lx * k)), int(round(cy - ly * k))
+            size = (max(1, int(np.ceil(cw * k))), max(1, int(np.ceil(chh * k))))
+            src = Image.fromarray(shapes[shp].astype(np.uint8)).resize(size, Image.LANCZOS)
+            ref = np.asarray(Image.fromarray(shapes["closeup"].astype(np.uint8)).resize(size, Image.LANCZOS), np.float32)
+            mm = np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).resize(src.size, Image.LANCZOS), np.float32)[..., None] / 255
+            patch = np.asarray(src, np.float32)
+            H, W = frame.shape[:2]
+            x0, y0 = max(0, ox), max(0, oy)
+            x1, y1 = min(W, ox + patch.shape[1]), min(H, oy + patch.shape[0])
+            if x1 > x0 and y1 > y0:
+                pp, m2 = patch[y0 - oy:y1 - oy, x0 - ox:x1 - ox], mm[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+                rr = ref[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+                under = frame[y0:y1, x0:x1]
+                sel = m2[..., 0] > 0.3
+                if sel.any():                                            # the frame's light: its mouth against the close-up's (both the face at rest),
+                    pp = pp * ((under[sel].mean(axis=0) + 1) / (rr[sel].mean(axis=0) + 1))   # that gain on the shape
+                frame[y0:y1, x0:x1] = under * (1 - m2) + pp * m2
+        buf = io.BytesIO()
+        Image.fromarray(np.clip(np.rint(frame), 0, 255).astype(np.uint8)).save(buf, "PNG")
+        atomic_write_bytes(run / "out" / f"{f:04d}.png", buf.getvalue())
+    d["status"], d["error"], d["shapes"] = "done", None, lane[a:b + 1]
+    return s
+
+
+def add_mouth(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
+    """The 2D paste added to the list and laid (the stack made again over its frames)."""
+    if s.state != "ready":
+        raise ValueError("the frames are not opened yet")
+    if len(e.frames) != 2 or not 0 <= e.frames[0] <= e.frames[1] < s.frames:
+        raise ValueError(f"the frames {e.frames} are not the session's (0–{s.frames - 1})")
+    for f in _range(e):
+        region_box(e.data.get("region") or {}, f)
+    paste_mouths(ws, ec, s, e)
+    s.edits = [x for x in s.edits if not (x.kind == MOUTH and x.frames == e.frames)]   # pasted again over the same frames: replaced
+    s.edits.append(e)
+    restack(ws, ec, s, set(_range(e)))
     return FrameStore(ws).save(s)

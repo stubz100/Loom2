@@ -10723,6 +10723,9 @@
             ],
             "title": "Job Id"
           },
+          "lip": {
+            "$ref": "#/components/schemas/LipLane"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -10830,6 +10833,7 @@
           "written_to",
           "writes",
           "written_at",
+          "lip",
           "created_at",
           "updated_at"
         ],
@@ -16288,6 +16292,108 @@
         "title": "KeyBody",
         "type": "object"
       },
+      "LaidLine": {
+        "description": "FB5: a line laid on the shot's lanes over the session — its frames, and its words once placed.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The speaker's mouth chart: profile, version, name, closeup, shapes {key: asset} (none: no close-up yet).",
+            "title": "Chart"
+          },
+          "f0": {
+            "title": "F0",
+            "type": "integer"
+          },
+          "f1": {
+            "title": "F1",
+            "type": "integer"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "integer"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "placed": {
+            "title": "Placed",
+            "type": "boolean"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "f0",
+          "f1",
+          "placed"
+        ],
+        "title": "LaidLine",
+        "type": "object"
+      },
+      "LaidLineList": {
+        "properties": {
+          "aligner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the words cannot be placed by the model here (none: they can).",
+            "title": "Aligner"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LaidLine"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LaidLineList",
+        "type": "object"
+      },
       "LayerBoxes": {
         "properties": {
           "fit": {
@@ -17189,6 +17295,120 @@
           }
         },
         "title": "LineupItem",
+        "type": "object"
+      },
+      "LipLane": {
+        "additionalProperties": false,
+        "description": "FB5 (02 §4.5): the session's lip-sync lane — the lines' words on the frames, and the mouth lane: a shape of the mouth chart per frame\n(None: no shape set there — the mouth is left as it is).",
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LipLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "shapes": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Shapes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "shapes"
+        ],
+        "title": "LipLane",
+        "type": "object"
+      },
+      "LipLine": {
+        "additionalProperties": false,
+        "description": "FB5: a line laid on the shot's lanes (its audio layer), its words on the frames once placed.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "integer"
+          },
+          "speaker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speaker"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/LipWord"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layer",
+          "asset_id",
+          "speaker",
+          "text",
+          "words"
+        ],
+        "title": "LipLine",
+        "type": "object"
+      },
+      "LipWord": {
+        "additionalProperties": false,
+        "description": "FB5: a word of a line on the session's frames — from its first frame to the frame after its last; placed by the aligner or by hand.",
+        "properties": {
+          "by": {
+            "default": "model",
+            "enum": [
+              "model",
+              "hand"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "f0": {
+            "title": "F0",
+            "type": "integer"
+          },
+          "f1": {
+            "title": "F1",
+            "type": "integer"
+          },
+          "w": {
+            "title": "W",
+            "type": "string"
+          }
+        },
+        "required": [
+          "w",
+          "f0",
+          "f1",
+          "by"
+        ],
+        "title": "LipWord",
         "type": "object"
       },
       "LipsyncBody": {
@@ -19274,6 +19494,109 @@
           "local_dir"
         ],
         "title": "MotionSettings",
+        "type": "object"
+      },
+      "MouthPaste": {
+        "description": "FB5 (D223 a): the mouth lane's shapes pasted from the speaker's chart onto a range, inside the head's region.",
+        "properties": {
+          "frames": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Frames",
+            "type": "array"
+          },
+          "keys": {
+            "description": "The head's box at some frames (the region tool's), cut as the close-up was.",
+            "items": {
+              "$ref": "#/components/schemas/RegionKey"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Keys",
+            "type": "array"
+          },
+          "offset": {
+            "description": "The mouth moved by this much (pixels: right, down) from where her lips were found.",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Offset",
+            "type": "array"
+          },
+          "profile": {
+            "description": "The character whose mouth chart is pasted.",
+            "title": "Profile",
+            "type": "string"
+          },
+          "scale": {
+            "default": 1.0,
+            "description": "The mouth's size against the region's cut (1: as the close-up was cut).",
+            "maximum": 3.0,
+            "minimum": 0.3,
+            "title": "Scale",
+            "type": "number"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its version (none: the current one).",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "frames",
+          "keys",
+          "profile"
+        ],
+        "title": "MouthPaste",
+        "type": "object"
+      },
+      "MouthPick": {
+        "description": "FB5: a slot of the mouth chart and the picture picked for it (none: cleared).",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "key": {
+            "enum": [
+              "closeup",
+              "rest",
+              "MBP",
+              "AI",
+              "E",
+              "O",
+              "UW",
+              "FV",
+              "LTh",
+              "CDG"
+            ],
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "MouthPick",
         "type": "object"
       },
       "Node-Input": {
@@ -22878,6 +23201,13 @@
             ],
             "title": "Model From"
           },
+          "mouth": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mouth",
+            "type": "object"
+          },
           "outfit": {
             "default": "",
             "maxLength": 400,
@@ -22980,6 +23310,7 @@
           "hand_note",
           "feet_note",
           "body_fit_from",
+          "mouth",
           "body_points",
           "anim_ref_note",
           "anim_test_clip_id",
@@ -24978,6 +25309,12 @@
             "title": "Keys",
             "type": "array"
           },
+          "lane": {
+            "default": false,
+            "description": "Lip-sync: the head follows the mouth lane (the chart's pictures of the speaker named in `profile`), not a talking head.",
+            "title": "Lane",
+            "type": "boolean"
+          },
           "mouth": {
             "default": "head",
             "enum": [
@@ -24996,6 +25333,18 @@
             ],
             "title": "Preset",
             "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The character whose mouth chart the lane's shapes are (with `lane`).",
+            "title": "Profile"
           },
           "ref_asset": {
             "anyOf": [
@@ -25033,6 +25382,17 @@
             "minimum": 0.02,
             "title": "Strength",
             "type": "number"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           },
           "words": {
             "anyOf": [
@@ -27330,6 +27690,47 @@
         "title": "Settings",
         "type": "object"
       },
+      "ShapeSet": {
+        "properties": {
+          "frames": {
+            "description": "The first and last frame the shape is set on.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Frames",
+            "type": "array"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rest",
+                  "MBP",
+                  "AI",
+                  "E",
+                  "O",
+                  "UW",
+                  "FV",
+                  "LTh",
+                  "CDG"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          }
+        },
+        "required": [
+          "frames"
+        ],
+        "title": "ShapeSet",
+        "type": "object"
+      },
       "SheetColour-Input": {
         "description": "D93 (B4): a colour bound to what it colours (\"#C0392B\" + \"rain jacket\") — the way Generate's Tree prompt binds colours (a hex code\nin front of its object); one without an object is kept on the sheet but not sent (a palette alone is weak).",
         "properties": {
@@ -28548,6 +28949,22 @@
           "colour"
         ],
         "title": "SketchStroke",
+        "type": "object"
+      },
+      "SlipBody": {
+        "properties": {
+          "by": {
+            "description": "Frames the mouth lane moves against the sound (later when positive).",
+            "maximum": 120.0,
+            "minimum": -120.0,
+            "title": "By",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by"
+        ],
+        "title": "SlipBody",
         "type": "object"
       },
       "SnapshotList": {
@@ -34004,6 +34421,11 @@
       "VoicesSettings": {
         "description": "CN2 (19 §3b): the TTS tiers in their own venv `voices/.venv` — never the engine's (scripts/voices-setup.ps1, voices/AGENTS.md).",
         "properties": {
+          "align": {
+            "default": "<repo>\\voices\\align.py",
+            "title": "Align",
+            "type": "string"
+          },
           "cloning_model": {
             "default": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
             "title": "Cloning Model",
@@ -34028,6 +34450,7 @@
         "required": [
           "python",
           "run",
+          "align",
           "draft_model",
           "cloning_model"
         ],
@@ -34220,6 +34643,69 @@
           "error"
         ],
         "title": "VstPluginList",
+        "type": "object"
+      },
+      "WordMove": {
+        "properties": {
+          "f0": {
+            "description": "Its first frame.",
+            "minimum": 0.0,
+            "title": "F0",
+            "type": "integer"
+          },
+          "f1": {
+            "description": "The frame after its last.",
+            "minimum": 1.0,
+            "title": "F1",
+            "type": "integer"
+          },
+          "index": {
+            "description": "The word's place in the line.",
+            "minimum": 0.0,
+            "title": "Index",
+            "type": "integer"
+          },
+          "layer": {
+            "minimum": 0.0,
+            "title": "Layer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "layer",
+          "index",
+          "f0",
+          "f1"
+        ],
+        "title": "WordMove",
+        "type": "object"
+      },
+      "WordsBody": {
+        "properties": {
+          "layer": {
+            "description": "The line: its audio layer on the composition's lanes.",
+            "minimum": 0.0,
+            "title": "Layer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "layer"
+        ],
+        "title": "WordsBody",
+        "type": "object"
+      },
+      "WordsQueued": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "WordsQueued",
         "type": "object"
       },
       "World": {
@@ -40953,6 +41439,261 @@
         ]
       }
     },
+    "/frames/{sid}/lines": {
+      "get": {
+        "description": "FB5: the lines laid on the shot's lanes that play over the session, with where they play in frames and whether their words are placed.",
+        "operationId": "frames_lines_frames__sid__lines_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaidLineList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Lines",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/mouth": {
+      "patch": {
+        "description": "FB5: a mouth shape set on a frame or a range of the mouth lane by hand (none: no shape there).",
+        "operationId": "frames_mouth_set_frames__sid__mouth_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShapeSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Mouth Set",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/mouth/propose": {
+      "post": {
+        "description": "FB5: the mouth lane over a line's frames proposed from its placed words (each word's letters read as shapes).",
+        "operationId": "frames_mouth_propose_frames__sid__mouth_propose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Mouth Propose",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/mouth/slip": {
+      "post": {
+        "description": "FB5: the mouth lane moved against the sound by whole frames.",
+        "operationId": "frames_mouth_slip_frames__sid__mouth_slip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlipBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Mouth Slip",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/mouths": {
+      "post": {
+        "description": "FB5 (D223 a): the mouth lane's shapes over a range pasted from the speaker's chart (the CPU, at once) — an entry of the list\nstanding for its frames under the paint; pasted again over the same frames (another size or nudge), it replaces that entry.",
+        "operationId": "frames_mouth_paste_frames__sid__mouths_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MouthPaste"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Mouth Paste",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
     "/frames/{sid}/put-back": {
       "post": {
         "description": "FB3: the Edit document put back at its frame — a `picture` entry of the list (the same entry when put back again).",
@@ -41191,6 +41932,110 @@
           }
         },
         "summary": "Frames Stroke",
+        "tags": [
+          "frames"
+        ]
+      }
+    },
+    "/frames/{sid}/words": {
+      "patch": {
+        "description": "FB5: a word moved by hand on the frames (its start dragged, or the whole word) — marked as the author's.",
+        "operationId": "frames_word_move_frames__sid__words_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Word Move",
+        "tags": [
+          "frames"
+        ]
+      },
+      "post": {
+        "description": "FB5 (FQ4): a line's words placed on its sound by the aligner (a queued CPU job in the voices venv); the bench reads the session again\nwhen it lands. A word placed by hand stays.",
+        "operationId": "frames_words_frames__sid__words_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WordsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WordsQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Frames Words",
         "tags": [
           "frames"
         ]
@@ -47898,6 +48743,68 @@
           }
         },
         "summary": "Profile Model Import",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/mouth": {
+      "put": {
+        "description": "FB5 (D222 FQ5): the author's pick into a character version's mouth chart — its close-up, or a shape's picture (the close-up with\nthat mouth, made in World's Edit); None clears the slot.",
+        "operationId": "profile_mouth_pick_story_profiles__pid__versions__vid__mouth_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MouthPick"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Mouth Pick",
         "tags": [
           "story"
         ]

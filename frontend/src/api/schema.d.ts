@@ -2007,6 +2007,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/frames/{sid}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Frames Lines
+         * @description FB5: the lines laid on the shot's lanes that play over the session, with where they play in frames and whether their words are placed.
+         */
+        get: operations["frames_lines_frames__sid__lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/mouth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Frames Mouth Set
+         * @description FB5: a mouth shape set on a frame or a range of the mouth lane by hand (none: no shape there).
+         */
+        patch: operations["frames_mouth_set_frames__sid__mouth_patch"];
+        trace?: never;
+    };
+    "/frames/{sid}/mouth/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Mouth Propose
+         * @description FB5: the mouth lane over a line's frames proposed from its placed words (each word's letters read as shapes).
+         */
+        post: operations["frames_mouth_propose_frames__sid__mouth_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/mouth/slip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Mouth Slip
+         * @description FB5: the mouth lane moved against the sound by whole frames.
+         */
+        post: operations["frames_mouth_slip_frames__sid__mouth_slip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/mouths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Mouth Paste
+         * @description FB5 (D223 a): the mouth lane's shapes over a range pasted from the speaker's chart (the CPU, at once) — an entry of the list
+         *     standing for its frames under the paint; pasted again over the same frames (another size or nudge), it replaces that entry.
+         */
+        post: operations["frames_mouth_paste_frames__sid__mouths_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/frames/{sid}/put-back": {
         parameters: {
             query?: never;
@@ -2107,6 +2208,31 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/frames/{sid}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Frames Words
+         * @description FB5 (FQ4): a line's words placed on its sound by the aligner (a queued CPU job in the voices venv); the bench reads the session again
+         *     when it lands. A word placed by hand stays.
+         */
+        post: operations["frames_words_frames__sid__words_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Frames Word Move
+         * @description FB5: a word moved by hand on the frames (its start dragged, or the whole word) — marked as the author's.
+         */
+        patch: operations["frames_word_move_frames__sid__words_patch"];
         trace?: never;
     };
     "/frames/{sid}/write": {
@@ -4545,6 +4671,27 @@ export interface paths {
          *     orientation and scale), then set on the version. Any build: no model weights involved.
          */
         post: operations["profile_model_import_story_profiles__pid__versions__vid__model_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/mouth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Mouth Pick
+         * @description FB5 (D222 FQ5): the author's pick into a character version's mouth chart — its close-up, or a shape's picture (the close-up with
+         *     that mouth, made in World's Edit); None clears the slot.
+         */
+        put: operations["profile_mouth_pick_story_profiles__pid__versions__vid__mouth_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10259,6 +10406,7 @@ export interface components {
             id: string;
             /** Job Id */
             job_id: string | null;
+            lip: components["schemas"]["LipLane"];
             /** Name */
             name: string;
             /**
@@ -12526,6 +12674,51 @@ export interface components {
             /** Mask */
             mask: string;
         };
+        /**
+         * LaidLine
+         * @description FB5: a line laid on the shot's lanes over the session — its frames, and its words once placed.
+         */
+        LaidLine: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Chart
+             * @description The speaker's mouth chart: profile, version, name, closeup, shapes {key: asset} (none: no close-up yet).
+             */
+            chart?: {
+                [key: string]: unknown;
+            } | null;
+            /** F0 */
+            f0: number;
+            /** F1 */
+            f1: number;
+            /** Layer */
+            layer: number;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /** Placed */
+            placed: boolean;
+            /** Speaker */
+            speaker?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
+        };
+        /** LaidLineList */
+        LaidLineList: {
+            /**
+             * Aligner
+             * @description Why the words cannot be placed by the model here (none: they can).
+             */
+            aligner?: string | null;
+            /** Items */
+            items: components["schemas"]["LaidLine"][];
+        };
         /** LayerBoxes */
         LayerBoxes: {
             /** Fit */
@@ -12867,6 +13060,54 @@ export interface components {
             variant_id?: string | null;
             /** Version */
             version?: string | null;
+        };
+        /**
+         * LipLane
+         * @description FB5 (02 §4.5): the session's lip-sync lane — the lines' words on the frames, and the mouth lane: a shape of the mouth chart per frame
+         *     (None: no shape set there — the mouth is left as it is).
+         */
+        LipLane: {
+            /** Lines */
+            lines: components["schemas"]["LipLine"][];
+            /** Shapes */
+            shapes: (string | null)[];
+        };
+        /**
+         * LipLine
+         * @description FB5: a line laid on the shot's lanes (its audio layer), its words on the frames once placed.
+         */
+        LipLine: {
+            /** Asset Id */
+            asset_id: string;
+            /** Layer */
+            layer: number;
+            /** Speaker */
+            speaker: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Words */
+            words: components["schemas"]["LipWord"][];
+        };
+        /**
+         * LipWord
+         * @description FB5: a word of a line on the session's frames — from its first frame to the frame after its last; placed by the aligner or by hand.
+         */
+        LipWord: {
+            /**
+             * By
+             * @default model
+             * @enum {string}
+             */
+            by: "model" | "hand";
+            /** F0 */
+            f0: number;
+            /** F1 */
+            f1: number;
+            /** W */
+            w: string;
         };
         /** LipsyncBody */
         LipsyncBody: {
@@ -13697,6 +13938,53 @@ export interface components {
              * @default
              */
             starter_dir: string;
+        };
+        /**
+         * MouthPaste
+         * @description FB5 (D223 a): the mouth lane's shapes pasted from the speaker's chart onto a range, inside the head's region.
+         */
+        MouthPaste: {
+            /** Frames */
+            frames: number[];
+            /**
+             * Keys
+             * @description The head's box at some frames (the region tool's), cut as the close-up was.
+             */
+            keys: components["schemas"]["RegionKey"][];
+            /**
+             * Offset
+             * @description The mouth moved by this much (pixels: right, down) from where her lips were found.
+             */
+            offset?: number[];
+            /**
+             * Profile
+             * @description The character whose mouth chart is pasted.
+             */
+            profile: string;
+            /**
+             * Scale
+             * @description The mouth's size against the region's cut (1: as the close-up was cut).
+             * @default 1
+             */
+            scale?: number;
+            /**
+             * Version
+             * @description Its version (none: the current one).
+             */
+            version?: string | null;
+        };
+        /**
+         * MouthPick
+         * @description FB5: a slot of the mouth chart and the picture picked for it (none: cleared).
+         */
+        MouthPick: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "closeup" | "rest" | "MBP" | "AI" | "E" | "O" | "UW" | "FV" | "LTh" | "CDG";
         };
         /** Node */
         "Node-Input": {
@@ -15042,6 +15330,10 @@ export interface components {
             model_asset_id: string | null;
             /** Model From */
             model_from: string | null;
+            /** Mouth */
+            mouth: {
+                [key: string]: string;
+            };
             /**
              * Outfit
              * @default
@@ -15880,6 +16172,12 @@ export interface components {
              */
             keys: components["schemas"]["RegionKey"][];
             /**
+             * Lane
+             * @description Lip-sync: the head follows the mouth lane (the chart's pictures of the speaker named in `profile`), not a talking head.
+             * @default false
+             */
+            lane?: boolean;
+            /**
              * Mouth
              * @default head
              * @enum {string}
@@ -15890,6 +16188,11 @@ export interface components {
              * @enum {string}
              */
             preset: "repair" | "cleanup" | "face" | "lipsync";
+            /**
+             * Profile
+             * @description The character whose mouth chart the lane's shapes are (with `lane`).
+             */
+            profile?: string | null;
             /**
              * Ref Asset
              * @description Face / Lip-sync: the face made from this Bin picture (none: the person's own).
@@ -15910,6 +16213,8 @@ export interface components {
              * @default 0.1
              */
             strength?: number;
+            /** Version */
+            version?: string | null;
             /** Words */
             words?: string | null;
         };
@@ -16831,6 +17136,16 @@ export interface components {
             vram_budget_gb: number;
             vsthost: components["schemas"]["VstHostSettings"];
         };
+        /** ShapeSet */
+        ShapeSet: {
+            /**
+             * Frames
+             * @description The first and last frame the shape is set on.
+             */
+            frames: number[];
+            /** Shape */
+            shape?: ("rest" | "MBP" | "AI" | "E" | "O" | "UW" | "FV" | "LTh" | "CDG") | null;
+        };
         /**
          * SheetColour
          * @description D93 (B4): a colour bound to what it colours ("#C0392B" + "rain jacket") — the way Generate's Tree prompt binds colours (a hex code
@@ -17289,6 +17604,14 @@ export interface components {
              * @default 3
              */
             width: number;
+        };
+        /** SlipBody */
+        SlipBody: {
+            /**
+             * By
+             * @description Frames the mouth lane moves against the sound (later when positive).
+             */
+            by: number;
         };
         /** SnapshotList */
         SnapshotList: {
@@ -19507,6 +19830,11 @@ export interface components {
          */
         VoicesSettings: {
             /**
+             * Align
+             * @default <repo>\voices\align.py
+             */
+            align: string;
+            /**
              * Cloning Model
              * @default Qwen/Qwen3-TTS-12Hz-0.6B-Base
              */
@@ -19621,6 +19949,39 @@ export interface components {
             failed: components["schemas"]["VstFailed"][];
             /** Plugins */
             plugins: components["schemas"]["VstPlugin"][];
+        };
+        /** WordMove */
+        WordMove: {
+            /**
+             * F0
+             * @description Its first frame.
+             */
+            f0: number;
+            /**
+             * F1
+             * @description The frame after its last.
+             */
+            f1: number;
+            /**
+             * Index
+             * @description The word's place in the line.
+             */
+            index: number;
+            /** Layer */
+            layer: number;
+        };
+        /** WordsBody */
+        WordsBody: {
+            /**
+             * Layer
+             * @description The line: its audio layer on the composition's lanes.
+             */
+            layer: number;
+        };
+        /** WordsQueued */
+        WordsQueued: {
+            /** Job Id */
+            job_id: string;
         };
         /** World */
         World: {
@@ -23445,6 +23806,177 @@ export interface operations {
             };
         };
     };
+    frames_lines_frames__sid__lines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaidLineList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_mouth_set_frames__sid__mouth_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShapeSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_mouth_propose_frames__sid__mouth_propose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_mouth_slip_frames__sid__mouth_slip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlipBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_mouth_paste_frames__sid__mouths_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MouthPaste"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     frames_put_back_frames__sid__put_back_post: {
         parameters: {
             query?: never;
@@ -23589,6 +24121,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StrokeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrameSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_words_frames__sid__words_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordsQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    frames_word_move_frames__sid__words_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordMove"];
             };
         };
         responses: {
@@ -28413,6 +29015,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PropModelImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_mouth_pick_story_profiles__pid__versions__vid__mouth_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MouthPick"];
             };
         };
         responses: {

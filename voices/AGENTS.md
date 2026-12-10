@@ -26,3 +26,8 @@ transformers 4.x while ai-toolkit pins 5.5.3, so the two cannot share one.
   {audio, text}, result; prints `loading …`, `item k/n: …`, `done`; exit ≠ 0 fails the job with its last lines. A Kokoro voice not yet in
   HF_HOME is fetched on first use (0.5 MB); the models themselves on first use (0.3 / 2.3 GB) — `/capabilities.voice.*.cached` says so.
 - **Rig check:** `scripts/cn_acceptance.py --parts voice --tier draft|cloning|both` (its own orchestrator on 8777, the engine never started).
+- **The word aligner (FB5, D222 FQ4, spike E82):** `python voices/align.py <request.json>` — weights (S2V's own audio encoder
+  `wav2vec2_large_english_fp16.safetensors`, its CTC head kept; the roster's `wav2vec2-large-english`), vocab (`voices/align_vocab.json`,
+  jonatasgrosman/wav2vec2-large-xlsr-53-english's 33 letters, Apache-2.0), items [{i, wav, text}], result; CTC forced alignment of the known
+  words on the CPU (4 threads), English only. The product's `frames_words` job (`orchestrator/loom2/frames_bench.py` `run_words`) runs it
+  with `Settings.voices.align` and takes E82's 65 ms out. `orchestrator/tests/fake_align.py` stands in for it in the tests and the e2e.

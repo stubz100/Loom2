@@ -104,3 +104,10 @@ span.w-ready-item { border: 1px dashed var(--line2); border-radius: 999px; paddi
 .w-sketch-what { display: flex; align-items: center; gap: 4px; margin: 8px 10px 0; }
 .sketch-motion { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
 .w-entity-facts { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; }   /* K9c: the facts under the form */
+/* FB5: the mouth chart */
+.w-mouth-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.w-mouth-slot { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+.w-mouth-pic { width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--line, #333); border-radius: 4px; overflow: hidden; background: var(--bg1); }
+.w-mouth-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.w-mouth-pic.empty { display: flex; align-items: center; justify-content: center; color: var(--fg-dim, #888); text-align: center; font-size: 10px; }
+.w-mouth-label { font-weight: 600; }

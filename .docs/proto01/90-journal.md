@@ -19498,3 +19498,49 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
   - (b) and (c) remake the head from the hero picture, so her face drifts from the opened one.
 - **FQ6 recommendation:** (c) over a range, (a) by hand frame by frame, (b) not built. Asked; FB5 waits on the answer.
 - Sheets: `proto03_frames/img/e82-1…2`; the close-up video with the sound in `engine/spikes/out/e82/ways/`.
+
+## 2026-12-10 09:06 — FB5: lip-sync frame by frame on the Frames bench (D222, D223; proto03_frames 03 §10) — the rig stopped by a GPU fault
+
+- **FB5-1, the words on the frames.**
+  - *Lip-sync › Place the words ▶* queues `frames_words`: `voices/align.py` in the voices venv, E82's aligner (S2V's own wav2vec2 CTC
+    head, its vocabulary beside it), the 65 ms taken out, the words moved to where the line plays.
+  - Under the strip, the sound's waveform and the words. A word's first frame dragged moves its start; any other of its frames moves
+    the word. The words either side give way. A word moved by hand stays when the words are placed again.
+  - Routes: `GET /frames/{sid}/lines`, `POST|PATCH /frames/{sid}/words`.
+- **FB5-2, the mouth chart in World.**
+  - `ProfileVersion.mouth`: the close-up and nine shapes, each a Bin picture picked by the right-click's *Use in the mouth chart ›*
+    (roles `mouth_<key>`), let go when it leaves its home, carried to a new version.
+  - World's Make has a *Mouth chart* section; *Make in Edit* opens the close-up with Fill and the shape's words.
+  - Route: `PUT /story/profiles/{pid}/versions/{vid}/mouth`.
+- **FB5-3, the mouth lane and the paste (D223 a).**
+  - *Propose ▶* fills the lane from the words; the palette sets a shape on the range; *Slip* moves the lane a frame.
+  - *Make the mouth* by pasting is a `mouth` entry done on the CPU. Each shape is sized by the head's region, centred on the frame's
+    lips, its light matched against the close-up, laid under the mouth's mask. *fit* gives a size and a nudge; pasted again over the
+    same frames, it is replaced.
+- **FB5-4, the other two ways (D223 b, c).**
+  - *The head made again following the lane*: `LayerPass.face_lane`, the chart's close-up as the face's picture. The read cuts the
+    lane's pictures where it cut the reference's head (`plan.ref_box`, `lane_faces`) and queues the heads. No S2V.
+  - *LatentSync from the sound*: FB4's Lip-sync with the model's mouth.
+- **Rig** (`engine/spikes/fb5_rig.py`, a copy of FB4's project):
+  - 2026-12-09 18:17: the real aligner placed *Wait. I know this street.* in 12.4 s (52–55, 59, 60–61, 62–63, 65–69); E82's chart was
+    picked into Nora's v1 and the lane proposed; the paste over 40–79 took 3.6 s.
+  - **18:20: way (b)'s Wan Animate head batch faulted the GPU** (`Hip error: 'unspecified launch failure'(719)` in hipBLASLt). The
+    engine died and the queue halted. Per the house rule no GPU job ran after it: (b) and (c) on the real frames are owed and wait for
+    the author.
+  - The paste, by eye, was wrong at first and fixed on the CPU (re-pasted on the rig's frames):
+    - the close-up's lips had been found on its nose, 40 px too high, so the mouths landed on the chin; they are now looked for inside
+      the mouth's change;
+    - the light had been matched against the shape, lighting up the dark mouths; it is now the frame against the close-up;
+    - the size no longer moves the lips' search.
+  - At 75 % size the shapes sit on her lips and read. Flat, as E82 found.
+- **Checks:**
+  - offline 1131 passed (`test_frames_bench_fb5`: words to frames, the route with `fake_align.py`, moved words and their neighbours,
+    the chart's roles, the lane proposed / set / slipped, the paste with a synthetic face, the lane's recipe and face frames; route
+    snapshot +8; 22 recipe kinds);
+  - Vitest 922;
+  - e2e 126/127 in two full runs alone:
+    - the first failed the new FB5-2 scenario: the newest image's copies landed as copies again; fixed by moving them to Imports
+      first, then 6/6 in order;
+    - the second failed FB2's range drag once; it passed twice alone, so it's a flake (recorded);
+  - typecheck, build, lint, the audits and OpenAPI: clean.
+- Screenshots: `proto03_frames/img/fb5-1…3`.

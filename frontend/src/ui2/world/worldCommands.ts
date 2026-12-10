@@ -1,6 +1,6 @@
 // U3 (D157, proto01_UI2 03 §8): World's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // entity and version the header shows (the Story store's selection) and on the creation selected in the bin.
-import { ArrowLeft, Box, CopyPlus, Footprints, Hammer, Hand, ImagePlus, Lock, Pencil, PersonStanding, Plus, Sparkles, Star, Trash2, UserRoundPlus, Users } from 'lucide-react'
+import { ArrowLeft, Box, Smile, CopyPlus, Footprints, Hammer, Hand, ImagePlus, Lock, Pencil, PersonStanding, Plus, Sparkles, Star, Trash2, UserRoundPlus, Users } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
 import { registerCommands } from '../../frame/commands'
 import { navigate } from '../../frame/router'
@@ -8,6 +8,7 @@ import { askConfirm, askText, useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { ONE, useWorld } from './worldStore'
 import { carriedThings } from './readiness'
+import { MOUTH, SHAPES } from './mouth'
 
 const sy = () => useStory.getState()
 const w = () => useWorld.getState()
@@ -89,3 +90,26 @@ registerCommands([
       void unwrap(http.POST('/assets/trash', { body: { ids: [s.asset.id] } })).then(() => { w().select(null); void w().loadBin() },
         (e) => useSession.getState().toast(`Trash: ${(e as { detail?: string }).detail ?? e}`, 'error')) } },
 ])
+
+// FB5 (D222 FQ5): the mouth chart — a picture of the Bin picked into a slot (the right-click's *Use in the mouth chart ›*), and a shape made in
+// Edit: the close-up opened there, the AI tab on Fill with the shape's words (select the mouth, then Fill; Save beside it, then pick it here)
+const character = () => sy().profile()?.cls === 'character'
+registerCommands(MOUTH.map((m) => ({
+  id: `world.creation.mouth.${m.key}`, scope: 'world', label: m.key === 'closeup' ? 'The mouth close-up' : `Mouth: ${m.label}`, icon: Smile, placement: ['context'],
+  hint: m.key === 'closeup' ? 'the head close up, the picture every mouth shape is made on' : `the close-up with the mouth for ${m.label}`,
+  when: () => !!selected() && open() && character(), run: () => { const s = selected(); if (s) void sy().setMouth(m.key, s.asset.id) },
+})))
+registerCommands(SHAPES.map((m) => ({
+  id: `world.mouth.make.${m.key}`, scope: 'world', label: `Make ${m.label} in Edit`, icon: Pencil, placement: ['inspector'],
+  hint: `the close-up opened in Edit, the AI tab on Fill with the words for ${m.label}: select the mouth, Fill, then Save beside it and pick the result here`,
+  when: () => character() && !!sy().version()?.mouth?.closeup,
+  run: () => {
+    const id = sy().version()?.mouth?.closeup
+    if (!id) return
+    w().select(id, 'form'); w().setMode('edit')
+    void Promise.all([import('../../suites/edit/editorStore'), import('../../suites/edit/aiPanelStore')]).then(([ed, ai]) => {
+      ai.useAiPanel.getState().set({ op: 'inpaint', mode: 'fill', prompt: m.words })
+      void ed.useEditor.getState().openFromAsset(id)
+    })
+  },
+})))

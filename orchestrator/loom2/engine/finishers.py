@@ -30,7 +30,7 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
@@ -1423,6 +1423,44 @@ def lipsync_windows(recipe: LayerPass, root: Path, rate: int, n: int, work: Path
     return wins
 
 
+def lane_faces(recipe: LayerPass, root: Path, plan: dict[str, Any], work: Path) -> list[dict[str, Any]]:
+    """FB5 (D223 b): the bench's mouth lane as the head's face video — each run of frames with a chart picture a window, its frames the
+    pictures cut where the reference's head was cut (the chart's close-up is the reference, its shapes the same picture with another mouth),
+    written as `work/face/<k>/`; the frames between take the reference's head (pipeline's compose)."""
+    from ..heads import CROP, box_crop
+    if not plan.get("ref_box"):
+        raise ValueError("following a mouth lane needs the chart's close-up as the face's picture")
+    with Image.open(work / "ref_src.png") as im:
+        size = im.size
+    box = tuple(int(v) for v in plan["ref_box"])
+    lane = list(recipe.face_lane or [])
+    wins: list[dict[str, Any]] = []
+    i = 0
+    while i < len(lane):
+        if not lane[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(lane) and lane[j]:
+            j += 1
+        k = len(wins)
+        d = work / "face" / str(k)
+        d.mkdir(parents=True, exist_ok=True)
+        cache: dict[str, Image.Image] = {}
+        for n, f in enumerate(range(i, j)):
+            src = lane[f]
+            if src not in cache:
+                with Image.open(root / src) as im:
+                    im = im.convert("RGB")
+                    cache[src] = box_crop(im if im.size == size else im.resize(size, Image.LANCZOS), box, CROP)   # type: ignore[arg-type]
+            cache[src].save(d / f"{n:04d}.png")
+        wins.append({"k": k, "f0": i, "f1": j, "frames": j - i})
+        i = j
+    if not wins:
+        raise ValueError("the mouth lane has no shape on these frames")
+    return wins
+
+
 def _animate_model(q: JobQueue) -> str:
     spec = next((s for s in registry.animate_specs() if registry.offered(s, q.app.settings.variant)), None)
     if spec is None:
@@ -1468,12 +1506,14 @@ def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], 
         best = max(rp, key=lambda p: head_of(p)[2])                      # type: ignore[index]
         with Image.open(ref_src) as im:
             im = im.convert("RGB")
-            box_crop(im, head_boxes([best], 1, im.width, im.height)[0]).save(work / "ref_head.png")
+            ref_box = head_boxes([best], 1, im.width, im.height)[0]
+            box_crop(im, ref_box).save(work / "ref_head.png")
         ref = "picture"
     else:
         with Image.open(frames[f0]) as im:
             box_crop(im.convert("RGB"), boxes[f0]).save(work / "ref_head.png")
     return {"schema_version": 1, "boxes": [list(b) for b in boxes], "batches": plan_batches(n), "windows": [], "base": "in", "matte": None, "ref": ref,
+            "ref_box": list(ref_box) if ref_src is not None else None,                     # FB5: where the reference's head was cut (a lane's faces are cut alike)
             "w": w, "h": h, "rate": rate, "pick": list(pick), "seen": seen, "people": [len(x) for x in ppl[:n]]}
 
 
@@ -1494,7 +1534,10 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
         ref_src = work / "ref_src.png" if recipe.ref_asset else None
         plan = await asyncio.to_thread(face_read_plan, texts, paths, frames, list(recipe.pick or [0, 0, 0]), work, f.rate, ref_src)
         plan |= {"processing": summ.get("processing") or {}}
-        if recipe.preset == "lipsync":                                    # PO5c (D218): the speaker's lines' windows, their audio cut
+        if recipe.preset == "lipsync" and recipe.face_lane is not None:   # FB5 (D223 b): the mouth lane's pictures are the face video — no talking head
+            plan["windows"] = await asyncio.to_thread(lane_faces, recipe, q.ws.path, plan, work)
+            plan["lane"] = True
+        elif recipe.preset == "lipsync":                                  # PO5c (D218): the speaker's lines' windows, their audio cut
             wins = await asyncio.to_thread(lipsync_windows, recipe, q.ws.path, f.rate, f.frames, work)   # (checks the lines play over the frames)
             plan["windows"] = wins if recipe.mouth == "head" else []      # AE4d: the model's mouth — the head rendered calm, no talking head
         atomic_write_json(work / "plan.json", plan)
@@ -1502,7 +1545,7 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
                             f"the head {min(b[2] for b in plan['boxes'])}–{max(b[2] for b in plan['boxes'])} px, the face from the {plan['ref']}"
                             + (f"; {len(plan['windows'])} line window(s) to speak" if plan["windows"] else "")
                             + ("; the mouth by the lip-sync model after the head" if recipe.preset == "lipsync" and recipe.mouth == "model" else ""))
-        first = (({"take_id": step.take_id, "stage": "face_video", "k": 0}, _talking_head_model(q)) if plan["windows"]
+        first = (({"take_id": step.take_id, "stage": "face_video", "k": 0}, _talking_head_model(q)) if plan["windows"] and not plan.get("lane")
                  else ({"take_id": step.take_id, "stage": "head", "k": 0}, _animate_model(q)))
         await _queue_face_step(job, recipe, q, store, f, *first)
     except Exception:
@@ -1706,6 +1749,9 @@ async def run_cpu(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> bool:
     if isinstance(recipe, FramesOpen):                                # FB0 (D222): the stack at a layer rendered for the Frames bench
         from ..frames_bench import run_open
         return await run_open(job, recipe.session_id, q)
+    if isinstance(recipe, FramesWords):                               # FB5 (E82): a line's words placed for the Frames bench's lip-sync lane
+        from ..frames_bench import run_words
+        return await run_words(job, recipe, q)
     if isinstance(recipe, TrainLora):                                 # LT2: ai-toolkit in its venv, the engine stopped by the queue
         from ..trainer import run_train
         return await run_train(job, recipe, q)

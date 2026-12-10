@@ -171,9 +171,12 @@ class SheetColour(BaseModel):
 SHEET_FIELDS = ("appearance", "outfit", "colours", "marks", "body", "height_m")
 # K (D157, Q6: a new version carries the sheet, the body, the A-pose references and the 3D model) — what new_version copied besides the sheet;
 # not the test clip (that version's) nor the LoRA (D157: no LoRA)
+MOUTH_SHAPES = ("rest", "MBP", "AI", "E", "O", "UW", "FV", "LTh", "CDG")   # FB5 (02 §4.5, E82): the mouth chart's shapes — rest, M B P, A I, E, O, U W,
+                                                                             # F V, L Th, the rest of the consonants
+MOUTH_KEYS = ("closeup", *MOUTH_SHAPES)
 VERSION_CARRIED = ("anim_ref_asset_id", "anim_ref_back_asset_id", "anim_ref_side_asset_id", "anim_ref_note", "hand_ref_asset_id", "feet_ref_asset_id",
                    "hand_words", "feet_words", "hand_points", "feet_points", "hand_note", "feet_note", "body_fit_from", "body_points",
-                   "shell_asset_id", "shell_from", "model_asset_id", "model_from")
+                   "shell_asset_id", "shell_from", "model_asset_id", "model_from", "mouth")
 PART_WORDS = ("hand_words", "feet_words")       # RG1 (Q4): the hand and feet pictures' own words, patched like the sheet
 
 
@@ -298,6 +301,8 @@ class ProfileVersion(BaseModel):
     hand_note: str | None = None                  # RG1: why the last hand read failed (a sentence); None = fine or not read
     feet_note: str | None = None                  # RG1: why the last feet read failed
     body_fit_from: str | None = None              # CA1b (D104): the animation reference the body was last fitted to (an asset id); None = by hand
+    mouth: dict[str, str] = Field(default_factory=dict)   # FB5 (D222 FQ5): the mouth chart — `closeup` (the head close-up the shapes are made on) and
+                                                          # a shape key of MOUTH_SHAPES → its picture (the close-up with that mouth), each picked by hand
     body_points: dict[str, Any] | None = None     # proto01_UIcast CS1: SDPose's person on that reference ({canvas, pose, hand_left, hand_right, feet}) —
                                                   # the turn test's stance (S4), the skeleton bench's points (CS2)
     anim_ref_note: str | None = None              # S8: what the fit saw wrong in the reference's stance ("arms_close"); None = fine or not fitted
@@ -2894,6 +2899,23 @@ class StoryStore(_ShotMixin, _FlowMixin):
             if side == "feet" and asset_id != (v.feet_points or {}).get("from"):
                 v.feet_note = None
             return True
+        return self._change_version(pid, vid, apply)
+
+    def set_mouth(self, pid: str, vid: str, key: str, asset_id: str | None) -> Profile:
+        """FB5 (D222 FQ5): a slot of a character version's mouth chart — its close-up or a shape's picture — the author's pick; None clears
+        it. A product of the version like its references: no revision guard, a final version takes it too."""
+        if key not in MOUTH_KEYS:
+            raise ValueError(f"the mouth chart has no {key!r} ({', '.join(MOUTH_KEYS)})")
+
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "character":
+                raise ValueError("only a character has a mouth chart")
+            m = dict(v.mouth)
+            if asset_id:
+                m[key] = asset_id
+            else:
+                m.pop(key, None)
+            v.mouth = m
         return self._change_version(pid, vid, apply)
 
     def set_model(self, pid: str, vid: str, asset_id: str | None, source: str | None) -> Profile:

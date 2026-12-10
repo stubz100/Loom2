@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from ..compositions import CompositionStore
 from ..finals import FinalStore
 from ..effectcraft import EffectCraftError
-from ..frames_bench import (REMAKE, FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, check_remake, covered, fail_remake, finish_remake, laid_speakers,
+from ..frames_bench import (REMAKE, FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, MOUTH, add_mouth, chart_of, check_remake, covered, fail_remake, finish_remake, laid_lines, laid_speakers, move_word, propose_shapes, set_shapes,
+                            slip_shapes, words_available,
                             open_in_edit, open_session, put_back, remake_recipe, render_frames, sound, write_back)
 from ..fsio import StateError, new_id
 from ..origin import JobOrigin
@@ -91,6 +92,10 @@ class RemakeBody(BaseModel):
     ref_asset: str | None = Field(None, description="Face / Lip-sync: the face made from this Bin picture (none: the person's own).")
     speaker: str | None = Field(None, max_length=80, description="Lip-sync: whose lines move the mouth (blank: the only speaker).")
     mouth: Literal["head", "model"] = "head"
+    lane: bool = Field(False, description="Lip-sync: the head follows the mouth lane (the chart's pictures of the speaker named in `profile`), "
+                       "not a talking head.")
+    profile: str | None = Field(None, description="The character whose mouth chart the lane's shapes are (with `lane`).")
+    version: str | None = None
 
 
 class Speaker(BaseModel):
@@ -101,6 +106,60 @@ class Speaker(BaseModel):
 
 class SpeakerList(BaseModel):
     items: list[Speaker]
+
+
+class LaidLine(BaseModel):
+    """FB5: a line laid on the shot's lanes over the session — its frames, and its words once placed."""
+    layer: int
+    asset_id: str | None = None
+    speaker: str | None = None
+    name: str = ""
+    text: str = ""
+    f0: int
+    f1: int
+    placed: bool
+    chart: dict[str, Any] | None = Field(None, description="The speaker's mouth chart: profile, version, name, closeup, shapes {key: asset} "
+                                           "(none: no close-up yet).")
+
+
+class LaidLineList(BaseModel):
+    items: list[LaidLine]
+    aligner: str | None = Field(None, description="Why the words cannot be placed by the model here (none: they can).")
+
+
+class ShapeSet(BaseModel):
+    frames: list[int] = Field(min_length=2, max_length=2, description="The first and last frame the shape is set on.")
+    shape: Literal["rest", "MBP", "AI", "E", "O", "UW", "FV", "LTh", "CDG"] | None = None
+
+
+class SlipBody(BaseModel):
+    by: int = Field(ge=-120, le=120, description="Frames the mouth lane moves against the sound (later when positive).")
+
+
+class MouthPaste(BaseModel):
+    """FB5 (D223 a): the mouth lane's shapes pasted from the speaker's chart onto a range, inside the head's region."""
+    frames: list[int] = Field(min_length=2, max_length=2)
+    keys: list[RegionKey] = Field(min_length=1, max_length=200, description="The head's box at some frames (the region tool's), cut as the close-up was.")
+    profile: str = Field(description="The character whose mouth chart is pasted.")
+    version: str | None = Field(None, description="Its version (none: the current one).")
+    scale: float = Field(1.0, ge=0.3, le=3.0, description="The mouth's size against the region's cut (1: as the close-up was cut).")
+    offset: list[float] = Field(default_factory=lambda: [0.0, 0.0], min_length=2, max_length=2, description="The mouth moved by this much "
+                                "(pixels: right, down) from where her lips were found.")
+
+
+class WordsBody(BaseModel):
+    layer: int = Field(ge=0, description="The line: its audio layer on the composition's lanes.")
+
+
+class WordsQueued(BaseModel):
+    job_id: str
+
+
+class WordMove(BaseModel):
+    layer: int = Field(ge=0)
+    index: int = Field(ge=0, description="The word's place in the line.")
+    f0: int = Field(ge=0, description="Its first frame.")
+    f1: int = Field(ge=1, description="The frame after its last.")
 
 
 class EditBody(BaseModel):
@@ -351,6 +410,102 @@ def resume_remakes(svc, s: FrameSession) -> None:
             follow_remake(svc, s.id, e.id, e.data["job_id"])
 
 
+@router.get("/frames/{sid}/lines", response_model=LaidLineList)
+async def frames_lines(svc: Svc, sid: str):
+    """FB5: the lines laid on the shot's lanes that play over the session, with where they play in frames and whether their words are placed."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    rows = await asyncio.to_thread(laid_lines, ws, s)
+    placed = {x.layer for x in s.lip.lines if x.words}
+    _, why = words_available(svc.app.settings, svc.roster) if svc.roster is not None else (None, "the models are not scanned yet")
+    return {"items": [{"layer": r["layer"], "asset_id": r["asset_id"], "speaker": r["speaker"], "name": r["name"], "text": r["text"],
+                       "f0": max(0, int(round(r["in"] * s.rate))), "f1": min(s.frames, int(round(r["out"] * s.rate))), "placed": r["layer"] in placed,
+                       "chart": await asyncio.to_thread(chart_of, ws, r["speaker"])} for r in rows],
+            "aligner": why}
+
+
+@router.post("/frames/{sid}/words", response_model=WordsQueued)
+async def frames_words(svc: Svc, sid: str, body: WordsBody):
+    """FB5 (FQ4): a line's words placed on its sound by the aligner (a queued CPU job in the voices venv); the bench reads the session again
+    when it lands. A word placed by hand stays."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    if s.state != "ready":
+        raise HTTPException(422, "the frames are not opened yet")
+    if not any(r["layer"] == body.layer for r in await asyncio.to_thread(laid_lines, ws, s)):
+        raise HTTPException(422, "that line is not laid over the session's frames")
+    if svc.queue is None:
+        raise HTTPException(503, "the queue is not running")
+    try:
+        job = svc.queue.submit({"kind": "frames_words", "session_id": sid, "layer": body.layer}, origin=JobOrigin(suite="stage", surface="frames_words", ref=sid))[0]
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    return {"job_id": job.id}
+
+
+@router.patch("/frames/{sid}/words", response_model=FrameSession)
+async def frames_word_move(svc: Svc, sid: str, body: WordMove):
+    """FB5: a word moved by hand on the frames (its start dragged, or the whole word) — marked as the author's."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        s = move_word(s, body.layer, body.index, body.f0, body.f1)
+    except KeyError as x:
+        raise HTTPException(404, str(x.args[0]))
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    s = await asyncio.to_thread(FrameStore(ws).save, s)
+    return s.model_dump()
+
+
+async def _lane(svc, sid: str, fn) -> dict:
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    try:
+        s = fn(s)
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    return (await asyncio.to_thread(FrameStore(ws).save, s)).model_dump()
+
+
+@router.patch("/frames/{sid}/mouth", response_model=FrameSession)
+async def frames_mouth_set(svc: Svc, sid: str, body: ShapeSet):
+    """FB5: a mouth shape set on a frame or a range of the mouth lane by hand (none: no shape there)."""
+    return await _lane(svc, sid, lambda s: set_shapes(s, list(body.frames), body.shape))
+
+
+@router.post("/frames/{sid}/mouth/propose", response_model=FrameSession)
+async def frames_mouth_propose(svc: Svc, sid: str, body: WordsBody):
+    """FB5: the mouth lane over a line's frames proposed from its placed words (each word's letters read as shapes)."""
+    return await _lane(svc, sid, lambda s: propose_shapes(s, body.layer))
+
+
+@router.post("/frames/{sid}/mouth/slip", response_model=FrameSession)
+async def frames_mouth_slip(svc: Svc, sid: str, body: SlipBody):
+    """FB5: the mouth lane moved against the sound by whole frames."""
+    return await _lane(svc, sid, lambda s: slip_shapes(s, body.by))
+
+
+@router.post("/frames/{sid}/mouths", response_model=FrameSession)
+async def frames_mouth_paste(svc: Svc, sid: str, body: MouthPaste):
+    """FB5 (D223 a): the mouth lane's shapes over a range pasted from the speaker's chart (the CPU, at once) — an entry of the list
+    standing for its frames under the paint; pasted again over the same frames (another size or nudge), it replaces that entry."""
+    ws, _, _ = svc.require_project()
+    s = await asyncio.to_thread(_get, ws, sid)
+    eid = new_id("edt")
+    e = FrameEdit(id=eid, kind=MOUTH, frames=list(body.frames), data={"way": "2d", "profile": body.profile, "version": body.version, "dir": f"runs/{eid}",
+                                                                      "scale": body.scale, "offset": list(body.offset),
+                                                                      "region": {"keys": sorted([k.model_dump() for k in body.keys], key=lambda k: k["frame"])}, "status": "queued"})
+    try:
+        s = await asyncio.to_thread(add_mouth, ws, svc.effectcraft, s, e)
+    except EffectCraftError as x:
+        raise HTTPException(502, f"EffectCraft: {x}")
+    except ValueError as x:
+        raise HTTPException(422, str(x))
+    svc.hub.broadcast("frames.updated", {"id": sid, "state": s.state})
+    return s.model_dump()
+
+
 @router.get("/frames/{sid}/speakers", response_model=SpeakerList)
 async def frames_speakers(svc: Svc, sid: str):
     """FB4: whose lines are laid on the shot's lanes — Lip-sync's choice of speaker."""
@@ -372,13 +527,16 @@ async def frames_remake(svc: Svc, sid: str, body: RemakeBody):
     eid = new_id("edt")
     region = {"keys": sorted([k.model_dump() for k in body.keys], key=lambda k: k["frame"])}
     data = {"preset": body.preset, "region": region, "feather": body.feather, "strength": body.strength, "words": body.words, "seed": body.seed,
-            "ref_asset": body.ref_asset, "speaker": body.speaker, "mouth": body.mouth, "dir": f"runs/{eid}", "status": "queued", "job_id": None, "error": None}
+            "ref_asset": body.ref_asset, "speaker": body.speaker, "mouth": body.mouth, "dir": f"runs/{eid}", "status": "queued", "job_id": None, "error": None,
+            **({"lane": True, "profile": body.profile, "version": body.version} if body.lane else {})}
     e = FrameEdit(id=eid, kind=REMAKE, frames=list(body.frames), data=data)
     try:
         check_remake(s, e)
+        if body.lane and body.preset != "lipsync":
+            raise ValueError("following the mouth lane is Lip-sync's")
         if body.preset == "lipsync":
             from ..lipsync import lipsync_available
-            why = lipsync_available(svc.app.settings) if body.mouth == "model" else None
+            why = lipsync_available(svc.app.settings) if body.mouth == "model" and not body.lane else None
             if why:
                 raise ValueError(why)
         recipe = await asyncio.to_thread(remake_recipe, ws, s, e, svc.app.settings.variant)

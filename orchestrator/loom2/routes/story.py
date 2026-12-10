@@ -1221,6 +1221,31 @@ async def profile_anim_ref_pick(svc: Svc, pid: str, vid: str, body: AnimRefPick)
     return p.model_dump()
 
 
+class MouthPick(BaseModel):
+    """FB5: a slot of the mouth chart and the picture picked for it (none: cleared)."""
+    key: Literal["closeup", "rest", "MBP", "AI", "E", "O", "UW", "FV", "LTh", "CDG"]
+    asset_id: str | None = None
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/mouth", response_model=Profile)
+async def profile_mouth_pick(svc: Svc, pid: str, vid: str, body: MouthPick):
+    """FB5 (D222 FQ5): the author's pick into a character version's mouth chart — its close-up, or a shape's picture (the close-up with
+    that mouth, made in World's Edit); None clears the slot."""
+    ws, cat, _ = svc.require_project()
+    if body.asset_id:
+        rec = await asyncio.to_thread(cat.get, body.asset_id)
+        if rec is None or rec.trashed_at is not None or rec.kind != "image":
+            raise HTTPException(422, "a mouth chart's picture must be an image in the Catalogue")
+    try:
+        p = await asyncio.to_thread(StoryStore(ws).set_mouth, pid, vid, body.key, body.asset_id)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
+
+
 class PartRefit(BaseModel):
     """RG3: the points dragged on a hand or feet picture — `hand` (21 × [x, y, c]) or `foot` ([big toe, small toe, heel]) with `ankle`,
     `leg` and `floor` as the read kept them."""

@@ -100,7 +100,8 @@ def main() -> int:
     tests = Path(__file__).resolve().parents[1] / "orchestrator" / "tests"                      # LT2: the fake trainer stands in for ai-toolkit
     settings["trainer"] = {**settings["trainer"], "python": sys.executable, "run": str(tests / "fake_trainer.py"), "cwd": str(tests),
                            "vae": str(next(models.glob("vae/*.safetensors"), models / "vae" / "none.safetensors"))}   # a local stand-in: no hub access
-    settings["voices"] = {**settings["voices"], "python": sys.executable, "run": str(tests / "fake_tts.py")}   # CN2: the fake runner stands in for voices/tts.py
+    settings["voices"] = {**settings["voices"], "python": sys.executable, "run": str(tests / "fake_tts.py"),   # CN2: the fake runner stands in for voices/tts.py
+                          "align": str(tests / "fake_align.py")}                                 # FB5: … and for voices/align.py
     lipsync = state / "lipsync" / "checkpoints"                                                # AE4d: the fake runner stands in for tools/lipsync/sync.py
     lipsync.mkdir(parents=True, exist_ok=True)
     (lipsync / "latentsync_unet.pt").write_bytes(b"x" * 16)

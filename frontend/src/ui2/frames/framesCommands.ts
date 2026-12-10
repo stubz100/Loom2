@@ -1,9 +1,10 @@
 // FB0 (D221, D222): the Frames bench's verbs — the transport, the range, the onion skin, writing back, the session dropped. Each has a
 // button (D32); the keys are accelerators shown in the tooltips. The way in is Post's layer menu (Open in Frames · …, animateCommands).
-import { ArrowRightLeft, BoxSelect, Brush, Sparkles, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
-import { registerCommands } from '../../frame/commands'
+import { ArrowRightLeft, AudioLines, ChevronsLeft, ChevronsRight, Smile, WandSparkles, BoxSelect, Brush, Sparkles, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
+import { registerCommands, type Command } from '../../frame/commands'
 import { askConfirm } from '../../store/session'
 import { regionAt, slipFrom, useFrames } from './framesStore'
+import { SHAPES } from '../world/mouth'
 
 const fr = () => useFrames.getState()
 const ready = () => fr().current?.state === 'ready'
@@ -47,6 +48,21 @@ registerCommands([
     run: () => fr().clearRegion() },
   { id: 'frames.remake', scope: 'frames', label: 'Make again here', hint: 'the region of the range made again by the model picked; outside the region the frames stay exactly as they are',
     icon: Sparkles, placement: ['inspector', 'context'], when: () => ready() && !fr().busy && regionAt(fr().regionKeys, fr().frame) !== null, run: () => void fr().remake() },
+  // FB5: lip-sync frame by frame — the words on the frames
+  { id: 'frames.words.place', scope: 'frames', label: 'Place the words', hint: "the line's words placed on its sound by the aligner (a job in the Queue, on the CPU); a word you moved stays where you put it",
+    icon: AudioLines, placement: ['inspector'], when: () => ready() && !fr().busy && fr().lipLine !== null && !fr().aligner && !fr().wordsJob, run: () => void fr().placeWords() },
+  { id: 'frames.mouth.propose', scope: 'frames', label: 'Propose the mouth from the words', hint: "the mouth lane over the line's frames: each word's letters read as the chart's shapes (where the lane starts — set the frames by hand)",
+    icon: WandSparkles, placement: ['inspector'], when: () => ready() && !fr().busy && !!fr().current?.lip.lines.find((x) => x.layer === fr().lipLine)?.words.length, run: () => void fr().proposeShapes() },
+  { id: 'frames.mouth.earlier', scope: 'frames', label: 'Slip the mouth a frame earlier', hint: 'the whole mouth lane against the sound', icon: ChevronsLeft, placement: ['inspector'],
+    when: () => ready() && !!fr().current?.lip.shapes.some(Boolean), run: () => void fr().slipShapes(-1) },
+  { id: 'frames.mouth.later', scope: 'frames', label: 'Slip the mouth a frame later', hint: 'the whole mouth lane against the sound', icon: ChevronsRight, placement: ['inspector'],
+    when: () => ready() && !!fr().current?.lip.shapes.some(Boolean), run: () => void fr().slipShapes(1) },
+  ...SHAPES.map((m): Command => ({ id: `frames.mouth.shape.${m.key}`, scope: 'frames', label: m.label, hint: `the mouth shape ${m.label} on the range picked (else the frame shown)`, icon: Smile,
+    placement: ['inspector'], when: ready, run: () => void fr().setShape(m.key) })),
+  { id: 'frames.mouth.clear', scope: 'frames', label: 'No shape', hint: 'no mouth shape on the range picked (else the frame shown): the mouth is left as it is there', icon: SquareX, placement: ['inspector'],
+    when: ready, run: () => void fr().setShape(null) },
+  { id: 'frames.mouth.make', scope: 'frames', label: 'Make the mouth', hint: "the mouth over the range picked, inside the head's region (draw it with the Region tool), the way picked: the chart's mouths pasted, the head made again following the lane, or LatentSync from the sound",
+    icon: Sparkles, placement: ['inspector', 'context'], when: () => ready() && !fr().busy && fr().lipLine !== null && regionAt(fr().regionKeys, fr().frame) !== null, run: () => void fr().makeMouth() },
   { id: 'frames.write', scope: 'frames', label: 'Write back', hint: 'the frames where they came from: a step of the Post over the layer (the stack), or a take of the layer — the same one each time', icon: Upload,
     keys: 'Ctrl+Enter', placement: ['toolbar', 'inspector'], when: () => ready() && !fr().busy, run: () => void fr().write() },
   { id: 'frames.delete', scope: 'frames', label: 'Drop the session…', hint: 'its folder goes; what it wrote back stays in Post', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => fr().current !== null,

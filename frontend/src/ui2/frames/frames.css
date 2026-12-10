@@ -50,3 +50,23 @@
 .fr-remake .drop-over { outline: 1px dashed var(--accent); }
 .fr-why { flex-basis: 100%; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fr-edit { flex-wrap: wrap; }
+/* FB5: the lanes under the strip — the waveform, the words */
+.fr-col { display: flex; flex-direction: column; flex: 0 0 auto; gap: 1px; }
+.fr-cell { height: 18px; background: var(--bg1); border-radius: 2px; position: relative; overflow: visible; }
+.fr-wave { display: flex; align-items: center; justify-content: center; }
+.fr-wave span { display: block; width: 70%; min-height: 1px; background: var(--fg); opacity: 0.45; border-radius: 1px; }
+.fr-word.on { background: color-mix(in srgb, var(--accent) 35%, var(--bg1)); cursor: ew-resize; }
+.fr-word.on:not(.first) { cursor: grab; }
+.fr-word.first { box-shadow: inset 2px 0 0 var(--accent); }
+.fr-word.hand.on { background: color-mix(in srgb, var(--accent) 60%, var(--bg1)); }
+.fr-word span { position: absolute; left: 4px; top: 1px; font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 1; text-shadow: 0 0 2px var(--bg0); }
+.fr-lip select { max-width: 100%; }
+/* FB5: the mouth lane */
+.fr-mouth { cursor: pointer; }
+.fr-mouth.on { background: color-mix(in srgb, var(--fg) 18%, var(--bg1)); }
+.fr-mouth.shape-rest, .fr-mouth.shape-MBP { background: color-mix(in srgb, var(--fg) 8%, var(--bg1)); }
+.fr-mouth span { position: absolute; left: 3px; top: 1px; font-size: 10px; white-space: nowrap; pointer-events: none; z-index: 1; }
+.fr-shapes { display: flex; flex-wrap: wrap; gap: 3px; }
+.fr-shape { display: inline-flex; align-items: center; gap: 2px; }
+.fr-shape img { height: 22px; width: 22px; object-fit: cover; border-radius: 3px; }
+.fr-mouth-fit input[type='number'] { width: 56px; margin: 0 3px; }

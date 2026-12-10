@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { layerOf } from '../../frame/router'
 import { LAYERS } from '../layers'
-import { boxFrom, editedFrames, frameAt, nextFrame, onionFrames, rangeOf, regionAt, remaking, rgb01, slipFrom, strokeFrames, thin, toFramePx, withKey, type FrameSession, type RegionKey } from './framesStore'
+import { boxFrom, dragWord, editedFrames, peaksPerFrame, wordAt, frameAt, nextFrame, onionFrames, rangeOf, regionAt, remaking, rgb01, slipFrom, strokeFrames, thin, toFramePx, withKey, type FrameSession, type RegionKey } from './framesStore'
 
 describe('FB0: the Frames bench', () => {
   it('picks a range either way, inside the sequence', () => {
@@ -61,6 +61,23 @@ describe('FB0: the Frames bench', () => {
     expect(regionAt(keys, 9)).toEqual([50, 30, 40, 60])
     expect(regionAt([], 3)).toBeNull()
     expect(withKey(keys, 2, [0, 0, 20, 20]).map((k) => [k.frame, k.box[2]])).toEqual([[2, 20], [6, 40]])   // a key at a frame replaced, in order
+  })
+  it('FB5: the word on a frame, its start dragged or the whole word moved, inside the frames', () => {
+    const s = { lip: { lines: [{ layer: 3, asset_id: 'a', speaker: null, text: 'Wait I', words: [{ w: 'Wait', f0: 4, f1: 8, by: 'model' }, { w: 'I', f0: 9, f1: 10, by: 'hand' }] }] } } as unknown as FrameSession
+    expect(wordAt(s, 4)).toMatchObject({ layer: 3, index: 0, start: true })
+    expect(wordAt(s, 6)).toMatchObject({ index: 0, start: false })
+    expect(wordAt(s, 8)).toBeNull()
+    expect(wordAt(s, 9)).toMatchObject({ index: 1, start: true })
+    expect(dragWord({ f0: 4, f1: 8 }, 'start', -2, 20)).toEqual([2, 8])
+    expect(dragWord({ f0: 4, f1: 8 }, 'start', 9, 20)).toEqual([7, 8])        // the start stops a frame before the end
+    expect(dragWord({ f0: 4, f1: 8 }, 'move', 3, 20)).toEqual([7, 11])
+    expect(dragWord({ f0: 4, f1: 8 }, 'move', 30, 20)).toEqual([16, 20])      // inside the frames
+  })
+  it('FB5: the waveform, the loudest sample per frame scaled to the loudest frame', () => {
+    const a = new Float32Array(8).map((_, i) => (i < 4 ? 0.1 : -0.4))
+    const p = peaksPerFrame(a, 8, 2, 2)
+    expect(p[0]).toBeCloseTo(0.25, 5)
+    expect(p[1]).toBe(1)
   })
   it('FB4: a box dragged either way, kept inside the frame; a remake with the model', () => {
     expect(boxFrom([60, 50], [20, 10], [160, 128])).toEqual([20, 10, 40, 40])

@@ -17,6 +17,7 @@ import { Help } from '../../frame/Help'
 import { useStory } from '../../suites/story/storyStore'
 import { CastSheet } from '../../suites/story/CastSheet'
 import { WorldRefs } from './WorldRefs'
+import { MouthChart } from './WorldMouth'
 import { activeFraming, enterMake, FRAMINGS, linkEntity, partOf, REF_FRAMINGS, type RefFraming } from './make'
 import { frameReference } from './refFraming'
 import { sheetWords } from './refWords'
@@ -86,7 +87,8 @@ export function WorldMake() {
       <div className="w-make-body gen-column">
         {v && <section className="gen-sec w-make-sheet" id="gen-sec-sheet" data-testid="world-sheet"><h4 className="gen-sec-head"><span>Sheet</span><span className="spacer" /><Help text="The words every picture of it carries — a @mention and every linked subject carry them too. The body, the model and the set are made from the pictures in Clay's Library." /></h4>
           <CastSheet p={p} v={v} /></section>}{/* D161: the words and the pictures made from them, one tab */}
-        {v && <section className="gen-sec w-make-refs" id="gen-sec-refs"><WorldRefs p={p} v={v} /></section>}{/* D161 → C0 (Q2): the A-pose stays a World picture, picked by hand */}
+        {v && <section className="gen-sec w-make-refs" id="gen-sec-refs"><WorldRefs p={p} v={v} /></section>}
+        {v && p.cls === 'character' && <section className="gen-sec w-make-mouth" id="gen-sec-mouth"><MouthChart p={p} v={v} /></section>}{/* FB5 (D222 FQ5) */}{/* D161 → C0 (Q2): the A-pose stays a World picture, picked by hand */}
         <PromptSection tree={tree} />
         <RefsSection />
         <LookSection />

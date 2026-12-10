@@ -8,21 +8,24 @@ import { Help } from '../../frame/Help'
 import { Pane, Properties } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { NoProject } from '../NoProject'
-import { boxFrom, editedFrames, frameAt, frameUrl, nextFrame, onionFrames, rangeOf, regionAt, REMAKE_PRESETS, remaking, slipFrom, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession, type RemakePreset } from './framesStore'
+import { boxFrom, dragWord, editedFrames, MOUTH_WAYS, peaksPerFrame, shapeAt, wordAt, type MouthWay, frameAt, frameUrl, nextFrame, onionFrames, rangeOf, regionAt, REMAKE_PRESETS, remaking, slipFrom, soundUrl, strokeFrames, toFramePx, useFrames, type FrameSession, type RemakePreset } from './framesStore'
 import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { passLabel, passStrength } from '../../suites/animate/passChoices'
+import { mouthLabel, SHAPES } from '../world/mouth'
+import { api } from '../../api/client'
 import { showMenu } from '../../frame/ContextMenu'
 import { PauseIcon } from './framesCommands'
 import '../world/world.css'
 import './frames.css'
 
 const STATE: Record<FrameSession['state'], string> = { opening: 'opening', ready: 'ready', failed: 'failed' }
-const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop', picture: 'Picture', remake: 'Made again' }
+const EDIT_LABEL: Record<string, string> = { brush: 'Brush', clone: 'Clone', eraser: 'Eraser', hold: 'Hold', replace: 'Replace', drop: 'Drop', picture: 'Picture', remake: 'Made again', mouth: 'Mouth' }
 const REMAKE_STATE: Record<string, string> = { queued: 'queued', running: 'with the model', done: 'done', failed: 'failed' }
 /** FB2: what an operation reads, after its frames in the list. */
 const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold' ? ` (frame ${String(e.data?.source)})` : e.kind === 'replace' ? ` (from ${String(e.data?.from)})` : e.kind === 'drop' ? ' (filled)' : e.kind === 'picture' ? ' (from Edit)'
-  : e.kind === 'remake' ? ` (${passLabel(String(e.data?.preset))} · ${REMAKE_STATE[String(e.data?.status)] ?? String(e.data?.status)})` : '')
-const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.remake' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
+  : e.kind === 'remake' ? ` (${e.data?.lane ? 'the head follows the lane' : e.data?.preset === 'lipsync' && e.data?.mouth === 'model' ? 'LatentSync' : passLabel(String(e.data?.preset))} · ${REMAKE_STATE[String(e.data?.status)] ?? String(e.data?.status)})`
+  : e.kind === 'mouth' ? ' (the chart pasted)' : '')
+const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.remake' }, { cmd: 'frames.mouth.make' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
 const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
 
 function Sessions() {
@@ -206,10 +209,31 @@ function Transport({ s }: { s: FrameSession }) {
   )
 }
 
-/** Every frame, as a thumbnail: a click shows it, a drag across picks a range. */
+/** FB5: the sound's loudest sample per frame (0–1), decoded in the browser from the session's sound — null while it loads or when no line plays. */
+function useWave(s: FrameSession, on: boolean): number[] | null {
+  const src = soundUrl(s)
+  const [peaks, setPeaks] = useState<{ src: string; v: number[] } | null>(null)
+  useEffect(() => {
+    if (!on || typeof AudioContext === 'undefined') return
+    let gone = false
+    void fetch(src).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async (buf) => {
+      const ctx = new AudioContext()
+      try { const a = await ctx.decodeAudioData(buf); if (!gone) setPeaks({ src, v: peaksPerFrame(a.getChannelData(0), a.sampleRate, s.rate, s.frames) }) } finally { void ctx.close() }
+    }).catch(() => { if (!gone) setPeaks({ src, v: [] }) })
+    return () => { gone = true }
+  }, [src, on, s.rate, s.frames])
+  return peaks?.src === src && peaks.v.length ? peaks.v : null
+}
+
+/** Every frame, as a thumbnail: a click shows it, a drag across picks a range. FB5: under the frames, when a line is laid over them, the
+ *  sound's waveform and the words — a word's first frame dragged moves its start, any other of its frames moves the whole word. */
 function Strip({ s }: { s: FrameSession }) {
   const frame = useFrames((x) => x.frame)
   const range = useFrames((x) => x.range)
+  const lines = useFrames((x) => x.lines)
+  const lanes = lines.length > 0 || s.lip.lines.length > 0
+  const wave = useWave(s, lanes)
+  const [wd, setWd] = useState<{ ref: { layer: number; index: number; f0: number; f1: number }; mode: 'start' | 'move'; from: number; at: number } | null>(null)
   const drag = useRef<number | null>(null)
   const cur = useRef<HTMLButtonElement | null>(null)
   const edited = editedFrames(s)
@@ -217,17 +241,55 @@ function Strip({ s }: { s: FrameSession }) {
   const keyed = new Set(keys.map((k) => k.frame))
   useEffect(() => { cur.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [frame])
   useEffect(() => { const up = () => { drag.current = null }; window.addEventListener('pointerup', up); return () => window.removeEventListener('pointerup', up) }, [])
+  useEffect(() => {                                                                 // FB5: a word let go — its new frames sent
+    if (!wd) return
+    const up = () => {
+      const [f0, f1] = dragWord(wd.ref, wd.mode, wd.at - wd.from, s.frames)
+      setWd(null)
+      if (f0 !== wd.ref.f0 || f1 !== wd.ref.f1) void useFrames.getState().moveWord(wd.ref.layer, wd.ref.index, f0, f1)
+    }
+    window.addEventListener('pointerup', up)
+    return () => window.removeEventListener('pointerup', up)
+  }, [wd, s.frames])
+  const shown = (f: number) => {                                                   // the words as they lie now, the dragged one where it is dragged
+    const w = wordAt(s, f)
+    if (!wd) return w
+    const [a, b] = dragWord(wd.ref, wd.mode, wd.at - wd.from, s.frames)
+    if (f >= a && f < b) { const ln = s.lip.lines.find((x) => x.layer === wd.ref.layer)!; return { layer: wd.ref.layer, index: wd.ref.index, word: { ...ln.words[wd.ref.index], f0: a, f1: b }, start: f === a } }
+    return w && !(w.layer === wd.ref.layer && w.index === wd.ref.index) ? w : null
+  }
   return (
     <div className="fr-strip" data-testid="frames-strip" role="listbox" aria-label="the frames" onContextMenu={(e) => { e.preventDefault(); showMenu(e, STRIP_MENU) }}>
       {Array.from({ length: s.frames }, (_, i) => {
         const inRange = !!range && i >= range[0] && i <= range[1]
-        return (
+        const thumb = (
           <button key={i} ref={i === frame ? cur : undefined} type="button" role="option" aria-selected={i === frame} className={`fr-thumb${i === frame ? ' current' : ''}${inRange ? ' in-range' : ''}${edited.has(i) ? ' edited' : ''}${keyed.has(i) ? ' key' : ''}`} data-frame={i}
             title={`frame ${i} — drag across frames to pick a range`}
             onPointerDown={(e) => { if (e.button !== 0) return; drag.current = i; useFrames.getState().setPlaying(false); useFrames.getState().setRange(null); useFrames.getState().setFrame(i) }}
             onPointerEnter={() => { if (drag.current !== null && drag.current !== i) useFrames.getState().setRange(rangeOf(drag.current, i, s.frames)) }}>
             <img src={frameUrl(s, i, 'out', 96)} alt="" loading="lazy" draggable={false} /><small>{i}</small>
           </button>
+        )
+        if (!lanes) return thumb
+        const w = shown(i)
+        return (
+          <div key={i} className="fr-col" data-col={i} onPointerEnter={() => { if (wd) setWd({ ...wd, at: i }) }}>
+            {thumb}
+            <div className="fr-cell fr-wave" aria-hidden><span style={{ height: `${Math.round((wave?.[i] ?? 0) * 100)}%` }} /></div>
+            <div className={`fr-cell fr-word${w ? ' on' : ''}${w?.start ? ' first' : ''}${w?.word.by === 'hand' ? ' hand' : ''}`} data-word={w?.start ? w.word.w : undefined}
+              title={w ? `${w.word.w} — frames ${w.word.f0}–${w.word.f1 - 1}${w.word.by === 'hand' ? ' (placed by hand)' : ''}; drag its first frame to move its start, another to move the word` : undefined}
+              onPointerDown={(e) => {
+                if (e.button !== 0 || !w) return
+                e.preventDefault()
+                useFrames.getState().setPlaying(false)
+                setWd({ ref: { layer: w.layer, index: w.index, f0: w.word.f0, f1: w.word.f1 }, mode: w.start ? 'start' : 'move', from: i, at: i })
+              }}>
+              {w?.start ? <span>{w.word.w}</span> : null}
+            </div>
+            {(() => { const sh = shapeAt(s, i), prev = i > 0 ? shapeAt(s, i - 1) : null; return (
+              <div className={`fr-cell fr-mouth${sh ? ` on shape-${sh}` : ''}`} data-shape={sh ?? undefined} title={sh ? `the mouth: ${mouthLabel(sh)}` : 'no mouth shape'}
+                onClick={() => useFrames.getState().setFrame(i)}>{sh && sh !== prev ? <span>{mouthLabel(sh)}</span> : null}</div>) })()}
+          </div>
         )
       })}
     </div>
@@ -315,6 +377,76 @@ function RemakeSection({ s }: { s: FrameSession }) {
   )
 }
 
+/** FB5: lip-sync frame by frame — the lines laid over the session; a line's words placed on its sound by the aligner, then moved by hand on
+ *  the strip. */
+function LipSection({ s }: { s: FrameSession }) {
+  const lines = useFrames((x) => x.lines)
+  const pick = useFrames((x) => x.lipLine)
+  const why = useFrames((x) => x.aligner)
+  const job = useFrames((x) => x.wordsJob)
+  const running = useSession((x) => (job ? x.jobs[job] : undefined))
+  useEffect(() => {                                                              // the words job landed: the session read again
+    if (!job || !running || !['done', 'failed', 'cancelled'].includes(running.status)) return
+    useFrames.setState({ wordsJob: null })
+    void useFrames.getState().openSession(s.id)
+  }, [job, running, s.id])
+  const ln = lines.find((x) => x.layer === pick)
+  const placed = s.lip.lines.find((x) => x.layer === pick)
+  return (
+    <div className="d-insp-sec fr-lip" data-testid="frames-lip">
+      <div className="d-insp-h">Lip-sync <Help text="The lines laid on the shot's lanes in Post that play over these frames. Place the words: the line's words are put on its sound by a model (on the CPU, a job in the Queue). Under the strip the sound's waveform and the words: drag a word's first frame to move its start, or any other of its frames to move the word. A word you moved stays where you put it when the words are placed again." /></div>
+      {lines.length ? <>
+        <label className="kv"><span>line</span><span><select aria-label="the line" value={pick ?? ''} onChange={(e) => useFrames.getState().setLipLine(Number(e.target.value))}>
+          {lines.map((x) => <option key={x.layer} value={x.layer}>{x.name ? `${x.name}: ` : ''}{x.text || '(no words)'} · {x.f0}–{x.f1 - 1}</option>)}</select></span></label>
+        <div className="kv"><span>words</span><span data-placed={placed?.words.length ?? 0}>{placed?.words.length ? `${placed.words.length} on frames ${placed.words[0].f0}–${placed.words[placed.words.length - 1].f1 - 1}` : 'not placed'}
+          <CommandButton id="frames.words.place" text label={job ? 'Placing…' : placed?.words.length ? 'Place again ▶' : 'Place the words ▶'} />
+          {why ? <span className="hint" title={why}> · {why}</span> : null}{ln && !ln.text ? <span className="hint"> · the line has no words</span> : null}</span></div>
+        <MouthRows s={s} chart={(ln?.chart ?? null) as { name: string; shapes: Record<string, string>; closeup: string } | null} />
+      </> : <span className="hint">no line laid over these frames</span>}
+    </div>
+  )
+}
+
+/** FB5: the paste's size and nudge — made again with them, the paste over the same frames is replaced. */
+function MouthFit() {
+  const scale = useFrames((x) => x.mouthScale)
+  const [dx, dy] = useFrames((x) => x.mouthOffset)
+  const set = useFrames.getState().setMouthFit
+  const num = (label: string, v: number, lo: number, hi: number, on: (n: number) => void) => (
+    <input type="number" aria-label={label} min={lo} max={hi} value={v} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) on(Math.max(lo, Math.min(hi, n))) }} />)
+  return (
+    <div className="kv fr-mouth-fit"><span>fit</span><span>size {num('mouth size', Math.round(scale * 100), 30, 300, (n) => set({ mouthScale: n / 100 }))} %
+      · move {num('mouth right', dx, -200, 200, (n) => set({ mouthOffset: [n, dy] }))}{num('mouth down', dy, -200, 200, (n) => set({ mouthOffset: [dx, n] }))} px
+      <Help text="Where the pasted mouth lands: its size against the region's cut, and a nudge right and down from where her lips were found. Make the mouth again: the paste over the same frames is replaced." /></span></div>
+  )
+}
+
+/** FB5: the mouth lane's controls — proposed from the words, a shape set on the range (the speaker's chart pictures on the buttons), slipped
+ *  against the sound; then the mouth made over the range inside the head's region, one of the three ways (D223). */
+function MouthRows({ s, chart }: { s: FrameSession; chart: { name: string; shapes: Record<string, string>; closeup: string } | null }) {
+  const way = useFrames((x) => x.mouthWay)
+  const frame = useFrames((x) => x.frame)
+  const range = useFrames((x) => x.range)
+  const keys = useFrames((x) => x.regionKeys)
+  const r: [number, number] = range ?? [frame, frame]
+  const set = s.lip.shapes.filter(Boolean).length
+  return <>
+    <div className="kv"><span>mouth</span><span data-shapes={set}>{set ? `${set} frames with a shape` : 'no shape yet'}<CommandButton id="frames.mouth.propose" text label="Propose ▶" />
+      <CommandButton id="frames.mouth.earlier" /><CommandButton id="frames.mouth.later" /></span></div>
+    <div className="kv"><span>set {r[0] === r[1] ? `frame ${r[0]}` : `${r[0]}–${r[1]}`}</span><span className="fr-shapes" data-testid="frames-shapes">
+      {SHAPES.map((m) => {
+        const pic = chart?.shapes[m.key] ?? (m.key === 'rest' ? chart?.closeup : undefined)
+        return <span key={m.key} className="fr-shape" data-shape={m.key}>{pic && <img src={api.thumbUrl(pic, 256)} alt="" />}<CommandButton id={`frames.mouth.shape.${m.key}`} text label={m.label} /></span>
+      })}<CommandButton id="frames.mouth.clear" text label="none" /></span></div>
+    <div className="kv"><span>chart</span><span>{chart ? `${chart.name}'s · ${Object.keys(chart.shapes).length} of ${SHAPES.length} shapes` : <span className="hint">the speaker has no mouth chart yet — World › Make</span>}</span></div>
+    <label className="kv"><span>make it by</span><span><select aria-label="the way" value={way} onChange={(e) => useFrames.getState().setMouthWay(e.target.value as MouthWay)}>
+      {MOUTH_WAYS.map((x) => <option key={x.way} value={x.way}>{x.label}</option>)}</select>
+      <Help text="Over the range picked, inside the head's region (draw it round the head with the Region tool, as the close-up was cut). Paste: the chart's mouths laid on the frames by the lane, at once, exact but flat. The head made again following the lane: Wan Animate's head with the chart's mouths as its face (a job). LatentSync: the lip-sync model from the line's sound (a job)." /></span></label>
+    {way === '2d' && <MouthFit />}
+    <div className="kv"><span /><span><CommandButton id="frames.mouth.make" text label="Make the mouth ▶" />{!keys.length && <span className="hint"> · draw the head's region first</span>}</span></div>
+  </>
+}
+
 function SessionPane() {
   const s = useFrames((x) => x.current)
   const jobs = useSession((x) => x.jobs)
@@ -332,6 +464,7 @@ function SessionPane() {
       {s.state === 'ready' && <ToolSection s={s} />}
       {s.state === 'ready' && <FramesSection s={s} />}
       {s.state === 'ready' && <RemakeSection s={s} />}
+      {s.state === 'ready' && <LipSection s={s} />}
       <div className="d-insp-sec" data-testid="frames-edits">
         <div className="d-insp-h">Edits <Help text="The changes made on this session's frames, newest last: each lasts its frames, each switched on or off on its own (the frames it touched rendered again), each removable. Written back, the frames are as the list makes them." /></div>
         {s.edits.length ? <ul className="fr-edits">{s.edits.map((e, i) => {

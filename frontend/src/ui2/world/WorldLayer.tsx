@@ -21,6 +21,7 @@ import { entityReadiness, type ReadyItem } from './readiness'
 import { WorldMake } from './WorldMake'
 import { ClayTabs, WorldBuilder, WorldClayCentre, WorldClayColumn, WorldClayInspector, worldClayObject } from './WorldClay'
 import { CLASSES, CLASS_LABEL, ONE, passes, startWorld, useWorld, type BinItem, type RoleFilter, type WorldRail } from './worldStore'
+import { MOUTH } from './mouth'
 import './worldCommands'
 import './world.css'
 import { NoProject } from '../NoProject'
@@ -51,7 +52,7 @@ const warnTitle = (x: ReadyItem) => (x.id === 'tpose'
   : x.id === 'carried'
   ? `${x.detail}: the A-pose leaves it out (its hands open, no props), so a performance has it only from the words and it comes and goes — a click makes it a World prop, which Clay's Hold ▸ puts in the hand`
   : `${x.detail} — made before the sheet said so: make it again, or set the colour back`)
-const BADGE: Record<string, string> = { hero: '★', reference: 'ref', a_pose_front: 'A·F', a_pose_back: 'A·B', a_pose_side: 'A·S', hand_picture: 'hand', feet_picture: 'feet', set_picture: 'set', model: '3D' }
+const BADGE: Record<string, string> = { hero: '★', reference: 'ref', a_pose_front: 'A·F', a_pose_back: 'A·B', a_pose_side: 'A·S', hand_picture: 'hand', feet_picture: 'feet', set_picture: 'set', model: '3D', ...Object.fromEntries(MOUTH.map((m) => [`mouth_${m.key}`, m.key === 'closeup' ? '◎' : m.label.split(' ')[0].toLowerCase()]))}
 const FILTERS: [RoleFilter, string][] = [['all', 'all'], ['hero', 'hero'], ['reference', 'references'], ['a_pose', 'A-pose'], ['set_picture', 'set'], ['model', 'model'], ['candidate', 'candidates']]
 
 function Rail() {
@@ -106,9 +107,12 @@ function Header() {
   )
 }
 
+/** FB5: the Bin's right-click — a picture into a slot of the mouth chart. */
+const MOUTH_MENU: MenuItem = { label: 'Use in the mouth chart', items: MOUTH.map((m) => ({ cmd: `world.creation.mouth.${m.key}` })) }
+
 /** JF6 (review J33, RQ3): Make's left column — the version's own pictures (its hero, references, A-pose and rig pictures, a set picture) as
  *  tiles, picked and right-clicked as in the Bin, so what the form is made from stays in view while Properties scrolls (D217). */
-const OWN_ROLES = ['hero', 'reference', 'a_pose_front', 'a_pose_back', 'a_pose_side', 'hand_picture', 'feet_picture', 'set_picture']
+const OWN_ROLES = ['hero', 'reference', 'a_pose_front', 'a_pose_back', 'a_pose_side', 'hand_picture', 'feet_picture', 'set_picture', ...MOUTH.map((m) => `mouth_${m.key}`)]   // FB5: the mouth chart
 function VersionPictures() {
   const bin = useWorld((s) => s.bin)
   const rank = (it: BinItem) => Math.min(...it.roles.map((r) => (OWN_ROLES.includes(r) ? OWN_ROLES.indexOf(r) : 99)))
@@ -118,14 +122,15 @@ function VersionPictures() {
 }
 
 const ROLE_WORDS: Record<string, string> = { hero: 'the hero', reference: 'a reference', a_pose_front: 'the A-pose front', a_pose_back: 'the A-pose back',
-  a_pose_side: 'the A-pose side', hand_picture: 'the hand picture', feet_picture: 'the feet picture', set_picture: 'the set picture' }
+  a_pose_side: 'the A-pose side', hand_picture: 'the hand picture', feet_picture: 'the feet picture', set_picture: 'the set picture',
+  ...Object.fromEntries(MOUTH.map((m) => [`mouth_${m.key}`, m.key === 'closeup' ? 'the mouth close-up' : `the mouth for ${m.label}`])) }
 /** A tile of Make's left column — picked and right-clicked as the Bin's (its menu is the creation's), named by its role, not a second Bin tile
  *  (no data-id: the Bin's grid stays the one place a picture's tile is found by id). */
 const OwnTile = memo(function OwnTile({ it }: { it: BinItem }) {
   const sel = useWorld((s) => s.selected === it.asset.id)
   const role = it.roles.find((r) => ROLE_WORDS[r]) ?? 'reference'
   const menu = (): MenuItem[] => [{ cmd: 'world.mode.edit' }, { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
-    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { sep: true }, { cmd: 'world.creation.back' }]
+    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, MOUTH_MENU, { sep: true }, { cmd: 'world.creation.back' }]
   return (
     <button className={`w-own-tile${sel ? ' selected' : ''}`} data-own={it.asset.id} aria-label={ROLE_WORDS[role]} title={it.asset.prompt_text ?? ROLE_WORDS[role]}
       onClick={() => useWorld.getState().select(sel ? null : it.asset.id)} onContextMenu={(e) => { useWorld.getState().select(it.asset.id); showMenu(e, menu()) }}>
@@ -140,7 +145,7 @@ const Tile = memo(function Tile({ it }: { it: BinItem }) {
   const sel = useWorld((s) => s.selected === it.asset.id)
   const badge = it.roles.map((r) => BADGE[r]).find(Boolean)
   const menu = (): MenuItem[] => [{ cmd: 'world.mode.edit' }, { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
-    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { cmd: 'world.creation.handPicture' }, { cmd: 'world.creation.feetPicture' }, { cmd: 'world.creation.setPicture' }, { sep: true }, { cmd: 'world.creation.trash' }, { cmd: 'world.creation.back' }]
+    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { cmd: 'world.creation.handPicture' }, { cmd: 'world.creation.feetPicture' }, { cmd: 'world.creation.setPicture' }, MOUTH_MENU, { sep: true }, { cmd: 'world.creation.trash' }, { cmd: 'world.creation.back' }]
   return (
     <button className={`w-tile${sel ? ' selected' : ''}`} data-id={it.asset.id} title={it.asset.prompt_text ?? ''} onClick={() => useWorld.getState().select(sel ? null : it.asset.id)}
       onContextMenu={(e) => { useWorld.getState().select(it.asset.id); showMenu(e, menu()) }}>

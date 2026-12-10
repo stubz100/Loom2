@@ -5411,6 +5411,170 @@ test("make again here (FB4, D222): a region drawn at frame 2 and moved at frame 
   await expect(edits.first()).not.toHaveClass(/off/, { timeout: 15_000 })
 })
 
+test("the mouth chart in World (FB5-2, D222 FQ5): a character's Bin picture picked as its mouth close-up and another as the A I shape from the right-click's Use in the mouth chart ›; the slots show them; Make in Edit opens the close-up in World's Edit with the AI tab on Fill and the shape's words", async ({ page }) => {
+  test.setTimeout(90_000)
+  const tag = Date.now().toString(36)
+  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const [hero, close, ah] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src, src, src] })).ids
+  await api('POST', '/groups/move', { items: [hero, close, ah].map((id) => ({ kind: 'asset', id })), to: null })   // on no page: the version takes them, not copies
+  const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Nora ${tag}`, cls: 'character', hero_asset_id: hero })
+  await api('POST', `/story/profiles/${prof.id}/versions/v1/add`, { asset_ids: [close, ah], role: 'candidate' })
+  await openShell(page, `world/character/${prof.id}/v1`)
+  const chart = page.locator('[data-testid="world-mouth"]')
+  await expect(chart).toHaveAttribute('data-done', '0', { timeout: 15_000 })
+  await expect(chart.locator('.w-mouth-slot[data-slot="rest"]')).toContainText('needs the close-up')
+  const pick = async (id: string, label: string) => {
+    await page.locator(`[data-testid="world-bin"] .w-tile[data-id="${id}"]`).click({ button: 'right' })
+    await page.locator('.ctx-menu .item.sub', { hasText: 'Use in the mouth chart' }).hover()
+    await page.locator('.ctx-menu .ctx-menu button.item', { hasText: label }).click()
+    await page.locator('[data-testid="world-inspector"] button', { hasText: /^Back to Nora/ }).click()             // the pick showed the picture: back to her
+  }
+  await pick(close, 'The mouth close-up')
+  await expect(chart).toHaveAttribute('data-done', '1', { timeout: 10_000 })
+  await expect(page.locator(`[data-testid="world-bin"] .w-tile[data-id="${close}"] .w-badge`)).toHaveText('◎')
+  await pick(ah, 'Mouth: A I')
+  await expect(chart).toHaveAttribute('data-done', '2', { timeout: 10_000 })
+  type Ver = { versions: { id: string; mouth: Record<string, string> }[] }
+  expect((await api<Ver>('GET', `/story/profiles/${prof.id}`)).versions[0].mouth).toEqual({ closeup: close, AI: ah })
+  // an empty shape: Make in Edit opens the close-up in World's Edit
+  await chart.locator('.w-mouth-slot[data-slot="O"] button', { hasText: 'Make in Edit' }).click()
+  await expect(page.locator('[data-testid="world-edit"] .edit-canvas, .edit-canvas').first()).toBeVisible({ timeout: 60_000 })
+})
+
+test("the words on the frames (FB5-1, D222 FQ4): a voiced line laid on the lanes shows under the Frames bench's Lip-sync; Place the words — a job in the Queue, the words under the strip with the waveform; a word's start dragged a frame earlier, marked as placed by hand", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Words ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 33, fps: 16, prompt_text: `words ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Nora ${tag}`, cls: 'character' })
+  const voice = await api<{ id: string }>('POST', '/story/voices', { name: `Words voice ${tag}`, voice: 'af_heart' })
+  const talk = await api<{ id: string; revision: number }>('POST', '/story/flow/nodes', { type: 'dialogue', title: `Talk ${tag}` })
+  await api('PATCH', `/story/flow/nodes/${talk.id}`, { revision: talk.revision, lines: [{ speaker: prof.id, text: 'Wait I know', audio_asset_id: null, audio_text: null }] })
+  type JobLite = { id: string; status: string }
+  const tts = await api<{ job_ids: string[] }>('POST', `/story/flow/nodes/${talk.id}/lines/0/voice`, { voice_id: voice.id })
+  await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === tts.job_ids[0])?.status, { timeout: 60_000 }).toBe('done')
+  const cue = (await api<{ nodes: { id: string; lines: { audio_asset_id: string | null }[] }[] }>('GET', '/story/flow')).nodes.find((n) => n.id === talk.id)!.lines[0].audio_asset_id!
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const fid = (await mine())!.id
+  await expect.poll(async () => (await api<{ layers: unknown[] } | null>('GET', `/finals/${fid}/composition`))?.layers.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(0)
+  await api('POST', `/finals/${fid}/composition/audio`, { asset_id: cue, layer_id: null, node_id: talk.id, index: 0, t: 0.25 })
+  await page.reload()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.and(page.locator('.audio'))).toHaveCount(1, { timeout: 15_000 })
+  await lanes.and(page.locator(':not(.audio)')).last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const lip = page.locator('[data-testid="frames-lip"]')
+  await expect(lip.locator('select[aria-label="the line"]')).toContainText('Wait I know', { timeout: 15_000 })
+  await expect(lip.locator('[data-placed]')).toHaveAttribute('data-placed', '0')
+  await expect(page.locator('[data-testid="frames-strip"] .fr-col')).toHaveCount(33)                    // the lanes under the frames
+  await lip.locator('button', { hasText: 'Place the words' }).click()
+  const first = page.locator('[data-testid="frames-strip"] .fr-word.first')
+  await expect(first).toHaveCount(3, { timeout: 30_000 })
+  await expect(lip.locator('[data-placed]')).toHaveAttribute('data-placed', '3')
+  expect(await first.evaluateAll((els) => els.map((e) => e.getAttribute('data-word')))).toEqual(['Wait', 'I', 'know'])
+  await expect.poll(async () => page.locator('[data-testid="frames-strip"] .fr-wave span').evaluateAll((els) => els.some((e) => parseFloat((e as HTMLElement).style.height) > 50))).toBe(true)
+  // 'know' starts a frame earlier: its first frame dragged onto the frame before
+  const know = page.locator('[data-testid="frames-strip"] .fr-word.first[data-word="know"]')
+  const col = Number(await know.locator('xpath=..').getAttribute('data-col'))
+  const from = (await know.boundingBox())!, to = (await page.locator(`[data-testid="frames-strip"] .fr-col[data-col="${col - 1}"] .fr-word`).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 }); await page.mouse.up()
+  await expect(page.locator(`[data-testid="frames-strip"] .fr-col[data-col="${col - 1}"] .fr-word`)).toHaveAttribute('data-word', 'know', { timeout: 15_000 })
+  await expect(page.locator(`[data-testid="frames-strip"] .fr-col[data-col="${col - 1}"] .fr-word`)).toHaveClass(/hand/)
+})
+
+test("the mouth lane and its three ways (FB5-3, FB5-4, D223): the words placed, the mouth proposed from them, O set on a range from the palette, the lane slipped a frame later; the head's region drawn; the mouth over 0–8 made by pasting the chart, by the head following the lane, and by LatentSync — each an entry of the list, done", async ({ page }) => {
+  test.setTimeout(240_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Mouth ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${a.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${a.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 33, fps: 16, prompt_text: `mouth ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })
+  type V = { versions: { clip_id: string | null }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  // Nora, her chart (the close-up, A I, O — pictures of the Bin), her line voiced and laid
+  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const [hero, close, ah, oh] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src, src, src, src] })).ids
+  await api('POST', '/groups/move', { items: [hero, close, ah, oh].map((id) => ({ kind: 'asset', id })), to: null })
+  const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Nora ${tag}`, cls: 'character', hero_asset_id: hero })
+  for (const [key, id] of [['closeup', close], ['AI', ah], ['O', oh]]) await api('PUT', `/story/profiles/${prof.id}/versions/v1/mouth`, { key, asset_id: id })
+  const voice = await api<{ id: string }>('POST', '/story/voices', { name: `Mouth voice ${tag}`, voice: 'af_heart' })
+  const talk = await api<{ id: string; revision: number }>('POST', '/story/flow/nodes', { type: 'dialogue', title: `Talk ${tag}` })
+  await api('PATCH', `/story/flow/nodes/${talk.id}`, { revision: talk.revision, lines: [{ speaker: prof.id, text: 'Oh I know', audio_asset_id: null, audio_text: null }] })
+  type JobLite = { id: string; status: string }
+  const tts = await api<{ job_ids: string[] }>('POST', `/story/flow/nodes/${talk.id}/lines/0/voice`, { voice_id: voice.id })
+  await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === tts.job_ids[0])?.status, { timeout: 60_000 }).toBe('done')
+  const cue = (await api<{ nodes: { id: string; lines: { audio_asset_id: string | null }[] }[] }>('GET', '/story/flow')).nodes.find((n) => n.id === talk.id)!.lines[0].audio_asset_id!
+  await openShell(page, `post/${a.shot_id}`)
+  await page.locator('[data-testid="post-shot"] button[data-from-take]').click()
+  type Fin = { id: string; shot_id: string | null }
+  const mine = async () => (await api<{ items: Fin[] }>('GET', '/finals')).items.find((f) => f.shot_id === a.shot_id)
+  await expect.poll(async () => (await mine())?.id ?? null, { timeout: 15_000 }).toBeTruthy()
+  const fid = (await mine())!.id
+  await expect.poll(async () => (await api<{ layers: unknown[] } | null>('GET', `/finals/${fid}/composition`))?.layers.length ?? 0, { timeout: 15_000 }).toBeGreaterThan(0)
+  await api('POST', `/finals/${fid}/composition/audio`, { asset_id: cue, layer_id: null, node_id: talk.id, index: 0, t: 0.25 })
+  await page.reload()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.and(page.locator('.audio'))).toHaveCount(1, { timeout: 15_000 })
+  await lanes.and(page.locator(':not(.audio)')).last().locator('.lane-name').click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Open in Frames' }).hover()
+  await page.locator('.ctx-menu button', { hasText: /this layer only/ }).click()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const lip = page.locator('[data-testid="frames-lip"]')
+  const strip = page.locator('[data-testid="frames-strip"]')
+  await lip.locator('button', { hasText: 'Place the words' }).click()
+  await expect(strip.locator('.fr-word.first')).toHaveCount(3, { timeout: 30_000 })
+  await expect(lip).toContainText('of 9 shapes')                                                   // her chart rides on the line
+  // the mouth proposed from the words, O set on 0–1 from the palette, the lane slipped a frame later
+  await lip.locator('button', { hasText: 'Propose' }).click()
+  await expect(strip.locator('.fr-mouth[data-shape]')).not.toHaveCount(0, { timeout: 10_000 })
+  const thumbs = strip.locator('.fr-thumb')
+  const bx = (await thumbs.nth(0).boundingBox())!, by = (await thumbs.nth(1).boundingBox())!
+  await page.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await page.mouse.down()
+  await page.mouse.move(by.x + by.width / 2, by.y + by.height / 2, { steps: 4 }); await page.mouse.up()
+  await page.locator('[data-testid="frames-shapes"] [data-shape="O"] button').click()
+  await expect(strip.locator('.fr-col[data-col="1"] .fr-mouth')).toHaveAttribute('data-shape', 'O', { timeout: 10_000 })
+  await lip.getByRole('button', { name: /Slip the mouth a frame later/ }).click()
+  await expect(strip.locator('.fr-col[data-col="2"] .fr-mouth')).toHaveAttribute('data-shape', 'O', { timeout: 10_000 })
+  await expect(strip.locator('.fr-col[data-col="0"] .fr-mouth')).not.toHaveAttribute('data-shape', /./)
+  // the head's region at frame 0, then the mouth over 0–8 three ways
+  await thumbs.nth(0).click()
+  await page.locator('[data-testid="frames-remake"] button', { hasText: 'Draw' }).click()
+  const b = (await page.locator('[data-testid="frames-draw"]').boundingBox())!
+  await page.mouse.move(b.x + b.width * 0.42, b.y + b.height * 0.28); await page.mouse.down()       // round the fake engine's person's head (frame 0)
+  await page.mouse.move(b.x + b.width * 0.18, b.y + b.height * 0.04, { steps: 8 }); await page.mouse.up()
+  await expect(page.locator('[data-testid="frames-remake"] [data-keys]')).toHaveAttribute('data-keys', '0')
+  const b0 = (await thumbs.nth(0).boundingBox())!, b1 = (await thumbs.nth(8).boundingBox())!
+  await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await page.mouse.down()
+  await page.mouse.move(b1.x + b1.width / 2, b1.y + b1.height / 2, { steps: 8 }); await page.mouse.up()
+  const edits = page.locator('[data-testid="frames-edits"] .fr-edit')
+  const way = lip.locator('select[aria-label="the way"]')
+  await way.selectOption('2d')
+  await lip.locator('button', { hasText: 'Make the mouth' }).click()
+  await expect(edits.filter({ hasText: 'Mouth · 0–8 (the chart pasted)' })).toHaveCount(1, { timeout: 30_000 })
+  await way.selectOption('lane')
+  await lip.locator('button', { hasText: 'Make the mouth' }).click()
+  await expect(edits.filter({ hasText: 'the head follows the lane · done' })).toHaveCount(1, { timeout: 90_000 })
+  await way.selectOption('model')
+  await lip.locator('button', { hasText: 'Make the mouth' }).click()
+  await expect(edits.filter({ hasText: 'LatentSync · done' })).toHaveCount(1, { timeout: 90_000 })
+  type J = { items: { kind: string; recipe: { face_lane?: (string | null)[] | null; step?: { stage: string } | null } }[] }
+  const laneJobs = (await api<J>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass' && j.recipe.face_lane)
+  expect(laneJobs.some((j) => j.recipe.step?.stage === 'head') && !laneJobs.some((j) => j.recipe.step?.stage === 'face_video')).toBe(true)   // no talking head
+})
+
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {
   test.setTimeout(90_000)
   const tag = Date.now().toString(36)

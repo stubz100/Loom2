@@ -119,6 +119,47 @@ export const withKey = (keys: RegionKey[], frame: number, box: Box): RegionKey[]
 /** A remake still with the model (queued or running). */
 export const remaking = (s: FrameSession): boolean => s.edits.some((e) => e.kind === 'remake' && ['queued', 'running'].includes(String(e.data?.status)))
 
+// ---- FB5: lip-sync frame by frame ----
+export type LaidLine = components['schemas']['LaidLine']
+export type LipWord = FrameSession['lip']['lines'][number]['words'][number]
+export interface WordRef { layer: number; index: number; word: LipWord }
+
+/** The word on frame `f` (the first line's that covers it), and whether `f` is its first frame. */
+export function wordAt(s: Pick<FrameSession, 'lip'>, f: number): (WordRef & { start: boolean }) | null {
+  for (const ln of s.lip.lines) for (let i = 0; i < ln.words.length; i++) {
+    const w = ln.words[i]
+    if (f >= w.f0 && f < w.f1) return { layer: ln.layer, index: i, word: w, start: f === w.f0 }
+  }
+  return null
+}
+
+/** A word dragged `d` frames: its start alone (`start`, the end kept, at least one frame long) or the whole word (`move`), inside the
+ *  session's frames. */
+export function dragWord(w: Pick<LipWord, 'f0' | 'f1'>, mode: 'start' | 'move', d: number, frames: number): [number, number] {
+  if (mode === 'start') { const f0 = Math.max(0, Math.min(w.f1 - 1, w.f0 + d)); return [f0, w.f1] }
+  const len = w.f1 - w.f0, f0 = Math.max(0, Math.min(frames - len, w.f0 + d))
+  return [f0, f0 + len]
+}
+
+/** The sound's loudest sample per frame (0–1), for the strip's waveform. */
+export function peaksPerFrame(samples: Float32Array, sampleRate: number, rate: number, frames: number): number[] {
+  const out: number[] = [], per = sampleRate / rate
+  let top = 1e-6
+  for (let f = 0; f < frames; f++) {
+    let m = 0
+    for (let i = Math.floor(f * per), e = Math.min(samples.length, Math.floor((f + 1) * per)); i < e; i++) { const v = Math.abs(samples[i]); if (v > m) m = v }
+    out.push(m); top = Math.max(top, m)
+  }
+  return out.map((v) => v / top)
+}
+
+/** FB5 (D223): the three ways from the mouth lane to the picture. */
+export type MouthWay = '2d' | 'lane' | 'model'
+export const MOUTH_WAYS: { way: MouthWay; label: string }[] = [
+  { way: '2d', label: 'paste the chart’s mouths (2D)' }, { way: 'lane', label: 'the head made again following the lane' }, { way: 'model', label: 'LatentSync from the sound' }]
+/** The shape on frame `f` of the mouth lane (null: none set). */
+export const shapeAt = (s: Pick<FrameSession, 'lip'>, f: number): string | null => s.lip.shapes[f] ?? null
+
 /** #rrggbb → [r, g, b] in 0–1. */
 export const rgb01 = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
 export const soundUrl = (s: FrameSession): string => api.fileUrl(`/frames/${s.id}/sound.wav?v=${encodeURIComponent(s.updated_at)}`)
@@ -162,6 +203,27 @@ interface FramesState {
   setRemake: (o: Partial<RemakeOptions>) => void
   loadSpeakers: () => Promise<void>
   remake: () => Promise<boolean>
+  /** FB5: the lines laid over the session, the line picked, the words job running; place a line's words, move a word by hand. */
+  lines: LaidLine[]
+  aligner: string | null
+  lipLine: number | null
+  wordsJob: string | null
+  loadLines: () => Promise<void>
+  setLipLine: (layer: number | null) => void
+  placeWords: () => Promise<boolean>
+  moveWord: (layer: number, index: number, f0: number, f1: number) => Promise<void>
+  /** FB5: the mouth lane — proposed from the picked line's words, a shape set on the range picked (or the frame shown), slipped by frames;
+   *  then the mouth made over the range, inside the head's region (the Region tool's), one of three ways (D223). */
+  mouthWay: MouthWay
+  setMouthWay: (w: MouthWay) => void
+  /** The paste's size (1: as the close-up was cut) and nudge (px right, down) — the hand's say over where the mouth lands. */
+  mouthScale: number
+  mouthOffset: [number, number]
+  setMouthFit: (o: Partial<{ mouthScale: number; mouthOffset: [number, number] }>) => void
+  proposeShapes: () => Promise<void>
+  setShape: (shape: string | null) => Promise<void>
+  slipShapes: (by: number) => Promise<void>
+  makeMouth: () => Promise<boolean>
   load: () => Promise<void>
   /** FB4: while a remake is with the model, the session looked at again every two seconds (its frames come back by themselves). */
   watch: () => void
@@ -185,6 +247,83 @@ export const useFrames = create<FramesState>()((set, get) => ({
   sessions: [], current: null, frame: 0, range: null, onion: 0, playing: false, busy: false, tool: 'look', opts: DEFAULT_OPTIONS, pickSource: 'off',
   opHold: 0, opFrom: 0, opSlip: 1,
   regionKeys: [], remakeOpts: DEFAULT_REMAKE, speakers: [],
+  lines: [], aligner: null, lipLine: null, wordsJob: null, mouthWay: '2d', mouthScale: 1, mouthOffset: [0, 0],
+  setMouthFit: (o) => set(o),
+  setMouthWay: (mouthWay) => set({ mouthWay }),
+  proposeShapes: async () => {
+    const s = get().current, layer = get().lipLine
+    if (!s || layer === null) return
+    try { set({ current: await unwrap(http.POST('/frames/{sid}/mouth/propose', { params: { path: { sid: s.id } }, body: { layer } })) }) }
+    catch (e) { useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+  },
+  setShape: async (shape) => {
+    const st = get(), s = st.current
+    if (!s) return
+    const frames = st.range ?? [st.frame, st.frame]
+    try { set({ current: await unwrap(http.PATCH('/frames/{sid}/mouth', { params: { path: { sid: s.id } }, body: { frames, shape: shape as never } })) }) }
+    catch (e) { useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+  },
+  slipShapes: async (by) => {
+    const s = get().current
+    if (!s) return
+    try { set({ current: await unwrap(http.POST('/frames/{sid}/mouth/slip', { params: { path: { sid: s.id } }, body: { by } })) }) }
+    catch (e) { useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+  },
+  makeMouth: async () => {
+    const st = get(), s = st.current
+    const line = st.lines.find((x) => x.layer === st.lipLine)
+    if (!s || !line || !st.regionKeys.length) return false
+    const frames = st.range ?? [st.frame, st.frame]
+    const keys = st.regionKeys.map((k) => ({ frame: k.frame, box: k.box }))
+    const chart = line.chart as { profile: string; version: string } | null
+    set({ busy: true })
+    try {
+      if (st.mouthWay === '2d') {
+        if (!chart) throw { detail: 'the speaker has no mouth chart yet — make it in World' }
+        set({ current: await unwrap(http.POST('/frames/{sid}/mouths', { params: { path: { sid: s.id } }, body: { frames, keys, profile: chart.profile, version: chart.version, scale: st.mouthScale, offset: st.mouthOffset } })) })
+      } else {
+        const o = st.remakeOpts
+        const body = { preset: 'lipsync' as const, frames, keys, feather: o.feather, strength: o.strength, seed: o.seed, words: o.words.trim() || null,
+          ...(st.mouthWay === 'lane' ? { lane: true, profile: chart?.profile ?? null, version: chart?.version ?? null } : { mouth: 'model' as const, speaker: line.speaker ?? null, ref_asset: o.ref?.id ?? null }) }
+        if (st.mouthWay === 'lane' && !chart) throw { detail: 'the speaker has no mouth chart yet — make it in World' }
+        set({ current: await unwrap(http.POST('/frames/{sid}/remakes', { params: { path: { sid: s.id } }, body })) })
+        get().watch()
+      }
+      return true
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return false
+    } finally { set({ busy: false }) }
+  },
+  loadLines: async () => {
+    const s = get().current
+    if (!s) return
+    try {
+      const r = await unwrap(http.GET('/frames/{sid}/lines', { params: { path: { sid: s.id } } }))
+      const pick = get().lipLine
+      set({ lines: r.items, aligner: r.aligner ?? null, lipLine: pick !== null && r.items.some((x) => x.layer === pick) ? pick : r.items[0]?.layer ?? null })
+    } catch { set({ lines: [], lipLine: null }) }
+  },
+  setLipLine: (lipLine) => set({ lipLine }),
+  placeWords: async () => {
+    const s = get().current, layer = get().lipLine
+    if (!s || layer === null) return false
+    set({ busy: true })
+    try {
+      const r = await unwrap(http.POST('/frames/{sid}/words', { params: { path: { sid: s.id } }, body: { layer } }))
+      set({ wordsJob: r.job_id })
+      return true
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return false
+    } finally { set({ busy: false }) }
+  },
+  moveWord: async (layer, index, f0, f1) => {
+    const s = get().current
+    if (!s) return
+    try { set({ current: await unwrap(http.PATCH('/frames/{sid}/words', { params: { path: { sid: s.id } }, body: { layer, index, f0, f1 } })) }) }
+    catch (e) { useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+  },
   setKey: (frame, box) => set({ regionKeys: withKey(get().regionKeys, frame, box) }),
   removeKey: (frame) => set({ regionKeys: get().regionKeys.filter((k) => k.frame !== frame) }),
   clearRegion: () => set({ regionKeys: [] }),
@@ -319,7 +458,8 @@ export const useFrames = create<FramesState>()((set, get) => ({
   openSession: async (id) => {
     const s = await unwrap(http.GET('/frames/{sid}', { params: { path: { sid: id } } }))
     const same = get().current?.id === id
-    set({ current: s, frame: Math.min(same ? get().frame : 0, Math.max(0, s.frames - 1)), range: same ? get().range : null, playing: false, ...(same ? {} : { regionKeys: [], speakers: [] }) })
+    set({ current: s, frame: Math.min(same ? get().frame : 0, Math.max(0, s.frames - 1)), range: same ? get().range : null, playing: false, ...(same ? {} : { regionKeys: [], speakers: [], lines: [], lipLine: null, wordsJob: null }) })
+    if (s.state === 'ready') void get().loadLines()
     if (poll !== null) { window.clearTimeout(poll); poll = null }
     if (remaking(s)) get().watch()
     if (s.state === 'opening') poll = window.setTimeout(() => { poll = null; if (get().current?.id === id) void get().openSession(id).then(() => get().load()) }, 1000)   // the render job runs: look again

@@ -65,6 +65,7 @@ class VoicesSettings(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     python: str = str(REPO_ROOT / "voices" / ".venv" / "Scripts" / "python.exe")
     run: str = str(REPO_ROOT / "voices" / "tts.py")
+    align: str = str(REPO_ROOT / "voices" / "align.py")                # FB5 (E82): the word aligner, its vocabulary beside it (align_vocab.json)
     draft_model: str = "hexgrad/Kokoro-82M"                  # Apache-2.0; the CPU beside a running engine (E20: 2.5–4.7 s a line)
     cloning_model: str = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"     # Apache-2.0; the GPU with the engine stopped (E20: 3–5 s a line at a 2.6 GB peak)
 

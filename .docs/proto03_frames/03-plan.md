@@ -257,3 +257,57 @@ outputs in `engine/spikes/out/e82/`.
 - (b) and (c) remake the whole head from the hero picture, so her face drifts from the opened one (lighter, a different nose).
   (a) keeps the frame and changes only the mouth.
 - **For FQ6** (04): (c) as the model way over a range, (a) as the hand way frame by frame, and (b) not built.
+
+## 10. FB5 as built (2026-12-10; the rig stopped by a GPU fault)
+
+Built in four parts on D222 (FQ4, FQ5) and D223 (all three ways).
+
+**FB5-1 · the words on the frames.**
+- *Properties › Lip-sync* lists the lines laid on the shot's lanes over the session (`GET /frames/{sid}/lines`).
+- *Place the words ▶* queues a CPU job, `frames_words`. It runs `voices/align.py` in the voices venv: E82's aligner, S2V's own
+  wav2vec2 with its CTC head and the vocabulary beside it (`voices/align_vocab.json`, Apache-2.0).
+- E82's 65 ms are taken out, and the words are moved to where the line plays.
+- Under the strip, when a line is laid, the sound's waveform and the words show.
+  - Dragging a word's first frame moves its start; dragging any other of its frames moves the word.
+  - The words either side give way (they never overlap and are never covered).
+  - A word moved by hand stays when the words are placed again.
+
+**FB5-2 · the mouth chart in World** (FQ5, World first):
+- A character version gets a `mouth` chart: its close-up and nine shapes (rest, M B P, A I, E, O, U W, F V, L Th, C D G…).
+- Each slot is a picture of the version's Bin, picked from its right-click (*Use in the mouth chart ›*). The Bin's roles are
+  `mouth_<key>`; a picture that leaves its home lets go of its slot; the chart is carried to a new version.
+- World's Make has a *Mouth chart* section. An empty shape's *Make in Edit* opens the close-up in World's Edit with the AI tab on Fill
+  and the shape's words.
+- Nothing new makes the pictures: the close-up is Edit's crop and Upscale; the shapes are Edit's AI Fill.
+
+**FB5-3 · the mouth lane and the paste** (D223 a):
+- A shape per frame. *Propose ▶* reads the line's words letter by letter as shapes; the palette (the chart's pictures on its buttons)
+  sets a shape on the range or the frame; *Slip* moves the lane a frame against the sound.
+- *Make the mouth ▶* with *paste the chart's mouths* is an entry of the list (`mouth`), done at once on the CPU and standing for its
+  frames under the paint:
+  - each frame's shape is scaled so the close-up fills the head's region (drawn with FB4's Region tool, cut as the close-up was);
+  - it's centred on the frame's own lips (found close to where the close-up puts them);
+  - its light is matched (the frame's mouth against the close-up's);
+  - it's laid under the mouth's soft mask, where the shapes differ from the close-up near the lips.
+- *fit* sets a size and a nudge by hand. Made again over the same frames, the paste is replaced.
+
+**FB5-4 · the other two ways** (D223 b, c), both FB4's Lip-sync over the range:
+- *the head made again following the lane*: `LayerPass.face_lane` carries the chart's picture for each frame, with the chart's close-up
+  as the face's picture. The chain's read cuts them where it cut the reference's head (`plan.ref_box`), writes them as the face
+  video's windows (`lane_faces`), and queues the head batches. No talking head.
+- *LatentSync from the sound*: the lip-sync model's mouth, as FB4 had it.
+
+**Rig** (`engine/spikes/fb5_rig.py`, a copy of FB4's project, Followed shot 2, frames 40–79):
+- The real aligner placed *Wait. I know this street.* in 12.4 s: *Wait.* 52–55, *I* 59, *know* 60–61, *this* 62–63, *street.* 65–69.
+- E82's chart was picked into Nora's version and the lane proposed.
+- The paste over 40–79 took 3.6 s.
+- **Then way (b)'s head batch (Wan Animate) faulted the GPU:** `Hip error: 'unspecified launch failure'(719)` in hipBLASLt, 18:20.
+  The queue halted itself. Per the house rule, no GPU job ran after it: (b) and (c) on the real frames are owed, and need the
+  author's word before the card is used again.
+- **The paste, by eye** (`img/fb5-1-paste.jpg`), first wrong, then fixed on the CPU:
+  - the close-up's lips had been found on its nose (40 px high), so every mouth landed on her chin;
+  - the colour match had been taken against the shape, so dark mouths came out lit up.
+  - Fixed: the lips are looked for inside the mouth's change, and the light is the frame against the close-up.
+  - At 75 % size the shapes sit on her lips and read (the pucker, the open *ah*, rest, the tongue, *ee*): flat, as E82 found.
+- Screenshots: `img/fb5-2-lip-sync.jpg` (the bench: the waveform, the words, the mouth lane, the Lip-sync section),
+  `img/fb5-3-mouth-chart.jpg` (World's Mouth chart).

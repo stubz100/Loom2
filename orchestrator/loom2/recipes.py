@@ -675,6 +675,15 @@ class FramesOpen(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
+class FramesWords(BaseModel):
+    """FB5 (D222 FQ4, E82): a laid line's words placed on its sound for the Frames bench — S2V's own wav2vec2 (its CTC head) in the voices
+    venv on the CPU (`voices/align.py`), the words written on the session's lip-sync lane in frames. Queued like the TTS: one job at a time."""
+    kind: Literal["frames_words"] = "frames_words"
+    session_id: str = Field(pattern=r"^frs_[0-9a-f]{8}$")
+    layer: int = Field(ge=0, description="The line: its audio layer on the composition's lanes.", json_schema_extra=p("line"))
+    seeds: list[int] = Field(default_factory=lambda: [0])
+
+
 LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"]   # D206 (PO3): Detail; D207 (PO4a): Repair
 
 
@@ -746,6 +755,8 @@ class LayerPass(BaseModel):
     into: str | None = Field(None, max_length=400, pattern=r"^[A-Za-z0-9_./-]+$")   # K4c: the folder the result goes to (project-relative; the node's)
     lines: list[LineAt] | None = Field(None, max_length=200)  # PO5c (D218): Lip-sync over everything below / over frames — the speaker's lines, timed on the frames
     speaker: str | None = Field(None, max_length=80, json_schema_extra=p(same_as="pass.speaker"))   # PO5c: whose lines those are (a profile; kept on the step so Run again repeats it)
+    face_lane: list[str | None] | None = Field(None, max_length=2000)   # FB5 (D223 b): Lip-sync over the bench's frames following its mouth lane — per frame the
+                                                                     # mouth chart's picture (project-relative) Wan Animate's face follows, None: the reference's head
 
     @model_validator(mode="after")
     def _face_has_step(self) -> "LayerPass":
@@ -753,7 +764,7 @@ class LayerPass(BaseModel):
             raise ValueError("a pass runs over a final's layer (final_id, layer_id) or over frames")
         if self.into is not None and not node_folder(self.into):          # JF1 (J1): its finisher empties `into` first
             raise ValueError(f"a pass's result goes into a graph node's folder inside the project (graphs/grf_…/<node>/…), not {self.into!r}")
-        bad = next((x for x in [*(self.frames or []), *(self.depth or []), *(ln.path for ln in self.lines or [])] if not inside_project(x)), None)
+        bad = next((x for x in [*(self.frames or []), *(self.depth or []), *(ln.path for ln in self.lines or []), *(x for x in self.face_lane or [] if x)] if not inside_project(x)), None)
         if bad is not None:                                                # JF1: an absolute path would be read from outside the project
             raise ValueError(f"a pass reads frames inside the project, not {bad!r}")
         if self.frames is not None:
@@ -772,9 +783,14 @@ class LayerPass(BaseModel):
             raise ValueError(f"the {'face' if self.preset == 'face' else 'lip-sync'} over everything below needs the person: click their head on the frame")
         if (self.pick is not None or self.ref_asset) and not below_face:
             raise ValueError("a picked person (and their picture) is the face pass's over everything below")
-        if self.scope == "below" and self.preset == "lipsync" and not self.lines:   # PO5c: the speaker's lines drive the mouth
+        if self.face_lane is not None:                                        # FB5 (D223 b): the mouth lane drives the face, not a talking head
+            if self.preset != "lipsync" or self.frames is None or len(self.face_lane) != len(self.frames) or not self.ref_asset or self.mouth != "head":
+                raise ValueError("a mouth lane is Lip-sync's over frames, a picture (or none) for each frame, made from the chart's close-up (its reference)")
+            if not any(self.face_lane):
+                raise ValueError("the mouth lane has no shape on these frames")
+        elif self.scope == "below" and self.preset == "lipsync" and not self.lines:   # PO5c: the speaker's lines drive the mouth
             raise ValueError("Lip-sync over everything below needs the speaker's lines: lay a line of theirs first")
-        if (self.lines or self.speaker) and not (self.scope == "below" and self.preset == "lipsync"):
+        if (self.lines or self.speaker or self.face_lane) and not (self.scope == "below" and self.preset == "lipsync"):
             raise ValueError("lines and a speaker are Lip-sync's over everything below")
         if self.preset == "detail" and self.scope != "below":                # D206 (PO3): Detail is a step over the whole picture
             raise ValueError("Detail runs over everything below: a step of the Post, not a layer's take")
@@ -800,9 +816,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
 
 
 class RecipeEnvelope(BaseModel):
@@ -846,7 +862,7 @@ def warm_group(recipe: AnyRecipe, variant: str = "full") -> str:
         return stage_model_id(recipe, variant)     # ST3: the model the Stage method runs in this build
     if isinstance(recipe, Segment):
         return segment_model_id(recipe)            # K5: SAM 3 for points / text / box
-    if isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen)):
+    if isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen, FramesWords)):
         return "cpu"                               # P17: the draft render never touches the engine; D111: nor the final's assembly
     if isinstance(recipe, TrainLora):
         return "trainer"                           # LT2: the engine is stopped for it; no weights of the engine's stay warm

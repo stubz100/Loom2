@@ -12,7 +12,7 @@ import { partPrompt, partWords, sheetWords } from './refWords'
 
 const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null,
   appearance: 'a gaunt grey ghoul with long bony fingers and black claws', outfit: 'a tattered robe', colours: [], marks: '', body: null,
-  anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, hand_ref_asset_id: null, feet_ref_asset_id: null, hand_words: '', feet_words: '',
+  anim_ref_asset_id: null, anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, hand_ref_asset_id: null, feet_ref_asset_id: null, mouth: {}, hand_words: '', feet_words: '',
   hand_points: null, feet_points: null, hand_note: null, feet_note: null, ...extra }) as unknown as ProfileVersion
 const GHOUL = (ver: ProfileVersion): Profile => ({ id: 'prf_g', name: 'Grisk', cls: 'character', current: 'v1', schema_version: 2, revision: 0, voice_id: null, created_at: '', updated_at: '', versions: [ver] }) as unknown as Profile
 const HAND = 'A right hand alone, seen from the front with the palm facing the camera, the fingers straight and spread apart, the whole hand and the wrist inside the picture, plain light grey background, soft even studio light'

@@ -53,7 +53,7 @@ export function binKey(p: Profile | undefined, vid: string | null): string {
   const v = p?.versions.find((x) => x.id === vid)
   if (!p || !v) return ''
   return JSON.stringify([p.id, p.cls, v.id, v.group_id, v.candidates_group_id, v.hero_asset_id, v.anim_ref_asset_id, v.anim_ref_back_asset_id, v.anim_ref_side_asset_id,
-    v.hand_ref_asset_id, v.feet_ref_asset_id, v.shell_asset_id, v.model_asset_id, (v.place_set?.sources ?? []).map((x) => x.asset_id)])
+    v.hand_ref_asset_id, v.feet_ref_asset_id, v.shell_asset_id, v.model_asset_id, (v.place_set?.sources ?? []).map((x) => x.asset_id), v.mouth ?? {}])   // FB5: the mouth chart's roles
 }
 const pageKey = (g: GroupPage | null): string => (g ? `${g.group.id}:${g.group.revision}:${g.group.updated_at}` : '')
 

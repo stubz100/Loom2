@@ -15,7 +15,7 @@ export function addLayerMenu(): MenuItem[] {
   void st.loadBinRecent()
   const pics = st.binRecent.filter((b) => b.kind === 'image'), clips = st.binRecent.filter((b) => b.kind === 'video')
   return [
-    { cmd: 'anim.final.layer.adjustment' },
+    { cmd: 'anim.final.layer.adjustment' }, { cmd: 'anim.final.grade' },
     { label: 'Solid', items: [...SOLID_COLOURS.map(([n, hex]): MenuItem => ({ label: n, run: () => { void cp().addLayer('solid', { color: hex, name: `${n} solid` }) } })), sep,
       { label: 'Another colour…', run: () => { void askText({ title: 'A solid of another colour', text: 'Its colour as #rrggbb.', initial: '#203040', placeholder: '#rrggbb' })
         .then((v) => { const hex = (v ?? '').trim(); if (/^#[0-9a-fA-F]{6}$/.test(hex)) void cp().addLayer('solid', { color: hex, name: 'Solid' }); else if (v) useSession.getState().toast('A colour is #rrggbb', 'info') }) } }] },

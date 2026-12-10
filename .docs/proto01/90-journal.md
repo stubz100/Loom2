@@ -19597,3 +19597,26 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
 - FB6 had missed that Clay › Process lists a shot's takes (PO1c). The take row's right-click (the clip's verbs) now has *Open in Frames*
   (`anim.frames`), which opens the take as the shot's take; written back, a new take of the shot beside it.
 - e2e: the FB6 scenario opens the take from Takes, then from the Bin (passed); Vitest 922; typecheck and lint clean. No GPU job.
+
+## 2026-12-10 14:08 — PO6: colour at the shot (proto02 08 §7.18–§7.19, F10)
+
+- **The shot's grade (PO6a).** *Grade the shot* (`anim.final.grade`: the Post strip's toolbar, *Add layer ▾*, and the new Colour section
+  in Post's column) makes an adjustment layer named Colour at the top of the stack with Lumetri Color on it, and picks it. Where it
+  exists, it is picked instead. Lumetri's dials gain the look (EffectCraft 0.12's six looks, or a `.cube` of one's own), its intensity,
+  the input LUT and its file.
+- **Match to another shot (PO6b).** *Match to ▾*, in the Colour section and at the head of the Colour layer's Effects:
+  - it lists every other shot with a Post, else a clip in use (`GET /finals/{fid}/composition/match`: the server says, and the match
+    reads the same choice);
+  - picking one compares this shot's middle frame as it is under the Colour layer with the other's middle frame, and writes a
+    *Levels (Individual Controls)* on the Colour layer: per R, G, B the 2nd and 98th percentiles in, the other's out, the gamma
+    carrying the median. Plain values, changeable afterwards; run again, the same Levels is updated;
+  - a channel flat on either side is left as it is (found on the fake engine's flat frames, where it first wrote gamma 10).
+- **Real EffectCraft (CPU, `engine/spikes/po6_match.py`).** A daylight frame matched to a dusk-graded one: the rendered frame's 2nd,
+  50th and 98th percentiles equal the target's in all nine readings (0.0 levels apart).
+- **Checks:**
+  - offline 1135 passed under `full` and under `open` (`test_post_colour_po6`; the route snapshot +2);
+  - Vitest 924 (`colour.test.ts`);
+  - e2e 128 of 129 in a full run alone: *Shots in the new shell* failed once on a text check and passed alone (it runs before PO6
+    and does not touch Post: a flake). PO6's scenario passed;
+  - typecheck, build, lint, the audits (settings, exposure, D65, agents, versions) and OpenAPI: clean.
+- No GPU job. Screenshots in `proto02/08-shots/po6_*`. PO6 closes the Post waves of §7.4; PO4b (widen) still waits on the author.

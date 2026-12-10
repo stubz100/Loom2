@@ -308,3 +308,7 @@
 .proc-kinds .badge.experimental { margin-left: 4px; font-size: 10px; }
 .proc-kind-body { display: flex; flex-direction: column; gap: 6px; }
 .proc-extend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* PO6 (F10): Match to ▾ and its ? on one row — in Post's Colour section and on the Colour layer's Effects */
+.match-to { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.match-to select { min-width: 0; flex: 1; }
+.comp-effects .fx-match { margin-bottom: 6px; }

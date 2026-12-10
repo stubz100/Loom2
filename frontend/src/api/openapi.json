@@ -18427,6 +18427,73 @@
         "title": "MaskFromContent",
         "type": "object"
       },
+      "MatchBody": {
+        "description": "PO6b (F10): the Colour layer, and the shot whose colour it is matched to.",
+        "properties": {
+          "layer": {
+            "description": "The engine layer the match is written onto (the shot's Colour layer).",
+            "title": "Layer",
+            "type": "integer"
+          },
+          "shot_id": {
+            "description": "The shot matched to: its Post's middle frame, else its clip's.",
+            "pattern": "^sht_[A-Za-z0-9_]+$",
+            "title": "Shot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "shot_id"
+        ],
+        "title": "MatchBody",
+        "type": "object"
+      },
+      "MatchShot": {
+        "description": "PO6b: a shot the Colour layer can be matched to, and what its frame is read from.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "source": {
+            "description": "post: its newest Post's composition; clip: its clip in use (no Post yet).",
+            "enum": [
+              "post",
+              "clip"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "name",
+          "source"
+        ],
+        "title": "MatchShot",
+        "type": "object"
+      },
+      "MatchShots": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MatchShot"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MatchShots",
+        "type": "object"
+      },
       "MatteBody": {
         "properties": {
           "text": {
@@ -39595,6 +39662,100 @@
           }
         },
         "summary": "Composition Property Get",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/composition/match": {
+      "get": {
+        "description": "PO6b (F10): the shots *Match to* offers — every other shot with a Post, else a clip in use (what the match would read).",
+        "operationId": "composition_match_shots_finals__fid__composition_match_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchShots"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Match Shots",
+        "tags": [
+          "finals"
+        ]
+      },
+      "post": {
+        "description": "PO6b (F10): the Colour layer's match to another shot — a *Levels (Individual Controls)* on it (added, or updated) mapping this\nshot's blacks, middles and whites (under the layer) onto the other's, channel by channel; `result` the values set.",
+        "operationId": "composition_match_finals__fid__composition_match_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Composition Match",
         "tags": [
           "finals"
         ]

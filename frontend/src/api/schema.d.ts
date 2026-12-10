@@ -1294,6 +1294,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/composition/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Composition Match Shots
+         * @description PO6b (F10): the shots *Match to* offers — every other shot with a Post, else a clip in use (what the match would read).
+         */
+        get: operations["composition_match_shots_finals__fid__composition_match_get"];
+        put?: never;
+        /**
+         * Composition Match
+         * @description PO6b (F10): the Colour layer's match to another shot — a *Levels (Individual Controls)* on it (added, or updated) mapping this
+         *     shot's blacks, middles and whites (under the layer) onto the other's, channel by channel; `result` the values set.
+         */
+        post: operations["composition_match_finals__fid__composition_match_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/composition/property": {
         parameters: {
             query?: never;
@@ -13508,6 +13533,43 @@ export interface components {
              */
             tolerance?: number;
         };
+        /**
+         * MatchBody
+         * @description PO6b (F10): the Colour layer, and the shot whose colour it is matched to.
+         */
+        MatchBody: {
+            /**
+             * Layer
+             * @description The engine layer the match is written onto (the shot's Colour layer).
+             */
+            layer: number;
+            /**
+             * Shot Id
+             * @description The shot matched to: its Post's middle frame, else its clip's.
+             */
+            shot_id: string;
+        };
+        /**
+         * MatchShot
+         * @description PO6b: a shot the Colour layer can be matched to, and what its frame is read from.
+         */
+        MatchShot: {
+            /** Name */
+            name: string;
+            /** Shot Id */
+            shot_id: string;
+            /**
+             * Source
+             * @description post: its newest Post's composition; clip: its clip in use (no Post yet).
+             * @enum {string}
+             */
+            source: "post" | "clip";
+        };
+        /** MatchShots */
+        MatchShots: {
+            /** Items */
+            items: components["schemas"]["MatchShot"][];
+        };
         /** MatteBody */
         MatteBody: {
             /** Text */
@@ -22549,6 +22611,72 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_match_shots_finals__fid__composition_match_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchShots"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    composition_match_finals__fid__composition_match_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompositionResult"];
                 };
             };
             /** @description Validation Error */

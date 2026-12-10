@@ -6765,3 +6765,61 @@ test("adjust last (K9f · proto03 19 §4): a set's Fill ▶ remembered — on an
   await expect.poll(async () => (await v0()).place_set!.faces.filter((f, i) => f.texture_asset_id && f.texture_asset_id !== before[i]).length, { timeout: 120_000 }).toBe(6)   // a new take on each face
   expect((await api<ProfileLite>('GET', `/story/profiles/${other.id}`)).versions[0].place_set).toBeNull()        // the open place untouched
 })
+
+test("PO6 (F10, proto02 08 §7.18): the shot's colour — Grade the shot ▶ makes the Colour layer at the top with Lumetri Color (its look and LUT dials), picked where it is the next time; Match to ▾ lists the other shot (its clip) and writes a Levels (Individual Controls) on the Colour layer, updated on a second match", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  type V = { versions: { clip_id: string | null }[] }
+  const shotWithTake = async (title: string): Promise<string> => {
+    const s = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title, scene: 'new' })
+    await api('PATCH', `/story/shots/${s.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${s.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+    await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(s.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `${title} ${tag}` }, stage: false,
+      origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: s.shot_id, version: 'v1' } } })
+    await expect.poll(async () => (await api<V>('GET', `/story/shots/${s.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+    return s.shot_id
+  }
+  const a = await shotWithTake(`Gate ${tag}`), b = await shotWithTake(`Quay ${tag}`)
+  const fid = (await api<{ id: string }>('POST', '/finals/from-take', { shot_id: a, version: 'v1' })).id
+  await api('POST', `/finals/${fid}/composition`)
+  await openShell(page, `post/${a}`)
+  await expect(page.locator('.final-viewer img.final-frame')).toBeVisible({ timeout: 20_000 })
+  await section(page, 'colour')
+  const col = page.locator('[data-testid="final-colour"]')
+  await expect(col.locator('[data-grade]')).toContainText('none yet')
+  await col.locator('button[data-grade-shot]').click()
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  await expect(lanes.first().locator('.lane-name')).toHaveText('Colour', { timeout: 15_000 })                      // the top of the stack
+  const insp = page.locator('[data-testid="post-inspector"]')
+  await expect(insp).toContainText('Colour')                                                                        // picked
+  const lumetri = insp.locator('li.comp-effect[data-name="Lumetri Color"]')
+  await expect(lumetri).toBeVisible({ timeout: 15_000 })
+  await expect(lumetri.locator('.dial[data-param$="/creative/look"] select')).toBeVisible()                        // PO6a: the look, its strength, the LUT
+  await expect(lumetri.locator('.dial[data-param$="/creative/lookIntensity"]')).toBeVisible()
+  await expect(lumetri.locator('.dial[data-param$="/basicCorrection/inputLutFile"]')).toBeVisible()
+  await lumetri.locator('.dial[data-param$="/creative/look"] select').selectOption({ label: 'EC Teal & Orange' })
+  await expect(lumetri.locator('.dial[data-param$="/creative/look"] select')).toHaveValue('5', { timeout: 10_000 })
+  await expect(col.locator('[data-grade]')).toContainText('the Colour layer')
+  const n = await lanes.count()
+  await lanes.last().locator('.lane-name').click()
+  await col.locator('button[data-grade-shot]').click()                                                              // there already: picked, nothing made
+  await expect(insp.locator('li.comp-effect[data-name="Lumetri Color"]')).toBeVisible({ timeout: 10_000 })
+  expect(await lanes.count()).toBe(n)
+  // PO6b: Match to ▾ — the other shot, offered by its clip; a Levels (Individual Controls) on the Colour layer, the same one on a second match
+  const pick = col.locator('select[data-match-to]')
+  await expect(pick.locator('option', { hasText: `Quay ${tag} · its clip` })).toHaveCount(1, { timeout: 10_000 })
+  await expect(pick.locator('option', { hasText: `Gate ${tag}` })).toHaveCount(0)
+  await pick.selectOption(b)
+  const levels = insp.locator('li.comp-effect[data-name="Levels (Individual Controls)"]')
+  await expect(levels).toBeVisible({ timeout: 15_000 })
+  await expect(levels.locator('.dial[data-param$="/red/redGamma"]')).toBeVisible()
+  await expect(page.locator('.toast', { hasText: `Matched to Quay ${tag}` })).toBeVisible()
+  await expect(insp.locator('.fx-match select[data-match-to]')).toBeVisible()                                      // also on the Colour layer's Effects
+  await page.screenshot({ path: 'node_modules/.e2e/po6-colour.png' })
+  await levels.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'node_modules/.e2e/po6-dials.png' })
+  await insp.locator('.fx-match select[data-match-to]').selectOption(b)
+  await expect(levels).toHaveCount(1)
+  await expect.poll(async () => (await api<{ properties: { path: string }[] }>('GET', `/finals/${fid}/composition/layers/${(await api<{ items: { id: number; name: string }[] }>('GET', `/finals/${fid}/composition/layers`)).items.find((l) => l.name === 'Colour')!.id}`))
+    .properties.filter((p) => p.path.endsWith('/red/redGamma')).length, { timeout: 10_000 }).toBe(1)
+})

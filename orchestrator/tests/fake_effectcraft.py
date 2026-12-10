@@ -32,16 +32,25 @@ SWITCH_NAMES = {"lock": "locked", "fx": "effects", "frameBlend": "frame_blend", 
 FLAT = (("anchor", "vec3"), ("position", "vec3"), ("scale", "vec3"), ("rotation", "scalar"), ("opacity", "scalar"))
 # AE3: a slice of the engine's effect registry — the curated effects with their dials (id, type, default, min, max, options)
 _DIM = [{"label": "Horizontal and Vertical", "value": 0}, {"label": "Horizontal", "value": 1}, {"label": "Vertical", "value": 2}]
+_LOOKS = [{"label": n, "value": i} for i, n in enumerate(["None", "Custom", "EC Warm Film", "EC Cool Night", "EC Bleach Bypass", "EC Teal & Orange",
+                                                             "EC Faded Matte", "EC Monochrome"])]   # PO6a: 0.12's looks
 FX_REGISTRY: dict[str, tuple[str, str, list]] = {
     "Gaussian Blur": ("ec.blur.gaussian", "Blur & Sharpen", [("blurriness", "scalar", 0.0, 0.0, 3000.0, None), ("dimensions", "enum", 0, None, None, _DIM), ("repeatEdge", "bool", False, None, None, None)]),
     "Fast Box Blur": ("ec.blur.fastbox", "Blur & Sharpen", [("radius", "scalar", 0.0, 0.0, 3000.0, None), ("iterations", "scalar", 3.0, 1.0, 50.0, None)]),
     "Directional Blur": ("ec.blur.directional", "Blur & Sharpen", [("direction", "scalar", 0.0, None, None, None), ("length", "scalar", 0.0, 0.0, 1000.0, None)]),
     "Sharpen": ("ec.blur.sharpen", "Blur & Sharpen", [("amount", "scalar", 0.0, 0.0, 500.0, None)]),
     "Lumetri Color": ("ec.color.lumetri", "Color Correction", [("basicCorrection/tone/exposure", "scalar", 0.0, -5.0, 5.0, None), ("basicCorrection/tone/contrast", "scalar", 0.0, -100.0, 100.0, None),
-                                                               ("basicCorrection/whiteBalance/temperature", "scalar", 0.0, -100.0, 100.0, None), ("basicCorrection/saturation", "scalar", 100.0, 0.0, 200.0, None)]),
+                                                               ("basicCorrection/whiteBalance/temperature", "scalar", 0.0, -100.0, 100.0, None), ("basicCorrection/saturation", "scalar", 100.0, 0.0, 200.0, None),
+                                                               ("creative/look", "enum", 0, None, None, _LOOKS), ("creative/lookFile", "string", "", None, None, None),   # PO6a: as 0.12's
+                                                               ("creative/lookIntensity", "scalar", 100.0, 0.0, 200.0, None),
+                                                               ("basicCorrection/inputLut", "enum", 0, None, None, _LOOKS[:2]), ("basicCorrection/inputLutFile", "string", "", None, None, None)]),
     "Curves": ("ec.color.curves", "Color Correction", [("rgb", "string", "0,0 1,1", None, None, None)]),
     "Levels": ("ec.color.levels", "Color Correction", [("inBlack", "scalar", 0.0, -1.0, 2.0, None), ("inWhite", "scalar", 1.0, -1.0, 2.0, None), ("gamma", "scalar", 1.0, 0.1, 10.0, None),
                                                        ("outBlack", "scalar", 0.0, -1.0, 2.0, None), ("outWhite", "scalar", 1.0, -1.0, 2.0, None)]),
+    "Levels (Individual Controls)": ("ec.color.levelsic", "Color Correction", [(f"{c}/{c}{k}", "scalar", d, lo, hi, None)        # PO6b: as 0.12's
+                                                                              for c in ("rgb", "red", "green", "blue")
+                                                                              for k, d, lo, hi in (("InBlack", 0.0, -1.0, 2.0), ("InWhite", 1.0, -1.0, 2.0), ("Gamma", 1.0, 0.1, 10.0),
+                                                                                                   ("OutBlack", 0.0, -1.0, 2.0), ("OutWhite", 1.0, -1.0, 2.0))]),
     "Hue/Saturation": ("ec.color.huesaturation", "Color Correction", [("hue", "scalar", 0.0, None, None, None), ("saturation", "scalar", 0.0, -100.0, 100.0, None), ("lightness", "scalar", 0.0, -100.0, 100.0, None)]),
     "Tint": ("ec.color.tint", "Color Correction", [("black", "color", [0.0, 0.0, 0.0, 1.0], None, None, None), ("white", "color", [1.0, 1.0, 1.0, 1.0], None, None, None), ("amount", "scalar", 100.0, 0.0, 100.0, None)]),
     "Color Balance": ("ec.color.colorbalance", "Color Correction", [(k, "scalar", 0.0, -100.0, 100.0, None) for k in ("shadowRed", "shadowGreen", "shadowBlue", "midRed", "midGreen", "midBlue", "hiRed", "hiGreen", "hiBlue")]),

@@ -203,7 +203,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | **PO3** ✓ 13:23 | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
 | **PO4** a ✓ 14:39 (b: widen, waits) | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** b ✓ 19:05 (Face; c: Lip-sync next) | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
-| **PO6** | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
+| **PO6** ✓ 13:50 | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
 
 ### 7.5 PO0 built (2026-11-18 18:42)
 
@@ -526,3 +526,70 @@ bench where we can work with animations using a frame-by-frame method — includ
 - D220 is not taken. The code is reverted, and the Lip-sync chain is PO5c-2's.
 - Kept: the rig script's run name, `PO5C_ONLY` and `PO5C_SEED`.
 - Next is a study of the frame-by-frame bench: what loom2 already has frame by frame, the bench proposed, and the author's questions.
+
+### 7.18 PO6 — the plan (2026-12-10): colour at the shot (F10)
+
+The frame-by-frame bench (proto03_frames) is built. PO6 is the last wave of §7.4. It needs no model: EffectCraft 0.12 has the tools,
+checked against the real engine:
+- *Lumetri Color* with the basic correction, curves, colour wheels (shadows, midtones, highlights), an **input LUT** and a **look**
+  (*None*, *Custom* — a `.cube` file of one's own —, six built in: EC Warm Film, EC Cool Night, EC Bleach Bypass, EC Teal & Orange,
+  EC Faded Matte, EC Monochrome) and its intensity;
+- *Apply Color LUT*;
+- *Levels (Individual Controls)*: black, white and gamma in and out, per channel.
+
+Today these sit per layer (AE3). An adjustment layer can be added by hand (PO2b), but nothing makes it *the shot's grade*, and nothing
+matches one shot to another (Episode's CE4 does, on FilmCraft, for the cut).
+
+- **PO6a — the shot's grade.**
+  - *Grade the shot ▶* (Post's step column, a *Colour* tile, and its toolbar) adds an adjustment layer named **Colour** at the top of
+    the stack, with Lumetri Color on it, and picks it. Where one exists, it is picked instead.
+  - Its dials gain the look, the look's intensity and the LUT file, beside the basic correction already shown.
+  - Like every layer by hand, it is not the draft's (a new draft leaves it), and it is hidden, shown or removed like any layer.
+- **PO6b — match to another shot.**
+  - On the Colour layer: *Match to ▾* lists the shots that have a Post (else a clip in use). Picking one compares the middle frame of
+    this shot, as it is under the Colour layer, with that shot's middle frame.
+  - It adds (or updates) a *Levels (Individual Controls)* on the Colour layer that maps this shot's blacks, middles and whites onto
+    the other's, channel by channel: per R, G, B, the 2nd and 98th percentiles become input black and white, the other shot's become
+    output black and white, and the gamma carries the median.
+  - It is computed and written out as plain values, readable and changeable afterwards, with no hidden state. Run again, the same
+    effect is updated.
+- **Checked by:**
+  - offline tests: the match's values on synthetic frames, and the routes on the fake EffectCraft;
+  - Vitest and e2e: *Grade the shot*, *Match to*;
+  - the real EffectCraft: a matched frame's percentiles against the target;
+  - screenshots. No GPU job.
+
+### 7.19 PO6 built (2026-12-10 13:50)
+
+As planned in §7.18, with two things the plan did not name:
+- **Where it sits.** *Grade the shot* is a command (`anim.final.grade`): the Post strip's toolbar, *Add layer ▾* and the Colour section,
+  which is new in Post's column (its rail tab between Shot and Voice). The section says whether the shot has a grade (*the Colour
+  layer*, *· hidden*, or *none yet*). Its button is *Grade the shot ▶*, or *Open ▶* when the layer is there.
+  *Match to ▾* is in the section and at the head of the Colour layer's Effects.
+- **What Match to lists.** The server says, not the page: `GET /finals/{fid}/composition/match` gives every other shot with a Post,
+  else a clip in use (the clip of the version in use, not of any version). The match reads the same choice, so the list is what the
+  match uses (T8).
+
+Also:
+- Lumetri's dials gain the look, its intensity, the look file, the input LUT and its file.
+- *Levels (Individual Controls)* is a curated Colour tile: its fifteen R, G, B dials are what *Match to* writes.
+- A channel flat on either side (under 2 % of its range) has no blacks, middles and whites to carry: it is left as it is (0 to 1,
+  gamma 1). Found on the fake engine's flat frames, where the first build wrote gamma 10.
+
+Checked:
+- offline tests: `test_post_colour_po6.py` (the percentiles carried within 2.5 levels; the list; the route adds one Levels and
+  updates it; the refusals);
+- Vitest `colour.test.ts`;
+- e2e 128 of 129 in the full run alone (the one failure, *Shots in the new shell*, passed alone and does not touch Post); the
+  scenario PO6 (*Grade the shot*, the look set to EC Teal & Orange, picked again with nothing made, *Match to* from the
+  section and from Effects, one Levels after two matches);
+- the real EffectCraft (`engine/spikes/po6_match.py`, CPU): a daylight frame matched to a dusk-graded one, the rendered frame's 2nd,
+  50th and 98th percentiles equal to the target's in all nine readings.
+
+![The match on the real engine: the source, matched, the target](08-shots/po6_match_sheet.jpg)
+
+![Post with the Colour layer picked: the Colour section, Match to at the head of its Effects](08-shots/po6_colour.png)
+
+![Lumetri's look, intensity and LUT dials; the Levels Match to wrote (identity on the fake engine's flat frames)](08-shots/po6_dials.png)
+
+No GPU job. PO6 closes §7.4: PO4b (widen) still waits on the author.

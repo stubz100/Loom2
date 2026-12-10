@@ -31,6 +31,9 @@ export interface MaskInfo { uid: number; name: string; path: string; feather: nu
   vertices: [number, number][]; inTangents: [number, number][]; outTangents: [number, number][]; closed: boolean; animated: boolean }
 export type MaskTool = 'off' | 'rect' | 'ellipse' | 'poly' | 'object' | 'area' | 'pick'   // area: D207 Repair's box (no mask made); pick: D208 Face's person
 export type MaskView = 'lines' | 'fill'
+/** PO6a (F10): the name of the shot's grade layer. */
+export const COLOUR_LAYER = 'Colour'
+export interface MatchShot { shot_id: string; name: string; source: 'post' | 'clip' }
 export type EditorTab = 'props' | 'masks' | 'effects' | 'passes'
 /** D118 (AE4a): a pass on a layer — the preset and its strength; AE4c: Face and Lip-sync (the head as its own layer, E29b; no strength). */
 export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail' | 'repair'   // D206 (PO3): detail; D207 (PO4a): repair
@@ -240,6 +243,15 @@ interface CompState {
   /** PO2b (D204, S2): a layer by hand right above the selected one (the top when none) — an adjustment layer, a solid, a still or a clip
    *  of the Bin, a duplicate of the selected layer; selected once made. */
   addLayer: (kind: LayerByHandKind, opts?: { color?: string; asset_id?: string; name?: string }) => Promise<boolean>
+  /** PO6a (F10): the shot's grade — the adjustment layer named Colour; null when the shot has none. */
+  colourLayer: () => CompLayer | null
+  /** PO6a: *Grade the shot* — the Colour layer picked where it is, else made at the top of the stack with Lumetri Color on it, picked. */
+  gradeShot: () => Promise<boolean>
+  /** PO6b: the shots *Match to* offers (every other shot with a Post, else a clip in use; read as the list opens). */
+  matchShots: MatchShot[]
+  loadMatchShots: () => Promise<void>
+  /** PO6b: the Colour layer matched to that shot's middle frame — a Levels (Individual Controls) on it, added or updated. */
+  matchTo: (shotId: string) => Promise<boolean>
   /** PO2b: the Bin's newest pictures and clips, for *Add layer ▸ From the Bin* (read when the menu opens; the next open shows what came). */
   binRecent: BinPick[]
   loadBinRecent: () => Promise<void>
@@ -497,6 +509,39 @@ export const useComposition = create<CompState>((set, get) => {
         await edited()
         const lid = Number(r.data?.result)
         if (Number.isFinite(lid)) get().select(lid)
+        return true
+      } finally { set({ busy: false }) }
+    },
+    colourLayer: () => get().layers.find((l) => l.name === COLOUR_LAYER && !!l.switches.adjustment) ?? null,
+    gradeShot: async () => {
+      if (!get().comp) return false
+      const have = get().colourLayer()
+      if (have) { get().select(have.id); get().setEditorTab('effects'); return true }
+      get().select(null)                                                                  // nothing picked: the new layer goes on top
+      if (!(await get().addLayer('adjustment', { name: COLOUR_LAYER }))) return false
+      const ok = await get().addEffect('Lumetri Color')
+      get().setEditorTab('effects')
+      return ok
+    },
+    matchShots: [],
+    loadMatchShots: async () => {
+      const fid = get().finalId
+      if (!fid) { set({ matchShots: [] }); return }
+      try {
+        const r = await unwrap(http.GET('/finals/{fid}/composition/match', { params: { path: { fid } } }))
+        if (get().finalId === fid) set({ matchShots: r.items as MatchShot[] })
+      } catch { /* the list keeps what it had */ }
+    },
+    matchTo: async (shotId) => {
+      const s = get(), l = s.colourLayer()
+      if (!s.finalId || !l) return false
+      set({ busy: true })
+      try {
+        const r = await http.POST('/finals/{fid}/composition/match', { params: { path: { fid: s.finalId } }, body: { layer: l.id, shot_id: shotId } })
+        if (r.error) { useSession.getState().toast(`Match: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
+        await edited()
+        const name = get().matchShots.find((m) => m.shot_id === shotId)?.name ?? 'the shot'
+        useSession.getState().toast(`Matched to ${name}: Levels on the Colour layer`, 'info')
         return true
       } finally { set({ busy: false }) }
     },

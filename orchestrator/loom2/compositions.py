@@ -180,6 +180,33 @@ def _held(fn: Any) -> Any:
     return run
 
 
+MATCH_EFFECT = "Levels (Individual Controls)"     # PO6b: what a match is written into (EffectCraft 0.12: out = in^(1/gamma), checked 2026-12-10)
+
+
+def match_levels(src: Any, tgt: Any) -> dict[str, float]:
+    """PO6b: per channel (R, G, B), the source's 2nd and 98th percentiles as input black and white, the target's as output black and
+    white, and the gamma that carries the source's median onto the target's (Levels: out = in^(1/gamma)) — the Levels values by their
+    parameter ids. A channel nearly flat (under 2 % of range) on either side has no blacks, middles and whites to carry: it is left as
+    it is (the identity: 0 to 1, gamma 1)."""
+    import numpy as np
+    out: dict[str, float] = {}
+    for c, name in enumerate(("red", "green", "blue")):
+        s = np.asarray(src, np.float64)[..., c].ravel() / 255.0
+        t = np.asarray(tgt, np.float64)[..., c].ravel() / 255.0
+        sb, sm, sw = (float(v) for v in np.percentile(s, [2, 50, 98]))
+        tb, tm, tw = (float(v) for v in np.percentile(t, [2, 50, 98]))
+        if sw - sb < 0.02 or tw - tb < 0.02:
+            out |= {f"{name}/{name}InBlack": 0.0, f"{name}/{name}InWhite": 1.0, f"{name}/{name}Gamma": 1.0,
+                    f"{name}/{name}OutBlack": 0.0, f"{name}/{name}OutWhite": 1.0}
+            continue
+        x = min(0.99, max(0.01, (sm - sb) / (sw - sb)))
+        y = min(0.99, max(0.01, (tm - tb) / (tw - tb)))
+        g = min(10.0, max(0.1, float(np.log(x) / np.log(y))))
+        out |= {f"{name}/{name}InBlack": round(sb, 4), f"{name}/{name}InWhite": round(sw, 4), f"{name}/{name}Gamma": round(g, 4),
+                f"{name}/{name}OutBlack": round(tb, 4), f"{name}/{name}OutWhite": round(tw, 4)}
+    return out
+
+
 class CompositionStore:
     def __init__(self, ws: Workspace) -> None:
         self.ws = ws
@@ -1131,6 +1158,37 @@ class CompositionStore:
         out = [e for e in (items if isinstance(items, list) else []) if str(e.get("name", "")).lower() in wanted or str(e.get("id", "")).lower() in wanted]
         order = {n.strip().lower(): i for i, n in enumerate(names)}
         return sorted(out, key=lambda e: order.get(str(e.get("name", "")).lower(), order.get(str(e.get("id", "")).lower(), 999)))
+
+    # ---- PO6 (F10): colour at the shot — a match to another shot ------------------------------------
+
+    @_held
+    def match_to(self, f: Final, ec: EffectCraft, layer: int, target_png: bytes) -> tuple[dict[str, float], Composition]:
+        """PO6b: the shot's middle frame as it is under `layer` (the Colour layer, switched off for the frame) matched to another shot's
+        middle frame — a *Levels (Individual Controls)* on that layer (added, or the one there updated) mapping this shot's blacks,
+        middles and whites onto the other's, channel by channel (`match_levels`). Returns the values set and the composition."""
+        import io
+        import numpy as np
+        from PIL import Image
+        c = self._open(f, ec)
+        rate = float(f.rate or 16)
+        below = self.frame(f, ec, (f.frames // 2) / rate, 512, without=[layer])
+        with Image.open(io.BytesIO(below)) as im:
+            src = np.asarray(im.convert("RGB"))
+        with Image.open(io.BytesIO(target_png)) as im:
+            tgt = np.asarray(im.convert("RGB"))
+        values = match_levels(src, tgt)
+        got = ec.tool("get_layer", {"layer": layer, "comp": COMP_NAME, "depth": 3})
+        tree = got.get("properties") if isinstance(got, dict) else None        # the layer's property tree (as AE3's effectsOf reads it)
+        group = next((g for g in (tree.get("children") or []) if g.get("path") == "effects"), None) if isinstance(tree, dict) else None
+        path = next((e.get("path") for e in ((group or {}).get("children") or []) if e.get("name") == MATCH_EFFECT and e.get("path")), None)
+        if path is None:
+            r = ec.command("effect.apply", {"effect": MATCH_EFFECT, "layers": [layer], "comp": COMP_NAME})
+            path = (r.get("paths") or [None])[0] if isinstance(r, dict) else None
+            if not path:
+                raise ValueError("EffectCraft did not add the Levels the match is written into")
+        for pid, v in values.items():
+            ec.tool("set_property", {"layer": layer, "path": f"{path}/{pid}", "value": v, "comp": COMP_NAME})
+        return values, self._edited(f, ec, c)
 
     # ---- reading (AE2) ---------------------------------------------------------------------------
     @_held

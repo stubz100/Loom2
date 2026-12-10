@@ -420,7 +420,7 @@ export function LayerVerbs() {
   const comp = useComposition((s) => s.comp)
   if (!comp) return null
   return (
-    <div className="verbs comp-verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut']} />
+    <div className="verbs comp-verbs"><CommandRow ids={['anim.final.undo', 'anim.final.redo', 'gap', 'anim.final.layer.up', 'anim.final.layer.down', 'anim.final.layer.hide', 'anim.final.layer.solo', 'anim.final.layer.lock', 'gap', 'anim.final.trimIn', 'anim.final.trimOut', 'gap', 'anim.final.grade']} />
       <button type="button" className="quiet" data-add-layer title="Add a layer right above the picked one (the top when none): an adjustment layer, a solid, a still or a clip of the Bin, a duplicate — not a part of the draft"
         onClick={(e) => showMenu({ clientX: e.clientX, clientY: e.clientY }, addLayerMenu())}>Add layer ▾</button>
       <button type="button" className="quiet" data-attach-line title="Attach a voiced line of this shot as an audio layer at the playhead (D118): move it on its lane, trim its ends; the render carries it"

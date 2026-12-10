@@ -2,11 +2,30 @@
 // effect to the selected layer: `effect.apply`), the layer's effects with their dials (a few of the engine's parameters each, by type:
 // number with its range, choice, switch, colour, point, a layer; the rest keep the engine's defaults), enabled / reset / remove. The
 // definitions — names, parameters, ranges, options — come from the engine (`GET …/composition/effects`), never a copy here (T8).
-import { Aperture, BarChart3, Box, Circle, Contrast, Droplet, Eraser, Feather, Grip, Layers, Maximize2, Minimize2, Moon, MoveHorizontal, Palette, Scale, Spline, Sun, SunDim, SunMedium, Triangle, type LucideIcon } from 'lucide-react'
+import { Aperture, BarChart3, SlidersHorizontal, Box, Circle, Contrast, Droplet, Eraser, Feather, Grip, Layers, Maximize2, Minimize2, Moon, MoveHorizontal, Palette, Scale, Spline, Sun, SunDim, SunMedium, Triangle, type LucideIcon } from 'lucide-react'
 import { Help } from '../../frame/Help'
 import { useEffect, useRef, useState } from 'react'
 import { NumField } from './FinalEditor'
 import { useComposition, type EffectDef, type EffectInfo, type EffectParam } from './compositionStore'
+
+/** PO6b (F10): *Match to ▾* — the shots with a Post (else a clip in use); picking one matches the Colour layer to its middle frame. */
+export function MatchTo() {
+  const shots = useComposition((s) => s.matchShots)
+  const busy = useComposition((s) => s.busy)
+  const fid = useComposition((s) => s.finalId)
+  useEffect(() => { if (fid) void cp().loadMatchShots() }, [fid])
+  return (
+    <span className="match-to">
+      <select data-match-to value="" disabled={busy} aria-label="Match to another shot" title="Match this shot's colour to another shot's: a Levels on the Colour layer, its values yours to change"
+        onMouseDown={() => void cp().loadMatchShots()} onChange={(e) => { if (e.target.value) void cp().matchTo(e.target.value) }}>
+        <option value="">Match to ▾</option>
+        {shots.length ? shots.map((m) => <option key={m.shot_id} value={m.shot_id}>{m.name}{m.source === 'clip' ? ' · its clip' : ''}</option>)
+          : <option value="" disabled>no other shot with a Post or a clip</option>}
+      </select>
+      <Help text="The middle frame of this shot, as it is under the Colour layer, against the other shot's middle frame (its Post, else its clip in use): per red, green and blue the blacks, middles and whites are carried over by a Levels (Individual Controls) on the Colour layer. Matched again, the same Levels is updated." />
+    </span>
+  )
+}
 
 type Group = 'colour' | 'soften' | 'edges' | 'mood'
 interface Curated { name: string; group: Group; icon: LucideIcon; dials: string[]; hint: string }
@@ -14,9 +33,12 @@ const GROUPS: Record<Group, string> = { colour: 'Colour', soften: 'Soften and ma
 /** The curated effects and the dials shown for each (the engine's parameter ids). */
 const CURATED: Curated[] = [
   { name: 'Lumetri Color', group: 'colour', icon: SunMedium, hint: 'exposure, contrast, highlights and shadows, white balance, saturation',
-    dials: ['basicCorrection/tone/exposure', 'basicCorrection/tone/contrast', 'basicCorrection/tone/highlights', 'basicCorrection/tone/shadows', 'basicCorrection/tone/whites', 'basicCorrection/tone/blacks', 'basicCorrection/whiteBalance/temperature', 'basicCorrection/whiteBalance/tint', 'basicCorrection/saturation'] },
+    dials: ['basicCorrection/tone/exposure', 'basicCorrection/tone/contrast', 'basicCorrection/tone/highlights', 'basicCorrection/tone/shadows', 'basicCorrection/tone/whites', 'basicCorrection/tone/blacks', 'basicCorrection/whiteBalance/temperature', 'basicCorrection/whiteBalance/tint', 'basicCorrection/saturation',
+      'creative/look', 'creative/lookIntensity', 'creative/lookFile', 'basicCorrection/inputLut', 'basicCorrection/inputLutFile'] },          // PO6a: the look, its strength, a LUT
   { name: 'Curves', group: 'colour', icon: Spline, hint: 'the RGB curve as points "x,y x,y …" from 0,0 to 1,1', dials: ['rgb'] },
   { name: 'Levels', group: 'colour', icon: BarChart3, hint: 'input and output black and white, gamma', dials: ['inBlack', 'inWhite', 'gamma', 'outBlack', 'outWhite'] },
+  { name: 'Levels (Individual Controls)', group: 'colour', icon: SlidersHorizontal, hint: 'black, white and gamma in and out per channel (what Match to sets)',
+    dials: ['red', 'green', 'blue'].flatMap((c) => ['InBlack', 'InWhite', 'Gamma', 'OutBlack', 'OutWhite'].map((k) => `${c}/${c}${k}`)) },
   { name: 'Hue/Saturation', group: 'colour', icon: Palette, hint: 'hue, saturation, lightness', dials: ['hue', 'saturation', 'lightness'] },
   { name: 'Tint', group: 'colour', icon: Droplet, hint: 'black and white mapped to two colours', dials: ['black', 'white', 'amount'] },
   { name: 'Color Balance', group: 'colour', icon: Scale, hint: 'red, green, blue in the shadows, midtones and highlights', dials: ['shadowRed', 'shadowGreen', 'shadowBlue', 'midRed', 'midGreen', 'midBlue', 'hiRed', 'hiGreen', 'hiBlue'] },
@@ -137,8 +159,10 @@ export function EffectsBody() {
   const busy = useComposition((s) => s.busy)
   useEffect(() => { if (finalId && comp && !Object.keys(catalog).length) void cp().loadCatalog(CURATED_NAMES) }, [finalId, comp?.final_id]) // eslint-disable-line react-hooks/exhaustive-deps
   const groups = (Object.keys(GROUPS) as Group[]).map((g) => ({ g, items: CURATED.filter((c) => c.group === g) }))
+  const isColour = useComposition((s) => s.selected !== null && s.colourLayer()?.id === s.selected)
   return (
     <div className="comp-effects" data-layer={selected ?? undefined}>
+      {isColour && <div className="kv fx-match"><span>the shot's grade</span><MatchTo /></div>}
       {groups.map(({ g, items }) => (
         <div key={g} className="fx-group"><span className="fx-group-name">{GROUPS[g]}</span>
           <div className="fx-tiles">{items.map((c) => { const known = !!catalog[c.name]; const Icon = c.icon

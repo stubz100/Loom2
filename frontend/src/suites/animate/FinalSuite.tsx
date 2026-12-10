@@ -18,6 +18,7 @@ import { useStage } from '../stage/stageStore'
 import { AnimColumn, Sec } from './column'
 import { postSize, useComposition } from './compositionStore'
 import { LayerVerbs } from './FinalEditor'
+import { MatchTo } from './Effects'
 export { FinalViewer } from './FinalViewer'
 export { LayerInspector, LayerProperties } from './FinalEditor'
 import { LayerProperties } from './FinalEditor'
@@ -25,7 +26,7 @@ import { Pane } from '../../frame/Properties'
 import './animate.css'
 import { registerKeyHost } from '../../frame/keyHosts'
 
-const FINAL_SECTIONS = ['shot', 'voice', 'history'] as const        // K9d (D217): the Output is Properties' Output tab
+const FINAL_SECTIONS = ['shot', 'colour', 'voice', 'history'] as const        // K9d (D217): the Output is Properties' Output tab
 
 /** PO1a (D204, proto02 08 §7.3): the draft the Post is built on — a take of the shot, or its layered build — and, when Clay has a newer
  *  take in use, *Bring the new take in ▶*: the same Post, the footage replaced in place, every edit and layer above kept; the steps made on
@@ -168,6 +169,21 @@ function VoiceSection() {
   )
 }
 
+/** PO6 (F10, proto02 08 §7.18): the shot's colour — its grade (the Colour layer: Lumetri's look, LUT and basic correction in Effects)
+ *  and a match to another shot (a Levels on the Colour layer). */
+function ColourSection() {
+  const comp = useComposition((s) => s.comp)
+  const colour = useComposition((s) => s.colourLayer())
+  if (!comp) return <span className="hint">No final open.</span>
+  return (
+    <div className="final-colour" data-testid="final-colour">
+      <div className="kv"><span>grade</span><span data-grade>{colour ? `the Colour layer${colour.switches.video ? '' : ' · hidden'}` : 'none yet'}
+        <button type="button" className="quiet" data-grade-shot title={command('anim.final.grade')?.hint} onClick={() => runCommand('anim.final.grade')}>{colour ? 'Open ▶' : 'Grade the shot ▶'}</button></span></div>
+      {colour && <div className="kv"><span>match</span><MatchTo /></div>}
+    </div>
+  )
+}
+
 /** What the open final renders to, and from which revision; Play and Make the composition again. */
 function OutputSection() {
   const fid = useComposition((s) => s.finalId)
@@ -238,6 +254,7 @@ export function PostColumn({ tab }: { tab: string }) {
   return (
     <AnimColumn suite="final" sections={FINAL_SECTIONS} tab={tab}>
       <Sec id="shot" title="Draft"><DraftLine /><FinalPicker /></Sec>
+      <Sec id="colour" title="Colour"><ColourSection /></Sec>
       <Sec id="voice" title="Voice and lip-sync"><VoiceSection /></Sec>
       <Sec id="history" title="Snapshots"><HistorySection /></Sec>
     </AnimColumn>

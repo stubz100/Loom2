@@ -1681,6 +1681,102 @@ def _ec_error(e: EffectCraftError) -> HTTPException:
     return HTTPException(503 if "not built" in str(e) else 422, str(e))
 
 
+class MatchBody(BaseModel):
+    """PO6b (F10): the Colour layer, and the shot whose colour it is matched to."""
+    layer: int = Field(description="The engine layer the match is written onto (the shot's Colour layer).")
+    shot_id: str = Field(pattern=r"^sht_[A-Za-z0-9_]+$", description="The shot matched to: its Post's middle frame, else its clip's.")
+
+
+class MatchShot(BaseModel):
+    """PO6b: a shot the Colour layer can be matched to, and what its frame is read from."""
+    shot_id: str
+    name: str
+    source: Literal["post", "clip"] = Field(description="post: its newest Post's composition; clip: its clip in use (no Post yet).")
+
+
+class MatchShots(BaseModel):
+    items: list[MatchShot]
+
+
+def _match_source(ws, cs: CompositionStore, finals: list, sh, not_final: str):
+    """What a shot's match frame is read from: its newest Post with a composition, else the clip of its version in use; None: nothing."""
+    from ..clips import ClipStore
+    mine = [x for x in finals if x.shot_id == sh.id and x.id != not_final and cs.get(x) is not None]
+    if mine:
+        return "post", max(mine, key=lambda x: x.created_at)
+    v = next((v for v in sh.versions if v.id == sh.current), None)
+    rec = ClipStore(ws).get(v.clip_id) if v is not None and v.clip_id else None
+    return ("clip", rec) if rec is not None else None
+
+
+def _shot_frame(ws, ec, shot_id: str, not_final: str) -> bytes:
+    """A shot's middle frame as PNG: its newest Post (the composition, every layer shown), else its clip in use's master frame."""
+    import io
+    from PIL import Image
+    from ..clips import ClipStore
+    from ..story import StoryStore
+    cs = CompositionStore(ws)
+    sh = StoryStore(ws).shot(shot_id)
+    if sh is None:
+        raise KeyError(f"no shot {shot_id}")
+    src = _match_source(ws, cs, FinalStore(ws).list(), sh, not_final)
+    if src is None:
+        raise ValueError("that shot has no Post and no clip to match to")
+    kind, rec = src
+    if kind == "post":
+        return cs.frame(rec, ec, (rec.frames // 2) / float(rec.rate or 16), 512)
+    with Image.open(ClipStore(ws).frame_path(rec.id, rec.frames // 2)) as im:
+        buf = io.BytesIO()
+        im.convert("RGB").save(buf, "PNG")
+        return buf.getvalue()
+
+
+@router.get("/finals/{fid}/composition/match", response_model=MatchShots)
+async def composition_match_shots(svc: Svc, fid: str):
+    """PO6b (F10): the shots *Match to* offers — every other shot with a Post, else a clip in use (what the match would read)."""
+    from ..story import StoryStore
+    ws, _, _ = svc.require_project()
+    f = FinalStore(ws).get(fid)
+    if f is None:
+        raise HTTPException(404, f"no final {fid}")
+    cs = CompositionStore(ws)
+
+    def walk() -> list[dict]:
+        finals = FinalStore(ws).list()
+        out = []
+        for sh in StoryStore(ws).shots():
+            if sh.id == f.shot_id:
+                continue
+            src = _match_source(ws, cs, finals, sh, f.id)
+            if src is not None:
+                out.append({"shot_id": sh.id, "name": sh.name, "source": src[0]})
+        return out
+    return {"items": await asyncio.to_thread(walk)}
+
+
+@router.post("/finals/{fid}/composition/match", response_model=CompositionResult)
+async def composition_match(svc: Svc, fid: str, body: MatchBody):
+    """PO6b (F10): the Colour layer's match to another shot — a *Levels (Individual Controls)* on it (added, or updated) mapping this
+    shot's blacks, middles and whites (under the layer) onto the other's, channel by channel; `result` the values set."""
+    cs, f = await _final_for_composition(svc, fid)
+    ws, _, _ = svc.require_project()
+    ec = svc.effectcraft
+    if ec is None:
+        raise HTTPException(503, "EffectCraft is not available")
+    if f.shot_id == body.shot_id:
+        raise HTTPException(422, "match to another shot, not this one")
+    try:
+        target = await asyncio.to_thread(_shot_frame, ws, ec, body.shot_id, f.id)
+        values, c = await asyncio.to_thread(cs.match_to, f, ec, body.layer, target)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    except EffectCraftError as e:
+        raise _ec_error(e)
+    return {"result": values, "composition": c.model_dump()}
+
+
 async def _final_for_composition(svc, fid: str) -> tuple[CompositionStore, Final]:
     ws, _, _ = svc.require_project()
     f = await asyncio.to_thread(FinalStore(ws).get, fid)

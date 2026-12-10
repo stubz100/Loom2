@@ -1,6 +1,6 @@
 // Animate commands (11 §9, 07 §3c, D32): one definition each for the transport buttons, the strip, the inspector verbs,
 // the right-click menus and the keys. Keys are accelerators for buttons that exist anyway.
-import { ArrowLeftRight, Copy, Diff, SeparatorVertical, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
+import { ArrowLeftRight, Copy, Diff, SeparatorVertical, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Clapperboard, Columns2, Diamond, Download, Eye, Film, Frame, Layers, Pause, PersonStanding, Play, Repeat, RotateCcw, Scissors, Shuffle, SkipBack, SkipForward, Sparkles, SwatchBook, SquarePlus, SquareX, StepBack, StepForward, Trash, X } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, setReach, type Command, type MenuItem } from '../../frame/commands'
 import { http, unwrap, type ApiError } from '../../api/client'
 import { askText, useSession } from '../../store/session'
@@ -87,6 +87,8 @@ registerCommands([
   { id: 'anim.final.layer.down', scope: 'animate', label: 'Layer down', hint: 'below the next layer', icon: ArrowDownIcon, placement: ['toolbar', 'context'], when: () => !!selLayer() && selLayer()!.index < cp().layers.length, run: () => void cp().arrange(cp().selected!, 'backward') },
   // PO2b (D204, S2): layers by hand — an adjustment layer right above the picked layer (the top when none), the picked layer duplicated
   { id: 'anim.final.layer.adjustment', scope: 'animate', label: 'Adjustment layer', hint: 'a layer whose effects colour everything below it — right above the picked layer (the top when none); not a part of the draft', icon: SquarePlus, placement: ['toolbar', 'context'], when: () => !!cp().comp, run: () => void cp().addLayer('adjustment') },
+  // PO6a (F10): the shot's grade — the Colour adjustment layer at the top with Lumetri Color (its look, LUT, basic correction), picked
+  { id: 'anim.final.grade', scope: 'animate', label: 'Grade the shot', hint: "the Colour layer: an adjustment layer at the top of the stack with Lumetri Color on it (look, LUT, exposure, white balance…); picked where it is", icon: SwatchBook, placement: ['toolbar', 'context', 'panel'], when: () => !!cp().comp && !cp().busy, run: () => void cp().gradeShot() },
   { id: 'anim.final.layer.duplicate', scope: 'animate', label: 'Duplicate the layer', hint: 'a copy right above it — its footage, masks, effects and keys', icon: Copy, placement: ['toolbar', 'context'], when: () => hasSel() && !cp().audioOf(cp().selected!), run: () => void cp().addLayer('duplicate') },
   { id: 'anim.final.layer.hide', scope: 'animate', label: 'Hide / show the layer', icon: HideIcon, placement: ['toolbar', 'context'], when: hasSel, run: () => void cp().layerSwitch(cp().selected!, 'video', !selLayer()!.switches.video) },
   { id: 'anim.final.layer.solo', scope: 'animate', label: 'Solo the layer', icon: SoloIcon, placement: ['toolbar', 'context'], when: hasSel, run: () => void cp().layerSwitch(cp().selected!, 'solo', !selLayer()!.switches.solo) },

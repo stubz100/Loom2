@@ -330,7 +330,7 @@ The bench opens from the other places 02 §5 names, and writes back to each.
 | Opened from | How | Written back as |
 | --- | --- | --- |
 | a node of a Post graph (Clay's Draft) | the node's right-click › *Open in Frames* (a node with a take of frames): its picked take's frames, or a Bin sequence's clip | a ***Frames bench*** node after it, in the same graph: input that node's frames, setting the session, take the session's frames; made by running the graph on the CPU; its fingerprint sees each write, so writing again makes a new take |
-| a clip that is a shot's take | the Bin's right-click on it › *Open in Frames* (UI2 shows a shot's takes in its Bin home) | a new take of that shot version, beside the one in use, landing in the shot's Bin (shelf *takes*) |
+| a clip that is a shot's take | Clay › Process › Takes, the row's right-click › *Open in Frames*; or the Bin's right-click on it | a new take of that shot version, beside the one in use, landing in the shot's Bin (shelf *takes*) |
 | any other clip of the Bin | the same right-click | a clip beside it in the same home, its parent the clip opened (`lineage_kind: frames-bench`, shelf *clips*) |
 
 - One per session (FQ2): written again, the same node gets a new take, and the same clip takes the new frames (its master and proxy made

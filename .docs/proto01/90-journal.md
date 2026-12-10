@@ -19591,3 +19591,9 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
 - Under `open` it now checks what should happen there: Detail is refused ("not in this build") before anything moves, so the Post isn't
   grown and no snapshot is kept. Under `full` it runs as before.
 - Offline: 1133 passed under `open`; the PO3 tests 3/3 under both variants. Test only, no product change.
+
+## 2026-12-10 10:59 — FB6 follow-up: Open in Frames from Clay › Process › Takes
+
+- FB6 had missed that Clay › Process lists a shot's takes (PO1c). The take row's right-click (the clip's verbs) now has *Open in Frames*
+  (`anim.frames`), which opens the take as the shot's take; written back, a new take of the shot beside it.
+- e2e: the FB6 scenario opens the take from Takes, then from the Bin (passed); Vitest 922; typecheck and lint clean. No GPU job.

@@ -190,6 +190,9 @@ registerCommands([
         .then((n) => { if (n?.trim()) void import('../story/storyStore').then((m) => m.makeShotAndOpen(n.trim(), { clip_id: c.id })) }) } },
   // D90 (02 §9, A8): a clip goes to the Trash as in the Catalogue (Undo in the toast; Empty trash deletes it)
   { id: 'anim.trash', scope: 'animate', label: 'Move to trash', icon: Trash, danger: true, placement: ['inspector', 'context'], when: () => !!an().clip()?.asset_id, run: () => void an().trashClip() },
+  { id: 'anim.frames', scope: 'animate', label: 'Open in Frames', icon: Film, placement: ['inspector', 'context'], when: () => !!an().clip()?.asset_id,   // FB6 (D222): Clay › Process › Takes
+    hint: "the take frame by frame on the Frames bench; written back as a new take of the shot beside it (the one in use kept)",
+    run: () => { const a = an().clip()?.asset_id; if (a) void import('../../ui2/frames/framesStore').then(async ({ useFrames }) => { if (await useFrames.getState().openOther({ source: 'bin_clip', asset_id: a })) navigate({ suite: 'frames' }) }) } },
   { id: 'anim.toCatalogue', scope: 'animate', label: 'Show in the Bin', icon: Film, placement: ['inspector', 'context'], when: () => !!an().clip()?.asset_id,   // B2 (D159): the clip in its home
     run: () => { const id = an().clip()?.asset_id; if (!id) return; navigate({ suite: 'catalogue' }); void import('../../ui2/bin/binStore').then((m) => void m.useBin.getState().reveal(id)) } },
 ])
@@ -236,5 +239,5 @@ export function playerMenu(): MenuItem[] {
 /** D90 (02 §9, A16): right-click on a row of the Clips tab (the clip is selected first). */
 export function clipMenu(id: string): MenuItem[] {
   if (an().current !== id) an().select(id)
-  return [{ cmd: 'anim.toCatalogue' }, sep, clipShotItem(), sep, { cmd: 'anim.trash' }]
+  return [{ cmd: 'anim.toCatalogue' }, { cmd: 'anim.frames' }, sep, clipShotItem(), sep, { cmd: 'anim.trash' }]
 }

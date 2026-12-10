@@ -173,6 +173,43 @@ def cmd_run() -> None:
         app.close()
 
 
+def cmd_resume() -> None:
+    """After the GPU fault of 2026-12-09 18:20 (the author's driver update under a running job): the same project reopened — the words,
+    the chart and the lane as they were — and only (b) and (c) run again, one at a time, stopping at the first fault."""
+    import e28_props as P
+    P.OUT = OUT
+    made = json.loads((OUT / "made.json").read_text(encoding="utf-8"))
+    sid, vid = made["session"], made["chart"]["version"]
+
+    def save() -> None:
+        (OUT / "made.json").write_text(json.dumps(made, indent=1), encoding="utf-8")
+
+    app = P.App(PROJ)
+    watch = VramWatch()
+    watch.start()
+    try:
+        for _ in range(20):                                              # the faulted run's remake: its follower marks it failed on the first read
+            left = [e for e in P.api("GET", f"/frames/{sid}")["edits"] if e["kind"] == "remake" and e["data"].get("status") in ("queued", "running")]
+            if not left:
+                break
+            time.sleep(1)
+        log(f"resumed after the GPU fault; earlier remakes: {[(e['id'], e['data'].get('status')) for e in P.api('GET', f'/frames/{sid}')['edits'] if e['kind'] == 'remake']}")
+        for way, extra in (("b", {"lane": True, "profile": NORA, "version": vid}), ("c", {"mouth": "model", "speaker": NORA, "ref_asset": "ast_5a39c904"})):
+            t0 = time.time()
+            e = P.api("POST", f"/frames/{sid}/remakes", {"preset": "lipsync", "frames": [A, B], "keys": REGION, "feather": 16, **extra})["edits"][-1]
+            log(f"({way}) {e['id']} queued")
+            _wait_edit(P, sid, e["id"])
+            made[way] = {"edit": e["id"], "s": round(time.time() - t0, 1), "jobs": _chain(P, f"frames/{sid}/runs/{e['id']}/res")}
+            log(f"({way}) done in {made[way]['s']} s: {made[way]['jobs']}")
+            P.api("PATCH", f"/frames/{sid}/edits/{e['id']}", {"on": False})
+            save()
+    finally:
+        watch.stop.set()
+        made["vram_resume"] = watch.samples
+        save()
+        app.close()
+
+
 def cmd_sheet() -> None:
     from po5c_rig import _video
     from e82_ways import _wav
@@ -193,7 +230,7 @@ def cmd_sheet() -> None:
     sheet = Image.new("RGB", (220 + tw * len(picks), 26 + len(ways) * (tw + 6)), (20, 20, 20))
     dr = ImageDraw.Draw(sheet)
     for k, f in enumerate(picks):
-        dr.text((220 + k * tw + 4, 6), f"f{f} {lane[f] or '—'}", fill=(230, 230, 230))
+        dr.text((220 + k * tw + 4, 6), f"f{f} {lane[f] or '-'}", fill=(230, 230, 230))
     for r, (name, path) in enumerate(ways.items()):
         y = 26 + r * (tw + 6)
         dr.text((6, y + tw // 2), name, fill=(230, 230, 230))
@@ -207,11 +244,11 @@ def cmd_sheet() -> None:
         d2 = ImageDraw.Draw(row)
         for k, name in enumerate([n for n in ways if n != "opened"]):
             row.paste(crop(ways[name](f), f, 256), (k * 256, 28))
-            d2.text((k * 256 + 4, 6), f"{name} · {lane[f] or '—'}", fill=(230, 230, 230))
+            d2.text((k * 256 + 4, 6), f"{name} · {lane[f] or '-'}", fill=(230, 230, 230))
         frames.append(row)
     _video(frames, OUT / "fb5_closeup.mp4", RATE, aud, sr, LAID_AT - A / RATE)
     print(OUT / "fb5_sheet.jpg", OUT / "fb5_closeup.mp4")
 
 
 if __name__ == "__main__":
-    {"run": cmd_run, "sheet": cmd_sheet}[sys.argv[1]]()
+    {"run": cmd_run, "resume": cmd_resume, "sheet": cmd_sheet}[sys.argv[1]]()

@@ -258,7 +258,7 @@ outputs in `engine/spikes/out/e82/`.
   (a) keeps the frame and changes only the mouth.
 - **For FQ6** (04): (c) as the model way over a range, (a) as the hand way frame by frame, and (b) not built.
 
-## 10. FB5 as built (2026-12-10; the rig stopped by a GPU fault)
+## 10. FB5 as built (2026-12-10)
 
 Built in four parts on D222 (FQ4, FQ5) and D223 (all three ways).
 
@@ -309,5 +309,16 @@ Built in four parts on D222 (FQ4, FQ5) and D223 (all three ways).
   - the colour match had been taken against the shape, so dark mouths came out lit up.
   - Fixed: the lips are looked for inside the mouth's change, and the light is the frame against the close-up.
   - At 75 % size the shapes sit on her lips and read (the pucker, the open *ah*, rest, the tongue, *ee*): flat, as E82 found.
+- **Resumed 2026-12-10** after the author's answer (a driver update had gone in under the running job). The same project; (b) then (c),
+  one at a time, **no fault**:
+  - (b) the head following the lane: read 83 s, Animate head 172 s, 260 s in all;
+  - (c) LatentSync: read 54 s, head 143 s, mouth 92 s, 294 s in all.
+  - By eye (`img/fb5-4-three-ways.jpg`, the close-up video with the sound in `engine/spikes/out/fb5/`):
+    - (a) her own face with the lane's mouths, flat;
+    - (b) follows the lane this time, unlike E82's run: closed through the rests, open on the *ah* frames. Now that the chart's pictures
+      are cut where the reference's head was cut, the face video is the head's own framing. The head is redrawn from the close-up,
+      though: a different-looking woman;
+    - (c) the mouth moves gently with the sound; the calm head under it is soft and drifts from her face.
+  - No hand in any of the three.
 - Screenshots: `img/fb5-2-lip-sync.jpg` (the bench: the waveform, the words, the mouth lane, the Lip-sync section),
   `img/fb5-3-mouth-chart.jpg` (World's Mouth chart).

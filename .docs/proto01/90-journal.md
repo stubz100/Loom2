@@ -19544,3 +19544,14 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
     - the second failed FB2's range drag once; it passed twice alone, so it's a flake (recorded);
   - typecheck, build, lint, the audits and OpenAPI: clean.
 - Screenshots: `proto03_frames/img/fb5-1…3`.
+
+## 2026-12-10 09:30 — FB5's rig resumed after the GPU fault (proto03_frames 03 §10)
+
+- The author: a GPU driver update had gone in while VS Code was closed with the rig's job still running. Retry.
+- `engine/spikes/fb5_rig.py resume`: the same project (the words, the chart and the lane as they were), (b) then (c), one at a time.
+  **No fault.**
+  - (b) the head following the lane: read 83 s, Animate head 172 s (260 s). It follows the lane, closed through the rests and open on
+    the *ah* frames, but the head is redrawn from the close-up.
+  - (c) LatentSync: read 54 s, head 143 s, mouth 92 s (294 s); the mouth moves gently, the head soft.
+  - No hand in any way.
+- Sheet `proto03_frames/img/fb5-4-three-ways.jpg`; the close-up video with the sound in `engine/spikes/out/fb5/`. FB5 closed; FB6 next.

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from ..compositions import CompositionStore
 from ..finals import FinalStore
 from ..effectcraft import EffectCraftError
-from ..frames_bench import (REMAKE, FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, MOUTH, add_mouth, chart_of, check_remake, covered, fail_remake, finish_remake, laid_lines, laid_speakers, move_word, propose_shapes, set_shapes,
+from ..frames_bench import (REMAKE, FrameEdit, FrameSession, FrameStore, add_frame_op, add_stroke, change_edit, MOUTH, add_mouth, bench_node_id, chart_of, open_other, place_bench_node, write_clip, check_remake, covered, fail_remake, finish_remake, laid_lines, laid_speakers, move_word, propose_shapes, set_shapes,
                             slip_shapes, words_available,
                             open_in_edit, open_session, put_back, remake_recipe, render_frames, sound, write_back)
 from ..fsio import StateError, new_id
@@ -25,10 +25,15 @@ NO_STORE = {"Cache-Control": "no-store"}                    # a session's frames
 
 
 class FramesOpenBody(BaseModel):
-    final_id: str
-    layer_id: str
+    source: Literal["post", "graph_node", "bin_clip"] = Field("post", description="Post (a layer of its composition); FB6: a Post-graph node's "
+                                                              "frames, or a clip of the Bin (a shot's take opens as that take).")
+    final_id: str | None = None
+    layer_id: str | None = None
     scope: Literal["below", "layer"] = Field("below", description="Everything from the layer down as Post shows it (a step's input), or "
                                              "the layer's own frames (written back as a take of it, under its matte).")
+    graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")
+    node_id: str | None = Field(None, pattern=r"^[A-Za-z0-9_]{1,40}$")
+    asset_id: str | None = Field(None, pattern=r"^ast_[A-Za-z0-9_]+$")
 
 
 class CloneSource(BaseModel):
@@ -171,7 +176,7 @@ class FrameSessionList(BaseModel):
 
 
 class FramesWritten(BaseModel):
-    kind: Literal["step", "take"]
+    kind: Literal["step", "take", "clip", "node"]
     id: str
     session: FrameSession
 
@@ -192,8 +197,20 @@ async def frames_list(svc: Svc, final_id: str | None = None):
 
 @router.post("/frames", response_model=FrameSession)
 async def frames_open(svc: Svc, body: FramesOpenBody):
-    """A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`)."""
+    """A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`). FB6: a
+    Post-graph node's frames or a Bin clip, at once."""
     ws, _, _ = svc.require_project()
+    if body.source != "post":
+        if (body.source == "graph_node" and not (body.graph_id and body.node_id)) or (body.source == "bin_clip" and not body.asset_id):
+            raise HTTPException(422, "name what to open: the graph and its node, or the clip")
+        try:
+            s = await asyncio.to_thread(open_other, ws, body.source, graph_id=body.graph_id, node_id=body.node_id, asset_id=body.asset_id)
+        except (ValueError, OSError) as e:
+            raise HTTPException(422, str(e))
+        svc.hub.broadcast("frames.updated", {"id": s.id, "state": s.state})
+        return s.model_dump()
+    if not body.final_id or not body.layer_id:
+        raise HTTPException(422, "name the final and its layer")
     f = await asyncio.to_thread(FinalStore(ws).get, body.final_id)
     if f is None:
         raise HTTPException(404, "final not found")
@@ -595,6 +612,14 @@ async def frames_write(svc: Svc, sid: str):
     try:
         if covered(s) and s.ec_layer is not None:                       # FB1: the edited frames as the project makes them now
             await asyncio.to_thread(render_frames, ws, _ec(svc), s, covered(s))
+        if s.source.kind in ("clay_take", "bin_clip"):                   # FB6: a clip of its own (a take of the shot, or beside the clip)
+            kind, out_id = await asyncio.to_thread(write_clip, ws, svc.require_project()[1], svc.groups, s)
+            svc.hub.broadcast("frames.updated", {"id": sid, "state": "written"})
+            if s.source.kind == "clay_take":
+                svc.hub.broadcast("story.changed", {"kind": "shot", "id": s.source.shot_id, "revision": 0})
+            return {"kind": kind, "id": out_id, "session": (await asyncio.to_thread(_get, ws, sid)).model_dump()}
+        if s.source.kind == "graph_node":                               # FB6: a Frames bench node after the node, made on the CPU
+            return await _write_node(svc, ws, s)
         kind, out_id = await asyncio.to_thread(write_back, ws, s)
     except EffectCraftError as e:
         raise HTTPException(502, f"EffectCraft: {e}")
@@ -610,3 +635,37 @@ async def frames_write(svc: Svc, sid: str):
                 svc.hub.broadcast("frames.updated", {"id": sid, "state": "written", "sync_error": str(e)[:200]})
         svc.hub.broadcast("final.updated", {"id": f.id, "revision": f.revision})
     return {"kind": kind, "id": out_id, "session": (await asyncio.to_thread(_get, ws, sid)).model_dump()}
+
+
+async def _write_node(svc, ws, s) -> dict:
+    """FB6: the session written (its frames as the list makes them), the Frames bench node placed after the node opened, and the graph run
+    on the CPU — that node's take made from the session; a GPU node owed upstream is left (the bench node then waits, said)."""
+    from ..frames_bench import render_out
+    from ..nodegraph.backend import InProcessBackend
+    from ..nodegraph.kinds import Ctx
+    from ..nodegraph.run import run
+    from ..nodegraph.store import GraphStore, RevisionConflict
+    from .graphs import _running
+    ws_, cat, q = svc.require_project()
+    if _running(ws, str(s.source.graph_id)):
+        raise HTTPException(409, "the graph is running: write back when it has stopped")
+    await asyncio.to_thread(render_out, ws, s)
+    s.writes += 1
+    from ..fsio import utc_now
+    s.written_at = utc_now()
+    await asyncio.to_thread(FrameStore(ws).save, s)
+    try:
+        nid = await asyncio.to_thread(place_bench_node, ws, s)
+    except RevisionConflict:
+        raise HTTPException(409, "the graph changed meanwhile: write back again")
+    store = GraphStore(ws.path)
+    g = await asyncio.to_thread(store.get, str(s.source.graph_id))
+    ctx = Ctx(root=ws.path, backend=InProcessBackend(ws, cat, q, asyncio.get_running_loop(), g.id), variant=svc.app.settings.variant)
+    report = await asyncio.to_thread(run, g, ctx, store.save_run, gpu=False, log=lambda _m: None)
+    state = next((r["state"] for r in report if r["node"] == nid), "waits")
+    s.written_to = nid
+    s = await asyncio.to_thread(FrameStore(ws).save, s)
+    svc.hub.broadcast("graph.updated", {"id": g.id, "event": "run.ended", "error": None if state in ("made", "kept") else f"the Frames bench node {state}", "made": 1})
+    if state not in ("made", "kept"):
+        raise HTTPException(422, f"the Frames bench node was placed, but {state}: the node it reads is not made as it stands — run the graph")
+    return {"kind": "node", "id": nid, "session": s.model_dump()}

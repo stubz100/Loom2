@@ -19555,3 +19555,31 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
   - (c) LatentSync: read 54 s, head 143 s, mouth 92 s (294 s); the mouth moves gently, the head soft.
   - No hand in any way.
 - Sheet `proto03_frames/img/fb5-4-three-ways.jpg`; the close-up video with the sound in `engine/spikes/out/fb5/`. FB5 closed; FB6 next.
+
+## 2026-12-10 10:14 — FB6: the Frames bench from its other sources (D222; proto03_frames 03 §11) — the plan's waves FB0–FB6 all built
+
+- **A node of a Post graph** (Clay's Draft; the node's right-click › *Open in Frames*):
+  - opens the frames of its picked take, or a Bin sequence's clip;
+  - written back, a ***Frames bench*** node goes after it in the same graph (`frames_bench`: input that node's frames, setting the
+    session; the graph's guarded `put`), made by running the graph on the CPU;
+  - its fingerprint sees each write, so writing again makes a new take;
+  - the kind isn't offered in the Add menu (`NodeKind.offered`).
+- **A clip of the Bin** (its right-click › *Open in Frames*):
+  - a clip that is a shot's take opens as that take, and is written back as a new take of the shot version beside it (not used, in the
+    shot's Bin, shelf *takes*);
+  - any other clip is written back as a clip beside it in the same home, its parent the clip opened (`lineage_kind: frames-bench`,
+    shelf *clips*);
+  - written again, the same clip takes the new frames.
+- Sources without lanes have no Lip-sync lines and no LatentSync from the sound; a clip's own sound plays.
+- **Fixed on the way:**
+  - D65: FB5's aligner named its model id in code (`model_literals_check` failed since FB5); it now reads S2V's spec;
+  - FB5's toast text had broken FB0–FB2's scenarios;
+  - under `open`, LatentSync's way is no longer listed on the bench (T8).
+- **Checks:**
+  - offline 1133 passed (`test_frames_bench_fb6`: a Bin clip, a shot's take, a graph node, each written and written again);
+  - under `open`: 1132 passed and 1 failed, `test_post_detail_po3`, which also fails without these changes (it expects LTX-2.5, not
+    offered under `open`): pre-existing, to fix;
+  - Vitest 922;
+  - e2e 128/128 alone under `full`; the Frames scenarios 9/9 under `open`;
+  - typecheck, build, lint, the audits (D65 clean again) and OpenAPI: clean.
+- No GPU job. Screenshots `proto03_frames/img/fb6-1…2`.

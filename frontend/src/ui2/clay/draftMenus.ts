@@ -24,7 +24,7 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
   const scr = at ?? (box ? { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 } : { clientX: 200, clientY: 200 })
   const pos = at ? toFlow?.({ x: at.clientX, y: at.clientY }) : undefined                 // from a button: laid out by depth beside the others
   const st = activeGraph().getState()
-  const fits = kindsFor(st.kinds, wire && { from: wire.from, type: wire.type })
+  const fits = kindsFor(st.kinds.filter((k) => k.offered !== false), wire && { from: wire.from, type: wire.type })   // FB6: a Frames bench node is the bench's
   const items: MenuItem[] = [{ heading: wire ? `Add — ${wire.from === 'out' ? 'takes' : 'gives'} ${wire.type}` : 'Add' }]
   if (!fits.length) items.push({ label: `No kind ${wire?.from === 'in' ? 'gives' : 'takes'} ${wire?.type}`, run: () => undefined, disabled: true })
   for (const { kind, socket } of fits) {
@@ -39,7 +39,7 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
 
 export function nodeMenu(e: Screen & { preventDefault?: () => void }, flat: string, isGroup: boolean): void {
   activeGraph().getState().setTarget({ node: flat })
-  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }] : []), { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
+  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }] : []), { cmd: 'clay.draft.frames' }, { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
 }
 
 export function edgeMenu(e: Screen, node: string, input: string): void {

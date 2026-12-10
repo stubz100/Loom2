@@ -26,7 +26,11 @@ const editNote = (e: FrameSession['edits'][number]): string => (e.kind === 'hold
   : e.kind === 'remake' ? ` (${e.data?.lane ? 'the head follows the lane' : e.data?.preset === 'lipsync' && e.data?.mouth === 'model' ? 'LatentSync' : passLabel(String(e.data?.preset))} · ${REMAKE_STATE[String(e.data?.status)] ?? String(e.data?.status)})`
   : e.kind === 'mouth' ? ' (the chart pasted)' : '')
 const STRIP_MENU = [{ cmd: 'frames.edit' }, { cmd: 'frames.remake' }, { cmd: 'frames.mouth.make' }, { cmd: 'frames.op.hold' }, { cmd: 'frames.op.replace' }, { cmd: 'frames.op.slip' }, { cmd: 'frames.op.drop' }, { cmd: 'frames.range.clear' }]
-const fromLabel = (s: FrameSession) => (s.source.kind === 'post_below' ? 'the stack from the layer down' : "the layer's own frames")
+const FROM: Record<FrameSession['source']['kind'], [string, string]> = {   // where the frames came from, and what Write back makes (02 §5)
+  post_below: ['the stack from the layer down', 'a step of the Post'], post_layer: ["the layer's own frames", 'a take of the layer'],
+  graph_node: ["a Post-graph node's frames", 'a Frames bench node after it'], clay_take: ['a take of the shot', 'a new take of the shot'],
+  bin_clip: ['a clip of the Bin', 'a clip beside it'] }
+const fromLabel = (s: FrameSession) => FROM[s.source.kind]?.[0] ?? s.source.kind
 
 function Sessions() {
   const sessions = useFrames((s) => s.sessions)
@@ -34,7 +38,7 @@ function Sessions() {
   return (
     <section className="w-left fr-left" data-testid="frames-sessions">
       <div className="w-head"><div className="w-head-row"><strong>Sessions</strong><span className="spacer" />
-        <Help text="A session is a sequence opened from Post: right-click a layer there › Open in Frames — everything from it down, or the layer only. What you change here is written back where it came from." /></div></div>
+        <Help text="A session is a sequence opened from Post (right-click a layer › Open in Frames: everything from it down, or the layer only), from a node of a Post graph (its right-click) or from a clip in the Bin (its right-click; a shot's take opens as that take). What you change here is written back where it came from: a step of the Post, a Frames bench node after the node, a new take of the shot, a clip beside the one opened." /></div></div>
       <div className="w-panel">
         {sessions.length ? <ul className="fr-sessions">{sessions.map((s) => (
           <li key={s.id}><button type="button" className={`fr-session${current?.id === s.id ? ' active' : ''}`} data-session={s.id} data-state={s.state} onClick={() => void useFrames.getState().openSession(s.id)}>
@@ -425,6 +429,9 @@ function MouthFit() {
  *  against the sound; then the mouth made over the range inside the head's region, one of the three ways (D223). */
 function MouthRows({ s, chart }: { s: FrameSession; chart: { name: string; shapes: Record<string, string>; closeup: string } | null }) {
   const way = useFrames((x) => x.mouthWay)
+  const mm = useSession((x) => (x.capabilities?.experimental as { mouth_model?: { available: boolean; why: string | null } } | undefined)?.mouth_model)
+  const ways = MOUTH_WAYS.filter((w) => w.way !== 'model' || mm?.available)          // T8: LatentSync only where this build offers it
+  useEffect(() => { if (way === 'model' && !mm?.available) useFrames.getState().setMouthWay('2d') }, [way, mm?.available])
   const frame = useFrames((x) => x.frame)
   const range = useFrames((x) => x.range)
   const keys = useFrames((x) => x.regionKeys)
@@ -440,7 +447,7 @@ function MouthRows({ s, chart }: { s: FrameSession; chart: { name: string; shape
       })}<CommandButton id="frames.mouth.clear" text label="none" /></span></div>
     <div className="kv"><span>chart</span><span>{chart ? `${chart.name}'s · ${Object.keys(chart.shapes).length} of ${SHAPES.length} shapes` : <span className="hint">the speaker has no mouth chart yet — World › Make</span>}</span></div>
     <label className="kv"><span>make it by</span><span><select aria-label="the way" value={way} onChange={(e) => useFrames.getState().setMouthWay(e.target.value as MouthWay)}>
-      {MOUTH_WAYS.map((x) => <option key={x.way} value={x.way}>{x.label}</option>)}</select>
+      {ways.map((x) => <option key={x.way} value={x.way}>{x.label}</option>)}</select>
       <Help text="Over the range picked, inside the head's region (draw it round the head with the Region tool, as the close-up was cut). Paste: the chart's mouths laid on the frames by the lane, at once, exact but flat. The head made again following the lane: Wan Animate's head with the chart's mouths as its face (a job). LatentSync: the lip-sync model from the line's sound (a job)." /></span></label>
     {way === '2d' && <MouthFit />}
     <div className="kv"><span /><span><CommandButton id="frames.mouth.make" text label="Make the mouth ▶" />{!keys.length && <span className="hint"> · draw the head's region first</span>}</span></div>
@@ -459,7 +466,7 @@ function SessionPane() {
         <div className="kv"><span>from</span><span>{fromLabel(s)}</span></div>
         <div className="kv"><span>frames</span><span>{s.state === 'ready' ? `${s.frames} @ ${s.rate} fps · ${s.size[0]}×${s.size[1]}` : s.state === 'failed' ? 'failed' : `opening${job?.progress_text ? ` · ${job.progress_text}` : ''}`}</span></div>
         {s.error && <div className="kv"><span>why</span><span className="error">{s.error}</span></div>}
-        <div className="kv"><span>written</span><span data-written={s.written_to ?? ''}>{s.written_to ? `${s.written_to.startsWith('take_') ? 'a take of the layer' : 'a step of the Post'} · ${s.writes}×` : 'not yet'}</span></div>
+        <div className="kv"><span>written</span><span data-written={s.written_to ?? ''}>{s.written_to ? `${FROM[s.source.kind]?.[1] ?? 'written'} · ${s.writes}×` : 'not yet'}</span></div>
       </div>
       {s.state === 'ready' && <ToolSection s={s} />}
       {s.state === 'ready' && <FramesSection s={s} />}

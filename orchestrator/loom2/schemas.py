@@ -422,6 +422,7 @@ class GraphKind(Open):
     optional: list[str]
     keyed: str | None = None                       # inputs named key:<frame> of this type
     gpu: bool
+    offered: bool = True                           # FB6: offered in the Add menu (a Frames bench node is placed by the bench)
     props: list[ParamCaps]
 
 

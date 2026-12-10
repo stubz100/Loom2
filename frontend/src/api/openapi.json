@@ -10858,29 +10858,118 @@
       },
       "FrameSource": {
         "additionalProperties": false,
-        "description": "Where the frames came from, and so where they go back.",
+        "description": "Where the frames came from, and so where they go back (02 §5): Post's stack at a layer or a layer (FB0); FB6: a Post-graph node's\noutput (`graph_id`, `node_id`), a Clay take of a shot (`shot_id`, `version`, `clip_id`) or a Bin clip (`asset_id`, `clip_id`).",
         "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "clip_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Id"
+          },
           "final_id": {
-            "title": "Final Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Id"
+          },
+          "graph_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Id"
           },
           "kind": {
             "enum": [
               "post_below",
-              "post_layer"
+              "post_layer",
+              "graph_node",
+              "clay_take",
+              "bin_clip"
             ],
             "title": "Kind",
             "type": "string"
           },
           "layer_id": {
-            "title": "Layer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer Id"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
+          },
+          "shot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shot Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
           "kind",
           "final_id",
-          "layer_id"
+          "layer_id",
+          "graph_id",
+          "node_id",
+          "shot_id",
+          "version",
+          "clip_id",
+          "asset_id"
         ],
         "title": "FrameSource",
         "type": "object"
@@ -10903,13 +10992,63 @@
       },
       "FramesOpenBody": {
         "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "pattern": "^ast_[A-Za-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
           "final_id": {
-            "title": "Final Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Id"
+          },
+          "graph_id": {
+            "anyOf": [
+              {
+                "pattern": "^grf_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graph Id"
           },
           "layer_id": {
-            "title": "Layer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layer Id"
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Node Id"
           },
           "scope": {
             "default": "below",
@@ -10920,12 +11059,19 @@
             ],
             "title": "Scope",
             "type": "string"
+          },
+          "source": {
+            "default": "post",
+            "description": "Post (a layer of its composition); FB6: a Post-graph node's frames, or a clip of the Bin (a shot's take opens as that take).",
+            "enum": [
+              "post",
+              "graph_node",
+              "bin_clip"
+            ],
+            "title": "Source",
+            "type": "string"
           }
         },
-        "required": [
-          "final_id",
-          "layer_id"
-        ],
         "title": "FramesOpenBody",
         "type": "object"
       },
@@ -10938,7 +11084,9 @@
           "kind": {
             "enum": [
               "step",
-              "take"
+              "take",
+              "clip",
+              "node"
             ],
             "title": "Kind",
             "type": "string"
@@ -11411,6 +11559,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "offered": {
+            "default": true,
+            "title": "Offered",
+            "type": "boolean"
           },
           "optional": {
             "items": {
@@ -41024,7 +41177,7 @@
         ]
       },
       "post": {
-        "description": "A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`).",
+        "description": "A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`). FB6: a\nPost-graph node's frames or a Bin clip, at once.",
         "operationId": "frames_open_frames_post",
         "requestBody": {
           "content": {

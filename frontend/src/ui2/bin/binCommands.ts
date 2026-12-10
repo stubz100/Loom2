@@ -6,7 +6,7 @@
 // 1:1, previous and next, Re-run and Variations landing beside the thing, a picture made into a World entity. The grid's key hook answers
 // the keys shown (handleKeyFor('bin')). B2a (D159, 11 §7): the quick starts on a picture — Open in Edit, Select subject…, Upscale…, New
 // angle…, Make a 3D prop… — and Add to World ▸ (the things named go into an entity's version as the hero, a reference or a candidate).
-import { ArrowLeftRight, ArrowUpRight, Box, ChevronLeft, ChevronRight, Columns2, Copy, Eraser, ExternalLink, FolderInput, FolderOpen, FolderOutput, ImagePlus, ImageUp,
+import { ArrowLeftRight, Film, ArrowUpRight, Box, ChevronLeft, ChevronRight, Columns2, Copy, Eraser, ExternalLink, FolderInput, FolderOpen, FolderOutput, ImagePlus, ImageUp,
   FolderPlus, ImageUpscale, Inbox, Maximize2, Orbit, Pencil, PencilLine, Pin, PinOff, RotateCcw, Shuffle, SquareCheck, SquareX, Tag, Trash, Trash2, Undo, Upload, ZoomIn, ZoomOut } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
 import { paramDefaults } from '../../frame/params'
@@ -190,6 +190,9 @@ registerCommands([
     run: () => { const it = selectedItem(); if (it) belongs(it.path)?.open() } },
   { id: 'bin.item.view', scope: 'bin', label: 'See it large', icon: Maximize2, keys: 'Space', placement: ['inspector', 'context'], when: () => !!selectedItem(),
     hint: 'over the grid — Ctrl+wheel zooms, a drag pans, ← → the next; Esc closes it. A double-click on a tile too', run: () => b().view(!b().viewing) },
+  { id: 'bin.item.frames', scope: 'bin', label: 'Open in Frames', icon: Film, placement: ['inspector', 'context'], when: () => selectedItem()?.asset.kind === 'video',   // FB6 (D222)
+    hint: 'the clip frame by frame on the Frames bench; written back as a clip beside it (a shot\'s take: a new take of the shot)',
+    run: () => { const it = selectedItem(); if (it) void import('../frames/framesStore').then(async ({ useFrames }) => { if (await useFrames.getState().openOther({ source: 'bin_clip', asset_id: it.asset.id })) navigate({ suite: 'frames' }) }) } },
   { id: 'bin.item.detach', scope: 'bin', label: 'Detach ↗', icon: ExternalLink, placement: ['inspector'], when: () => !!selectedItem(),
     hint: 'a second window that follows what the Bin selects — for another monitor (D155)', run: () => { void openDetached(b().selected) } },
   { id: 'bin.item.move', scope: 'bin', label: 'Move to…', icon: FolderInput, placement: ['inspector'], when: live,

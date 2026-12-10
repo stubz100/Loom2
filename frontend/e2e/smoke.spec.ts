@@ -5567,12 +5567,50 @@ test("the mouth lane and its three ways (FB5-3, FB5-4, D223): the words placed, 
   await way.selectOption('lane')
   await lip.locator('button', { hasText: 'Make the mouth' }).click()
   await expect(edits.filter({ hasText: 'the head follows the lane · done' })).toHaveCount(1, { timeout: 90_000 })
-  await way.selectOption('model')
-  await lip.locator('button', { hasText: 'Make the mouth' }).click()
-  await expect(edits.filter({ hasText: 'LatentSync · done' })).toHaveCount(1, { timeout: 90_000 })
+  if (env().variant === 'open') await expect(way.locator('option[value="model"]')).toHaveCount(0)        // LatentSync's weights: the full variant only
+  else {
+    await way.selectOption('model')
+    await lip.locator('button', { hasText: 'Make the mouth' }).click()
+    await expect(edits.filter({ hasText: 'LatentSync · done' })).toHaveCount(1, { timeout: 90_000 })
+  }
   type J = { items: { kind: string; recipe: { face_lane?: (string | null)[] | null; step?: { stage: string } | null } }[] }
   const laneJobs = (await api<J>('GET', '/jobs')).items.filter((j) => j.kind === 'layer_pass' && j.recipe.face_lane)
   expect(laneJobs.some((j) => j.recipe.step?.stage === 'head') && !laneJobs.some((j) => j.recipe.step?.stage === 'face_video')).toBe(true)   // no talking head
+})
+
+test("the Frames bench from the Bin (FB6, D222): a shot's clip right-clicked in its Bin home › Open in Frames opens as that shot's take; a frame held, Write back — a new take of the shot beside the one in use, in the shot's Bin", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36)
+  type JobLite = { id: string; status: string; result: { asset_ids?: string[] } }
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Bench ${tag}`, scene: 'new' })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `bench ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
+  await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
+  const take = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.asset_ids![0]
+  type V = { versions: { clip_id: string | null; takes: { kind: string; id: string }[] }[] }
+  await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 30_000 }).toBeTruthy()
+  const inUse = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id
+  await page.goto(`${appUrl()}#bin`)
+  const shot = page.locator(`[data-testid="bin-tree"] .b-node[data-path="shots/${a.shot_id}"]`)
+  await expect(shot).toContainText(`Bench ${tag}`)
+  await shot.locator('.b-open').click()
+  const tile = page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${take}"]`)
+  await expect(tile).toHaveCount(1)
+  await contextChoose(page, tile, 'Open in Frames')
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  const pane = page.locator('[data-testid="frames-session"]')
+  await expect(pane).toContainText('a take of the shot')
+  await page.locator('[data-testid="frames-strip"] .fr-thumb').nth(3).click()
+  await page.locator('[data-testid="frames-ops"] input[aria-label="the frame held"]').fill('1')
+  await page.locator('[data-testid="frames-ops"] button', { hasText: 'Hold' }).click()
+  await expect(page.locator('[data-testid="frames-edits"] .fr-edit')).toHaveCount(1, { timeout: 15_000 })
+  await pane.locator('button', { hasText: 'Write back' }).click()
+  await expect(page.locator('.toast', { hasText: 'a new take of the shot, beside the one opened' })).toBeVisible({ timeout: 30_000 })
+  await expect(pane.locator('[data-written]')).toContainText('a new take of the shot')
+  const v = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0]
+  expect(v.clip_id).toBe(inUse)                                                                                  // the take in use kept
+  expect(v.takes.filter((t) => t.kind === 'clip').length).toBe(2)                                                // the bench's beside it
 })
 
 test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on the version, another shot opens with its own, the first comes back with them", async ({ page }) => {

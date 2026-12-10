@@ -18,9 +18,10 @@ LINEAGE_KINDS: tuple[str, ...] = (
     "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate",   # a place's set
     "set-crowd", "set-walkers",                                               # a place's life — D173 / D174, removed (D213): kept for what they made
     "voice-clone",                                                            # a character's cloned voice (CN2)
+    "frames-bench",                                                           # FB6: a clip the Frames bench wrote back (a take in a shot's home)
 )
 LineageKind = Literal["stage-pass", "clay-view", "plate-key", "frame-extract", "stage-shot", "reangle", "render", "final", "animatic", "shell", "animation-thumb", "image-to-mesh",
-                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone"]
+                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench"]
 
 SHELF_OF_LINEAGE: dict[str, str] = {
     "stage-pass": "passes", "clay-view": "passes", "plate-key": "passes",
@@ -30,10 +31,11 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "image-to-set": "set", "set-fill": "set", "set-bake": "set", "set-coverage": "set", "set-thing": "set", "set-thing-cutout": "set", "place-thing": "set", "clean-plate": "set",
     "set-crowd": "life", "set-walkers": "life",
     "voice-clone": "voice",
+    "frames-bench": "clips",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
 # D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)
-_LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies"}
+_LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies", ("frames-bench", "shot"): "takes"}   # FB6: in a shot's home, a take
 
 HomeClass = Literal["character", "prop", "place", "look", "sketches", "clay", "shot", "episode", "imports", "other"]
 

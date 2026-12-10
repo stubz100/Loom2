@@ -15,8 +15,8 @@ D-number first.
 | **FB3 · Edit and back** ✓ 2026-12-09 08:33 | Open a frame in Edit (neighbours as reference layers, the region as the selection); *Put back* at its frame; one frame after another over a range | Edit documents (`/documents`), its AI tab | ≈ 2–3 days |
 | **FB4 · make again here** ✓ 2026-12-09 09:13 | A region (keyed box, or roto carried by `roto.propagate`) over a range, through Repair, Head, Mouth or the per-frame inpaint; the result feathered into the region only | the face chain and Repair over a range (`LayerPass` gains a frame range and a region), Roto Brush | ≈ 4–5 days + rig |
 | **E82 · spike** ✓ 2026-12-09 16:27 | What the lip-sync lane needs, measured (§2) | — | ≈ 1–2 days, GPU |
-| **FB5 · lip-sync frame by frame** | The words on the frames, the mouth lane, the character's mouth chart (World), the three ways from the lane to the picture, slip | FB1–FB4, E82's answers | ≈ 5 days + rig |
-| **FB6 · the other sources** | The bench opened from a Post-graph node, a Clay take and a Bin clip, each writing back where 02 §5 says | FB0's source table | ≈ 2–3 days |
+| **FB5 · lip-sync frame by frame** ✓ 2026-12-10 09:30 | The words on the frames, the mouth lane, the character's mouth chart (World), the three ways from the lane to the picture, slip | FB1–FB4, E82's answers | ≈ 5 days + rig |
+| **FB6 · the other sources** ✓ 2026-12-10 | The bench opened from a Post-graph node, a Clay take and a Bin clip, each writing back where 02 §5 says | FB0's source table | ≈ 2–3 days |
 
 The order puts the tools that need no model first (FB1–FB3). They fix by hand what the PO5c runs got wrong, and they cost no GPU.
 
@@ -322,3 +322,25 @@ Built in four parts on D222 (FQ4, FQ5) and D223 (all three ways).
   - No hand in any of the three.
 - Screenshots: `img/fb5-2-lip-sync.jpg` (the bench: the waveform, the words, the mouth lane, the Lip-sync section),
   `img/fb5-3-mouth-chart.jpg` (World's Mouth chart).
+
+## 11. FB6 as built (2026-12-10)
+
+The bench opens from the other places 02 §5 names, and writes back to each.
+
+| Opened from | How | Written back as |
+| --- | --- | --- |
+| a node of a Post graph (Clay's Draft) | the node's right-click › *Open in Frames* (a node with a take of frames): its picked take's frames, or a Bin sequence's clip | a ***Frames bench*** node after it, in the same graph: input that node's frames, setting the session, take the session's frames; made by running the graph on the CPU; its fingerprint sees each write, so writing again makes a new take |
+| a clip that is a shot's take | the Bin's right-click on it › *Open in Frames* (UI2 shows a shot's takes in its Bin home) | a new take of that shot version, beside the one in use, landing in the shot's Bin (shelf *takes*) |
+| any other clip of the Bin | the same right-click | a clip beside it in the same home, its parent the clip opened (`lineage_kind: frames-bench`, shelf *clips*) |
+
+- One per session (FQ2): written again, the same node gets a new take, and the same clip takes the new frames (its master and proxy made
+  again, its Bin video kept).
+- A clip's session plays the clip's own sound when it has one. It has no lanes, so *Lip-sync* lists no line and *LatentSync from the
+  sound* is refused with the reason.
+- The *Frames bench* node kind isn't offered in the graph's *Add* menu (`NodeKind.offered`); only Write back places it.
+- Under the `open` variant, *LatentSync from the sound* isn't offered on the bench (its weights are OpenRAIL++); the way's list shows
+  what this build runs (T8).
+- Fixed here as well:
+  - D65: FB5's aligner had named its model id in code; it now reads S2V's spec (`roles.extra.audio_encoder`);
+  - FB5's toast text had broken FB0–FB2's scenarios.
+- Screenshots: `img/fb6-1-open-from-bin.jpg` (the clip's right-click), `img/fb6-2-written-as-take.jpg` (the session, written as a new take).

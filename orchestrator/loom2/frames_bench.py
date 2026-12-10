@@ -53,11 +53,18 @@ SESSION_ID = re.compile(r"^frs_[0-9a-f]{8}$")
 
 
 class FrameSource(BaseModel):
-    """Where the frames came from, and so where they go back."""
-    model_config = ConfigDict(extra="forbid")
-    kind: Literal["post_below", "post_layer"]
-    final_id: str
-    layer_id: str
+    """Where the frames came from, and so where they go back (02 §5): Post's stack at a layer or a layer (FB0); FB6: a Post-graph node's
+    output (`graph_id`, `node_id`), a Clay take of a shot (`shot_id`, `version`, `clip_id`) or a Bin clip (`asset_id`, `clip_id`)."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    kind: Literal["post_below", "post_layer", "graph_node", "clay_take", "bin_clip"]
+    final_id: str | None = None
+    layer_id: str | None = None
+    graph_id: str | None = None
+    node_id: str | None = None
+    shot_id: str | None = None
+    version: str | None = None
+    clip_id: str | None = None
+    asset_id: str | None = None
 
 
 class FrameEdit(BaseModel):
@@ -616,6 +623,10 @@ def sound(ws: Any, s: FrameSession) -> Path | None:
     from .compositions import CompositionStore
     from .final_assembly import mix_audio
     from .finals import FinalStore
+    if not s.source.final_id:                                           # FB6: a clip's own sound, when the model made one
+        from .clips import ClipStore
+        rec = ClipStore(ws).get(s.source.clip_id) if s.source.clip_id else None
+        return ClipStore(ws).sound_file(rec) if rec is not None else None
     f = FinalStore(ws).get(s.source.final_id)
     cs = CompositionStore(ws)
     c = cs.get(f) if f is not None else None
@@ -758,6 +769,8 @@ def laid_speakers(ws: Any, s: FrameSession) -> list[dict[str, Any]]:
     from .compositions import CompositionStore
     from .finals import FinalStore
     from .story import StoryStore
+    if not s.source.final_id:                                       # FB6: only a Post has lanes with lines
+        return []
     f = FinalStore(ws).get(s.source.final_id)
     cs = CompositionStore(ws)
     c = cs.get(f) if f is not None else None
@@ -777,6 +790,8 @@ def remake_lines(ws: Any, s: FrameSession, a: int, b: int, speaker: str | None) 
     frame (a line starting before it is read from where the range starts)."""
     from .compositions import CompositionStore
     from .finals import FinalStore
+    if not s.source.final_id:
+        raise ValueError("lip-sync from the sound reads the lines laid on a Post's lanes: open the frames from Post")
     f = FinalStore(ws).get(s.source.final_id)
     cs = CompositionStore(ws)
     c = cs.get(f) if f is not None else None
@@ -919,6 +934,8 @@ def laid_lines(ws: Any, s: FrameSession) -> list[dict[str, Any]]:
     from .compositions import CompositionStore
     from .finals import FinalStore
     from .story import StoryStore
+    if not s.source.final_id:                                       # FB6: only a Post has lanes with lines
+        return []
     f = FinalStore(ws).get(s.source.final_id)
     cs = CompositionStore(ws)
     c = cs.get(f) if f is not None else None
@@ -956,12 +973,16 @@ def words_available(settings: Any, roster: Any) -> tuple[str | None, str | None]
         return None, f"the voices venv is missing ({settings.voices.python}) — run scripts/voices-setup.ps1"
     if not Path(settings.voices.align).is_file():
         return None, f"the word aligner is missing ({settings.voices.align})"
+    from .models import registry
+    rid = next((sp.roles.extra.get("audio_encoder") for sp in registry.lipsync_specs() if sp.roles.extra.get("audio_encoder")), None)   # D65: S2V's spec names it
+    if not rid:
+        return None, "no model in this build names an audio encoder for the aligner (S2V's)"
     try:
-        r = roster.resolve("wav2vec2-large-english")
+        r = roster.resolve(rid)
     except KeyError:
         return None, "the aligner's weights are not on the roster"
     if r.path is None:
-        return None, "the aligner reads S2V's audio encoder (wav2vec2-large-english): fetch it in Models"
+        return None, f"the aligner reads S2V's audio encoder ({rid}): fetch it in Models"
     return r.path, None
 
 
@@ -1276,3 +1297,176 @@ def add_mouth(ws: Any, ec: Any, s: FrameSession, e: FrameEdit) -> FrameSession:
     s.edits.append(e)
     restack(ws, ec, s, set(_range(e)))
     return FrameStore(ws).save(s)
+
+
+# ---- FB6: the other sources — a Post-graph node, a Clay take, a Bin clip (02 §5) --------------------------------------------------------
+
+def clip_of_asset(ws: Any, asset_id: str) -> Any:
+    """The clip a Bin video is the proxy of (its record names it; else the clip that names the asset)."""
+    from .catalogue import Catalogue
+    from .clips import ClipStore
+    rec = Catalogue(ws).get(asset_id)
+    if rec is None:
+        raise ValueError(f"no thing {asset_id} in the Bin")
+    if rec.kind != "video":
+        raise ValueError("the bench opens a clip: a sequence of frames")
+    cs = ClipStore(ws)
+    cid = (rec.params or {}).get("clip_id")
+    c = cs.get(cid) if cid else next((x for x in cs.list() if x.asset_id == asset_id), None)
+    if c is None:
+        raise ValueError("that video has no frames of loom2's own (a clip's master) to open")
+    return c
+
+
+def take_of_clip(ws: Any, clip_id: str) -> tuple[str, str] | None:
+    """The shot version a clip is a take of (shot id, version), if any."""
+    from .story import StoryStore
+    for sh in StoryStore(ws).shots():
+        for v in sh.versions:
+            if v.clip_id == clip_id or any(t.kind == "clip" and t.id == clip_id for t in v.takes):
+                return sh.id, v.id
+    return None
+
+
+def node_frames(ws: Any, graph_id: str, node_id: str) -> tuple[list[Path], int, str]:
+    """A Post-graph node's frames as its picked take (else its last) made them: their files, rate, and the output's name."""
+    from .clips import ClipStore
+    from .nodegraph.compile import flatten
+    from .nodegraph.run import load_graph
+    g = flatten(load_graph(Path(ws.path), graph_id))
+    try:
+        n = g.node(node_id)
+    except KeyError:
+        raise ValueError(f"the graph has no node {node_id}")
+    if not n.takes:
+        raise ValueError("the node has no take yet: run it first")
+    take = n.takes[n.picked] if n.picked is not None and n.picked < len(n.takes) else n.takes[-1]
+    name, v = next(((k, x) for k, x in take.outputs.items() if x.type == "frames"), (None, None))
+    if v is None:
+        raise ValueError("the node makes no frames")
+    rate = int(v.meta.get("rate") or 16)
+    if v.paths:
+        return [Path(ws.path) / x for x in v.paths], rate, str(name)
+    if v.asset_id:
+        c = clip_of_asset(ws, v.asset_id)
+        return [ClipStore(ws).frame_path(c.id, i) for i in range(c.frames)], int(c.fps or rate), str(name)
+    raise ValueError("the node's frames are not on disk")
+
+
+def open_other(ws: Any, kind: str, *, graph_id: str | None = None, node_id: str | None = None, asset_id: str | None = None) -> FrameSession:
+    """FB6: a session over a Post-graph node's frames, or a Bin clip's (a clip that is a shot's take opens as that take: written back as a
+    new take beside it). The frames linked at once; ready."""
+    from PIL import Image
+    from .clips import ClipStore
+    st = FrameStore(ws)
+    if kind == "graph_node":
+        files, rate, _ = node_frames(ws, str(graph_id), str(node_id))
+        src = FrameSource(kind="graph_node", graph_id=graph_id, node_id=node_id)
+        name = f"{node_id} · {graph_id}"
+    else:
+        c = clip_of_asset(ws, str(asset_id))
+        files, rate = [ClipStore(ws).frame_path(c.id, i) for i in range(c.frames)], int(c.fps or 16)
+        take = take_of_clip(ws, c.id)
+        src = (FrameSource(kind="clay_take", shot_id=take[0], version=take[1], clip_id=c.id, asset_id=asset_id) if take
+               else FrameSource(kind="bin_clip", clip_id=c.id, asset_id=asset_id))
+        if take:
+            from .story import StoryStore
+            sh = StoryStore(ws).shot(take[0])
+            name = f"{sh.name if sh else take[0]} {take[1]} · a take"
+        else:
+            name = f"{c.prompt[:40] or c.id} · a clip"
+    files = [f for f in files if f.is_file()]
+    if not files:
+        raise ValueError("no frame of it is on disk")
+    s = FrameSession(id=new_id("frs"), name=name, source=src, shot_id=src.shot_id, rate=rate)
+    for i, f in enumerate(files):
+        _link(f, st.in_dir(s.id) / f"{i:04d}.png")
+    with Image.open(files[0]) as im:
+        s.size = [im.width, im.height]
+    s.frames, s.state = len(files), "ready"
+    build_base(ws, s)
+    render_out(ws, s)
+    return st.save(s)
+
+
+def write_clip(ws: Any, cat: Any, groups: Any, s: FrameSession) -> tuple[str, str]:
+    """FB6: a Clay take or a Bin clip written back — the frames as a clip of their own (a PNG master and its proxy, a Bin video whose
+    parent is the clip opened): a Clay take's as a new take of the shot beside the one opened (not used), landing in the shot's Bin; a Bin
+    clip's beside it, in the same home. Written again (FQ2), the same clip takes the new frames."""
+    from .clips import ClipStore
+    from .origin import JobOrigin
+    cs = ClipStore(ws)
+    files = render_out(ws, s)
+    old = cs.get(s.written_to) if s.written_to and s.written_to.startswith("clp_") else None
+    src = cs.get(str(s.source.clip_id)) if s.source.clip_id else None
+    tmp = Path(ws.path) / "_temp" / "frames_write" / s.id
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    copies = []
+    for i, f in enumerate(files):
+        dst = tmp / f"{i:06d}.png"
+        shutil.copy2(f, dst)
+        copies.append(dst)
+    if old is not None:                                                  # the same clip, its master and proxy made again
+        master = cs.dir(old.id) / "master"
+        shutil.rmtree(master, ignore_errors=True)
+        rec = cs.create(copies, id=old.id, **{k: v for k, v in old.model_dump().items() if k not in ("id", "frames", "w", "h", "master_dir", "proxy_path",
+                                                                                                     "proxy_bytes", "created_at", "extracted_asset_ids", "identity")})
+    else:
+        rec = cs.create(copies, model_id="frames", preset="frames", prompt=(src.prompt if src else s.name), seed=0, fps=s.rate,
+                        start_asset_id=(src.start_asset_id if src else ""), params={"frames_session": s.id, "from_clip": s.source.clip_id})
+    shutil.rmtree(tmp, ignore_errors=True)
+    rec = cs.encode_proxy(rec)
+    s.writes += 1
+    if s.source.kind == "clay_take":
+        origin = JobOrigin(suite="stage", surface="for_shot", ref=s.source.shot_id, payload={"shot_id": s.source.shot_id, "version": s.source.version, "frames": s.id})
+    else:
+        origin = JobOrigin(suite="stage", surface="frames", ref=s.id, payload={"frames": s.id})
+    if old is not None and old.asset_id and cat.get(old.asset_id) is not None:
+        asset = cat.make_thumbs(cat.get(old.asset_id), cs.frame_path(rec.id, 0))
+    else:
+        asset = cat.ingest_file(Path(ws.path) / rec.proxy_path, kind="video", in_place=True, suite="stage", model_id="frames", prompt_text=rec.prompt,
+                                params={"clip_id": rec.id, "frames_session": s.id, "from_clip": s.source.clip_id},
+                                lineage_kind="frames-bench", parents=[s.source.asset_id] if s.source.asset_id else [], frames=rec.frames, w=rec.w, h=rec.h, origin=origin)
+        asset = cat.make_thumbs(asset, cs.frame_path(rec.id, 0))
+        if groups is not None:
+            if s.source.kind == "clay_take":
+                from .bins import land
+                land(groups, ws, origin, [asset.id])                        # the shot's home, as a take of it lands
+            elif s.source.asset_id:
+                from .bins import thing
+                t = thing(groups, ws, s.source.asset_id)
+                if t and t.get("home_id"):
+                    groups.move([("asset", asset.id)], t["home_id"])        # beside the clip opened
+    rec.asset_id = asset.id
+    cs.save(rec)
+    if s.source.kind == "clay_take" and old is None:
+        from .story import StoryStore
+        StoryStore(ws).add_take(str(s.source.shot_id), str(s.source.version), "clip", rec.id, use=False)
+    s.written_to, s.written_at = rec.id, utc_now()
+    FrameStore(ws).save(s)
+    return ("take" if s.source.kind == "clay_take" else "clip"), rec.id
+
+
+def bench_node_id(s: FrameSession) -> str:
+    return f"frames_{s.id[4:]}"
+
+
+def place_bench_node(ws: Any, s: FrameSession) -> str:
+    """FB6: a Post-graph node's frames written back — a *Frames bench* node after the node opened, in the same graph, its input that
+    node's frames, its setting the session (its take the session's frames, made when the graph runs on the CPU). One per session."""
+    from .nodegraph.model import Node, Ref
+    from .nodegraph.store import GraphStore
+    gs = GraphStore(Path(ws.path))
+    g = gs.get(str(s.source.graph_id))
+    if g is None:
+        raise ValueError(f"the graph {s.source.graph_id} is gone")
+    nid = bench_node_id(s)
+    _, _, out = node_frames(ws, str(s.source.graph_id), str(s.source.node_id))
+    if not any(n.id == nid for n in g.nodes):
+        src = next((n for n in g.nodes if n.id == s.source.node_id), None)
+        at = [src.at[0] + 260, src.at[1]] if src is not None and src.at else None
+        g.nodes.append(Node(id=nid, kind="frames_bench", label="Frames bench", props={"session_id": s.id},
+                            inputs={"frames": Ref(node=str(s.source.node_id), out=out)}, at=at))
+        gs.put(g, g.revision)                                             # refused if the graph moved meanwhile (RevisionConflict)
+    return nid

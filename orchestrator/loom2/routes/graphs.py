@@ -91,7 +91,7 @@ async def graphs_kinds():
     from ..nodegraph import KINDS
     from ..params import declare
     return [{"name": k.name, "label": k.label, "inputs": dict(k.inputs), "outputs": dict(k.outputs), "optional": sorted(k.optional), "keyed": k.keyed,
-             "gpu": k.gpu, "props": [x.model_dump(exclude_none=True) for x in declare(f"node.{k.name}")]} for k in KINDS.values()]
+             "gpu": k.gpu, "offered": k.offered, "props": [x.model_dump(exclude_none=True) for x in declare(f"node.{k.name}")]} for k in KINDS.values()]
 
 
 class LibraryGroupSummary(BaseModel):

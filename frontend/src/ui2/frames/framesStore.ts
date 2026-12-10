@@ -230,6 +230,8 @@ interface FramesState {
   openSession: (id: string) => Promise<void>
   /** From Post: the stack from a layer down (`below`) or the layer's own frames (`layer`); the bench shows it when it is ready. */
   openFrom: (finalId: string, layerId: string, scope: 'below' | 'layer') => Promise<FrameSession | null>
+  /** FB6: a Post-graph node's frames, or a clip of the Bin (a shot's take opens as that take). */
+  openOther: (body: { source: 'graph_node'; graph_id: string; node_id: string } | { source: 'bin_clip'; asset_id: string }) => Promise<FrameSession | null>
   setFrame: (f: number) => void
   step: (d: number) => void
   setRange: (r: [number, number] | null) => void
@@ -238,6 +240,11 @@ interface FramesState {
   write: () => Promise<boolean>
   remove: () => Promise<boolean>
 }
+
+/** What Write back made, as its toast says it (02 §5). */
+const WRITTEN: Record<string, string> = { step: 'Written back as a step of the Post, over the layer it was opened from', take: 'Written back as a take of the layer, now its source',
+  shot: 'Written back as a new take of the shot, beside the one opened',
+  clip: 'Written back as a clip beside the one opened, in the Bin', node: 'Written back as a Frames bench node after the node, in the graph' }
 
 let poll: number | null = null
 let watcher: number | null = null
@@ -476,6 +483,18 @@ export const useFrames = create<FramesState>()((set, get) => ({
       return null
     } finally { set({ busy: false }) }
   },
+  openOther: async (body) => {
+    set({ busy: true })
+    try {
+      const s = await unwrap(http.POST('/frames', { body }))
+      await get().load()
+      await get().openSession(s.id)
+      return s
+    } catch (e) {
+      useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')
+      return null
+    } finally { set({ busy: false }) }
+  },
   setFrame: (f) => { const s = get().current; if (s) set({ frame: Math.max(0, Math.min(s.frames - 1, Math.round(f))) }) },
   step: (d) => get().setFrame(get().frame + d),
   setRange: (range) => set({ range }),
@@ -493,7 +512,7 @@ export const useFrames = create<FramesState>()((set, get) => ({
         const c = useComposition.getState()
         if (c.finalId === s.source.final_id) void c.reload()
       })
-      useSession.getState().toast(r.kind === 'step' ? 'Written back as a step of the Post, over the layer it was opened from' : 'Written back as a take of the layer, now its source', 'success')
+      useSession.getState().toast(WRITTEN[r.kind === 'take' && s.source.kind === 'clay_take' ? 'shot' : r.kind] ?? 'Written back', 'success')
       return true
     } catch (e) {
       useSession.getState().toast(`Frames: ${(e as { detail?: string }).detail ?? String(e)}`, 'error')

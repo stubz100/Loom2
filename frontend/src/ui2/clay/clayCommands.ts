@@ -90,6 +90,12 @@ registerCommands([
     run: () => void d().pack(groupable()) },
   { id: 'clay.draft.open', scope: 'clay', label: 'Open the group', icon: FolderOpen, placement: ['context', 'inspector'], when: () => drafting() && !!groupTarget(),
     hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); activeGraph().setState({ path }); d().openGroup(id) } } },
+  { id: 'clay.draft.frames', scope: 'clay', label: 'Open in Frames', icon: Film, placement: ['context', 'inspector'],   // FB6 (D222)
+    hint: "the node's frames on the Frames bench; written back as a Frames bench node after it, in this graph",
+    when: () => { const n = nodeTarget(); const node = n ? d().graph?.nodes.find((x) => x.id === n) : undefined
+      return drafting() && !!node && node.takes.length > 0 && Object.values(node.takes[node.takes.length - 1].outputs).some((o) => o.type === 'frames') },
+    run: () => { const n = nodeTarget(), gid = d().graph?.id
+      if (n && gid) void import('../frames/framesStore').then(async ({ useFrames }) => { if (await useFrames.getState().openOther({ source: 'graph_node', graph_id: gid, node_id: n })) (await import('../../frame/router')).navigate({ suite: 'frames' }) }) } },
   { id: 'clay.draft.output', scope: 'clay', label: "Use as the graph's output", icon: Network, placement: ['context', 'inspector'], when: () => drafting() && !!nodeTarget() && d().graph?.output !== nodeTarget(),
     hint: "what another graph reads of this one — Post reads its draft's output", run: () => { const n = nodeTarget(); if (n) void d().setOutput(n) } },
   { id: 'clay.draft.up', scope: 'clay', label: 'Up', icon: ArrowUpLeft, placement: ['panel'], when: () => drafting() && d().path.length > 0,

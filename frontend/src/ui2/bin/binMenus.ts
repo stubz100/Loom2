@@ -50,7 +50,8 @@ export function binMenu(it: BinThing): MenuItem[] {
   const starts: MenuItem[] = pic ? [sep, { cmd: 'bin.item.edit' }, { cmd: 'bin.item.selectSubject' }, { cmd: 'bin.item.upscale' }, { cmd: 'bin.item.angle' },
     ...(useSession.getState().capabilities?.mesh?.model_id ? [{ cmd: 'bin.item.mesh' }] : [])] : []
   const kind = many ? null : kindVerb(it)
-  return [{ cmd: 'bin.item.open' }, ...(kind ? [kind] : []), { cmd: 'bin.item.view' }, { label: 'Move to', items: moveTargets(s.homes, it.home_id ?? null) }, { cmd: 'bin.item.tag' },
+  const frames: MenuItem[] = !many && it.asset.kind === 'video' ? [{ cmd: 'bin.item.frames' }] : []   // FB6
+  return [{ cmd: 'bin.item.open' }, ...(kind ? [kind] : []), { cmd: 'bin.item.view' }, ...frames, { label: 'Move to', items: moveTargets(s.homes, it.home_id ?? null) }, { cmd: 'bin.item.tag' },
     { cmd: 'bin.item.duplicate' }, { cmd: 'bin.item.pin', label: s.pins.some((a) => a.id === it.asset.id) ? 'Unpin' : undefined },
     ...(s.pins.length >= 2 ? [{ cmd: 'bin.compare' }] : []),
     ...starts,

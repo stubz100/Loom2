@@ -58,6 +58,7 @@ class NodeKind:
     dry: Callable[..., Outputs] | None = None    # K2c: (ctx, props, inputs) → the outputs as they will be — no file made, no job queued
     placeholders: Callable[..., dict[str, Any]] = lambda p, i: {}   # K2c: GPU — the assets `prepare` would make, for an estimate
     perform: Callable[..., tuple[Outputs, Info]] | None = None   # K3e: GPU of several jobs — (ctx, props, inputs, here) → outputs; `recipe` then lists them
+    offered: bool = True                         # FB6: in the editor's Add menu (a Frames bench node is placed by the bench's Write back, not by hand)
 
 
 def rel(ctx: Ctx, p: Path) -> str:
@@ -1161,11 +1162,55 @@ def _graph_output_salt(ctx: Ctx, p: GraphOutputProps) -> str:
     return _other(ctx, p)[1]
 
 
+# ---- Frames bench (CPU): a node's frames as the Frames bench made them — FB6 (D222, proto03_frames 02 §5) -----------------------------
+
+class FramesBenchProps(_Props):
+    session_id: str = Field(pattern=r"^frs_[0-9a-f]{8}$", description="The Frames bench session whose frames this node is.",
+                            json_schema_extra=decl("the session"))
+
+
+def _bench_session(root: Path, sid: str) -> Any:
+    from types import SimpleNamespace
+    from ..frames_bench import FrameStore
+    s = FrameStore(SimpleNamespace(path=Path(root))).get(sid)
+    if s is None:
+        raise ValueError(f"the Frames session {sid} is gone")
+    return s
+
+
+def _frames_bench_salt(ctx: Ctx, p: FramesBenchProps) -> str:
+    """The session's writes: written again, the node is stale and makes a new take."""
+    try:
+        s = _bench_session(ctx.root, p.session_id)
+    except ValueError:
+        return "frames:gone"
+    return f"frames:{s.id}:{s.writes}:{s.written_at}"
+
+
+def _frames_bench(ctx: Ctx, p: FramesBenchProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    """The session's frames as last written (its `out/`, the edit list applied), copied into the node's folder."""
+    s = _bench_session(ctx.root, p.session_id)
+    if not s.writes:
+        raise ValueError("the bench has not written its frames back yet")
+    src = Path(ctx.root) / "frames" / s.id / "out"
+    out = here / "out"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    paths = []
+    for i in range(s.frames):
+        shutil.copy2(src / f"{i:04d}.png", out / f"{i:04d}.png")
+        paths.append(rel(ctx, out / f"{i:04d}.png"))
+    meta = {**{k: v for k, v in inputs["frames"].meta.items() if k in ("final_id", "stage_id", "camera_id", "layer")}, "size": list(s.size), "rate": s.rate}
+    return {"out": Value(type="frames", paths=paths, meta=meta)}, {}
+
+
 # ---- the catalogue ---------------------------------------------------------------------------------------------------------------------
 
 KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("picture_asset", "Picture from the Bin", {}, {"out": "picture"}, AssetProps, make=_picture_asset, dry=_dry_asset(_picture_asset)),
     NodeKind("sequence_asset", "Sequence from the Bin", {}, {"out": "frames"}, AssetProps, make=_sequence_asset, dry=_dry_asset(_sequence_asset)),
+    NodeKind("frames_bench", "Frames bench", {"frames": "frames"}, {"out": "frames"}, FramesBenchProps, salt=_frames_bench_salt, make=_frames_bench,
+             dry=lambda ctx, p, inputs: {"out": Value(type="frames", meta=dict(inputs["frames"].meta))}, offered=False),   # FB6
     NodeKind("picture_to_clip", "Picture to clip", {"start": "picture", "end": "picture"}, {"out": "clip"}, PictureToClipProps, gpu=True,
              optional=frozenset({"end"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
              dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f, _ in _keys(i)}}),

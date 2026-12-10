@@ -1892,7 +1892,8 @@ export interface paths {
         put?: never;
         /**
          * Frames Open
-         * @description A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`).
+         * @description A session opened from Post: a layer's own frames at once; the stack from a layer down by a queued render (`frames_open`). FB6: a
+         *     Post-graph node's frames or a Bin clip, at once.
          */
         post: operations["frames_open_frames_post"];
         delete?: never;
@@ -10451,18 +10452,31 @@ export interface components {
         };
         /**
          * FrameSource
-         * @description Where the frames came from, and so where they go back.
+         * @description Where the frames came from, and so where they go back (02 §5): Post's stack at a layer or a layer (FB0); FB6: a Post-graph node's
+         *     output (`graph_id`, `node_id`), a Clay take of a shot (`shot_id`, `version`, `clip_id`) or a Bin clip (`asset_id`, `clip_id`).
          */
         FrameSource: {
+            /** Asset Id */
+            asset_id: string | null;
+            /** Clip Id */
+            clip_id: string | null;
             /** Final Id */
-            final_id: string;
+            final_id: string | null;
+            /** Graph Id */
+            graph_id: string | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "post_below" | "post_layer";
+            kind: "post_below" | "post_layer" | "graph_node" | "clay_take" | "bin_clip";
             /** Layer Id */
-            layer_id: string;
+            layer_id: string | null;
+            /** Node Id */
+            node_id: string | null;
+            /** Shot Id */
+            shot_id: string | null;
+            /** Version */
+            version: string | null;
         };
         /** FramesBody */
         FramesBody: {
@@ -10471,10 +10485,16 @@ export interface components {
         };
         /** FramesOpenBody */
         FramesOpenBody: {
+            /** Asset Id */
+            asset_id?: string | null;
             /** Final Id */
-            final_id: string;
+            final_id?: string | null;
+            /** Graph Id */
+            graph_id?: string | null;
             /** Layer Id */
-            layer_id: string;
+            layer_id?: string | null;
+            /** Node Id */
+            node_id?: string | null;
             /**
              * Scope
              * @description Everything from the layer down as Post shows it (a step's input), or the layer's own frames (written back as a take of it, under its matte).
@@ -10482,6 +10502,13 @@ export interface components {
              * @enum {string}
              */
             scope?: "below" | "layer";
+            /**
+             * Source
+             * @description Post (a layer of its composition); FB6: a Post-graph node's frames, or a clip of the Bin (a shot's take opens as that take).
+             * @default post
+             * @enum {string}
+             */
+            source?: "post" | "graph_node" | "bin_clip";
         };
         /** FramesWritten */
         FramesWritten: {
@@ -10491,7 +10518,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "step" | "take";
+            kind: "step" | "take" | "clip" | "node";
             session: components["schemas"]["FrameSession"];
         };
         /** Freed */
@@ -10669,6 +10696,11 @@ export interface components {
             label: string;
             /** Name */
             name: string;
+            /**
+             * Offered
+             * @default true
+             */
+            offered?: boolean;
             /** Optional */
             optional: string[];
             /** Outputs */

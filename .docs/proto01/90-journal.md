@@ -19583,3 +19583,11 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
   - e2e 128/128 alone under `full`; the Frames scenarios 9/9 under `open`;
   - typecheck, build, lint, the audits (D65 clean again) and OpenAPI: clean.
 - No GPU job. Screenshots `proto03_frames/img/fb6-1…2`.
+
+## 2026-12-10 10:23 — PO3's test under the open variant
+
+- `test_post_detail_po3::test_detail_grows_the_post_and_a_new_draft_keeps_it` failed in CI's `open` run (found with FB6): it expected
+  Detail to queue on LTX-2.5, which is full-only (D26).
+- Under `open` it now checks what should happen there: Detail is refused ("not in this build") before anything moves, so the Post isn't
+  grown and no snapshot is kept. Under `full` it runs as before.
+- Offline: 1133 passed under `open`; the PO3 tests 3/3 under both variants. Test only, no product change.

@@ -98,6 +98,12 @@ def test_detail_grows_the_post_and_a_new_draft_keeps_it(tmp_path: Path):
         assert cl.post(f"/finals/{fid}/layers/footage/pass", json={"preset": "detail", "scope": "layer"}).status_code == 422
         # Detail from the footage down: the Post grows to the detail size first, the job queued on LTX-2.5
         r = cl.post(f"/finals/{fid}/layers/footage/pass", json={"preset": "detail", "scope": "below"})
+        if app.state.services.app.settings.variant == "open":                                     # CI's open run: LTX-2.5 is full-only (D26)
+            assert r.status_code == 422 and "not in this build" in r.text                         # refused before anything moves:
+            comp, _ = _layers(tmp_path, fid)
+            assert (comp["width"], comp["height"]) == (160, 128)                                  # the Post not grown
+            assert cl.get(f"/finals/{fid}/composition/snapshots").json()["items"] == []          # and no snapshot kept for it
+            return
         assert r.status_code == 200, r.text
         job = cl.get(f"/jobs/{r.json()['job_id']}").json()
         assert job["recipe"]["model_id"] == "ltx25-distilled-bf16" and job["recipe"]["preset"] == "detail" and job["recipe"]["scope"] == "below"

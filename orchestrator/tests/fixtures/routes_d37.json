@@ -307,6 +307,7 @@
  "POST /story/shot-templates",
  "POST /story/shot-templates/{tid}/use",
  "POST /story/shots",
+ "POST /story/shots/{sid}/copy",
  "POST /story/shots/{sid}/versions",
  "POST /story/shots/{sid}/versions/{vid}/animatic",
  "POST /story/shots/{sid}/versions/{vid}/draft",

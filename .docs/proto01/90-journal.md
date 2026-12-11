@@ -19659,3 +19659,18 @@ the shot rail's order; nothing else") needs no code: its two parts were built by
 
 Marked ✓ in proto02 03. Next: RS7, to be re-planned around proto03's graphs (each shot's Draft and Post graphs are its processing record,
 and K8b's Library reuses groups as copies), with the author's word on what *Copy to other shots* copies before any code.
+
+## 2026-12-11 10:36 — RS7 re-planned (D225) and RS7a: a Post's own work copied to other shots
+
+- **D225 (the author's three answers).** *Copy to other shots…* copies the Draft graph and the Post, each by a tick. The Post's AI steps
+  arrive owed. A picked shot with its own work keeps a snapshot first, and the copied parts replace its own. Proto03's graphs are the
+  record RS7 first asked for. Plan: proto02 08 §7.21 (RS7a–d).
+- **Checked on the real EffectCraft first (CPU).** The clipboard empties when another project opens, but `file.importProject` brings
+  the source in. `edit.copy` / `edit.paste` and `effect.copy` / `effect.paste` (keys with them) then cross between its comp and the
+  target's. `project.delete` removes the imported comp and `file.removeUnusedFootage` sweeps the rest.
+- **RS7a built.** `POST /story/shots/{sid}/copy` with `CompositionStore.copy_post`, as in §7.21 (a target without a Post gets one from
+  its take).
+- **Checks:** offline 1140 passed under `full` and `open` (`test_shot_copy_rs7a`; the route snapshot +1); the same scenario on the real
+  EffectCraft (`engine/spikes/rs7a_real.py`): held; the audits clean; API types regenerated. No UI yet, no GPU job.
+- **Next, RS7b.** The owed steps need two calls first: a Post graph cannot be composed with an unmade node in its chain, and Widen and
+  Frames steps have no node kind.

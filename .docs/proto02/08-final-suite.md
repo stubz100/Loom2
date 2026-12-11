@@ -654,3 +654,22 @@ then move layers between the two comps, and `effect.copy` / `effect.paste` move 
 **Checked by:** offline tests per sub-wave on the fake EffectCraft and the fake engine; the real EffectCraft for RS7a's copy (a grade, a
 layer by hand with keys, a draft layer's effects, between two shots); Vitest and e2e for the sheet; screenshots. No GPU job: nothing copied
 runs.
+
+**RS7a built (2026-12-11 10:36).** `POST /story/shots/{sid}/copy` {to, post} (`draft` refused until RS7c) and `CompositionStore.copy_post`:
+- the source is the shot's Post (its newest final with a composition, the version in use's first); a target without one gets it from its
+  take in use (as *Compose the take*), else it is skipped and said;
+- in the target: a snapshot first (*before a copy from ‹shot›*); its own layers by hand go; the effects on each matched draft layer go;
+  the source's project imported, its layers by hand pasted on top in their order (keys, masks, effects with them), each draft layer's
+  effects pasted onto the matching one (footage, plate, shadows by kind; a character or prop by its profile); the imported comp deleted,
+  the unused footage swept;
+- a picture or clip added by hand is copied under the target's `added/`; a pasted layer showing the source's own frames (a duplicate of its
+  draft) is removed and listed; a source layer with effects whose character is not in the target is listed;
+- the output settings copied; `Composition.copied_from` remembers the source.
+Checked: offline `test_shot_copy_rs7a` (the grade with its look on top, the blur replacing the target's own effect, the target's layer by
+hand gone, the duplicate listed, the output rate, the snapshot, a Post made from a take, the skips and refusals), and the same scenario on
+the real EffectCraft (`engine/spikes/rs7a_real.py`, CPU): every check held. No UI yet (RS7d).
+
+**What RS7b found (to settle before its build).** A Post graph cannot be composed while a node of its chain was never made
+(`nodegraph.chain` refuses), so owed steps can sit in the target's Post graph only as nodes the composition does not show yet (its
+*behind* list) until they are run. A target made before the graphs needs *Make it a graph…* first. Widen and the Frames bench's steps
+have no node kind (Make it a graph leaves them as they are), so they would be listed, not copied.

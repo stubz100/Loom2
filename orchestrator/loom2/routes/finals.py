@@ -1767,6 +1767,113 @@ def _shot_frame(ws, ec, shot_id: str, not_final: str) -> bytes:
         return buf.getvalue()
 
 
+class ShotCopy(BaseModel):
+    """RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a); the Draft graph comes with RS7c."""
+    to: list[str] = Field(min_length=1, max_length=200, description="The shots copied into (the Flow's shots ticked).")
+    post: bool = Field(True, description="The Post's own work: the Colour grade and every layer's effects, the layers added by hand, the output settings.")
+    draft: bool = Field(False, description="The Draft graph (RS7c).")
+
+
+class ShotCopied(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    shot_id: str
+    name: str
+    copied: list[str] = Field(default_factory=list)   # what came in
+    listed: list[str] = Field(default_factory=list)   # what did not, and why (to redo by hand)
+    skipped: str | None = None                        # the shot left as it was, and why
+    post_made: bool = False                           # its Post made from its take in use to receive the copy
+
+
+class ShotCopyReport(BaseModel):
+    items: list[ShotCopied]
+
+
+def _post_of(ws: Any, shot_id: str) -> Final | None:
+    """A shot's Post: its newest final with a composition (the version in use's first)."""
+    from ..story import StoryStore
+    cs = CompositionStore(ws)
+    sh = StoryStore(ws).shot(shot_id)
+    mine = [x for x in FinalStore(ws).list() if x.shot_id == shot_id and cs.get(x) is not None]
+    if not mine:
+        return None
+    here = [x for x in mine if sh is not None and (x.shot_version or sh.current) == sh.current]
+    return max(here or mine, key=lambda x: x.created_at)
+
+
+def copy_match(src: Final, tgt: Final) -> dict[str, str]:
+    """RS7a: the source Post's draft layers onto the target's — the footage, the plate and the shadows by kind; a character or a prop by
+    who it is (its profile), each target layer taken once."""
+    from ..compositions import DRAFT_KINDS
+    out: dict[str, str] = {}
+    free = [x for x in tgt.layers if x.kind in DRAFT_KINDS]
+    for sl in (x for x in src.layers if x.kind in DRAFT_KINDS):
+        hit = next((t for t in free if t.kind == sl.kind and (sl.kind not in ("figure", "prop") or (sl.profile_id and t.profile_id == sl.profile_id))), None)
+        if hit is not None:
+            out[sl.id] = hit.id
+            free.remove(hit)
+    return out
+
+
+@router.post("/story/shots/{sid}/copy", response_model=ShotCopyReport)
+async def shot_copy(svc: Svc, sid: str, body: ShotCopy):
+    """RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7a — the Post's own work: into each picked shot's Post (made from its take in
+    use when it has none), a snapshot kept first, its own work replaced; the output settings copied; what could not come listed."""
+    from ..story import StoryStore
+    ws, _, _ = svc.require_project()
+    if body.draft:
+        raise HTTPException(422, "copying the Draft graph is not built yet (RS7c)")
+    if not body.post:
+        raise HTTPException(422, "tick what to copy: the Post")
+    ec = svc.effectcraft
+    if ec is None:
+        raise HTTPException(503, "EffectCraft is not available")
+    story, store, cs = StoryStore(ws), FinalStore(ws), CompositionStore(ws)
+    s = await asyncio.to_thread(story.shot, sid)
+    if s is None:
+        raise HTTPException(404, f"no shot {sid}")
+    src = await asyncio.to_thread(_post_of, ws, sid)
+    if src is None:
+        raise HTTPException(422, f"{s.name} has no Post to copy (Post › Compose the take, or the layered build)")
+    out: list[dict[str, Any]] = []
+    for tid in dict.fromkeys(body.to):
+        t = await asyncio.to_thread(story.shot, tid)
+        rep: dict[str, Any] = {"shot_id": tid, "name": t.name if t else tid}
+        if t is None or tid == sid:
+            out.append({**rep, "skipped": "no such shot" if t is None else "the shot copied from"})
+            continue
+        tf = await asyncio.to_thread(_post_of, ws, tid)
+        if tf is None:                                                   # its Post made from its take in use, as Compose the take does
+            v = next((x for x in t.versions if x.id == t.current), None)
+            if v is None or not v.clip_id:
+                out.append({**rep, "skipped": "no Post and no take in use to make one from"})
+                continue
+            try:
+                made = await final_from_take(svc, FromTake(shot_id=tid, version=v.id))
+                tf = await asyncio.to_thread(store.get, made["id"])
+                await asyncio.to_thread(cs.make, tf, ec)
+                rep["post_made"] = True
+            except HTTPException as e:
+                out.append({**rep, "skipped": f"its Post could not be made: {e.detail}"})
+                continue
+            except EffectCraftError as e:
+                out.append({**rep, "skipped": f"its Post could not be made: {e}"})
+                continue
+        try:
+            c, listed = await asyncio.to_thread(cs.copy_post, tf, ec, src, copy_match(src, tf), f"before a copy from {s.name}")
+            await asyncio.to_thread(store.set_render, tf.id, src.render)
+        except (KeyError, ValueError) as e:
+            out.append({**rep, "skipped": str(e)})
+            continue
+        except EffectCraftError as e:
+            out.append({**rep, "skipped": f"EffectCraft: {e}"})
+            continue
+        rep["copied"] = [f"the Post's own work from {s.name}", "the output settings"]
+        rep["listed"] = listed
+        out.append(rep)
+        svc.hub.broadcast("final.updated", {"id": tf.id, "revision": tf.revision})
+    return {"items": out}
+
+
 @router.get("/finals/{fid}/composition/match", response_model=MatchShots)
 async def composition_match_shots(svc: Svc, fid: str):
     """PO6b (F10): the shots *Match to* offers — every other shot with a Post, else a clip in use (what the match would read)."""

@@ -5258,6 +5258,27 @@ export interface paths {
         patch: operations["shot_patch_story_shots__sid__patch"];
         trace?: never;
     };
+    "/story/shots/{sid}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Copy
+         * @description RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7a — the Post's own work: into each picked shot's Post (made from its take in
+         *     use when it has none), a snapshot kept first, its own work replaced; the output settings copied; what could not come listed.
+         */
+        post: operations["shot_copy_story_shots__sid__copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/graph": {
         parameters: {
             query?: never;
@@ -8044,6 +8065,10 @@ export interface components {
              * @default Final
              */
             comp: string;
+            /** Copied From */
+            copied_from: {
+                [key: string]: unknown;
+            } | null;
             /** Edited At */
             edited_at: string;
             /** Effectcraft */
@@ -17381,6 +17406,52 @@ export interface components {
             guide_s: number;
             /** Items */
             items: components["schemas"]["ShotCard"][];
+        };
+        /** ShotCopied */
+        ShotCopied: {
+            /** Copied */
+            copied: string[];
+            /** Listed */
+            listed: string[];
+            /** Name */
+            name: string;
+            /**
+             * Post Made
+             * @default false
+             */
+            post_made: boolean;
+            /** Shot Id */
+            shot_id: string;
+            /** Skipped */
+            skipped: string | null;
+        };
+        /**
+         * ShotCopy
+         * @description RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a); the Draft graph comes with RS7c.
+         */
+        ShotCopy: {
+            /**
+             * Draft
+             * @description The Draft graph (RS7c).
+             * @default false
+             */
+            draft?: boolean;
+            /**
+             * Post
+             * @description The Post's own work: the Colour grade and every layer's effects, the layers added by hand, the output settings.
+             * @default true
+             */
+            post?: boolean;
+            /**
+             * To
+             * @description The shots copied into (the Flow's shots ticked).
+             */
+            to: string[];
+        };
+        /** ShotCopyReport */
+        ShotCopyReport: {
+            /** Items */
+            items: components["schemas"]["ShotCopied"][];
         };
         /** ShotCreate */
         ShotCreate: {
@@ -30344,6 +30415,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_copy_story_shots__sid__copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotCopy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotCopyReport"];
                 };
             };
             /** @description Validation Error */

@@ -185,6 +185,88 @@ class Fake:
                     it["frameRate"] = float(p["frameRate"])
                 out.append({"item": it["id"], "frameRate": it.get("frameRate"), "frames": 0})
             return {"items": out}
+        if cid == "file.importProject":                                 # RS7a: another project's items and comps, new ids, in a folder of their own
+            self.edit()
+            other = json.loads(Path(p["path"]).read_text(encoding="utf-8"))
+            folder = self.nid()
+            self.p["items"][str(folder)] = {"id": folder, "name": Path(p["path"]).name, "type": "Folder"}
+            ids = {int(k): self.nid() for k in other["items"]}
+            made = []
+            for k, it in other["items"].items():
+                new = dict(it, id=ids[int(k)], parent=folder)
+                if new.get("path") and not Path(new["path"]).is_absolute():   # as the engine: its media found beside the file it came in
+                    new["path"] = str((Path(p["path"]).parent / new["path"]).resolve())
+                self.p["items"][str(new["id"])] = new
+                made.append(new["id"])
+            comps = []
+            for k, c in other["comps"].items():
+                nc = json.loads(json.dumps(c))
+                nc["id"] = ids.get(int(k), self.nid())
+                for l in nc["layers"]:
+                    l["id"] = self.nid()
+                    if l.get("item") is not None:
+                        l["item"] = ids.get(int(l["item"]), l["item"])
+                self.p["comps"][str(nc["id"])] = nc
+                comps.append({"id": nc["id"], "name": nc["name"]})
+            return {"comps": comps, "folder": folder, "items": made, "missingMedia": [], "primaryComp": comps[0]["id"] if comps else None, "rootComps": [x["id"] for x in comps], "warnings": []}
+        if cid == "edit.copy":                                          # RS7a: layers to the clipboard (the active comp's)
+            c = self.comp(p.get("comp"))
+            self.clip = {"layers": [json.loads(json.dumps(l)) for l in c["layers"] if l["id"] in [int(x) for x in p.get("layers") or []]]}
+            return len(self.clip["layers"])
+        if cid == "edit.paste":                                         # … pasted on top in their order (new ids)
+            layers = (getattr(self, "clip", None) or {}).get("layers")
+            if not layers:
+                raise ValueError("command `edit.paste` is not available right now: the clipboard is empty")
+            self.edit()
+            c = self.comp(p.get("comp"))
+            made = []
+            for l in reversed(layers):
+                nl = json.loads(json.dumps(l))
+                nl["id"] = self.nid()
+                c["layers"].insert(0, nl)
+                made.insert(0, nl["id"])
+            return made
+        if cid == "effect.copy":                                        # RS7a: a layer's effects (by index) to the clipboard
+            l = self.layer(self.comp(p.get("comp")), p["layer"])
+            refs = p.get("effects") or ([p["effect"]] if "effect" in p else [])
+            self.clip = {"effects": [json.loads(json.dumps(l["effects"][int(r) - 1])) for r in refs]}
+            return {"effects": len(self.clip["effects"])}
+        if cid == "effect.paste":
+            fx = (getattr(self, "clip", None) or {}).get("effects")
+            if not fx:
+                raise ValueError("invalid parameters for `effect.paste`: no effects on the clipboard")
+            self.edit()
+            out = []
+            for l in self.layers_of(p):
+                for e in fx:
+                    ne = json.loads(json.dumps(e))
+                    ne["uid"] = self.nid()
+                    l["effects"].append(ne)
+                    out.append(ne["uid"])
+            return {"effects": out}
+        if cid == "project.delete":                                     # RS7a: items (a folder with its contents), and the layers that use them
+            self.edit()
+            gone = {int(x) for x in p.get("items") or []}
+            grew = True
+            while grew:
+                more = {int(k) for k, it in self.p["items"].items() if it.get("parent") in gone} - gone
+                grew, gone = bool(more), gone | more
+            for k in list(self.p["items"]):
+                if int(k) in gone:
+                    del self.p["items"][k]
+            for k in list(self.p["comps"]):
+                if int(k) in gone:
+                    del self.p["comps"][k]
+            for c in self.p["comps"].values():
+                c["layers"] = [l for l in c["layers"] if l.get("item") not in gone]
+            return len(gone)
+        if cid == "file.removeUnusedFootage":
+            self.edit()
+            used = {l.get("item") for c in self.p["comps"].values() for l in c["layers"]}
+            gone = [k for k, it in self.p["items"].items() if it.get("type") in ("Footage", "Solid") and int(k) not in used]
+            for k in gone:
+                del self.p["items"][k]
+            return len(gone)
         if cid == "layer.select":                                        # D118 (AE4b): a selection the next edit.clear removes
             self.sel_layers = [int(x) for x in p.get("layers") or []]
             return self.sel_layers

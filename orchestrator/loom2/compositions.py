@@ -81,6 +81,7 @@ class Composition(BaseModel):
     processing_jobs: dict[str, str] = Field(default_factory=dict)  # … and the job whose frames its footage shows (another job: replace)
     processing_stale: dict[str, bool] = Field(default_factory=dict)   # computed on read: the layers below changed since it was rendered
     graph_id: str | None = None                    # K4d: the Post graph it was written from
+    copied_from: dict[str, Any] | None = None      # RS7a (D225): the Post whose own work was last copied in — {shot_id, final_id, revision, at}
     graph_behind: list[str] = Field(default_factory=list)   # computed on read: the graph's nodes it no longer shows as they stand (a new take,
                                                    #   a step added or gone, the draft rendered again) — written again, they come in
     size: dict[str, int] | None = None             # D206 (PO3): the Post's size when it grew past the draft's for Detail (None: the draft's)
@@ -1171,6 +1172,115 @@ class CompositionStore:
         out = [e for e in (items if isinstance(items, list) else []) if str(e.get("name", "")).lower() in wanted or str(e.get("id", "")).lower() in wanted]
         order = {n.strip().lower(): i for i, n in enumerate(names)}
         return sorted(out, key=lambda e: order.get(str(e.get("name", "")).lower(), order.get(str(e.get("id", "")).lower(), 999)))
+
+    # ---- RS7a (D225): another shot's Post's own work copied in ------------------------------------
+    @staticmethod
+    def hand_layers(c: Composition, engine: dict[int, dict]) -> list[int]:
+        """PO2b's layers by hand: the engine layers that are no draft layer (nor a character's matte), no step and no line — top first."""
+        own = {x for cl in c.layers for x in (cl.layer, cl.matte) if x is not None} | set(c.processing.values()) | {a.layer for a in c.audio}
+        return [i for i in sorted(engine, key=lambda i: int(engine[i].get("index") or 0)) if i not in own]
+
+    @staticmethod
+    def _effects_of(ec: EffectCraft, comp: Any, lid: int) -> int:
+        tree = ec.tool("get_layer", {"layer": lid, "comp": comp, "depth": 3}).get("properties") or {}
+        g = next((x for x in (tree.get("children") or []) if x.get("path") == "effects"), None)
+        return len((g or {}).get("children") or [])
+
+    @staticmethod
+    def _footage(pj: dict) -> dict[int, str]:
+        """A project file's footage items and their paths (as written: relative to the final's folder)."""
+        out = {}
+        for k, v in (pj.get("items") or {}).items():
+            kind = v.get("kind") if isinstance(v.get("kind"), dict) else {}
+            if kind.get("type") == "Footage" and kind.get("path"):
+                out[int(k)] = str(kind["path"])
+            elif v.get("type") == "Footage" and v.get("path"):              # the test double's own file
+                out[int(k)] = str(v["path"])
+        return out
+
+    @_held
+    def copy_post(self, f: Final, ec: EffectCraft, src: Final, match: dict[str, str], why: str) -> tuple[Composition, list[str]]:
+        """RS7a (D225): `src`'s Post's own work into this one, its own replaced — a snapshot kept first. The source's layers by hand go on
+        top in their order (with their keys, masks and effects; a picture or clip added from the Bin copied under this final's `added/`);
+        each draft layer's effects onto the layer `match` names (source final layer → this final's), the effects there replaced. Through
+        the engine itself: the source's project imported (`file.importProject`), copied across (`edit.copy` / `effect.copy` → paste), the
+        imported comp deleted and the footage nothing uses swept. Returns the composition and what is listed (not copied, and why)."""
+        cs = self.get(src)
+        if cs is None:
+            raise ValueError("the source shot has no Post composition to copy from")
+        listed: list[str] = []
+        ec.open(self.ecproj(src.id))
+        s_eng = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        s_hand = [int(s_eng[i]["index"]) for i in self.hand_layers(cs, s_eng)]
+        s_fx = {cl.id: (int(s_eng[cl.layer]["index"]), self._effects_of(ec, COMP_NAME, cl.layer)) for cl in cs.layers
+                if cl.kind in DRAFT_KINDS and cl.layer in s_eng}
+        names = {cl.id: cl.name for cl in cs.layers}
+        listed += [f"{names[x]}: not in this shot — its {n} effect{'s' if n != 1 else ''} not copied" for x, (_, n) in s_fx.items() if n and x not in match]
+        self.snapshot(f, ec, why)
+        c = self._open(f, ec)
+        t_eng = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        tid = ec.tool("get_comp", {"comp": COMP_NAME}).get("id")
+        gone = self.hand_layers(c, t_eng)
+        if gone:                                                           # its own layers by hand go: the copied ones replace them
+            ec.command("layer.select", {"layers": gone})
+            ec.command("edit.clear", {})
+        t_layer = {cl.id: cl.layer for cl in c.layers if cl.kind in DRAFT_KINDS}
+        for sid_, tl in match.items():                                     # the effects on a matched draft layer are replaced
+            if sid_ in s_fx and tl in t_layer:
+                for _ in range(self._effects_of(ec, COMP_NAME, t_layer[tl])):
+                    ec.command("effect.remove", {"layer": t_layer[tl], "effect": 1})
+        r = ec.command("file.importProject", {"path": str(self.ecproj(src.id))})
+        imp = int(r.get("primaryComp") or (r.get("comps") or [{}])[0].get("id"))
+        try:
+            i_eng = {int(l["index"]): int(l["id"]) for l in (ec.tool("get_comp", {"comp": imp}).get("layers") or [])}
+            hand = [i_eng[k] for k in s_hand if k in i_eng]
+            if hand:
+                ec.command("comp.open", {"comp": imp})
+                ec.command("edit.copy", {"layers": hand})
+                ec.command("comp.open", {"comp": tid})
+                ec.command("layer.select", {"layers": []})                 # nothing picked: pasted on top, in their order
+                ec.command("edit.paste", {})
+            for sid_, (index, n) in s_fx.items():
+                tl = match.get(sid_)
+                if not n or tl not in t_layer:
+                    continue
+                ec.command("comp.open", {"comp": imp})
+                ec.command("effect.copy", {"layer": i_eng[index], "effects": list(range(1, n + 1))})
+                ec.command("comp.open", {"comp": tid})
+                ec.command("effect.paste", {"layers": [t_layer[tl]]})
+        finally:
+            ec.command("comp.open", {"comp": tid})
+            ec.command("project.delete", {"items": [imp]})
+            ec.command("file.removeUnusedFootage", {})
+        c.copied_from = {"shot_id": src.shot_id, "final_id": src.id, "revision": cs.revision, "at": utc_now()}
+        c = self._edited(f, ec, c)
+        # a picture or clip added by hand in the source lives under its final's folder: copied under this one's `added/` (the project moves as
+        # one); a copy of the source's own frames (a duplicate of its draft) is no picture of this shot — its layer goes, listed
+        mine, theirs = self.folder(f.id).resolve(), self.folder(src.id).resolve()
+        moved, dropped = False, []
+        eng = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
+        for item, rel in self._footage(read_json(self.ecproj(f.id))).items():
+            at = (mine / rel).resolve() if not Path(rel).is_absolute() else Path(rel).resolve()
+            if at.is_relative_to(mine) or not at.is_relative_to(theirs):
+                continue
+            if at.is_relative_to(theirs / "added") and at.is_file():
+                d = mine / "added"
+                d.mkdir(parents=True, exist_ok=True)
+                dst = d / at.name
+                if not dst.is_file():
+                    shutil.copyfile(at, dst)
+                ec.command("file.replaceFootage", {"item": item, "path": str(dst), "sequence": False})
+                moved = True
+            else:
+                users = [i for i in eng if self._item_of_engine_layer(f, i) == item]
+                dropped += users
+                listed += [f"{eng[i]['name']}: a copy of the source shot's own frames, not copied" for i in users]
+        if dropped:
+            ec.command("layer.select", {"layers": dropped})
+            ec.command("edit.clear", {})
+        if moved or dropped:
+            c = self._edited(f, ec, c)
+        return c, listed
 
     # ---- PO6 (F10): colour at the shot — a match to another shot ------------------------------------
 

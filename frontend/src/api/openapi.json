@@ -4598,6 +4598,18 @@
             "title": "Comp",
             "type": "string"
           },
+          "copied_from": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
           "edited_at": {
             "title": "Edited At",
             "type": "string"
@@ -4760,6 +4772,7 @@
           "processing_jobs",
           "processing_stale",
           "graph_id",
+          "copied_from",
           "graph_behind",
           "size",
           "scale",
@@ -28320,6 +28333,106 @@
         "title": "ShotCards",
         "type": "object"
       },
+      "ShotCopied": {
+        "properties": {
+          "copied": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Copied",
+            "type": "array"
+          },
+          "listed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Listed",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "post_made": {
+            "default": false,
+            "title": "Post Made",
+            "type": "boolean"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          }
+        },
+        "required": [
+          "shot_id",
+          "name",
+          "copied",
+          "listed",
+          "skipped",
+          "post_made"
+        ],
+        "title": "ShotCopied",
+        "type": "object"
+      },
+      "ShotCopy": {
+        "description": "RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a); the Draft graph comes with RS7c.",
+        "properties": {
+          "draft": {
+            "default": false,
+            "description": "The Draft graph (RS7c).",
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "post": {
+            "default": true,
+            "description": "The Post's own work: the Colour grade and every layer's effects, the layers added by hand, the output settings.",
+            "title": "Post",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "The shots copied into (the Flow's shots ticked).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "To",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "ShotCopy",
+        "type": "object"
+      },
+      "ShotCopyReport": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShotCopied"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ShotCopyReport",
+        "type": "object"
+      },
       "ShotCreate": {
         "properties": {
           "camera_id": {
@@ -50902,6 +51015,59 @@
         "summary": "Shot Patch",
         "tags": [
           "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/copy": {
+      "post": {
+        "description": "RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7a — the Post's own work: into each picked shot's Post (made from its take in\nuse when it has none), a snapshot kept first, its own work replaced; the output settings copied; what could not come listed.",
+        "operationId": "shot_copy_story_shots__sid__copy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotCopy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotCopyReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Copy",
+        "tags": [
+          "finals"
         ]
       }
     },

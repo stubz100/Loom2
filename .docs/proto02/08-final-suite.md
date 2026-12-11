@@ -649,7 +649,7 @@ then move layers between the two comps, and `effect.copy` / `effect.paste` move 
 | **RS7a** ✓ | **The copy's route and the Post's hand work.** `POST /story/shots/{sid}/copy` {to, draft, post}: a report per picked shot (copied, listed to redo, skipped with why). Post: the source's Post (its newest final with a composition); the target's, else one made from its take in use, else listed. The target's snapshot first. In the target's project, its own layers by hand and the effects on its draft layers go; the source's layers by hand are pasted at the top in their order, and each draft layer's effects are pasted onto the target's matching layer (the footage, the plate, the shadows; a character's layer by who it is, unmatched listed). The output settings are copied. `Composition.copied_from` remembers the source. | no |
 | **RS7b** ✓ | **The Post's AI steps, owed.** The source's steps (from its Post graph; a Post made before the graphs: *Make it a graph…* first) become nodes of the target's Post graph with their settings and no takes, chained in the same order; nothing runs. A step whose pick lies in the picture (Repair's area, Face's person, Lip-sync's speaker) is listed to redo; Widen keeps its sides. The Post shows them owed, run by the author one at a time. | no |
 | **RS7c** ✓ | **The Draft graph.** The source's Draft graph copied into the target version, bound to the target: its scene's passes, its stage and camera, each character's nodes onto the same character's figure (unmatched listed first), the source shot's own pictures (its stills, its depth) listed to remake. No takes. The target's earlier Draft graph is kept (the version remembers it, as a snapshot), and the copy remembers its source (Q6). | no |
-| **RS7d** | **The place.** *Copy to other shots…* on a shot's right-click in the shot rail (Clay and Post) and in Shots: a sheet listing the Flow's shots to tick, the two ticks Draft and Post, *Copy ▶*, then the report (copied · to redo · skipped). | no |
+| **RS7d** ✓ | **The place.** *Copy to other shots…* on a shot's right-click in the shot rail (Clay and Post) and in Shots: a sheet listing the Flow's shots to tick, the two ticks Draft and Post, *Copy ▶*, then the report (copied · to redo · skipped). | no |
 
 **Checked by:** offline tests per sub-wave on the fake EffectCraft and the fake engine; the real EffectCraft for RS7a's copy (a grade, a
 layer by hand with keys, a draft layer's effects, between two shots); Vitest and e2e for the sheet; screenshots. No GPU job: nothing copied
@@ -712,3 +712,16 @@ figure with its reference, pose, window and start; the man's left out and the Ov
 Quay's, the sheet kept, the still listed; Redraw on Quay's scene with Nora only; Repair owed; no takes; Quay's draft kept and replaced in
 place, its Post graph reading it; the lineage kept through an edit; Pier given a draft, its scene passes listed; a final version left;
 the refusals). No GPU job. No UI yet (RS7d).
+
+**RS7d built (2026-12-11 13:20).** *Copy to other shots…* (`shots.copy`) is on a shot's right-click on the shot rail (Clay and Post
+share it) and on Shots' storyboard cards, and as *Copy to…* in Shots' header. It acts on the shot right-clicked, else the shot open.
+Its sheet (`CopyShotsSheet`):
+- lists the Flow's shots in route order, then those on no route, with the source greyed;
+- has the two ticks, Draft (offered only when the source's version in use has a Draft graph) and Post, with All and None;
+- shows the count, and *Copy ▶* is enabled once a shot and a tick are picked;
+- after the copy, shows the report per shot: what came, the list to redo, or *skipped* with why. A refusal (no Post to copy) stays in
+  the sheet.
+Its explanation is behind the title's ?. The shots are reloaded after a copy.
+Checked: Vitest `copyShots.test` (3: the shot right-clicked or open, the Draft tick, the body posted, the report, a refusal, nothing
+sent with nothing ticked); e2e *Copy to other shots (RS7d)* (the rail's right-click, the sheet, the Draft copied into the shot ticked,
+the report, the graph remembering its source; screenshots `rs7d-copy-sheet`, `rs7d-copy-report`). RS7 is done.

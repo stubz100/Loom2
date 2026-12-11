@@ -6,6 +6,7 @@ import { CommandButton } from '../../frame/CommandButton'
 import { showMenu } from '../../frame/ContextMenu'
 import type { MenuItem } from '../../frame/commands'
 import { useStory } from '../../suites/story/storyStore'
+import { forShot } from '../shots/copyShots'
 import { useRouteRows } from '../shots/scene'
 import { useClay } from './clayStore'
 import { railLayout, railState, type RailItem } from './railLayout'
@@ -14,7 +15,8 @@ const SHOT_W = 150, LOGIC_W = 22, GAP = 14, ROW_H = 28
 
 const STATE_WORD = { none: 'no scene yet', scene: 'a scene', animatic: 'an animatic', processed: 'processed — a take in use', final: 'final' } as const
 
-const MENU = (): MenuItem[] => [{ cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true }, { cmd: 'story.shot.delete' }]
+const MENU = (shotId?: string): MenuItem[] => [{ cmd: 'clay.shot.new' }, { cmd: 'shots.new.same' }, { sep: true },
+  ...(shotId ? [{ cmd: 'shots.copy', on: forShot(shotId) }, { sep: true } as const] : []), { cmd: 'story.shot.delete' }]   // RS7d: Copy to other shots…
 
 /** PO0 (D204): Post shows the same rail — `open` and `onPick` are its shot and its opener (Clay's bench by default). */
 export function ShotRail({ open: shown, onPick, testId = 'clay-shot-rail' }: { open?: string | null; onPick?: (shotId: string) => void; testId?: string } = {}) {
@@ -58,7 +60,7 @@ export function ShotRail({ open: shown, onPick, testId = 'clay-shot-rail' }: { o
           return (
             <button key={x.id} type="button" className={`c-rail-shot${open === s.id ? ' active' : ''}${x.loose ? ' loose' : ''}`} style={{ left: b.x, top: b.y + 2, width: SHOT_W }}
               data-id={s.id} data-state={state} title={`${r ? `${r.n} · ` : ''}${label} — ${STATE_WORD[state]}${x.loose ? ' · not on a route' : ''}`}
-              onClick={() => pick(x)} onContextMenu={(e) => { e.stopPropagation(); void go(s.id).then(() => undefined); showMenu(e, MENU()) }}>
+              onClick={() => pick(x)} onContextMenu={(e) => { e.stopPropagation(); void go(s.id).then(() => undefined); showMenu(e, MENU(s.id)) }}>
               <i className={`c-rail-dot ${state}`} aria-hidden="true" /><b>{r ? r.n : '·'}</b> <span>{label}</span>
             </button>
           )

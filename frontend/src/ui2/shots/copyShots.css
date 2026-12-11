@@ -1,0 +1,17 @@
+/* RS7d (D225): the Copy to other shots sheet */
+.modal.copy-shots { min-width: 460px; max-width: 620px; }
+.copy-shots .cs-what { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.copy-shots .cs-what .spacer { flex: 1; }
+.copy-shots .cs-shots { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; }
+.copy-shots .cs-shots li label { display: block; padding: 3px 4px; border-radius: var(--radius); cursor: pointer; }
+.copy-shots .cs-shots li label:hover { background: var(--bg3, rgba(127, 127, 127, 0.12)); }
+.copy-shots .cs-shots li label.self { color: var(--fg3); cursor: default; }
+.copy-shots .cs-error { color: var(--error); margin: 10px 0 0; }
+.copy-shots .foot { align-items: center; }
+.copy-shots .cs-count { margin-right: auto; color: var(--fg2); }
+.copy-shots .cs-report { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.copy-shots .cs-report > li[data-state='skipped'] { color: var(--fg2); }
+.copy-shots .cs-skipped { color: var(--warn); }
+.copy-shots .cs-copied { color: var(--fg2); }
+.copy-shots .cs-redo { margin: 4px 0 0 18px; padding: 0; color: var(--fg); }
+.copy-shots .cs-redo li { margin: 2px 0; }

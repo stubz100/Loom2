@@ -251,12 +251,14 @@ export function startShots(): () => void {
     const path = pj?.open ? (pj as { path?: string }).path ?? 'open' : null
     if (!path || path === opened) return
     opened = path
-    const st = useStory.getState(), from = placeOfHash(location.hash), n = opens
+    const st = useStory.getState(), from = placeOfHash(location.hash), n = opens, picked = st.shotId
     void Promise.all([st.loadFlow(), st.loadShots(), st.loadProfiles()]).then(() => {
       void useStory.getState().loadBoard()
       const sh = useShots.getState()
       if (opens !== n) return                                           // a shot opened or a level picked meanwhile (the rail's Performance while a big
                                                                         // project loaded) — the hash read at the start no longer sends it back to the Flow
+      const now = useStory.getState().shotId                            // RS7d (the recurring e2e race): a shot picked elsewhere meanwhile (Clay's rail
+      if (now && now !== picked && now !== from?.shot) return           //   while the lists loaded) wins over the hash read at the start
       if (layerFromHash(location.hash) !== 'shots') return               // RS5: the author left Shots meanwhile (Open in Clay ▸, another tab): its place is theirs
       const bare = location.hash.slice(1) === 'shots' || location.hash.slice(1) === 'shots/'   // the layer's tab, from another layer
       if (from?.shot && useStory.getState().shots.some((x) => x.id === from.shot)) {

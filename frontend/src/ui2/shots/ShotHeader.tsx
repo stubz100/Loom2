@@ -106,7 +106,7 @@ export function ShotHeader() {
     <div className="w-head s-ledger-head" data-testid="shots-header">
       <div className="w-head-row"><MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shotMenu} text />
         {v.state === 'final' && <span className="badge" title="The shot is marked final in Post">final</span>}
-        <span className="spacer" /><CommandButton id="shots.openInClay" text label="Open in Clay ▸" className="primary" /></div>
+        <span className="spacer" /><CommandButton id="shots.copy" text label="Copy to…" /><CommandButton id="shots.openInClay" text label="Open in Clay ▸" className="primary" /></div>
       <div className="w-field"><span>description</span><span className="w-val s-desc" data-testid="shots-description">{node?.text?.trim() || 'none yet'}</span></div>
       <div className="w-field"><span>lines</span>
         {lines.length ? <ol className="s-line-list" data-testid="shots-lines">{lines.map((l, i) => (

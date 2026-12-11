@@ -12,6 +12,7 @@ import { Dock } from '../frame/Dock'
 import { ErrorBoundary } from '../frame/ErrorBoundary'
 import { HelpOverlay } from '../frame/HelpOverlay'
 import { ModelsSheet } from '../frame/ModelsSheet'
+import { CopyShotsSheet } from './shots/CopyShotsSheet'
 import { ProjectDialog } from '../frame/ProjectDialog'
 import { SettingsModal } from '../frame/SettingsModal'
 import { applyTheme } from '../frame/theme'
@@ -90,6 +91,7 @@ export function Shell() {
       {helpOpen && <HelpOverlay />}
       <ModelsSheet />
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
+      <CopyShotsSheet />{/* RS7d (D225): Copy to other shots… */}
       <AskDialog />
       <LicencePrompt />{/* D199: asked once at startup */}
       <KeyHosts />

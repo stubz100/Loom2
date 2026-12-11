@@ -19707,3 +19707,20 @@ and K8b's Library reuses groups as copies), with the author's word on what *Copy
   - the frontend typecheck and build clean, with the API types regenerated (`Graph.copied_from`);
   - settings, exposure, model-literal and agent-doc audits clean.
 - No UI yet (RS7d), no GPU job.
+
+## 2026-12-11 13:16 — RS7d: the Copy to other shots sheet; RS7 done; the Shots race fixed
+
+- **Built** as proto02 08 §7.21 says (its *RS7d built* note has the detail). *Copy to other shots…* is on a shot's right-click on the
+  shot rail (Clay, Post) and on Shots' storyboard, and as *Copy to…* in Shots' header. Its sheet lists the Flow's shots to tick, with the
+  Draft tick (only when the shot has a Draft graph) and the Post tick, *Copy ▶*, then the report per shot (copied · to redo · skipped).
+  RS7 (D225) is done: RS7a–d.
+- **The recurring e2e race** (*Shots in the new shell*, recorded 2026-12-10 and 11:02): when Shots starts, it reads the shot from the
+  address and waits for the lists. Under load they came back after the author had already picked another shot on Clay's rail, and the
+  address's shot (Quay) was opened over it. Only Shots' own opens counted as "meanwhile". Now a shot picked anywhere meanwhile wins
+  (`startShots`).
+- **Checks:**
+  - Vitest 927 passed (`copyShots.test`, 3);
+  - e2e 131/131 in a full run alone, twice: before the race fix and after it;
+  - typecheck, build and lint clean;
+  - the offline suite unchanged since RS7c (no server change).
+- No GPU job.

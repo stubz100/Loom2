@@ -5643,6 +5643,36 @@ test("a shot's forms are its own (RS4c, D197 PG9): the Still's words written on 
   expect(await kept(b.shot_id)).toBeNull()                                                                     // opening a shot writes nothing
 })
 
+test("Copy to other shots (RS7d, D225): a shot's right-click on the rail opens the sheet, its Draft copied into the shot ticked, the report says what came", async ({ page }) => {
+  test.setTimeout(90_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Copy A ${tag}`, scene: 'new' })
+  const b = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Copy B ${tag}`, after: a.id, scene: 'new' })
+  type V = { draft_graph_id: string | null }
+  await api('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, { starter: 'empty' })
+  await openShell(page, `clay/shot/${a.shot_id}`)
+  await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Copy A ${tag}`, { timeout: 20_000 })
+  await contextChoose(page, page.locator(`.c-rail-shot[data-id="${a.shot_id}"]`), 'Copy to other shots…')
+  const sheet = page.locator('[data-testid="copy-shots"]')
+  await expect(sheet).toBeVisible()
+  await expect(sheet.locator('input[data-copy="draft"]')).toBeChecked()                                     // it has a Draft graph
+  await expect(sheet.locator(`input[data-shot="${a.shot_id}"]`)).toBeDisabled()                            // the shot copied from
+  await sheet.locator('input[data-copy="post"]').uncheck()                                                  // no Post yet: the Draft only
+  await expect(page.locator('[data-testid="copy-go"]')).toBeDisabled()                                      // nothing ticked yet
+  await sheet.locator(`input[data-shot="${b.shot_id}"]`).check()
+  await page.screenshot({ path: 'node_modules/.e2e/rs7d-copy-sheet.png' })
+  await page.locator('[data-testid="copy-go"]').click()
+  const item = sheet.locator(`[data-testid="copy-report"] li[data-id="${b.shot_id}"]`)
+  await expect(item).toHaveAttribute('data-state', 'copied', { timeout: 15_000 })
+  await expect(item).toContainText(`the Draft graph from Copy A ${tag}`)
+  await page.screenshot({ path: 'node_modules/.e2e/rs7d-copy-report.png' })
+  const gid = (await api<{ versions: V[] }>('GET', `/story/shots/${b.shot_id}`)).versions[0].draft_graph_id
+  expect(gid).toBeTruthy()                                                                                   // B had none: one made
+  expect((await api<{ copied_from: { shot_id: string } | null }>('GET', `/graphs/${gid}`)).copied_from?.shot_id).toBe(a.shot_id)
+  await sheet.locator('button', { hasText: 'Done' }).click()
+  await expect(sheet).toHaveCount(0)
+})
+
 test('Episode (U7a, D157 · proto01_UI2 05 §1): the cut editor in its own layer, the route\'s finals listed beside it — a shot owes its final, a click opens it in Shots at Final', async ({ page }) => {
   test.setTimeout(60_000)
   const tag = Date.now().toString(36)

@@ -61,7 +61,7 @@ def test_a_stage_of_its_own(tmp_path: Path):
     st, stages = StoryStore(ws), StageStore(ws)
     stg = stages.create("Quay", {"w": 64, "h": 64, "fps": 24})
     cam = stg.cameras[0]
-    stg = stages.put(stg.id, {"revision": stg.revision, "objects": [{"id": "obj_crate", "kind": "prop", "name": "Crate", "preset": "crate"}],
+    stg = stages.put(stg.id, {"revision": stg.revision, "objects": [{"id": "obj_crate", "kind": "prop", "name": "Crate", "preset": "block"}],
                               "keyframes": {"camera": {cam.id: [{"f": 0}]}, "objects": {}}})
     a = st.create_node("shot", "Wide")
     st.set_source(a.shot_id, "v1", stg.id, cam.id, stg.revision)

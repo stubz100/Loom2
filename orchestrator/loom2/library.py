@@ -268,7 +268,12 @@ def stage_templates_path(project_dir: Path) -> Path:
 
 
 def read_stage_templates(project_dir: Path) -> StageTemplates:
-    return StageTemplates.model_validate(read_json_or(stage_templates_path(project_dir), {}))
+    """RS8: a template holding a retired set or stand-in reads with blocks of its bounds in its place (retired_presets)."""
+    from .retired_presets import retire
+    out = StageTemplates.model_validate(read_json_or(stage_templates_path(project_dir), {}))
+    for t in out.templates:
+        t.objects = retire(t.objects)[0]
+    return out
 
 
 def put_stage_templates(project_dir: Path, body: dict[str, Any]) -> StageTemplates:

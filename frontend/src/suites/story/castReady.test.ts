@@ -9,7 +9,7 @@ const use = (name: string, route: string, how: CastUse['how']): CastUse => ({ sh
 
 describe('Cast readiness (D125 S5)', () => {
   it('a class has its items: no animation reference, body or voice for a place; a 3D model instead of a body for a prop', () => {
-    expect(ITEMS_OF.place).toEqual(['hero', 'sheet', 'refs', 'lora', 'final'])
+    expect(ITEMS_OF.place).toEqual(['hero', 'sheet', 'refs', 'final'])                    // RS8: no LoRA item (D157)
     expect(ITEMS_OF.prop).toContain('model'); expect(ITEMS_OF.prop).not.toContain('body')
   })
   it('a use needs what its route and its part ask for', () => {
@@ -26,7 +26,7 @@ describe('Cast readiness (D125 S5)', () => {
     const at = Object.fromEntries(cells.map((c) => [c.item, c]))
     expect(at.hero.state).toBe('done'); expect(at.sheet.state).toBe('done'); expect(at.refs).toMatchObject({ state: 'done', text: '9' })
     expect(at.animref).toMatchObject({ state: 'owed', shots: ['Reunion'] }); expect(at.body.state).toBe('owed')
-    expect(at.voice).toMatchObject({ state: 'owed', shots: ['Talk'] }); expect(at.lora.state).toBe('open'); expect(at.final.state).toBe('owed')
+    expect(at.voice).toMatchObject({ state: 'owed', shots: ['Talk'] }); expect(at.final.state).toBe('owed')
     expect(nextOwed(cells)?.item).toBe('animref')
     expect(rowSummary(cells, uses)).toBe('4 owed for 2 shots')
     expect(shotNeeds(uses[0], cells, 'character')).toEqual(['animation reference', 'body', 'final'])

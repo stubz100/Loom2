@@ -119,8 +119,6 @@ class AssetFinisher:
         if isinstance(recipe, StageShot) and assets and not plate:                              # 17 §3c: the frame of every shot pointing at this camera
             mine = job.origin.payload.get("shot_id") if job.origin and job.origin.surface == FOR_SHOT and job.origin.payload else None
             await asyncio.to_thread(_stage_result, q, recipe.stage_id, recipe.camera_id, "image", assets[0].id, _run(job, recipe, q), mine)
-        if assets and job.origin and job.origin.surface == "lora_check":                        # 18 §3h (LT3): FaceSim against the hero, the record grows
-            await asyncio.to_thread(_lora_check_result, q, job.origin.payload or {}, assets[0].id)
         if assets and job.origin and job.origin.surface == preset_icons.SURFACE:              # D90 (02 §6.3): the swatch pack, in app state
             await _swatch_result(job, assets[0], compiled.summary.get("model_id", getattr(recipe, "model_id", None)), q)
         if assets and job.origin and job.origin.surface == FOR_SHOT:                         # D90 (02 §5): made for a shot version → its takes
@@ -392,46 +390,6 @@ async def _swatch_result(job: JobRecord, rec: Any, model_id: str | None, q: JobQ
         return
     job.result["preset_icon"] = icon.key
     q.hub.broadcast(preset_icons.EVENT, {"keys": [icon.key], "deleted": False})
-
-
-def _lora_check_result(q: JobQueue, payload: dict, asset_id: str) -> None:
-    """18 §3h: one check image scored against the hero (the largest face each; cosine), appended to the record's `identity` under
-    `with` / `without`; the means follow. Advisory and never the job's failure; without the weights the record says so."""
-    from ..loras import LoraRegistry
-    try:
-        reg = LoraRegistry(q.ws)
-        rec = reg.get(str(payload.get("lora_id") or ""))
-        if rec is None:
-            return
-        ident = dict(rec.identity or {})
-        ident.setdefault("with", []); ident.setdefault("without", [])
-        which = "with" if payload.get("which") == "with" else "without"
-        sim: float | None = None
-        if not facesim.available(q.app.settings.models_root):
-            ident["status"] = "weights missing — scripts/fetch_facesim.py"
-        else:
-            hero = q.catalogue.get(str(ident.get("hero_asset_id") or ""))
-            img = q.catalogue.get(asset_id)
-            if hero is not None and img is not None:
-                fs = facesim.FaceSim(q.app.settings.models_root)
-                a = np.asarray(Image.open(q.catalogue.abs_path(hero)).convert("RGB"))
-                b = np.asarray(Image.open(q.catalogue.abs_path(img)).convert("RGB"))
-                fa, fb = fs.detect(a), fs.detect(b)
-                if fa and fb:
-                    sim = round(fs.similarity(fs.embed(a, fa[0].kps), fs.embed(b, fb[0].kps)), 3)
-                ident["status"] = "ok"
-        ident[which] = [*ident[which], sim]
-        for k in ("with", "without"):
-            vals = [x for x in ident[k] if isinstance(x, (int, float))]
-            ident[f"{k}_mean"] = round(sum(vals) / len(vals), 3) if vals else None
-        ident["done"] = len(ident["with"]) + len(ident["without"])
-        if ident.get("n") and ident["done"] >= ident["n"] and ident.get("status") == "running":
-            ident["status"] = "ok"
-        rec.identity = ident
-        reg.save(rec)
-        q.hub.broadcast("lora.changed", {"id": rec.id, "profile_id": rec.profile_id, "version": rec.version})
-    except Exception as e:  # noqa: BLE001 — advisory
-        q.hub.broadcast("lora.changed", {"id": str(payload.get("lora_id") or ""), "profile_id": None, "version": None, "error": str(e)})
 
 
 def _run(job: JobRecord, recipe: Any, q: JobQueue) -> dict[str, Any]:

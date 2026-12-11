@@ -1,6 +1,6 @@
 // proto01_UIcast CW1–CW2 (D136 U1–U4; 06 §2.1–2.2): Cast's ideas — their own store on the server (`story/ideas/`), here the board's
 // state: the ideas, the one open on the bench, the board shown (Cast's kept profiles or the Ideas), and the verbs — make one (from a
-// picture: *Prototype ▸*, copied), add or drop a variant, *Make the clay ▶*, *Keep ▶*, rename, delete. `story.changed {kind: 'idea'}`
+// picture: *Prototype ▸*, copied), add or drop a variant, *Keep ▶* (RS8: *Make the clay ▶* retired, Q21), rename, delete. `story.changed {kind: 'idea'}`
 // on the socket reloads the one that moved (its clay's steps land while the bench is open).
 import { create } from 'zustand'
 import { ApiError, http, unwrap } from '../../api/client'
@@ -28,7 +28,6 @@ interface IdeasState {
   patch: (id: string, body: { name?: string; note?: string; cls?: ProfileClass; focus?: string | null; variants?: { id: string; note: string }[] }) => Promise<void>
   addVariant: (id: string, assetId: string) => Promise<Idea | null>
   removeVariant: (id: string, vid: string) => Promise<void>
-  makeClay: (id: string, vid: string) => Promise<void>
   /** *Keep ▶*: a new Cast profile (`profileId` null) or a new version of one; Cast then opens on it. */
   keep: (id: string, vid: string, profileId?: string | null, name?: string | null) => Promise<Profile | null>
   remove: (id: string) => Promise<void>
@@ -69,14 +68,6 @@ export const useIdeas = create<IdeasState>()((set, get) => {
     removeVariant: async (id, vid) => {
       try { put(await unwrap(http.DELETE('/story/ideas/{iid}/variants/{vid}', { params: { path: { iid: id, vid } } }))) }
       catch (e) { toast(`Remove the variant: ${detail(e)}`) }
-    },
-    makeClay: async (id, vid) => {
-      try {
-        const model_id = (await import('../generate/generateStore')).referenceModel()               // D186: the Make column's card when it draws from references
-        const r = await unwrap(http.POST('/story/ideas/{iid}/variants/{vid}/clay', { params: { path: { iid: id, vid } }, body: { model_id } }))
-        put(r.idea)
-        toast('Making the clay: the A-pose picture, then the fit (about a minute), then the shell in the background (minutes)', 'info')
-      } catch (e) { toast(`Make the clay: ${detail(e)}`) }
     },
     keep: async (id, vid, profileId, name) => {
       try {

@@ -43,7 +43,9 @@ export function framesAt(start: number, end: number, rate: Rate): number[] {
 /** finals.py plan_batches: a performance's 77-frame batches, carrying 5 (72 new each after the first). */
 export const batchCount = (n: number): number => (n <= 77 ? 1 : 1 + Math.ceil((n - 77) / 72))
 
-const isActor = (o: StageObject) => o.visible && (o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'prop' || o.kind === 'plane')
+/** D226 (RS8, Q22): a block is the scene's geometry — scenery like a set, in the plate's passes, never a layer; a block held in a hand
+ *  (D129) moves with its figure and stays an actor. */
+const isActor = (o: StageObject) => o.visible && (o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'plane' || (o.kind === 'prop' && !!o.parent_joint))
 /** K7a: what a view layer renders — its visible objects but its lights (the lights light every layer). */
 const rendersIn = (o: StageObject) => o.visible && o.kind !== 'light'
 /** SC3e (D120): a stage with a visible picture set — its plate is that picture through the relief, not a Klein still (finals.py picture_plate). */
@@ -104,7 +106,7 @@ export function shotRange(doc: StageDoc, shot: { shot_id?: string | null; versio
   return r ? { start: r.start, end: r.end } : { start: doc.range.start, end: doc.range.end }
 }
 
-/** The layers of a scene: the plate (the sets), each visible figure, each visible prop (a 3D model, a stand-in or an image plane), the shadows;
+/** The layers of a scene: the plate (the sets and the blocks, D226), each visible figure, each visible prop (a 3D model, a held block or an image plane), the shadows;
  *  K7a: Main's only — each other view layer with something visible is one layer of its own (its objects alone). */
 export function planFinal(doc: StageDoc, rate: Rate, range: { start: number; end: number } = doc.range): FinalPlan {
   doc = expanded(doc)                                                                                // K7b: a scatter's instances are figures

@@ -111,31 +111,7 @@ async def test_the_identity_check_queues_eight_jobs_and_the_record_grows(tmp_pat
         pv = cl.post("/recipes/preview", json={"recipe": {"kind": "t2i", "model_id": "klein-4b", "prompt_mode": "text", "prompt_text": "x", "mentions": [{"profile_id": p["id"], "name": "Mara"}]}}, headers=H)
         assert pv.status_code == 200, pv.text
         assert pv.json()["loras"][0]["model_id"] == rec.id and pv.json()["mentions"][0]["lora"] == rec.id and "mara_9f9f" in pv.json()["serialized_prompt"]
-        assert cl.post("/story/loras/lora_nope/check", headers=H).status_code == 404
-        r = cl.post(f"/story/loras/{rec.id}/check", headers=H)
-        assert r.status_code == 200, r.text
-        body = r.json()
-        assert len(body["job_ids"]) == 8 and body["model_id"] == "klein-4b"                                     # the distilled model of the base first
-        jobs = {j["id"]: j for j in cl.get("/jobs", headers=H).json()["items"] if j["id"] in body["job_ids"]}
-        withs = [j for j in jobs.values() if j["origin"]["payload"]["which"] == "with"]
-        assert len(withs) == 4 and all(j["recipe"]["loras"] == [{"model_id": rec.id, "strength": 1.0}] for j in withs)
-        assert all(j["recipe"]["loras"] == [] for j in jobs.values() if j["origin"]["payload"]["which"] == "without")
-        assert all(j["recipe"]["prompt_text"].startswith("mara_9f9f, ") and j["recipe"]["auto_lora"] is False and j["batch_id"] == body["batch_id"] for j in jobs.values())
-        assert cl.get(f"/story/loras/{rec.id}", headers=H).json()["identity"]["status"] == "running"
-        import time
-        t0 = time.time()
-        while time.time() - t0 < 60:
-            st = {j["status"] for j in cl.get("/jobs", headers=H).json()["items"] if j["id"] in body["job_ids"]}
-            if st <= {"done", "failed", "cancelled"}:
-                break
-            time.sleep(0.2)
-        assert st == {"done"}, st
-        ident = cl.get(f"/story/loras/{rec.id}", headers=H).json()["identity"]
-        assert ident["done"] == 8 and len(ident["with"]) == 4 and len(ident["without"]) == 4
-        assert ident["status"] == "weights missing — scripts/fetch_facesim.py" and ident["with_mean"] is None    # no FaceSim weights in this tree
-        page = cl.get(f"/groups/{body['group_id']}", headers=H).json()
-        assert len(page["assets"]) == 8 and page["group"]["name"] == "Mara · v1 · LoRA check"
-        assert cl.get("/story/loras", headers=H).json()["items"][0]["identity"]["n"] == 8
+        assert cl.post(f"/story/loras/{rec.id}/check", headers=H).status_code == 404                      # RS8 (D157): the identity check retired
         # the delete: the record, the file, the engine's cache, the version's slot (the trigger stays)
         cache = models / "loras" / "projects" / project_id / f"{rec.id}.safetensors"
         assert cache.is_file()

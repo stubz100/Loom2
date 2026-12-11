@@ -22,7 +22,8 @@ def test_stage_templates_record(tmp_path: Path):
         got = r.json()
         assert got["schema_version"] == 1 and [t["name"] for t in got["templates"]] == ["Kitchen"] and got["templates"][0]["saved_at"] and got["templates"][0]["thumb_asset_id"] is None
         assert got["templates"][0]["objects"][1]["light"] == {"strength": 2.0}
-        assert cl.get("/project/stage-templates", headers=H).json()["templates"][0]["objects"][0]["preset"] == "room"
+        read = cl.get("/project/stage-templates", headers=H).json()["templates"][0]["objects"]               # RS8: the retired room reads as its blocks
+        assert [(o["kind"], o.get("preset")) for o in read] == [("prop", "block")] * 3 + [("light", None)]
         assert (tmp_path / "proj" / "stages" / "templates.json").is_file()
         assert cl.put("/project/stage-templates", json={"templates": [{"name": "Kitchen", "objects": [room]}, {"name": "kitchen ", "objects": [room]}]}, headers=H).status_code == 200   # distinct after trim? no: "Kitchen" vs "kitchen" differ
         assert cl.put("/project/stage-templates", json={"templates": [{"name": "A", "objects": [room]}, {"name": "A", "objects": [lamp]}]}, headers=H).status_code == 422

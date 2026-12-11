@@ -1,25 +1,25 @@
 // D125 (S5, proto01_UIcomp 04 §3.3; SP5): a Cast version's readiness for the shots it is in — the row under the strip (Hero · Sheet ·
-// References · Animation reference · Body / 3D model · Voice · LoRA · Final, by class), each item done, owed (a shot that uses the profile
+// References · Animation reference · Body / 3D model · Voice · Final, by class; RS8: the LoRA item retired with training, D157), each item done, owed (a shot that uses the profile
 // needs it) or open (no shot needs it yet); *In N shots* and what each shot needs; the next owed item for the foot. The uses come from the
 // server (GET /story/cast/uses); the rest is read from the profile. Pure: castReady.test.ts.
 import type { CastUse, Profile, ProfileVersion } from '../../api/types'
 import { sheetEmpty } from '../generate/sheet'
 
-export type ReadyItem = 'hero' | 'sheet' | 'refs' | 'animref' | 'body' | 'model' | 'voice' | 'lora' | 'final'
+export type ReadyItem = 'hero' | 'sheet' | 'refs' | 'animref' | 'body' | 'model' | 'voice' | 'final'
 export type ReadyState = 'done' | 'owed' | 'open'
 export interface ReadyCell { item: ReadyItem; state: ReadyState; text?: string; shots: string[] }
 
 /** The items a class has: a place has no animation reference, body or voice; a prop has a 3D model instead of a body. */
 export const ITEMS_OF: Record<Profile['cls'], ReadyItem[]> = {
-  character: ['hero', 'sheet', 'refs', 'animref', 'body', 'voice', 'lora', 'final'],
-  place: ['hero', 'sheet', 'refs', 'lora', 'final'],
-  prop: ['hero', 'sheet', 'refs', 'animref', 'model', 'lora', 'final'],
+  character: ['hero', 'sheet', 'refs', 'animref', 'body', 'voice', 'final'],
+  place: ['hero', 'sheet', 'refs', 'final'],
+  prop: ['hero', 'sheet', 'refs', 'animref', 'model', 'final'],
 }
-export const ITEM_LABEL: Record<ReadyItem, string> = { hero: 'Hero', sheet: 'Sheet', refs: 'References', animref: 'Animation reference', body: 'Body', model: '3D model', voice: 'Voice', lora: 'LoRA', final: 'Final' }
+export const ITEM_LABEL: Record<ReadyItem, string> = { hero: 'Hero', sheet: 'Sheet', refs: 'References', animref: 'Animation reference', body: 'Body', model: '3D model', voice: 'Voice', final: 'Final' }
 
 /** What a shot needs from the profile, by how it uses it and its route: every use its hero, sheet, references and a final version; a
  *  speaker its voice; a figure on a clay route the animation reference and the body; a prop its 3D model in any shot (D128: every prop
- *  has one), on a clay route the animation reference too. A LoRA is never needed (advisory). */
+ *  has one), on a clay route the animation reference too. */
 export function needsOf(u: Pick<CastUse, 'how' | 'route'>, cls: Profile['cls']): ReadyItem[] {
   const need = new Set<ReadyItem>(['hero', 'sheet', 'refs', 'final'])
   const clay = u.route.startsWith('clay')
@@ -34,7 +34,7 @@ export function needsOf(u: Pick<CastUse, 'how' | 'route'>, cls: Profile['cls']):
 export function doneOf(p: Pick<Profile, 'cls' | 'voice_id'>, v: ProfileVersion, refs: number | undefined): Record<ReadyItem, boolean> {
   return {
     hero: !!v.hero_asset_id, sheet: !sheetEmpty(v, p.cls), refs: (refs ?? 0) > 0, animref: !!v.anim_ref_asset_id, body: !!v.body,
-    model: !!v.model_asset_id, voice: !!p.voice_id, lora: !!v.lora, final: v.state === 'final',
+    model: !!v.model_asset_id, voice: !!p.voice_id, final: v.state === 'final',
   }
 }
 

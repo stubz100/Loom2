@@ -167,7 +167,7 @@ def test_a_mesh_binds_to_a_prop_and_a_set_does_not():
     from loom2.stages import Stage, StageObject, check
     check(Stage(id="s", objects=[StageObject(id="m", kind="mesh", name="Chest", asset_id="ast_m", profile_id="prf_c", version="v2")]))
     with pytest.raises(ValueError, match="bound"):
-        check(Stage(id="s", objects=[StageObject(id="r", kind="set", name="Room", preset="room", profile_id="prf_c")]))
+        check(Stage(id="s", objects=[StageObject(id="r", kind="set", name="Line-up", preset="lineup", profile_id="prf_c")]))
 
 
 def test_lights_and_the_ambient_level(tmp_path: Path):

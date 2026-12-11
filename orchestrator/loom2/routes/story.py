@@ -18,14 +18,14 @@ from ..models import registry
 from ..clips import ClipStore
 from ..loras import LoraRegistry, publish, unpublish
 from ..library import Library, LibraryStore, StaleLibrary
-from ..schemas import Deleted, VersionBin, ProfileAdded, LibraryChange, LibraryRemoved, Expanded, FlowOut, FlowProblems, LipsyncQueued, LoraCheckQueued, LoraRecordList, LoraRecordOut, NodeShot, ProfileList, SceneList, SceneOut, ShotCards, ShotList, ShotTemplateList, TrainQueued, TtsQueued, VoiceList, VoiceRecordOut
+from ..schemas import Deleted, VersionBin, ProfileAdded, LibraryChange, LibraryRemoved, Expanded, FlowOut, FlowProblems, LipsyncQueued, LoraRecordList, LoraRecordOut, NodeShot, ProfileList, SceneList, SceneOut, ShotCards, ShotList, ShotTemplateList, TrainQueued, TtsQueued, VoiceList, VoiceRecordOut
 from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, cell_sentence, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -1400,60 +1400,7 @@ async def lora_get(svc: Svc, lid: str):
     return r.model_dump()
 
 
-CHECK_CELLS = [{"shot": "close-up", "angle": "front", "expression": "neutral"}, {"shot": "medium", "angle": "three-quarter left", "expression": "smiling"},
-               {"shot": "close-up", "angle": "three-quarter right", "expression": "neutral"}, {"shot": "medium", "angle": "front", "expression": "surprised"}]
-
-
-@router.post("/story/loras/{lid}/check", response_model=LoraCheckQueued)
-async def lora_check(svc: Svc, lid: str):
-    """18 §3h (LT3), advisory: eight Iterate images — four coverage sentences × with / without the LoRA, the same seeds, the trigger in the
-    prompt — into a "LoRA check" page under the version's candidates; FaceSim scores each against the hero as it lands (the finisher) and the
-    record's `identity` grows. Never a gate; without the FaceSim weights the record says so."""
-    ws, _, q = svc.require_project()
-    groups = svc.require_groups()
-    reg = LoraRegistry(ws)
-    rec = await asyncio.to_thread(reg.get, lid)
-    if rec is None:
-        raise HTTPException(404, "LoRA not found")
-    store = StoryStore(ws)
-    if rec.profile_id is None:
-        raise HTTPException(422, "the check compares with a Cast version's hero; this LoRA was trained on an album of its own")   # D122
-    p = await asyncio.to_thread(store.profile, rec.profile_id)
-    if p is None:
-        raise HTTPException(404, "the LoRA's profile is gone")
-    v = p.version(rec.version)
-    if not v.hero_asset_id:
-        raise HTTPException(422, "the version has no hero to compare against")
-    variant = svc.app.settings.variant
-    from ..loras import model_base
-    from ..models import registry as reg_models
-    cands = sorted((s for s in reg_models.image_specs() if s.recipes.t2i and reg_models.offered(s, variant) and (s.base or s.family) == rec.base
-                    and q.roster.resolve(s.id).path), key=lambda s: s.order)
-    if not cands:
-        raise HTTPException(422, f"no model of the {rec.base} base with its weights is offered in this build")
-    spec = cands[0]
-    fmt = ws.load().format
-    h = 544
-    w = max(64, round(h * fmt.width / fmt.height / 16) * 16)
-    name = f"{p.name} · {v.id} · LoRA check"
-    gid = next((g.id for g in groups.groups.values() if g.name == name), None) or (await asyncio.to_thread(groups.create, name)).id
-    batch = new_id("bat")
-    jobs = []
-    try:
-        for i, cell in enumerate(CHECK_CELLS):
-            for which in ("with", "without"):
-                recipe = {"kind": "t2i", "model_id": spec.id, "prompt_mode": "text", "prompt_text": f"{rec.trigger}, {cell_sentence(cell)}.", "width": w, "height": h,
-                          "seeds": [1001 + i], "auto_lora": False, "loras": [{"model_id": rec.id, "strength": 1.0}] if which == "with" else []}
-                origin = JobOrigin(suite="story", surface="lora_check", ref=rec.profile_id, payload={"lora_id": rec.id, "version": v.id, "which": which, "cell": cell, "group_id": gid})
-                jobs += q.submit(recipe, origin=origin, batch_id=batch)
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-    await q.flush()                                                          # review K88 (D64): on disk before the reply
-    rec.identity = {"status": "running", "model_id": spec.id, "hero_asset_id": v.hero_asset_id, "with": [], "without": [], "n": len(jobs)}
-    await asyncio.to_thread(reg.save, rec)
-    svc.hub.broadcast("lora.changed", {"id": rec.id, "profile_id": rec.profile_id, "version": rec.version})
-    svc.group_changed([gid])
-    return {"batch_id": batch, "job_ids": [j.id for j in jobs], "model_id": spec.id, "group_id": gid}
+# RS8 (D157, Q21; proto02 05 A7): the LoRA identity check retired with the training reach — nothing in loom2 asks for it.
 
 
 @router.delete("/story/loras/{lid}", response_model=Deleted)

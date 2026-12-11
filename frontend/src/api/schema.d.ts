@@ -4342,28 +4342,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/story/loras/{lid}/check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Lora Check
-         * @description 18 §3h (LT3), advisory: eight Iterate images — four coverage sentences × with / without the LoRA, the same seeds, the trigger in the
-         *     prompt — into a "LoRA check" page under the version's candidates; FaceSim scores each against the hero as it lands (the finisher) and the
-         *     record's `identity` grows. Never a gate; without the FaceSim weights the record says so.
-         */
-        post: operations["lora_check_story_loras__lid__check_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/story/profiles": {
         parameters: {
             query?: never;
@@ -13329,20 +13307,6 @@ export interface components {
              */
             type: "lora.changed";
         };
-        /**
-         * LoraCheckQueued
-         * @description LT3 (18 §3h): the identity check's jobs — with and without the LoRA, the same seeds and sentences.
-         */
-        LoraCheckQueued: {
-            /** Batch Id */
-            batch_id: string;
-            /** Group Id */
-            group_id: string;
-            /** Job Ids */
-            job_ids: string[];
-            /** Model Id */
-            model_id: string;
-        };
         /** LoraListing */
         LoraListing: {
             /** Base */
@@ -17925,7 +17889,7 @@ export interface components {
             revision: number;
             /**
              * Schema Version
-             * @default 4
+             * @default 5
              */
             schema_version: number;
             /** Size */
@@ -19450,25 +19414,16 @@ export interface components {
         };
         /**
          * TrainCaps
-         * @description LT2 (18 §4): whether the trainer can run, the bases and E16's figures, the ranges the Cast dialog offers.
+         * @description LT2 (18 §4): whether the trainer can run, the bases and E16's figures (RS8, D157: the Cast dialog's option lists retired with its
+         *     reach; the route's own body bounds remain).
          */
         TrainCaps: {
             /** Available */
             available: boolean;
             /** Bases */
             bases: components["schemas"]["TrainBaseCaps"][];
-            /** Lr */
-            lr: number;
             /** Min Refs */
             min_refs: number;
-            /** Ranks */
-            ranks: number[];
-            /** Resolutions */
-            resolutions: number[];
-            /** Steps */
-            steps: {
-                [key: string]: number;
-            };
             /** Why */
             why?: string | null;
         } & {
@@ -28549,37 +28504,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["loom2__schemas__Deleted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    lora_check_story_loras__lid__check_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                lid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoraCheckQueued"];
                 };
             };
             /** @description Validation Error */

@@ -278,20 +278,7 @@ def after_training(pid: str, rec: dict, refs: dict, cache: Path, check, row: dic
                 check(asset["params"]["recipe"]["loras"][0]["model_id"] == rec["id"] and asset["params"]["recipe"]["mentions"][0]["lora"] == rec["id"], "the manifest records the slot the mention added")
                 check(g["result"]["compiled"]["loras"][0]["lora_name"].endswith(f"{rec['id']}.safetensors"), "the engine loaded it under its cache name")
                 (OUT / "mention_result.jpg").write_bytes(api("GET", f"/assets/{asset['id']}/file", raw=True))
-            # 4. the identity check: 8 jobs, FaceSim with / without
-            t_chk = time.time()
-            chk = api("POST", f"/story/loras/{rec['id']}/check")
-            cj = wait_jobs(chk["job_ids"])
-            check(all(x["status"] == "done" for x in cj.values()), f"the check's {len(cj)} jobs done in {time.time() - t_chk:.0f} s on {chk['model_id']}")
-            ident = api("GET", f"/story/loras/{rec['id']}")["identity"]
-            row["identity"] = ident
-            wm, wo = ident.get("with_mean"), ident.get("without_mean")
-            check(ident.get("status") == "ok" and wm is not None, f"identity {ident.get('status')}: with {wm} · without {wo} over {ident.get('done')} images")
-            if wm is not None:
-                check(wm >= BARS["facesim"] and wm >= (wo or 0) + BARS["over"], f"FaceSim with {wm} ≥ {BARS['facesim']} and ≥ without {wo} + {BARS['over']}")
-            page = api("GET", f"/groups/{chk['group_id']}")["assets"]
-            labels = {x["id"]: f"{x['params']['recipe'].get('loras') and 'with' or 'without'} {x['seed']}" for x in page.values()}
-            sheet(list(page), OUT / "check.jpg", labels)
+            # 4. (RS8, D157: the identity check retired with the training reach)
             # 5. the gate and the delete
             check(status_of("POST", "/jobs", {"recipe": {"kind": "t2i", "model_id": "klein-9b", "prompt_mode": "text", "prompt_text": "x", "width": 64, "height": 64, "seeds": [1],
                                                         "loras": [{"model_id": rec["id"], "strength": 1.0}]}, "stage": False}) == 422, "a wrong base is refused at submission (422)")

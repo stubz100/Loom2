@@ -190,7 +190,7 @@ async function drawerHome(page: import('@playwright/test').Page, path: string): 
 }
 
 /** D119 (SC2): the Library's presets sit behind each group's + — open the group's panel and click the tile by its name; the panel closes
- *  with the next click elsewhere. `group`: figures | sets | standins | templates (the Scene section), poses (the Motion section). */
+ *  with the next click elsewhere. `group`: figures | sets | blocks | templates (the Scene section), poses (the Motion section). */
 async function libAdd(page: import('@playwright/test').Page, group: string, name: string): Promise<void> {
   const row = page.locator(`.lib-row[data-group="${group}"]`)
   if (!(await row.locator('[data-preset-panel-btn][aria-expanded="true"]').count())) await row.locator('[data-preset-panel-btn]').click()
@@ -844,7 +844,7 @@ test("Settings › Audio (D127): the loudness target and a track role's strip ar
 test('a stage (P13 / ST1, D81): a new stage gets a set and a figure from the Library, the Outliner lists them, the document saves and survives a reload (Shots, B2a)', async ({ page }) => {
   await clayShot(page, 'Alley at night')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
-  await page.locator('.stage-empty button', { hasText: /^Add set · room$/ }).click()
+  await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   const who = await addCharacter(page)                          // D183: the Figures ＋ lists characters; the figure takes the name
   await section(page, 'scene')
   await expect(page.locator('.outl-row[data-row="object"]')).toHaveCount(2)                                              // D119 (SC1): one outliner — the stage, the objects, the cameras
@@ -1042,7 +1042,7 @@ test("the pose editor (AP1b, D141): a crouch stands on the character's feet, the
 test('a shot (P13 / ST3, D81): the Shot tab renders the five passes as stage-pass assets on the stage\'s album page, then the fake engine makes a shot with lineage to the clay pass (Shots, B2a)', async ({ page }) => {
   await clayShot(page, 'Courtyard')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
-  await page.locator('.stage-empty button', { hasText: /Add set · room/ }).click()
+  await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   await addCharacter(page)                                                                       // D183: a character's figure
   await fromStageIn(page)                                                                                     // D121: the frame is made in Image
   await expect(page.locator('.shot-tab .method.active b')).toHaveText('Clay reference')
@@ -1304,9 +1304,11 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Fin ${Date.now().toString(36)}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
-  await libAdd(page, 'sets', 'room')
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
-  await libAdd(page, 'standins', 'crate')
+  await libAdd(page, 'blocks', 'block')                                                          // RS8: the crate stand-in retired …
+  const figId = await page.evaluate(() => (window as unknown as { __loom2Stage: { state: () => { current: { objects: { id: string; kind: string }[] } } } }).__loom2Stage.state().current.objects.find((o) => o.kind === 'mannequin')!.id)
+  await page.locator('.sel-editor.stage-insp .kv', { hasText: /^parent/ }).locator('select').selectOption(`hand:${figId}:r_hand`)   // … held in a hand: a layer (D226; a free block is the plate's)
+  await expect(page.locator('.sel-editor [data-held]')).toBeVisible()
   await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // half a second: 9 frames at F16
   await perfCardOf(page, 'Layered')                                                                        // D121: the layered route is Performance's
@@ -1745,7 +1747,7 @@ test("a shot's still (SY2, B2a → RS3): Clay's camera has no New shot from this
   const name = `Gate ${Date.now().toString(36)}`
   const made = await clayShot(page, `Gatehouse ${name.slice(-5)}`)
   const dialog = page.locator('.modal.ask')
-  await page.locator('.stage-empty button', { hasText: /Add set · room/ }).click()
+  await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   await addCharacter(page)                                                                       // D183: a character's figure
   await section(page, 'camera')
   await expect(page.locator('#anim-sec-camera button[aria-label^="New shot from this camera"]')).toHaveCount(0)   // RS3 (D197 Q2): gone
@@ -1902,7 +1904,6 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
   await clayShot(page, 'Filled plate')
   const dialog = page.locator('.modal.ask')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
-  await libAdd(page, 'sets', 'room')
   type Hook = { setRange: (a: number, b: number) => void; setFrame: (f: number) => void; keyCamera: () => void; updateCamera: (id: string, p: object) => void
     state: () => { current: { cameras: { id: string; pos: number[] }[] } } }
   await page.evaluate(() => {                                                                              // the camera swings 3 m sideways over half a second
@@ -3121,7 +3122,6 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
   }
   await setNeck(1.0)                                                                                        // the body first: a touched body is not fitted to the pick (D161)
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
-  await libAdd(page, 'sets', 'room')
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // 9 frames at F16: one batch
   await perfCardOf(page, 'Layered')
@@ -3477,6 +3477,38 @@ test('the things of a picture set (D123, SC3c): picked on the picture, kept by n
   await expect.poll(async () => (await jobs()).find((j) => j.kind === 'image_to_mesh' && j.origin?.surface === 'set_thing_model')?.status, { timeout: 60_000 }).toBe('done')
 })
 
+test('the preset sets and stand-ins retired (RS8, G1, Q22): a template saved with a room and a crate arrives as blocks of their bounds; the Library offers one block, its scale read as its size (Shots, B2a)', async ({ page }) => {
+  const tag = Date.now().toString(36)
+  const T = (pos: number[], scale = [1, 1, 1]) => ({ pos, rot: [0, 0, 0], scale })
+  const old = [{ id: 'set_old', kind: 'set', name: 'Kitchen', preset: 'room', transform: T([0, 0, 0]), visible: true, locked: false, colour_id: 1 },
+    { id: 'prop_old', kind: 'prop', name: 'Crate', preset: 'crate', transform: T([1, 0, 0.5]), visible: true, locked: false, colour_id: 2 }]
+  const kept = (await api<{ templates: { name: string; objects: unknown[] }[] }>('GET', '/project/stage-templates')).templates
+  await api('PUT', '/project/stage-templates', { templates: [...kept, { name: `Old kitchen ${tag}`, objects: old }] })   // as a template saved before RS8
+  const read = (await api<{ templates: { name: string; objects: { kind: string; preset: string | null; name: string }[] }[] }>('GET', '/project/stage-templates')).templates.find((t) => t.name === `Old kitchen ${tag}`)!
+  expect(read.objects.map((o) => `${o.kind}:${o.preset}:${o.name}`)).toEqual(['prop:block:Kitchen · floor', 'prop:block:Kitchen · back wall', 'prop:block:Kitchen · side wall', 'prop:block:Crate'])
+  await clayShot(page, `Blocks ${tag}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  await section(page, 'scene')
+  const sets = page.locator('.lib-row[data-group="sets"]')
+  await sets.locator('[data-preset-panel-btn]').click()
+  await expect(page.locator('[data-preset-panel] button.preset-icon[aria-label^="room"]')).toHaveCount(0)        // no preset set left: a set is a World place's
+  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
+  await page.locator('.lib-row[data-group="blocks"] [data-preset-panel-btn]').click()
+  await expect(page.locator('[data-preset-panel] button.preset-icon')).toHaveCount(1)                              // the block alone
+  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
+  await libAdd(page, 'templates', `Old kitchen ${tag}`)
+  await expect(page.locator('.outl-row[data-kind="prop"]')).toHaveCount(4)
+  const crate = page.locator('.outl-row[data-kind="prop"]', { hasText: 'Crate' })
+  await expect(async () => {
+    if (!/active/.test((await crate.getAttribute('class')) ?? '')) await crate.click()
+    await expect(page.locator('.sel-editor.stage-insp h4')).toContainText('Crate', { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
+  const insp = page.locator('.sel-editor.stage-insp')
+  await expect(insp.locator('h4')).toContainText('prop · block')
+  await expect(insp).toContainText('size (m)')
+  await page.screenshot({ path: 'node_modules/.e2e/rs8-blocks.png' })
+})
+
 test('the one timeline and transport (D121 AW2): Clay keys the camera on its row, drags a key and the range on the ruler, removes a key; the transport keys move the playhead (Shots, B2a)', async ({ page }) => {
   await clayShot(page, 'Timeline test')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
@@ -3535,8 +3567,8 @@ test('the one timeline and transport (D121 AW2): Clay keys the camera on its row
   await expect(pipFrame).toContainText('Camera 1 · 35 mm')
   const hook = () => page.evaluate(() => (window as unknown as { __loom2Stage: { pipRect: () => unknown } }).__loom2Stage.pipRect())
   expect(await hook()).not.toBeNull()
-  // the PiP's cost on a busier stage (a room, three figures, a stand-in): the viewport's frame time without and with it (CPU and GPU, Edge's ANGLE)
-  await libAdd(page, 'sets', 'room'); await addCharacter(page); await addCharacter(page); await libAdd(page, 'standins', 'crate')   // D183: two characters' figures
+  // the PiP's cost on a busier stage (three figures, two blocks): the viewport's frame time without and with it (CPU and GPU, Edge's ANGLE)
+  await libAdd(page, 'blocks', 'block'); await addCharacter(page); await addCharacter(page); await libAdd(page, 'blocks', 'block')   // D183: two characters' figures
   await page.locator('#anim-sec-scene .col-sec-head').click()                                              // C1: Clay's column has no Shot section
   const ms = await page.evaluate(() => { const h = (window as unknown as { __loom2Stage: { frameTime: (n: number, on: boolean) => number } }).__loom2Stage; h.frameTime(10, true); return [h.frameTime(60, false), h.frameTime(60, true), h.frameTime(60, false), h.frameTime(60, true)] })
   console.log(`[aw4] viewport frame time (headless Edge, the median of five batches of 60, twice): ${ms[0].toFixed(3)} / ${ms[2].toFixed(3)} ms without the PiP, ${ms[1].toFixed(3)} / ${ms[3].toFixed(3)} ms with it`)
@@ -4725,10 +4757,15 @@ test("view layers (K7a, proto03 17): a crate put in a new view layer from its In
   const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Vl ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
-  await libAdd(page, 'sets', 'room')
   await libAdd(page, 'figures', who.name)
-  await libAdd(page, 'standins', 'crate')
-  const crate = page.locator('.outl-row[data-kind="prop"]')                                                    // the crate (a click on a picked row unpicks it)
+  await libAdd(page, 'blocks', 'block')                                                          // RS8: the room retired — a block as its back wall, in Main
+  await page.evaluate(() => {
+    const h = (window as unknown as { __loom2Stage: { state: () => { current: { objects: { id: string; kind: string }[] } }; setTransform: (id: string, t: object) => void } }).__loom2Stage
+    const wall = h.state().current.objects.find((o) => o.kind === 'prop')!
+    h.setTransform(wall.id, { pos: [0, 0, -4], rot: [0, 0, 0], scale: [12, 4, 0.2] })
+  })
+  await libAdd(page, 'blocks', 'block')                                                          // the crate (RS8: a block of its size)
+  const crate = page.locator('.outl-row[data-kind="prop"]').last()                                             // the crate (a click on a picked row unpicks it)
   await expect(async () => {                                                                                    // the first click may only close the stand-ins' tiles
     if (!/active/.test((await crate.getAttribute('class')) ?? '')) await crate.click()
     await expect(page.locator('[data-testid="object-view-layer"]')).toBeVisible({ timeout: 1000 })
@@ -6057,7 +6094,7 @@ test("the animation workshop (D182, C2b): the Library's Animations tiles; a down
 test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no dummy, a character\'s figure says its shell is owed and why; the animation bench starts on the dummy and Try it on puts a character on it, kept on the animation; a joint dragged on the skeleton bench\'s 3D pane is placed by hand and Reset clears it (Clay)', async ({ page }) => {
   test.setTimeout(150_000)
   await clayShot(page, `Shells ${Date.now().toString(36)}`)
-  await page.locator('.stage-empty button', { hasText: /^Add set · room$/ }).click()
+  await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   await expect(page.locator('.stage-empty')).toHaveCount(0)
   // the Figures +: the Cast's characters, no adult or child preset
   const row = page.locator('.lib-row[data-group="figures"]')
@@ -6120,7 +6157,6 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
 test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate — the dialog says so, the final has no layer for it; the plate generated along the path makes its anchor stills (every five seconds and the last frame) before its clip, the clip queued with them as beats; the Stage clip card counts the range\'s other stills as anchors (Shots)', async ({ page }) => {
   test.setTimeout(420_000)                                                                   // the plate's chain on the fake engine and the layer's passes: long under the whole suite's load
   const made = await clayShot(page, `Hybrid ${Date.now().toString(36)}`)
-  await page.locator('.stage-empty button', { hasText: /^Add set · room$/ }).click()
   const nora = await addCharacter(page)
   const extra = await addCharacter(page)
   // the extra: not exact — on the plate
@@ -6341,7 +6377,7 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
 test("the model card everywhere (D186): Clay's Still lists the clay method's models with Klein 9B first, FLUX.2 dev picked runs the still at its Turbo settings and the job says so; the Final shot's plate shares the pick; Edit's Inpaint has the cards and the hero model halves the candidates", async ({ page }) => {
   test.setTimeout(150_000)
   await clayShot(page, 'Cards')
-  await page.locator('.stage-empty button', { hasText: /Add set · room/ }).click()
+  await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   await addCharacter(page)
   await fromStageIn(page)
   const caps = await api<{ models: Record<string, { label: string; recipes: { inpaint_hero?: boolean }; te_options?: { id: string; default?: boolean }[] }>; stage: { methods: Record<string, { model_id: string; models: { id: string; label: string; measured: boolean }[] }> }; defaults: { inpaint: string } }>('GET', '/capabilities')

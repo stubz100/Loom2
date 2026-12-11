@@ -1,6 +1,6 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Lightbulb, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, Check, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, GraduationCap, ImageOff, ImagePlus, ImageUp, Link, ListChecks, ListPlus, Lock, MapPinPlus, Maximize, Mic, PackagePlus, Palette, PersonStanding, Play, Plus, RotateCcw, ScanFace, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, UserPlus, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Lightbulb, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, Check, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, ImageUp, Link, ListChecks, ListPlus, Lock, MapPinPlus, Maximize, Mic, PackagePlus, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, UserPlus, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice, spineTodo } from './episodeVerbs'
@@ -8,7 +8,7 @@ import { goBack, goBackToIdea, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
 import { useAlbum } from '../../store/album'
-import { CLASS_LABEL, setBusyFor, latestModelJob, latestTrainJob, modelSource, nodesAfterWithoutPlace, revealClass, sy, ttsJobFor, useStory, type ProfileClass, shellBlocked, fitBlocked } from './storyStore'
+import { CLASS_LABEL, setBusyFor, latestModelJob, modelSource, nodesAfterWithoutPlace, revealClass, sy, ttsJobFor, useStory, type ProfileClass, shellBlocked, fitBlocked } from './storyStore'
 import { forShot, makeClipFor, makeFrameFor, makeTarget, speakersOf } from './makeFor'
 import { runStale, staleOf } from './runStale'
 import type { FlowNode, Profile, SceneOut, Shot, ShotVersion } from '../../api/types'
@@ -47,9 +47,6 @@ const picked = () => sy().picked
 const modelJob = () => { const p = profile(); const v = version(); return p && v ? latestModelJob(useSession.getState().jobs, p.id, v.id) : undefined }
 const modelBusy = () => { const j = modelJob(); return !!j && !['done', 'failed', 'cancelled'].includes(j.status) }
 const mins = (s: number | null | undefined) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '?')
-const trainJob = () => { const p = profile(); const v = version(); return p && v ? latestTrainJob(useSession.getState().jobs, p.id, v.id) : undefined }
-const trainCaps = () => useSession.getState().capabilities?.train
-const refsCount = () => Object.keys(sy().refPage?.assets ?? {}).length
 const shot = () => sy().shot()
 const shotVersion = () => sy().shotVersion()
 const node = () => sy().node()
@@ -102,12 +99,12 @@ function openStageRoute(card: 'clay' | 'clip' | 'final'): void {
 const ITEM_CMDS: Record<ReadyItem, string[]> = {
   hero: ['story.cast.setHero', 'story.cast.useAsSubject'], sheet: ['story.cast.editSheet'], refs: ['story.cast.addRef', 'story.cast.expand', 'story.cast.openCandidates'],
   animref: ['story.cast.useAsAnimRef', 'story.cast.makeAnimRef'], body: ['story.cast.fitBody'], model: ['story.cast.makeModel', 'story.cast.importModel'], voice: ['story.cast.newVoice'],
-  lora: ['story.cast.train'], final: ['story.cast.lock'],
+  final: ['story.cast.lock'],
 }
 /** The item's verb that can run now (a picked candidate first: it becomes the hero, a reference, the animation reference), or null. */
 export const itemCommand = (item: ReadyItem): string | null => ITEM_CMDS[item].find((id) => { const c = command(id); return !!c && isEnabled(c) }) ?? null
 export const ITEM_NEXT: Record<ReadyItem, string> = { hero: 'Pick its hero', sheet: 'Write its sheet', refs: 'Make its references', animref: 'Make an animation reference',
-  body: 'Fit the body', model: 'Make the 3D model', voice: 'Give it a voice', lora: 'Train a LoRA', final: 'Mark final' }
+  body: 'Fit the body', model: 'Make the 3D model', voice: 'Give it a voice', final: 'Mark final' }
 /** The selected version's readiness row (null without one). */
 export function castCells(): ReadyCell[] | null {
   const p = profile(); const v = version()
@@ -192,18 +189,6 @@ export async function askExpand(preset: string, seeds: number, tier: 'draft' | '
   const ok = await askConfirm({ title: `Expand ${p.name} ${v.id}?`, okLabel: `Queue ${cells} jobs`,
     text: `${caps.presets[preset]?.label ?? preset}: ${cells} ${tier === 'full' ? 'full-size' : 'draft'} images on ${caps.label} with the hero as the reference — ${mins} on this card${caps.missing.length ? ` (weights missing: ${caps.missing.join(', ')})` : ''}. They land on the version's candidates page; keep the good ones into the reference set.` })
   if (ok) await sy().expand(preset, seeds, tier)
-}
-
-/** LT2 (18 §3c): the cost before the job — the base and E16's rate, the steps, the references; staged by default. */
-export async function askTrain(): Promise<void> {
-  const p = profile(); const v = version(); const caps = trainCaps(); const o = sy().trainOpts
-  if (!p || !v || !caps?.available) return
-  const base = caps.bases.find((b) => b.model_id === (o.model_id ?? caps.bases.find((x) => x.health !== 'missing')?.model_id))
-  const secs = base?.s_per_it ? Math.round(o.steps * base.s_per_it) : 0
-  const mins = secs ? `about ${Math.max(1, Math.round(secs / 60))} min of steps plus the model loads` : 'time unknown'
-  const ok = await askConfirm({ title: `Train ${p.name} ${v.id}?`, okLabel: o.stage ? 'Queue the job' : 'Train now',
-    text: `${base?.label ?? 'the base'}${base?.offload ? ' (offloaded)' : ''} · ${o.steps} steps at ${o.resolution}² · rank ${o.rank} · ${refsCount()} references — ${mins} on this card; the engine stops while it runs${o.stage ? '. Staged: release it when the rig is free.' : '.'}` })
-  if (ok) await sy().train()
 }
 
 /** D90 (02 §4.1): the style's group (its samples), made as "Style · <name>" in the album when it has none (or it was deleted). */
@@ -355,9 +340,6 @@ const cmds: Command[] = [
     run: () => { const f = sy().castFilter; const cls = f === 'all' ? 'character' : f
       void askText({ title: `New ${cls} idea`, text: 'Its pictures come later: Prototype ▸ on any picture, a drop on its row, or Explore in Image.', placeholder: `${cls} idea` })
         .then(async (n) => { if (n === null) return; const m = await import('./ideasStore'); const i = await m.useIdeas.getState().create(cls, null, n.trim() || null); if (i) m.useIdeas.getState().select(i.id) }) } },
-  { id: 'story.idea.clay', scope: 'story', label: 'Make the clay ▶', icon: Shapes, placement: ['panel', 'context'], hint: 'the A-pose picture, the body fitted to it, then the shell in the background (a character)',
-    when: () => { const i = idea(); const v = focused(); return i?.cls === 'character' && !!v && !(v.clay && v.clay.job_id && ['drawing', 'fitting', 'shell'].includes(v.clay.step)) },
-    run: () => { const i = idea(); const v = focused(); if (i && v) void ideaStore()?.makeClay(i.id, v.id) } },
   { id: 'story.idea.keep', scope: 'story', label: 'Keep ▶', icon: Check, placement: ['panel', 'context'], hint: 'a new World entity from the variant in focus: the hero, a sheet drafted from its prompt, its clay',
     when: () => !!focused(), run: () => { const i = idea(); const v = focused(); if (i && v) void ideaStore()?.keep(i.id, v.id) } },
   { id: 'story.idea.explore', scope: 'story', label: 'Explore in Image', icon: Wand2, placement: ['panel', 'context'], hint: "Image with the For chip on the idea, its picture as reference 1 and its prompt — what it makes is listed on the idea",
@@ -570,22 +552,10 @@ const cmds: Command[] = [
   { id: 'story.cast.newVersion', scope: 'story', label: 'New version (copy)', icon: Copy, placement: ['strip', 'inspector', 'context'], when: () => !!version() && !sy().busy,
     run: () => { const p = profile(); const v = version(); if (!p || !v) return
       void askConfirm({ title: `Copy ${p.name} ${v.id} into a new version?`, okLabel: 'Copy', text: 'The reference set is duplicated (its images copied — an image lives on one page), the sheet and hero copied; the copy becomes the current version, open — a new costume, age or look: give it a label.' }).then((ok) => { if (ok) void sy().newVersion() }) } },
-  { id: 'story.cast.train', scope: 'story', label: 'Train a LoRA…', icon: GraduationCap, placement: ['panel', 'inspector', 'context'],
-    when: () => !!version()?.hero_asset_id && !!trainCaps()?.available && refsCount() >= (trainCaps()?.min_refs ?? 4) && !['staged', 'queued', 'running'].includes(trainJob()?.status ?? '') && !sy().busy,
-    run: () => void askTrain() },
   { id: 'story.cast.useLora', scope: 'story', label: 'Use in Image', icon: Wand2, placement: ['inspector', 'context'], when: () => !!version()?.lora,
     run: () => void sy().useLora(version()!.lora!) },
-  { id: 'story.cast.checkLora', scope: 'story', label: 'Check the identity (8 images)', icon: ScanFace, placement: ['inspector', 'context'],
-    when: () => !!version()?.lora && !!version()?.hero_asset_id && !!useSession.getState().capabilities?.facesim?.available,
-    run: () => void sy().checkLora(version()!.lora!) },
   { id: 'story.cast.deleteLora', scope: 'story', label: 'Delete the LoRA', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!version()?.lora,
     run: async () => { const v = version(); if (!v?.lora) return; if (await askConfirm({ title: 'Delete the LoRA?', okLabel: 'Delete', text: 'The file, its record and the engine\'s cached copy go; the version keeps its trigger for a retrain.' })) await sy().deleteLora(v.lora) } },
-  { id: 'story.cast.releaseTrain', scope: 'story', label: 'Run now', icon: Play, hint: 'the training job waiting in the queue', placement: ['inspector'], when: () => trainJob()?.status === 'staged',
-    run: () => { const j = trainJob(); if (j) void useSession.getState().releaseJob(j.id) } },
-  { id: 'story.cast.resumeTrain', scope: 'story', label: 'Resume the training job', icon: RotateCcw, placement: ['inspector'], when: () => trainJob()?.status === 'failed' && !!trainJob()?.resumable,
-    run: () => { const j = trainJob(); if (j) void sy().requeueTrain(j.id) } },
-  { id: 'story.cast.cancelTrain', scope: 'story', label: 'Cancel the training job', icon: X, placement: ['inspector'], when: () => ['staged', 'queued', 'running'].includes(trainJob()?.status ?? ''),
-    run: () => { const j = trainJob(); if (j) void useSession.getState().cancelJob(j.id) } },
   { id: 'story.cast.openGroup', scope: 'story', label: 'Open the reference set in the Bin', icon: FolderOpen, placement: ['inspector', 'context'], when: () => !!version(),
     run: () => { const v = version(); if (v) openGroupPage(v.group_id) } },
   { id: 'story.cast.openCandidates', scope: 'story', label: 'Open the candidates in the Bin', icon: FolderOpen, placement: ['inspector', 'context'], when: () => !!version()?.candidates_group_id,
@@ -815,7 +785,7 @@ registerCommands(cmds)
 /** The right-click menu of a row in the World editor: the row is selected first, so the Inspector shows it too. */
 /** The right-click menu of a Cast profile row (the profile is selected first). D90 (01 §11.3): the training and new-profile verbs too. */
 export const profileMenu = (): MenuItem[] => [{ cmd: 'story.cast.useAsSubject' }, sep, { cmd: 'story.cast.bench' }, { cmd: 'cast.skeleton.open' }, { cmd: 'cast.shell.make' }, { cmd: 'story.cast.lineup' }, sep, { cmd: 'story.cast.expand' }, { cmd: 'story.cast.newVersion' }, { cmd: 'story.cast.lock' }, sep, { cmd: 'story.cast.openGroup' }, { cmd: 'story.cast.openCandidates' }, sep,
-  { cmd: 'story.cast.train' }, { cmd: 'story.cast.useLora' }, { cmd: 'story.cast.checkLora' }, { cmd: 'story.cast.deleteLora' }, sep, { cmd: 'story.cast.new' }, { cmd: 'story.cast.newPlace' }, { cmd: 'story.cast.newProp' }, sep, { cmd: 'story.cast.delete' }]
+  { cmd: 'story.cast.useLora' }, { cmd: 'story.cast.deleteLora' }, sep, { cmd: 'story.cast.new' }, { cmd: 'story.cast.newPlace' }, { cmd: 'story.cast.newProp' }, sep, { cmd: 'story.cast.delete' }]
 export function rowMenu(kind: NonNullable<ReturnType<typeof selected>>['kind'], id: string) {
   useStory.getState().select({ kind, id })
   const items: ({ cmd: string; label?: string } | 'sep')[] = []

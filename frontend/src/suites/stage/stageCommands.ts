@@ -8,7 +8,7 @@ import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerP
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
-import { MANNEQUIN_PRESETS, PROP_PRESETS, SET_PRESETS } from './builders'
+import { MANNEQUIN_PRESETS } from './builders'
 import { st, useStage, type Kind, type Tool } from './stageStore'
 import { nextFinalStep, useFinals } from './finalShot'
 import type { HandPreset } from './detailed'
@@ -105,8 +105,7 @@ registerCommands([
   { id: 'stage.frameAll', scope: 'stage', label: 'Frame everything', icon: Focus, keys: 'Shift+F', hint: 'F frames the selection; Home is the timeline\'s first frame',placement: ['strip', 'panel', 'context'], when: hasStage, run: () => st().frameView(null) },
   { id: 'stage.frameSel', scope: 'stage', label: 'Frame the selection', icon: Crosshair, keys: 'F', placement: ['context', 'inspector'], when: hasSel, run: () => st().frameView([st().selected!]) },
   ...Object.entries(MANNEQUIN_PRESETS).map(([p, m]) => addCmd('mannequin', p, `Add figure · ${m.label}`, User)),
-  ...SET_PRESETS.map((p) => addCmd('set', p, `Add set · ${p}`, Box)),
-  ...PROP_PRESETS.map((p) => addCmd('prop', p, `Add prop · ${p}`, Box)),
+  addCmd('prop', 'block', 'Add block', Box),                                                       // RS8 (Q22): the scene's simple geometry; its sizes in the Inspector
   // D110 (PS4): a light of the scene — a sun from the upper front-left, aimed at the viewport's centre; its strength, colour, softness
   // and aim in the Inspector
   // K7a (proto03 17): view layers — parts of the scene rendered apart (each its objects alone in a final, out of Main's passes)
@@ -263,8 +262,8 @@ registerCommands([
 
 export const addMenu = (): MenuItem => ({ label: 'Add', icon: Plus, items: [
   ...(st().current?.purpose === 'animation' ? [...Object.keys(MANNEQUIN_PRESETS).map((p) => ({ cmd: `stage.add.mannequin.${p}` })), sep] : []),   // D183: the dummy only on the animation bench
-  ...SET_PRESETS.map((p) => ({ cmd: `stage.add.set.${p}` })), { cmd: 'stage.add.set.image' }, sep,
-  ...PROP_PRESETS.map((p) => ({ cmd: `stage.add.prop.${p}` })), sep,
+  { cmd: 'stage.add.set.image' }, sep,
+  { cmd: 'stage.add.prop.block' }, sep,
   { cmd: 'stage.add.light' },
 ] })
 

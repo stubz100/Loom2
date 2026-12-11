@@ -246,7 +246,7 @@ def _story(svc: Services, variant: str) -> dict:
 
 def _train(svc: Services, variant: str) -> dict:
     """LT2 (18 §4): the trainer's bases (specs with `recipes.train`, offered under the variant) with E16's figures and health, whether the
-    venv is there, and the ranges the Cast dialog offers — T8: the dialog shows exactly what the job will run."""
+    venv is there (RS8: the Cast dialog that offered ranges is retired, D157)."""
     from .trainer import MIN_REFS, trainer_available
     bases = []
     for spec in registry.image_specs():
@@ -257,7 +257,7 @@ def _train(svc: Services, variant: str) -> dict:
                       "health": svc.roster.resolve(spec.id).health})
     why = trainer_available(svc.app.settings)
     return {"available": why is None and any(b["health"] in ("present", "verified") for b in bases), "why": why, "bases": bases,
-            "steps": {"min": 100, "max": 5000, "default": 1000}, "ranks": [8, 16, 32], "resolutions": [512, 768], "lr": 1e-4, "min_refs": MIN_REFS}
+            "min_refs": MIN_REFS}                                     # RS8 (D157): the dialog's option lists retired with it
 
 
 def _voice(svc: Services, variant: str) -> dict:

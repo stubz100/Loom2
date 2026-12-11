@@ -301,7 +301,7 @@ def test_train_routes_and_capabilities(tmp_path: Path):
     with TestClient(app) as cl:
         cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "T", "size_cap_gb": 10}, headers=H)
         caps = cl.get("/capabilities", headers=H).json()["train"]
-        assert caps["available"] and caps["why"] is None and caps["min_refs"] == 4 and caps["steps"]["default"] == 1000
+        assert caps["available"] and caps["why"] is None and caps["min_refs"] == 4 and "steps" not in caps   # RS8 (D157): the dialog's option lists retired
         assert any(b["model_id"] == "klein-base-4b" and b["health"] == "present" and not b["offload"] and b["s_per_it"] == 1.07 for b in caps["bases"])
         assert cl.get("/story/loras", headers=H).json() == {"items": []}
         assert cl.get("/story/loras/lora_nope", headers=H).status_code == 404

@@ -56,7 +56,7 @@ def test_schema_3_reads_at_4_once(tmp_path: Path):
     raw.pop("tracks")
     atomic_write_json(stages.path(st.id), raw)
     got = stages.get(st.id)
-    assert got.schema_version == 4 and got.tracks == {} and got.objects[0].body.neck == pytest.approx(1.4)       # a body of schema 3 is not rebased again
+    assert got.schema_version == 5 and got.tracks == {} and got.objects[0].body.neck == pytest.approx(1.4)       # a body of schema 3 is not rebased again
 
 
 def test_templates_and_the_library(tmp_path: Path):

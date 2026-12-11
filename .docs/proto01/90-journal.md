@@ -19766,3 +19766,35 @@ selection too).
 - Tests: `stageReload.test.ts` (kept, dropped when the server removed it, a camera kept, the undo cleared); `thingsStore.test.ts` reloads
   through `reload`. Vitest 931 passed; lint clean; the D123 scenario passes alone (5.1 s); the full e2e alone 129/131 — the skeleton bench
   (CS2) and the frames bench (FB2) failed under my parallel work (pytest, scans) and both pass alone. No GPU job.
+
+## 2026-12-11 17:47 — RS8 built: the template sweep (D197 G1; proto02 03, 05 §B; Q21, Q22; D226)
+
+The last proto02 wave. What RS2 / RS6 / RS7 left of 05 §B:
+
+- **B20, the stage's preset sets and stand-ins (Q22).** The sets *room · street · deck · empty* and the stand-ins *crate · stool · table · pole*
+  are retired; the **block** stays — a unit box standing on its foot, its scale its size in metres. `orchestrator/loom2/retired_presets.py`
+  (pure): a stand-in becomes a block in place (its id kept, its scale the stand-in's size times its own, its keys sized, what hangs under it
+  kept where it was); a preset set gives each piece (floor, walls, rails, the mast's bounds) as a block where it stood, in the set's frame
+  (position, full XYZ rotation, scale, parent), named "‹set› · floor" …; what hung under the set moves to the set's parent with its transform
+  and keys composed; the set's own keys are dropped and said so. Read on load (stage schema 5, after D108's 1 → 2), on stage templates too;
+  `check()` refuses a save with a retired kind. The Library's *Stand-ins* group is **Blocks** (one tile, still dragged onto the viewport); the
+  Sets group lists World places only (+ *From an image…*); the empty stage's card is *Set from an image…*; the Inspector reads a block's
+  scale as **size (m)**; *Add ▸* and the commands lost the presets. `scripts/rs8_sweep.py [PROJECT …]` lists what a project holds without
+  writing: the recent projects on disk hold none (the old PS5 spike project's two rig scenes hold a room).
+- **D226 (proposed, recorded before the change):** a block is the scene's geometry, so a final renders it into the plate as it does a set,
+  never a layer of its own; a block held in a hand stays a prop layer. Found by the e2e: a converted room made three prop layers and an
+  empty plate.
+- **A42 / A7 / B9 / B39 (Q21, D157):** *Train a LoRA…*, *Run now / Resume / Cancel the training job*, the identity check (command, store,
+  route `POST /story/loras/{lid}/check`, its finisher and schema) and the dialog's option lists (`/capabilities.train` steps, ranks,
+  resolutions, lr) removed; the never-mounted TrainingBlock deleted; the readiness row's LoRA item gone with its verb. Kept: the train route
+  and job (`lt_acceptance.py`, whose check step went), *Use in Image* and *Delete the LoRA*.
+- **Q21, the Ideas board's *Make the clay ▶*:** its command, menu entries, button and store action removed. Left: its server route and job
+  chain (`/story/ideas/{iid}/variants/{vid}/clay`, ideas.py's ClayStep) and the board itself, which nothing in the new shell mounts — a
+  later code sweep.
+- **B18 checked:** finger angles are set only by the six hand presets (no finger joint in the pose editor), so they are the tool, not a
+  template — kept; finger posing by hand is **Q23** (proto02 04). **G3** (templates and quick access) recorded as **Q24**.
+- Checks: offline 1150 passed under full and under open (new `test_retired_presets_rs8.py` 5; the D108, templates, held, CW7, D110, RC2f,
+  LT2, LT3, CA1b, U5 tests and the route snapshot updated); Vitest 931; typecheck, build, lint clean; settings, exposure (0 owed), D65 and
+  agents audits clean; OpenAPI and types regenerated; e2e 132/132 alone (new *the preset sets and stand-ins retired* scenario; the scenes
+  that added a room or a crate now add blocks, the final shot's block held in the figure's hand, the view-layer scene's wall a sized
+  block). No GPU job.

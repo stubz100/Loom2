@@ -50,7 +50,7 @@ import { keyRuns, stageSpan } from '../animate/timelineMath'
 import { openInWorld, useClay } from '../../ui2/clay/clayStore'
 import { animaticPlan } from './animatic'
 import { sceneLength } from './sceneLength'
-import { JOINTS, MANNEQUIN_PRESETS, POSE_NAMES, PROP_PRESETS, SET_PRESETS, type Joint } from './builders'
+import { JOINTS, MANNEQUIN_PRESETS, POSE_NAMES, type Joint } from './builders'
 import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
 import { StageEngine } from './engine'
@@ -124,8 +124,8 @@ export function SceneTab() {
     const pic = ps.sources[0]?.asset_id ?? v?.hero_asset_id
     return [{ id: `place:${p.id}`, label: p.name, icon: <MapPin size={18} />, img: pic ? api.thumbUrl(pic, 256) : null,
       hint: current.objects.some((o) => o.kind === 'set' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s set (a ${ps.kind}), bound: it follows World` }] })
-  const sets = [...castSets, ...SET_PRESETS.map((p) => ({ id: p, label: p, icon: <Box size={18} />, hint: 'architecture only (D108)' }))]
-  const standins = PROP_PRESETS.map((p) => ({ id: p, label: p, icon: <Box size={18} />, hint: 'a grey stand-in shape (D109)' }))
+  const sets = castSets                                                                // RS8 (G1, Q22): the preset sets retired — a set is a World place's
+  const blockTiles = [{ id: 'block', label: 'block', icon: <Box size={18} />, hint: 'a grey box, 1 m — its sizes in the Inspector' }]
   const names = new Map(current.objects.filter((o) => o.kind === 'mesh' && o.asset_id).reverse().map((o) => [o.asset_id!, o.name]))   // a thing keeps its name on its stage (the first object that shows it)
   const meshItems = propMeshes(meshes).slice(0, 48).map((m) => { const l = meshLabel(m, profiles, names); return { id: m.id, label: l.label, icon: <Box size={18} />, img: api.thumbUrl(m.id, 256), hint: l.hint } })   // proto01_UIcast CF9: named by source
   const tmpl = templates.map((t) => ({ id: t.name, label: t.name, icon: <LayoutTemplate size={18} />, hint: `${t.objects.length} object${t.objects.length === 1 ? '' : 's'}`, img: t.thumb_asset_id ? api.thumbUrl(t.thumb_asset_id, 256) : null }))
@@ -138,12 +138,12 @@ export function SceneTab() {
       add: <PresetPanel label="figure presets" items={figures} showText drag={drag('figures')} onPick={(id) => (id.startsWith('char:') ? st().placeCharacter(id.slice(5), centre(), yawAt(centre())) : runCommand(`stage.add.mannequin.${id}`))}
         title={current.purpose === 'animation' ? 'A mannequin on the floor to play the animation' : "A character's figure on the floor in the camera's frame, facing it — bound: its body and shell follow the Library (D183); drag a tile onto the viewport to put it where the mouse points"} /> },
     { key: 'sets', label: 'Sets', of: (o) => o.kind === 'set',
-      add: <><PresetPanel label="set presets" items={sets} showText onPick={(id) => (id.startsWith('place:') ? void st().placePlace(id.slice(6)) : runCommand(`stage.add.set.${id}`))}
-        title="A set: a World place's (bound, it follows World) or architecture only — room, street, deck, empty (D108)" />
+      add: <><PresetPanel label="set presets" items={sets} showText onPick={(id) => void st().placePlace(id.slice(6))} empty="None yet — a World place's Build the set ▶ lands here."
+        title="A World place's set, bound: it follows World" />
         <CommandButton id="stage.add.set.image" text label="From an image…" /></> },                                       /* SC3 (D120) */
     { key: 'props', label: 'Props', of: (o) => o.kind === 'mesh' && !!o.profile_id, add: <LibraryProps centre={centre} /> },      /* D110 (PS3): Story · Props, each its 3D model bound to the prop */
-    { key: 'standins', label: 'Stand-ins', of: (o) => o.kind === 'prop', help: 'Grey shapes for blocking (D109).',
-      add: <PresetPanel label="stand-in presets" items={standins} showText drag={drag('standins')} onPick={(id) => runCommand(`stage.add.prop.${id}`)} title="A grey stand-in shape on the floor in the camera's frame; drag a tile onto the viewport to put it where the mouse points" /> },
+    { key: 'blocks', label: 'Blocks', of: (o) => o.kind === 'prop', help: "The scene's simple geometry: a grey box whose width, height and depth are fields in the Inspector. Walls, floors, steps, a table's bulk — anything with a real look is a World prop or a place's set.",
+      add: <PresetPanel label="blocks" items={blockTiles} showText drag={drag('blocks')} onPick={() => runCommand('stage.add.prop.block')} title="A block on the floor in the camera's frame; drag the tile onto the viewport to put it where the mouse points" /> },
     { key: 'meshes', label: 'Meshes', of: (o) => o.kind === 'mesh' && !o.profile_id, help: `3D models not bound to a World prop, named by where they came from: a picture's "Make a 3D prop…", a picture set's thing, an imported GLB. A mesh's editor makes it a World prop.`,
       add: <PresetPanel label="mesh models" items={meshItems} showText drag={drag('meshes')} onPick={(id) => st().addObject('mesh', null, centre(), id)} empty="None yet — a picture's Make a 3D prop… lands here." title="A 3D model from the Bin, on the floor in the camera's frame; drag a tile onto the viewport to put it where the mouse points" /> },
     { key: 'lights', label: 'Lights', of: (o) => o.kind === 'light', add: <CommandButton id="stage.add.light" text /> },           /* D110 (PS4) */
@@ -497,7 +497,7 @@ function ObjectEditor({ o }: { o: StageObject }) {
       {o.kind !== 'scatter' && <>
       <Vec label="position" v={t.pos} onChange={(pos) => st().setTransform(o.id, { ...t, pos })} />
       <Vec label="rotation" v={t.rot} onChange={(rot) => st().setTransform(o.id, { ...t, rot })} step={1} />
-      <Vec label="scale" v={t.scale} onChange={(scale) => st().setTransform(o.id, { ...t, scale })} step={0.05} /></>}
+      <Vec label={o.kind === 'prop' ? 'size (m)' : 'scale'} v={t.scale} onChange={(scale) => st().setTransform(o.id, { ...t, scale })} step={0.05} /></>}{/* RS8 (Q22): a block's scale is its size */}
       {o.kind === 'scatter' && <ScatterFields o={o} />}{/* K7b */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
@@ -1500,7 +1500,7 @@ function Viewport() {
       {current && pipRect && view === 'free' && !rec && <button type="button" className="pip-frame" style={{ left: pipRect.x, top: pipRect.y, width: pipRect.w, height: pipRect.h }}
         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => runCommand('stage.view.camera')}
         title="The active camera's picture — a click looks through it"><span>{shotCam?.name} · {shotCam?.focal_mm} mm</span></button>}
-      {current && !current.objects.length && !hasStrokes(sketchOf(current)) && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><CommandButton id="stage.add.set.room" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
+      {current && !current.objects.length && !hasStrokes(sketchOf(current)) && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><CommandButton id="stage.add.set.image" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
     </div>
   )
 }
@@ -1511,7 +1511,7 @@ function dropPreset(dragId: string, at: number[]): void {
   if (!d) return
   const yaw = yawAt(at)
   if (d.group === 'figures') { if (d.id.startsWith('char:')) st().placeCharacter(d.id.slice(5), at, yaw); else st().addObject('mannequin', d.id, at, null, yaw); return }
-  if (d.group === 'standins') { st().addObject('prop', d.id, at); return }
+  if (d.group === 'blocks') { st().addObject('prop', 'block', at); return }
   if (d.group === 'meshes') st().addObject('mesh', null, at, d.id)
 }
 

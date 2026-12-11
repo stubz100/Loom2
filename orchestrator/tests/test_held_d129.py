@@ -21,7 +21,7 @@ def test_what_can_be_held_and_by_whom(tmp_path: Path):
         assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
         st = cl.post("/stages", json={"name": "Kitchen"}).json()
         fig = {"id": "fig_1", "kind": "mannequin", "name": "Mara", "preset": "adult"}
-        room = {"id": "set_1", "kind": "set", "name": "Room", "preset": "room"}
+        room = {"id": "set_1", "kind": "set", "name": "Line-up", "preset": "lineup"}   # RS8: the preset room retired
         cup = {"id": "prop_1", "kind": "prop", "name": "Cup", "preset": "block", "parent": "fig_1", "parent_joint": "r_hand",
                "transform": {"pos": [0, -0.04, 0.03], "rot": [0, 0, 0], "scale": [0.1, 0.1, 0.1]}}
         r = cl.put(f"/stages/{st['id']}", json={**st, "objects": [fig, room, cup]})

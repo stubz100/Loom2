@@ -279,7 +279,6 @@
  "POST /story/ideas/{iid}/variants",
  "POST /story/ideas/{iid}/variants/{vid}/clay",
  "POST /story/library/entries",
- "POST /story/loras/{lid}/check",
  "POST /story/profiles",
  "POST /story/profiles/{pid}/candidates",
  "POST /story/profiles/{pid}/expand",

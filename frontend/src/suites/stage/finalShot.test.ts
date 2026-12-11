@@ -21,9 +21,10 @@ describe('D111 (PS5a) planning the final', () => {
   })
   it('makes one layer per visible figure and prop, between the plate and the shadows', () => {
     const p = planFinal(doc([obj('set_a', 'set', { name: 'Room' }), obj('light_1', 'light'), obj('fig_m', 'mannequin', { name: 'Mara', profile_id: 'prf_m' }),
-      obj('chest', 'mesh', { name: 'Chest', profile_id: 'prf_c', version: 'v2' }), obj('box', 'prop'), obj('gone', 'mannequin', { visible: false }), obj('card', 'plane')]), 16)
+      obj('chest', 'mesh', { name: 'Chest', profile_id: 'prf_c', version: 'v2' }), obj('box', 'prop'), obj('gone', 'mannequin', { visible: false }), obj('card', 'plane'),
+      obj('cup', 'prop', { parent: 'fig_m', parent_joint: 'r_hand' } as Partial<StageObject>)]), 16)
     expect(p.times).toHaveLength(33)
-    expect(p.layers.map((l) => `${l.kind}:${l.id}`)).toEqual(['plate:plate', 'figure:fig_m', 'prop:chest', 'prop:box', 'prop:card', 'shadows:shadows'])
+    expect(p.layers.map((l) => `${l.kind}:${l.id}`)).toEqual(['plate:plate', 'figure:fig_m', 'prop:chest', 'prop:card', 'prop:cup', 'shadows:shadows'])   // D226: the block is scenery; a held one a layer
     expect(p.layers[0].name).toBe('Room')
     expect(p.layers[1]).toMatchObject({ object_id: 'fig_m', profile_id: 'prf_m' })
     expect(p.layers[2]).toMatchObject({ object_id: 'chest', profile_id: 'prf_c', version: 'v2' })

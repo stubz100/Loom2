@@ -74,8 +74,6 @@ export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimat
 export type AnimTestSettings = { preset: string; seed: number; prompt_text: string }
 // K1c: ANIM_TEST_DEFAULTS went — the declared defaults are the settings record's (`declaredDefaults(capabilities.params.anim_test)`)
 
-export interface TrainOpts { model_id: string | null; steps: number; rank: number; resolution: number; name: string; setting: string; stage: boolean }
-const DEFAULT_TRAIN: TrainOpts = { model_id: null, steps: 1000, rank: 16, resolution: 512, name: '', setting: '', stage: true }
 /** CN2 (19 §3b): a new voice — the draft tier's fixed Kokoro voice, or the cloning tier's reference clip with its transcript and the consent note. */
 export type VoiceBody = { name: string; tier: 'draft' | 'cloning'; voice: string | null; language: string; reference_asset_id: string | null; reference_text: string; speaker: string; consent: string }
 /** A voice's label in the pickers: its name, tier and (when not English) language. */
@@ -99,11 +97,6 @@ export function voicedLines(nodes: Record<string, FlowNode>, ownerNode: string |
 export function ttsJobFor(jobs: Record<string, Job>, nodeId: string, index: number): Job | undefined {
   type Items = { items?: { node_id?: string | null; index?: number | null }[] }
   return Object.values(jobs).filter((j) => j.kind === 'tts' && ((j.recipe as Items).items ?? []).some((it) => it.node_id === nodeId && it.index === index))
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
-}
-/** The newest training job of a profile version (the Inspector's state line; the verbs' `when`). */
-export function latestTrainJob(jobs: Record<string, Job>, profileId: string, versionId: string): Job | undefined {
-  return Object.values(jobs).filter((j) => j.kind === 'train_lora' && (j.recipe as { profile_id?: string }).profile_id === profileId && (j.recipe as { version?: string }).version === versionId)
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
 }
 
@@ -144,19 +137,11 @@ export interface StoryState {
   /** AP1b (D141): a character version's own pose saved (Animate's *Save for ‹character›*) or deleted; true when it landed. */
   saveCharacterPose: (pid: string, vid: string, name: string, pose: NonNullable<ProfileVersion['poses']>[string]) => Promise<boolean>
   deleteCharacterPose: (pid: string, vid: string, name: string) => Promise<boolean>
-  /** LT2 (18 §3a / §3c): the project's trained LoRAs and the options the next training job runs with. */
+  /** LT2 (18 §3a): the project's trained LoRAs (RS8, D157: training itself is no longer reached from the app). */
   loras: LoraRecord[]
-  trainOpts: TrainOpts
   loadLoras: () => Promise<void>
-  setTrainOpts: (patch: Partial<TrainOpts>) => void
-  train: () => Promise<{ job_id: string; trigger: string; model_id: string; staged: boolean } | null>
-  /** D122: a LoRA trained on an album page (a Cast version's reference album trains for that version). */
-  trainAlbum: (gid: string, name: string) => Promise<{ job_id: string; trigger: string; model_id: string; staged: boolean } | null>
   deleteLora: (id: string) => Promise<void>
   useLora: (id: string) => Promise<void>
-  requeueTrain: (jobId: string) => Promise<void>
-  /** 18 §3h: the identity check — eight images with / without the LoRA, FaceSim against the hero (advisory). */
-  checkLora: (id: string) => Promise<{ job_ids: string[] } | null>
   onLoraChanged: (data: { id?: string; profile_id?: string | null; deleted?: boolean } | null) => void
   /** CN2 (19 §3b): the project's voices, the Flow Inspector's fallback voice (lines whose speaker has none), the Cast Inspector's new-voice form. */
   voices: VoiceRecord[]
@@ -548,7 +533,7 @@ export const useStory = create<StoryState>()((set, get) => {
   return {
     world: null, loading: false, saving: false, section: 'logline', selected: null,
     profiles: [], profilesLoaded: false, profileId: null, versionId: null, refPage: null, candPage: null, pagesFor: null, skeleton: false,
-    loras: [], trainOpts: DEFAULT_TRAIN, voices: [], voiceId: null, voiceForm: false, lipsyncOpts: { node_id: null, index: null, preset: 'draft' }, audioSecs: {},
+    loras: [], voices: [], voiceId: null, voiceForm: false, lipsyncOpts: { node_id: null, index: null, preset: 'draft' }, audioSecs: {},
     castFilter: 'all', castSearch: '', castUses: {}, picked: [], expanding: false, busy: false, boardFinals: [], boardCuts: [], boardFilter: 'all', cards: {}, cardGuide: 30, scenes: [], sceneId: null, flowSel: [], boardSearch: '', boardSort: 'story', shotTemplates: [], linkFor: null,
     shots: [], shotsLoaded: false, shotId: null, shotVersionId: null, clipsById: {}, stagesLite: [],
     flowNodes: {}, flowGraph: null, flowLoaded: false, nodeId: null, problems: null, play: null, addAt: null, edge: null,
@@ -894,34 +879,6 @@ export const useStory = create<StoryState>()((set, get) => {
     loadLoras: async () => {
       try { set({ loras: (await unwrap(http.GET('/story/loras'))).items }) } catch { set({ loras: [] }) }
     },
-    setTrainOpts: (patch) => set({ trainOpts: { ...get().trainOpts, ...patch } }),
-    train: async () => {
-      const p = get().profile(); const v = get().version(); if (!p || !v) return null
-      const o = get().trainOpts
-      const caps = useSession.getState().capabilities?.train
-      const model_id = o.model_id ?? caps?.bases.find((b) => b.health !== 'missing')?.model_id ?? null
-      try {
-        const r = await unwrap(http.POST('/story/profiles/{pid}/train', { params: { path: { pid: p.id } },
-          body: { version: v.id, model_id, steps: o.steps, rank: o.rank, resolution: o.resolution, name: o.name, setting: o.setting, stage: o.stage } }))
-        await get().loadProfiles()
-        await useSession.getState().refreshAll()
-        toast(r.staged ? `Training ${p.name} ${v.id} queued for later — Run now when the rig is free (trigger ${r.trigger})` : `Training ${p.name} ${v.id} queued (trigger ${r.trigger})`, 'info')
-        return r
-      } catch (e) { toast(`Train: ${detail(e)}`); return null }
-    },
-    trainAlbum: async (gid, name) => {
-      const o = get().trainOpts
-      const caps = useSession.getState().capabilities?.train
-      const model_id = o.model_id ?? caps?.bases.find((b) => b.health !== 'missing')?.model_id ?? null
-      try {
-        const r = await unwrap(http.POST('/groups/{gid}/train', { params: { path: { gid } },
-          body: { model_id, steps: o.steps, rank: o.rank, resolution: o.resolution, name: o.name, setting: o.setting, stage: o.stage } }))
-        await get().loadProfiles()
-        await useSession.getState().refreshAll()
-        toast(r.staged ? `Training on ${name} queued for later — Run now when the rig is free (trigger ${r.trigger})` : `Training on ${name} queued (trigger ${r.trigger})`, 'info')
-        return r
-      } catch (e) { toast(`Train: ${detail(e)}`); return null }
-    },
     deleteLora: async (id) => {
       try {
         await unwrap(http.DELETE('/story/loras/{lid}', { params: { path: { lid: id } } }))
@@ -944,18 +901,6 @@ export const useStory = create<StoryState>()((set, get) => {
       g.set({ model_id, loras: [{ model_id: rec.id, strength: 1 }], prompt_mode: 'text', text })
       navigate({ suite: 'generate' })
       toast(`Generate: ${rec.name} in slot 1 with its trigger`, 'info')
-    },
-    checkLora: async (id) => {
-      try {
-        const r = await unwrap(http.POST('/story/loras/{lid}/check', { params: { path: { lid: id } } }))
-        await useSession.getState().refreshAll()
-        toast(`${r.job_ids.length} check images queued on ${r.model_id} — FaceSim against the hero as they land`, 'info')
-        return r
-      } catch (e) { toast(`Check: ${detail(e)}`); return null }
-    },
-    requeueTrain: async (jobId) => {
-      try { await unwrap(http.POST('/jobs/{job_id}/requeue', { params: { path: { job_id: jobId } } })); await useSession.getState().refreshAll() }
-      catch (e) { toast(`Resume: ${detail(e)}`) }
     },
     onLoraChanged: () => { void get().loadLoras(); void get().loadProfiles() },
     loadVoices: async () => {

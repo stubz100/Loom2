@@ -21,7 +21,6 @@ const imageIds = (p: Parameters<typeof onlyAssets>[0]) => p.items.filter((i) => 
 function variantMenu(i: Idea, v: IdeaVariant): MenuItem[] {
   return [
     { label: 'Put in focus', run: () => void ideas().patch(i.id, { focus: v.id }) },
-    ...(i.cls === 'character' ? [{ label: 'Make the clay ▶', run: () => void ideas().makeClay(i.id, v.id) }] : []),
     { label: `Keep ▶ as a new ${CLASS_LABEL[i.cls]}`, run: () => void ideas().keep(i.id, v.id) },
     sep, { label: 'Remove from the idea', run: () => void ideas().removeVariant(i.id, v.id) },
   ]
@@ -122,7 +121,7 @@ function MadeFor({ i }: { i: Idea }) {
 export function IdeaBench() {
   const i = useIdeas((s) => s.ideas.find((x) => x.id === s.ideaId))
   const profiles = useStory((s) => s.profiles)
-  markUsed('story.idea.explore'); markUsed('story.idea.clay'); markUsed('story.idea.keep'); markUsed('story.idea.rename'); markUsed('story.idea.delete')
+  markUsed('story.idea.explore'); markUsed('story.idea.keep'); markUsed('story.idea.rename'); markUsed('story.idea.delete')
   const { ref, over } = useDropTarget((p) => !!i && onlyAssets(p) && imageIds(p).length > 0, (p) => { if (i) void addToIdea(i.id, imageIds(p)) }, (p) => ({ ok: true, label: `Add ${imageIds(p).length > 1 ? `${imageIds(p).length} variants` : 'a variant'}` }))
   if (!i) return <div className="story-empty"><div>Pick an idea on the left, or start one: <b>Prototype ▸</b> on any picture in the Bin copies it into a new idea; nothing in an idea is production until <b>Keep ▶</b>.<div className="quick-cards"><CommandButton id="story.idea.new" text /></div></div></div>
   const v = focusOf(i)
@@ -138,7 +137,6 @@ export function IdeaBench() {
             <span>model</span><span>{v.made_from.model ?? '—'}{v.made_from.seed != null ? ` · seed ${v.made_from.seed}` : ''}</span>
           </div>}
           <div className="verbs">
-            {i.cls === 'character' && <CommandButton id="story.idea.clay" text />}
             <CommandButton id="story.idea.keep" text label={`Keep ▶ as a new ${CLASS_LABEL[i.cls]}`} />
             <button type="button" className="quiet" disabled={!v} onClick={(e) => showMenu(e, ideaMenu(i).filter((m) => 'items' in m))} title="This variant as a new version of a World entity of its class">Keep as a new version ▾</button>
             <CommandButton id="story.idea.explore" text />
@@ -148,11 +146,11 @@ export function IdeaBench() {
         </div>
       </div>
       <section>
-        <h3>Variants <Help text={"The pictures the idea gathered — copies, so their own pages keep them. A click puts one in focus; its right-click makes its clay, keeps it or removes it. Drop pictures here to add them."} /></h3>
+        <h3>Variants <Help text={"The pictures the idea gathered — copies, so their own pages keep them. A click puts one in focus; its right-click keeps it or removes it. Drop pictures here to add them."} /></h3>
         <div className="story-cands" role="list" aria-label="variants">{i.variants.map((x) => <Variant key={x.id} i={i} v={x} />)}</div>
       </section>
       <section>
-        <h3>Clay <Help text={"Make the clay ▶ draws the variant in the A-pose, fits the body to it (about a minute), then makes its shell in the background (minutes). Keep ▶ takes the clay into World: the A-pose picture as the animation reference, the body, the shell."} /></h3>
+        <h3>Clay <Help text={"A variant's clay made before RS8 (the path is retired, Q21). Keep ▶ takes the clay into World: the A-pose picture as the animation reference, the body, the shell."} /></h3>
         {v ? <Clay i={i} v={v} /> : <span className="hint">no variant yet</span>}
       </section>
       <section>

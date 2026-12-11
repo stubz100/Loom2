@@ -40,8 +40,8 @@ def test_a_built_set_is_the_plate(tmp_path: Path):
         r = cl.put(f"/stages/{st['id']}", json={**st, "objects": [built]}, headers=H)
         assert r.status_code == 200, r.text                                                         # a built set binds to its place
         st = r.json()
-        bad = cl.put(f"/stages/{st['id']}", json={**st, "objects": [{"id": "set_r", "kind": "set", "name": "Room", "preset": "room", "profile_id": place["id"]}]}, headers=H)
-        assert bad.status_code == 422 and "built set" in bad.json()["detail"]                       # a preset room does not
+        bad = cl.put(f"/stages/{st['id']}", json={**st, "objects": [{"id": "set_r", "kind": "set", "name": "Line-up", "preset": "lineup", "profile_id": place["id"]}]}, headers=H)
+        assert bad.status_code == 422 and "built set" in bad.json()["detail"]                       # another set does not (RS8: the preset room retired)
         shas = []
         for c in (10, 20, 30):
             b = _png(c)

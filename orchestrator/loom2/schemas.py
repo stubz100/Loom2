@@ -1167,14 +1167,6 @@ class LoraRecordList(Out):
     items: list[LoraRecordOut]
 
 
-class LoraCheckQueued(Out):
-    """LT3 (18 §3h): the identity check's jobs — with and without the LoRA, the same seeds and sentences."""
-    batch_id: str
-    job_ids: list[str]
-    model_id: str
-    group_id: str
-
-
 class TrainQueued(Out):
     job_id: str
     trigger: str
@@ -1192,14 +1184,11 @@ class TrainBaseCaps(Open):
 
 
 class TrainCaps(Open):
-    """LT2 (18 §4): whether the trainer can run, the bases and E16's figures, the ranges the Cast dialog offers."""
+    """LT2 (18 §4): whether the trainer can run, the bases and E16's figures (RS8, D157: the Cast dialog's option lists retired with its
+    reach; the route's own body bounds remain)."""
     available: bool
     why: str | None = None
     bases: list[TrainBaseCaps]
-    steps: dict[str, int]
-    ranks: list[int]
-    resolutions: list[int]
-    lr: float
     min_refs: int
 
 

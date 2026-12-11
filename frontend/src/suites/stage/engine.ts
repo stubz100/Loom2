@@ -867,7 +867,7 @@ export class StageEngine {
       }
     } else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
     else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
-    else if (o.kind === 'set') body = buildSet(o.preset ?? 'empty', this.setMat)
+    else if (o.kind === 'set') body = buildSet(o.preset ?? '', this.setMat)                         // the line-up's wall (RS8: the preset sets retired)
     else if (o.kind === 'prop') body = prop(o.preset ?? 'block', this.clayMat)
     else if (o.kind === 'mesh' && o.asset_id) {
       // P18 (D84): a GLB prop from the Catalogue — a placeholder box until the file arrives, then the model stood on the floor at its own size

@@ -38,7 +38,7 @@ export function landing(cam: Pick<StageCamera, 'pos' | 'target'> | null, objects
   return base
 }
 
-/** A preset tile dragged onto the viewport: its group and id (`figures:adult`, `figures:char:<profile>`, `standins:crate`, `meshes:<asset>`). */
+/** A preset tile dragged onto the viewport: its group and id (`figures:adult`, `figures:char:<profile>`, `blocks:block`, `meshes:<asset>`). */
 export function presetDrop(id: string): { group: string; id: string } | null {
   const i = id.indexOf(':')
   return i > 0 ? { group: id.slice(0, i), id: id.slice(i + 1) } : null

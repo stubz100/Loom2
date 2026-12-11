@@ -22,7 +22,6 @@ import { cellOf, coverageGrid } from './coverage'
 import { ITEM_LABEL, readinessOf, rowSummary, shotNeeds } from './castReady'
 import { spineTodo } from './episodeVerbs'
 import { ROUTE_LABEL, bareNode, lineVoiceStale } from './board'
-import { TrainingBlock } from './TrainingBlock'
 import { VoicesBlock } from './VoicesBlock'
 import { LipsyncBlock } from './LipsyncBlock'
 import { RecipeSteps } from './RecipeSteps'
@@ -71,8 +70,8 @@ function devHook(): Record<string, unknown> {
     expand: (preset: string, seeds = 1, tier: 'draft' | 'full' = 'draft') => sy().expand(preset, seeds, tier), addRefs: (ids: string[]) => sy().addRefs(ids),
     animTest: (pid: string, vid: string, stage = false) => import('./animTest').then((m) => m.runAnimTest(pid, vid, stage)),   // CA0: scripts/ca0_acceptance.py --parts test
     lock: () => sy().lockVersion(), newVersion: () => sy().newVersion(), setStub: (s: string) => sy().setSheet({ appearance: s }), setSheet: (patch: Record<string, unknown>) => sy().setSheet(patch as never),
-    train: (opts: Record<string, unknown> = {}) => { sy().setTrainOpts(opts as never); return sy().train() }, loras: () => sy().loras, loadLoras: () => sy().loadLoras(),
-    useLora: (id: string) => sy().useLora(id), deleteLora: (id: string) => sy().deleteLora(id), checkLora: (id: string) => sy().checkLora(id),
+    loras: () => sy().loras, loadLoras: () => sy().loadLoras(),                     // RS8 (D157): training and the identity check retired
+    useLora: (id: string) => sy().useLora(id), deleteLora: (id: string) => sy().deleteLora(id),
     // SY2
     loadShots: () => sy().loadShots(), selectShot: (id: string | null, v?: string | null) => sy().selectShot(id, v), shots: () => ({ shots: sy().shots, shotId: sy().shotId, shotVersionId: sy().shotVersionId }),
     createShot: (name: string, src?: { stage_id?: string; camera_id?: string; clip_id?: string; frame_asset_id?: string }) => sy().createShot(name, src), useTake: (kind: 'image' | 'clip', id: string) => sy().useTake(kind, id),
@@ -867,7 +866,6 @@ function CastSheetInspector() {
         <div className="verbs"><CommandButton id="story.cast.useAsSubject" text /></div>
         <div className="verbs"><CommandButton id="story.cast.expand" text /><CommandButton id="story.cast.lock" text /><CommandButton id="story.cast.newVersion" text /></div>
         <div className="verbs"><CommandButton id="story.cast.openGroup" text /><CommandButton id="story.cast.openCandidates" text /></div>
-        <TrainingBlock p={p} v={v} />
         {p.cls === 'character' && <VoicesBlock p={p} />}
         {picked.length > 0 && <><h4>{picked.length} candidate{picked.length === 1 ? '' : 's'} selected</h4><div className="verbs"><CommandButton id="story.cast.addRef" text /><CommandButton id="story.cast.setHero" text /></div></>}
       </>}

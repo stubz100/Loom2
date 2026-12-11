@@ -33,7 +33,7 @@ describe('C1: the landing point', () => {
   })
   it('reads a dragged preset tile', () => {
     expect(presetDrop('figures:char:prf_1')).toEqual({ group: 'figures', id: 'char:prf_1' })
-    expect(presetDrop('standins:crate')).toEqual({ group: 'standins', id: 'crate' })
+    expect(presetDrop('blocks:block')).toEqual({ group: 'blocks', id: 'block' })
     expect(presetDrop('adult')).toBeNull()
   })
 })

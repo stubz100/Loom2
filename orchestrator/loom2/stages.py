@@ -17,9 +17,10 @@ from .body import Body
 from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
 from .workspace import SCENE_SECONDS_DEFAULT, SCENE_SECONDS_MAX, Workspace
 
-STAGE_SCHEMA_VERSION = 4                           # 2 (D108): a set is architecture; schema 1's set blocks are read as props;
+STAGE_SCHEMA_VERSION = 5                           # 2 (D108): a set is architecture; schema 1's set blocks are read as props;
                                                    # 3 (proto01_UIcast CS1, S3): a figure's body is of the adult dummy (body.rebase_body);
                                                    # 4 (U5, D157 G8): clip blocks on the figures' tracks — today's baked keys stay as key layers
+                                                   # 5 (RS8, G1): the preset sets and stand-ins retired — blocks of their bounds in their place
 # D108: the blocks schema 1's set presets carried, now props of their own — (size w h d, foot x y z) in the set's frame (builders.ts)
 SET_BLOCKS_V1: dict[str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]] = {
     "room": [((1.2, 0.8, 0.8), (1.9, 0.0, -1.8)), ((0.45, 0.48, 0.45), (0.0, 0.0, 0.0))],
@@ -254,7 +255,7 @@ class StageObject(BaseModel):
     id: str
     kind: Kind
     name: str
-    preset: str | None = None                      # mannequin: adult | child; set (architecture only, D108): room | street | deck | empty; prop: crate | stool | table | pole | block
+    preset: str | None = None                      # mannequin: adult | child; set: image | built | lineup (RS8: room · street · deck · empty retired); prop: block (RS8: the stand-ins retired)
     asset_id: str | None = None                    # plane: the Catalogue image; mesh: the GLB asset (P18)
     transform: Transform = Field(default_factory=Transform)
     parent: str | None = None
@@ -543,6 +544,10 @@ def migrate(raw: dict[str, Any]) -> dict[str, Any]:
                 o = {**o, "detail": "female"}                      # U18: the Simple dummy retired — every figure the Detailed mannequin
             return o
         raw = {**raw, "objects": [figure(o) if isinstance(o, dict) else o for o in (raw.get("objects") or [])]}
+    if v < 5:                                                      # 4 → 5 (RS8): the retired kinds as blocks (retired_presets)
+        from .retired_presets import retire
+        objs, keys, _notes = retire(list(raw.get("objects") or []), raw.get("keyframes"))
+        raw = {**raw, "objects": objs, "keyframes": keys}
     return {**raw, "schema_version": STAGE_SCHEMA_VERSION}         # 3 → 4 (U5): no blocks yet; the baked keys are the key layers
 
 
@@ -632,6 +637,10 @@ def check(st: Stage) -> None:
             raise ValueError(f"camera {c.id}: focal {c.focal_mm} mm on a {c.sensor_mm} mm sensor is out of range")
     if st.size.get("w", 0) <= 0 or st.size.get("h", 0) <= 0 or st.size.get("fps", 0) <= 0:
         raise ValueError("size needs positive w, h and fps")
+    from .retired_presets import retired
+    for o in st.objects:                                               # RS8 (G1): read as blocks (migrate), never written again
+        if retired({"kind": o.kind, "preset": o.preset}):
+            raise ValueError(f"object {o.id}: the {o.preset or 'empty'} {'stand-in' if o.kind == 'prop' else 'set'} is retired (RS8) — use a block")
 
 
 class StageStore:

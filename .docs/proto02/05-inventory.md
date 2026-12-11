@@ -31,7 +31,7 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 | A4 | t2i ×N — Expand (coverage cells) | the panel's model | Image's Poses section, reached only in **Sketches** (`F/suites/generate/Poses.tsx:33–44`) | cells, expressions, all of A1 | the cell vocabulary (`O/story.py:785–815`) | **ok** — kept in Sketches as a free tool (the author, Q21), though D157 took it out of World |
 | A5 | t2i — the Look's style sample | Settings › Samples · tile in Settings, not at the use | `story.world.styleSample` (`storyCommands.ts:229–243`) | the sample scene | 768 px, seed 90 (`styleSamples.ts:10–12, 68–70`) | **expose** — model, size, seed on the Look · RS9 |
 | A6 | t2i — preset swatch icons | the sample model | PresetPanel → `swatches.ts:49` → `O/routes/preset_icons.py:42–57` | the swatch scene (Settings) | seed 90, 256 px (`O/preset_icons.py:30–31`) | **parked** (G3) |
-| A7 | t2i ×8 — the LoRA identity check | the LoRA's base | `storyCommands.ts:572–574` — no mounted surface | nothing | cells, seeds 1001+i, 544 tall | **remove** with A42 (D157) · RS8 |
+| A7 | t2i ×8 — the LoRA identity check | the LoRA's base | `storyCommands.ts:572–574` — no mounted surface | nothing | cells, seeds 1001+i, 544 tall | **remove** with A42 (D157) · RS8 — ~~done 2026-12-11~~ (route, finisher, schema, command) |
 | A8 | t2i → keypoints → mesh — Ideas' *Make the clay ▶* | the card or Klein | `F/suites/story/ideasStore.ts:76` — not mounted in the shell | the model | 720 tall 16:9, seed 0, a fixed prompt (`O/ideas.py:318–333`) | **remove** (dead path since D157 folded ideas into Sketches) · RS8 |
 | A9 | i2i · inpaint · outpaint · instruct · upscale · segment — Edit's AI tab | **yes**, per operation | World's Edit; the Bin's Open / Upscale in Edit / Select subject | mode, prompt, refs, encoder, LanPaint order, margin, sizes, feather, expand, blend, grow, strength, source, match colour, tiled refine, count, seed | I2I `steps` (`O/recipes.py:128`), Inpaint / Instruct `max_pixels` (`:155`, `:357`); SeedVR2 ×2 only, one step (D153) | **expose** the three fields · RS9 |
 | A10 | reangle — *New angle* | **yes** (`AngleTab.tsx:62`) | the Angle sheet, the Bin, Edit | move, method / model, sentence, count | the five moves (`generateStore.ts:278–282`) | **ok** (the moves are *model's own*) |
@@ -84,7 +84,7 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 
 | # | Job | Verdict |
 | --- | --- | --- |
-| A42 | train_lora — reachable only from the palette (`story.cast.train`, `storyCommands.ts:567–569`), its block not mounted in the shell; lr and seed fixed | **remove** the palette reach — D157 took LoRA training out (Q21) · RS8 |
+| A42 | train_lora — reachable only from the palette (`story.cast.train`, `storyCommands.ts:567–569`), its block not mounted in the shell; lr and seed fixed | **remove** the palette reach — D157 took LoRA training out (Q21) · RS8 — ~~done 2026-12-11~~ (the commands, the block, the store's options; the route stays for the rig script) |
 | A45 | render — the cut's draft, the movie (delivery, captions), the conform (no parameters, by itself on Assemble) | **ok** for now — Episode is deferred |
 | A47 | CPU makers with no model — frame extract, animation thumbnails, clay views, the unturned shell copy, guide videos | **ok** |
 
@@ -100,7 +100,7 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 | B6 | the reference framings and their sentences | `make.ts:29–34`, `O/story.py:1033–1059`, `O/hands.py:141–144` | A-pose front / back / side, hand, feet, prop view, set picture | words editable (D169) | **partly** — the chip also sets 2:3 or 1024², forces Klein for parts, routes to the candidates | **expose** what the chip sets, as fields · RS2 |
 | B7 | the A-pose buttons' baked make | `storyStore.ts:705`, `O/routes/story.py:413–415` | count 2, 16:9 at 720, seeds 0..n | no | approximately, through B6 | **remove** (A2) · RS2 |
 | B8 | Expand's coverage presets | `O/story.py:785–815`, `Poses.tsx:43` | five presets over a fixed vocabulary | cells one by one | cells yes (a preset is a pick of cells) | **ok**, *parked* — Expand kept in Sketches (Q21) |
-| B9 | the LoRA check's cells | `O/routes/story.py:1414–1415` | four cells | no | no | **remove** (A7) · RS8 |
+| B9 | the LoRA check's cells | `O/routes/story.py:1414–1415` | four cells | no | no | **remove** (A7) · RS8 — ~~done 2026-12-11~~ |
 | B10 | **the shot recipe templates** | `O/shot_recipe.py:76–95` | `i2v`, `stage`, `clay1`, `clay2`, `dialogue` | select only | **no** | **remove** — the chain replaces them · RS7 |
 | B11 | shot templates | `O/routes/story.py:2190–2247` | nothing ships | **yes** | yes | **ok** |
 | B12 | **the performance methods / cards** | `O/story.py:367`, `shotsStore.ts:63–66, 114–115`, `AnimateSuite.tsx:285–289` | Layered, One pass, From the start still (+ Speaking) | no | no | **convert** — the chain's Generate step kinds, each with its form · RS6 |
@@ -109,9 +109,9 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 | B15 | Make's saved panels | `O/library.py:187–212` | nothing ships | **yes** | yes | **ok** (Q18) |
 | B16 | stage templates | `O/library.py:266–286` | nothing ships | **yes** | yes | **ok** (Q18) |
 | B17 | the built-in poses and their words | `F/suites/stage/builders.ts:15–27`, `poseWords.ts:3–6` | ten poses | own poses yes; built-ins not deletable | yes (joints + Save) | **ok** |
-| B18 | the hand presets | `F/suites/stage/detailed.ts:34` | open, relaxed, fist, point, grip, pinch | no save | to be checked: the finger bones (D187) may pose them by hand | check in RS8 |
+| B18 | the hand presets | `F/suites/stage/detailed.ts:34` | open, relaxed, fist, point, grip, pinch | no save | **no** — checked 2026-12-11: finger angles are only set by these presets (no finger-by-finger control in the pose editor) | **ok** — they are the tool, not a template; finger posing by hand is Q23 |
 | B19 | the mannequin presets | `builders.ts:173` | adult 1.75 m, child 0.7× (the bench) | no | partly (sizes) | **ok** (the workshop's dummy, D183) |
-| B20 | **the stage's preset sets and stand-ins** | `builders.ts:142–171` | sets room / street / deck / empty; stand-ins crate / stool / table / pole / block | no | **no** — fixed geometry, nothing models it | **remove**, except the **block** (a box with its sizes as fields): "stand-in presets should all be props … the scene geometry should be simple — built from blocks" (Q22) · RS8 |
+| B20 | **the stage's preset sets and stand-ins** | `builders.ts:142–171` | sets room / street / deck / empty; stand-ins crate / stool / table / pole / block | no | **no** — fixed geometry, nothing models it | **remove**, except the **block** (a box with its sizes as fields): "stand-in presets should all be props … the scene geometry should be simple — built from blocks" (Q22) · RS8 — ~~done 2026-12-11~~ (blocks of their bounds in their place, schema 5) |
 | B21 | the set builder's kinds | `F/suites/stage/placeSet.ts:18–31` | room, corridor, street, ground with default sizes and parts | sizes and parts editable | — the fit's own models | **ok** |
 | B22 | the Fill's prompt leads and nouns | `O/place_sets.py:58–63, 155–181` | a lead + a noun per face | the material overrides the noun | no | **expose** (A20) · RS2 |
 | B23 | the crowd's and walkers' words | `O/place_sets.py:46–57` | people, motion, walkers | "who" overrides | no | **expose** (A21–A22) · RS2 |
@@ -130,7 +130,7 @@ the Angle sheet (`AngleTab.tsx:62`), Clay's Still (`F/suites/stage/StageParts.ts
 | B36 | the downloaded animation clips + *Make it mine* | `O/motion.py:1–4, 42` (CC0) | mocap clips, read-only | own animations: everything (D182) | — imported data, not a template | **ok** |
 | B37 | the Kokoro voices | `VoicesBlock.tsx:59` | the model's voices | cloning is the author's | — | *model's own* |
 | B38 | the lip-sync presets | `S/wan22.toml:100–102` | draft / fast | choice | no | **expose** (A35) · RS6 |
-| B39 | the training option lists | `O/capabilities.py:215`, `storyStore.ts:67` | ranks, resolutions, lr, steps | — | — | **remove** with A42 · RS8 |
+| B39 | the training option lists | `O/capabilities.py:215`, `storyStore.ts:67` | ranks, resolutions, lr, steps | — | — | **remove** with A42 · RS8 — ~~done 2026-12-11~~ |
 | B40 | the render settings' defaults | `O/recipes.py:561–571` | quality, size, motion blur, blending, depth, alpha, ProRes | all exposed | yes | **ok** |
 | B41 | the stage still's methods | `O/recipes.py:341`, `S/klein.toml:44, 59` | clay / refcontrol: LoRA, 30 steps, CFG 4 | choice only | no | **expose** (A26) · RS6 |
 | B42 | the inpaint modes | `O/recipes.py:147` | fill, fill_match, fill_hero, remove, outpaint, quick_remove | choice | — operations, not presets | **ok**; their hidden fields in A9 |

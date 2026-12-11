@@ -139,34 +139,25 @@ function attach(J: Record<Joint, THREE.Object3D>, a: Body['attachments'][number]
   else mesh(new THREE.SphereGeometry(0.06 * s, 12, 10), at(a.joint, 'spine'), 0, 0.2, 0.12)
 }
 
-export const SET_PRESETS = ['room', 'street', 'deck', 'empty'] as const
-/** The E10 sets, architecture only (D108: everything standing in a set is a prop): a room's floor and two walls, a street's road and
- *  façades, a deck with its rails and mast; `empty` is a floor alone. Schema-1 stages get the old blocks as props (stages.py migrate). */
+/** The server's own architecture sets: the line-up wall (CW5) — a neutral floor before a wall marked every 0.5 m (the line-up stretches it
+ *  sideways). RS8 (G1, Q22): the preset sets (room, street, deck, empty) are retired — a stage read before it has blocks in their place
+ *  (orchestrator retired_presets); a picture's set and a place's set are built by the engine from their own records. */
 export function set(kind: string, mat: THREE.Material): THREE.Group {
   const g = new THREE.Group()
+  if (kind !== 'lineup') return g
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m) }
-  if (kind === 'street') { box(9, 0.02, 30, 0, -0.01, -5); box(0.3, 5, 30, -3.6, 2.5, -5); box(0.3, 5, 30, 3.6, 2.5, -5) }
-  else if (kind === 'room') { box(9, 0.02, 9, 0, -0.01, 0); box(9, 3.2, 0.2, 0, 1.6, -3.2); box(0.2, 3.2, 9, -4, 1.6, 0) }
-  else if (kind === 'deck') {
-    box(12, 0.06, 6, 0, -0.03, 0); box(12, 0.08, 0.08, 0, 1.0, -2.6); box(12, 0.08, 0.08, 0, 1.0, 2.6)
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 7, 16), mat); mast.position.set(2.6, 3.5, -1); g.add(mast)
-  } else if (kind === 'lineup') {                                       // CW5: a neutral floor before a wall marked every 0.5 m (the line-up stretches it sideways)
-    box(8, 0.02, 4, 0, -0.01, 0.6); box(8, 2.7, 0.06, 0, 1.35, -0.9)
-    const ink = new THREE.MeshBasicMaterial({ color: 0x3a3d44 })
-    for (let k = 1; k <= 5; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(8, k % 2 ? 0.006 : 0.014, 0.01), ink); m.position.set(0, k * 0.5, -0.865); g.add(m) }   // the metres bolder
-  } else { box(12, 0.02, 12, 0, -0.01, 0) }
+  box(8, 0.02, 4, 0, -0.01, 0.6); box(8, 2.7, 0.06, 0, 1.35, -0.9)
+  const ink = new THREE.MeshBasicMaterial({ color: 0x3a3d44 })
+  for (let k = 1; k <= 5; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(8, k % 2 ? 0.006 : 0.014, 0.01), ink); m.position.set(0, k * 0.5, -0.865); g.add(m) }   // the metres bolder
   return g
 }
 
-export const PROP_PRESETS = ['crate', 'stool', 'table', 'pole', 'block'] as const
-export function prop(kind: string, mat: THREE.Material): THREE.Object3D {
+/** RS8 (G1, Q22): the scene's own simple geometry is the block — a unit box standing on its foot, its scale its size in metres (w × h × d).
+ *  The stand-ins (crate, stool, table, pole) are retired: a stage read before it has blocks of their bounds in their place. */
+export const PROP_PRESETS = ['block'] as const
+export function prop(_kind: string, mat: THREE.Material): THREE.Object3D {
   const g = new THREE.Group()
-  const add = (geo: THREE.BufferGeometry, y: number) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; g.add(m) }
-  if (kind === 'crate') add(new THREE.BoxGeometry(0.6, 0.6, 0.6), 0.3)
-  else if (kind === 'stool') add(new THREE.CylinderGeometry(0.2, 0.2, 0.48, 16), 0.24)
-  else if (kind === 'table') { add(new THREE.BoxGeometry(1.4, 0.05, 0.8), 0.75); add(new THREE.BoxGeometry(1.2, 0.72, 0.6), 0.36) }
-  else if (kind === 'pole') add(new THREE.CylinderGeometry(0.06, 0.06, 3, 12), 1.5)
-  else add(new THREE.BoxGeometry(1, 1, 1), 0.5)
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); m.position.y = 0.5; g.add(m)
   return g
 }
 

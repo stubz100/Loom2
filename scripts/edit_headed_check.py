@@ -1247,14 +1247,17 @@ def animate_check(cdp: CDP, clip_id: str, asset_id: str, clip_b: str | None = No
 
 
 def make_busy_stage() -> str:
-    """D121 (AW4): a stage with a room, three figures and a crate through the API — the measured scene."""
+    """D121 (AW4): a stage with a room, three figures and a crate through the API — the measured scene (RS8: the room and the crate as the
+    blocks they read as since the presets retired)."""
     st = api("POST", "/stages", {"name": "PiP test"})
     t = lambda x, z=0.0, s=1.0: {"pos": [x, 0, z], "rot": [0, 0, 0], "scale": [s, s, s]}
-    objs = [{"id": "set_room", "kind": "set", "name": "Room", "preset": "room", "transform": t(0)},
+    b = lambda bid, name, size, foot: {"id": bid, "kind": "prop", "name": name, "preset": "block", "transform": {"pos": list(foot), "rot": [0, 0, 0], "scale": list(size)}}
+    objs = [b("room_1", "Room · floor", (9, 0.02, 9), (0, -0.02, 0)), b("room_2", "Room · back wall", (9, 3.2, 0.2), (0, 0, -3.2)),
+            b("room_3", "Room · side wall", (0.2, 3.2, 9), (-4, 0, 0)),
             {"id": "fig_a", "kind": "mannequin", "name": "Ada", "preset": "adult", "transform": t(-1.2, 0.3)},
             {"id": "fig_b", "kind": "mannequin", "name": "Ben", "preset": "adult", "transform": t(0.2, -0.4)},
             {"id": "fig_c", "kind": "mannequin", "name": "Cleo", "preset": "child", "transform": t(1.3, 0.5)},
-            {"id": "box_1", "kind": "prop", "name": "Crate", "preset": "crate", "transform": t(0.8, 1.2)}]
+            {"id": "box_1", "kind": "prop", "name": "Crate", "preset": "block", "transform": t(0.8, 1.2, 0.6)}]
     api("PUT", f"/stages/{st['id']}", {**st, "objects": objs})
     return st["id"]
 

@@ -1374,7 +1374,7 @@ export const useStage = create<StageState>()((set, get) => ({
       benchBack = back ?? null
       navigate({ suite: 'stage', ...(layer ? { layer } : {}) })                     // B2a: World's Line-up stays on the World layer
       const left = items.length - st.objects.filter((o) => o.kind !== 'set').length
-      if (left > 0) useSession.getState().toast(`${left} left out: an idea needs its clay (Make the clay ▶), a prop its 3D model; places come with their sets`, 'info')
+      if (left > 0) useSession.getState().toast(`${left} left out: an idea needs its clay, a prop its 3D model; places come with their sets`, 'info')
       return true
     } catch (e) { useSession.getState().toast(`The line-up: ${(e as ApiError).detail ?? e}`, 'error'); return false }
   },

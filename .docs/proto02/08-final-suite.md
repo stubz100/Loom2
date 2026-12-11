@@ -631,3 +631,26 @@ No GPU job. With PO4b built the next day (§7.20), every wave of §7.4 is done.
 
 ![The Widen step's frames at 0, 4.5 and 9.5 s, the frame's edge drawn](08-shots/po4b-01-widen-sheet.jpg)
 
+### 7.21 RS7 re-planned — *Copy to other shots…* (D225, 2026-12-11)
+
+proto02 03's RS7 asked for a shot's processing as a record (`ShotVersion.process`) and its copy. Proto03 has since made each version's Draft
+and Post graphs that record (K3, K4), and K8b's Library reuses node groups as copies. RS7 is therefore the copy alone, with the author's
+three answers (D225): a **Draft** tick and a **Post** tick; the Post's AI steps arrive **owed**; a shot with its own work keeps a
+**snapshot first** and the copied parts replace its own.
+
+**Checked on the real EffectCraft first (CPU):** a project's layers and effects cannot cross through the clipboard (it empties when another
+project opens), but `file.importProject` brings the source project into the target (its comp in a folder). `edit.copy` / `edit.paste`
+then move layers between the two comps, and `effect.copy` / `effect.paste` move effects with their keys (on the comp made active by
+`comp.open`). `project.delete` removes the imported comp (a folder goes with the layers that use it, so only the comp is deleted), and
+`file.removeUnusedFootage` sweeps the rest.
+
+| Sub-wave | What | GPU |
+| --- | --- | --- |
+| **RS7a** | **The copy's route and the Post's hand work.** `POST /story/shots/{sid}/copy` {to, draft, post}: a report per picked shot (copied, listed to redo, skipped with why). Post: the source's Post (its newest final with a composition); the target's, else one made from its take in use, else listed. The target's snapshot first. In the target's project, its own layers by hand and the effects on its draft layers go; the source's layers by hand are pasted at the top in their order, and each draft layer's effects are pasted onto the target's matching layer (the footage, the plate, the shadows; a character's layer by who it is, unmatched listed). The output settings are copied. `Composition.copied_from` remembers the source. | no |
+| **RS7b** | **The Post's AI steps, owed.** The source's steps (from its Post graph; a Post made before the graphs: *Make it a graph…* first) become nodes of the target's Post graph with their settings and no takes, chained in the same order; nothing runs. A step whose pick lies in the picture (Repair's area, Face's person, Lip-sync's speaker) is listed to redo; Widen keeps its sides. The Post shows them owed, run by the author one at a time. | no |
+| **RS7c** | **The Draft graph.** The source's Draft graph copied into the target version, bound to the target: its scene's passes, its stage and camera, each character's nodes onto the same character's figure (unmatched listed first), the source shot's own pictures (its stills, its depth) listed to remake. No takes. The target's earlier Draft graph is kept (the version remembers it, as a snapshot), and the copy remembers its source (Q6). | no |
+| **RS7d** | **The place.** *Copy to other shots…* on a shot's right-click in the shot rail (Clay and Post) and in Shots: a sheet listing the Flow's shots to tick, the two ticks Draft and Post, *Copy ▶*, then the report (copied · to redo · skipped). | no |
+
+**Checked by:** offline tests per sub-wave on the fake EffectCraft and the fake engine; the real EffectCraft for RS7a's copy (a grade, a
+layer by hand with keys, a draft layer's effects, between two shots); Vitest and e2e for the sheet; screenshots. No GPU job: nothing copied
+runs.

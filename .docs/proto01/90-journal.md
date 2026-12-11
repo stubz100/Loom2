@@ -19646,3 +19646,16 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
   - e2e 130/130 alone (the new PO4b scenario among them);
   - typecheck, build, lint, the audits (settings, exposure, D65) and OpenAPI: clean.
 - Screenshots in `proto02/08-shots/po4b-*`. Every wave of proto02 08 §7.4 is now done. Next, in the author's order: RS10, then RS7.
+
+## 2026-12-11 10:14 — RS10 found already built
+
+The author's order after PO4b is RS10, then RS7. RS10 (proto02 03: "the cut's V1 takes each shot's final; *Assemble from the Flow* follows
+the shot rail's order; nothing else") needs no code: its two parts were built by earlier waves.
+- **The final on V1.** A Post's render becomes its final's clip (`FinalStore.set_clip`, AE1, and a take of its shot, RS6a). Assemble lays
+  each shot at its best output (final, else draft, else animatic: U7b, then K8a / D214 in `strips.outputs_of`). `test_cuts_u7b` covers a
+  final's rendered clip through the route.
+- **The order.** The shot rail is the Flow's graph (`ui2/clay/railLayout`), and Assemble walks the same Flow route (`walkRoute`) with the
+  cut's picks.
+
+Marked ✓ in proto02 03. Next: RS7, to be re-planned around proto03's graphs (each shot's Draft and Post graphs are its processing record,
+and K8b's Library reuses groups as copies), with the author's word on what *Copy to other shots* copies before any code.

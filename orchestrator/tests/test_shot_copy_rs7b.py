@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from loom2.finals import FinalStore, ProcessingLayer  # noqa: E402
 from loom2.nodegraph import Graph, Node  # noqa: E402
 from loom2.nodegraph.store import GraphStore  # noqa: E402
-from loom2.routes.finals import owed_props, source_steps  # noqa: E402
+from loom2.post_graph import owed_props  # noqa: E402
+from loom2.routes.finals import source_steps  # noqa: E402
 from loom2.story import StoryStore  # noqa: E402
 from loom2.workspace import Workspace  # noqa: E402
 from test_frames_bench_fb0 import _app  # noqa: E402

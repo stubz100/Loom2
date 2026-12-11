@@ -1768,11 +1768,11 @@ def _shot_frame(ws, ec, shot_id: str, not_final: str) -> bytes:
 
 
 class ShotCopy(BaseModel):
-    """RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a) and its AI steps, owed (RS7b); the
-    Draft graph comes with RS7c."""
+    """RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Draft graph, bound to each shot (RS7c); the Post's own work
+    (RS7a) and its AI steps, owed (RS7b)."""
     to: list[str] = Field(min_length=1, max_length=200, description="The shots copied into (the Flow's shots ticked).")
     post: bool = Field(True, description="The Post's own work: the Colour grade and every layer's effects, the layers added by hand, the output settings.")
-    draft: bool = Field(False, description="The Draft graph (RS7c).")
+    draft: bool = Field(False, description="The Draft graph: its steps and their settings, bound to each shot's scene and characters; no takes.")
 
 
 class ShotCopied(BaseModel):
@@ -1845,22 +1845,6 @@ def source_steps(ws: Any, src: Final, job_of: Any) -> tuple[list[tuple[str, dict
     return out, listed
 
 
-def owed_props(preset: str, props: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-    """RS7b (D225): a step's settings as they come into another shot — what lies in the source's picture dropped and listed to redo: Repair's
-    area, Face's and Lip-sync's person, Lip-sync's speaker."""
-    from ..post_graph import LABELS
-    p, listed = dict(props), []
-    label = LABELS.get(preset, preset)
-    if p.pop("area", None) is not None:
-        listed.append(f"{label}: draw its area again")
-    if p.pop("pick", None) is not None:
-        listed.append(f"{label}: pick the person again")
-    if p.pop("speaker", None):
-        listed.append(f"{label}: pick the speaker again")
-    p["preset"] = preset
-    return p, listed
-
-
 async def copy_steps(svc: Svc, ws: Any, shot_name: str, src: Final, tf: Final) -> tuple[list[str], list[str]]:
     """RS7b (D225): the source's AI steps into the target's Post graph as owed nodes — their settings, no takes, chained over its draft in the
     same order; nothing runs. The target is made a graph first when it is not one (*Make it a graph…*, a snapshot kept), and its Post graph
@@ -1868,7 +1852,7 @@ async def copy_steps(svc: Svc, ws: Any, shot_name: str, src: Final, tf: Final) -
     from ..fsio import new_id
     from ..nodegraph import Node
     from ..nodegraph.store import GraphStore
-    from ..post_graph import LABELS
+    from ..post_graph import LABELS, owed_props
     store, gs = FinalStore(ws), GraphStore(ws.path)
 
     def job_of(jid: str) -> dict[str, Any] | None:
@@ -1905,72 +1889,188 @@ async def copy_steps(svc: Svc, ws: Any, shot_name: str, src: Final, tf: Final) -
     return copied, listed
 
 
+def _layered_final(ws: Any, shot_id: str, vid: str) -> Final | None:
+    """RS7c: the final a shot's version reads its scene's passes from — one with a figure performed first, else the newest with layers
+    (not a take's Post)."""
+    from ..nodegraph.starters import performed
+    fs = [f for f in FinalStore(ws).list() if f.shot_id == shot_id and (f.shot_version or vid) == vid and not f.from_clip and f.layers]
+    done = [f for f in fs if performed(f)]
+    return max(done or fs, key=lambda f: f.created_at) if fs else None
+
+
+def draft_bind(ws: Any, catalogue: Any, s: Any, sv: Any, g: Any, t: Any, tv: Any) -> Any:
+    """RS7c: what the source's draft `g` binds to in the target's version — its final, the layers and figures matched, its scene's passes
+    for its camera, its characters; an asset is the source's own when it is a picture of the source's scene and camera, or its frame."""
+    from ..draft_copy import Bind
+    from ..nodegraph.starters import _stage_entry, figure_node_ids, final_of, performed
+    store = FinalStore(ws)
+    sf = next((store.get(str(n.props.get("final_id"))) for n in g.nodes if n.kind == "scene_pass" and n.props.get("final_id")), None) or final_of(ws, s.id, sv)
+    tf = _layered_final(ws, t.id, tv.id)
+    b = Bind(source=s.name, stage_id=tv.stage_id, camera_id=tv.camera_id)
+    if tf is not None:
+        b.final_id, b.frame = tf.id, (tf.size["w"], tf.size["h"])
+        b.profiles = {x.profile_id for x in tf.layers if x.profile_id}
+    st = StageStore(ws).get(tv.stage_id) if tv.stage_id else None
+    b.profiles |= {o.profile_id for o in (st.objects if st else []) if o.profile_id}
+    have = {n.id for n in g.nodes}
+    if sf is not None:
+        b.layers = copy_match(sf, tf) if tf is not None else {}
+        tfigs = [x for x in (tf.layers if tf else []) if x.kind == "figure"]
+        tids, tby = figure_node_ids(tfigs), {x.id: x for x in tfigs}
+        for lid, nid in figure_node_ids(performed(sf)).items():
+            if nid not in have:
+                continue
+            lay = next(x for x in sf.layers if x.id == lid)
+            hit = b.layers.get(lid)
+            if hit in tby:
+                b.figures[nid], b.figure_ids[nid], b.names[nid] = tby[hit], tids[hit], (lay.name, tby[hit].name)
+            else:
+                b.unmatched[nid] = lay.name
+    entry = _stage_entry(ws, tv) or {}
+    b.passes = {**{k: v for k, v in (entry.get("assets") or {}).items() if isinstance(v, str)},
+                **{f"{k}-sequence": v["asset_id"] for k, v in (entry.get("guides") or {}).items() if isinstance(v, dict) and v.get("asset_id")}}
+    mine = {sv.frame_asset_id, *(x.still_asset_id for x in (sf.layers if sf else []))} - {None}
+
+    def own(aid: str) -> str | None:
+        rec = catalogue.get(aid) if aid else None
+        params = (rec.params if rec is not None else None) or {}
+        if params.get("stage_id") and params.get("stage_id") == sv.stage_id and params.get("camera_id") in (None, sv.camera_id):
+            return str(params.get("pass") or "")
+        return "" if aid in mine else None
+    b.own = own
+    return b
+
+
+async def copy_draft(svc: Svc, ws: Any, catalogue: Any, s: Any, sv: Any, g: Any, t: Any) -> tuple[list[str], list[str]]:
+    """RS7c (D225): the source's Draft graph into the target's version in use, bound to it (draft_copy), no takes. Its own draft is kept as
+    a graph of its own first and replaced in place (what reads it — its Post — reads the copy); a version with none gets one. A final
+    version keeps the draft it was made with, and a draft another version names is not replaced: both said in the report."""
+    from ..draft_copy import copy_nodes
+    from ..fsio import new_id, utc_now
+    from ..nodegraph import Graph
+    from ..nodegraph.store import GraphStore
+    from ..story import StoryStore
+    from .story import _shot_changed
+    story, gs = StoryStore(ws), GraphStore(ws.path)
+    tv = t.version(t.current)
+    if tv.state != "open" and tv.draft_graph_id:
+        return [], [f"the Draft: version {tv.id} is final — its draft stays the one it was made with (a new version takes the copy)"]
+    if tv.draft_graph_id:
+        others = [f"{x.name} {v.id}" for x in await asyncio.to_thread(story.shots) for v in x.versions
+                  if v.draft_graph_id == tv.draft_graph_id and not (x.id == t.id and v.id == tv.id)]
+        if others:
+            return [], [f"the Draft: its draft graph is also {', '.join(others)}'s — not replaced"]
+    b = await asyncio.to_thread(draft_bind, ws, catalogue, s, sv, g, t, tv)
+    nodes, became, listed = await asyncio.to_thread(copy_nodes, g.nodes, b)
+    listed = [f"{name}: not in this shot — the draft's nodes for them left out" for name in b.unmatched.values()] + listed
+    lineage = {"shot_id": s.id, "version": sv.id, "graph_id": g.id, "revision": g.revision, "at": utc_now()}
+    out = became(g.output)
+    cur = await asyncio.to_thread(gs.get, tv.draft_graph_id) if tv.draft_graph_id else None
+    if cur is not None:
+        why = f"{cur.name} · before a copy from {s.name}"
+        kept = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=why, nodes=cur.nodes, output=cur.output, copied_from=cur.copied_from), name=why)
+        svc.hub.broadcast("graph.updated", {"id": kept.id, "event": "created", "revision": kept.revision})
+        put = await asyncio.to_thread(gs.put, cur.model_copy(update={"nodes": nodes, "output": out, "copied_from": {**lineage, "kept": kept.id}}), cur.revision)
+        svc.hub.broadcast("graph.updated", {"id": put.id, "event": "updated", "revision": put.revision})
+    else:
+        made = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{t.name} · draft", nodes=nodes, output=out, copied_from=lineage), name=f"{t.name} · draft")
+        svc.hub.broadcast("graph.updated", {"id": made.id, "event": "created", "revision": made.revision})
+        _shot_changed(svc, await asyncio.to_thread(story.set_shot_draft, t.id, tv.id, made.id))
+    return [f"the Draft graph from {s.name}: {len(nodes)} node{'s' if len(nodes) != 1 else ''}, none made yet"], listed
+
+
 @router.post("/story/shots/{sid}/copy", response_model=ShotCopyReport)
 async def shot_copy(svc: Svc, sid: str, body: ShotCopy):
-    """RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7a — the Post's own work: into each picked shot's Post (made from its take in
-    use when it has none), a snapshot kept first, its own work replaced; the output settings copied; what could not come listed."""
+    """RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7c — the Draft graph, bound to each picked shot (its own kept first); RS7a —
+    the Post's own work: into each picked shot's Post (made from its take in use when it has none), a snapshot kept first, its own work
+    replaced, the output settings copied; RS7b — its AI steps, owed. What could not come is listed; a shot that took nothing is skipped."""
+    from ..nodegraph.store import GraphStore
     from ..story import StoryStore
-    ws, _, _ = svc.require_project()
-    if body.draft:
-        raise HTTPException(422, "copying the Draft graph is not built yet (RS7c)")
-    if not body.post:
-        raise HTTPException(422, "tick what to copy: the Post")
+    ws, catalogue, _ = svc.require_project()
+    if not (body.post or body.draft):
+        raise HTTPException(422, "tick what to copy: the Draft, the Post or both")
     ec = svc.effectcraft
-    if ec is None:
+    if body.post and ec is None:
         raise HTTPException(503, "EffectCraft is not available")
-    story, store, cs = StoryStore(ws), FinalStore(ws), CompositionStore(ws)
+    story = StoryStore(ws)
     s = await asyncio.to_thread(story.shot, sid)
     if s is None:
         raise HTTPException(404, f"no shot {sid}")
-    src = await asyncio.to_thread(_post_of, ws, sid)
-    if src is None:
+    sv = s.version(s.current)
+    g = None
+    if body.draft:
+        g = await asyncio.to_thread(GraphStore(ws.path).get, sv.draft_graph_id) if sv.draft_graph_id else None
+        if g is None:
+            raise HTTPException(422, f"{s.name} has no Draft graph to copy (Clay › Draft)")
+    src = await asyncio.to_thread(_post_of, ws, sid) if body.post else None
+    if body.post and src is None:
         raise HTTPException(422, f"{s.name} has no Post to copy (Post › Compose the take, or the layered build)")
     out: list[dict[str, Any]] = []
     for tid in dict.fromkeys(body.to):
         t = await asyncio.to_thread(story.shot, tid)
-        rep: dict[str, Any] = {"shot_id": tid, "name": t.name if t else tid}
+        rep: dict[str, Any] = {"shot_id": tid, "name": t.name if t else tid, "copied": [], "listed": []}
         if t is None or tid == sid:
             out.append({**rep, "skipped": "no such shot" if t is None else "the shot copied from"})
             continue
-        tf = await asyncio.to_thread(_post_of, ws, tid)
-        if tf is None:                                                   # its Post made from its take in use, as Compose the take does
-            v = next((x for x in t.versions if x.id == t.current), None)
-            if v is None or not v.clip_id:
-                out.append({**rep, "skipped": "no Post and no take in use to make one from"})
-                continue
+        why: list[str] = []
+        if g is not None:
             try:
-                made = await final_from_take(svc, FromTake(shot_id=tid, version=v.id))
-                tf = await asyncio.to_thread(store.get, made["id"])
-                await asyncio.to_thread(cs.make, tf, ec)
-                rep["post_made"] = True
-            except HTTPException as e:
-                out.append({**rep, "skipped": f"its Post could not be made: {e.detail}"})
-                continue
-            except EffectCraftError as e:
-                out.append({**rep, "skipped": f"its Post could not be made: {e}"})
-                continue
-        try:
-            c, listed = await asyncio.to_thread(cs.copy_post, tf, ec, src, copy_match(src, tf), f"before a copy from {s.name}")
-            await asyncio.to_thread(store.set_render, tf.id, src.render)
-        except (KeyError, ValueError) as e:
-            out.append({**rep, "skipped": str(e)})
-            continue
-        except EffectCraftError as e:
-            out.append({**rep, "skipped": f"EffectCraft: {e}"})
-            continue
-        rep["copied"] = [f"the Post's own work from {s.name}", "the output settings"]
-        rep["listed"] = listed
-        try:                                                             # RS7b: its AI steps, owed
-            more, owed_listed = await copy_steps(svc, ws, s.name, src, await asyncio.to_thread(store.get, tf.id))
-            rep["copied"] += more
-            rep["listed"] += owed_listed
-        except HTTPException as e:
-            rep["listed"].append(f"the AI steps: {e.detail}")
-        except (KeyError, ValueError) as e:
-            rep["listed"].append(f"the AI steps: {e}")
+                got, listed = await copy_draft(svc, ws, catalogue, s, sv, g, t)
+                rep["copied"] += got
+                rep["listed"] += listed
+                if not got:
+                    why += listed
+            except (KeyError, ValueError) as e:
+                why.append(f"the Draft: {e}")
+                rep["listed"].append(f"the Draft: {e}")
+        if src is not None and ec is not None:
+            err = await _copy_post_into(svc, ws, ec, s, src, t, rep)
+            if err:
+                why.append(err)
+                rep["listed"].append(f"the Post: {err}")
+        if not rep["copied"]:
+            rep = {**rep, "listed": [], "skipped": "; ".join(why) or "nothing to copy"}
         out.append(rep)
-        svc.hub.broadcast("final.updated", {"id": tf.id, "revision": tf.revision})
     return {"items": out}
+
+
+async def _copy_post_into(svc: Svc, ws: Any, ec: Any, s: Any, src: Final, t: Any, rep: dict[str, Any]) -> str | None:
+    """RS7a/b: the source's Post into the target's (made from its take in use when it has none) — its own work, the output settings, its AI
+    steps owed. Returns why nothing came (None: copied, `rep` filled)."""
+    store, cs = FinalStore(ws), CompositionStore(ws)
+    tf = await asyncio.to_thread(_post_of, ws, t.id)
+    if tf is None:                                                       # its Post made from its take in use, as Compose the take does
+        v = next((x for x in t.versions if x.id == t.current), None)
+        if v is None or not v.clip_id:
+            return "no Post and no take in use to make one from"
+        try:
+            made = await final_from_take(svc, FromTake(shot_id=t.id, version=v.id))
+            tf = await asyncio.to_thread(store.get, made["id"])
+            await asyncio.to_thread(cs.make, tf, ec)
+            rep["post_made"] = True
+        except HTTPException as e:
+            return f"its Post could not be made: {e.detail}"
+        except EffectCraftError as e:
+            return f"its Post could not be made: {e}"
+    try:
+        c, listed = await asyncio.to_thread(cs.copy_post, tf, ec, src, copy_match(src, tf), f"before a copy from {s.name}")
+        await asyncio.to_thread(store.set_render, tf.id, src.render)
+    except (KeyError, ValueError) as e:
+        return str(e)
+    except EffectCraftError as e:
+        return f"EffectCraft: {e}"
+    rep["copied"] += [f"the Post's own work from {s.name}", "the output settings"]
+    rep["listed"] += listed
+    try:                                                                 # RS7b: its AI steps, owed
+        more, owed_listed = await copy_steps(svc, ws, s.name, src, await asyncio.to_thread(store.get, tf.id))
+        rep["copied"] += more
+        rep["listed"] += owed_listed
+    except HTTPException as e:
+        rep["listed"].append(f"the AI steps: {e.detail}")
+    except (KeyError, ValueError) as e:
+        rep["listed"].append(f"the AI steps: {e}")
+    svc.hub.broadcast("final.updated", {"id": tf.id, "revision": tf.revision})
+    return None
 
 
 @router.get("/finals/{fid}/composition/match", response_model=MatchShots)

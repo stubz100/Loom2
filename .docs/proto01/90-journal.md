@@ -19688,3 +19688,22 @@ and K8b's Library reuses groups as copies), with the author's word on what *Copy
     alone. A race, not RS7's: after a shot is picked on Clay's rail, Story's header still showed the shot open before (Quay, not Pier).
     Recorded here to fix.
 - No UI yet (RS7d), no GPU job.
+
+## 2026-12-11 12:48 — RS7c: the Draft graph copied, bound to each shot
+
+- **Built** as proto02 08 §7.21 says (its *RS7c built* note has the detail). The copy route takes the Draft tick: the source's Draft
+  graph goes into each picked shot's version in use, bound to it by `draft_copy`:
+  - its scene passes onto the target's final and matching layer;
+  - each character's nodes onto the same character's figure, with its reference, pose, window and start. A character the target lacks is
+    listed first and left out, and the Overs and the actors' union are rejoined around it;
+  - its scene's passes become the target's passes; the source's own still is listed to make again, and Bin pictures are kept;
+  - Redraw draws the target's scene with only the characters it has;
+  - passes over frames come in owed, with no takes.
+- **The target's own draft** is kept as a graph of its own and replaced in place, so its Post graph reads the copy. A version with no
+  draft gets one. A final version keeps its draft, and that is said. `Graph.copied_from` remembers the source through the author's edits.
+  `owed_props` moved to `post_graph` so both copies share it.
+- **Checks:**
+  - offline 1145 passed under `full` and `open` (`test_shot_copy_rs7c`, 2 tests);
+  - the frontend typecheck and build clean, with the API types regenerated (`Graph.copied_from`);
+  - settings, exposure, model-literal and agent-doc audits clean.
+- No UI yet (RS7d), no GPU job.

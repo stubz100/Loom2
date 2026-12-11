@@ -5269,8 +5269,9 @@ export interface paths {
         put?: never;
         /**
          * Shot Copy
-         * @description RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7a — the Post's own work: into each picked shot's Post (made from its take in
-         *     use when it has none), a snapshot kept first, its own work replaced; the output settings copied; what could not come listed.
+         * @description RS7 (D225, proto02 08 §7.21): *Copy to other shots…*. RS7c — the Draft graph, bound to each picked shot (its own kept first); RS7a —
+         *     the Post's own work: into each picked shot's Post (made from its take in use when it has none), a snapshot kept first, its own work
+         *     replaced, the output settings copied; RS7b — its AI steps, owed. What could not come is listed; a shot that took nothing is skipped.
          */
         post: operations["shot_copy_story_shots__sid__copy_post"];
         delete?: never;
@@ -10673,6 +10674,10 @@ export interface components {
         };
         /** Graph */
         "Graph-Input": {
+            /** Copied From */
+            copied_from?: {
+                [key: string]: unknown;
+            } | null;
             /** Id */
             id: string;
             /** Name */
@@ -10694,6 +10699,10 @@ export interface components {
         };
         /** Graph */
         "Graph-Output": {
+            /** Copied From */
+            copied_from: {
+                [key: string]: unknown;
+            } | null;
             /** Id */
             id: string;
             /** Name */
@@ -17427,13 +17436,13 @@ export interface components {
         };
         /**
          * ShotCopy
-         * @description RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a) and its AI steps, owed (RS7b); the
-         *     Draft graph comes with RS7c.
+         * @description RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Draft graph, bound to each shot (RS7c); the Post's own work
+         *     (RS7a) and its AI steps, owed (RS7b).
          */
         ShotCopy: {
             /**
              * Draft
-             * @description The Draft graph (RS7c).
+             * @description The Draft graph: its steps and their settings, bound to each shot's scene and characters; no takes.
              * @default false
              */
             draft?: boolean;

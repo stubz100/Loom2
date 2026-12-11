@@ -57,7 +57,8 @@ class GraphStore:
             cur = self.get(g.id)
             if cur is not None and cur.revision != base:
                 raise RevisionConflict(cur.revision, base)
-            return self._write(g.model_copy(update={"revision": (cur.revision if cur else 0) + 1}))
+            keep = {"copied_from": cur.copied_from} if cur is not None and g.copied_from is None and cur.copied_from else {}   # RS7c: lineage stays
+            return self._write(g.model_copy(update={"revision": (cur.revision if cur else 0) + 1, **keep}))
 
     def save_run(self, g: Graph) -> Graph:
         """A run's takes, as they land: the run holds the graph."""

@@ -86,6 +86,8 @@ class Graph(BaseModel):
     nodes: list[Node]
     revision: int = 0                             # K2b: bumped by every write; a PUT names the revision it was made from
     output: str | None = None                     # K4b: the node that is the graph's result (a flat id) — what another graph reads of it (Post of Draft)
+    copied_from: dict[str, Any] | None = None     # RS7c (D225, Q6): copied from another shot's draft — {shot_id, version, graph_id, revision, kept (the
+                                                  #   graph it replaced, kept as a graph of its own), at}; lineage only, kept through the author's edits
 
     def node(self, nid: str) -> Node:
         for n in self.nodes:

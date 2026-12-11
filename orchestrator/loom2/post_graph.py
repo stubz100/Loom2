@@ -29,6 +29,21 @@ from .nodegraph.store import GraphStore
 LABELS = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face", "lipsync": "Lip-sync"}   # PO5c-2: Lip-sync too
 
 
+def owed_props(preset: str, props: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """RS7b (D225): a step's settings as they come into another shot — what lies in the source's picture dropped and listed to redo: Repair's
+    area, Face's and Lip-sync's person, Lip-sync's speaker."""
+    p, listed = dict(props), []
+    label = LABELS.get(preset, preset)
+    if p.pop("area", None) is not None:
+        listed.append(f"{label}: draw its area again")
+    if p.pop("pick", None) is not None:
+        listed.append(f"{label}: pick the person again")
+    if p.pop("speaker", None):
+        listed.append(f"{label}: pick the speaker again")
+    p["preset"] = preset
+    return p, listed
+
+
 def step_props(rec: ProcessingLayer, job: dict[str, Any] | None) -> dict[str, Any]:
     """A step's settings as the node's: the job's recipe where it is kept, else what the final recorded."""
     r = (job or {}).get("recipe") or {}

@@ -646,9 +646,9 @@ then move layers between the two comps, and `effect.copy` / `effect.paste` move 
 
 | Sub-wave | What | GPU |
 | --- | --- | --- |
-| **RS7a** | **The copy's route and the Post's hand work.** `POST /story/shots/{sid}/copy` {to, draft, post}: a report per picked shot (copied, listed to redo, skipped with why). Post: the source's Post (its newest final with a composition); the target's, else one made from its take in use, else listed. The target's snapshot first. In the target's project, its own layers by hand and the effects on its draft layers go; the source's layers by hand are pasted at the top in their order, and each draft layer's effects are pasted onto the target's matching layer (the footage, the plate, the shadows; a character's layer by who it is, unmatched listed). The output settings are copied. `Composition.copied_from` remembers the source. | no |
-| **RS7b** | **The Post's AI steps, owed.** The source's steps (from its Post graph; a Post made before the graphs: *Make it a graph…* first) become nodes of the target's Post graph with their settings and no takes, chained in the same order; nothing runs. A step whose pick lies in the picture (Repair's area, Face's person, Lip-sync's speaker) is listed to redo; Widen keeps its sides. The Post shows them owed, run by the author one at a time. | no |
-| **RS7c** | **The Draft graph.** The source's Draft graph copied into the target version, bound to the target: its scene's passes, its stage and camera, each character's nodes onto the same character's figure (unmatched listed first), the source shot's own pictures (its stills, its depth) listed to remake. No takes. The target's earlier Draft graph is kept (the version remembers it, as a snapshot), and the copy remembers its source (Q6). | no |
+| **RS7a** ✓ | **The copy's route and the Post's hand work.** `POST /story/shots/{sid}/copy` {to, draft, post}: a report per picked shot (copied, listed to redo, skipped with why). Post: the source's Post (its newest final with a composition); the target's, else one made from its take in use, else listed. The target's snapshot first. In the target's project, its own layers by hand and the effects on its draft layers go; the source's layers by hand are pasted at the top in their order, and each draft layer's effects are pasted onto the target's matching layer (the footage, the plate, the shadows; a character's layer by who it is, unmatched listed). The output settings are copied. `Composition.copied_from` remembers the source. | no |
+| **RS7b** ✓ | **The Post's AI steps, owed.** The source's steps (from its Post graph; a Post made before the graphs: *Make it a graph…* first) become nodes of the target's Post graph with their settings and no takes, chained in the same order; nothing runs. A step whose pick lies in the picture (Repair's area, Face's person, Lip-sync's speaker) is listed to redo; Widen keeps its sides. The Post shows them owed, run by the author one at a time. | no |
+| **RS7c** ✓ | **The Draft graph.** The source's Draft graph copied into the target version, bound to the target: its scene's passes, its stage and camera, each character's nodes onto the same character's figure (unmatched listed first), the source shot's own pictures (its stills, its depth) listed to remake. No takes. The target's earlier Draft graph is kept (the version remembers it, as a snapshot), and the copy remembers its source (Q6). | no |
 | **RS7d** | **The place.** *Copy to other shots…* on a shot's right-click in the shot rail (Clay and Post) and in Shots: a sheet listing the Flow's shots to tick, the two ticks Draft and Post, *Copy ▶*, then the report (copied · to redo · skipped). | no |
 
 **Checked by:** offline tests per sub-wave on the fake EffectCraft and the fake engine; the real EffectCraft for RS7a's copy (a grade, a
@@ -687,3 +687,28 @@ have no node kind (Make it a graph leaves them as they are), so they would be li
 Checked: offline `test_shot_copy_rs7b` (the picks dropped and listed, a graph's chain read down from its output, the steps owed in the
 target's Post graph in order, Widen listed, the graph kept, the Post behind), and both RS7a's and RS7b's route scenarios on the real
 EffectCraft (`engine/spikes/rs7a_real.py`): held.
+
+**RS7c built (2026-12-11 12:35).** The copy route's **Draft** tick (`draft: true`, with or without `post`): the source's Draft graph
+(its version in use's) is copied into each picked shot's version in use and bound to it (`draft_copy.copy_nodes`, `draft_bind`):
+- a scene pass reads the target's final (its version's, a figure performed first) on the matching layer — the plate and the shadows by
+  kind, a character by its profile; a target with no final has its scene passes left out and listed ("render its scene");
+- a character's nodes go onto the same character's figure: their ids and labels the target figure's, its reference and pose sequence the
+  target's, Animate figure performed in the target's window from where its figure starts (its words, preset, strength and seed copied);
+  a character the target lacks is listed first and left out with its nodes — what read its Over reads what was under it, and a union of
+  the actors with one side left is that side;
+- a picture of the source's scene and camera (a pass) becomes the target's pass of the same name for its camera; the source's own still
+  (its frame, a picture of its scene that is no pass) is left out and listed to make again; a picture from the Bin (a sheet) is kept;
+- Redraw draws the target's scene and camera when it named its scene, and keeps only the characters the target has (the others listed);
+- a pass over frames keeps its settings, its picks in the picture dropped (as RS7b's); a Frames bench node (the source's frames) is left
+  out, what read it reading its frames; a group's own nodes are bound the same way;
+- no takes: every node to make; a node left with a required input unwired says so in the report;
+- the target's own draft is kept as a graph of its own (*… before a copy from ‹shot›*) and replaced in place, so its Post graph reads the
+  copy; a version with no draft gets one (*‹shot› · draft*); a final version keeps the draft it was made with, and a draft graph another
+  version also names is not replaced — both said;
+- `Graph.copied_from` remembers the source {shot, version, graph, revision, the graph it replaced}, kept through the author's edits.
+A shot that took nothing is skipped with why; with both ticks, a Post that cannot come is listed under *the Post*.
+Checked: offline `test_shot_copy_rs7c` (Gate's layered draft with Nora and a man into Quay, which has Nora only: Nora's nodes onto Quay's
+figure with its reference, pose, window and start; the man's left out and the Overs and the actors' union rejoined; the clay pass
+Quay's, the sheet kept, the still listed; Redraw on Quay's scene with Nora only; Repair owed; no takes; Quay's draft kept and replaced in
+place, its Post graph reading it; the lineage kept through an edit; Pier given a draft, its scene passes listed; a final version left;
+the refusals). No GPU job. No UI yet (RS7d).

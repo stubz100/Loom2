@@ -20,6 +20,54 @@ import { Timeline as TimelineView, TransportBar, type BarDrag, type TLRow } from
 interface Drag { x0: number; y0: number; dx: number; dy: number; box: DOMRect; vbox: DOMRect }                 // the frame's and the view's boxes at the press
 interface VertexDrag { uid: number; index: number; x0: number; y0: number; dx: number; dy: number }
 
+/** D224 (PO4b): Widen's room on the viewer — the frame (shown at half size meanwhile) inside a dashed box of the grown canvas; a handle on
+ *  each edge drags that side out (in the Post's pixels), even keeps one share on every side; each axis at most half the frame again. */
+const ev = (v: number): number => 2 * Math.floor(v / 2)                  // even pixels, as the route keeps them (T8: the size shown is the size run)
+function WidenFrame({ w, h }: { w: number; h: number }) {
+  const sides = useComposition((s) => s.widenSides) ?? [0, 0, 0, 0]
+  const even = useComposition((s) => s.widenEven)
+  const max = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { max?: number | null }> } | undefined)?.layer_passes?.widen?.max) ?? 0.5
+  const svg = useRef<SVGSVGElement>(null)
+  const [press, setPress] = useState<{ side: number; x: number; y: number; from: number[] } | null>(null)
+  const [l, t, r, b] = sides
+  const set = (side: number, v: number, from: number[]) => {
+    const dim = side % 2 === 0 ? w : h
+    if (even) {                                                          // one share on every side: the shape kept
+      const f = Math.max(0, Math.min(max / 2, v / dim))
+      useComposition.getState().setWidenSides([ev(f * w), ev(f * h), ev(f * w), ev(f * h)])
+      return
+    }
+    const other = from[(side + 2) % 4]
+    const next = [...from] as [number, number, number, number]
+    next[side] = ev(Math.max(0, Math.min(dim * max - other, v)))
+    useComposition.getState().setWidenSides(next)
+  }
+  const onMove = (e: ReactPointerEvent) => {
+    if (!press || !svg.current) return
+    const box = svg.current.getBoundingClientRect()                         // the picture fitted in it (viewBox meet), the box drawn at half size
+    const k = 1 / Math.min(box.width / w, box.height / h)                  // screen px → the Post's px
+    const dx = (e.clientX - press.x) * k, dy = (e.clientY - press.y) * k
+    const out = [-dx, -dy, dx, dy][press.side]                             // outward from that edge
+    set(press.side, press.from[press.side] + out, press.from)
+  }
+  const handle = (side: number, cx: number, cy: number) => {
+    const horiz = side % 2 === 0, s = Math.max(10, Math.min(w, h) * 0.045)
+    return <rect key={side} className="widen-handle" data-widen-side={['left', 'top', 'right', 'bottom'][side]} x={cx - (horiz ? s / 3 : s)} y={cy - (horiz ? s : s / 3)}
+      width={horiz ? (s * 2) / 3 : s * 2} height={horiz ? s * 2 : (s * 2) / 3} rx={s / 6}
+      onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture(e.pointerId); setPress({ side, x: e.clientX, y: e.clientY, from: [l, t, r, b] }) }}
+      onPointerMove={onMove} onPointerUp={(e) => { setPress(null); try { (e.currentTarget as Element).releasePointerCapture(e.pointerId) } catch { /* released */ } }}>
+      <title>{`Drag the ${['left', 'top', 'right', 'bottom'][side]} edge out${even ? ' (even: every side with it)' : ''}`}</title></rect>
+  }
+  const X0 = -l, Y0 = -t, X1 = w + r, Y1 = h + b
+  return (
+    <svg ref={svg} className="widen-frame" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" data-widen-frame={[l, t, r, b].join(',')}>
+      <path className="widen-room" fillRule="evenodd" d={`M${X0},${Y0}H${X1}V${Y1}H${X0}Z M0,0V${h}H${w}V0Z`} />
+      <rect className="widen-outline" x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} />
+      {handle(0, X0, h / 2)}{handle(1, w / 2, Y0)}{handle(2, X1, h / 2)}{handle(3, w / 2, Y1)}
+    </svg>
+  )
+}
+
 export function FinalViewer() {
   const finalId = useComposition((s) => s.finalId)
   const final = useComposition((s) => s.final)
@@ -40,6 +88,8 @@ export function FinalViewer() {
   const facePick = useComposition((s) => s.facePick)                        // D208 (PO5b): Face's person over the frame
   const passScope = useComposition((s) => s.passScope)
   const passPreset = useComposition((s) => s.passPreset)
+  const widening = useComposition((s) => s.passPreset === 'widen' && s.editorTab === 'passes' && s.selected !== null   // D224 (PO4b): the frame shrunk, its room's handles
+    && (s.passScope === 'below' || !!s.processingOf(s.selected)))
   const compare = useComposition((s) => s.compare)                        // PO2c (D204, S4): the picture against itself without the picked layer
   const compareUrl = useComposition((s) => s.compareUrl)
   const wipe = useComposition((s) => s.wipe)
@@ -144,13 +194,14 @@ export function FinalViewer() {
   return (
     <div ref={dropRef} className={`anim-stage final-viewer${dropOver ? ' drop-over' : ''}`} data-final={final.id} data-editing={editing ? 'true' : undefined}>
       <div ref={view} className={`anim-view final-view${maskTool !== 'off' ? ' masking' : ''}`}>
-        {shown ? <div className="frame-box">
+        {shown ? <div className={`frame-box${widening ? ' widening' : ''}`}>
           <img ref={img} className={`final-frame ${selected !== null ? 'movable' : ''}`} src={before ?? shown.url} alt="" draggable={false} data-side={shown.side} data-before={before ? 'true' : undefined}
             title={selected !== null ? (maskTool === 'poly' ? 'Click the points of the shape; click the first again to close' : maskTool === 'object' ? `Click the thing on ${selName ?? 'the layer'} to matte` : maskTool === 'area' ? 'Drag a box around what Repair should paint out' : maskTool === 'pick' ? 'Click the head of the person whose face to make' : maskTool !== 'off' ? `Drag to draw the ${maskTool === 'rect' ? 'rectangle' : 'ellipse'} mask on ${selName ?? 'the layer'}` : `Drag to move ${selName ?? 'the selected layer'}`) : undefined}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={onDouble} />
           {selected !== null && <MaskOverlay w={ps.w} h={ps.h} xf={xf} poly={poly} scaleOf={scaleOf} />}
           {repairArea && passPreset === 'repair' && <svg className="repair-area" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-repair-box>
             <rect x={repairArea[0]} y={repairArea[1]} width={repairArea[2]} height={repairArea[3]} /></svg>}
+          {widening && <WidenFrame w={ps.w} h={ps.h} />}
           {facePick && (passPreset === 'face' || passPreset === 'lipsync') && passScope === 'below' && <svg className="face-pick" viewBox={`0 0 ${ps.w} ${ps.h}`} preserveAspectRatio="xMidYMid meet" data-face-marker={facePick[2] === frame ? 'here' : 'elsewhere'}>
             <circle cx={facePick[0]} cy={facePick[1]} r={Math.max(6, ps.h * 0.03)} /><text x={facePick[0] + Math.max(8, ps.h * 0.035)} y={facePick[1]} fontSize={Math.max(10, ps.h * 0.03)}>frame {facePick[2]}</text></svg>}
           {(compare === 'wipe' || compare === 'diff') && compareUrl && <img className={`final-frame compare-b ${compare}`} src={compareUrl} alt="" draggable={false} data-compare={compare}

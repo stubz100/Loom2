@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..bins import home_now
 from ..compositions import Composition, CompositionSnapshot, CompositionStore
 from ..effectcraft import EffectCraftError
+from ..engine.graphs import WIDEN_MAX
 from ..finals import LAYER_PASSES, Final, FinalLayer, FinalStore, PerformSettings, PlateRun
 from ..recipes import RenderSettings
 from ..schemas import Deleted
@@ -1091,10 +1092,23 @@ class MatteBody(BaseModel):
     threshold: float | None = Field(None, ge=0.05, le=0.95)   # RS6g (A32): how sure it must be — none: the layer's, else 0.4
 
 
+def widen_sides(sides: list[int] | None, w: int, h: int) -> list[int]:
+    """D224 (PO4b): Widen's sides [left, top, right, bottom] checked against the Post's frame — none negative, at least 16 px in all, each
+    axis at most half the frame again; each side made even (VACE's work size is a multiple of 16 — the room scales, the picture's place holds)."""
+    if not sides or len(sides) != 4:
+        raise ValueError("drag the frame's edges out first (Widen › Set the sides)")
+    l, t, r, b = (max(0, int(round(v))) for v in sides)
+    if l + t + r + b < 16:
+        raise ValueError("drag the frame's edges out first: at least 16 px in all")
+    if l + r > w * WIDEN_MAX + 0.5 or t + b > h * WIDEN_MAX + 0.5:
+        raise ValueError(f"Widen reaches at most half the frame again on each axis: {int(w * WIDEN_MAX)} px across, {int(h * WIDEN_MAX)} px up and down")
+    return [v - v % 2 for v in (l, t, r, b)]
+
+
 class PassBody(BaseModel):
     """D118 (AE4a): a pass on the layer — the preset and its strength; a seed given is a re-run with another. AE4c: `face` and `lipsync`
     (the strength unused)."""
-    preset: Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"] = Field(   # D206 (PO3): detail; D207 (PO4a): repair
+    preset: Literal["cleanup", "creative", "face", "lipsync", "detail", "repair", "widen"] = Field(   # D206 (PO3): detail; D207 (PO4a): repair; D224 (PO4b): widen
         "cleanup", description="A pass is a job that reads the layer's frames and writes a new version — a take — which the layer shows as its source; the original stays, and any take can be shown again or dropped. The composition keeps the layer's transforms, masks, effects and keys across a swap. Before compares nothing here: pick Original to see the layer as performed. A pass runs on the GPU like any job, one at a time; the Dock shows it. Face and Lip-sync run as several jobs (the talking head per line, the head in 77-frame batches, then the paste); the take lands after the last.", json_schema_extra=p("pass", choices={   # K1d: the tiles, their hints and each pass's own strength
             "cleanup": ("Clean up", "Wan 2.2's low-noise expert over the layer at a low strength: cleaner hands and surfaces (E24 A2); about 15 min for 81 frames", {"strength": 0.1}),
             "creative": ("Creative", "LTX-2.3 locked to the layer's Stage depth: a repaint of the surfaces — for creative upgrades, it distorts (E24 C3); about 2 min", {"strength": 0.35}),
@@ -1106,12 +1120,20 @@ class PassBody(BaseModel):
                        "for a Draft shot", {"strength": 0.5}),
             "repair": ("Repair", "Wan 2.2 Fun VACE paints a still area out of the picture from this layer down (E68f): draw the area on the frame, say what is there "
                        "instead; only the area changes, the rest of the shot as it is; about 3 min a piece of 81 frames", {"strength": 0.1}),
+            "widen": ("Widen", "Wan 2.2 Fun VACE paints room beyond the frame around the picture from this layer down (E68f): drag the frame's edges out, up to "
+                      "half again on each axis; the step is a layer bigger than the frame, the picture exactly in its middle — move or scale it to reframe; about "
+                      "3 min a piece of 81 frames", {"strength": 0.1}),
             "lipsync": ("Lip-sync", "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; "
                         "about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)", {"strength": 0.5})}))
     area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p("area"),   # D207: Repair's box [x, y, w, h] in the Post's pixels
         description="The area stays where it is over the whole shot (a still box): draw it around what should go and a little more. Say in the words what is "
         "there instead — a wall, the street, the sky. VACE paints the area over the picture from this layer down; everything outside it stays exactly as it "
         "was. A long shot runs in pieces of 81 frames, each one continued from the end of the last.")
+    widen: list[int] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p("sides"),   # D224 (PO4b): Widen's room [left, top, right, bottom] in the Post's pixels
+        description="Drag the frame's edges out on the viewer, each on its own, or keep them even (the same share on every side, the shape kept). Up to half "
+        "the frame again on each axis. VACE paints the room around the picture from this layer down; the step is a layer bigger than the frame with the "
+        "picture exactly in its middle, so nothing changes until you move or scale it — the room is there to reframe or pan. Say in the words what lies "
+        "beyond, or leave them for the picture's own continuation.")
     strength: float = Field(0.10, ge=0.02, le=0.9, json_schema_extra=p("strength", step=0.05),
                             description="How much the pass is let change the picture (0.02–0.9). Each pass starts at its own.")
     seed: int | None = Field(None, json_schema_extra=p("seed"), description="The pass's seed. Blank: the layer's.")
@@ -1377,7 +1399,7 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
         c0 = await asyncio.to_thread(CompositionStore(ws).get, f)
         if c0 is None or not any(cl.id == lid for cl in c0.layers):
             raise HTTPException(422, "make the composition first (Open in Final): the pass over the stack below renders it")
-    elif body.preset in ("detail", "repair"):
+    elif body.preset in ("detail", "repair", "widen"):
         raise HTTPException(422, f"{body.preset.title()} runs over everything below: pick a layer and run it from there")
     elif layer is None:
         raise HTTPException(404, "final or layer not found")
@@ -1462,6 +1484,20 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
             raise HTTPException(422, "draw the area to repair on the frame first (at least 8 px a side, inside the picture)")
         recipe |= {"model_id": spec.id, "area": [x, y, aw, ah]}                # strength unused: VACE paints the area whole
         payload["area"] = recipe["area"]
+    elif body.preset == "widen":                                         # D224 (PO4b): VACE paints room beyond the frame
+        spec = next((s for s in registry.SPECS.values() if s.recipes.repair and registry.offered(s, variant)), None)
+        if spec is None:
+            raise HTTPException(422, "Widen's model (Wan 2.2 Fun VACE) is not in this build")
+        cs = CompositionStore(ws)
+        c0 = await asyncio.to_thread(cs.get, f)
+        assert c0 is not None
+        W, H = cs.post_size(f, c0)
+        try:
+            sides = widen_sides(body.widen, W, H)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        recipe |= {"model_id": spec.id, "widen": sides}                       # strength unused: VACE paints the room whole
+        payload["widen"] = sides
     else:
         graph = "wan22" if body.preset == "cleanup" else "ltx23"
         spec = next((s for s in registry.video_specs() if s.graph == graph and registry.offered(s, variant) and (graph != "ltx23" or s.recipes.guide_lora)), None)

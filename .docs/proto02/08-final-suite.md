@@ -201,7 +201,7 @@ the header's **Version ▾** (D203); Final as a third Clay mode.
 | **PO1** ✓ (a–b 19:30, c 21:59) | **One Post per shot from the draft**: the bottom layers built from the take or the Layered build, refreshed in place, stale steps marked; one layered build per shot (no new final per camera change); the shot's takes list; versions retired | C1–C3, C5, F6, D203 |
 | **PO2** ✓ (a–b 05:48, c–d 06:13) | **Steps as layers**: every step a new layer (several attempts, hide, chain one from another); add a layer by hand (adjustment, solid, clip / still, duplicate); compare (wipe, side by side, difference); a snapshot before every rebuild | R1–R5, S2, S4, S5 |
 | **PO3** ✓ 13:23 | **Detail** — DFR's stage 2 on the draft (E70) | D202, Z1 |
-| **PO4** a ✓ 14:39 (b: widen, waits) | **Repair** — VACE paint-out / widen (E68f) | F9 |
+| **PO4** a ✓ 14:39, b ✓ 2026-12-11 | **Repair** — VACE paint-out / widen (E68f) | F9 |
 | **PO5** b ✓ 19:05 (Face; c: Lip-sync next) | **Face / Lip-sync on any draft** (footage layers too; D164's owed steps) | F5 |
 | **PO6** ✓ 13:50 | **Colour** — the adjustment layer's grade, a LUT, match to another shot | F10 |
 
@@ -592,4 +592,42 @@ Checked:
 
 ![Lumetri's look, intensity and LUT dials; the Levels Match to wrote (identity on the fake engine's flat frames)](08-shots/po6_dials.png)
 
-No GPU job. PO6 closes §7.4: PO4b (widen) still waits on the author.
+No GPU job. With PO4b built the next day (§7.20), every wave of §7.4 is done.
+
+### 7.20 PO4b built — Widen, room beyond the frame (D224, 2026-12-11)
+
+- **The author's answers (D224).** The room is there to reframe or pan: the Post's frame, size and format do not change. The sides are
+  dragged out on the viewer, each on its own or even (one share on every side, the shape kept). Each axis reaches at most half the frame
+  again.
+- **What it is.** *Widen* in Passes › Everything below:
+  - while it is the chosen pass, the viewer shows the frame at half size inside a dashed box of the grown canvas, the room shaded, with a
+    handle on each edge;
+  - *even* (on by default) moves every side with the one dragged; off, each side moves on its own;
+  - the form line gives the grown size, the share across and up and down, the pieces and the time. The sides are whole even pixels, the
+    same on the page as in the run (T8).
+- **How it runs.**
+  - It uses Repair's graph and model (Wan 2.2 Fun VACE, E68f's outpaint): the canvas is grown by the sides, the stack below pasted at its
+    place, the room grey and masked, scaled to ≈ 0.4 MP, in pieces of 81 frames led in from the piece before.
+  - The finisher brings VACE's canvas up to the grown size and pastes the picture below back exactly. Only a few pixels of its edge are
+    feathered into the room, and a side not widened keeps its edge whole.
+  - The step is a processing layer bigger than the frame (`ProcessingLayer.widen`). The composition puts its anchor in its middle and its
+    position so the picture sits exactly on the frame (`_place_widened`): nothing looks different until the layer is moved or scaled.
+    Checked on the real EffectCraft (`engine/spikes/po4b_place.py`, CPU): the frame equals the picture, 0.00 levels, for three sets of sides.
+  - Widen is a step of the Post only: not a layer's take, not a pass over a graph node's frames (refused there), not on the Frames bench.
+- **Rig (the FB4 project's copy of Followed shot 2: 161 frames at 1216×704, from the top step down; +25 % even: 152 px left and right, 88 px
+  up and down, a 1520×880 canvas, VACE at 832×480 in 3 pieces; `engine/spikes/po4b_rig.py`).**
+  - Cold 546 s (the engine started, the two experts loaded), VRAM peak 9.3 GB, no fault.
+  - The composition's frame after the step against the frame before: 0.5 levels (the feathered edge band only).
+  - The street goes on convincingly at 0, 4.5 and 9.5 s: shop fronts, balconies, sky and cobbles continue across the frame's edge.
+  - The seam: the step from the picture's last column to the room's first is about the picture's own step a few pixels in (2.3–4.7 levels
+    against 2.6–4.1), except the first frame's left edge (10.4 against 3.9).
+  - The room is softer than the picture: VACE paints it at about half the Post's resolution and it is scaled up (Detail after Widen would
+    work on the frame only).
+- **Checked:** offline `test_post_widen_po4b.py` (the sides, the graph against the engine's nodes, the picture exactly in the middle, the
+  route and the layer placed), the declarations, Vitest, the e2e scenario PO4b (the frame shrunk, the edges dragged even then one on its
+  own up to the limit, run, the step a layer placed so the picture lines up).
+- Screenshots: `08-shots/po4b-01-widen-sheet.jpg` (the step's frames, the frame's edge drawn), `po4b-02-widen-seam.jpg` (100 % across
+  the right edge and the top-left corner), `po4b-03-widen-form.png` (the form and the handles).
+
+![The Widen step's frames at 0, 4.5 and 9.5 s, the frame's edge drawn](08-shots/po4b-01-widen-sheet.jpg)
+

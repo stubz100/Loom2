@@ -26,7 +26,7 @@ const TABS: [EditorTab, string, string][] = [['props', 'Properties', 'transform,
   ['passes', 'Passes', "AI passes over the layer's frames: clean-up, creative, the face pass, lip-sync"]]
 // D118 (AE4a): the passes as tiles; AE4c (E29b): Face and Lip-sync — the head as its own layer, rendered at 512 px and pasted back. K1d: each
 // tile's name, hint and own strength are PassBody's declared choices; what the form keeps is the rule of where a pass may run.
-const PASS_RULES: Partial<Record<PassPreset, { head?: boolean; step?: boolean }>> = { face: { head: true }, lipsync: { head: true }, detail: { step: true }, repair: { step: true } }   // step: over everything below only (D206)
+const PASS_RULES: Partial<Record<PassPreset, { head?: boolean; step?: boolean }>> = { face: { head: true }, lipsync: { head: true }, detail: { step: true }, repair: { step: true }, widen: { step: true } }   // step: over everything below only (D206)
 type PassTile = { id: PassPreset; label: string; hint: string; strength: number; head?: boolean; step?: boolean }
 function usePassParams() { return useSession((s) => s.capabilities?.params?.pass) }
 function usePasses(): PassTile[] {
@@ -196,6 +196,33 @@ function RepairLine() {
   )
 }
 
+/** D224 (PO4b): Widen's room — the sides dragged out on the viewer (its handles), even or each on its own; the grown size, the pieces and the time. */
+function WidenLine() {
+  const final = useComposition((s) => s.final)
+  const comp = useComposition((s) => s.comp)
+  const sides = useComposition((s) => s.widenSides)
+  const even = useComposition((s) => s.widenEven)
+  const caps = useSession((s) => (s.capabilities?.stage as { layer_passes?: Record<string, { piece?: number | null; seconds_per_frame?: number | null; max?: number | null }> } | undefined)?.layer_passes?.widen)
+  const d = paramOf(usePassParams(), 'widen')                                                    // K1d: PassBody.widen's declaration
+  if (!final) return null
+  const ps = postSize(final, comp)
+  const [l, t, r, b] = (sides ?? [0, 0, 0, 0]).map(Math.round)
+  const set = l + t + r + b >= 16
+  const piece = caps?.piece ?? 81
+  const pieces = final.frames <= piece ? 1 : 1 + Math.ceil((final.frames - piece) / (piece - 9))
+  const pct = (a: number, whole: number) => `+${Math.round((100 * a) / whole)} %`
+  return (
+    <div className="kv widen-line" data-widen={set ? [l, t, r, b].join(',') : undefined}>
+      <span>{d?.label ?? 'sides'}</span>
+      <span>{set ? `${ps.w + l + r}×${ps.h + t + b} · ${pct(l + r, ps.w)} across, ${pct(t + b, ps.h)} up and down` : 'drag the edges on the viewer'}
+        <label className="quiet" title="One share on every side: the frame's shape kept"><input type="checkbox" data-widen-even checked={even} onChange={(e) => cp().setWidenEven(e.target.checked)} /> even</label>
+        {set && <button type="button" className="quiet" title="Forget the sides" onClick={() => cp().setWidenSides(null)}>Clear</button>}
+        {caps?.seconds_per_frame ? <span className="hint"> · {pieces} piece{pieces === 1 ? '' : 's'} · about {Math.round(pieces * piece * caps.seconds_per_frame)} s</span> : null}
+        {d?.help ? <Help text={d.help} /> : null}</span>
+    </div>
+  )
+}
+
 /** D208 (PO5b): Face over everything below — the person picked on the frame (a click on their head), the picture their face is made from
  *  (a Bin picture dropped here, else their own face at the pick), the read's estimate. */
 function FaceLine() {
@@ -350,10 +377,11 @@ function PassesBody() {
       <PassRunFields preset={preset} />
       {below && preset === 'detail' && <DetailLine />}
       {below && preset === 'repair' && <RepairLine />}
+      {below && preset === 'widen' && <WidenLine />}
       {below && (preset === 'face' || preset === 'lipsync') && <FaceLine />}
       {below && preset === 'lipsync' && <SpeakerLine />}
       <div className="verbs">
-        {!head && preset !== 'detail' && preset !== 'repair' && <label title={dStr?.help ?? undefined}>{dStr?.label ?? 'strength'} <NumField key={`s:${strength}`} value={strength} step={dStr?.step ?? 0.05} onCommit={(v) => cp().setPass(preset, Math.max(lo, Math.min(hi, v)))} label="pass strength" /></label>}
+        {!head && preset !== 'detail' && preset !== 'repair' && preset !== 'widen' && <label title={dStr?.help ?? undefined}>{dStr?.label ?? 'strength'} <NumField key={`s:${strength}`} value={strength} step={dStr?.step ?? 0.05} onCommit={(v) => cp().setPass(preset, Math.max(lo, Math.min(hi, v)))} label="pass strength" /></label>}
         <CommandRow ids={['anim.final.pass.run']} />
         {running && <span className="hint" data-pass-running>{running.status === 'queued' ? 'queued' : `${Math.round((running.progress ?? 0) * 100)} %`} · {running.progress_text ?? 'the pass runs'}</span>}
         {dPre?.help ? <Help text={dPre.help} /> : null}

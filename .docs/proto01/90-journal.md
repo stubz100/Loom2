@@ -19620,3 +19620,29 @@ Run on *Followed* shot 2 and Nora's line, one GPU job at a time. Scripts: `engin
     and does not touch Post: a flake). PO6's scenario passed;
   - typecheck, build, lint, the audits (settings, exposure, D65, agents, versions) and OpenAPI: clean.
 - No GPU job. Screenshots in `proto02/08-shots/po6_*`. PO6 closes the Post waves of §7.4; PO4b (widen) still waits on the author.
+
+## 2026-12-11 10:12 — PO4b: Widen, room beyond the frame (D224, proto02 08 §7.20)
+
+- **The author's answers, recorded as D224 first.** Widen gives room beyond the frame to reframe or pan (not a zoom out, not a wider
+  format); the sides are dragged out on the viewer, each on its own or even; at most half the frame again on each axis.
+- **Built.**
+  - *Widen* in Passes › Everything below. While it is chosen, the viewer shows the frame at half size inside the grown canvas with a
+    handle on each edge; *even* on by default. Its form line gives the grown size, the shares, the pieces and the time; sides are even
+    pixels, the same on the page and in the run.
+  - Repair's graph and model (Wan 2.2 Fun VACE) over a grown canvas, the room masked (E68f's outpaint). The finisher pastes the picture
+    below back exactly, only its edge feathered into the room.
+  - The step is a processing layer bigger than the frame, placed so the picture sits exactly on it (`ProcessingLayer.widen`,
+    `_place_widened`). Refused as a layer's take and over a graph node's frames.
+- **Real EffectCraft, CPU (`engine/spikes/po4b_place.py`).** The placed layer's frame equals the picture, 0.00 levels, for three sets of
+  sides.
+- **Rig (`engine/spikes/po4b_rig.py`, the FB4 copy of Followed shot 2, 161 frames at 1216×704, +25 % even → 1520×880, VACE at 832×480,
+  3 pieces).** One GPU job: cold 546 s, VRAM peak 9.3 GB, no fault. The frame with the step over it against before: 0.5 levels (the
+  feathered edge only). The street goes on across the edge at 0 / 4.5 / 9.5 s. The seam's step is about the picture's own texture
+  (2.3–4.7 levels against 2.6–4.1), except frame 0's left edge (10.4). The room is softer than the picture (painted at about half the
+  resolution).
+- **Checks:**
+  - offline 1139 passed under `full` and under `open` (`test_post_widen_po4b`; the declarations' pass choices +1);
+  - Vitest 924;
+  - e2e 130/130 alone (the new PO4b scenario among them);
+  - typecheck, build, lint, the audits (settings, exposure, D65) and OpenAPI: clean.
+- Screenshots in `proto02/08-shots/po4b-*`. Every wave of proto02 08 §7.4 is now done. Next, in the author's order: RS10, then RS7.

@@ -312,3 +312,11 @@
 .match-to { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .match-to select { min-width: 0; flex: 1; }
 .comp-effects .fx-match { margin-bottom: 6px; }
+/* D224 (PO4b): Widen — the frame at half size while its room is set, the room hatched beyond it, a handle on each edge */
+.final-viewer .frame-box.widening { transform: scale(0.5); transform-origin: center; }
+.final-viewer svg.widen-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.final-viewer svg.widen-frame .widen-room { fill: rgba(240, 160, 40, 0.16); }
+.final-viewer svg.widen-frame .widen-outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; }
+.final-viewer svg.widen-frame .widen-handle { fill: var(--accent); stroke: var(--bg0, #111); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: all; cursor: grab; }
+.final-viewer svg.widen-frame .widen-handle[data-widen-side="left"], .final-viewer svg.widen-frame .widen-handle[data-widen-side="right"] { cursor: ew-resize; }
+.final-viewer svg.widen-frame .widen-handle[data-widen-side="top"], .final-viewer svg.widen-frame .widen-handle[data-widen-side="bottom"] { cursor: ns-resize; }

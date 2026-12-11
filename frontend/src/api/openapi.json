@@ -20695,7 +20695,8 @@
               "face",
               "lipsync",
               "detail",
-              "repair"
+              "repair",
+              "widen"
             ],
             "loom": {
               "choices": [
@@ -20738,6 +20739,14 @@
                     "strength": 0.1
                   },
                   "value": "repair"
+                },
+                {
+                  "hint": "Wan 2.2 Fun VACE paints room beyond the frame around the picture from this layer down (E68f): drag the frame's edges out, up to half again on each axis; the step is a layer bigger than the frame, the picture exactly in its middle — move or scale it to reframe; about 3 min a piece of 81 frames",
+                  "label": "Widen",
+                  "sets": {
+                    "strength": 0.1
+                  },
+                  "value": "widen"
                 },
                 {
                   "hint": "The face pass with the lines attached to this layer: a talking head of the reference per line (S2V, English) drives the mouth; about 10 min per line window plus the face pass. Attach a line first (Layers › Attach a line…)",
@@ -20835,6 +20844,26 @@
             "minimum": 0.02,
             "title": "Strength",
             "type": "number"
+          },
+          "widen": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Drag the frame's edges out on the viewer, each on its own, or keep them even (the same share on every side, the shape kept). Up to half the frame again on each axis. VACE paints the room around the picture from this layer down; the step is a layer bigger than the frame with the picture exactly in its middle, so nothing changes until you move or scale it — the room is there to reframe or pan. Say in the words what lies beyond, or leave them for the picture's own continuation.",
+            "loom": {
+              "label": "sides"
+            },
+            "title": "Widen"
           },
           "words": {
             "anyOf": [
@@ -22819,6 +22848,20 @@
           "strength": {
             "title": "Strength",
             "type": "number"
+          },
+          "widen": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widen"
           }
         },
         "required": [
@@ -22833,6 +22876,7 @@
           "signature",
           "below",
           "pick",
+          "widen",
           "ref_asset",
           "speaker",
           "mouth"

@@ -1010,11 +1010,20 @@ class CompositionStore:
                 c = self.set_source(f, ec, x.id, x.source)
         return self._sync_processing(f, ec, c)
 
+    def _place_widened(self, f: Final, ec: EffectCraft, c: Composition, lid: int, sides: list[int]) -> None:
+        """D224 (PO4b): a Widen step's layer is the grown canvas — its anchor in its middle, placed so the picture it read sits exactly on
+        the frame: the room hangs beyond the frame's edges until the layer is moved or scaled."""
+        W, H = self.post_size(f, c)
+        l, t, r, b = (int(v) for v in sides)
+        cw, ch = W + l + r, H + t + b
+        ec.tool("set_property", {"comp": COMP_NAME, "layer": lid, "path": "transform/anchor", "value": [cw / 2, ch / 2]})
+        ec.tool("set_property", {"comp": COMP_NAME, "layer": lid, "path": "transform/position", "value": [cw / 2 - l, ch / 2 - t]})
+
     @_held
     def _sync_processing(self, f: Final, ec: EffectCraft, c: Composition) -> Composition:
         from .recipes import LayerPassPreset  # noqa: F401  (the labels below name the presets)
         store = FinalStore(self.ws)
-        labels = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "face": "Face", "lipsync": "Lip-sync", "frames": "Frames"}   # D206: Detail; D208: Face; PO5c: Lip-sync; FB0: the Frames bench
+        labels = {"cleanup": "Clean up", "creative": "Creative", "detail": "Detail", "repair": "Repair", "widen": "Widen", "face": "Face", "lipsync": "Lip-sync", "frames": "Frames"}   # D206: Detail; D208: Face; PO5c: Lip-sync; FB0: the Frames bench
         changed = False
         engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}
         for rec in sorted(f.processing, key=lambda p: p.made_at):            # PO2a: the earlier attempts first, the newest lands on top
@@ -1039,6 +1048,8 @@ class CompositionStore:
                 pname = point.name.removeprefix("Processed · ").split(" (")[0] if point.kind == "processing" else point.name
                 name = f"Processed · {labels.get(rec.preset, rec.preset)}{f' #{len(earlier) + 1}' if earlier else ''} ({pname} down)"
                 ec.command("layer.rename", {"layer": lid, "name": name})
+                if rec.widen:                                                    # D224 (PO4b): bigger than the frame — the picture lines up
+                    self._place_widened(f, ec, c, lid, rec.widen)
                 if earlier:
                     ec.command("layer.setSwitch", {"layers": earlier, "switch": "video", "value": False})
                 engine = {int(l["id"]): l for l in (ec.tool("get_comp", {"comp": COMP_NAME}).get("layers") or [])}   # the indexes moved
@@ -1051,6 +1062,8 @@ class CompositionStore:
                 if item is not None:
                     ec.command("file.replaceFootage", {"item": item, "path": str(first), "sequence": True})
                     ec.command("file.interpretFootage", {"items": [item], "frameRate": float(f.rate)})
+                    if rec.widen:                                                # D224: the room may have changed — lined up again
+                        self._place_widened(f, ec, c, eid, rec.widen)
                     c.processing_jobs[rec.id] = rec.job_id
                     changed = True
         keep = {rec.id for rec in f.processing}

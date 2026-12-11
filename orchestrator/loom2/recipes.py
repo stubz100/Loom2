@@ -684,7 +684,7 @@ class FramesWords(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
-LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair"]   # D206 (PO3): Detail; D207 (PO4a): Repair
+LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair", "widen"]   # D206 (PO3): Detail; D207 (PO4a): Repair; D224 (PO4b): Widen
 
 
 class PassStep(BaseModel):
@@ -746,6 +746,7 @@ class LayerPass(BaseModel):
     mouth: Literal["head", "model"] = Field("head", json_schema_extra=p(same_as="pass.mouth"))      # AE4d (lipsync): the mouth by the S2V talking head as Animate's face video, or redrawn by the lip-sync model
     scope: Literal["layer", "below"] = "layer"    # AE4e: the layer's own frames, or the stack from this layer down flattened — a processing layer
     area: list[float] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p(same_as="pass.area"))   # D207 (PO4a): Repair's still area [x, y, w, h] in the Post's pixels
+    widen: list[int] | None = Field(None, min_length=4, max_length=4, json_schema_extra=p(same_as="pass.widen"))   # D224 (PO4b): Widen's room [left, top, right, bottom] in the Post's pixels
     pick: list[float] | None = Field(None, min_length=3, max_length=3, json_schema_extra=p(same_as="pass.pick"))   # D208 (PO5): the face over everything below — its head [x, y, frame] in the Post's pixels
     ref_asset: str | None = Field(None, json_schema_extra=p(same_as="pass.ref_asset"))                  # D208: … the character's picture (a Bin image) the face is made from; none: the person's own face at the pick
     seeds: list[int] = Field(default_factory=lambda: [0])
@@ -801,6 +802,13 @@ class LayerPass(BaseModel):
                 raise ValueError("Repair needs its area: a box on the frame at least 8 px a side")
         elif self.area is not None:
             raise ValueError(f"the {self.preset} pass takes no area")
+        if self.preset == "widen":                                             # D224 (PO4b): room painted beyond the frame on the sides asked
+            if self.scope != "below":
+                raise ValueError("Widen runs over everything below: a step of the Post, not a layer's take")
+            if not self.widen or min(self.widen) < 0 or sum(self.widen) < 16:
+                raise ValueError("Widen needs its sides: drag the frame's edges out (at least 16 px in all)")
+        elif self.widen is not None:
+            raise ValueError(f"the {self.preset} pass takes no sides to widen")
         return self
 
 

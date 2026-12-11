@@ -100,7 +100,7 @@ def test_post_pass_and_render_settings_are_declared():
     assert all(x.declared and x.role == "setting" for x in ps.values())
     assert [(o.value, o.label, (o.sets or {}).get("strength")) for o in ps["preset"].options] == [
         ("cleanup", "Clean up", 0.1), ("creative", "Creative", 0.35), ("face", "Face", 0.5), ("detail", "Detail", 0.5), ("repair", "Repair", 0.1),
-        ("lipsync", "Lip-sync", 0.5)]
+        ("widen", "Widen", 0.1), ("lipsync", "Lip-sync", 0.5)]
     assert (ps["strength"].min, ps["strength"].max, ps["strength"].step) == (0.02, 0.9, 0.05)
     assert [o.label for o in ps["scope"].options] == ["this layer", "everything below"]
     assert declare("layer_pass")[[x.key for x in declare("layer_pass")].index("scope")].role == "structural"   # the recipe's scope stays structural

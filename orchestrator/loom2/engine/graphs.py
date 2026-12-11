@@ -1570,6 +1570,8 @@ DETAIL_SIGMAS = "0.909375, 0.725, 0.421875, 0.0"            # E70: DFR's detail 
 
 
 REPAIR_PROMPT = "the same shot, the area filled with what belongs there, nothing new added"   # D207 (PO4a): the author names what is there instead
+WIDEN_PROMPT = "the same shot seen wider, the place continuing beyond the frame, nothing new added"   # D224 (PO4b): the author may say what lies beyond
+WIDEN_MAX = 0.5                                                        # D224: up to half the frame again on each axis
 
 
 def repair_pieces(n: int, piece: int = 81, lead: int = 9) -> list[tuple[int, int]]:
@@ -1595,7 +1597,8 @@ def build_repair(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, 
     continues across; the pieces' frames joined without the overlap. The finisher puts the area back over the stack at the Post's size."""
     spec = registry.get(recipe.model_id)
     if spec is None or spec.graph != "wan22_vace" or not spec.recipes.repair:
-        raise CompileError(f"Repair runs on Wan 2.2 Fun VACE; {recipe.model_id!r} is not it")
+        raise CompileError(f"{recipe.preset.title()} runs on Wan 2.2 Fun VACE; {recipe.model_id!r} is not it")
+    words = recipe.prompt_text or (WIDEN_PROMPT if recipe.preset == "widen" else REPAIR_PROMPT)
     roles, w, h = spec.roles, int(i["w"]), int(i["h"])
     pieces: list[tuple[int, int]] = [(int(x[0]), int(x[1])) for x in i["pieces"]]
     lead = int(spec.recipes.repair_lead or 9)
@@ -1614,7 +1617,7 @@ def build_repair(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, 
         "3": n("LoraLoaderModelOnly", model=["1", 0], lora_name=lh, strength_model=1.0), "4": n("LoraLoaderModelOnly", model=["2", 0], lora_name=ll, strength_model=1.0),
         "5": n("ModelSamplingSD3", model=["3", 0], shift=8.0), "6": n("ModelSamplingSD3", model=["4", 0], shift=8.0),
         "7": n("CLIPLoader", clip_name=te, type="wan", device="default"), "10": n("VAELoader", vae_name=vae),
-        "8": n("CLIPTextEncode", text=recipe.prompt_text or REPAIR_PROMPT, clip=["7", 0]), "9": n("CLIPTextEncode", text=neg, clip=["7", 0]),
+        "8": n("CLIPTextEncode", text=words, clip=["7", 0]), "9": n("CLIPTextEncode", text=neg, clip=["7", 0]),
         "11": n("LoadVideo", file=i["video"]), "12": n("GetVideoComponents", video=["11", 0]),
         "20": n("LoadImageMask", image=i["mask"], channel="red"), "21": n("MaskToImage", mask=["20", 0]),
         "22": n("LoadImageMask", image=i["zero"], channel="red"), "23": n("MaskToImage", mask=["22", 0]),
@@ -1650,13 +1653,13 @@ def build_repair(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, 
             joined = [p + "join", 0]
         prev = (p + "dec", length)
     g["99"] = n("SaveImage", images=joined, filename_prefix=out_prefix)
-    summary = {"model_id": spec.id, "label": spec.label, "preset": "repair", "strength": 1.0, "final_id": recipe.final_id, "layer_id": recipe.layer_id,
+    summary = {"model_id": spec.id, "label": spec.label, "preset": recipe.preset, "strength": 1.0, "final_id": recipe.final_id, "layer_id": recipe.layer_id,
                "width": w, "height": h, "frames": int(i["frames"]), "fps": int(i["fps"]), "pad": [0, 0], "seed": int(seed), "scope": recipe.scope,
-               "keep": int(i.get("keep") or i["frames"]), "pieces": [list(x) for x in pieces], "area": list(recipe.area or []),
+               "keep": int(i.get("keep") or i["frames"]), "pieces": [list(x) for x in pieces], "area": list(recipe.area or []), "widen": list(recipe.widen or []),
                "post": [int(i["post_w"]), int(i["post_h"])]}
     if i.get("pid"):
         summary["processing"] = {"pid": i["pid"], "below": list(i.get("below") or []), "signature": i.get("signature")}
-    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=recipe.prompt_text or REPAIR_PROMPT)
+    return Compiled(graph=g, output_node="99", summary=summary, serialized_prompt=words)
 
 
 def build_detail(recipe: LayerPass, roster: Roster, seed: int, out_prefix: str, i: dict[str, Any]) -> Compiled:
@@ -1723,7 +1726,7 @@ def build_layer_pass(recipe: LayerPass, roster: Roster, seed: int, out_prefix: s
     build_detail."""
     if recipe.preset == "detail":
         return build_detail(recipe, roster, seed, out_prefix, i)
-    if recipe.preset == "repair":
+    if recipe.preset in ("repair", "widen"):                          # D224: Widen is Repair's graph over a grown canvas, the room masked
         return build_repair(recipe, roster, seed, out_prefix, i)
     spec = registry.get(recipe.model_id)
     if spec is None or spec.video is None:
@@ -2011,7 +2014,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
                 raise CompileError("the face pass needs its step's uploads (pipeline.prepare_face_pass)")
             c = build_take_pose(recipe, roster, out_prefix, i) if i["stage"] == "read" else build_face_pass(recipe, roster, seed, out_prefix, i, variant)   # D208
         else:
-            if "video" not in i or ("first" not in i and recipe.preset not in ("detail", "repair")):      # D206 / D207: their first frame is in the video
+            if "video" not in i or ("first" not in i and recipe.preset not in ("detail", "repair", "widen")):      # D206 / D207 / D224: their first frame is in the video
                 raise CompileError("layer_pass needs the uploaded frames (pipeline.prepare_layer_pass)")
             c = build_layer_pass(recipe, roster, seed, out_prefix, i)
     elif isinstance(recipe, EnhanceWords):                               # D201: on the enhancer's own engine (loom2/enhance.py)

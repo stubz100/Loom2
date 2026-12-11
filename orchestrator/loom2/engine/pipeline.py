@@ -669,6 +669,8 @@ async def prepare_layer_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> 
         return await _prepare_detail(job, recipe, q, f, frames, extra)
     if recipe.preset == "repair":                                      # D207 (PO4a): VACE paints the area out at the work size
         return await _prepare_repair(job, recipe, q, f, frames, extra)
+    if recipe.preset == "widen":                                       # D224 (PO4b): VACE paints room beyond the frame
+        return await _prepare_widen(job, recipe, q, f, frames, extra)
     spec = registry.get(recipe.model_id)
     mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
     w, h = f.size["w"], f.size["h"]
@@ -744,6 +746,8 @@ async def prepare_frames_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) ->
         return await _prepare_detail(job, recipe, q, f, frames, {})
     if recipe.preset == "repair":
         return await _prepare_repair(job, recipe, q, f, frames, {})
+    if recipe.preset == "widen":
+        raise ValueError("Widen is a step of the Post (its layer grows beyond the frame), not a pass over a node's frames")
     spec = registry.get(recipe.model_id)
     mult = 64 if recipe.preset == "creative" else int(spec.geometry.size_mult if spec and spec.geometry else 16)
     px, py = (-w) % mult, (-h) % mult
@@ -828,6 +832,53 @@ async def _prepare_repair(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any
     zero = await q.engine.client.upload_image(tmp / "zero.png")
     job.log_tail.append(f"{len(frames)} frames of the stack from {recipe.layer_id} down at {W}×{H} → {ww}×{wh} for Repair, the area {box}, "
                         f"{len(pieces)} piece{'s' if len(pieces) != 1 else ''}")
+    return {"video": video, "mask": mask, "zero": zero, "w": ww, "h": wh, "frames": len(frames), "fps": f.rate, "keep": len(frames),
+            "pieces": [list(x) for x in pieces], "post_w": W, "post_h": H, **extra}
+
+
+async def _prepare_widen(job: JobRecord, recipe: LayerPass, q: JobQueue, f: Any, frames: list[Path], extra: dict[str, Any]) -> dict[str, Any]:
+    """D224 (PO4b, from E68f's outpaint): the canvas grown by the sides [left, top, right, bottom], the stack below pasted at its place and
+    the room grey in every frame, scaled to VACE's work size; the mask white over the room; the pieces as Repair's."""
+    from ..stages import encode_guide
+    from .graphs import repair_pieces
+    spec = registry.get(recipe.model_id)
+    if spec is None or not spec.recipes.repair:
+        raise ValueError(f"{recipe.model_id} does not widen")
+    with Image.open(frames[0]) as im:
+        W, H = im.size
+    l, t, r, b = (int(v) for v in (recipe.widen or [0, 0, 0, 0]))
+    CW, CH = W + l + r, H + t + b
+    ww, wh = repair_work_size(CW, CH, int(spec.recipes.repair_px or 399360))
+    sx, sy = ww / CW, wh / CH
+    box = (int(round(l * sx)), int(round(t * sy)), int(round((l + W) * sx)), int(round((t + H) * sy)))   # the picture's place at the work size
+    pieces = repair_pieces(len(frames), int(spec.recipes.repair_piece or 81), int(spec.recipes.repair_lead or 9))
+    total = max(s + n for s, n in pieces)
+    tmp = q.ws.temp_dir / "passes" / f"{recipe.final_id}-widen-{job.id}"
+    (tmp / "ctl").mkdir(parents=True, exist_ok=True)
+
+    def write() -> list[Path]:
+        from PIL import ImageDraw
+        out = []
+        for i in range(total):
+            with Image.open(frames[min(i, len(frames) - 1)]) as im:
+                pic = im.convert("RGB").resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS)
+            c = Image.new("RGB", (ww, wh), (127, 127, 127))
+            c.paste(pic, box[:2])
+            p_ = tmp / "ctl" / f"{i:04d}.png"
+            c.save(p_)
+            out.append(p_)
+        m = Image.new("RGB", (ww, wh), (255, 255, 255))
+        ImageDraw.Draw(m).rectangle((box[0], box[1], box[2] - 1, box[3] - 1), fill=(0, 0, 0))
+        m.save(tmp / "mask.png")
+        Image.new("RGB", (ww, wh), (0, 0, 0)).save(tmp / "zero.png")
+        return out
+    ctl = await asyncio.to_thread(write)
+    await asyncio.to_thread(encode_guide, ctl, tmp / "ctl.mp4", f.rate)
+    video = await q.engine.client.upload_image(tmp / "ctl.mp4")
+    mask = await q.engine.client.upload_image(tmp / "mask.png")
+    zero = await q.engine.client.upload_image(tmp / "zero.png")
+    job.log_tail.append(f"{len(frames)} frames of the stack from {recipe.layer_id} down at {W}×{H} → widened to {CW}×{CH} (left {l}, top {t}, right {r}, "
+                        f"bottom {b}) → {ww}×{wh} for Widen, {len(pieces)} piece{'s' if len(pieces) != 1 else ''}")
     return {"video": video, "mask": mask, "zero": zero, "w": ww, "h": wh, "frames": len(frames), "fps": f.rate, "keep": len(frames),
             "pieces": [list(x) for x in pieces], "post_w": W, "post_h": H, **extra}
 

@@ -14426,7 +14426,7 @@ export interface components {
              * @default cleanup
              * @enum {string}
              */
-            preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail" | "repair";
+            preset?: "cleanup" | "creative" | "face" | "lipsync" | "detail" | "repair" | "widen";
             /**
              * Ref Asset
              * @description Drop a picture of the character here from the Bin — a portrait or their sheet: the face in it is found and becomes the head's reference. Without one, the person's own face at the picked frame is the reference: the face sharpened as it is.
@@ -14455,6 +14455,11 @@ export interface components {
              * @default 0.1
              */
             strength?: number;
+            /**
+             * Widen
+             * @description Drag the frame's edges out on the viewer, each on its own, or keep them even (the same share on every side, the shape kept). Up to half the frame again on each axis. VACE paints the room around the picture from this layer down; the step is a layer bigger than the frame with the picture exactly in its middle, so nothing changes until you move or scale it — the room is there to reframe or pan. Say in the words what lies beyond, or leave them for the picture's own continuation.
+             */
+            widen?: number[] | null;
             /**
              * Words
              * @description What the pass is told. Blank: the pass's own sentence, shown in the field — the same scene sharper for Clean up and Creative, a calm face for the face pass, the line spoken for lip-sync.
@@ -15229,6 +15234,8 @@ export interface components {
             speaker: string | null;
             /** Strength */
             strength: number;
+            /** Widen */
+            widen: number[] | null;
         };
         /** Profile */
         Profile: {

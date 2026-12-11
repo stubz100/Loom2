@@ -36,7 +36,9 @@ export const COLOUR_LAYER = 'Colour'
 export interface MatchShot { shot_id: string; name: string; source: 'post' | 'clip' }
 export type EditorTab = 'props' | 'masks' | 'effects' | 'passes'
 /** D118 (AE4a): a pass on a layer — the preset and its strength; AE4c: Face and Lip-sync (the head as its own layer, E29b; no strength). */
-export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail' | 'repair'   // D206 (PO3): detail; D207 (PO4a): repair
+export type PassPreset = 'cleanup' | 'creative' | 'face' | 'lipsync' | 'detail' | 'repair' | 'widen'   // D206 (PO3): detail; D207 (PO4a): repair; D224 (PO4b): widen
+/** D224 (PO4b): Widen's room beyond the frame [left, top, right, bottom] in the Post's pixels. */
+export type WidenSides = [number, number, number, number]
 export { passLabel, passStrength }                         // FB4: in a module of their own (passChoices.ts — the Frames bench reads them too)
 export type PassMouth = 'head' | 'model'
 /** AE4e: a pass on the layer's own frames, or over the stack from the selected layer down — a processing layer above it. */
@@ -294,6 +296,10 @@ interface CompState {
   passSeed: number | null                                // RS6f: the run's seed — none: the layer's
   repairArea: [number, number, number, number] | null     // D207 (PO4a): Repair's box on the frame [x, y, w, h] in the Post's pixels
   setRepairArea: (area: [number, number, number, number] | null) => void
+  widenSides: WidenSides | null                          // D224 (PO4b): Widen's room, dragged on the viewer's edges
+  widenEven: boolean                                     // D224: one share on every side (the frame's shape kept)
+  setWidenSides: (sides: WidenSides | null) => void
+  setWidenEven: (even: boolean) => void
   facePick: [number, number, number] | null                // D208 (PO5b): Face over everything below — the head clicked [x, y, frame] in the Post's pixels
   setFacePick: (pick: [number, number, number] | null) => void
   faceRef: { id: string; label: string; thumb?: string } | null   // D208: … the character's picture from the Bin (none: the person's own face)
@@ -658,6 +664,9 @@ export const useComposition = create<CompState>((set, get) => {
     setPassWords: (passWords) => set({ passWords }),
     setPassSeed: (passSeed) => set({ passSeed }),
     setRepairArea: (repairArea) => set({ repairArea }),
+    widenSides: null, widenEven: true,
+    setWidenSides: (widenSides) => set({ widenSides }),
+    setWidenEven: (widenEven) => set({ widenEven }),
     setFacePick: (facePick) => set({ facePick }),
     setFaceRef: (faceRef) => set({ faceRef }),
     setSpeaker: (passSpeaker) => set({ passSpeaker }),
@@ -692,7 +701,8 @@ export const useComposition = create<CompState>((set, get) => {
       if (!proc) return false
       set({ passScope: 'below', passPreset: proc.preset as PassPreset, passStrength: proc.strength,
         ...((proc.preset === 'face' || proc.preset === 'lipsync') && proc.pick?.length === 3 ? { facePick: proc.pick as [number, number, number], faceRef: proc.ref_asset ? { id: proc.ref_asset, label: 'the picture it was made from' } : null } : {}),   // D208
-        ...(proc.preset === 'lipsync' ? { passSpeaker: proc.speaker ?? null, passMouth: (proc.mouth ?? 'head') as PassMouth } : {}) })   // PO5c (D218): the same speaker's lines (where they are laid now), the same mouth
+        ...(proc.preset === 'lipsync' ? { passSpeaker: proc.speaker ?? null, passMouth: (proc.mouth ?? 'head') as PassMouth } : {}),
+        ...(proc.preset === 'widen' && proc.widen?.length === 4 ? { widenSides: proc.widen as WidenSides } : {}) })   // D224: the same room   // PO5c (D218): the same speaker's lines (where they are laid now), the same mouth
       return get().runPass(proc.above)
     },
     removeProcessing: async (pid) => {
@@ -750,10 +760,12 @@ export const useComposition = create<CompState>((set, get) => {
       const lid = point ?? (below ? s.pointLayerId() : s.finalLayerId())
       if (!s.finalId || !lid) { useSession.getState().toast(below ? 'Pick the layer the processing starts from' : 'A pass runs on a character layer or the plate', 'info'); return false }
       if (s.passPreset === 'repair' && !s.repairArea) { useSession.getState().toast('Draw the area to repair on the frame first (Repair › Draw the area)', 'info'); return false }
+      const widen = s.passPreset === 'widen' && s.widenSides && s.widenSides.reduce((a, b) => a + b, 0) >= 16 ? s.widenSides.map(Math.round) : null
+      if (s.passPreset === 'widen' && !widen) { useSession.getState().toast("Drag the frame's edges out first (Widen: the handles on the viewer)", 'info'); return false }
       const face = below && (s.passPreset === 'face' || s.passPreset === 'lipsync')   // D208 (PO5b): on the person picked; PO5c (D218): Lip-sync too
       const lips = below && s.passPreset === 'lipsync'
       if (face && !s.facePick) { useSession.getState().toast(`Pick the person first: ${passLabel(s.passPreset)} › Pick the person, then click their head on the frame`, 'info'); return false }
-      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: below ? 'below' : s.passScope, ...(s.passPreset === 'repair' && s.repairArea ? { area: s.repairArea } : {}),
+      const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: below ? 'below' : s.passScope, ...(s.passPreset === 'repair' && s.repairArea ? { area: s.repairArea } : {}), ...(widen ? { widen } : {}),
         ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), ...(lips ? { speaker: speakerFor(s) } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
       useSession.getState().toast(lips ? 'Lip-sync queued over the stack from the layer down — the pose read, a talking head per line, then the head in batches; a new step lands above it'

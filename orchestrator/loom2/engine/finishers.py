@@ -1230,6 +1230,38 @@ def repair_composite(made: list[Path], below: list[Path], area: list[float], siz
     return paths
 
 
+def widen_composite(made: list[Path], below: list[Path], sides: list[int], out: Path) -> list[Path]:
+    """D224 (PO4b): Widen's frames on the grown canvas — VACE's frames brought up to it, the picture below pasted back at its place exactly
+    (a few pixels of its edge feathered into the room so the seam does not show; the rest of it untouched)."""
+    from PIL import ImageDraw, ImageFilter
+    if len(below) < len(made):
+        raise ValueError(f"the stack below has {len(below)} frames for {len(made)} widened ones")
+    with Image.open(below[0]) as im:
+        W, H = im.size
+    l, t, r, b = (int(v) for v in sides)
+    CW, CH = W + l + r, H + t + b
+    feather = max(2, round(min(W, H) * 0.006))
+    m = Image.new("L", (CW, CH), 0)
+    inset = [feather if l else 0, feather if t else 0, feather if r else 0, feather if b else 0]   # a side not widened keeps its edge whole
+    ImageDraw.Draw(m).rectangle((l + inset[0], t + inset[1], l + W - 1 - inset[2], t + H - 1 - inset[3]), fill=255)
+    m = m.filter(ImageFilter.GaussianBlur(feather / 2))
+    inner = Image.new("L", (CW, CH), 0)
+    ImageDraw.Draw(inner).rectangle((l + 2 * inset[0], t + 2 * inset[1], l + W - 1 - 2 * inset[2], t + H - 1 - 2 * inset[3]), fill=255)
+    m = Image.composite(inner, m, inner)                                 # well inside the edge: exactly the picture
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for i, (a, p_) in enumerate(zip(made, below)):
+        with Image.open(p_) as base, Image.open(a) as wide:
+            canvas = wide.convert("RGB").resize((CW, CH), Image.LANCZOS)
+            pic = Image.new("RGB", (CW, CH))
+            pic.paste(base.convert("RGB"), (l, t))
+            frame = Image.composite(pic, canvas, m)
+        q_ = out / f"{i:04d}.png"
+        frame.save(q_)
+        paths.append(q_)
+    return paths
+
+
 class LayerPassFinisher:
     """D118 (AE4a): the pass's frames become a take of the layer (`passes/<take>/`, cropped back from the model's padding, at the final's
     size), and the layer takes it as its source; the composition follows when the Final level syncs (routes: …/composition/sync)."""
@@ -1274,6 +1306,15 @@ class LayerPassFinisher:
             w, h = (int(v) for v in (summ.get("post") or [w, h]))
             paths = await asyncio.to_thread(repair_composite, paths, sorted(below_dir.glob("*.png")), [float(v) for v in summ.get("area") or [0, 0, w, h]],
                                             (w, h), q.ws.temp_dir / "passes" / f"{f.id}-repaired-{job.id}")
+        if recipe.preset == "widen":                                     # D224 (PO4b): the grown canvas, the picture below at its place exactly
+            summ = sub.compiled.summary or {}
+            paths = paths[: int(summ.get("keep") or f.frames)]
+            proc0 = summ.get("processing") or {}
+            below_dir = store.processing_dir(f.id, proc0.get("pid") or "") / "in"
+            sides = [int(v) for v in summ.get("widen") or recipe.widen or [0, 0, 0, 0]]
+            paths = await asyncio.to_thread(widen_composite, paths, sorted(below_dir.glob("*.png")), sides, q.ws.temp_dir / "passes" / f"{f.id}-widened-{job.id}")
+            with Image.open(paths[0]) as im:
+                w, h = im.size
         if len(paths) != f.frames:
             raise ValueError(f"the pass returned {len(paths)} frames for {f.frames}")
         take_id = new_id("take")
@@ -1296,7 +1337,8 @@ class LayerPassFinisher:
         if proc:                                                          # AE4e: a processing layer — the final's record; the composition brings it in on sync
             from ..finals import ProcessingLayer
             rec = ProcessingLayer(id=proc["pid"], above=recipe.layer_id, preset=recipe.preset, strength=recipe.strength, model_id=recipe.model_id, job_id=job.id,
-                                  frames=len(paths), made_at=utc_now(), signature=str(proc.get("signature") or ""), below=[int(x) for x in proc.get("below") or []])
+                                  frames=len(paths), made_at=utc_now(), signature=str(proc.get("signature") or ""), below=[int(x) for x in proc.get("below") or []],
+                                  widen=[int(v) for v in recipe.widen] if recipe.preset == "widen" and recipe.widen else None)
             shutil.rmtree(store.processing_dir(f.id, proc["pid"]) / "in", ignore_errors=True)
             f = await asyncio.to_thread(store.set_processing, f.id, rec)
             job.result["final_id"], job.result["layer_id"], job.result["processing_id"] = f.id, recipe.layer_id, proc["pid"]

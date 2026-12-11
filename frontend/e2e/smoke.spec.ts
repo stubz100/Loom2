@@ -6823,3 +6823,55 @@ test("PO6 (F10, proto02 08 §7.18): the shot's colour — Grade the shot ▶ mak
   await expect.poll(async () => (await api<{ properties: { path: string }[] }>('GET', `/finals/${fid}/composition/layers/${(await api<{ items: { id: number; name: string }[] }>('GET', `/finals/${fid}/composition/layers`)).items.find((l) => l.name === 'Colour')!.id}`))
     .properties.filter((p) => p.path.endsWith('/red/redGamma')).length, { timeout: 10_000 }).toBe(1)
 })
+
+test("PO4b (D224): Widen — room beyond the frame: the frame shrinks while the room is set, the edges dragged out (even, then one side on its own), run over everything below; the step is a layer bigger than the frame, placed so the picture lines up", async ({ page }) => {
+  test.setTimeout(240_000)
+  const tag = Date.now().toString(36)
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  const s = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Wide ${tag}`, scene: 'new' })
+  await api('PATCH', `/story/shots/${s.shot_id}`, { revision: (await api<{ revision: number }>('GET', `/story/shots/${s.shot_id}`)).revision, versions: [{ id: 'v1', method: 'start_still' }] })
+  await api('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(s.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `wide ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: s.shot_id, version: 'v1' } } })
+  await expect.poll(async () => (await api<{ versions: { clip_id: string | null }[] }>('GET', `/story/shots/${s.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
+  const fid = (await api<{ id: string }>('POST', '/finals/from-take', { shot_id: s.shot_id, version: 'v1' })).id
+  await api('POST', `/finals/${fid}/composition`)
+  await openShell(page, `post/${s.shot_id}`)
+  await expect(page.locator('.final-viewer img.final-frame')).toBeVisible({ timeout: 20_000 })
+  const lanes = page.locator('[data-testid="post-viewer"] .tl-row.lane')
+  const insp = page.locator('[data-testid="post-inspector"]')
+  await lanes.last().locator('.lane-name').click()
+  if (!(await insp.locator('.layer-editor').count())) await lanes.last().locator('.lane-name').click()
+  await insp.locator('.layer-editor .segmented button', { hasText: 'Passes' }).click()
+  await insp.locator('.segmented[data-scope] button', { hasText: 'everything below' }).click()
+  await insp.locator('.pass-tile[data-pass="widen"]').click()
+  await expect(page.locator('.final-viewer .frame-box.widening')).toHaveCount(1)                                    // the frame at half size meanwhile
+  await expect(insp.locator('.widen-line')).toContainText('drag the edges')
+  const right = page.locator('.final-viewer .widen-handle[data-widen-side="right"]')
+  const box = async () => (await right.boundingBox())!
+  let hb = await box()
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down()
+  await page.mouse.move(hb.x + hb.width / 2 + 60, hb.y + hb.height / 2, { steps: 6 }); await page.mouse.up()
+  const even = (await insp.locator('.widen-line').getAttribute('data-widen'))!.split(',').map(Number)
+  expect(even[0]).toBe(even[2]); expect(even[1]).toBe(even[3]); expect(even[0]).toBeGreaterThan(0)                   // even: every side with it
+  await insp.locator('.widen-line input[data-widen-even]').uncheck()
+  hb = await box()
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down()
+  await page.mouse.move(hb.x + hb.width / 2 + 400, hb.y + hb.height / 2, { steps: 8 }); await page.mouse.up()     // far out: held at half the frame across
+  const own = (await insp.locator('.widen-line').getAttribute('data-widen'))!.split(',').map(Number)
+  expect(own[2]).toBeGreaterThan(even[2]); expect(own[0] + own[2]).toBeLessThanOrEqual(416 + 1)
+  await expect(insp.locator('.widen-line')).toContainText('+50 % across')
+  await page.screenshot({ path: 'node_modules/.e2e/po4b-widen-set.png' })
+  await insp.locator(`input[aria-label="the pass's words"]`).fill('the alley goes on')
+  await insp.locator('.verbs button[title^="Run the pass"]').click()
+  type J = { items: { kind: string; status: string; error?: string | null; recipe: { preset?: string; widen?: number[] } }[] }
+  await expect.poll(async () => (await api<J>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'widen' && j.recipe.widen?.join() === own.join())?.status, { timeout: 90_000 }).toBe('done')
+  await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Widen', { timeout: 15_000 })
+  type L = { items: { id: number; name: string }[] }
+  const step = (await api<L>('GET', `/finals/${fid}/composition/layers`)).items.find((l) => l.name.startsWith('Processed · Widen'))!
+  const props = Object.fromEntries((await api<{ properties: { path: string; value: number[] }[] }>('GET', `/finals/${fid}/composition/layers/${step.id}`)).properties.map((p) => [p.path, p.value]))
+  const [l, t, r, b] = own, cw = 832 + l + r, ch = 480 + t + b
+  expect(props['transform/anchor'].slice(0, 2)).toEqual([cw / 2, ch / 2])
+  expect(props['transform/position'].slice(0, 2)).toEqual([cw / 2 - l, ch / 2 - t])                                   // the picture on the frame, the room beyond it
+  await lanes.first().locator('.lane-name').click()
+  await page.screenshot({ path: 'node_modules/.e2e/po4b-widen-step.png' })
+})

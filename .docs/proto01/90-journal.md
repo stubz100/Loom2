@@ -19751,3 +19751,18 @@ and K8b's Library reuses groups as copies), with the author's word on what *Copy
   f7c591a's frontend, routes and spec). After the rename, the stage reloads and the set loses its selection, so *Make the things ▶* is
   detached. It passes in full runs. To look at: a stage reload should keep the selection.
 - No GPU job.
+
+## 2026-12-11 16:40 — the stage keeps its selection across a server-side reload (the D123 things scenario, found 14:39)
+
+The e2e *the things of a picture set (D123)* failed when run alone, on the committed code too: after a thing was renamed, the things
+store re-read the stage through `open()`, which starts a stage afresh — the selection, the frame, the shot's picks and the undo — so the
+set's row closed and *Make the things ▶* detached. The same `open()` served the image → set job's landing (a set rebuilt dropped its
+selection too).
+
+- `useStage.reload()` (stageStore): the open stage read again after a change the server made; the selection (an object or a camera) and
+  the frame stay where what they name is still there (K108's `stillSelected`), the stage list follows, the undo history starts afresh (a
+  step would undo the server's change), a stage opened meanwhile is left alone. The things store's keep / rename / remove and Make's
+  landings, and the set-from-an-image job's landing, reload through it.
+- Tests: `stageReload.test.ts` (kept, dropped when the server removed it, a camera kept, the undo cleared); `thingsStore.test.ts` reloads
+  through `reload`. Vitest 931 passed; lint clean; the D123 scenario passes alone (5.1 s); the full e2e alone 129/131 — the skeleton bench
+  (CS2) and the frames bench (FB2) failed under my parallel work (pytest, scans) and both pass alone. No GPU job.

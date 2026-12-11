@@ -34,7 +34,7 @@ interface ThingsState {
 const toast = (text: string, kind: 'info' | 'error' | 'success' = 'error') => useSession.getState().toast(text, kind)
 const detail = (e: unknown) => (e as ApiError).detail ?? String(e)
 const stageId = () => useStage.getState().current?.id ?? null
-const reload = async () => { const id = stageId(); if (id) await useStage.getState().open(id) }
+const reload = async () => { if (stageId()) await useStage.getState().reload() }   // the set stays selected (its things' rows stay open)
 const plateOf = (setId: string) => useStage.getState().current?.objects.find((o) => o.id === setId)?.plate_asset_id ?? null
 
 /** SAM 3 on the points (it needs a point on the thing first), at the sheet's threshold. */

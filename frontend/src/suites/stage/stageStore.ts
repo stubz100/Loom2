@@ -332,6 +332,10 @@ interface StageState {
   load: () => Promise<void>
   create: (name: string) => Promise<StageDoc | null>
   open: (id: string | null) => Promise<void>
+  /** The open stage read again after a change made on the server (a thing kept, renamed or removed, a set rebuilt): unlike open(), the
+   *  selection, the frame and the shot's picks stay where what they name is still there; the undo history starts afresh (a step would undo the
+   *  server's change). */
+  reload: () => Promise<void>
   rename: (name: string) => Promise<void>
   destroy: () => Promise<void>
   /** Apply a document edit (undoable) and save. */
@@ -1120,6 +1124,18 @@ export const useStage = create<StageState>()((set, get) => ({
     if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = null; await save(get, set) }   // review K93: the pending edit is saved to its own stage first
     await openStage(get, set, id)
   },
+  reload: async () => {
+    const cur = get().current
+    if (!cur) return
+    await flushSave(get, set)
+    try {
+      const st = await unwrap(http.GET('/stages/{st_id}', { params: { path: { st_id: cur.id } } }))
+      if (get().current?.id !== st.id) return                                     // another stage opened meanwhile
+      set({ current: st, undo: [], redo: [], stages: get().stages.map((x) => (x.id === st.id ? st : x)), ...stillSelected(get(), st) })
+      void get().refreshShotPreview()
+      if (st.objects.some((o) => o.profile_id)) get().syncBodies()
+    } catch (e) { useSession.getState().toast(`Reload the stage: ${(e as ApiError).detail ?? e}`, 'error') }
+  },
   rename: async (name) => { const cur = get().current; if (!cur || !name.trim()) return; set({ current: { ...cur, name: name.trim() } }); await save(get, set) },
   destroy: async () => {
     const cur = get().current
@@ -1511,7 +1527,7 @@ useSession.subscribe((s, prev) => {
   const cur = useStage.getState().current
   if (j.status === 'done') {
     const r = j.result as { stage_id?: string; relief?: { fov_x?: number } | null } | null
-    if (cur && r?.stage_id === cur.id) void useStage.getState().open(cur.id)
+    if (cur && r?.stage_id === cur.id) void useStage.getState().reload()             // the set stays selected
     const rebuilt = !!(j.recipe as { replace_set_id?: string | null }).replace_set_id                   // SC3b: a rebuild in place
     s.toast(rebuilt ? `The set is rebuilt${r?.relief?.fov_x ? ` — its lens ${r.relief.fov_x}°` : ''}` : r?.relief?.fov_x ? `The set is on the stage with its camera — the picture's lens reads ${r.relief.fov_x}°` : 'The set is on the stage with its camera', 'success')
   } else s.toast(`Set from an image ${j.status}: ${j.error ?? ''}`, 'error')

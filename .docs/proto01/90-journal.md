@@ -19674,3 +19674,17 @@ and K8b's Library reuses groups as copies), with the author's word on what *Copy
   EffectCraft (`engine/spikes/rs7a_real.py`): held; the audits clean; API types regenerated. No UI yet, no GPU job.
 - **Next, RS7b.** The owed steps need two calls first: a Post graph cannot be composed with an unmade node in its chain, and Widen and
   Frames steps have no node kind.
+
+## 2026-12-11 11:02 — RS7b: a Post's AI steps copied as owed
+
+- **Built** as proto02 08 §7.21 says. The steps are read from the source's Post graph, or from its steps' records when it was made
+  before the graphs. The picks lying in the source's picture are dropped and listed to redo. Widen and Frames steps are listed (no node
+  kind). The target is made a graph if needed and its Post graph kept as a graph of its own, then its chain becomes the draft with the
+  copied steps over it, with no takes: nothing runs. `graph_behind` lists never-made steps too, so the Post shows them owed.
+- **Checks:**
+  - offline 1143 passed under `full` and `open` (`test_shot_copy_rs7b`, 3 tests);
+  - RS7a's and RS7b's route scenarios on the real EffectCraft (CPU): held;
+  - e2e 129/130 in a full run alone: *Shots in the new shell* failed again, the second full run in a row (also on 2026-12-10). It passed
+    alone. A race, not RS7's: after a shot is picked on Clay's rail, Story's header still showed the shot open before (Quay, not Pier).
+    Recorded here to fix.
+- No UI yet (RS7d), no GPU job.

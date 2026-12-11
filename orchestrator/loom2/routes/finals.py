@@ -1768,7 +1768,8 @@ def _shot_frame(ws, ec, shot_id: str, not_final: str) -> bytes:
 
 
 class ShotCopy(BaseModel):
-    """RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a); the Draft graph comes with RS7c."""
+    """RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a) and its AI steps, owed (RS7b); the
+    Draft graph comes with RS7c."""
     to: list[str] = Field(min_length=1, max_length=200, description="The shots copied into (the Flow's shots ticked).")
     post: bool = Field(True, description="The Post's own work: the Colour grade and every layer's effects, the layers added by hand, the output settings.")
     draft: bool = Field(False, description="The Draft graph (RS7c).")
@@ -1812,6 +1813,96 @@ def copy_match(src: Final, tgt: Final) -> dict[str, str]:
             out[sl.id] = hit.id
             free.remove(hit)
     return out
+
+
+def source_steps(ws: Any, src: Final, job_of: Any) -> tuple[list[tuple[str, dict[str, Any]]], list[str]]:
+    """RS7b: a Post's AI steps, bottom first, as (preset, the node's settings) — from its Post graph's chain, else from its steps' records
+    (each step's shown attempt, in the order they were made); a step of a kind no node has (Widen, the Frames bench) listed."""
+    from ..nodegraph.store import GraphStore
+    from ..post_graph import LABELS, step_props
+    out: list[tuple[str, dict[str, Any]]] = []
+    listed: list[str] = []
+    if src.from_graph:
+        g = GraphStore(ws.path).get(src.from_graph)
+        by = {n.id: n for n in (g.nodes if g else [])}
+        nid, seen, down = (g.output if g else None), set(), []
+        while nid and nid in by and nid not in seen:
+            seen.add(nid)
+            n = by[nid]
+            if n.kind == "video_pass":
+                down.append((str(n.props.get("preset") or "detail"), dict(n.props)))
+            ref = n.inputs.get("frames")
+            nid = ref.node if ref else None
+        out = list(reversed(down))
+    shown: dict[tuple[str, str], Any] = {}
+    for rec in sorted(src.processing, key=lambda r: r.made_at):          # a graph's Post keeps the steps it left (Widen) as records
+        shown[(rec.above, rec.preset)] = rec
+    for rec in sorted(shown.values(), key=lambda r: r.made_at):
+        if rec.preset not in LABELS:
+            listed.append(f"{rec.preset.title() if rec.preset != 'frames' else 'Frames'}: a step outside the Post graph — not copied")
+        elif not src.from_graph:
+            out.append((rec.preset, step_props(rec, job_of(rec.job_id))))
+    return out, listed
+
+
+def owed_props(preset: str, props: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """RS7b (D225): a step's settings as they come into another shot — what lies in the source's picture dropped and listed to redo: Repair's
+    area, Face's and Lip-sync's person, Lip-sync's speaker."""
+    from ..post_graph import LABELS
+    p, listed = dict(props), []
+    label = LABELS.get(preset, preset)
+    if p.pop("area", None) is not None:
+        listed.append(f"{label}: draw its area again")
+    if p.pop("pick", None) is not None:
+        listed.append(f"{label}: pick the person again")
+    if p.pop("speaker", None):
+        listed.append(f"{label}: pick the speaker again")
+    p["preset"] = preset
+    return p, listed
+
+
+async def copy_steps(svc: Svc, ws: Any, shot_name: str, src: Final, tf: Final) -> tuple[list[str], list[str]]:
+    """RS7b (D225): the source's AI steps into the target's Post graph as owed nodes — their settings, no takes, chained over its draft in the
+    same order; nothing runs. The target is made a graph first when it is not one (*Make it a graph…*, a snapshot kept), and its Post graph
+    is kept as a graph of its own before its chain is replaced. The composition shows them as behind until they are run and written."""
+    from ..fsio import new_id
+    from ..nodegraph import Node
+    from ..nodegraph.store import GraphStore
+    from ..post_graph import LABELS
+    store, gs = FinalStore(ws), GraphStore(ws.path)
+
+    def job_of(jid: str) -> dict[str, Any] | None:
+        j = svc.queue.get(jid) if svc.queue is not None else None
+        return j.model_dump() if j is not None else None
+    steps, listed = await asyncio.to_thread(source_steps, ws, src, job_of)
+    if not steps:
+        return [], listed
+    if not tf.from_graph:
+        await final_make_graph(svc, tf.id)
+        tf = await asyncio.to_thread(store.get, tf.id)
+    g = await asyncio.to_thread(gs.get, tf.from_graph)
+    if g is None:
+        raise ValueError("the target's Post graph is gone")
+    bottom = next((n for n in g.nodes if n.kind == "graph_output"), None)
+    if bottom is None:
+        raise ValueError("the target's Post graph has no draft at its bottom")
+    from ..nodegraph import Graph
+    await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{g.name} · before a copy from {shot_name}", nodes=g.nodes, output=g.output),
+                            name=f"{g.name} · before a copy from {shot_name}")
+    nodes, below, used, copied = [bottom], (bottom.id, "frames"), {bottom.id}, []
+    for preset, props in steps:
+        props, more = owed_props(preset, props)
+        listed += more
+        nid, k = preset, 2
+        while nid in used:
+            nid, k = f"{preset}_{k}", k + 1
+        used.add(nid)
+        nodes.append(Node(id=nid, kind="video_pass", label=LABELS.get(preset, preset), props=props, inputs={"frames": {"node": below[0], "out": below[1]}}, takes=[]))
+        below = (nid, "out")
+        copied.append(f"{LABELS.get(preset, preset)}: owed")
+    await asyncio.to_thread(gs.put, g.model_copy(update={"nodes": nodes, "output": nodes[-1].id}), g.revision)
+    svc.hub.broadcast("graph.updated", {"id": g.id, "event": "updated", "revision": g.revision + 1})
+    return copied, listed
 
 
 @router.post("/story/shots/{sid}/copy", response_model=ShotCopyReport)
@@ -1869,6 +1960,14 @@ async def shot_copy(svc: Svc, sid: str, body: ShotCopy):
             continue
         rep["copied"] = [f"the Post's own work from {s.name}", "the output settings"]
         rep["listed"] = listed
+        try:                                                             # RS7b: its AI steps, owed
+            more, owed_listed = await copy_steps(svc, ws, s.name, src, await asyncio.to_thread(store.get, tf.id))
+            rep["copied"] += more
+            rep["listed"] += owed_listed
+        except HTTPException as e:
+            rep["listed"].append(f"the AI steps: {e.detail}")
+        except (KeyError, ValueError) as e:
+            rep["listed"].append(f"the AI steps: {e}")
         out.append(rep)
         svc.hub.broadcast("final.updated", {"id": tf.id, "revision": tf.revision})
     return {"items": out}

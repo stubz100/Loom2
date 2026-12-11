@@ -17427,7 +17427,8 @@ export interface components {
         };
         /**
          * ShotCopy
-         * @description RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a); the Draft graph comes with RS7c.
+         * @description RS7 (D225): *Copy to other shots…* — the shots to copy into, and what: the Post's own work (RS7a) and its AI steps, owed (RS7b); the
+         *     Draft graph comes with RS7c.
          */
         ShotCopy: {
             /**

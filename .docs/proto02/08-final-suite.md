@@ -673,3 +673,17 @@ the real EffectCraft (`engine/spikes/rs7a_real.py`, CPU): every check held. No U
 (`nodegraph.chain` refuses), so owed steps can sit in the target's Post graph only as nodes the composition does not show yet (its
 *behind* list) until they are run. A target made before the graphs needs *Make it a graph…* first. Widen and the Frames bench's steps
 have no node kind (Make it a graph leaves them as they are), so they would be listed, not copied.
+
+**RS7b built (2026-12-11 11:02).** The copy route also brings the source's AI steps, owed:
+- the source's steps are read from its Post graph's chain (the output down), or, for a Post made before the graphs, from its steps'
+  records (each step's shown attempt, in the order they were made, its settings from the job that made it);
+- each step's picks in the source's picture are dropped and listed: Repair's area ("draw its area again"), Face's and Lip-sync's person
+  ("pick the person again"), Lip-sync's speaker ("pick the speaker again");
+- a step of a kind no node has (Widen, the Frames bench) is listed, not copied;
+- the target is made a graph first when it is not one (*Make it a graph…*, its snapshot kept), its Post graph is kept as a graph of its
+  own (*… before a copy from ‹shot›*), and its chain becomes its draft with the copied steps over it, no takes: nothing runs;
+- `graph_behind` now lists the chain's never-made steps too (the Post had listed only the steps it shows when its graph could not be
+  read), so the Post says the copied steps are not made yet.
+Checked: offline `test_shot_copy_rs7b` (the picks dropped and listed, a graph's chain read down from its output, the steps owed in the
+target's Post graph in order, Widen listed, the graph kept, the Post behind), and both RS7a's and RS7b's route scenarios on the real
+EffectCraft (`engine/spikes/rs7a_real.py`): held.

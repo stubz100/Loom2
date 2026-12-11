@@ -251,10 +251,25 @@ class CompositionStore:
         try:
             now = {x.node: x for x in chain(self.ws.path, f.from_graph or "", above_draft=f.draft_kept)}
         except (OSError, ValueError, KeyError):
-            return [cl.id for cl in c.layers if cl.kind == "step"]
+            return [cl.id for cl in c.layers if cl.kind == "step"] + self._unmade(f)
         shown = {cl.id: cl for cl in c.layers if cl.kind == "step"}
         out = [nid for nid, x in now.items() if nid not in shown or shown[nid].fingerprint != x.fingerprint or x.state != "done"]
         return out + [nid for nid in shown if nid not in now]
+
+    def _unmade(self, f: Final) -> list[str]:
+        """RS7b: the chain's steps never made (owed — copied in from another shot, or added and not run), top first."""
+        from .nodegraph.store import GraphStore
+        g = GraphStore(self.ws.path).get(f.from_graph or "")
+        by = {n.id: n for n in (g.nodes if g else [])}
+        out, nid, seen = [], (g.output if g else None), set()
+        while nid and nid in by and nid not in seen:
+            seen.add(nid)
+            n = by[nid]
+            if n.kind != "graph_output" and not n.takes:
+                out.append(nid)
+            ref = n.inputs.get("frames")
+            nid = ref.node if ref else None
+        return out
 
     # ---- D118 (AE4e): the stack below a layer, rendered apart; what it looked like ----------------------------------------
     @staticmethod

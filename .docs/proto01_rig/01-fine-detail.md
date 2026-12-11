@@ -1,0 +1,135 @@
+# proto01_rig 01 · The skeleton panel's fine detail: hands and feet
+
+Status: **review and proposal, 2026-12-11 20:31; R1 and R2 answered → D227 (FD1, FD2, FD5 first, the plain wheel); FD1, FD2, FD5 built (§7).** FD3 and FD4 (E83) wait.
+
+## 1. The request
+
+The author, 2026-12-11:
+
+> Look into char/clay/skeleton panel and review it from a UI perspective. It's meant to guide the skeleton for the clay shell, but it's
+> notoriously bad at estimating detail. Since none of the images can zoom, the finer detail cannot be adjusted properly and hands and feet
+> are notoriously bad — which results in deformed hands and feet for the clay shell. Is there a way to make this panel more useful to
+> adjust the fine details of the skeleton?
+
+Reviewed on a copy of `stubz001` (char01, v1: shell made, no hand or feet picture, no hand or foot of its own), in the app at 1600 × 1000.
+
+## 2. What the panel shows today
+
+![Body](img/fd-body-today.jpg)
+
+**Body.** The A-pose is cropped to the whole figure in a 507 × 678 pane. Each hand's 21 SDPose points are drawn there, and so are the
+feet's six.
+
+| Character | the figure in its picture | one hand in its picture | one hand on screen |
+| --- | --- | --- | --- |
+| char01 (stubz001) | 788 px | 60 × 77 px | **40 × 52 px, rings 6.8 px wide** |
+| Nora (Followed) | 556 px | 47 × 33 px | — |
+| Woman with shopping (Followed) | 542 px | 21 × 30 px | — |
+
+21 rings in 40 × 52 screen pixels overlap each other and the wrist's ring, all white. Which ring is which finger can't be told, and a
+drag picks whichever ring is on top. The picture panes can't be zoomed or panned. Only the 3D panes zoom: the *side* view, the clay hand
+and the shoe, through the mouse wheel.
+
+![Hands](img/fd-hands-today.jpg) ![Feet](img/fd-feet-today.jpg)
+
+**Hands / Feet & legs.** Without a hand or feet picture, the left pane is empty, and its empty-state line overlaps the pane's label (§5,
+B1). The clay-hand pane shows the mannequin's hand alone, floating, not on the shell's arm. The shoe pane says *no foot of its own — the
+shoe rides on the shin*, which on char01 is why its feet bend wrongly. Its Inspector has *Start from a plain foot*, and nothing on the
+bench points there.
+
+## 3. What zoom shows: the read is off, not only small
+
+![the hand zoomed](img/fd-hand-zoomed.jpg)
+
+The same points drawn at 7× from char01's A-pose (1024 × 1024), in the Hands view's finger colours:
+
+- **Fingertips:** on both hands, every finger's chain stops about one segment short of its tip.
+- **Knuckles:** the knuckle points sit high in the palm.
+- **Thumbs:** they are about right.
+
+At the panel's size this can't be seen. These points matter twice for the shell:
+
+- **The fold.** The shell's own hands are folded into the wrist wherever these points' outline reaches, grown by 3 cm around the wrist
+  and 7 cm toward the fingers (`proxy.ts` `handRegion`, `collapseHands`). Short chains leave fingertips unfolded, which then stretch
+  with the forearm.
+- **The hand rig.** The palm's size and the rest pose are fitted from them when the character has no hand picture of its own (D187).
+
+## 4. A display gap (T8)
+
+A scene binds the shell with its hands folded, the clay hand drawn and the character's own feet rigged (`engine.ts:1040`: `hands: true`,
+`feet`). The bench's Body views bind it with neither (`SkeletonBench.tsx:84`, `:414`). So the author tunes the skeleton over a shell that
+no scene shows: mitten hands and shoes on the shins. Only the Feet view's shoe pane binds as scenes do. Seeing the result in motion
+today takes *Test in motion ▶*, a GPU job.
+
+## 5. Proposal
+
+Five changes, smallest first. FD1–FD3 are UI only (no GPU, no new model). FD4 is a short spike first.
+
+**FD1 · Zoom and frame every picture pane** (Body, Hands, Feet).
+
+- **Zoom and pan.** The wheel zooms about the pointer, a drag on the picture (not on a point) pans, and *Fit* returns. It reuses the
+  Bin loupe's `useZoomPan`.
+- **One-click framing.** Buttons above the picture, also in its right-click menu: *Whole · Head · Left hand · Right hand · Left foot ·
+  Right foot*.
+- **Rings at screen size.** Rings and lines stay a fixed size on screen, so zooming spreads them apart rather than enlarging them.
+- **Colours and names.** The Body view uses the Hands view's finger colours. The point under the pointer is named in the pane's foot
+  line (*left · index 2*).
+- **Point groups.** Three toggles show or hide *body · hands · feet* points, so the hands' 42 rings no longer cover the wrists.
+
+**FD2 · A loupe under the drag.** While a point is dragged, a circle beside the pointer shows the picture under it at 4×, with the
+point's cross. Placement is then exact at any zoom, including *Fit*.
+
+**FD3 · The shell as scenes bind it, and its hands and feet tried.**
+
+- **Bound as scenes bind it.** The Body views' *Shell* look binds the shell as `engine.ts` does: hands folded, the clay hand at the
+  wrist, the character's own feet rigged.
+- **The fold outlined.** The fold's outline is drawn over the picture's hands (the hull and its 3 / 7 cm margins), so it shows exactly
+  what is replaced. A point dragged moves the outline as it moves.
+- **A *try* row.** *fist · wave · step*, in the bench's own view (as the shoe pane already bends its shoe): the hands and shoes
+  bent in place, no queued job.
+- **The hand on the shell's arm.** The Hands view's 3D pane shows the clay hand on the shell's forearm and cuff, not floating. The
+  wrist can be dragged there, as the ankle already is in the shoe pane.
+
+**FD4 · Read the hands and feet closer (spike E83, GPU, then a command).** SDPose is run again on a crop around each hand and each
+foot of the A-pose, sized up to the model's input, and the points are mapped back. The spike measures char01, Nora and Woman with shopping:
+today's read against the close read, fingertip and knuckle error in picture pixels against points placed by hand at zoom. If it holds,
+*Read the hands and feet closer ▶* is a command in the Body view and its right-click menu (one short GPU job, one at a time). Its
+points come in for correction at zoom (FD1).
+
+**FD5 · Small fixes found on the way.**
+
+- B1: the Hands and Feet panes' empty-state line overlaps the pane's label.
+- B2: *none made yet* wraps beside the thumbnail.
+- B3: with no foot of its own, the shoe pane's line should carry *Start from a plain foot* as a button.
+
+## 6. Questions for the author
+
+- **R1.** Which of FD1–FD5 to build, and in what order? (Recommended: FD1 + FD2 + FD5 first, one wave, UI only; then FD3; FD4's spike
+  when the GPU is free.)
+- **R2.** Wheel: zoom with the plain wheel on these panes (nothing scrolls there), or Ctrl+wheel as in the Bin's loupe?
+- **R3.** FD4 uses the GPU (SDPose, a few seconds a crop). May E83 run, one job at a time?
+
+## 7. FD1, FD2, FD5 built (D227)
+
+The author, 2026-12-11: *build FD1, FD2 and FD5 first, plain wheel.*
+
+- **Zoom (FD1).** `pictureView.ts` holds the arithmetic and the zoom hook; `pictureZoom.tsx` holds the zoom line and the loupe.
+  - Every picture pane (Body, Hands, Feet & legs) zooms with the plain wheel about the pointer, up to 16× the pane's framing, and a
+    drag on the picture pans. *Fit* returns, and the zoom line shows how far in (×N), with a ? for the wheel.
+  - The Body view adds *Head · L hand · R hand · L foot · R foot*, which are in its right-click menu too, and the *body · hands ·
+    feet* toggles.
+  - Rings and lines keep their size on screen; the hands' and feet's rings grow to full size from ×3. The hands get the Hands view's
+    colours.
+  - The point under the pointer is named over the picture's foot. An early build named it in the zoom line, and the line wrapped
+    and shrank the picture under the wheel.
+- **The hands' sides.** SDPose's `hand_left` sits at the character's **right** wrist on every A-pose read (char01 and Followed's
+  three). The bench takes each hand list for the hand at its nearer wrist (`skeleton.ts` `handSide`). The server never assumes a side.
+- **The loupe (FD2).** A dragged point shows the picture under it at 4× in a circle beside the pointer, on the side away from the
+  pane's edge. It goes no further than 10 screen pixels to a picture pixel, and shows nothing once the pane is zoomed that far itself.
+- **FD5.**
+  - B1: the Hands and Feet panes' empty line sits below the label.
+  - B2: *none made yet* spans the row.
+  - B3: the shoe pane offers *Start from a plain foot*.
+
+On char01, *L hand* frames the hand at ×4.8, at 229 × 289 screen px instead of 44 × 56. At that size SDPose's short finger chains are
+plain to see. Images: `img/fd-zoom-*.jpg`.

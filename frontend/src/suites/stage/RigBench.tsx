@@ -26,6 +26,8 @@ import { bentFoot, bindProxy, FOOT_REACH, stanceOf, type FootShapes, type Proxy 
 import { clearContent, loadOnce } from './gpu'
 import { footOf, handOf, linked, moveAnkle, placeOffset, setClaw, setCount, setFinger, setFoot, type Side } from './rigEdit'
 import { setUi, useUi } from './benchState'
+import { usePictureZoom, type Box } from './pictureView'
+import { Loupe, ZoomBar } from './pictureZoom'
 
 type Version = Profile['versions'][number]
 const saveBody = (b: Body) => useStory.getState().setSheet({ body: b as never })
@@ -51,27 +53,43 @@ function around(pts: number[][], w: number, h: number, pad: number, min = 120): 
   return [cx - s / 2, cy - s / 2, s, s]
 }
 
-/** Points dragged over a picture: an SVG in the picture's pixels, each point a circle; `onDrop` gets the moved point's index and place. */
-function DragPicture({ src, w, h, view, points, edges, dim, onDrop, children, label, locked }: { src: string; w: number; h: number; view: [number, number, number, number]; points: number[][];
+/** Points dragged over a picture: an SVG in the picture's pixels, each point a circle; `onDrop` gets the moved point's index and place.
+ *  D227: it zooms (the wheel about the pointer, a drag on the picture pans, Fit), its rings keep their size on screen, the point under the
+ *  pointer is named in its zoom line, and a dragged point shows the picture under it at 4× (the loupe). */
+function DragPicture({ src, w, h, view, points, edges, dim, onDrop, children, label, locked, testId }: { src: string; w: number; h: number; view: [number, number, number, number]; points: number[][];
   edges: [number, number, string][]; dim?: (k: number) => boolean; onDrop: (k: number, at: [number, number]) => void; children?: React.ReactNode; label: (k: number) => string
   /** Review K113: a final version's points — not dragged. */
-  locked?: boolean }) {
-  const svg = useRef<SVGSVGElement>(null)
-  const [drag, setDrag] = useState<{ k: number; at: [number, number]; c0: [number, number]; moved: boolean } | null>(null)   // viewport check: a click is no drop
-  const at = (e: React.PointerEvent): [number, number] => { const m = svg.current!.getScreenCTM()!.inverse(); const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [q.x, q.y] }
-  const r = Math.max(2, view[2] / 90)
+  locked?: boolean; testId?: string }) {
+  const { ref: zoomRef, ...zoom } = usePictureZoom(view as Box, src)
+  const host = useRef<HTMLDivElement>(null)
+  const [drag, setDrag] = useState<{ k: number; at: [number, number]; c0: [number, number]; cl: [number, number]; moved: boolean; lp?: { rect: DOMRect; perUnit: number } } | null>(null)   // viewport check: a click is no drop
+  const [hover, setHover] = useState<number | null>(null)
+  const at = (e: React.PointerEvent): [number, number] => zoom.toPic(e.clientX, e.clientY)
+  const r = zoom.view[2] / 90                                                // in the view's pixels: a ring keeps its size on screen
   const pos = (k: number): number[] => (drag?.k === k ? drag.at : points[k])
+  const name = (k: number) => label(k).split(' — ')[0]
+  const shown = drag ? drag.k : hover
   return (
-    <svg ref={svg} viewBox={view.join(' ')} className="rig-pic" onPointerMove={(e) => { if (drag) setDrag({ ...drag, at: at(e), moved: drag.moved || Math.hypot(e.clientX - drag.c0[0], e.clientY - drag.c0[1]) > 3 }) }}
-      onPointerUp={() => { if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }} onPointerLeave={() => { if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }}>
-      <image href={src} x={0} y={0} width={w} height={h} />
-      {children}
-      {edges.map(([a, b, colour]) => points[a] && points[b] && (points[a][2] ?? 0) > 0 && (points[b][2] ?? 0) > 0
-        ? <line key={`${a}-${b}`} x1={pos(a)[0]} y1={pos(a)[1]} x2={pos(b)[0]} y2={pos(b)[1]} stroke={colour} strokeWidth={r * 0.45} opacity={dim?.(b) ? 0.3 : 0.9} /> : null)}
-      {points.map((q, k) => (q[2] ?? 0) > 0 && (
-        <circle key={k} cx={pos(k)[0]} cy={pos(k)[1]} r={r} className={`white${dim?.(k) ? ' off' : ''}`} data-k={k}
-          onPointerDown={(e) => { if (e.button !== 0 || locked) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ k, at: at(e), c0: [e.clientX, e.clientY], moved: false }) }}><title>{locked ? `${label(k).split(' — ')[0]} (a final version)` : label(k)}</title></circle>))}
-    </svg>
+    <>
+      <div className="skel-ref" ref={host}>
+        <svg ref={zoomRef} viewBox={zoom.view.join(' ')} className="rig-pic" data-testid={testId} onPointerDown={zoom.down}
+          onPointerMove={(e) => { if (zoom.move(e)) return; if (drag) setDrag({ ...drag, at: at(e), cl: [e.clientX, e.clientY], lp: host.current ? { rect: host.current.getBoundingClientRect(), perUnit: zoom.perUnit() } : undefined, moved: drag.moved || Math.hypot(e.clientX - drag.c0[0], e.clientY - drag.c0[1]) > 3 }) }}
+          onPointerUp={() => { if (zoom.up()) return; if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }} onPointerLeave={() => { if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }}>
+          <image href={src} x={0} y={0} width={w} height={h} />
+          {children}
+          {edges.map(([a, b, colour]) => points[a] && points[b] && (points[a][2] ?? 0) > 0 && (points[b][2] ?? 0) > 0
+            ? <line key={`${a}-${b}`} x1={pos(a)[0]} y1={pos(a)[1]} x2={pos(b)[0]} y2={pos(b)[1]} stroke={colour} strokeWidth={r * 0.45} opacity={dim?.(b) ? 0.3 : 0.9} /> : null)}
+          {points.map((q, k) => (q[2] ?? 0) > 0 && (
+            <circle key={k} cx={pos(k)[0]} cy={pos(k)[1]} r={r} className={`white${dim?.(k) ? ' off' : ''}`} data-k={k}
+              onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover((h0) => (h0 === k ? null : h0))}
+              onPointerDown={(e) => { if (e.button !== 0 || locked) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ k, at: at(e), c0: [e.clientX, e.clientY], cl: [e.clientX, e.clientY], moved: false }) }}><title>{locked ? `${name(k)} (a final version)` : label(k)}</title></circle>))}
+        </svg>
+        {drag?.moved && <Loupe src={src} w={w} h={h} at={drag.at} anchor={drag.cl} rect={drag.lp?.rect ?? null} perUnit={drag.lp?.perUnit ?? 0} />}
+      </div>
+      <ZoomBar zoom={zoom.zoom} fit={zoom.fit} testId={testId ? `${testId}-zoom` : undefined}>
+        <span className="named" data-testid="rig-point">{shown != null ? name(shown) : ''}</span>
+      </ZoomBar>
+    </>
   )
 }
 
@@ -103,8 +121,8 @@ export function HandsPanes({ v, body }: { v: Version; body: Body }) {
         <span className="lab">the hand picture · SDPose's points</span>
         {!pic ? <div className="hint rig-none">No hand picture — pick or make one in the panel</div>
           : !pts || stale ? <div className="hint rig-none">{stale ? 'The hand picture is not read yet' : 'No hand read'} <CommandButton id="story.cast.readHand" text /></div>
-          : <div className="skel-ref"><DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={edges} locked={v.state !== 'open'} dim={(k) => { const f = FINGER_OF(k); return !!f && hidden.includes(f) }}
-              onDrop={drop} label={(k) => `${k === 0 ? 'the wrist' : `${FINGER_OF(k)} ${((k - 1) % 4) + 1}`} — drag where it is: the hand is fitted and kept when you let go`} /></div>}
+          : <DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={edges} locked={v.state !== 'open'} dim={(k) => { const f = FINGER_OF(k); return !!f && hidden.includes(f) }} testId="rig-hand-svg"
+              onDrop={drop} label={(k) => `${k === 0 ? 'the wrist' : `${FINGER_OF(k)} ${((k - 1) % 4) + 1}`} — drag where it is: the hand is fitted and kept when you let go`} />}
         <div className="rig-foot">
           <CommandButton id="cast.rig.handSdpose" text />
           <span className="spacer" />
@@ -257,10 +275,10 @@ export function FeetPanes({ v, body }: { v: Version; body: Body }) {
         <span className="lab">{pic && pic === v.anim_ref_side_asset_id ? 'the A-pose side view' : 'the feet picture'} · SDPose's points</span>
         {!pic ? <div className="hint rig-none">No feet picture — pick or make one in the panel</div>
           : !pts || stale ? <div className="hint rig-none">{stale ? 'The feet picture is not read yet' : 'No foot read'} <CommandButton id="story.cast.readFeet" text /></div>
-          : <div className="skel-ref"><DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={FOOT_EDGES} locked={v.state !== 'open'}
+          : <DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={FOOT_EDGES} locked={v.state !== 'open'} testId="rig-feet-svg"
               onDrop={drop} label={(k) => `${['the big toe', 'the small toe', 'the heel', 'the ankle'][k]} — drag where it is: the foot is fitted and kept when you let go`}>
               {cur?.floor != null && <line x1={view[0]} x2={view[0] + view[2]} y1={cur.floor} y2={cur.floor} className="rig-floor"><title>the floor the read took</title></line>}
-            </DragPicture></div>}
+            </DragPicture>}
         <div className="rig-foot">
           <CommandButton id="cast.rig.feetSdpose" text />
           <span className="spacer" />
@@ -403,7 +421,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
         {(['r', 'l'] as const).map((s) => <button key={s} type="button" className={side === s ? 'active' : ''} onClick={() => setUi({ side: s })}>{s === 'r' ? 'right' : 'left'}</button>)}
       </div>
       <span className={`hint${state && (!state.rigged || (state.placed && state.missed > FOOT_REACH)) ? ' warn' : ''}`} data-testid="rig-shoe-state" data-rigged={state?.rigged ? '1' : '0'}>
-        {!f ? 'no foot of its own — the shoe rides on the shin' : !state ? 'binding…'
+        {!f ? <>no foot of its own — the shoe rides on the shin <CommandButton id="cast.rig.feetPlain" text size={12} /></> : !state ? 'binding…'
           : state.rigged ? (state.placed ? (state.missed > FOOT_REACH ? `placed by hand ${Math.round(state.missed * 100)} cm off the shoe — drag them onto it or Find the foot again` : 'rigged · placed by hand') : 'rigged')
           : `the foot misses the shoe by ${Math.round(state.missed * 100)} cm — drag its heel, ball and toe onto it`}{state?.ankle ? ' · the ankle placed by hand' : ''}
       </span>

@@ -13,6 +13,27 @@ export interface Points { canvas?: number[]; pose: number[][]; hand_left?: numbe
 export const COCO = ['nose', 'neck', 'r_shoulder', 'r_elbow', 'r_wrist', 'l_shoulder', 'l_elbow', 'l_wrist', 'r_hip', 'r_knee', 'r_ankle', 'l_hip', 'l_knee', 'l_ankle', 'r_eye', 'l_eye', 'r_ear', 'l_ear'] as const
 export const seen = (p: number[] | undefined) => !!p && (p[2] ?? 0) >= 0.3
 
+/** A point list of the read: the body's 18, each hand's 21 (the wrist, then thumb, index, middle, ring, pinky from the palm), the feet's 6. */
+export type PointKey = 'pose' | 'hand_left' | 'hand_right' | 'feet'
+const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky']                // clayHand's FINGERS (kept apart: that module draws with three)
+const FEET_NAMES = ['left big toe', 'left small toe', 'left heel', 'right big toe', 'right small toe', 'right heel']   // COCO-WholeBody's, left first
+/** D227: whose hand a hand list is — the nearer of the body's two wrists (COCO's r_wrist 4, l_wrist 7). SDPose's `hand_left` sits at the
+ *  character's right wrist on every A-pose read so far (char01, Followed's three): the picture's left. By its key when a wrist is unseen. */
+export function handSide(p: Points | null | undefined, key: 'hand_left' | 'hand_right'): 'left' | 'right' {
+  const h = p?.[key]?.[0], r = p?.pose?.[4], l = p?.pose?.[7]
+  if (h && r && l && seen(h) && seen(r) && seen(l)) return Math.hypot(h[0] - l[0], h[1] - l[1]) <= Math.hypot(h[0] - r[0], h[1] - r[1]) ? 'left' : 'right'
+  return key === 'hand_left' ? 'left' : 'right'
+}
+/** D227: a point's name, as the bench's zoom line shows it under the pointer — the character's own left and right (a hand's `side` from
+ *  handSide). */
+export function pointName(key: PointKey, k: number, side?: 'left' | 'right'): string {
+  if (key === 'pose') return (COCO[k] ?? `point ${k}`).replace(/^r_/, 'right ').replace(/^l_/, 'left ')
+  if (key === 'feet') return FEET_NAMES[k] ?? `foot ${k}`
+  const hand = side ?? (key === 'hand_left' ? 'left' : 'right')
+  const side_ = `${hand} hand`
+  return k === 0 ? `${side_} · wrist` : `${side_} · ${FINGER_NAMES[Math.floor((k - 1) / 4)]} ${((k - 1) % 4) + 1}`
+}
+
 /** The similarity between the picture (y down) and the figure's front plane (y up; facing the camera, its x runs as the picture's), by the
  *  nose and the ankles' middle. `fig` are the figure's 18 markers' (x, y). Null when either lacks those points. */
 export function pictureMap(pose: number[][], fig: XY[]): { toFig: (p: XY) => XY; toPic: (f: XY) => XY; scale: number } | null {

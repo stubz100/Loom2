@@ -19798,3 +19798,34 @@ The last proto02 wave. What RS2 / RS6 / RS7 left of 05 §B:
   agents audits clean; OpenAPI and types regenerated; e2e 132/132 alone (new *the preset sets and stand-ins retired* scenario; the scenes
   that added a room or a crate now add blocks, the final shot's block held in the figure's hand, the view-layer scene's wall a sized
   block). No GPU job.
+
+## 2026-12-11 20:31 — the skeleton panel's fine detail reviewed (proto01_rig 01; nothing built)
+
+The author asked for a UI review of Clay's Skeleton panel: the pictures do not zoom, so hands and feet cannot be adjusted, and the shell's
+hands and feet deform. Reviewed on a copy of stubz001 (char01) in the app at 1600 × 1000, orchestrator on its own port, no engine:
+- one hand's 21 points span 40 × 52 screen px (rings 6.8 px, all white, the wrist's ring under them); the picture panes neither zoom nor pan;
+- drawn at 7× from the A-pose, SDPose's hand read is off: every finger chain stops about a segment short of its tip, the knuckles sit
+  high in the palm. These points set the shell's hand fold (`handRegion`) and, without a hand picture, the palm's fit;
+- T8 gap: scenes bind the shell with `hands: true` and the character's feet (engine.ts:1040); the bench's Body views bind it with neither;
+- char01 has no foot of its own: the shoe rides on the shin;
+- B1 the Hands / Feet panes' empty line overlaps their label; B2 "none made yet" wraps; B3 *Start from a plain foot* only in the Inspector.
+Proposal FD1 zoom and framing (wheel, Fit, Whole/Head/hands/feet buttons, rings at screen size, finger colours, point groups), FD2 a
+drag loupe, FD3 the shell as scenes bind it + the fold outlined + a try row + the hand on the shell's arm, FD4 spike E83 (SDPose on
+crops of the A-pose's hands and feet), FD5 B1–B3; questions R1–R3. Images in proto01_rig/img/fd-*.jpg. No GPU job.
+
+## 2026-12-11 21:09 — D227: the skeleton bench's pictures zoom (proto01_rig 01 FD1, FD2, FD5 built)
+
+The author: build FD1, FD2 and FD5 first, the plain wheel → D227 recorded before the work.
+- FD1: `pictureView.ts` (the view's arithmetic + `usePictureZoom`) and `pictureZoom.tsx` (the zoom line, the loupe). Body, Hands and Feet
+  pictures zoom with the plain wheel about the pointer (to 16× the pane's framing), a drag on the picture pans, Fit returns; the Body view
+  frames Head · L hand · R hand · L foot · R foot (also in its right-click menu) and shows or hides body · hands · feet points; rings keep
+  their size on screen (the hands' and feet's full size from ×3), the hands in the Hands view's colours, the point under the pointer named.
+- Found on the way: SDPose's `hand_left` sits at the character's RIGHT wrist on every A-pose read (char01, Nora, the man, the woman); the
+  bench names and frames each hand list by its nearer wrist (`skeleton.ts` handSide). The server never assumes a side. The feet list is
+  left first, as COCO-WholeBody says.
+- Found on the way: the point's name in the zoom line wrapped it and shrank the picture under the wheel (a 5–13 px drift per step);
+  the name now sits over the picture's foot.
+- FD2: the loupe beside the pointer while a point is dragged, 4×, capped at 10 screen px a picture pixel, none once zoomed that far.
+- FD5: B1 the Hands / Feet empty line below the label; B2 *none made yet* across the row; B3 *Start from a plain foot* in the shoe pane.
+On char01 (a copy of stubz001) *L hand* frames the hand at ×4.8: 229 × 289 screen px instead of 44 × 56. Vitest 939 (7 new), typecheck,
+build, lint clean in the changed files; e2e 133/133 alone (a new D227 scenario, the RG3 scenario's hand picture zooms). No GPU job.

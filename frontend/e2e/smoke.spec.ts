@@ -3021,6 +3021,69 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })   // the bench back in the centre (RS1)
 })
 
+test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; the Hands pane\'s empty line clear of its label (Clay › Skeleton)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const name = `Zed ${Date.now().toString(36)}`
+  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
+  const p = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', appearance: `${name}, a clockmaker` })
+  await api('PUT', `/story/profiles/${p.id}/versions/v1/anim-ref`, { side: 'front', asset_id: ref })
+  await openLibrary(page, 'character', p.id)
+  await page.locator('.cast-body button', { hasText: /^Fit the body to the animation reference/ }).click()
+  await expect.poll(async () => (await api<{ versions: { body_points: { pose: number[][] } | null }[] }>('GET', `/story/profiles/${p.id}`)).versions[0].body_points?.pose.length ?? 0, { timeout: 60_000 }).toBe(18)
+  await clayTab(page, 'Skeleton')
+  const bench = page.locator('.skel-bench'), svg = bench.locator('[data-testid="skel-ref-svg"]'), bar = bench.locator('[data-testid="skel-zoom"]')
+  const zoom = async () => parseFloat(((await bar.locator('[data-testid="zoom-of"]').textContent()) ?? '×1').slice(1))
+  const centre = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2, b.width] }
+  await expect(bench.locator('.skel-ref circle.white')).toHaveCount(18 + 42, { timeout: 15_000 })
+  const fit = await svg.getAttribute('viewBox')
+  expect(await zoom()).toBe(1)
+  // the plain wheel about the nose: it stays under the pointer, its ring keeps its size on screen
+  const nose = bench.locator('.skel-ref circle.white[data-key="pose"][data-k="0"]')
+  const n0 = await centre(nose)
+  await page.mouse.move(n0[0], n0[1])
+  for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -300); await page.waitForTimeout(120) }
+  await expect.poll(zoom).toBeGreaterThan(2)
+  const n1 = await centre(nose)
+  expect(Math.hypot(n1[0] - n0[0], n1[1] - n0[1])).toBeLessThan(4)
+  expect(Math.abs(n1[2] - n0[2])).toBeLessThan(1.5)
+  await bar.locator('button', { hasText: /^Fit$/ }).click()
+  await expect(svg).toHaveAttribute('viewBox', fit!)
+  // one click to the left hand; the left wrist named under the pointer
+  await bar.locator('button[data-frame="lhand"]').click()
+  await expect.poll(zoom).toBeGreaterThan(1.5)
+  // the fake puts a hand's wrist on the body's: either ring may be on top — both are the character's left (the hand list by its nearer wrist)
+  const lwb = (await bench.locator('.skel-ref circle.white[data-key="pose"][data-k="7"]').boundingBox())!
+  await page.mouse.move(lwb.x + lwb.width * 0.12, lwb.y + lwb.height / 2)                                // by the ring's edge: the figure's blue dot sits in its middle
+  await expect(bench.locator('[data-testid="skel-point"]')).toHaveText(/^left (wrist|hand · wrist)$/)
+  // a drag on the picture (not on a point) pans: the view moves, its size stays
+  const v0 = (await svg.getAttribute('viewBox'))!.split(' ').map(Number), sb = (await svg.boundingBox())!
+  await page.mouse.move(sb.x + 6, sb.y + 6); await page.mouse.down(); await page.mouse.move(sb.x + 66, sb.y + 46, { steps: 5 }); await page.mouse.up()
+  const v1 = (await svg.getAttribute('viewBox'))!.split(' ').map(Number)
+  expect(v1[0]).toBeLessThan(v0[0]); expect(v1[1]).toBeLessThan(v0[1]); expect(v1[2]).toBeCloseTo(v0[2], 3)
+  // the hands' points hidden and shown
+  await bar.locator('button[data-group="hands"]').click()
+  await expect(bench.locator('.skel-ref circle.white[data-key^="hand"]')).toHaveCount(0)
+  await bar.locator('button[data-group="hands"]').click()
+  await expect(bench.locator('.skel-ref circle.white[data-key^="hand"]')).toHaveCount(42)
+  // a point dragged at Fit shows the loupe beside the pointer; let go, it goes
+  await bar.locator('button', { hasText: /^Fit$/ }).click()
+  const kb = (await nose.boundingBox())!, k0 = [kb.x + kb.width * 0.15, kb.y + kb.height / 2]           // by the ring's edge (the blue dot is its middle)
+  await page.mouse.move(k0[0], k0[1]); await page.mouse.down(); await page.mouse.move(k0[0] + 6, k0[1] + 6, { steps: 5 })
+  const loupe = bench.locator('[data-testid="skel-loupe"]')
+  await expect(loupe).toBeVisible()
+  const lb = (await loupe.boundingBox())!
+  expect(k0[0] + 6 >= lb.x && k0[0] + 6 <= lb.x + lb.width && k0[1] + 6 >= lb.y && k0[1] + 6 <= lb.y + lb.height).toBe(false)   // beside the pointer, not under it
+  await page.screenshot({ path: 'node_modules/.e2e/d227-loupe.png' })
+  await page.mouse.move(k0[0], k0[1], { steps: 3 }); await page.mouse.up()
+  await expect(loupe).toHaveCount(0)
+  // FD5 B1: the Hands pane without a hand picture — its line below the pane's label, not over it
+  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Hands' }).click()
+  const lab = (await bench.locator('[data-testid="rig-hand-picture"] .lab').boundingBox())!
+  const line = await bench.locator('[data-testid="rig-hand-picture"] .rig-none').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects()[0]?.top ?? 0 })   // the line's text, not its box
+  expect(line).toBeGreaterThanOrEqual(lab.y + lab.height)
+})
+
 test("the rigging screen's hands and feet (RG3, D187 R4, D188 F4, D190): a hand picture picked is read; the skeleton panel makes candidates on the card picked and one is picked by hand; the skeleton bench's Hands shows its 21 points and the clay hand, a point dragged is fitted and kept as it is let go with SDPose's kept beside (D191); the count and Unlink from the Inspector; Feet & legs: no feet picture, Start from a plain foot, a stiff sole, the shoe's ankle dragged (D191) (Clay)", async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Grisk ${Date.now().toString(36)}`
@@ -3041,6 +3104,12 @@ test("the rigging screen's hands and feet (RG3, D187 R4, D188 F4, D190): a hand 
   const picture = bench.locator('[data-testid="rig-hand-picture"]')
   await expect(picture.locator('circle.white')).toHaveCount(21, { timeout: 15_000 })
   await expect(bench.locator('[data-testid="rig-hand-3d"] canvas')).toHaveCount(1)
+  // D227: the hand picture zooms with the plain wheel; Fit returns
+  const hsvg = picture.locator('[data-testid="rig-hand-svg"]'), hfit = await hsvg.getAttribute('viewBox'), hb = (await hsvg.boundingBox())!
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.wheel(0, -400)
+  await expect.poll(async () => parseFloat(((await picture.locator('[data-testid="zoom-of"]').textContent()) ?? '×1').slice(1))).toBeGreaterThan(1.5)
+  await picture.locator('[data-testid="rig-hand-svg-zoom"] button', { hasText: /^Fit$/ }).click()
+  await expect(hsvg).toHaveAttribute('viewBox', hfit!)
   await expect(page.locator('.skel-parts h4')).toContainText(`${name}'s hands`)
   // a fingertip dragged out and let go (D191: no Fit the hand again): the finger longer, SDPose's points kept beside (the fake's fingertips share one place:
   // the pinky's, drawn last, is the one under the pointer)

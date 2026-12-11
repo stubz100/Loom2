@@ -475,7 +475,7 @@
 .skel-pane .rig-pic circle.white.off { fill: rgba(120, 124, 136, 0.6); }
 .skel-pane .rig-pic .rig-floor { stroke: #4ad08a; stroke-dasharray: 6 4; }
 .skel-pane .rig-foot { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.skel-pane .rig-none { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 12px 0; }
+.skel-pane .rig-none { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 30px 8px 12px; }   /* D227 B1: below the pane's label, not over it */
 .skel-motions .sep { width: 10px; }
 .skel-parts .rig-finger { border-top: 1px solid var(--line2); padding-top: 2px; }
 .skel-parts .skel-row.sub > span:first-child { padding-left: 10px; color: var(--fg3); }
@@ -497,6 +497,7 @@
 .rig-current .rig-none-pic { display: flex; align-items: center; justify-content: center; font-size: 11px; }
 .rig-current-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .rig-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.rig-thumbs > .hint:not(.rig-thumb) { grid-column: 1 / -1; }   /* D227 B2: a line across the row, not wrapped in one thumbnail's cell */
 .rig-thumb { position: relative; padding: 0; aspect-ratio: 1; border: 2px solid transparent; border-radius: var(--radius); background: var(--bg0); overflow: hidden; cursor: pointer; }
 .rig-thumb:hover { border-color: var(--line2); }
 .rig-thumb.picked { border-color: var(--accent); cursor: default; }
@@ -516,3 +517,19 @@
 .set-block-fields { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0 6px 12px; }
 .set-block-num { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--fg2); }
 .set-block-num input { width: 64px; }
+
+/* D227 (proto01_rig 01 FD1, FD2): the skeleton bench's pictures zoom — the zoom line under a picture, the hands' chains, the loupe */
+.skel-zoom { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 4px 8px; border-top: 1px solid var(--line2); font-size: 11px; position: relative; z-index: 2; background: var(--bg1); }
+.skel-zoom > button, .skel-zoom .segmented > button { padding: 1px 7px; font-size: 11px; }
+.skel-zoom > button.active { color: var(--accent); }
+.skel-zoom .zoom-of { color: var(--fg3); min-width: 34px; }
+.skel-zoom .sep { width: 6px; }
+.skel-zoom .named { flex: 1 1 0; min-width: 0; text-align: right; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* never wraps: the picture above keeps its size under the wheel */
+.skel-hints .named { color: var(--fg); }
+.skel-ref svg { cursor: move; }
+.skel-ref line.hand-edge { stroke-width: 1.5px; opacity: 0.85; vector-effect: non-scaling-stroke; pointer-events: none; }
+.skel-pane .rig-pic line { vector-effect: non-scaling-stroke; stroke-width: 2px; }
+.skel-loupe { position: absolute; z-index: 5; border-radius: 50%; overflow: hidden; border: 2px solid var(--accent); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); pointer-events: none; background: var(--bg0); }
+.skel-loupe svg { position: static; display: block; }
+.skel-loupe .cross { stroke: #fff; stroke-width: 1px; opacity: 0.7; vector-effect: non-scaling-stroke; }
+.skel-loupe .ring { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }

@@ -26,12 +26,15 @@ import { HAND_PRESETS, makeDetailed } from './detailed'
 import type { HandShapes } from './clayHand'
 import { bindProxy, insideShell, setShellPoints, stanceOf, type Proxy } from './proxy'
 import { clearContent, loadOnce } from './gpu'
-import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, ROWS, seen, setLocked, unlock, type Points, type RowKey, type XY } from './skeleton'
+import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, handSide, pointName, ROWS, seen, setLocked, unlock, type PointKey, type Points, type RowKey, type XY } from './skeleton'
 import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, setUi, ui, useUi } from './benchState'
 import { FeetPanes, FeetParts, HandParts, HandsPanes } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
 import { showMenu } from '../../frame/ContextMenu'
 import { cellOf } from '../story/coverage'
+import { HAND_EDGES } from './passes'
+import { frameAround, handEdgeColour, handPointColour, usePictureZoom, type Box } from './pictureView'
+import { Loupe, ZoomBar } from './pictureZoom'
 
 setShellPoints(versionPointsOfShell)                                          // CS3: a shell binds in its reference's stance here too (the stage's store may not be loaded)
 
@@ -172,11 +175,15 @@ function ShellState({ v }: { v: Profile['versions'][number] }) {
 }
 
 // ------------------------------------------------------------------ the reference
+type Group = 'body' | 'hands' | 'feet'
+const GROUP_OF: Record<PointKey, Group> = { pose: 'body', hand_left: 'hands', hand_right: 'hands', feet: 'feet' }
 function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; body: Body; stance: Record<string, number[]>; side: 'front' | 'back' }) {
   const u = useUi()
-  const svg = useRef<SVGSVGElement>(null)
   // viewport check: `c0` — where the press was on screen; under 3 px of travel it is a click, not a drop (a click locked a part, moved a point)
-  const [drag, setDrag] = useState<{ kind: 'white' | 'blue'; key: string; k: number; at: XY; c0: XY; moved: boolean } | null>(null)
+  const [drag, setDrag] = useState<{ kind: 'white' | 'blue'; key: string; k: number; at: XY; c0: XY; cl: XY; moved: boolean; lp?: { rect: DOMRect; perUnit: number } } | null>(null)
+  const [hover, setHover] = useState<string | null>(null)                  // D227: the point under the pointer, named
+  const [show, setShow] = useState<Record<Group, boolean>>({ body: true, hands: true, feet: true })
+  const host = useRef<HTMLDivElement>(null)
   const shell = v.shell_asset_id ?? null
   const [look, setLook] = useState<Look>(shell ? 'shell' : 'figure')
   const [view, setView] = useState<'front' | 'side'>('front')
@@ -187,15 +194,35 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
   const [w, h] = (pts?.canvas?.length === 2 ? pts.canvas : [1280, 720]) as [number, number]
   const map = useMemo(() => (pts && side === 'front' ? pictureMap(pts.pose, fig) : null), [pts, side, fig])
   const over = useOverlay(body, stance, look, shell, view === 'front' ? map : null, w, h, (v.body_points ?? null) as Points | null)
-  if (!id) return <div className="skel-pane"><span className="hint">No animation reference yet — Cast's *Make an animation reference*.</span></div>
   // the figure fills the pane (the SVG letterboxes it); review K113: cropped to the read (SDPose's points), not to the points as dragged —
   // the picture re-cropped under the pointer after every drop
-  const crop = pts && side === 'front' ? cropOf(readOf((v.body_points ?? null) as Points | null) ?? pts, w, h) ?? [0, 0, w, h] : null
+  const crop = (pts && side === 'front' ? cropOf(readOf((v.body_points ?? null) as Points | null) ?? pts, w, h) ?? [0, 0, w, h] : null) as Box | null
+  const { ref: zoomRef, ...zoom } = usePictureZoom(crop ?? [0, 0, w, h], `${v.id}/${side}/${id}`)   // D227: the wheel zooms, a drag on the picture pans
+  if (!id) return <div className="skel-pane"><span className="hint">No animation reference yet — Cast's *Make an animation reference*.</span></div>
   const open = v.state === 'open'                                          // review K113: a final version's points are not dragged (they looked kept)
-  const at = (e: React.PointerEvent): XY => { const m = svg.current!.getScreenCTM()!.inverse(); const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [q.x, q.y] }
-  const r = Math.max(3, (crop?.[3] ?? h) / 110)
-  const rows = (key: 'pose' | 'hand_left' | 'hand_right' | 'feet') => (pts?.[key] ?? []) as number[][]
-  const move = (e: React.PointerEvent) => { if (drag) setDrag({ ...drag, at: at(e), moved: drag.moved || Math.hypot(e.clientX - drag.c0[0], e.clientY - drag.c0[1]) > 3 }) }
+  const at = (e: React.PointerEvent): XY => zoom.toPic(e.clientX, e.clientY)
+  const r = zoom.view[3] / 110                                               // D227: in the view's pixels, so a ring keeps its size on screen
+  const small = r * (zoom.zoom >= 3 ? 1 : 0.55)                               // the hands' and feet's: full size once they are zoomed to
+  const rows = (key: PointKey) => (pts?.[key] ?? []) as number[][]
+  const move = (e: React.PointerEvent<SVGSVGElement>) => { if (zoom.move(e)) return; if (drag) setDrag({ ...drag, at: at(e), cl: [e.clientX, e.clientY], lp: host.current ? { rect: host.current.getBoundingClientRect(), perUnit: zoom.perUnit() } : undefined, moved: drag.moved || Math.hypot(e.clientX - drag.c0[0], e.clientY - drag.c0[1]) > 3 }) }
+  const press = (e: React.PointerEvent, d: { kind: 'white' | 'blue'; key: string; k: number }) => {
+    if (e.button !== 0 || !open) return
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    setDrag({ ...d, at: at(e), c0: [e.clientX, e.clientY], cl: [e.clientX, e.clientY], moved: false })
+  }
+  const named = (name: string) => ({ onPointerEnter: () => setHover(name), onPointerLeave: () => setHover((h0) => (h0 === name ? null : h0)) })
+  const P = pts as unknown as Record<string, number[][] | undefined> | null
+  const sideOf = { hand_left: handSide(pts, 'hand_left'), hand_right: handSide(pts, 'hand_right') }   // whose hand each list is: its nearer wrist
+  const leftHand = sideOf.hand_left === 'left' ? 'hand_left' : 'hand_right', rightHand = leftHand === 'hand_left' ? 'hand_right' : 'hand_left'
+  const nameOf = (key: PointKey, k: number) => pointName(key, k, key === 'hand_left' || key === 'hand_right' ? sideOf[key] : undefined)
+  const base = crop ?? ([0, 0, w, h] as Box)
+  const frames: [string, string, string, Box | null][] = P ? [                   // D227: one click to a part (the character's left and right)
+    ['head', 'Head', 'the head', frameAround([0, 14, 15, 16, 17].map((k) => P.pose?.[k]), 0.6, base[3] * 0.1)],
+    ['lhand', 'L hand', "the character's left hand (on the picture's right)", frameAround([...(P[leftHand] ?? []), P.pose?.[7]], 0.3, base[3] * 0.06)],
+    ['rhand', 'R hand', "the character's right hand (on the picture's left)", frameAround([...(P[rightHand] ?? []), P.pose?.[4]], 0.3, base[3] * 0.06)],
+    ['lfoot', 'L foot', "the character's left foot", frameAround([...(P.feet ?? []).slice(0, 3), P.pose?.[13]], 0.45, base[3] * 0.08)],
+    ['rfoot', 'R foot', "the character's right foot", frameAround([...(P.feet ?? []).slice(3, 6), P.pose?.[10]], 0.45, base[3] * 0.08)],
+  ] : []
   const drop = () => {
     if (!drag || !pts || !drag.moved || !open) { setDrag(null); return }                   // a click: nothing moved, nothing kept or locked
     if (drag.kind === 'white') {
@@ -211,7 +238,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     }
     setDrag(null)
   }
-  const ticks = pts && side === 'front' ? disagreements(pts.pose, fig) : []
+  const ticks = pts && side === 'front' && show.body ? disagreements(pts.pose, fig) : []
   const toPic = (p: XY): XY => map!.toPic(p)
   const end = (b: Joint | number): XY => toPic(typeof b === 'number' ? skel.markers[b] : skel.joints[b])
   const tools = (
@@ -235,12 +262,13 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     </div>
   )
   return (
-    <div className="skel-pane ref" aria-label="the reference" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose' }, { cmd: 'cast.skeleton.mirror' }, { cmd: 'cast.shell.make' }]) }}>
+    <div className="skel-pane ref" aria-label="the reference" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose' }, { cmd: 'cast.skeleton.mirror' }, { cmd: 'cast.shell.make' },
+      ...(crop ? [{ sep: true as const }, { label: 'Fit the picture', run: zoom.fit }, ...frames.map(([, , title, b]) => ({ label: `Zoom to ${title.replace(/ \(.*\)$/, '')}`, run: () => { if (b) zoom.frame(b) }, disabled: !b }))] : [])]) }}>
       <span className="lab">the reference · SDPose's points ○ · the figure's ●</span>
       {tools}
-      <div className="skel-ref">
+      <div className="skel-ref" ref={host}>
         {!crop && <img src={api.assetUrl(id)} alt="the animation reference" draggable={false} />}
-        {crop && <svg ref={svg} viewBox={crop.join(' ')} onPointerMove={move} onPointerUp={drop} onPointerLeave={drop}>
+        {crop && <svg ref={zoomRef} viewBox={zoom.view.join(' ')} data-testid="skel-ref-svg" onPointerDown={zoom.down} onPointerMove={move} onPointerUp={() => { if (!zoom.up()) drop() }} onPointerLeave={drop}>
           <image href={api.assetUrl(id)} x={0} y={0} width={w} height={h}><title>the animation reference</title></image>
           {over.url && <image href={over.url} x={0} y={0} width={w} height={h} className="xray" />}
           {map && look !== 'none' && BONES.map(([a, b]) => { const p = end(a), q = end(b)
@@ -249,22 +277,39 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
             return <circle key={j} cx={p[0]} cy={p[1]} r={r * (out ? 0.75 : 0.45)} className={`joint${out ? ' out' : ''}${sel ? ' sel' : ''}`} data-joint={j}
               onClick={() => { if (JOINT_ROW[j]) setUi({ row: JOINT_ROW[j]! }) }}><title>{`${j}${out ? ' — outside the shell' : ''}: click for its row`}</title></circle> })}
           {ticks.map((t) => <line key={`t${t.k}`} x1={t.at[0]} y1={t.at[1]} x2={t.fig[0]} y2={t.fig[1]} className="tick" />)}
-          {(['pose', 'hand_left', 'hand_right', 'feet'] as const).flatMap((key) => rows(key).map((pt, k) => {
+          {show.hands && (['hand_left', 'hand_right'] as const).flatMap((key) => {   // D227: the hands' chains in the Hands view's colours
+            const hp = rows(key), pos = (k: number) => (drag?.kind === 'white' && drag.key === key && drag.k === k ? drag.at : hp[k])
+            return HAND_EDGES.map(([a, b], e) => (seen(hp[a]) && seen(hp[b])
+              ? <line key={`${key}e${e}`} x1={pos(a)[0]} y1={pos(a)[1]} x2={pos(b)[0]} y2={pos(b)[1]} className="hand-edge" style={{ stroke: handEdgeColour(e, HAND_EDGES.length) }} /> : null))
+          })}
+          {(['pose', 'hand_left', 'hand_right', 'feet'] as const).filter((key) => show[GROUP_OF[key]]).flatMap((key) => rows(key).map((pt, k) => {
             if (!seen(pt)) return null
             const q = drag?.kind === 'white' && drag.key === key && drag.k === k ? drag.at : [pt[0], pt[1]]
-            return <circle key={`${key}${k}`} cx={q[0]} cy={q[1]} r={key === 'pose' ? r : r * 0.55} className={`white${key === 'pose' && ui.moved.includes(k) ? ' moved' : ''}`} data-k={k}
-              onPointerDown={(e) => { if (e.button !== 0 || !open) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ kind: 'white', key, k, at: at(e), c0: [e.clientX, e.clientY], moved: false }) }}><title>{`${key === 'pose' ? COCO[k] : key} — SDPose's${open ? ': drag where it is; the body is fitted and kept when you let go' : ' (a final version)'}`}</title></circle>
+            const name = nameOf(key, k)
+            return <circle key={`${key}${k}`} cx={q[0]} cy={q[1]} r={key === 'pose' ? r : small} className={`white${key === 'pose' && ui.moved.includes(k) ? ' moved' : ''}`} data-k={k} data-key={key}
+              style={key === 'hand_left' || key === 'hand_right' ? { stroke: handPointColour(k, HAND_EDGES) } : undefined} {...named(name)}
+              onPointerDown={(e) => press(e, { kind: 'white', key, k })}><title>{`${name} — SDPose's${open ? ': drag where it is; the body is fitted and kept when you let go' : ' (a final version)'}`}</title></circle>
           }))}
-          {map && fig.map((f, k) => { const q = drag?.kind === 'blue' && drag.k === k ? drag.at : map.toPic(f)
-            return <circle key={`b${k}`} cx={q[0]} cy={q[1]} r={r * 0.5} className="blue" data-k={k}
-              onPointerDown={(e) => { if (e.button !== 0 || !open) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ kind: 'blue', key: 'pose', k, at: at(e), c0: [e.clientX, e.clientY], moved: false }) }}><title>{`${COCO[k]} — the figure's${open ? ': drag to set the part it ends (locked)' : ' (a final version)'}`}</title></circle> })}
+          {map && show.body && fig.map((f, k) => { const q = drag?.kind === 'blue' && drag.k === k ? drag.at : map.toPic(f)
+            return <circle key={`b${k}`} cx={q[0]} cy={q[1]} r={r * 0.5} className="blue" data-k={k} {...named(`${pointName('pose', k)} · the figure's`)}
+              onPointerDown={(e) => press(e, { kind: 'blue', key: 'pose', k })}><title>{`${COCO[k]} — the figure's${open ? ': drag to set the part it ends (locked)' : ' (a final version)'}`}</title></circle> })}
         </svg>}
+        {crop && drag?.moved && <Loupe src={api.assetUrl(id)} w={w} h={h} at={drag.at} anchor={drag.cl} rect={drag.lp?.rect ?? null} perUnit={drag.lp?.perUnit ?? 0} />}
+        <div className="skel-hints">{/* D191: over the picture's foot — a line coming or going no longer rescales the picture under a drag */}
+          {(drag || hover) && <span className="hint named" data-testid="skel-point">{drag ? nameOf(drag.kind === 'blue' ? 'pose' : drag.key as PointKey, drag.k) : hover}</span>}{/* D227: over the picture — the zoom line keeps its height */}
+          {!pts && <span className="hint">Fit the body first: its points come from the reference (Cast's body section).</span>}
+          {ticks.length > 0 && <span className="hint warn">{ticks.length} point{ticks.length === 1 ? '' : 's'} apart from the figure's</span>}
+          {look === 'shell' && over.outside.length > 0 && <span className="hint warn" title={over.outside.join(', ')}>{over.outside.length} joint{over.outside.length === 1 ? '' : 's'} outside the shell</span>}
+        </div>
       </div>
-      <div className="skel-hints">{/* D191: over the pane's foot — a line coming or going no longer rescales the picture under a drag */}
-        {!pts && <span className="hint">Fit the body first: its points come from the reference (Cast's body section).</span>}
-        {ticks.length > 0 && <span className="hint warn">{ticks.length} point{ticks.length === 1 ? '' : 's'} apart from the figure's</span>}
-        {look === 'shell' && over.outside.length > 0 && <span className="hint warn" title={over.outside.join(', ')}>{over.outside.length} joint{over.outside.length === 1 ? '' : 's'} outside the shell</span>}
-      </div>
+      {crop && <ZoomBar zoom={zoom.zoom} fit={zoom.fit} testId="skel-zoom">
+        {frames.map(([k, label, title, b]) => <button key={k} type="button" disabled={!b} data-frame={k} title={`Zoom to ${title}`} onClick={() => { if (b) zoom.frame(b) }}>{label}</button>)}
+        <span className="sep" />
+        <span className="segmented" role="group" aria-label="the points shown">
+          {(['body', 'hands', 'feet'] as const).map((g) => <button key={g} type="button" className={show[g] ? 'active' : ''} aria-pressed={show[g]} data-group={g}
+            title={`${show[g] ? 'Hide' : 'Show'} the ${g === 'body' ? "body's points (SDPose's and the figure's)" : g === 'hands' ? "hands' points" : "feet's points"}`} onClick={() => setShow({ ...show, [g]: !show[g] })}>{g}</button>)}
+        </span>
+      </ZoomBar>}
     </div>
   )
 }

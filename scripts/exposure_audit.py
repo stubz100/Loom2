@@ -40,7 +40,7 @@ SURFACE: dict[str, list[str]] = {
     "I2V": ["suites/animate/animateStore.ts", "suites/stage/stageStore.ts"],          # the panel; the stage clip (its guide)
     "Reangle": ["suites/generate/generateStore.ts"],
     "StageShot": ["suites/stage/stageStore.ts"],
-    "ImageToMesh": ["suites/story/MeshRunForm.tsx", "suites/story/storyStore.ts"],
+    "ImageToMesh": ["suites/story/MeshRunForm.tsx", "suites/story/storyStore.ts", "ui2/bin/MeshSheet.tsx"],   # RS9: the Bin's Make a 3D prop
     "ImageToSet": ["suites/story/SetRunForms.tsx", "suites/stage/stageStore.ts", "suites/story/setBuilder.ts"],   # RS2b: the fit's form
     "Render": ["suites/story/episode/sequenceStore.ts", "suites/story/episode/SequencePanel.tsx"],
     "TTS": ["suites/story/storyStore.ts", "suites/story/VoicesBlock.tsx"],
@@ -77,7 +77,8 @@ ROUTES_OWED: list[str] = [
     # A34 / A35 the face pass and lip-sync — struck by RS6f: the model said, the words and the seed in the Passes form; the 512 crop and the
     #     head-size band (E45) are structural, the strength unused (the head is rendered whole)
     # A38 the stage clip — struck by RS6g: its preset, the guide's strength and the seed in the clip's form (kept on the shot); the model is the method's one
-    "A13 the Bin's Make a 3D prop… (Pixal3D at the recipe's defaults; the forms are World's, the Bin's import has no version) — RS9",
+    # A13 the Bin's Make a 3D prop — struck by RS9: its run form (ui2/bin/MeshSheet.tsx: the model, the resolution, the faces, the seed, the
+    #     cost) before it queues; kept for the session (a Bin picture has no version)
 ]
 
 

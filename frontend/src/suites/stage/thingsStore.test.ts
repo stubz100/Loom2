@@ -28,7 +28,7 @@ beforeEach(() => {
   setBackend(B)
   useSession.setState({ backend: B, jobs: {}, toast: vi.fn() as never })
   useStage.setState({ current: DOC, open: vi.fn(async () => undefined) as never, flush: vi.fn(async () => undefined) as never })
-  useThings.setState({ setId: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null, shadows: null, making: [] })
+  useThings.setState({ setId: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null, shadows: null, making: [], threshold: null })
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -44,6 +44,16 @@ describe('D123 the things store', () => {
     land({ job_find: job('job_find', 'done') })
     await vi.waitFor(() => expect(Array.from(useThings.getState().mask ?? [])).toEqual([0, 255, 255, 0, 0, 0, 0, 0]))
     expect(useThings.getState().job).toBeNull()
+  })
+
+  it('RS9 (A23): how sure SAM 3 must be — sent when set, and a change finds again on the same points', async () => {
+    await useThings.getState().open('set_1')
+    await useThings.getState().setThreshold(0.3)                                       // no point yet: nothing to find
+    expect(sent).toEqual([])
+    await useThings.getState().addPoint(1, 1, 1)
+    expect(sent.at(-1)?.body).toEqual({ points: [{ x: 1, y: 1, label: 1 }], threshold: 0.3 })
+    await useThings.getState().setThreshold(null)                                      // back to the default: not sent
+    expect(sent.at(-1)?.body).toEqual({ points: [{ x: 1, y: 1, label: 1 }] })
   })
 
   it('D124: the shadows the clean will take are read when the sheet opens on a thing still to make — none asked for without one', async () => {

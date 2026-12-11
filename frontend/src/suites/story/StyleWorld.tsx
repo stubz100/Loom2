@@ -14,7 +14,9 @@ import { useSession } from '../../store/session'
 import { useAlbum } from '../../store/album'
 import { addStyleSamples, rowMenu } from './storyCommands'
 import { sy, useStory } from './storyStore'
-import { sampleDrop, sampleJob, styleFace } from './styleSamples'
+import { findNode, pickSampleModel, sampleDrop, sampleJob, styleFace } from './styleSamples'
+import { RunForm } from '../../frame/RunForm'
+import { sampleRun, useSampleForm } from './sampleForm'
 
 const menu = (id: string): MenuItem[] => rowMenu('style', id).map((m) => (m === 'sep' ? sep : m))
 
@@ -63,6 +65,27 @@ export function StyleGrid() {
   )
 }
 
+/** RS9 (A5): the sample's run form — the model (Settings › Samples' by default), its size and the seed — what *Make a sample image* runs. */
+function SampleRunForm({ s }: { s: WorldStyle }) {
+  const caps = useSession((x) => x.capabilities)
+  const setting = useSession((x) => x.settings?.samples?.model_id)
+  const tree = useAlbum((x) => x.tree)
+  useSampleForm((x) => x.byStyle[s.id])                                   // re-render on a change
+  const list = caps?.sample_models ?? []
+  const fallback = pickSampleModel(caps, setting)
+  if (!fallback) return null
+  const first = !(findNode(tree, s.group_id)?.total)
+  const run = sampleRun(s.id, list, fallback, first)
+  const set = (key: string, value: number | string) => useSampleForm.getState().set(s.id, key === 'size' ? 'px' : key === 'model' ? 'model_id' : 'seed', value)
+  return (
+    <RunForm testId="sample-run-form" models={list.map((m) => ({ id: m.id, label: m.short || m.label, health: m.health, seconds: m.seconds, measured: true }))}
+      model={run.model?.id ?? null} onModel={(id) => set('model', id)}
+      fields={[{ key: 'size', label: 'size', kind: 'number', min: 256, max: 1536, step: 16, help: "The sample's side in pixels, square. Blank: the model's own size for a sample (D91, Settings › Samples)." },
+        { key: 'seed', label: 'seed', kind: 'number', min: 0, step: 1, help: "The first sample of every style is made at seed 90, so the samples compare across styles (D90); a later one at 0, a new seed each run." }]}
+      values={{ size: run.px, seed: run.seed }} onChange={set} />
+  )
+}
+
 /** The selected style's editor (the World Inspector). Keyed by the style id, so the fragment's fold starts open only when it is empty. */
 export function StyleEditor({ s, isDefault }: { s: WorldStyle; isDefault: boolean }) {
   const { face, busy } = useFace(s)
@@ -86,6 +109,7 @@ export function StyleEditor({ s, isDefault }: { s: WorldStyle; isDefault: boolea
         <textarea rows={3} value={s.fragment} aria-label="selected style fragment" placeholder="appended after the prompt — e.g. painterly storyboard, ink and wash"
           onChange={(e) => sy().setStyle(s.id, { fragment: e.target.value })} />
       </details>
+      <SampleRunForm s={s} />
       <div className="verbs"><CommandButton id="story.world.styleSample" text /><CommandButton id="story.world.openStyleGroup" text /><CommandButton id="story.world.remove" text /></div>
     </>
   )

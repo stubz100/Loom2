@@ -12,6 +12,8 @@ interface ThingsState {
   size: { w: number; h: number } | null                        // the picture's pixels (the points and the mask are in them)
   points: ThingPoint[]
   mode: 0 | 1                                                  // what a left click marks: 1 the thing, 0 not it (a right-click the other)
+  threshold: number | null                                     // RS9 (A23): how sure SAM 3 must be (none: the segment's default) — kept while the app runs
+  setThreshold: (v: number | null) => Promise<void>
   job: string | null                                           // the find in flight
   docId: string | null
   mask: Uint8Array | null                                      // the last find's mask, w·h grey
@@ -35,8 +37,19 @@ const stageId = () => useStage.getState().current?.id ?? null
 const reload = async () => { const id = stageId(); if (id) await useStage.getState().open(id) }
 const plateOf = (setId: string) => useStage.getState().current?.objects.find((o) => o.id === setId)?.plate_asset_id ?? null
 
+/** SAM 3 on the points (it needs a point on the thing first), at the sheet's threshold. */
+async function find(points: ThingPoint[]): Promise<void> {
+  const { setId, threshold } = useThings.getState()
+  const sid = stageId()
+  if (!setId || !sid || !points.some((p) => p.label === 1)) return
+  try {
+    const r = await unwrap(http.POST('/stages/{st_id}/sets/{set_id}/things/find', { params: { path: { st_id: sid, set_id: setId } }, body: { points, ...(threshold !== null ? { threshold } : {}) } }))
+    useThings.setState({ job: r.job_id, docId: r.document_id })
+  } catch (e) { toast(`Find the thing: ${detail(e)}`) }
+}
+
 export const useThings = create<ThingsState>()((set, get) => ({
-  setId: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null, shadows: null, making: [],
+  threshold: null, setId: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null, shadows: null, making: [],
   open: async (setId) => {
     set({ setId, points: [], job: null, mask: null, size: null, shadows: null })
     const plate = setId ? plateOf(setId) : null
@@ -62,12 +75,9 @@ export const useThings = create<ThingsState>()((set, get) => ({
     if (!setId || !sid) return
     const next = [...points, { x: Math.round(x), y: Math.round(y), label }]
     set({ points: next })
-    if (!next.some((p) => p.label === 1)) return                                     // SAM 3 needs a point on the thing first
-    try {
-      const r = await unwrap(http.POST('/stages/{st_id}/sets/{set_id}/things/find', { params: { path: { st_id: sid, set_id: setId } }, body: { points: next } }))
-      set({ job: r.job_id, docId: r.document_id })
-    } catch (e) { toast(`Find the thing: ${detail(e)}`) }
+    await find(next)
   },
+  setThreshold: async (v) => { set({ threshold: v }); await find(get().points) },
   clear: () => set({ points: [], mask: null, job: null }),
   keep: async (name) => {
     const { setId, points, mask } = get()

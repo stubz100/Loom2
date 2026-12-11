@@ -14,6 +14,8 @@ interface PlaceThingsState {
   size: { w: number; h: number } | null                        // the set picture's pixels (the points and the mask are in them)
   points: ThingPoint[]
   mode: 0 | 1
+  threshold: number | null                                     // RS9 (A23): how sure SAM 3 must be (none: the segment's default) — kept while the app runs
+  setThreshold: (v: number | null) => Promise<void>
   job: string | null                                           // the find in flight
   docId: string | null
   mask: Uint8Array | null                                      // the last find's mask, w·h grey
@@ -44,8 +46,18 @@ export function containedRect(boxW: number, boxH: number, natW: number, natH: nu
 export const pointIn = (clientX: number, clientY: number, r: { left: number; top: number; width: number; height: number }, size: { w: number; h: number }): { x: number; y: number } =>
   ({ x: ((clientX - r.left) / r.width) * size.w, y: ((clientY - r.top) / r.height) * size.h })
 
+/** SAM 3 on the points (it needs a point on the thing first), at the sheet's threshold. */
+async function findPlace(points: { x: number; y: number; label: 0 | 1 }[]): Promise<void> {
+  const { target, threshold } = usePlaceThings.getState()
+  if (!target || !points.some((p) => p.label === 1)) return
+  try {
+    const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/things/find', { params: { path: { pid: target.pid, vid: target.vid } }, body: { points, ...(threshold !== null ? { threshold } : {}) } }))
+    usePlaceThings.setState({ job: r.job_id, docId: r.document_id })
+  } catch (e) { toast(`Find the thing: ${detail(e)}`) }
+}
+
 export const usePlaceThings = create<PlaceThingsState>()((set, get) => ({
-  target: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null,
+  target: null, size: null, points: [], mode: 1, job: null, docId: null, mask: null, threshold: null,
   open: async (target) => {
     set({ target, points: [], job: null, mask: null, size: null })
     const pic = target ? setPicture(target.pid, target.vid) : null
@@ -59,12 +71,9 @@ export const usePlaceThings = create<PlaceThingsState>()((set, get) => ({
     if (!target) return
     const next = [...points, { x: Math.round(x), y: Math.round(y), label }]
     set({ points: next })
-    if (!next.some((p) => p.label === 1)) return                                     // SAM 3 needs a point on the thing first
-    try {
-      const r = await unwrap(http.POST('/story/profiles/{pid}/versions/{vid}/set/things/find', { params: { path: { pid: target.pid, vid: target.vid } }, body: { points: next } }))
-      set({ job: r.job_id, docId: r.document_id })
-    } catch (e) { toast(`Find the thing: ${detail(e)}`) }
+    await findPlace(next)
   },
+  setThreshold: async (v) => { set({ threshold: v }); await findPlace(get().points) },
   clear: () => set({ points: [], mask: null, job: null }),
   keep: async (name) => {
     const { target, points, mask } = get()

@@ -2,6 +2,7 @@
 // (SAM 3's point prompt on the set's own document — the mask it finds drawn over the picture), a right-click or "Not it" marks what is
 // not; "Keep as a thing" keeps the mask under a name. The things kept so far are tinted on the picture, and (D124) the shadows the clean
 // will take with them tinted violet. Made into models by the set's row's "Make the things ▶" (SC3c-3).
+import { ThingSure } from './ThingSure'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
@@ -33,6 +34,7 @@ export function ThingsSheet() {
   const size = useThings((s) => s.size)
   const points = useThings((s) => s.points)
   const mode = useThings((s) => s.mode)
+  const threshold = useThings((s) => s.threshold)
   const job = useThings((s) => s.job)
   const mask = useThings((s) => s.mask)
   const shadows = useThings((s) => s.shadows)
@@ -119,6 +121,7 @@ export function ThingsSheet() {
               <button type="button" className={mode === 0 ? 'active' : ''} aria-pressed={mode === 0} onClick={() => useThings.getState().setMode(0)} title="A click marks what is not it (a right-click does too)">− Not it</button>
             </span>
             <button type="button" disabled={!points.length} onClick={() => useThings.getState().clear()}>Clear the points</button>
+            <ThingSure value={threshold} disabled={!!job} onChange={(v) => void useThings.getState().setThreshold(v)} />
             <span className="things-status" data-state={job ? 'finding' : mask ? 'found' : 'idle'}>{status}</span>
           </div>
           <div className="things-pic">

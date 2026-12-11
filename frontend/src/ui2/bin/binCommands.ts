@@ -9,7 +9,6 @@
 import { ArrowLeftRight, Film, ArrowUpRight, Box, ChevronLeft, ChevronRight, Columns2, Copy, Eraser, ExternalLink, FolderInput, FolderOpen, FolderOutput, ImagePlus, ImageUp,
   FolderPlus, ImageUpscale, Inbox, Maximize2, Orbit, Pencil, PencilLine, Pin, PinOff, RotateCcw, Shuffle, SquareCheck, SquareX, Tag, Trash, Trash2, Undo, Upload, ZoomIn, ZoomOut } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
-import { paramDefaults } from '../../frame/params'
 import type { BinNode, BinThing } from '../../api/types'
 import { showMenu } from '../../frame/ContextMenu'
 import { registerCommands, setReach, type MenuItem } from '../../frame/commands'
@@ -18,6 +17,7 @@ import { navigate } from '../../frame/router'
 import { isTauri, pickFiles, revealPath } from '../../shell/tauri'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { castTarget } from '../../suites/story/addToCast'
+import { useMeshSheet } from './MeshSheet'
 import { useStory } from '../../suites/story/storyStore'
 import type { OpenWith } from '../../frame/openWith'
 import { HEADINGS, homesById, pathLabel, ROLE_WORDS, selectedThings, shownItems, TILE, TRASH, useBin } from './binStore'
@@ -146,18 +146,11 @@ const inTrash = () => b().open === TRASH
 const picture = () => { const it = selectedItem(); return it && !it.asset.trashed_at && it.asset.kind === 'image' ? it : null }
 const editWith = (o?: OpenWith) => { const it = picture(); if (it) void import('../world/editAnywhere').then((m) => m.editAnywhere(it.asset.id, o)) }
 
-/** P18 (D84): a 3D prop from the picture — the mesh job, its cost said first; the GLB lands in Imports (World's prop takes it as its model). */
-async function makeMesh(): Promise<void> {
-  const it = picture(); const caps = useSession.getState().capabilities; const mc = caps?.mesh
-  if (!it || !mc?.model_id) return
-  const d = paramDefaults(caps?.params?.image_to_mesh, ['resolution', 'faces'])       // K1b: what the job runs with nothing set (ImageToMesh's declarations)
-  const mins = (s: number | null | undefined) => (s ? `${Math.round(s / 60)} min` : '?')
-  if (!await askConfirm({ title: 'Make a 3D prop from this picture?', okLabel: 'Queue it',
-    text: `${mc.label} cuts the object out and builds a textured GLB (${d.resolution}, ${Math.round(Number(d.faces) / 1000)}k faces). About ${mins(mc.seconds)} with the model loaded, ${mins(mc.cold_seconds)} from cold, on this card${mc.health === 'missing' ? ' — its weights are missing (Models › Fetch)' : ''}. It runs in the background; the model lands in Imports.` })) return
-  try {
-    await unwrap(http.POST('/jobs', { body: { recipe: { kind: 'image_to_mesh', asset_id: it.asset.id } as never, stage: false, origin: { suite: 'catalogue', surface: 'mesh', ref: it.asset.id } } }))
-    useSession.getState().toast(`Queued a 3D prop (${mins(mc.seconds)})`, 'success')
-  } catch (e) { useSession.getState().toast(`Make a 3D prop failed: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+/** P18 (D84): a 3D prop from the picture — RS9 (A13): its run form first (MeshSheet: the model, the resolution, the faces, the seed, the cost);
+ *  the GLB lands in Imports (World's prop takes it as its model). */
+function makeMesh(): void {
+  const it = picture()
+  if (it && useSession.getState().capabilities?.mesh?.model_id) useMeshSheet.getState().open(it.asset.id)
 }
 
 /** Add to World ▸ (D93 A2): the entry names the entity, its version and the things (castTarget); the server moves or copies them in. */

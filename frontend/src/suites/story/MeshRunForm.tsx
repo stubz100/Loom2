@@ -20,6 +20,21 @@ export function meshDefaults(params: readonly ParamCaps[] | undefined): MeshSett
   return { model_id: null, ...paramDefaults(params, MESH_PARAMS) } as MeshSettings
 }
 
+type MeshCaps = NonNullable<ReturnType<typeof useSession.getState>['capabilities']>['mesh']
+
+/** The image → 3D models as tiles (Pixal3D is the one today). RS9: the Bin's Make a 3D prop shows them too. */
+export function meshModels(caps: MeshCaps) {
+  return ((caps?.models ?? []) as { id: string; label: string; short?: string; hint?: string | null; seconds?: number | null }[])
+    .map((x) => ({ id: x.id, label: x.short ?? x.label, hint: x.hint, health: caps?.health, seconds: x.seconds, measured: true }))
+}
+
+/** What a run costs, said before the click: E14's at 1024; 1536 measured only after a 1024 of the same picture (RS2's rig, 2026-11-12). */
+export function meshCost(caps: MeshCaps, resolution: number | string): string | undefined {
+  const mins = caps?.seconds ? Math.round(caps.seconds / 60) : null
+  return !mins ? undefined : Number(resolution) === 1024 ? `≈ ${mins} min warm${caps?.cold_seconds ? ` · ${Math.round(caps.cold_seconds / 60)} min cold` : ''}`
+    : `${resolution}: 84 s measured right after the same picture's 1024 (its first stages reused), peak 9.2 GB; alone it is not measured yet`
+}
+
 /** The settings the next run of this version takes: its draft, else what it keeps, else the defaults. */
 function useMeshSettings(p: Pick<Profile, 'id'>, v: Version): MeshSettings {
   const draft = useStory((s) => s.meshDraft[meshKey(p.id, v.id)])
@@ -34,12 +49,10 @@ export function MeshRunForm({ p, v, children, testId, kept, adjust }: { p: Profi
   const params = useSession((s) => s.capabilities?.params?.image_to_mesh)
   const m = useMeshSettings(p, v)
   if (!caps?.model_id) return <div className="run-form" data-testid={testId}><span className="hint">{caps?.why ?? 'No image → 3D model in this build.'}</span><div className="run-foot">{children}</div></div>
-  const models = ((caps.models ?? []) as { id: string; label: string; short?: string; hint?: string | null; seconds?: number | null }[])
-    .map((x) => ({ id: x.id, label: x.short ?? x.label, hint: x.hint, health: caps.health, seconds: x.seconds, measured: true }))
+  const models = meshModels(caps)
   const set = (key: string, value: number | string) => { const next = { ...m, [key]: value } as MeshSettings
     if (kept) void useStory.getState().putMesh(p.id, v.id, next); else useStory.getState().setMeshDraft(p.id, v.id, next) }
-  const mins = caps.seconds ? Math.round(caps.seconds / 60) : null            // E14's, measured at 1024
-  const cost = !mins ? undefined : m.resolution === 1024 ? `≈ ${mins} min warm${caps.cold_seconds ? ` · ${Math.round(caps.cold_seconds / 60)} min cold` : ''}` : `${m.resolution}: 84 s measured right after the same picture's 1024 (its first stages reused), peak 9.2 GB; alone it is not measured yet`   // RS2's rig (journal 2026-11-12)
+  const cost = meshCost(caps, m.resolution)
   return (
     <RunForm testId={testId} adjust={adjust} models={models} model={m.model_id ?? caps.model_id} onModel={(id) => set('model_id', id)}
       fields={paramFields(params, MESH_PARAMS)}

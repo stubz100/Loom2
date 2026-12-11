@@ -5,13 +5,14 @@
 import { create } from 'zustand'
 import { api, ApiError, http, sha256Hex, unwrap } from '../../api/client'
 import { isDocumentPreview, type Asset, type DocumentPreview, type Job, type StageCamera, type StageDoc, type StageObject, type StageTemplate } from '../../api/types'
+import { useSetImage } from './SetImageSheet'
 import { useSession } from '../../store/session'
 import { registerTransport } from '../animate/transport'
 import { sampleFigure, clipFrames, EMPTY_KEYS, keyedFrames as keyedFramesOf, keyframesOf, sampleDoc, withKey, withoutKey, type CameraKey, type Keyframes, type ObjectKey, type SkeletonKey } from './anim'
 import { JOINTS, MANNEQUIN_PRESETS, POSES } from './builders'
 import { layerPatched, SKETCH_WIDTH, withKeyHere, withKeyMoved, withLayer, withoutKeyAt, withoutLayer, withoutStrokes, withStroke, type SketchLayer } from './sketch'
 import { mirrorJoints, type Chain } from './ik'
-import { lensGuess, parseLens } from './lens'
+import { lensGuess } from './lens'
 import { figureMentions, prebind as prebindOf } from './figures'
 import { matrixOf, transformOf } from './held'
 import { chainOf, clearArms, endsOf, mirrorPins, pinPose, poseContact, type End, type Pins } from './motion/contact'
@@ -373,6 +374,7 @@ interface StageState {
   /** CW7: *Make it a Cast place…* — a picture set's picture becomes a new Cast place's set picture, and its set is built from it. */
   setToPlace: (id: string) => Promise<void>
   setFromImage: (assetId: string) => Promise<void>            // SC3 (D120): a Catalogue image → MoGe's relief as a locked set with the picture's camera (a job; the stage reloads when it lands)
+  makeImageSet: (assetId: string, body: { lens_deg: number | null; relief: string; decimation: number }) => Promise<void>   // RS9 (A18): the sheet's Make the set
   pendingSet: string | null                                   // SC3: the image → set job in flight for the open stage
   /** SC3b (D120): the picture set rebuilt in place with a corrected lens (MoGe's reading wobbles); the stage reloads when it lands. */
   rebuildImageSet: (setId: string, lensDeg: number) => Promise<void>
@@ -1245,22 +1247,16 @@ export const useStage = create<StageState>()((set, get) => ({
     // D123 (SC3c-1): the lens asked before the job — prefilled from what the picture knows; empty lets MoGe read it
     let guess = null
     try { guess = await lensGuess(await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: assetId } } }))) } catch { /* no guess */ }
-    let lens: number | null | 'invalid' = 'invalid'
-    let initial = guess ? `${guess.mm} mm` : ''
-    let problem = ''
-    const how = "A focal length on a 36 mm sensor, or the horizontal angle in degrees; left empty, MoGe reads it from the picture (it wobbles by a few degrees — the set's row can rebuild with a corrected lens)."
-    while (lens === 'invalid') {
-      const text = await s.askText({ title: "A set from this image — the picture's lens", okLabel: 'Make the set', initial, allowEmpty: true,
-        placeholder: 'e.g. 35 mm or 70° — empty: MoGe reads it from the picture',
-        text: `${problem}${guess ? `${guess.from} says ${guess.mm} mm. ` : ''}${how}` })
-      if (text === null) return                                                     // cancelled: nothing queued
-      lens = parseLens(text)
-      if (lens === 'invalid') { problem = `"${text}" is not a lens between 20° and 150° (about 5–100 mm). `; initial = text }
-    }
+    useSetImage.getState().open(assetId, guess)                                 // RS9 (A18): the lens, the relief and the decimation — its run form first
+  },
+  makeImageSet: async (assetId, body) => {
+    const cur = get().current
+    const s = useSession.getState()
+    if (!cur) { s.toast('Open a stage first (the Shot section)', 'info'); return }
     try {
-      const r = await unwrap(http.POST('/stages/{st_id}/image-set', { params: { path: { st_id: cur.id } }, body: { asset_id: assetId, lens_deg: lens, relief: 'cut' } }))
+      const r = await unwrap(http.POST('/stages/{st_id}/image-set', { params: { path: { st_id: cur.id } }, body: { asset_id: assetId, lens_deg: body.lens_deg, relief: body.relief as 'cut' | 'sheet', decimation: body.decimation } }))
       set({ pendingSet: r.job_id })
-      s.toast(`Making a set from the picture${lens ? ` at ${lens}°` : ''} — a few seconds once MoGe is loaded; the stage reloads with it`, 'info')
+      s.toast(`Making a set from the picture${body.lens_deg ? ` at ${body.lens_deg}°` : ''} — a few seconds once MoGe is loaded; the stage reloads with it`, 'info')
     } catch (e) { s.toast(`Set from an image failed: ${(e as ApiError).detail ?? e}`, 'error') }
   },
   rebuildImageSet: async (setId, lensDeg) => {

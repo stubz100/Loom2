@@ -2,6 +2,7 @@
 // a click marks the thing (SAM 3 finds it — the mask drawn over the picture), a right-click or "Not it" marks what is not; "Keep as a thing"
 // keeps it under a name, cut out and standing where the picture shows it. The things kept so far are tinted on the picture. Below the
 // set, each thing's row makes its 3D model (ThingRows); Clay places the card or the model as an object of its own.
+import { ThingSure } from '../stage/ThingSure'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api/client'
@@ -34,6 +35,7 @@ export function PlaceThingsSheet() {
   const size = usePlaceThings((s) => s.size)
   const points = usePlaceThings((s) => s.points)
   const mode = usePlaceThings((s) => s.mode)
+  const threshold = usePlaceThings((s) => s.threshold)
   const job = usePlaceThings((s) => s.job)
   const mask = usePlaceThings((s) => s.mask)
   const things = useStory((s) => (target ? s.profiles.find((p) => p.id === target.pid)?.versions.find((v) => v.id === target.vid)?.place_set?.things : undefined)) ?? NO_THINGS
@@ -111,6 +113,7 @@ export function PlaceThingsSheet() {
               <button type="button" className={mode === 0 ? 'active' : ''} aria-pressed={mode === 0} onClick={() => usePlaceThings.getState().setMode(0)} title="A click marks what is not it (a right-click does too)">− Not it</button>
             </span>
             <button type="button" disabled={!points.length} onClick={() => usePlaceThings.getState().clear()}>Clear the points</button>
+            <ThingSure value={threshold} disabled={!!job} onChange={(v) => void usePlaceThings.getState().setThreshold(v)} />
             <span className="things-status" data-state={job ? 'finding' : mask ? 'found' : 'idle'}>{status}</span>
           </div>
           <div className="things-pic">

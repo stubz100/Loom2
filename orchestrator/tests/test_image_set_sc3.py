@@ -190,6 +190,10 @@ def test_route_queues_the_job_or_refuses(tmp_path: Path, monkeypatch):
         j = cl.get(f"/jobs/{r.json()['job_id']}").json()
         assert j["recipe"]["kind"] == "image_to_set" and j["recipe"]["stage_id"] == st["id"] and j["recipe"]["relief"] == "sheet" and j["recipe"]["lens_deg"] == 65
         assert j["origin"]["surface"] == "image_set" and j["origin"]["ref"] == st["id"] and j["recipe"]["replace_set_id"] is None
+        assert j["recipe"]["decimation"] == 2                                                                  # RS9 (A18): none given — the fit's default
+        r3 = cl.post(f"/stages/{st['id']}/image-set", json={"asset_id": pic["id"], "decimation": 3})
+        assert cl.get(f"/jobs/{r3.json()['job_id']}").json()["recipe"]["decimation"] == 3                     # the sheet's
+        assert cl.post(f"/stages/{st['id']}/image-set", json={"asset_id": pic["id"], "decimation": 9}).status_code == 422
         # SC3b: a rebuild names a picture set of this stage, and keeps the set's relief kind unless the body says another
         assert cl.post(f"/stages/{st['id']}/image-set", json={"asset_id": pic["id"], "replace_set_id": "set_nope"}).status_code == 422
         from loom2.stages import StageStore as _Store

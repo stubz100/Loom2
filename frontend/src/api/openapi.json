@@ -15122,6 +15122,20 @@
             "title": "Asset Id",
             "type": "string"
           },
+          "decimation": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RS9 (A18): the point map's vertex stride; None = the fit's default, or the rebuilt set's own",
+            "title": "Decimation"
+          },
           "lens_deg": {
             "anyOf": [
               {
@@ -21690,6 +21704,20 @@
             "minItems": 1,
             "title": "Points",
             "type": "array"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RS9 (A23): how sure SAM 3 must be of what it finds — lower takes more, higher less (the segment's `threshold`); none: its default.",
+            "title": "Threshold"
           }
         },
         "required": [
@@ -32590,6 +32618,20 @@
             "minItems": 1,
             "title": "Points",
             "type": "array"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RS9 (A23): how sure SAM 3 must be of what it finds — lower takes more, higher less (the segment's `threshold`); none: its default.",
+            "title": "Threshold"
           }
         },
         "required": [

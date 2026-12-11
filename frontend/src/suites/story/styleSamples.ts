@@ -65,8 +65,8 @@ export function sampleValue(settingId: string | null | undefined, list: Pick<Sam
 /** U2 (D157, G2): the scene a style's sample is rendered on — the project's own (the Look's `sample_scene`), else Settings › Samples'. */
 export const sampleScene = (world: { sample_scene?: string } | null | undefined, settingsPrompt?: string | null): string | null => world?.sample_scene?.trim() || settingsPrompt?.trim() || null
 
-export function sampleRecipe(styleId: string, modelId: string, first: boolean, prompt?: string | null, px: number = SAMPLE_PX): Record<string, unknown> {
-  return { kind: 't2i', model_id: modelId, prompt_mode: 'text', prompt_text: prompt?.trim() || SAMPLE_PROMPT, width: px, height: px, seeds: [first ? SAMPLE_SEED : 0], style_id: styleId }
+export function sampleRecipe(styleId: string, modelId: string, first: boolean, prompt?: string | null, px: number = SAMPLE_PX, seed?: number): Record<string, unknown> {   // RS9: the form's seed when set
+  return { kind: 't2i', model_id: modelId, prompt_mode: 'text', prompt_text: prompt?.trim() || SAMPLE_PROMPT, width: px, height: px, seeds: [seed ?? (first ? SAMPLE_SEED : 0)], style_id: styleId }
 }
 
 /** A drop on a style tile: images become samples (copies — the originals stay where they are), the first the cover; clips are refused. */

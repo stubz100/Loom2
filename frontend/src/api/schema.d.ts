@@ -12205,6 +12205,11 @@ export interface components {
             /** Asset Id */
             asset_id: string;
             /**
+             * Decimation
+             * @description RS9 (A18): the point map's vertex stride; None = the fit's default, or the rebuilt set's own
+             */
+            decimation?: number | null;
+            /**
              * Lens Deg
              * @description the picture's horizontal field of view in degrees when known; None = MoGe's own reading
              */
@@ -14801,6 +14806,11 @@ export interface components {
         PlaceThingFind: {
             /** Points */
             points: components["schemas"]["PlaceThingPoint"][];
+            /**
+             * Threshold
+             * @description RS9 (A23): how sure SAM 3 must be of what it finds — lower takes more, higher less (the segment's `threshold`); none: its default.
+             */
+            threshold?: number | null;
         };
         /** PlaceThingFound */
         PlaceThingFound: {
@@ -19061,6 +19071,11 @@ export interface components {
         ThingFindBody: {
             /** Points */
             points: components["schemas"]["ThingPoint"][];
+            /**
+             * Threshold
+             * @description RS9 (A23): how sure SAM 3 must be of what it finds — lower takes more, higher less (the segment's `threshold`); none: its default.
+             */
+            threshold?: number | null;
         };
         /** ThingFound */
         ThingFound: {

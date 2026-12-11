@@ -19724,3 +19724,30 @@ and K8b's Library reuses groups as copies), with the author's word on what *Copy
   - typecheck, build and lint clean;
   - the offline suite unchanged since RS7c (no server change).
 - No GPU job.
+
+## 2026-12-11 14:39 — RS9: the run form everywhere else; proto02's RS waves done but RS8
+
+- **What was left.** K1e had already shown Edit's AI fields (A9) and allowed the body fit's and the hands' reads as measurements (A15,
+  A16). Four jobs still ran at fixed values from a page. Each now has its run form before it runs; the defaults are the declarations (T8),
+  and what is set is kept for the session:
+  - **A13, the Bin's *Make a 3D prop…*:** a sheet with the model tile, resolution, faces, seed and the cost. It replaces the confirm,
+    which showed the values without letting them change (`ui2/bin/MeshSheet.tsx`).
+  - **A5, a style's sample:** a form on the Look's style with the model (Settings › Samples' by default), the size (the model's own) and
+    the seed (90 for the first sample, so samples compare, then a new seed).
+  - **A23, the things sheets' point pick:** a *how sure* field (SAM 3's threshold) in both sheets. A change finds again on the same
+    points; the routes take `threshold`.
+  - **A18, a set from any picture (the Bin's *set* verb):** the lens prompt became a sheet with the lens (mm or degrees, as before, the
+    picture's guess prefilled), the relief (it was sent as `cut` whatever the author wanted) and the decimation; the route takes
+    `decimation`, and a rebuild keeps its own.
+- **The exposure audit:** 0 owed, 0 server-built jobs owed a run form (A13 struck).
+- **Checks:**
+  - offline 1145 passed under `full` and `open` (the threshold and the decimation reach their jobs);
+  - Vitest 930 passed (`rs9Forms.test`, the things store's threshold);
+  - typecheck, build and lint clean; settings, exposure, model-literal and agent-doc audits clean; API types regenerated;
+  - e2e 129/131 in a full run alone. The two failures were in *a final shot (D111)* and *the hybrid final (D184)*, on
+    `net::ERR_NO_BUFFER_SPACE` (Windows out of socket buffers after the day's runs); both passed alone. The 3D-prop, Look and set-from-
+    an-image scenarios now drive the new forms (screenshots `rs9-mesh-sheet`, `rs9-sample-form`, `rs9-set-image`).
+- **Found, not RS9's:** *the things of a picture set (D123)* fails when run on its own, on the committed code too (checked on
+  f7c591a's frontend, routes and spec). After the rename, the stage reloads and the set loses its selection, so *Make the things ▶* is
+  detached. It passes in full runs. To look at: a stage reload should keep the selection.
+- No GPU job.

@@ -13,6 +13,8 @@ import { ErrorBoundary } from '../frame/ErrorBoundary'
 import { HelpOverlay } from '../frame/HelpOverlay'
 import { ModelsSheet } from '../frame/ModelsSheet'
 import { CopyShotsSheet } from './shots/CopyShotsSheet'
+import { MeshSheet } from './bin/MeshSheet'
+import { SetImageSheet } from '../suites/stage/SetImageSheet'
 import { ProjectDialog } from '../frame/ProjectDialog'
 import { SettingsModal } from '../frame/SettingsModal'
 import { applyTheme } from '../frame/theme'
@@ -92,6 +94,8 @@ export function Shell() {
       <ModelsSheet />
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
       <CopyShotsSheet />{/* RS7d (D225): Copy to other shots… */}
+      <MeshSheet />{/* RS9 (A13): the Bin's Make a 3D prop… */}
+      <SetImageSheet onMake={(a, b) => void import('../suites/stage/stageStore').then((m) => m.useStage.getState().makeImageSet(a, b))} />{/* RS9 (A18) */}
       <AskDialog />
       <LicencePrompt />{/* D199: asked once at startup */}
       <KeyHosts />

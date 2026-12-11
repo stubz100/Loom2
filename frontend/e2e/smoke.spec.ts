@@ -1196,10 +1196,12 @@ test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fak
   }
   await starts()
   await page.locator('.ctx-menu button.item', { hasText: 'Make a 3D prop…' }).click()
-  const dialog = page.locator('.modal.ask')
-  await expect(dialog).toContainText(/Pixal3D/)
+  const dialog = page.locator('[data-testid="mesh-sheet"]')                                                // RS9 (A13): its run form first
+  await expect(dialog.locator('[data-testid="mesh-run-form"]')).toContainText(/Pixal3D/)
   await expect(dialog).toContainText(/min/)                                                                 // the cost, before the job is queued
-  await dialog.locator('button.primary').click()
+  await expect(dialog.locator('.run-row[data-field="faces"] input')).toHaveValue('50000')                  // the declared default (T8)
+  await page.screenshot({ path: 'node_modules/.e2e/rs9-mesh-sheet.png' })
+  await page.locator('[data-testid="mesh-go"]').click()
   type Mesh = AssetLite & { kind: string; parents: string[]; lineage_kind: string | null; thumb_status: string; params: { licences: Record<string, string>; format: string } }
   type JobLite = { id: string; status: string; progress_text: string | null; error: string | null; log_tail: string[]; recipe: { kind: string } }
   const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.recipe?.kind === 'image_to_mesh')
@@ -1221,8 +1223,9 @@ test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fak
   // proto01_UIcast CF8: the loose mesh becomes a Cast prop from its editor — the model its, the picture it was made from its hero, the object bound
   await page.locator('.w-insp button[data-verb="cast-prop"]').click()
   await page.locator('.ctx-menu button.item', { hasText: 'New prop…' }).click()
-  await dialog.locator('input').fill('Lamp')
-  await dialog.locator('button.primary').click()
+  const ask = page.locator('.modal.ask')
+  await ask.locator('input').fill('Lamp')
+  await ask.locator('button.primary').click()
   await expect(page.locator('.toast', { hasText: 'Lamp is a World prop' })).toBeVisible()
   type PropLite = { id: string; name: string; cls: string; versions: { model_asset_id: string | null; hero_asset_id: string | null }[] }
   const lamp = async () => (await api<{ items: PropLite[] }>('GET', '/story/profiles')).items.find((p) => p.name === 'Lamp')
@@ -1659,6 +1662,9 @@ test('a world\'s look (SY0, B2a): the Look adds a style written in its Inspector
   type WorldLite = { revision: number; styles: { id: string; name: string; fragment: string; group_id: string | null }[] }
   await expect.poll(async () => (await api<WorldLite>('GET', '/story/world')).styles.find((x) => x.name === sname)?.fragment, { timeout: 10_000 }).toBe('ink and wash storyboard, loose brush')
   // D90 (02 §4.1): Make a sample image — one job on the swatch model into the style's own group, whose cover becomes the style's face
+  await expect(insp.locator('[data-testid="sample-run-form"] .run-row[data-field="seed"] input')).toHaveValue('90')   // RS9 (A5): its run form, the first sample at 90
+  await insp.locator('[data-testid="sample-run-form"]').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'node_modules/.e2e/rs9-sample-form.png' })
   await insp.locator('button', { hasText: 'Make a sample image' }).click()
   await expect(page.locator('.style-grid .style-tile.active .face img')).toBeVisible({ timeout: 45_000 })
   const style = (await api<WorldLite>('GET', '/story/world')).styles.find((x) => x.name === sname)!
@@ -3311,19 +3317,22 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   await expect(page.locator('.ctx-menu')).toHaveCount(0)
   await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()                          // a third time: the corner button
   await corner.click()
-  const ask = page.locator('.modal.ask')                                                                                      // D123: the lens is asked first
+  const ask = page.locator('[data-testid="set-image-sheet"]')                                                                // D123: the lens is asked first; RS9 (A18): with the relief and the decimation
   await expect(ask).toContainText("A set from this image — the picture's lens")
+  await expect(ask.locator('[data-testid="set-image-form"] .run-row[data-field="decimation"] input')).toHaveValue('2')      // the fit's declared default
+  await page.screenshot({ path: 'node_modules/.e2e/rs9-set-image.png' })
   await page.keyboard.press('Escape')                                                                                         // cancelled: nothing queued
   await expect(ask).toHaveCount(0)
   await page.waitForTimeout(300)
   expect((await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'image_to_set').length).toBe(setJobsBefore)
   await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()
   await corner.click()
-  await ask.locator('input').fill('5 mm wide')                                                                                // not a lens: said, and asked again
+  const lensIn = ask.locator('input[aria-label="the picture\'s lens"]')
+  await lensIn.fill('5 mm wide')                                                                                              // not a lens: said, and asked again
   await ask.locator('button.primary').click()
-  await expect(ask).toContainText('"5 mm wide" is not a lens')                                                             // said in the question asked again
-  await expect(ask.locator('input')).toHaveValue('5 mm wide')
-  await ask.locator('input').fill('')                                                                                         // empty: MoGe reads it
+  await expect(ask).toContainText('"5 mm wide" is not a lens')                                                             // said in the sheet, still open
+  await expect(lensIn).toHaveValue('5 mm wide')
+  await lensIn.fill('')                                                                                                       // empty: MoGe reads it
   await ask.locator('button.primary', { hasText: 'Make the set' }).click()                                                    // the job through the fake engine
   await expect(bin.locator('.bin-bar .picking')).toHaveCount(0)                                                                // the pick ends with it
   const row = page.locator('.outl-row[data-row="object"]', { has: page.locator('.kind', { hasText: 'set' }) })

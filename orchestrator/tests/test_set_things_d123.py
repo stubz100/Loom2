@@ -252,6 +252,10 @@ def test_routes(tmp_path: Path):
         job = cl.get(f"/jobs/{r.json()['job_id']}").json()
         assert job["recipe"]["kind"] == "segment" and job["recipe"]["mode"] == "points" and job["recipe"]["document_id"] == r.json()["document_id"]
         assert job["recipe"]["points"] == [{"x": 128, "y": 100, "label": 1}, {"x": 10, "y": 120, "label": 0}] and job["origin"]["surface"] == "set_thing_find"
+        assert job["recipe"]["threshold"] == 0.5                                                                   # RS9 (A23): none set — the segment's default
+        sure = cl.post(f"{base}/find", json={"points": [{"x": 128, "y": 100}], "threshold": 0.3})
+        assert cl.get(f"/jobs/{sure.json()['job_id']}").json()["recipe"]["threshold"] == 0.3                         # the sheet's "how sure"
+        assert cl.post(f"{base}/find", json={"points": [{"x": 128, "y": 100}], "threshold": 1.5}).status_code == 422
         assert cl.post(base, json={"name": "Crate"}).status_code == 422                                              # nothing found yet
         svc.require_documents().get(r.json()["document_id"]).selection = np.where(box, 255, 0).astype(np.uint8)
         kept = cl.post(base, json={"name": "Crate", "points": [{"x": 128, "y": 100}]})

@@ -990,6 +990,7 @@ class PlaceThingPoint(BaseModel):
 
 class PlaceThingFind(BaseModel):
     points: list[PlaceThingPoint] = Field(min_length=1, max_length=32)
+    threshold: float | None = Field(None, ge=0.0, le=1.0, description="RS9 (A23): how sure SAM 3 must be of what it finds — lower takes more, higher less (the segment's `threshold`); none: its default.")
 
 
 class PlaceThingFound(BaseModel):
@@ -1021,7 +1022,8 @@ async def profile_set_thing_find(svc: Svc, pid: str, vid: str, body: PlaceThingF
     try:
         od = await asyncio.to_thread(ensure_document, StoryStore(ws), svc.require_documents(), cat, pid, vid)
         points = check_points([x.model_dump() for x in body.points], od.doc.w, od.doc.h)
-        jobs = q.submit({"kind": "segment", "mode": "points", "points": points, "op": "replace", "document_id": od.doc.id},
+        jobs = q.submit({"kind": "segment", "mode": "points", "points": points, "op": "replace", "document_id": od.doc.id,
+                         **({"threshold": body.threshold} if body.threshold is not None else {})},
                         origin=JobOrigin(suite="story", surface=FIND_SURFACE, ref=pid, payload={"version": vid}))
     except (KeyError, ValueError) as e:
         raise _thing_error(e) from e

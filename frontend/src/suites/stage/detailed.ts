@@ -19,6 +19,10 @@ export interface Detailed {
   /** A hand preset as `extra` turns of that hand's finger bones (by the rig's own bone names); `curl` scales it (S2's rest hand), `spread`
    *  fans the fingers at their knuckles and `thumb` opens the thumb from the palm, in degrees (CS2). */
   handPreset: (side: 'r' | 'l', preset: HandPreset, curl?: number, spread?: number, thumb?: number) => Record<string, number[]>
+  /** D229: a hand posed freely, as `extra` — the wrist bone turned on its rest about the hand's own axes (`roll` about the wrist-to-knuckles
+   *  line, `flex` toward the palm, `dev` toward the thumb, degrees) and each finger curled by its share of the fist (0 flat … 1 a fist), the
+   *  fingers fanned by `spread` and the thumb opened by `thumb` (degrees, as handPreset). Fitted to the A-pose's hands (stanceHands.ts). */
+  handPose: (side: 'r' | 'l', pose: HandPose) => Record<string, number[]>
   /** D101: markers on the mannequin's hands and feet for the pose pass (null when the rig has no fingers): COCO-WholeBody's feet (left big
    *  toe, small toe, heel, then the right's), OpenPose's 21 points per hand. */
   wholebody: { feet: THREE.Object3D[]; left: THREE.Object3D[]; right: THREE.Object3D[] } | null
@@ -48,6 +52,9 @@ const CURL: Record<HandPreset, Record<Finger, [number, number, number]>> = {
   grip: { thumb: [25, 30, 20], index: [55, 65, 35], middle: [55, 65, 35], ring: [55, 65, 35], pinky: [55, 65, 35] },
   pinch: { thumb: [35, 30, 25], index: [40, 45, 25], middle: [15, 20, 10], ring: [18, 22, 12], pinky: [20, 25, 12] },
 }
+
+/** D229: a hand's free pose (Detailed.handPose). */
+export interface HandPose { roll: number; flex: number; dev: number; spread: number; thumb: number; curl: Record<(typeof FINGER_NAMES)[number], number> }
 
 /** The rig's own name of a finger joint (k = 1 knuckle … 3 tip joint). */
 export function fingerBone(rig: RigName, side: 'r' | 'l', finger: Finger, k: number): string {
@@ -282,6 +289,44 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     }
     return out
   }
+  // D229: the wrist's own axes in the hand bone's rest frame — along the hand (the wrist to the knuckles), across it (toward the thumb) and
+  // the palm's normal — for a hand posed freely
+  const wristAxes = new Map<'r' | 'l', { bone: THREE.Object3D; along: THREE.Vector3; across: THREE.Vector3; normal: THREE.Vector3 }>()
+  for (const side of ['r', 'l'] as const) {
+    const hand = part(side === 'r' ? 'r_hand' : 'l_hand')
+    const b = (f: Finger, k: number) => bones.get(norm(fingerBone(rig, side, f, k)))
+    const i1 = b('index', 1), p1 = b('pinky', 1), m1 = b('middle', 1), t1 = b('thumb', 1)
+    if (!i1 || !p1) continue
+    const along = (m1 ? inFig(m1) : inFig(i1).lerp(inFig(p1), 0.5)).sub(inFig(hand)).normalize()
+    const across = inFig(i1).sub(inFig(p1)); across.addScaledVector(along, -across.dot(along)).normalize()
+    if (t1 && inFig(t1).sub(inFig(hand)).dot(across) < 0) across.negate()
+    const normal = (side === 'r' ? across.clone().cross(along) : along.clone().cross(across)).normalize()
+    const inv = rotIn(hand).invert()
+    wristAxes.set(side, { bone: hand, along: along.applyQuaternion(inv), across: across.applyQuaternion(inv), normal: normal.applyQuaternion(inv) })
+  }
+  const handPose = (side: 'r' | 'l', pose: HandPose) => {
+    const out: Record<string, number[]> = {}
+    for (const f of FINGER_NAMES) for (const k of [1, 2, 3]) {
+      const bone = bones.get(norm(fingerBone(rig, side, f, k)))
+      const axis = bone && curlAxis.get(bone.name)
+      if (!bone || !axis) continue
+      const fan = k === 1 ? fanAxis.get(bone.name) : undefined
+      const open = f === 'thumb' ? pose.thumb : (FAN[f] * pose.spread) / 2
+      const q = new THREE.Quaternion().setFromAxisAngle(axis, rad(CURL.fist[f][k - 1] * (pose.curl[f] ?? 0)))
+      if (fan && open) q.premultiply(new THREE.Quaternion().setFromAxisAngle(fan, rad(side === 'r' ? -open : open)))
+      const e = new THREE.Euler().setFromQuaternion(q, 'YXZ')
+      out[bone.name] = [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)
+    }
+    const w = wristAxes.get(side)
+    if (w && (pose.roll || pose.flex || pose.dev)) {
+      const q = new THREE.Quaternion().setFromAxisAngle(w.along, rad(pose.roll))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(w.across, rad(pose.flex)))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(w.normal, rad(pose.dev)))
+      const e = new THREE.Euler().setFromQuaternion(q, 'YXZ')
+      out[w.bone.name] = [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)
+    }
+    return out
+  }
   // S2: the hands at rest — the character's (relaxed unless its body says), never the GLB's flat, fanned hand; a key's finger turns win
   const rest = size.handRest ?? { preset: 'relaxed' as HandPreset, curl: 1 }
   Object.assign(restHand, handPreset('r', rest.preset, rest.curl, rest.spread ?? 0, rest.thumb ?? 0), handPreset('l', rest.preset, rest.curl, rest.spread ?? 0, rest.thumb ?? 0))
@@ -390,5 +435,5 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     for (const m of clayHands) m.visible = on
   }
   follow(J)
-  return { object, bones, follow, handPreset, wholebody, handsOnly, clayHands }
+  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands }
 }

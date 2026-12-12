@@ -193,3 +193,46 @@ its size. Two fixes came from it:
 The chains then run from the wrist to the fingertips, and the hand size goes from 17.3 to 20.0 cm.
 
 ![before](img/fd4-before.jpg) ![after](img/fd4-after.jpg)
+
+## 10. The guide in the reference's stance (D229)
+
+The author, 2026-12-12: *it's the same thing with the Wan Animate guide, the skeleton is not fitting the image, the hands are rotated
+and not mapping to the fingers.*
+
+**Measured on char01.** The guide's A-pose frame was compared with SDPose's read through the onion skin's own fit (the nose and the
+ankles).
+
+- **The body.** The shoulders sat at 18 % of nose-to-ankle, against the picture's 11 %, up to 55 px off. The bench rendered a portrait
+  frame through a 35 mm lens: a 75° vertical view from 1.5 m. The shell's face points in front of the skeleton made it worse: 0.181 with
+  the shell, 0.139 without, and 0.121 on a 200 mm lens.
+- **The hands.** The stance set the arms' angles but never the forearm's turn or the fingers. The guide drew the rest hands (*relaxed*)
+  edge-on, with the knuckles 0.22 palm lengths wide against 0.58 and the thumb on the inner side, over palms that face the camera, open.
+  The fingertips were 38–128 px off.
+
+![the guide against the picture](img/guide-vs-picture.jpg)
+
+The author's answers: the fitted hands apply **only in the reference's stance**, and **both** the bench's guide and Test in motion use
+**a long lens**.
+
+**What was built.**
+
+- **Long lens.** `turnTest.GUIDE_LENS_MM = 200` for the bench's guide and Test in motion's turn.
+- **A free hand pose.** `detailed.ts` `handPose`: the wrist bone turned about the hand's own axes, each finger curled by its share of the
+  fist, the spread and the thumb.
+- **The fit.** `stanceHands.ts` fits those ten numbers per hand to the picture's 21 points, as seen from the front. It compares the hand's
+  own shape, laid on its wrist and scaled by its palm, by coordinate descent from four wrist turns. It runs in the page in under half a
+  second and is cached per body and read.
+- **Where it applies.** The fit becomes the pose's `extra` for the guide's A-pose frame and for Test in motion's turn. The Body view's
+  shell overlay and its side view in the A-pose use it too. Shots keep *Hands at rest*.
+
+On char01 the fitted wrist turns are +89° and −97°, and the shape error drops from 0.52 / 0.37 to 0.006 / 0.007. Measured against the
+picture:
+
+| | Before | After |
+| --- | --- | --- |
+| body, worst point | 55 px off | 9 px |
+| fingertips | 38–128 px off | 2–8 px |
+| thumbs | on the inner side | on the outer side, as in the picture |
+| knuckle width | 0.22 palm lengths | 0.60 (picture 0.58 / 0.63) |
+
+![the bench](img/d229-lhand.jpg)

@@ -27,6 +27,7 @@ import type { HandShapes } from './clayHand'
 import { bindProxy, insideShell, sceneBind, setShellPoints, shellPictureFrame, stanceOf, type Proxy } from './proxy'
 import { foldCells, foldImage, type PictureFrameLite } from './foldMask'
 import { handsAt } from './benchHands'
+import { stanceHands } from './stanceHands'
 import { clearContent, loadOnce } from './gpu'
 import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, handSide, pointName, ROWS, seen, setLocked, unlock, type PointKey, type Points, type RowKey, type XY } from './skeleton'
 import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, setUi, ui, useUi } from './benchState'
@@ -95,7 +96,8 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
           const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
           plain.forEach((m) => m.updateMatrixWorld(true))
           outside = JOINTS.filter((j) => !insideShell(plain, fig.joints[j].getWorldPosition(new THREE.Vector3())))
-          await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }))   // the hand rig's hands, where scenes draw them
+          const own = (await stanceHands(body, points))?.extra ?? null                // D229: in the reference's stance, the reference's own hands
+          await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }), own)   // the hand rig's hands, where scenes draw them
         } else {
           const { mannequinClone } = await import('./motion/mannequins')
           const { root, rig } = await mannequinClone(body.figure ?? 'female', clay)
@@ -510,8 +512,9 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
           if (feet) px.feet(feet)
           const handMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a })                 // the hand rig's hands, where scenes draw them
           const d = await handsAt(body, fig, handMat)
+          const own = tryPose === 'stance' ? (await stanceHands(body, points))?.extra ?? null : null   // D229: the A-pose with the reference's own hands
           if (!live) return
-          d.follow(fig.joints, tryHands(tryPose, d))
+          d.follow(fig.joints, own ?? tryHands(tryPose, d))
         }).catch(() => undefined)
       } else {
         setOutside([])
@@ -568,11 +571,13 @@ function GuidePane({ body, stance, refId, points, shell }: { body: Body; stance:
           blobs = (await renderTurn(body, 24, 12, w, h, undefined, points as never, shell)).blobs
         } else {
           const { StageEngine } = await import('./engine')
-          const H = body.height_m, vfov = 2 * Math.atan((36 / (w / h)) / 2 / 35), dist = H / (0.7 * 2 * Math.tan(vfov / 2))
-          const cam: StageCamera = { id: 'cam', name: 'Guide', pos: [0, H * 0.55, dist], target: [0, H * 0.5, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }
+          const { GUIDE_LENS_MM } = await import('./turnTest')                  // D229: a long lens, as the A-pose picture is
+          const H = body.height_m, vfov = 2 * Math.atan((36 / (w / h)) / 2 / GUIDE_LENS_MM), dist = H / (0.7 * 2 * Math.tan(vfov / 2))
+          const cam: StageCamera = { id: 'cam', name: 'Guide', pos: [0, H * 0.55, dist], target: [0, H * 0.5, 0], roll: 0, focal_mm: GUIDE_LENS_MM, sensor_mm: 36 }
           const joints = motion === 'stance' ? stance : (POSES[motion].j as Record<string, number[]>)
+          const extra = motion === 'stance' ? ((await stanceHands(body, points))?.extra ?? {}) : {}   // D229: the reference's own hands in its stance
           const fig = { id: 'fig', kind: 'mannequin', name: 'figure', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
-            locked: false, visible: true, colour_id: 1, pose: { preset: motion === 'stance' ? 'stand' : motion, joints, extra: {} }, billboard: false, profile_id: null, version: null, body: body as never,
+            locked: false, visible: true, colour_id: 1, pose: { preset: motion === 'stance' ? 'stand' : motion, joints, extra }, billboard: false, profile_id: null, version: null, body: body as never,
             detail: body.figure ?? 'female', path: null, shadow_proxy: shell, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null } as unknown as StageObject
           const doc = { schema_version: 3, id: 'guide', name: 'guide', size: { w, h, fps: 12 }, objects: [fig], cameras: [cam], active_camera: 'cam', keyframes: { camera: {}, objects: {} },
             range: { start: 0, end: 0 }, passes: [], group_id: null, revision: 0, created_at: '', updated_at: '' } as unknown as StageDoc

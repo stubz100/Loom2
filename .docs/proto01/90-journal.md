@@ -19891,3 +19891,20 @@ start; no fault; the engine stopped after). Found and fixed:
 - with the wrist unsure the refit measured no palm (hand size unchanged): a point the closer read does not see now keeps the first read's.
 On char01 the fingers' chains then run from the wrist to the tips, and the hand size goes 0.871 → 1.003 (17.3 → 20.0 cm) — the clay hand
 had been smaller than the picture's. Vitest 944, lint clean, the four skeleton/shell scenarios alone 4/4.
+
+## 2026-12-12 09:30 — D229: the reference's stance carries its hands; the guide on a long lens (proto01_rig 01 §10)
+
+The author: the Wan Animate guide's skeleton does not fit the image, the hands are rotated and not on the fingers. Measured on char01 (a
+copy of stubz001; the guide's A-pose frame rendered in the page against SDPose's read, through the onion skin's nose-and-ankles fit):
+shoulders at 0.181 of nose-to-ankle against the picture's 0.110 (0.139 without the shell's face landmarks, 0.121 on a 200 mm lens — the
+bench's portrait frame through 35 mm saw 75° from 1.5 m); the hands the rest preset, edge-on (knuckles 0.22 palm lengths wide against
+0.58), the thumb inward, tips 38–128 px off. D229 recorded (the author: the reference's stance only; a long lens for both).
+- `turnTest.GUIDE_LENS_MM` 200 for the bench's guide and Test in motion's turn.
+- `detailed.ts` handPose (the wrist bone's turn about the hand's axes, each finger's share of the fist, spread, thumb).
+- `stanceHands.ts`: the ten numbers per hand fitted to the read's 21 points seen from the front (the shape on its wrist, scaled by its
+  palm; coordinate descent from four wrist turns; < 0.5 s in the page, cached) → the pose's `extra` for the guide's A-pose, the turn
+  test, the Body view's overlay and side A-pose; shots keep Hands at rest.
+On char01: wrist turns +89° / −97°, shape error 0.52 / 0.37 → 0.006 / 0.007; against the picture the body within 9 px (was 55), the
+fingertips 2–8 px (were 38–128), the thumbs on the picture's side, the knuckles 0.60 wide. Vitest 947 (3 new), build/typecheck/lint clean;
+e2e 132/133 alone — "Shots in the new shell" again (its second full-run failure today; passes alone; the header race needs another look).
+No GPU job (the guide is drawn in the page).

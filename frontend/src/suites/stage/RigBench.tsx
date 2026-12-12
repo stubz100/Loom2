@@ -17,12 +17,12 @@ import { CommandButton } from '../../frame/CommandButton'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useStory } from '../story/storyStore'
-import type { Body } from './body'
+import { resetPlaced, type Body, type End } from './body'
 import { mannequin, POSES, type Mannequin } from './builders'
 import { FINGERS, HIDDEN, type FingerName, type HandShapes } from './clayHand'
 import { HAND_PRESETS, makeDetailed, type HandPreset } from './detailed'
 import { HAND_EDGES } from './passes'
-import { bentFoot, bindProxy, FOOT_REACH, stanceOf, type FootShapes, type Proxy } from './proxy'
+import { bentFoot, bindProxy, FOOT_REACH, sceneBind, stanceOf, type FootShapes, type Proxy } from './proxy'
 import { clearContent, loadOnce } from './gpu'
 import { footOf, handOf, linked, moveAnkle, placeOffset, setClaw, setCount, setFinger, setFoot, type Side } from './rigEdit'
 import { setUi, useUi } from './benchState'
@@ -130,8 +130,8 @@ export function HandsPanes({ v, body }: { v: Version; body: Body }) {
         </div>
       </div>
       <div className="skel-pane guide" aria-label="the clay hand" data-testid="rig-clay-hand">
-        <span className="lab">{shape ? 'the clay hand · the guide\'s points' : 'the mannequin\'s hand · the guide\'s points'}</span>
-        <ClayHandView body={body} side={u.side} preset={u.preset as HandPreset} />
+        <span className="lab">{`${shape ? 'the clay hand' : 'the mannequin\'s hand'}${v.shell_asset_id ? ' on the shell\'s arm · the wrist ●' : ''} · the guide's points`}</span>
+        <ClayHandView body={body} side={u.side} preset={u.preset as HandPreset} shell={v.shell_asset_id ?? null} open={v.state === 'open'} />
         <div className="skel-motions" role="group" aria-label="the hand to try">
           {HAND_PRESETS.map((p) => <button key={p} type="button" className={u.preset === p ? 'active' : ''} onClick={() => setUi({ preset: p })}>{p}</button>)}
           <span className="sep" />
@@ -143,23 +143,70 @@ export function HandsPanes({ v, body }: { v: Version; body: Body }) {
 }
 
 /** The character's hand in 3D: the Detailed figure in its reference's stance, its own clay hand (or the mannequin's without a shape), the
- *  guide's 21 points and their chains, from the palm; orbited with the mouse. */
-function ClayHandView({ body, side, preset }: { body: Body; side: Side; preset: HandPreset }) {
+ *  guide's 21 points and their chains, from the palm; orbited with the mouse. FD3 (D228): on the shell's forearm as a scene binds it (its
+ *  hand folded into the wrist), the wrist a ball dragged where the hand should join the arm — a placement by hand (D183's joint offset,
+ *  right-click to reset it). */
+function ClayHandView({ body, side, preset, shell, open }: { body: Body; side: Side; preset: HandPreset; shell: string | null; open: boolean }) {
   const host = useRef<HTMLDivElement>(null)
-  const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; orbit: OrbitControls; content: THREE.Group } | null>(null)
+  const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; orbit: OrbitControls; content: THREE.Group; wrist: THREE.Mesh | null; fig: Mannequin | null; px: Proxy | null; framed: string | null } | null>(null)
+  const glb = useRef<{ id: string; p: Promise<THREE.Object3D> } | null>(null)
   const points = useStory((s) => s.version()?.body_points ?? null)
+  const bodyRef = useRef(body); useEffect(() => { bodyRef.current = body }, [body])
+  const sideRef = useRef(side); useEffect(() => { sideRef.current = side }, [side])
+  const openRef = useRef(open); useEffect(() => { openRef.current = open }, [open])
   useEffect(() => {
     const el = host.current!
     const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); el.appendChild(r.domElement)
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d1e22)
     scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.5)); const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(1, 2, 3); scene.add(key)
     const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20), orbit = new OrbitControls(cam, r.domElement), content = new THREE.Group(); scene.add(content)
-    world.current = { r, scene, cam, orbit, content }
+    const w: NonNullable<typeof world.current> = { r, scene, cam, orbit, content, wrist: null, fig: null, px: null, framed: null }
+    world.current = w
     let raf = 0
     const loop = () => { raf = requestAnimationFrame(loop); r.render(scene, cam) }
     const fit = () => { const b = el.getBoundingClientRect(); r.setSize(b.width, b.height, false); cam.aspect = b.width / Math.max(1, b.height); cam.updateProjectionMatrix() }
     const ro = new ResizeObserver(fit); ro.observe(el); fit(); loop()
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); clearContent(content); orbit.dispose(); r.dispose(); r.forceContextLoss(); r.domElement.remove(); world.current = null }   // review K61 (V82)
+    // FD3: the wrist dragged on the view's plane — written as the wrist's offset from the fitted body, in its parent's frame (D183)
+    const ray = new THREE.Raycaster(), plane = new THREE.Plane(), hit = new THREE.Vector3()
+    let drag: { from: THREE.Vector3; start: [number, number]; moved: boolean } | null = null
+    const ndc = (e: PointerEvent | MouseEvent) => { const b = r.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1) }
+    const onWrist = (e: PointerEvent | MouseEvent) => { if (!w.wrist) return false; ray.setFromCamera(ndc(e), cam); return ray.intersectObject(w.wrist, false).length > 0 }
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || !openRef.current || !w.wrist || !onWrist(e)) return
+      drag = { from: w.wrist.position.clone(), start: [e.clientX, e.clientY], moved: false }
+      plane.setFromNormalAndCoplanarPoint(cam.getWorldDirection(new THREE.Vector3()), w.wrist.position)
+      orbit.enabled = false; r.domElement.setPointerCapture(e.pointerId)
+    }
+    const move = (e: PointerEvent) => {
+      if (!drag || !w.wrist) return
+      if (!drag.moved && Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]) < 3) return
+      drag.moved = true; ray.setFromCamera(ndc(e), cam)
+      if (ray.ray.intersectPlane(plane, hit)) w.wrist.position.copy(hit)
+    }
+    const up = (e: PointerEvent) => {
+      if (!drag) return
+      const d = drag; drag = null; orbit.enabled = true
+      if (r.domElement.hasPointerCapture(e.pointerId)) r.domElement.releasePointerCapture(e.pointerId)
+      const marker = w.fig?.markers[sideRef.current === 'r' ? 4 : 7], parent = marker?.parent
+      if (!d.moved || !w.wrist || !parent) return
+      parent.updateMatrixWorld(true)
+      const delta = parent.worldToLocal(w.wrist.position.clone()).sub(parent.worldToLocal(d.from.clone()))
+      const k = `${sideRef.current}_wrist` as End, b = bodyRef.current, was = b.joint_offsets?.[k] ?? [0, 0, 0]
+      const next = [was[0] + delta.x, was[1] + delta.y, was[2] + delta.z].map((x) => Math.max(-0.6, Math.min(0.6, +x.toFixed(4))))
+      saveBody({ ...b, joint_offsets: { ...(b.joint_offsets ?? {}), [k]: next } })
+    }
+    const menu = (e: MouseEvent) => {
+      const k = `${sideRef.current}_wrist` as End
+      if (!onWrist(e) || !openRef.current || !bodyRef.current.joint_offsets?.[k]) return
+      showMenu(e, [{ label: `Reset the ${sideRef.current === 'r' ? 'right' : 'left'} wrist`, run: () => saveBody(resetPlaced(bodyRef.current, k)) }])
+    }
+    r.domElement.addEventListener('pointerdown', down); r.domElement.addEventListener('pointermove', move); r.domElement.addEventListener('pointerup', up); r.domElement.addEventListener('contextmenu', menu)
+    ;(window as unknown as { __loom2RigHand?: unknown }).__loom2RigHand = { screen: (): [number, number] | null => {   // the driver's: the wrist's place on the page
+      if (!w.wrist) return null
+      const b = r.domElement.getBoundingClientRect(), q = w.wrist.position.clone().project(cam)
+      return [b.left + ((q.x + 1) / 2) * b.width, b.top + ((1 - q.y) / 2) * b.height] } }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); r.domElement.removeEventListener('pointerdown', down); r.domElement.removeEventListener('pointermove', move); r.domElement.removeEventListener('pointerup', up); r.domElement.removeEventListener('contextmenu', menu)
+      w.px?.dispose(); clearContent(content); orbit.dispose(); r.dispose(); r.forceContextLoss(); r.domElement.remove(); world.current = null }   // review K61 (V82)
   }, [])
   useEffect(() => {
     const w = world.current
@@ -172,29 +219,47 @@ function ClayHandView({ body, side, preset }: { body: Body; side: Side; preset: 
       const fig = mannequin(clay, POSES.stand, stance, body)
       const g = new THREE.Group(); g.add(fig.root); g.updateMatrixWorld(true)
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
-      const { root, rig } = await mannequinClone(body.figure ?? 'female', clay)
+      const model = shell ? await loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene)).catch(() => null) : null
+      const starter = await mannequinClone(body.figure ?? 'female', clay).catch(() => null)   // no starter set (the e2e's fake): the shell and its wrist alone
       if (!live) return
-      const d = makeDetailed(root, rig, fig.joints.root.parent!, fig.joints, fig.limbs, { hands: body.hands, feet: body.feet, head: body.head, sole: body.sole, handRest: body.hand_rest, feetOut: body.feet_out, handShape: handsOf(body) })
-      d.handsOnly(true)
-      d.follow(fig.joints, { ...d.handPreset('r', preset), ...d.handPreset('l', preset) }); g.updateMatrixWorld(true)
-      const marks = side === 'r' ? d.wholebody?.right : d.wholebody?.left
+      // FD3: the shell's forearm as a scene binds it (its hand folded into the wrist), see-through — the clay hand drawn where the scenes draw it
+      const px = model ? bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, sceneBind(body, stance, points as never, fig.markers)) : null
+      const d = starter ? makeDetailed(starter.root, starter.rig, fig.joints.root.parent!, fig.joints, fig.limbs, { hands: body.hands, feet: body.feet, head: body.head, sole: body.sole, handRest: body.hand_rest, feetOut: body.feet_out, handShape: handsOf(body) }) : null
+      if (d) { d.handsOnly(true); d.follow(fig.joints, { ...d.handPreset('r', preset), ...d.handPreset('l', preset) }) }
+      g.updateMatrixWorld(true)
+      const marks = side === 'r' ? d?.wholebody?.right : d?.wholebody?.left
+      w.px?.dispose(); w.px = px
       clearContent(w.content); w.content.add(g)                                 // review K61: the last hand, its points and chains freed
-      if (!marks) return
-      const pts = marks.map((m) => m.getWorldPosition(new THREE.Vector3()))
-      const dotMat = new THREE.MeshBasicMaterial({ color: 0x3a8bff, depthTest: false }), offMat = new THREE.MeshBasicMaterial({ color: 0x666b77, depthTest: false })
-      pts.forEach((p, i) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.003, 8, 6), marks[i].userData.hidden ? offMat : dotMat); s.position.copy(p); s.renderOrder = 10; w.content.add(s) })
-      const seg: number[] = []; for (const [a, b] of HAND_EDGES) if (!marks[b].userData.hidden) seg.push(...pts[a].toArray(), ...pts[b].toArray())
-      const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)), new THREE.LineBasicMaterial({ color: 0xffc94a, depthTest: false })); lines.renderOrder = 9; w.content.add(lines)
-      // D191: framed on the palm — the wrist and the knuckles, which no preset moves (a fist had pulled the camera into the fingers)
+      w.fig = fig; w.wrist = null
+      if (px) for (const m of px.meshes) { m.material = new THREE.MeshLambertMaterial({ color: 0x9aa0ab, transparent: true, opacity: 0.2, depthWrite: false }); w.content.add(m) }
+      const wristAt = fig.markers[side === 'r' ? 4 : 7].getWorldPosition(new THREE.Vector3())
+      if (px) {                                                                  // FD3: the skeleton's wrist, dragged where the hand should join the arm
+        const k = `${side}_wrist` as End
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.006, 14, 10), new THREE.MeshBasicMaterial({ color: body.joint_offsets?.[k] ? 0xe8c46a : 0x8fd3a8, depthTest: false }))
+        ball.position.copy(wristAt); ball.renderOrder = 11; w.content.add(ball); w.wrist = ball
+      }
+      const pts = marks?.map((m) => m.getWorldPosition(new THREE.Vector3())) ?? null
+      if (marks && pts) {
+        const dotMat = new THREE.MeshBasicMaterial({ color: 0x3a8bff, depthTest: false }), offMat = new THREE.MeshBasicMaterial({ color: 0x666b77, depthTest: false })
+        pts.forEach((p, i) => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.003, 8, 6), marks[i].userData.hidden ? offMat : dotMat); s.position.copy(p); s.renderOrder = 10; w.content.add(s) })
+        const seg: number[] = []; for (const [a, b] of HAND_EDGES) if (!marks[b].userData.hidden) seg.push(...pts[a].toArray(), ...pts[b].toArray())
+        const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)), new THREE.LineBasicMaterial({ color: 0xffc94a, depthTest: false })); lines.renderOrder = 9; w.content.add(lines)
+      }
+      // D191: framed on the palm — the wrist and the knuckles, which no preset moves (a fist had pulled the camera into the fingers); framed
+      // once per side and figure, so a drag keeps the author's orbit; without the mannequin's hand, on the wrist from the front
+      const framing = `${side}/${body.figure}/${body.height_m}/${!!pts}`
+      if (w.framed === framing) return
+      w.framed = framing
+      if (!pts) { w.cam.position.copy(wristAt).add(new THREE.Vector3(0, 0, 0.45)); w.cam.up.set(0, 1, 0); w.orbit.target.copy(wristAt); w.orbit.update(); return }
       const palm = pts[0].distanceTo(pts[9])
       const centre = pts[0].clone().lerp(pts[9], 0.9)
       const normal = pts[5].clone().sub(pts[17]).cross(pts[9].clone().sub(pts[0])).normalize()
       if (side === 'l') normal.negate()
-      const reach = Math.max(0.2, palm * 4.6)
+      const reach = Math.max(0.2, palm * (px ? 6 : 4.6))                       // on the shell: back a little, the cuff in view
       w.cam.position.copy(centre).addScaledVector(normal, reach); w.cam.up.set(0, 1, 0); w.orbit.target.copy(centre); w.orbit.update()
     })().catch(() => undefined), 120)
     return () => { live = false; window.clearTimeout(t) }
-  }, [body, side, preset, points])
+  }, [body, side, preset, points, shell])
   return <div ref={host} className="skel-3d" data-testid="rig-hand-3d" />
 }
 

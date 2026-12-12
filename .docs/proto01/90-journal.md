@@ -19829,3 +19829,20 @@ The author: build FD1, FD2 and FD5 first, the plain wheel → D227 recorded befo
 - FD5: B1 the Hands / Feet empty line below the label; B2 *none made yet* across the row; B3 *Start from a plain foot* in the shoe pane.
 On char01 (a copy of stubz001) *L hand* frames the hand at ×4.8: 229 × 289 screen px instead of 44 × 56. Vitest 939 (7 new), typecheck,
 build, lint clean in the changed files; e2e 133/133 alone (a new D227 scenario, the RG3 scenario's hand picture zooms). No GPU job.
+
+## 2026-12-12 08:06 — D228 FD3: the skeleton bench shows the shell as scenes bind it (proto01_rig 01 §8)
+
+The author: continue with FD3, then FD4 → D228 recorded before the work.
+- The Body view's *Shell* look (the overlay and the side view) binds the shell with the scene's options (`proxy.ts` sceneBind: hands
+  folded, own feet rigged) and draws the hand rig's hands at the wrists (`benchHands.ts`, as engine.ts dressShell).
+- The fold tinted over the picture's hands — `handRegion` through `shellPictureFrame` (`foldMask.ts`), the very predicate the shell is
+  folded by; it follows a dragged hand point.
+- The side view's try row *A-pose · fist · wave · step* (the shell bent in place; joints hidden and not placed while a try shows; the
+  wave on the left arm, the side the view sees).
+- The Hands view's 3D pane: the clay hand on the shell's see-through forearm, the wrist a ball dragged → D183's `r_wrist`/`l_wrist`
+  offset, right-click resets; the shell and the wrist show without the mannequin's starter set too (the e2e's fake has none).
+- On char01: the scene's clay hand is smaller than the picture's and curled the other way, at the skeleton's wrist; the fold reaches
+  past the fingers and into the cuff.
+Vitest 942 (3 new: the fold), typecheck/build/lint clean in the changed files; e2e 132/133 alone — "Shots in the new shell" failed on the
+header's race again (the shot picked on Clay's rail, Shots' header the previous one) and passed alone; the shells-only scenario covers
+the try (nothing placed) and the hand view's wrist (placed, reset). No GPU job.

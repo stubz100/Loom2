@@ -21,10 +21,12 @@ import { Help } from '../../frame/Help'
 import { askConfirm, useSession } from '../../store/session'
 import { fitBlocked, shellBlocked, shellFromArmsDown, useStory, versionPointsOfShell } from '../story/storyStore'
 import { DEFAULT_BODY, ENDS, placedCount, rangeOf, resetPlaced, type Body, type End } from './body'
-import { JOINTS, mannequin, POSE_NAMES, POSES, type Joint, type Mannequin } from './builders'
+import { applyPose, JOINTS, mannequin, POSE_NAMES, POSES, type Joint, type Mannequin } from './builders'
 import { HAND_PRESETS, makeDetailed } from './detailed'
 import type { HandShapes } from './clayHand'
-import { bindProxy, insideShell, setShellPoints, stanceOf, type Proxy } from './proxy'
+import { bindProxy, insideShell, sceneBind, setShellPoints, shellPictureFrame, stanceOf, type Proxy } from './proxy'
+import { foldCells, foldImage, type PictureFrameLite } from './foldMask'
+import { handsAt } from './benchHands'
 import { clearContent, loadOnce } from './gpu'
 import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, handSide, pointName, ROWS, seen, setLocked, unlock, type PointKey, type Points, type RowKey, type XY } from './skeleton'
 import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, setUi, ui, useUi } from './benchState'
@@ -62,9 +64,11 @@ function figureJoints(body: Body, stance: Record<string, number[]>): { joints: R
 
 /** D140: the shell (or the Detailed figure) in x-ray over the picture — rendered offscreen through an orthographic camera fitted to the
  *  picture by the nose and the ankles (the shell is made front-on from it), as an image under the points — and the joints the shell's
- *  volume does not hold. Nothing while the look is none or there is no map. */
-function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, shell: string | null, map: ReturnType<typeof pictureMap>, w: number, h: number, points: Points | null): { url: string | null; outside: Joint[] } {
-  const [state, setState] = useState<{ url: string | null; outside: Joint[]; key: string }>({ url: null, outside: [], key: '' })
+ *  volume does not hold. Nothing while the look is none or there is no map. FD3 (D228): the shell bound as a scene binds it (shellBind) —
+ *  its hands folded into the wrists and the Detailed mannequin's hands drawn there, its own feet rigged — and its picture frame returned,
+ *  for the fold drawn over the picture's hands. */
+function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, shell: string | null, map: ReturnType<typeof pictureMap>, w: number, h: number, points: Points | null): { url: string | null; outside: Joint[]; frame: PictureFrameLite | null } {
+  const [state, setState] = useState<{ url: string | null; outside: Joint[]; key: string; frame: PictureFrameLite | null }>({ url: null, outside: [], key: '', frame: null })
   const active = !!map && (look === 'figure' || (look === 'shell' && !!shell))
   const key = active ? `${look}/${shell}/${w}x${h}` : ''
   useEffect(() => {
@@ -81,14 +85,17 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
         const fig = mannequin(clay, POSES.stand, stance, body)
         const g = new THREE.Group(); g.add(fig.root); scene.add(g); g.updateMatrixWorld(true)
         fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
-        let outside: Joint[] = []
+        let outside: Joint[] = [], frame: PictureFrameLite | null = null
         if (look === 'shell' && shell) {
           const gltf = await new GLTFLoader().loadAsync(api.assetUrl(shell))
-          const px = bindProxy(gltf.scene, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, points, markers: fig.markers })
+          const opts = sceneBind(body, stance, points, fig.markers)
+          frame = shellPictureFrame(gltf.scene, g, fig.joints.root, opts)
+          const px = bindProxy(gltf.scene, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, opts)
           for (const m of px.meshes) { m.material = clay; scene.add(m) }
           const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
           plain.forEach((m) => m.updateMatrixWorld(true))
           outside = JOINTS.filter((j) => !insideShell(plain, fig.joints[j].getWorldPosition(new THREE.Vector3())))
+          await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }))   // the hand rig's hands, where scenes draw them
         } else {
           const { mannequinClone } = await import('./motion/mannequins')
           const { root, rig } = await mannequinClone(body.figure ?? 'female', clay)
@@ -102,13 +109,14 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
         const blob: Blob = await new Promise((res) => r.domElement.toBlob((b) => res(b!), 'image/png'))
         if (!live) return
         const url = URL.createObjectURL(blob)
-        setState((old) => { if (old.url) URL.revokeObjectURL(old.url); return { url, outside, key } })
+        setState((old) => { if (old.url) URL.revokeObjectURL(old.url); return { url, outside, key, frame } })
       } catch { /* no shell or no starter set: the points alone */ } finally { r.dispose(); r.forceContextLoss() }
     })(), 150)
     return () => { live = false; window.clearTimeout(t) }
   }, [active, key, body, stance, look, shell, map, w, h, points])
-  return active && state.key === key ? { url: state.url, outside: state.outside } : { url: null, outside: [] }
+  return active && state.key === key ? { url: state.url, outside: state.outside, frame: state.frame } : { url: null, outside: [], frame: null }
 }
+
 
 /** The figure's 18 markers on its front plane, in the reference's stance. */
 function figureMarkers(body: Body, stance: Record<string, number[]>): XY[] {
@@ -198,6 +206,17 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
   // the picture re-cropped under the pointer after every drop
   const crop = (pts && side === 'front' ? cropOf(readOf((v.body_points ?? null) as Points | null) ?? pts, w, h) ?? [0, 0, w, h] : null) as Box | null
   const { ref: zoomRef, ...zoom } = usePictureZoom(crop ?? [0, 0, w, h], `${v.id}/${side}/${id}`)   // D227: the wheel zooms, a drag on the picture pans
+  // FD3 (D228): the fold over each hand — what the shell folds into the wrist for the hand rig's hand — following a hand point as it is dragged
+  const dragHand = drag?.kind === 'white' && (drag.key === 'hand_left' || drag.key === 'hand_right') ? drag : null
+  const folds = useMemo(() => {
+    if (!over.frame || !pts) return []
+    return (['hand_left', 'hand_right'] as const).map((key) => {
+      const hand = ((pts[key] ?? []) as number[][]).map((q, k) => (dragHand?.key === key && dragHand.k === k ? [dragHand.at[0], dragHand.at[1], q[2] ?? 1] : q))
+      const f = foldCells(over.frame, hand)
+      const url = f ? foldImage(f) : null
+      return f && url ? { key, url, x: f.x, y: f.y, w: f.w * f.step, h: f.h * f.step } : null
+    }).filter((f): f is NonNullable<typeof f> => !!f)
+  }, [over.frame, pts, dragHand?.key, dragHand?.k, dragHand?.at])
   if (!id) return <div className="skel-pane"><span className="hint">No animation reference yet — Cast's *Make an animation reference*.</span></div>
   const open = v.state === 'open'                                          // review K113: a final version's points are not dragged (they looked kept)
   const at = (e: React.PointerEvent): XY => zoom.toPic(e.clientX, e.clientY)
@@ -271,6 +290,8 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
         {crop && <svg ref={zoomRef} viewBox={zoom.view.join(' ')} data-testid="skel-ref-svg" onPointerDown={zoom.down} onPointerMove={move} onPointerUp={() => { if (!zoom.up()) drop() }} onPointerLeave={drop}>
           <image href={api.assetUrl(id)} x={0} y={0} width={w} height={h}><title>the animation reference</title></image>
           {over.url && <image href={over.url} x={0} y={0} width={w} height={h} className="xray" />}
+          {look === 'shell' && show.hands && folds.map((f) => <image key={f.key} href={f.url} x={f.x} y={f.y} width={f.w} height={f.h} preserveAspectRatio="none" className="fold" data-fold={f.key}>
+            <title>the shell's hand folded into the wrist here — the hand rig's hand is drawn instead</title></image>)}
           {map && look !== 'none' && BONES.map(([a, b]) => { const p = end(a), q = end(b)
             return <line key={`${a}-${b}`} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} className="bone" /> })}
           {map && look !== 'none' && JOINTS.map((j) => { const p = toPic(skel.joints[j]), out = over.outside.includes(j), sel = (ROW_JOINTS[u.row as RowKey] ?? []).includes(j)
@@ -315,10 +336,24 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
 }
 
 // ------------------------------------------------------------------ the figure from the side (the reference pane's *side*)
+/** FD3 (D228): the shell tried in place — its hands and feet bent as a shot bends them, in the bench's own view (no job). */
+type Try = 'stance' | 'fist' | 'wave' | 'step'
+const TRIES: [Try, string, string][] = [['stance', 'A-pose', 'as it stands: the joints can be dragged'], ['fist', 'fist', 'both hands closed'],
+  ['wave', 'wave', 'the left arm raised (the side this view looks at), its hand at rest'], ['step', 'step', 'a step: the hips and knees bent, the back foot pushing off at the ball']]
+/** POSES.wave mirrored: the side view looks at the figure's left, where a raised right arm hides behind the body. */
+const WAVE_LEFT = { j: { l_shoulder: [0, 0, 150], l_elbow: [0, 0, -35], r_shoulder: [0, 0, -8], head: [0, 15, 0] } as Record<string, [number, number, number]> }
+/** The try's pose on the joints (the stance for the A-pose and the fist), the hands' finger turns and the feet's bends. */
+function tryOn(t: Try, J: Record<Joint, THREE.Object3D>, stance: Record<string, number[]>): { feet: Record<string, number[]> | null } {
+  applyPose(J, t === 'wave' ? WAVE_LEFT : t === 'step' ? POSES.walk : POSES.stand, t === 'stance' || t === 'fist' ? stance : undefined)
+  return { feet: t === 'step' ? { l_ball: [30, 0, 0] } : null }
+}
+const tryHands = (t: Try, d: { handPreset: (side: 'r' | 'l', preset: 'fist') => Record<string, number[]> }) => (t === 'fist' ? { ...d.handPreset('r', 'fist'), ...d.handPreset('l', 'fist') } : null)
 function FigurePane({ body, stance, shell, look, points, open }: { body: Body; stance: Record<string, number[]>; shell: string | null; look: Look; points: Points | null; open: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const openRef = useRef(open); useEffect(() => { openRef.current = open }, [open])   // review K113: a final version's joints are not dragged (they looked kept)
   const [outside, setOutside] = useState<Joint[]>([])                       // the joints the shell's volume does not hold (ringed)
+  const [tryPose, setTry] = useState<Try>('stance')                          // FD3 (D228): the shell tried in place
+  const tryRef = useRef(tryPose); useEffect(() => { tryRef.current = tryPose }, [tryPose])
   const u = useUi()
   // viewport check: `framed` — the figure the camera was framed on (framed again only for another figure or height, never after an edit: the
   // orbit snapped back to the side after every drop); `pressed` — a press under way (a ball drag or an orbit): the rebuild waits for its end
@@ -362,7 +397,7 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
     const release = (e: PointerEvent) => { w.pressed = false; w.clickOk = !!w.pressAt && Math.hypot(e.clientX - w.pressAt[0], e.clientY - w.pressAt[1]) < 3 }
     r.domElement.addEventListener('pointerdown', press, { capture: true }); window.addEventListener('pointerup', release, { capture: true })
     const down = (e: PointerEvent) => {
-      if (e.button !== 0 || !openRef.current) return
+      if (e.button !== 0 || !openRef.current || tryRef.current !== 'stance') return   // FD3: a joint is placed in the A-pose only
       ray.setFromCamera(ndc(e), cam)
       const hit = ray.intersectObjects([...w.balls.values(), ...w.ends.values()], false)[0]
       const key = (hit?.object.userData.joint ?? hit?.object.userData.end) as Joint | End | undefined
@@ -452,26 +487,38 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
       link('r_elbow', fig.markers[4]); link('l_elbow', fig.markers[7]); link('root', 'r_hip'); link('root', 'l_hip'); link('r_hip', 'r_knee'); link('l_hip', 'l_knee'); link('r_knee', fig.markers[10]); link('l_knee', fig.markers[13])
       const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2f9be8, depthTest: false })); lines.renderOrder = 2; lines.userData.owned = true; w.content.add(lines)
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })                     // the Simple boxes: the Detailed figure or the shell instead
+      const trying = tryPose !== 'stance'
+      if (trying) { lines.visible = false; for (const b of [...w.balls.values(), ...w.ends.values()]) b.visible = false }   // FD3: no joint placed while a try is shown
       if (look === 'none') setOutside([])
       else if (look === 'shell' && shell) {
-        void loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene)).then((model) => {
+        void loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene)).then(async (model) => {
           if (!live) return
-          const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, points, markers: fig.markers })   // it reads the model, never changes it
+          const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, sceneBind(body, stance, points, fig.markers))   // FD3: as a scene binds it; it reads the model, never changes it
           w.px = px
           for (const m of px.meshes) { const mat = m.material as THREE.MeshLambertMaterial; mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; w.content.add(m) }
-          const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
-          plain.forEach((m) => m.updateMatrixWorld(true))
-          const out = [...w.balls].filter(([, ball]) => !insideShell(plain, ball.position)).map(([j]) => j)
-          plain.forEach((m) => (m.material as THREE.Material).dispose())
-          for (const j of out) { const ball = w.balls.get(j)!; (ball.material as THREE.MeshBasicMaterial).color.set(0xe5484d); ball.scale.setScalar(1.6) }
-          setOutside(out)
+          if (trying) setOutside([])
+          else {
+            const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
+            plain.forEach((m) => m.updateMatrixWorld(true))
+            const out = [...w.balls].filter(([, ball]) => !insideShell(plain, ball.position)).map(([j]) => j)
+            plain.forEach((m) => (m.material as THREE.Material).dispose())
+            for (const j of out) { const ball = w.balls.get(j)!; (ball.material as THREE.MeshBasicMaterial).color.set(0xe5484d); ball.scale.setScalar(1.6) }
+            setOutside(out)
+          }
+          const { feet } = tryOn(tryPose, fig.joints, stance); g.updateMatrixWorld(true)   // FD3: the try on the bound shell (its bones are the joints)
+          if (feet) px.feet(feet)
+          const handMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a })                 // the hand rig's hands, where scenes draw them
+          const d = await handsAt(body, fig, handMat)
+          if (!live) return
+          d.follow(fig.joints, tryHands(tryPose, d))
         }).catch(() => undefined)
       } else {
         setOutside([])
         void import('./motion/mannequins').then((m) => m.mannequinClone(body.figure ?? 'female', clay)).then(({ root, rig }) => {
           if (!live) return
           const d = makeDetailed(root, rig, fig.joints.root.parent!, fig.joints, fig.limbs, { hands: body.hands, feet: body.feet, head: body.head, sole: body.sole, handRest: body.hand_rest, feetOut: body.feet_out, handShape: (body.hand_shape as HandShapes | null | undefined) ?? null })
-          d.follow(fig.joints, null)
+          tryOn(tryPose, fig.joints, stance); fig.joints.root.parent!.updateMatrixWorld(true)
+          d.follow(fig.joints, tryHands(tryPose, d))
           d.object.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { (m.material as THREE.MeshLambertMaterial).transparent = true; (m.material as THREE.MeshLambertMaterial).opacity = 0.55 } })
         }).catch(() => { fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.joint) o.visible = true }) })   // no starter set: the boxes
       }
@@ -486,10 +533,13 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
     }
     t = window.setTimeout(build, 120)
     return () => { live = false; window.clearTimeout(t) }
-  }, [body, stance, shell, look, u.row, points])
+  }, [body, stance, shell, look, u.row, points, tryPose])
   return (
     <>
       <div ref={host} className="skel-3d" />
+      <div className="skel-motions" role="group" aria-label="try the shell" data-testid="skel-try">{/* FD3 (D228): the shell tried in place */}
+        {TRIES.map(([k, label, title]) => <button key={k} type="button" className={tryPose === k ? 'active' : ''} aria-pressed={tryPose === k} data-try={k} title={title} onClick={() => setTry(k)}>{label}</button>)}
+      </div>
       {look === 'shell' && outside.length > 0 && <span className="hint warn" title={outside.join(', ')}>{outside.length} joint{outside.length === 1 ? '' : 's'} outside the shell</span>}
       {placedCount(body) > 0 && <span className="hint" data-testid="placed-joints">{placedCount(body)} placed by hand · <button type="button" className="quiet" disabled={!open} title="The joints and ends back where the fitted body puts them (right-click one on the figure to reset it alone)" onClick={() => saveBody(resetPlaced(body, null))}>Reset</button></span>}
     </>

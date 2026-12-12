@@ -285,6 +285,19 @@ function pictureFrame(model: THREE.Object3D, figureRoot: THREE.Object3D, root: T
 }
 /** D140: the picture's pixels in the figure's own frame — the nose on the figure's nose, the soles on its floor, `k` metres a pixel. */
 interface PictureFrame { box: number[]; k: number; toFigure: (px: number, py: number) => THREE.Vector3 }
+/** FD3 (D228): the options a scene binds a character's shell with (engine.ts attachProxy) — its hands folded into the wrists for the hand
+ *  rig's hands, its own feet rigged — for the skeleton bench's views, which show the shell as the shots get it. */
+export function sceneBind(body: { foot_shape?: unknown; feet?: number }, stance: Record<string, number[]>, points: BindOptions['points'], markers: THREE.Object3D[]): BindOptions {
+  const feet = (body.foot_shape as FootShapes | null | undefined) ?? null
+  return { stance, visible: true, hands: true, points, markers, feet: feet ? { shape: feet, size: body.feet } : null }
+}
+/** FD3 (D228): the shell's picture frame for the skeleton bench — the picture's pixels in the figure's own frame and the metres a pixel —
+ *  so the bench draws the fold bindProxy makes (`handRegion` through `toFigure`) over the picture. `figureRoot` and the markers in the
+ *  reference's stance, their world matrices current. Null as pictureFrame (no figure box, no nose, no markers). */
+export function shellPictureFrame(model: THREE.Object3D, figureRoot: THREE.Object3D, root: THREE.Object3D, opts: BindOptions): { k: number; toFigure: (px: number, py: number) => THREE.Vector3 } | null {
+  const pf = pictureFrame(model, figureRoot, root, opts)
+  return pf ? { k: pf.k, toFigure: pf.toFigure } : null
+}
 
 function placeByPicture(pf: PictureFrame | null, box: THREE.Box3, figureRoot: THREE.Object3D): THREE.Matrix4 | null {
   const size = box.getSize(new THREE.Vector3())

@@ -6160,7 +6160,7 @@ test("the animation workshop (D182, C2b): the Library's Animations tiles; a down
   await page.screenshot({ path: 'node_modules/.e2e/c2b-animations.png' })
 })
 
-test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no dummy, a character\'s figure says its shell is owed and why; the animation bench starts on the dummy and Try it on puts a character on it, kept on the animation; a joint dragged on the skeleton bench\'s 3D pane is placed by hand and Reset clears it (Clay)', async ({ page }) => {
+test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no dummy, a character\'s figure says its shell is owed and why; the animation bench starts on the dummy and Try it on puts a character on it, kept on the animation; a joint dragged on the skeleton bench\'s 3D pane is placed by hand and Reset clears it; a try (D228) places nothing; the Hands view\'s wrist on the shell is placed by hand and reset from its menu (Clay)', async ({ page }) => {
   test.setTimeout(150_000)
   await clayShot(page, `Shells ${Date.now().toString(36)}`)
   await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
@@ -6221,6 +6221,30 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await page.locator('[data-testid="placed-joints"] button', { hasText: 'Reset' }).click()
   await expect.poll(async () => Object.keys(await offsets()), { timeout: 15_000 }).toEqual([])
   await page.screenshot({ path: 'node_modules/.e2e/c2c-shells.png' })
+  // FD3 (D228): the shell tried in place — while a try is shown no joint is placed
+  const tryBtn = (k: string) => bench.locator(`[data-testid="skel-try"] button[data-try="${k}"]`)
+  await tryBtn('fist').click()
+  await expect(tryBtn('fist')).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(800)
+  await page.mouse.move(at[0], at[1]); await page.mouse.down(); await page.mouse.move(at[0] + 24, at[1] + 6, { steps: 8 }); await page.mouse.up()
+  await page.waitForTimeout(800)
+  expect(Object.keys(await offsets())).toEqual([])
+  await tryBtn('stance').click()
+  // FD3: the Hands view's clay hand on the shell's arm — its wrist dragged is placed by hand; right-click resets it
+  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Hands' }).click()
+  type HandHook = { __loom2RigHand?: { screen: () => [number, number] | null } }
+  const wrist = () => page.evaluate(() => (window as unknown as HandHook).__loom2RigHand?.screen() ?? null)
+  let wwas = ''
+  await expect.poll(async () => { const p = JSON.stringify(await wrist()); const same = p !== 'null' && p === wwas; wwas = p; return same }, { timeout: 15_000, intervals: [400] }).toBe(true)
+  const w0 = (await wrist())!
+  await page.mouse.move(w0[0], w0[1]); await page.mouse.down(); await page.mouse.move(w0[0] + 20, w0[1] + 8, { steps: 8 }); await page.mouse.up()
+  await expect.poll(async () => Object.keys(await offsets()), { timeout: 15_000 }).toEqual(['r_wrist'])
+  let w1 = ''
+  await expect.poll(async () => { const p = JSON.stringify(await wrist()); const same = p !== 'null' && p === w1; w1 = p; return same }, { timeout: 15_000, intervals: [400] }).toBe(true)   // rebuilt on the new body
+  const w2 = (await wrist())!
+  await page.mouse.click(w2[0], w2[1], { button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: /^Reset the right wrist/ }).click()
+  await expect.poll(async () => Object.keys(await offsets()), { timeout: 15_000 }).toEqual([])
 })
 
 test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate — the dialog says so, the final has no layer for it; the plate generated along the path makes its anchor stills (every five seconds and the last frame) before its clip, the clip queued with them as beats; the Stage clip card counts the range\'s other stills as anchors (Shots)', async ({ page }) => {

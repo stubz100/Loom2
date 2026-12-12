@@ -1,6 +1,6 @@
 # proto01_rig 01 · The skeleton panel's fine detail: hands and feet
 
-Status: **review and proposal, 2026-12-11 20:31; R1 and R2 answered → D227 (FD1, FD2, FD5 first, the plain wheel); FD1, FD2, FD5 built (§7).** FD3 and FD4 (E83) wait.
+Status: **review and proposal, 2026-12-11 20:31; R1 and R2 answered → D227 (FD1, FD2, FD5 first, the plain wheel); FD1, FD2, FD5 built (§7); FD3 and FD4 → D228, FD3 built (§8).** FD4 (E83) is next.
 
 ## 1. The request
 
@@ -133,3 +133,24 @@ The author, 2026-12-11: *build FD1, FD2 and FD5 first, plain wheel.*
 
 On char01, *L hand* frames the hand at ×4.8, at 229 × 289 screen px instead of 44 × 56. At that size SDPose's short finger chains are
 plain to see. Images: `img/fd-zoom-*.jpg`.
+
+## 8. FD3 built (D228)
+
+The author, 2026-12-12: *continue with FD3, then FD4.*
+
+- **The shell as scenes bind it.** The Body view's *Shell* look binds the shell with the same options as `engine.ts`
+  (`proxy.ts` `sceneBind`): its hands folded into the wrists, its own feet rigged. The hand rig's hands are drawn where scenes draw
+  them (`benchHands.ts`). This holds for both the picture's overlay and the side view.
+- **The fold.** It is tinted over the picture's hands with `handRegion` itself, through the shell's picture frame
+  (`shellPictureFrame`, `foldMask.ts`), so what is tinted is what is folded. It follows a hand point while it is dragged.
+- **Try it.** The side view has *A-pose · fist · wave · step*: the shell bent in place as a shot bends it, with no job. Joints are
+  hidden and can't be dragged while a try is shown, since a placement is measured in the A-pose. The wave raises the left arm, the side
+  this view looks at.
+- **The hand on the shell's arm.** The Hands view's 3D pane shows the clay hand on the shell's forearm, which is see-through. The
+  wrist is a ball you can drag; that places the wrist by hand (D183's `r_wrist` / `l_wrist` offset), and right-click resets it.
+  Without the mannequin's starter set, the shell and its wrist still show.
+
+On char01 the overlay shows the cause of the deformed hands at a glance. The clay hand a scene draws is smaller than the picture's
+hand and curled the other way, and it sits at the skeleton's wrist. The fold reaches past the fingers and up into the cuff.
+
+![the fold](img/fd3-fold-left-hand.jpg)

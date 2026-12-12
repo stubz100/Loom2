@@ -19,6 +19,8 @@ import { FIELD_LABEL, type FieldKey } from '../generate/fieldPresets'
 import { needsPicture, swatchJob, useSwatches } from '../generate/swatches'
 import { navigate, setRailTab } from '../../frame/router'
 import { hasLines } from './flow/types'
+/** E83 (D228): a closer read of the hands under way (its jobs run one at a time; the command waits for it). */
+let closerBusy = false
 
 const hasWorld = () => !!sy().world
 const selected = () => sy().selected
@@ -436,6 +438,21 @@ const cmds: Command[] = [
   { id: 'cast.skeleton.mirror', scope: 'story', label: 'Mirror left to right', icon: Copy, hint: 'the side you moved last onto the other, the body fitted and kept', placement: ['panel', 'context'],
     when: () => sy().skeleton && openVersion() && !!version()?.body_points && !fitBlocked(version()),
     run: () => void import('../stage/benchState').then((m) => { if (!m.bench.mirror()) return; const pts = m.bench.points(); if (pts) void sy().refitBody(pts as never) }) },
+  { id: 'cast.skeleton.closer', scope: 'story', label: 'Read the hands closer ▶', icon: ScanSearch, placement: ['panel', 'context'],
+    hint: "SDPose again on a close crop of each hand of the A-pose (a few short GPU jobs, one at a time): the fingers read to their tips (E83); the body fitted and kept — Back to SDPose's points returns to the first read",
+    when: () => sy().skeleton && openVersion() && !!version()?.body_points && !!version()?.anim_ref_asset_id && !fitBlocked(version()) && !closerBusy,
+    run: () => { const v = version(); if (!v?.anim_ref_asset_id) return
+      closerBusy = true
+      useSession.getState().toast('Reading the hands closer…', 'info')
+      void import('../stage/benchState').then(async (m) => {
+        const pts = (m.bench.points() ?? v.body_points) as Parameters<typeof m.readHandsCloser>[1] | null
+        if (!pts) return
+        const r = await m.readHandsCloser(v.anim_ref_asset_id!, pts)
+        if (!r.read) { useSession.getState().toast('No hand found closer — the points as they were', 'info'); return }
+        m.setUi({ pts: r.pts })
+        const ok = await sy().refitBody(r.pts as never)
+        useSession.getState().toast(ok ? `${r.read === 1 ? 'One hand' : 'Both hands'} read closer — the body fitted and kept` : 'The hands were read closer but the fit failed', ok ? 'info' : 'error')
+      }).catch((e) => useSession.getState().toast(`Read the hands closer: ${e instanceof Error ? e.message : String(e)}`, 'error')).finally(() => { closerBusy = false }) } },
   { id: 'cast.skeleton.test', scope: 'story', label: 'Test in motion ▶', icon: Play, hint: "the turn test on the shots' own guide (a GPU job; its cost is asked first)", placement: ['panel'],
     when: () => sy().skeleton && !!version()?.anim_ref_asset_id, run: () => runCommand('story.cast.testAnimRef') },
   { id: 'cast.shell.make', scope: 'story', label: 'Make the shell ▶', icon: Shapes,

@@ -1,6 +1,6 @@
 # proto01_rig 01 · The skeleton panel's fine detail: hands and feet
 
-Status: **review and proposal, 2026-12-11 20:31; R1 and R2 answered → D227 (FD1, FD2, FD5 first, the plain wheel); FD1, FD2, FD5 built (§7); FD3 and FD4 → D228, FD3 built (§8).** FD4 (E83) is next.
+Status: **review and proposal, 2026-12-11 20:31; R1 and R2 answered → D227 (FD1, FD2, FD5 first, the plain wheel); FD1, FD2, FD5 built (§7); FD3 and FD4 → D228, FD3 built (§8); E83 measured and *Read the hands closer ▶* built (§9).** Nothing of FD1–FD5 is left.
 
 ## 1. The request
 
@@ -154,3 +154,31 @@ On char01 the overlay shows the cause of the deformed hands at a glance. The cla
 hand and curled the other way, and it sits at the skeleton's wrist. The fold reaches past the fingers and up into the cuff.
 
 ![the fold](img/fd3-fold-left-hand.jpg)
+
+## 9. FD4: E83 measured, *Read the hands closer ▶* built (D228)
+
+**E83** (`engine/spikes/e83_rig.py`; journal 2026-12-12 08:12):
+
+- **What it did.** Each hand and foot of four A-poses was cropped, sized up to 768 px and read again by SDPose without person boxes,
+  once at its size and once shrunk to 30 %, then mapped back.
+- **Cost.** 32 short GPU jobs, one at a time: 1.5 s each once the engine is warm.
+
+| Part | Today's read | The close read |
+| --- | --- | --- |
+| char01's hands (the worst) | fingertips 5–30 px short, or off the hand | within 0.5–3 px of every fingertip |
+| the man's and Nora's hands | mostly within a few px | as good or tidier |
+| a hand closed on a bag (the woman) | a tangle | a tangle (at its size most points dropped; at 30 % all 21) |
+| feet, front-on | the toe points at the camera: its length can't be read | no better by eye |
+
+![char01](img/e83-char01.jpg)
+
+**The command.** *Read the hands closer ▶* is in the Body view's foot row and its right-click menu.
+
+- **The server side.** The `keypoints` recipe has a `crop` (x, y, w, h in the picture's pixels). `prepare_keypoints` cuts that part out,
+  filling anything off the picture with its ground, and sizes it to 768 px. The finisher maps the points back into the whole picture's
+  pixels (`hands.uncrop`).
+- **The bench side.** `benchState.readHandsCloser` reads each hand on a square round its points and wrist. It reads at the hand's size
+  first and again at 30 % when fewer than 15 points come back. A hand list is replaced when 10 or more points are seen, then the body is
+  fitted and kept as a drag does.
+- **Undo.** *Back to SDPose's points* returns to the first, whole-picture read.
+- **Feet.** Not built: the feet's own picture from the side stays their source (D188).

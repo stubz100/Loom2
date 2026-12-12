@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { frameAround, handPointColour, heldTo, MAX_ZOOM, panBy, zoomAbout, zoomOf, type Box } from './pictureView'
 import { HAND_EDGES } from './passes'
 import { handSide, pointName } from './skeleton'
+import { closerBox, surestHand } from './benchState'
 
 const base: Box = [100, 50, 800, 900]
 const close = (a: number[], b: number[]) => a.forEach((x, i) => expect(x).toBeCloseTo(b[i], 6))
@@ -62,5 +63,23 @@ describe("the points' names", () => {
     expect(handSide({ pose, hand_left: hand(305), hand_right: hand(698) }, 'hand_right')).toBe('left')
     expect(handSide({ pose, hand_left: hand(690), hand_right: hand(310) }, 'hand_left')).toBe('left')
     expect(handSide({ pose: pose.map(() => [0, 0, 0]), hand_left: hand(305) }, 'hand_left')).toBe('left')   // no wrists seen: by its key
+  })
+})
+
+describe('the hands read closer (E83, D228)', () => {
+  it("crops a square round the hand's seen points and its wrist, 1.6× their extent, at least 6 % of the picture", () => {
+    const hand = [[100, 100, 0.9], ...Array.from({ length: 20 }, (_, i) => [90 + (i % 5) * 5, 110 + Math.floor(i / 5) * 5, 0.9])]
+    expect(closerBox(hand, [100, 90, 0.9], 1000)).toEqual([70, 78, 60, 60])        // extent 35 (y 90…125) · 1.6 = 56 < 60 = 6 % of 1000; centred on (100, 107.5)
+    const big = hand.map((q) => [q[0] * 4, q[1] * 4, q[2]])
+    const b = closerBox(big, undefined, 1000)!
+    expect(b[2]).toBe(Math.round(Math.max(60, (125 * 4 - 400) * 1.6)))
+    expect(closerBox(hand.slice(0, 4), [100, 90, 0.9], 1000)).toBeNull()
+  })
+  it('takes the surest hand of any person and counts its seen points', () => {
+    const flat = (c: number) => Array.from({ length: 21 }, (_, i) => [i, i, i < 12 ? c : 0.1]).flat()
+    const h = surestHand([{ hand_left_keypoints_2d: flat(0.5), hand_right_keypoints_2d: flat(0.9) }])!
+    expect(h.hand[0][2]).toBe(0.9)
+    expect(h.seen).toBe(12)
+    expect(surestHand([{ hand_left_keypoints_2d: [], hand_right_keypoints_2d: [1, 2] }])).toBeNull()
   })
 })

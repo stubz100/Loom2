@@ -595,6 +595,9 @@ class Keypoints(BaseModel):
     inset: float = Field(1.0, ge=0.2, le=1.0)      # RG1 (E62 a): the picture shrunk to this share of its canvas, centred on its border's colour
     #                                                (a hand reads at 0.84–0.99 at 30 %, 0.44–0.57 at its size); the points come back in its pixels
     matte: bool = False                            # RG1: BiRefNet's subject matte of the picture saved beside (the fingers' widths, the floor)
+    crop: list[float] | None = Field(None, min_length=4, max_length=4)   # E83 (D228): x, y, w, h in the picture's pixels — that part read alone,
+    #                                                sized up to KEYPOINTS_CROP px (a hand of 40 px in an A-pose read closer); the points come back in
+    #                                                the picture's own pixels
 
 
 class MatteSequence(BaseModel):

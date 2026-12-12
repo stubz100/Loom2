@@ -19846,3 +19846,37 @@ The author: continue with FD3, then FD4 → D228 recorded before the work.
 Vitest 942 (3 new: the fold), typecheck/build/lint clean in the changed files; e2e 132/133 alone — "Shots in the new shell" failed on the
 header's race again (the shot picked on Clay's rail, Shots' header the previous one) and passed alone; the shells-only scenario covers
 the try (nothing placed) and the hand view's wrist (placed, reset). No GPU job.
+
+## 2026-12-12 08:12 — E83 (D228 FD4): the A-pose's hands and feet read closer — hands yes, feet no
+
+`engine/spikes/e83_rig.py` (crop · run · score), out `engine/spikes/out/e83/` (crops, reads.json, scores.json, sheet_*.jpg). Each hand
+and foot of four A-poses (char01 from a copy of stubz001; Followed's man, woman and Nora) cropped square around its points (+ the wrist or
+ankle; 1.6× / 2.6× their extent), sized up to 768 px, read by SDPose without person boxes at its size (inset 1.0) and shrunk to 30 %
+(inset 0.3, RG1's), mapped back. GPU: 32 keypoints jobs one at a time on the rig's own orchestrator, 32 s for the first (the engine's cold
+start), 1.5–1.6 s each after; no fault; the engine stopped after.
+- Hands, scored by how far each finger's skin goes on past its tip point (px, the A-pose's pixels):
+  char01 right: today 5.5 / 16 / 9.5 / −0.5 / −28.5 (thumb … pinky; negative = the tip off the hand) → close 3 / 2 / 1 / 1 / 2.5;
+  char01 left: −30 / −30 / −6 / 7 / 13 → 1 / 1.5 / 1 / 0.5 / 1.5; the man's and Nora's: today already within a few px but for a finger or
+  two (the man's left middle 15, ring 16.5 → 1.5, 3), the close read as good or better (their pinkies' high numbers are the metric:
+  fingers held together, the skin goes on into the next). The woman's hands close on a bag's handles: every read a tangle; at its size
+  SDPose drops most points, at 30 % it gives all 21 (no better placed).
+- Feet: front-on the toe points at the camera — the heel-to-toe line is short and runs into the floor and the leg, so the score means
+  nothing (char01's white shoes read as the plain ground); by eye on the sheets the close reads are no better than today's. At its size
+  SDPose barely finds a lone foot (conf 0.1–0.5); at 30 % it does (0.3–0.88). The foot's length stays the side view's (D188).
+Verdict (D228: a command only if it holds): hands — *Read the hands closer ▶*, at its size, falling back to 30 % when fewer than 15 points
+come back; feet — not built.
+
+## 2026-12-12 08:43 — D228 FD4: *Read the hands closer ▶* (E83's verdict built; proto01_rig 01 §9)
+
+- The `keypoints` recipe's `crop` (x, y, w, h in the picture's pixels): `prepare_keypoints` cuts the part out (off the picture: its ground;
+  a box wholly off it: the ground alone) and sizes it to 768 px (`crop_image`, KEYPOINTS_CROP); the finisher maps the read back after the
+  shrink's own mapping (`hands.uncrop`), the crop on the result. `params.ALLOW` gives `Keypoints.crop` its reason (the bench's box, not a
+  setting). The API carries recipes as free-form objects: no contract change.
+- The bench: `benchState.readHandsCloser` — each hand list's square round its seen points and its wrist (the nearer one, handSide; 1.6× the
+  extent, at least 6 % of the picture's height), read at its size, again at 30 % under 15 points seen, the surest hand of the read taken when
+  10 or more are seen; the points fitted and kept (refitBody), SDPose's first read kept beside. The command `cast.skeleton.closer` in the
+  Body view's foot row and its right-click menu (one run at a time).
+- Feet not built (E83: no gain front-on; the side view stays the feet's source, D188).
+Offline 1154 passed under full and open (4 new; two recipe-equality expectations gained `crop: None`); Vitest 944 (2 new), typecheck/build/
+lint clean, the four audits clean; e2e 132/133 alone (FB2's frames scenario failed on "0-0" for "3-5" and passed alone; the zoom scenario
+now reads the hands closer on the fake engine). GPU: E83 only (08:07–08:09), one job at a time, no fault.

@@ -939,6 +939,11 @@ class KeypointsFinisher:
             from ..hands import unshrink
             people = unshrink(people, job.result["canvas"], recipe.inset)          # RG1: back in the picture's own pixels
             job.result["people"] = people
+        if recipe.crop and all(job.result["canvas"]):
+            from ..hands import uncrop
+            people = uncrop(people, job.result["canvas"], recipe.crop)            # E83 (D228): back in the whole picture's pixels
+            job.result["people"] = people
+            job.result["crop"] = list(recipe.crop)
         job.log_tail.append(f"{len(people)} {'person' if len(people) == 1 else 'people'} found")
         mask = None
         if recipe.matte:                                                           # RG1: the subject matte beside the read

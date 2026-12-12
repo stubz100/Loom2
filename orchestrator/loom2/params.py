@@ -60,6 +60,7 @@ ALLOW: dict[str, str] = {
     "TTS.language": "the voice's own language, set when the voice is made",
     **{f"Keypoints.{f}": "K1e — the body fit and the rig's pictures are read with the measured settings (RG1 / E62: boxes, the inset, the matte) by "
        "the build's one reader (SDPose): a measurement, not a picture the author makes" for f in ("model_id", "boxes", "inset", "matte")},
+    "Keypoints.crop": "E83 (D228) — the part read closer is the bench's own box round the hand's points (Read the hands closer ▶), not a setting",
     **{f"TrainLora.{f}": "LoRA training was taken out (D157); its recipe is removed with its leftovers in RS8 (proto02 Q21)"
        for f in ("model_id", "steps", "rank", "resolution", "lr", "seed", "trigger", "name", "setting", "seeds")},
 }

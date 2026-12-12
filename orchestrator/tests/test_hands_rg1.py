@@ -261,7 +261,7 @@ def test_the_pick_route_reads_the_picture_and_the_bin_names_it(tmp_path: Path):
         r = cl.put(f"/story/profiles/{p['id']}/versions/v1/anim-ref", json={"side": "hand", "asset_id": pic})
         assert r.status_code == 200 and r.json()["versions"][0]["hand_ref_asset_id"] == pic
         jobs = [x for x in cl.get("/jobs").json()["items"] if x["origin"] and x["origin"]["surface"] == "hand_fit"]
-        assert len(jobs) == 1 and jobs[0]["recipe"] == {"kind": "keypoints", "asset_id": pic, "model_id": "sdpose-wholebody", "boxes": False, "inset": 0.3, "matte": True}
+        assert len(jobs) == 1 and jobs[0]["recipe"] == {"kind": "keypoints", "asset_id": pic, "model_id": "sdpose-wholebody", "boxes": False, "inset": 0.3, "matte": True, "crop": None}
         r = cl.post(f"/story/profiles/{p['id']}/versions/v1/parts/hand/fit")
         assert r.status_code == 200 and r.json()["asset_id"] == pic
         side = app.state.services.catalogue.ingest_file(_png(tmp_path / "s.png")).id                 # D190: a side view is not the feet picture by itself

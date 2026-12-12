@@ -1182,12 +1182,39 @@ async def prepare_keypoints(job: JobRecord, recipe: Keypoints, q: JobQueue) -> d
     src = q.catalogue.abs_path(a) if a else None
     if not src or not Path(src).is_file() or (a is not None and a.kind != "image"):
         raise ValueError(f"the image ({recipe.asset_id}) is missing from the Catalogue")
-    fitted = await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"kp-{recipe.asset_id}")
+    if recipe.crop:                                                          # E83 (D228): that part alone, sized up
+        fitted = await asyncio.to_thread(crop_image, q, Path(src), recipe.crop, f"kp-{recipe.asset_id}")
+        job.log_tail.append(f"read closer: {round(recipe.crop[2])} × {round(recipe.crop[3])} px at {KEYPOINTS_CROP} px")
+    else:
+        fitted = await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"kp-{recipe.asset_id}")
     out = {"image": await q.engine.client.upload_image(fitted)}
     if recipe.inset < 0.999:
         shrunk = await asyncio.to_thread(inset_image, fitted, recipe.inset)
         out["read"] = await q.engine.client.upload_image(shrunk)
         job.log_tail.append(f"read shrunk to {round(recipe.inset * 100)} % of its canvas" + ("" if recipe.boxes else ", without person boxes"))
+    return out
+
+
+KEYPOINTS_CROP = 768                                                         # E83: a crop read at this size
+
+
+def crop_image(q: JobQueue, src: Path, crop: list[float], key: str) -> Path:
+    """E83 (D228): the picture's part `crop` (x, y, w, h in its pixels; what falls outside its canvas filled with the colour of its top
+    rows, its plain ground) sized up to KEYPOINTS_CROP px on its longer side, as PNG."""
+    out_dir = q.ws.temp_dir / "refs"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    x0, y0, w, h = (round(float(v)) for v in crop)
+    out = out_dir / f"{key}-crop{x0}_{y0}_{w}_{h}.png"
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        a = np.asarray(im)
+        bg = tuple(int(x) for x in np.median(a[: max(1, min(4, a.shape[0]))].reshape(-1, 3), axis=0))
+        part = Image.new("RGB", (max(1, w), max(1, h)), bg)
+        l, t, r, b = max(0, x0), max(0, y0), min(im.width, x0 + w), min(im.height, y0 + h)
+        if r > l and b > t:                                                  # a box wholly off the picture: its ground alone
+            part.paste(im.crop((l, t, r, b)), (l - x0, t - y0))
+        k = KEYPOINTS_CROP / max(part.width, part.height)
+        part.resize((max(1, round(part.width * k)), max(1, round(part.height * k))), Image.LANCZOS).save(out, "PNG")
     return out
 
 

@@ -163,6 +163,7 @@ export default function SkeletonBench() {
       </div>}
       {u.part === 'body' && <div className="skel-foot">
         <CommandButton id="cast.skeleton.sdpose" text />
+        <CommandButton id="cast.skeleton.closer" text />
         <CommandButton id="cast.skeleton.mirror" text />
         <CommandButton id="cast.skeleton.test" text />
         <CommandButton id="cast.shell.make" text />
@@ -281,7 +282,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     </div>
   )
   return (
-    <div className="skel-pane ref" aria-label="the reference" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose' }, { cmd: 'cast.skeleton.mirror' }, { cmd: 'cast.shell.make' },
+    <div className="skel-pane ref" aria-label="the reference" onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.skeleton.sdpose' }, { cmd: 'cast.skeleton.closer' }, { cmd: 'cast.skeleton.mirror' }, { cmd: 'cast.shell.make' },
       ...(crop ? [{ sep: true as const }, { label: 'Fit the picture', run: zoom.fit }, ...frames.map(([, , title, b]) => ({ label: `Zoom to ${title.replace(/ \(.*\)$/, '')}`, run: () => { if (b) zoom.frame(b) }, disabled: !b }))] : [])]) }}>
       <span className="lab">the reference · SDPose's points ○ · the figure's ●</span>
       {tools}

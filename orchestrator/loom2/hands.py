@@ -180,6 +180,22 @@ def part_prompt(part: Literal["hand", "feet"], words: str) -> str:
 
 
 # ---- reading the points ------------------------------------------------------------------------------------------------------------------
+def uncrop(people: list[dict], canvas: tuple[int, int] | list[int], crop: list[float]) -> list[dict]:
+    """E83 (D228): the points SDPose read on a crop of the picture (`crop` x, y, w, h in its pixels, sized up to `canvas`) back in the
+    picture's own pixels."""
+    x0, y0, cw, ch = (float(v) for v in crop)
+    kx, ky = cw / max(1.0, float(canvas[0])), ch / max(1.0, float(canvas[1]))
+    out = []
+    for p in people:
+        q = dict(p)
+        for k in ("pose_keypoints_2d", "hand_left_keypoints_2d", "hand_right_keypoints_2d", "foot_keypoints_2d", "face_keypoints_2d"):
+            a = p.get(k)
+            if a:
+                q[k] = [(x0 + v * kx if i % 3 == 0 else y0 + v * ky if i % 3 == 1 else v) for i, v in enumerate(a)]
+        out.append(q)
+    return out
+
+
 def unshrink(people: list[dict], canvas: tuple[int, int] | list[int], inset: float) -> list[dict]:
     """The points SDPose read on the picture shrunk to `inset` of its canvas (centred, pipeline.inset_image) back in the picture's pixels."""
     if inset >= 0.999:

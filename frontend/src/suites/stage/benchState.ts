@@ -8,7 +8,7 @@ import type { Body } from './body'
 import { mannequin, POSES } from './builders'
 import { HAND_PRESETS, makeDetailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
-import { seen, type Points, type RowKey, type XY } from './skeleton'
+import { handSide, seen, type Points, type RowKey, type XY } from './skeleton'
 import { stanceOf } from './proxy'
 
 /** The bench's state shared by its panes and the Inspector's parts (session only). */
@@ -43,6 +43,66 @@ export async function readPicture(assetId: string): Promise<Points | null> {
     await new Promise((res) => setTimeout(res, 500))
   }
   return null
+}
+
+// ------------------------------------------------------------------ E83 (D228): the hands read closer
+/** The crop a hand is read closer from: a square round its seen points and its wrist, 1.6× their extent and at least 6 % of the picture's
+ *  height (E83's crop); null with fewer than five seen. */
+export function closerBox(hand: number[][] | undefined, wrist: number[] | undefined, pictureH: number): [number, number, number, number] | null {
+  const ok = [...(hand ?? []), ...(wrist ? [wrist] : [])].filter((q) => seen(q))
+  if ((hand ?? []).filter((q) => seen(q)).length < 5) return null
+  const xs = ok.map((q) => q[0]), ys = ok.map((q) => q[1])
+  const s = Math.max(0.06 * pictureH, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.6)
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2
+  return [Math.round(cx - s / 2), Math.round(cy - s / 2), Math.round(s), Math.round(s)]
+}
+
+/** The surest hand of a read's people (either list: a lone hand's side is a guess), 21 × [x, y, c]; with how many of its points are seen. */
+export function surestHand(people: Record<string, number[]>[]): { hand: number[][]; seen: number } | null {
+  let best: number[][] | null = null, conf = -1
+  for (const p of people) for (const k of ['hand_left_keypoints_2d', 'hand_right_keypoints_2d']) {
+    const f = p[k] ?? [], rows: number[][] = []
+    for (let i = 0; i + 2 < f.length; i += 3) rows.push([f[i], f[i + 1], f[i + 2]])
+    if (rows.length < 21) continue
+    const c = rows.reduce((a, q) => a + q[2], 0) / rows.length
+    if (c > conf) { best = rows; conf = c }
+  }
+  return best ? { hand: best, seen: best.filter((q) => seen(q)).length } : null
+}
+
+async function keypointsPeople(recipe: Record<string, unknown>): Promise<Record<string, number[]>[] | null> {
+  const r = await unwrap(http.POST('/jobs', { body: { recipe: recipe as never, stage: false } }))
+  const id = r.jobs[0]?.id
+  for (let i = 0; id && i < 240; i++) {
+    const j = await unwrap(http.GET('/jobs/{job_id}', { params: { path: { job_id: id } } }))
+    if (j.status === 'failed' || j.status === 'cancelled') return null
+    if (j.status === 'done') return ((j.result as { people?: Record<string, number[]>[] } | null)?.people ?? [])
+    await new Promise((res) => setTimeout(res, 500))
+  }
+  return null
+}
+
+/** E83 (D228): each hand of the A-pose read again by SDPose on a close crop round its points — at its size, then shrunk to 30 % when fewer
+ *  than 15 points come back (a hand closed on a handle); a hand list replaced when the closer read found the hand, kept otherwise. Two to
+ *  four short GPU jobs, one at a time through the queue. */
+export async function readHandsCloser(assetId: string, pts: Points): Promise<{ pts: Points; read: number }> {
+  const next = JSON.parse(JSON.stringify(pts)) as Points
+  const H = pts.canvas?.[1] ?? 1024
+  let read = 0
+  for (const key of ['hand_left', 'hand_right'] as const) {
+    const wrist = pts.pose?.[handSide(pts, key) === 'right' ? 4 : 7]
+    const box = closerBox(pts[key], wrist, H)
+    if (!box) continue
+    let got: { hand: number[][]; seen: number } | null = null
+    for (const inset of [1, 0.3]) {
+      const people = await keypointsPeople({ kind: 'keypoints', asset_id: assetId, boxes: false, inset, crop: box })
+      const h = people ? surestHand(people) : null
+      if (h && (!got || h.seen > got.seen)) got = h
+      if (got && got.seen >= 15) break
+    }
+    if (got && got.seen >= 10) { next[key] = got.hand.map((q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, q[2]]); read++ }
+  }
+  return { pts: next, read }
 }
 
 /** *From the picture*: the hand preset and curl whose 21 points — the Detailed figure in the reference's stance, seen from the front — lie

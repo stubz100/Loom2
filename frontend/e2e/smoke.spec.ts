@@ -3021,7 +3021,7 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })   // the bench back in the centre (RS1)
 })
 
-test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; the Hands pane\'s empty line clear of its label (Clay › Skeleton)', async ({ page }) => {
+test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; the Hands pane\'s empty line clear of its label; Read the hands closer (E83, D228) (Clay › Skeleton)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Zed ${Date.now().toString(36)}`
   const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
@@ -3082,6 +3082,19 @@ test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain w
   const lab = (await bench.locator('[data-testid="rig-hand-picture"] .lab').boundingBox())!
   const line = await bench.locator('[data-testid="rig-hand-picture"] .rig-none').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects()[0]?.top ?? 0 })   // the line's text, not its box
   expect(line).toBeGreaterThanOrEqual(lab.y + lab.height)
+  // E83 (D228): Read the hands closer ▶ — each hand read again on a crop round its points (keypoints jobs with a crop), the new points
+  // fitted and kept, SDPose's first read kept beside (Back to SDPose's points)
+  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Body' }).click()
+  type BP = { versions: { body_points: { hand_left: number[][]; sdpose?: { hand_left?: number[][] } } | null }[] }
+  const bp = async () => (await api<BP>('GET', `/story/profiles/${p.id}`)).versions[0].body_points!
+  const handsBefore = JSON.stringify((await bp()).hand_left)
+  await bench.locator('.skel-foot button', { hasText: /^Read the hands closer/ }).click()
+  await expect.poll(async () => JSON.stringify((await bp()).hand_left), { timeout: 30_000 }).not.toBe(handsBefore)
+  expect(JSON.stringify((await bp()).sdpose?.hand_left)).toBe(handsBefore)
+  type JobR = { items: { recipe: { kind: string; crop?: number[] | null; boxes?: boolean } }[] }
+  const cropped = (await api<JobR>('GET', '/jobs')).items.filter((j) => j.recipe.kind === 'keypoints' && j.recipe.crop)
+  expect(cropped.length).toBeGreaterThanOrEqual(2)
+  expect(cropped.every((j) => j.recipe.boxes === false && j.recipe.crop!.length === 4)).toBe(true)
 })
 
 test("the rigging screen's hands and feet (RG3, D187 R4, D188 F4, D190): a hand picture picked is read; the skeleton panel makes candidates on the card picked and one is picked by hand; the skeleton bench's Hands shows its 21 points and the clay hand, a point dragged is fitted and kept as it is let go with SDPose's kept beside (D191); the count and Unlink from the Inspector; Feet & legs: no feet picture, Start from a plain foot, a stiff sole, the shoe's ankle dragged (D191) (Clay)", async ({ page }) => {

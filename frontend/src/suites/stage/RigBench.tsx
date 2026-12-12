@@ -26,6 +26,7 @@ import { bentFoot, bindProxy, FOOT_REACH, sceneBind, stanceOf, type FootShapes, 
 import { clearContent, loadOnce } from './gpu'
 import { footOf, handOf, linked, moveAnkle, placeOffset, setClaw, setCount, setFinger, setFoot, type Side } from './rigEdit'
 import { setUi, useUi } from './benchState'
+import { shellRigBind } from './shellRig'
 import { usePictureZoom, type Box } from './pictureView'
 import { Loupe, ZoomBar } from './pictureZoom'
 
@@ -221,9 +222,10 @@ function ClayHandView({ body, side, preset, shell, open }: { body: Body; side: S
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
       const model = shell ? await loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene)).catch(() => null) : null
       const starter = await mannequinClone(body.figure ?? 'female', clay).catch(() => null)   // no starter set (the e2e's fake): the shell and its wrist alone
+      const rig = shell ? await shellRigBind(shell, body, points, g) : {}       // D231: its version's rig
       if (!live) return
       // FD3: the shell's forearm as a scene binds it (its hand folded into the wrist), see-through — the clay hand drawn where the scenes draw it
-      const px = model ? bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, sceneBind(body, stance, points as never, fig.markers)) : null
+      const px = model ? bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { ...sceneBind(body, stance, points as never, fig.markers), ...rig }) : null
       const d = starter ? makeDetailed(starter.root, starter.rig, fig.joints.root.parent!, fig.joints, fig.limbs, { hands: body.hands, feet: body.feet, head: body.head, sole: body.sole, handRest: body.hand_rest, feetOut: body.feet_out, handShape: handsOf(body) }) : null
       if (d) { d.handsOnly(true); d.follow(fig.joints, { ...d.handPreset('r', preset), ...d.handPreset('l', preset) }) }
       g.updateMatrixWorld(true)
@@ -437,6 +439,8 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
     let live = true
     const t = window.setTimeout(() => void (async () => {
       const model = await loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene))   // review K61: parsed once
+      const rigG = new THREE.Group()                                          // D231: the rig's source in the bind's frame (the group below, at the origin)
+      const rig = await shellRigBind(shell, body, points, rigG)
       if (!live) return
       const clay = new THREE.MeshLambertMaterial({ color: 0xb4b4b8, transparent: true, opacity: 0.5, depthWrite: false })   // see-through: a hem or a robe hides no shoe
       const stance = stanceOf(points as never)
@@ -444,7 +448,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
       const g = new THREE.Group(); g.add(fig.root); g.updateMatrixWorld(true)
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
       const f = feetOf(body)
-      const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, hands: true, points: points as never, markers: fig.markers, feet: f ? { shape: f, size: body.feet } : null })
+      const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { stance, visible: true, hands: true, points: points as never, markers: fig.markers, feet: f ? { shape: f, size: body.feet } : null, ...rig })
       w.px?.dispose(); clearContent(w.content); w.balls.clear(); w.content.add(g)   // review K61: the last mannequin, shell and balls freed
       w.px = px
       for (const m of px.meshes) { m.material = clay; w.content.add(m) }

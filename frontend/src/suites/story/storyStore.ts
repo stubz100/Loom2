@@ -1472,6 +1472,12 @@ export function fitBlocked(v: Pick<ShellVersion, 'anim_ref_asset_id' | 'anim_ref
 export const shellFromArmsDown = (v: ShellVersion | undefined | null): boolean =>
   !!(v?.shell_asset_id && v.shell_from && v.shell_from === v.anim_ref_asset_id && v.anim_ref_note === 'arms_close')
 
+/** D231: the character version a shell is (its rig is that version's). */
+export function versionOfShell(asset: string): { pid: string; vid: string } | null {
+  for (const p of useStory.getState().profiles) for (const v of p.versions) if (v.shell_asset_id === asset) return { pid: p.id, vid: v.id }
+  return null
+}
+
 export function versionPointsOfShell(asset: string): { pose?: number[][] } | null {
   for (const p of useStory.getState().profiles) for (const v of p.versions) if (v.shell_asset_id === asset) return (v.body_points ?? null) as { pose?: number[][] } | null
   return null

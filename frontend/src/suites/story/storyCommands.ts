@@ -389,6 +389,8 @@ const cmds: Command[] = [
     run: () => void import('../stage/benchState').then((m) => m.setUi({ part: 'hands' })) },
   { id: 'cast.rig.feet', scope: 'story', label: 'Feet & legs', icon: Footprints, hint: 'the feet picture\'s points, the shoe on the shell — its heel, ball and toe placed by hand', placement: ['panel'], when: () => sy().skeleton && profile()?.cls === 'character',
     run: () => void import('../stage/benchState').then((m) => m.setUi({ part: 'feet' })) },
+  { id: 'cast.rig.shell', scope: 'story', label: 'Shell', icon: Shapes, hint: "the shell as scenes bind it: a joint's weight on it, painted by hand, faces removed (D231)", placement: ['panel'], when: () => sy().skeleton && profile()?.cls === 'character',
+    run: () => void import('../stage/benchState').then((m) => m.setUi({ part: 'shell' })) },
   // D190: the skeleton panel's make — the part's pictures on the card picked there (any text-to-image model), as many as picked; they land
   // among the version's pictures, to pick from in the panel (nothing is picked for the author)
   { id: 'cast.rig.make', scope: 'story', label: 'Make candidates ▶', icon: ImagePlus, hint: 'queues the pictures from the words above on the model card picked — they land below the picture in use, to pick from',

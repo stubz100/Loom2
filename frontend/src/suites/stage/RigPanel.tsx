@@ -47,9 +47,9 @@ export default function RigPanel() {
   return (
     <div className="rig-panel" data-testid="rig-panel">
       <div className="segmented rig-parts" role="group" aria-label="the part" data-testid="rig-parts">{/* RG3's parts, in the panel (D190) */}
-        <CommandButton id="cast.rig.body" text size={13} active={u.part === 'body'} /><CommandButton id="cast.rig.hands" text size={13} active={u.part === 'hands'} /><CommandButton id="cast.rig.feet" text size={13} active={u.part === 'feet'} />
+        <CommandButton id="cast.rig.body" text size={13} active={u.part === 'body'} /><CommandButton id="cast.rig.hands" text size={13} active={u.part === 'hands'} /><CommandButton id="cast.rig.feet" text size={13} active={u.part === 'feet'} /><CommandButton id="cast.rig.shell" text size={13} active={u.part === 'shell'} />
       </div>
-      {u.part === 'body' ? <BodyRefs v={v} /> : <PartPicture key={`${u.part}/${p.id}/${v.id}`} p={p} v={v} part={u.part === 'hands' ? 'hand' : 'feet'} />}
+      {u.part === 'body' || u.part === 'shell' ? <BodyRefs v={v} /> : <PartPicture key={`${u.part}/${p.id}/${v.id}`} p={p} v={v} part={u.part === 'hands' ? 'hand' : 'feet'} />}
     </div>
   )
 }

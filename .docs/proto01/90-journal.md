@@ -19927,3 +19927,23 @@ triangles stretched > 2× / squashed < ½ in walk · sit · crouch · arms up:
 By eye: the heat lifts the coat's front into a cape with the arms; visible inflates it; the transfer keeps the body still but tears
 sleeves and lap; the hybrid keeps the body still with moderate armpit webs and clean walk and sit. Bind 0.8–1.8 s (transfer 0.2 s,
 the mannequin borrowed). No GPU job. Sheet: proto01_rig/img/e84-char01.jpg.
+
+## 2026-12-12 13:21 — D231: the hybrid by default; the Shell bench paints weights and removes faces (proto01_rig 02 §9)
+
+The author after E84: hybrid and heat both ok, neither solves it; hybrid the default, and a manual surface bench to remove the webbing →
+D231 recorded before the work.
+- `orchestrator/loom2/shell_rig.py` + GET/PUT `/story/profiles/{pid}/versions/{vid}/shell-rig`: the version's rig (the way — sleeves by
+  default · heat · visible · transfer —, painted weights per mesh and soup vertex, removed faces, cuts reserved) in story/rigs, against its
+  shell (another shell's reads back as the default, stale), written on the revision read (409), refused on a final version.
+- `shellRig.ts`: the rig cached (cleared on story.changed shell_rig), saved; `shellRigBind` / `rigBind` give every bind its way, its edits
+  and the stance mannequin as the hybrid's/transfer's source in the bind's frame — scenes (engine.attachProxy, the turn test through it), the
+  Body view's overlay and side view, the Hands view's arm, the shoe. `bindProxy` removes the faces before weighting (`withoutFaces`, a
+  removed web carries no heat) and lays the painted weights over the computed ones (each vertex's index as the shell came kept).
+- `ShellBench.tsx`, Clay › Skeleton › Shell (`cast.rig.shell`): the shell as scenes bind it, a joint's weight as a heat map, the way's
+  switch, View · Add · Subtract · Smooth · Remove faces with radius, strength, mirror, undo, reset; a try row (A-pose, arms up, wave, walk,
+  sit, crouch); the arms' pull on the torso, painted and removed counts; each stroke kept as it is let go.
+On char01 (stubz001 copy): hybrid 30 % / heat 72 % pulled; a Subtract stroke 1542 vertices; a mirrored Remove faces stroke at the armpit
+1314 faces — arms up, the web gone, an opening under each arm (one closed surface: a removed face is a hole). Offline 1156 under full and
+open (2 new; the route snapshot gains the two), Vitest 952 (1 new), typecheck/build/lint clean, the four audits clean, e2e 133/133 alone
+(the shells scenario paints, removes and switches the way on the fake's shell). No GPU job. Owed: SB4's Cut (Rip) and Clean/Smooth all;
+SB5 (Body · Shell; the pictures retired).

@@ -534,3 +534,12 @@
 .skel-loupe .cross { stroke: #fff; stroke-width: 1px; opacity: 0.7; vector-effect: non-scaling-stroke; }
 .skel-loupe .ring { fill: none; stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .skel-ref image.fold { pointer-events: none; image-rendering: pixelated; }   /* FD3 (D228): the shell's hands folded into the wrists */
+/* D231: the Shell bench */
+.skel-panes[data-part="shell"] { grid-template-columns: 1fr; }
+.shell-bench .shell-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 26px 8px 4px; font-size: 11px; }
+.shell-bench .shell-tools > button, .shell-bench .shell-tools .segmented > button { padding: 1px 7px; font-size: 11px; }
+.shell-bench .shell-tools > button.active { color: var(--accent); }
+.shell-bench .shell-tools .sep { width: 6px; }
+.shell-bench .shell-num { display: inline-flex; align-items: center; gap: 4px; color: var(--fg3); }
+.shell-bench .shell-num input { width: 80px; }
+.shell-bench .skel-3d { flex: 1; min-height: 0; }

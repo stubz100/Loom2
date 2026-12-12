@@ -28147,6 +28147,96 @@
         "title": "ShellQueued",
         "type": "object"
       },
+      "ShellRig": {
+        "properties": {
+          "cuts": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Cuts",
+            "type": "object"
+          },
+          "method": {
+            "default": "sleeves",
+            "enum": [
+              "sleeves",
+              "heat",
+              "visible",
+              "transfer"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "removed": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Removed",
+            "type": "object"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "shell_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shell Asset Id"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "weights": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            "title": "Weights",
+            "type": "object"
+          }
+        },
+        "title": "ShellRig",
+        "type": "object"
+      },
       "ShortLines": {
         "description": "F39: a shot whose lines run longer than its final, which has no more frames to hold them.",
         "properties": {
@@ -50295,6 +50385,118 @@
           }
         },
         "summary": "Profile Shell Pick",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/shell-rig": {
+      "get": {
+        "description": "D231 (proto01_rig 02 §9): the version's shell rig — how its shell is bound (the way, painted weights, faces removed, cuts); the\ndefault (the hybrid, nothing painted) when none is kept, marked stale when the one kept was made on another shell.",
+        "operationId": "profile_shell_rig_story_profiles__pid__versions__vid__shell_rig_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShellRig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Shell Rig",
+        "tags": [
+          "story"
+        ]
+      },
+      "put": {
+        "description": "D231: keep the version's shell rig for its shell now, from the rig read at `revision` (409 when another write came between).",
+        "operationId": "profile_shell_rig_put_story_profiles__pid__versions__vid__shell_rig_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShellRig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShellRig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Shell Rig Put",
         "tags": [
           "story"
         ]

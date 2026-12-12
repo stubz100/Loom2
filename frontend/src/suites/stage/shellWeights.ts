@@ -364,3 +364,22 @@ export function smoothOver(g: Graph, w: Float64Array, passes: number): Float64Ar
   }
   return x
 }
+
+/** D231 (the Shell bench's brushes): One vertex's four slots as a map, changed, back as four slots (the largest, normalised; the freed weight to `fill` when none else). */
+export function reweigh(slots: number[], seg: number, f: (w: number) => number, fill: number): number[] {
+  const m = new Map<number, number>()
+  for (let k = 0; k < 4; k++) if (slots[4 + k] > 0) m.set(slots[k], (m.get(slots[k]) ?? 0) + slots[4 + k])
+  const was = m.get(seg) ?? 0, now = Math.max(0, Math.min(1, f(was)))
+  m.delete(seg)
+  let rest = 0; for (const w of m.values()) rest += w
+  const out = new Map<number, number>()
+  if (rest > 1e-9) for (const [s, w] of m) out.set(s, (w / rest) * (1 - now))
+  else if (now < 1) out.set(fill, 1 - now)
+  if (now > 0) out.set(seg, (out.get(seg) ?? 0) + now)
+  const top = [...out].filter(([, w]) => w > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const sum = top.reduce((a, [, w]) => a + w, 0) || 1
+  const res = [0, 0, 0, 0, 0, 0, 0, 0]
+  top.forEach(([s, w], k) => { res[k] = s; res[4 + k] = Math.round((w / sum) * 1e4) / 1e4 })
+  return res
+}
+

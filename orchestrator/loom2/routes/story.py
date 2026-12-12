@@ -25,6 +25,7 @@ from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
+from ..shell_rig import ShellRig, read_rig, write_rig
 from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
@@ -2415,6 +2416,40 @@ async def flow_get(svc: Svc):
     store = StoryStore(ws)
     g, nodes = await asyncio.to_thread(store.flow_state)                     # review K31: the index repaired against the nodes it is sent with
     return {"graph": g.model_dump(by_alias=True), "nodes": [n.model_dump() for n in nodes.values()]}
+
+
+@router.get("/story/profiles/{pid}/versions/{vid}/shell-rig", response_model=ShellRig)
+async def profile_shell_rig(svc: Svc, pid: str, vid: str):
+    """D231 (proto01_rig 02 §9): the version's shell rig — how its shell is bound (the way, painted weights, faces removed, cuts); the
+    default (the hybrid, nothing painted) when none is kept, marked stale when the one kept was made on another shell."""
+    ws, _, _ = svc.require_project()
+    v = await asyncio.to_thread(_version_or_404, ws, pid, vid)
+    return await asyncio.to_thread(read_rig, ws.story_dir, pid, vid, v.shell_asset_id)
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/shell-rig", response_model=ShellRig)
+async def profile_shell_rig_put(svc: Svc, pid: str, vid: str, body: ShellRig):
+    """D231: keep the version's shell rig for its shell now, from the rig read at `revision` (409 when another write came between)."""
+    ws, _, _ = svc.require_project()
+    v = await asyncio.to_thread(_version_or_404, ws, pid, vid)
+    if v.state != "open":
+        raise HTTPException(409, "a final version's shell rig is not changed")
+    try:
+        rig = await asyncio.to_thread(write_rig, ws.story_dir, pid, vid, v.shell_asset_id, body)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    svc.hub.broadcast("story.changed", {"kind": "shell_rig", "id": pid, "version": vid, "revision": rig.revision})
+    return rig
+
+
+def _version_or_404(ws, pid: str, vid: str):
+    p = StoryStore(ws).profile(pid)
+    if p is None:
+        raise HTTPException(404, "profile not found")
+    try:
+        return p.version(vid)
+    except KeyError:
+        raise HTTPException(404, f"no version {vid}")
 
 
 @router.get("/story/profiles/{pid}/versions/{vid}/bin", response_model=VersionBin)

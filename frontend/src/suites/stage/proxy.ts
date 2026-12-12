@@ -193,6 +193,9 @@ export interface BindOptions {
   weights?: Weighting; stance?: Record<string, number[]> | null; visible?: boolean
   /** D230: the body the 'transfer' weights come from (shellWeights.mannequinSource of the fitted mannequin; without it, the heat). */
   source?: ((segs: Segment[]) => WeightSource | null) | null
+  /** D231: the version's shell rig — faces removed (per placed mesh, its soup's triangle indices; taken away before the weights, so a removed
+   *  web carries no heat) and weights painted (per mesh, per soup vertex of the shell as it came: four segments and four weights). */
+  edits?: { removed?: Record<string, number[]>; weights?: Record<string, Record<string, number[]>> } | null
   /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
@@ -334,6 +337,22 @@ export function collapseHands(pos: THREE.BufferAttribute, segs: Segment[], depth
   return n
 }
 
+/** D231: a soup without the triangles `removed` (its own indices), and for every vertex kept the index it had. */
+export function withoutFaces(g: THREE.BufferGeometry, removed?: number[] | null): { geo: THREE.BufferGeometry; orig: Int32Array } {
+  const n = g.attributes.position.count
+  if (!removed?.length) return { geo: g, orig: Int32Array.from({ length: n }, (_, i) => i) }
+  const gone = new Set(removed), keep: number[] = []
+  for (let t = 0; t * 3 + 2 < n; t++) if (!gone.has(t)) keep.push(t * 3, t * 3 + 1, t * 3 + 2)
+  const out = new THREE.BufferGeometry()
+  for (const [k, a] of Object.entries(g.attributes)) {
+    const src = a as THREE.BufferAttribute, size = src.itemSize, arr = new (src.array.constructor as Float32ArrayConstructor)(keep.length * size)
+    keep.forEach((i, j) => { for (let c = 0; c < size; c++) arr[j * size + c] = src.array[i * size + c] })
+    out.setAttribute(k, new THREE.BufferAttribute(arr, size, src.normalized))
+  }
+  g.dispose()
+  return { geo: out, orig: Int32Array.from(keep) }
+}
+
 /** Bind `model` (a loaded GLB scene, not in the scene graph) to the figure; returns the skinned meshes, to be added to the scene's root.
  *  `stance`: the reference's (stanceOf; E23d's A-pose without it); `visible`: a clay material the cameras see (the shell, U6). */
 export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D>, limbs: Limbs, figureRoot: THREE.Object3D,
@@ -456,14 +475,22 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   skeleton.calculateInverses()                                             // the bind pose: the stance, now
   const material = opts.visible ? new THREE.MeshLambertMaterial({ color: 0xb4b4b8 }) : new THREE.MeshBasicMaterial({ color: 0x888888, colorWrite: false, depthWrite: false })
   const meshes: THREE.SkinnedMesh[] = []
-  for (const g of placed) {
+  for (const [mi, g0] of placed.entries()) {
     const all = [...segs, ...extraSegs]                                      // RG2b: the feet's segments after the twelve, as their bones are
+    const { geo: g, orig } = withoutFaces(g0, opts.edits?.removed?.[String(mi)])   // D231: the faces removed first
     const how = opts.weights ?? 'heat', src = how === 'transfer' || how === 'sleeves' ? opts.source?.(all) ?? null : null
     const { idx, wts } = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all)
       : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src) : src ? transferWeights(g.attributes.position, all, src) : heatWeights(g.attributes.position, all)
+    const painted = opts.edits?.weights?.[String(mi)]                       // D231: the weights painted, on the vertices as the shell came
+    if (painted) for (let i = 0; i < orig.length; i++) {
+      const w = painted[String(orig[i])]
+      if (!w || w.length < 8) continue
+      for (let k = 0; k < 4; k++) { idx[i * 4 + k] = Math.max(0, Math.min(all.length - 1, w[k] | 0)); wts[i * 4 + k] = w[4 + k] }
+    }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
     const sm = new THREE.SkinnedMesh(g, material)
+    sm.userData.mesh = mi; sm.userData.orig = orig                           // D231: for the Shell bench — which vertex of the shell each one is
     sm.bind(skeleton, new THREE.Matrix4())
     sm.castShadow = true; sm.receiveShadow = !!opts.visible
     sm.frustumCulled = false

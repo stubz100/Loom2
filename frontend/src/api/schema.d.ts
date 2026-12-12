@@ -5010,6 +5010,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/shell-rig": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profile Shell Rig
+         * @description D231 (proto01_rig 02 §9): the version's shell rig — how its shell is bound (the way, painted weights, faces removed, cuts); the
+         *     default (the hybrid, nothing painted) when none is kept, marked stale when the one kept was made on another shell.
+         */
+        get: operations["profile_shell_rig_story_profiles__pid__versions__vid__shell_rig_get"];
+        /**
+         * Profile Shell Rig Put
+         * @description D231: keep the version's shell rig for its shell now, from the rig read at `revision` (409 when another write came between).
+         */
+        put: operations["profile_shell_rig_put_story_profiles__pid__versions__vid__shell_rig_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/recipe-templates": {
         parameters: {
             query?: never;
@@ -17313,6 +17338,48 @@ export interface components {
             model_id: string;
             /** Source Asset Id */
             source_asset_id: string;
+        };
+        /** ShellRig */
+        ShellRig: {
+            /** Cuts */
+            cuts?: {
+                [key: string]: number[][];
+            };
+            /**
+             * Method
+             * @default sleeves
+             * @enum {string}
+             */
+            method?: "sleeves" | "heat" | "visible" | "transfer";
+            /** Removed */
+            removed?: {
+                [key: string]: number[];
+            };
+            /**
+             * Revision
+             * @default 0
+             */
+            revision?: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version?: number;
+            /** Shell Asset Id */
+            shell_asset_id?: string | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale?: boolean;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Weights */
+            weights?: {
+                [key: string]: {
+                    [key: string]: number[];
+                };
+            };
         };
         /**
          * ShortLines
@@ -29842,6 +29909,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShellQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_shell_rig_story_profiles__pid__versions__vid__shell_rig_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellRig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_shell_rig_put_story_profiles__pid__versions__vid__shell_rig_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShellRig"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellRig"];
                 };
             };
             /** @description Validation Error */

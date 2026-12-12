@@ -19,7 +19,7 @@ import type { Profile, StageCamera, StageDoc, StageObject } from '../../api/type
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { askConfirm, useSession } from '../../store/session'
-import { fitBlocked, shellBlocked, shellFromArmsDown, useStory, versionPointsOfShell } from '../story/storyStore'
+import { fitBlocked, shellBlocked, shellFromArmsDown, useStory, versionPointsOfShell, versionOfShell } from '../story/storyStore'
 import { DEFAULT_BODY, ENDS, placedCount, rangeOf, resetPlaced, type Body, type End } from './body'
 import { applyPose, JOINTS, mannequin, POSE_NAMES, POSES, type Joint, type Mannequin } from './builders'
 import { HAND_PRESETS, makeDetailed } from './detailed'
@@ -28,18 +28,20 @@ import { bindProxy, insideShell, sceneBind, setShellPoints, shellPictureFrame, s
 import { foldCells, foldImage, type PictureFrameLite } from './foldMask'
 import { handsAt } from './benchHands'
 import { stanceHands } from './stanceHands'
+import { setShellVersion, shellRigBind } from './shellRig'
 import { clearContent, loadOnce } from './gpu'
 import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, handSide, pointName, ROWS, seen, setLocked, unlock, type PointKey, type Points, type RowKey, type XY } from './skeleton'
 import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, setUi, ui, useUi } from './benchState'
 import { FeetPanes, FeetParts, HandParts, HandsPanes } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
+import { ShellBench } from './ShellBench'
 import { showMenu } from '../../frame/ContextMenu'
 import { cellOf } from '../story/coverage'
 import { HAND_EDGES } from './passes'
 import { frameAround, handEdgeColour, handPointColour, usePictureZoom, type Box } from './pictureView'
 import { Loupe, ZoomBar } from './pictureZoom'
 
-setShellPoints(versionPointsOfShell)                                          // CS3: a shell binds in its reference's stance here too (the stage's store may not be loaded)
+setShellPoints(versionPointsOfShell); setShellVersion(versionOfShell)   // CS3: a shell binds in its reference's stance here too (the stage's store may not be loaded); D231: by its version's rig
 
 type Motion = 'stance' | 'walk' | 'sit' | 'point' | 'wave' | 'turn'
 const MOTIONS: Motion[] = ['stance', 'walk', 'sit', 'point', 'wave', 'turn']
@@ -89,7 +91,7 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
         let outside: Joint[] = [], frame: PictureFrameLite | null = null
         if (look === 'shell' && shell) {
           const gltf = await new GLTFLoader().loadAsync(api.assetUrl(shell))
-          const opts = sceneBind(body, stance, points, fig.markers)
+          const opts = { ...sceneBind(body, stance, points, fig.markers), ...(await shellRigBind(shell, body, points, g)) }   // D231: its version's rig
           frame = shellPictureFrame(gltf.scene, g, fig.joints.root, opts)
           const px = bindProxy(gltf.scene, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, opts)
           for (const m of px.meshes) { m.material = clay; scene.add(m) }
@@ -151,13 +153,14 @@ export default function SkeletonBench() {
   return (
     <div className="skel-bench" data-profile={p.id}>
       <div className="skel-strip">
-        <b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'hands' ? 'hands' : u.part === 'feet' ? 'feet & legs' : 'skeleton'}</span>{/* D190: the part is switched in the panel */}
+        <b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'hands' ? 'hands' : u.part === 'feet' ? 'feet & legs' : u.part === 'shell' ? 'shell' : 'skeleton'}</span>{/* D190: the part is switched in the panel */}
         {u.part === 'body' && <span className="segmented" role="group" aria-label="the reference's side">
           {(['front', 'back'] as const).map((k) => <button key={k} type="button" className={side === k ? 'active' : ''} disabled={k === 'back' && !v.anim_ref_back_asset_id} onClick={() => setSide(k)}>{k}</button>)}
         </span>}
         <span className="spacer" />
       </div>
-      {u.part === 'hands' ? <HandsPanes key={`h${p.id}/${v.id}`} v={v} body={body} />
+      {u.part === 'shell' ? <div className="skel-panes" data-part="shell"><ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} /></div>
+        : u.part === 'hands' ? <HandsPanes key={`h${p.id}/${v.id}`} v={v} body={body} />
         : u.part === 'feet' ? <FeetPanes key={`f${p.id}/${v.id}`} v={v} body={body} />
         : <div className="skel-panes">
         <RefPane key={`${p.id}/${v.id}`} v={v} body={body} stance={stance} side={side} />
@@ -495,8 +498,9 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
       if (look === 'none') setOutside([])
       else if (look === 'shell' && shell) {
         void loadOnce(glb, shell, (id) => new GLTFLoader().loadAsync(api.assetUrl(id)).then((gltf) => gltf.scene)).then(async (model) => {
+          const rig = await shellRigBind(shell, body, points, g)              // D231: its version's rig
           if (!live) return
-          const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, sceneBind(body, stance, points, fig.markers))   // FD3: as a scene binds it; it reads the model, never changes it
+          const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, { ...sceneBind(body, stance, points, fig.markers), ...rig })   // FD3: as a scene binds it; it reads the model, never changes it
           w.px = px
           for (const m of px.meshes) { const mat = m.material as THREE.MeshLambertMaterial; mat.transparent = true; mat.opacity = 0.42; mat.depthWrite = false; w.content.add(m) }
           if (trying) setOutside([])
@@ -630,6 +634,8 @@ export function SkeletonParts() {
   if (!p || !v) return null
   if (u.part === 'hands') return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3
   if (u.part === 'feet') return <div className="story-insp skel-parts"><h4>{p.name}'s feet &amp; legs</h4><FeetParts v={v} /></div>
+  if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{p.name}'s shell <Help text="The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene." /></h4>
+    <div className="hint">{v.shell_asset_id ? 'the tools are on the bench' : 'no shell yet'}</div></div>
   const b = bodyOf(v)
   const open = v.state === 'open'
   const set = (patch: Partial<Body>) => { if (open) saveBody({ ...b, ...patch }) }

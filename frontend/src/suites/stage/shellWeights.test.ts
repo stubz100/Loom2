@@ -1,7 +1,7 @@
 // D230 (proto01_rig 02, E84): a shell's weights — the segment–surface test, the smoothing, the transfer from a body and the arms held to it.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { heatWeights, sleeveWeights, smoothOver, surfaceGraph, transferWeights, TriGrid, type Segment, type WeightSource } from './shellWeights'
+import { heatWeights, reweigh, sleeveWeights, smoothOver, surfaceGraph, transferWeights, TriGrid, type Segment, type WeightSource } from './shellWeights'
 
 /** A strip of quads along y (x in [-w, w], z = 0), as a soup: `rows` rows of two triangles. */
 function strip(rows: number, w = 0.1, dy = 0.05): THREE.BufferAttribute {
@@ -57,5 +57,19 @@ describe("a shell's weights (D230)", () => {
     const armOf = (s: { idx: Uint16Array; wts: Float32Array }) => { let a = 0; for (let i = 0; i < s.idx.length; i++) if (s.idx[i] === 1) a += s.wts[i]; return a }
     expect(armOf(heat)).toBeGreaterThan(1)                                     // the heat lets the arm pull the strip
     expect(armOf(held)).toBeLessThan(armOf(heat) * 0.2)                        // held to the body's word
+  })
+})
+
+describe("the Shell bench's brush (D231)", () => {
+  it("adds, takes and fills a joint's weight, the others in proportion, four kept, normalised", () => {
+    const v = [2, 5, 0, 0, 0.6, 0.4, 0, 0]                                   // segment 2 at 0.6, 5 at 0.4
+    const up = reweigh(v, 5, (w) => w + 0.5 * (1 - w), 1)
+    expect(up[0]).toBe(5); expect(up[4]).toBeCloseTo(0.7, 4); expect(up[1]).toBe(2); expect(up[5]).toBeCloseTo(0.3, 4)
+    const off = reweigh(v, 2, () => 0, 1)
+    expect(off.slice(0, 1)).toEqual([5]); expect(off[4]).toBeCloseTo(1, 4)
+    const alone = reweigh([3, 0, 0, 0, 1, 0, 0, 0], 3, (w) => w * 0.25, 7)  // taken from the only one: the rest to the fill (the spine)
+    expect(alone[0]).toBe(7); expect(alone[4]).toBeCloseTo(0.75, 4); expect(alone[1]).toBe(3); expect(alone[5]).toBeCloseTo(0.25, 4)
+    const sum = (r: number[]) => r[4] + r[5] + r[6] + r[7]
+    for (const r of [up, off, alone]) expect(sum(r)).toBeCloseTo(1, 3)
   })
 })

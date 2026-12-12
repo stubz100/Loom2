@@ -129,3 +129,42 @@ The share of the torso the upper arms pull, and the triangles stretched past 2×
 - **The transfer keeps the body still but tears.** The sleeves shred, and a sitting lap tears.
 - **The hybrid keeps the body still.** It leaves moderate webs at the armpits, the seam where a sleeve is sewn to the coat; those are for
   the painting bench (SB3).
+
+## 9. D231: the hybrid by default, and the Shell bench (SB1, SB3, the face removal of SB4)
+
+The author, after E84: *hybrid and heat are both ok, but none of them solves the issue. We can use hybrid as a default, but we will still
+need a manual surface manipulation bench to remove the webbing.*
+
+- **A version's shell rig.** `orchestrator/loom2/shell_rig.py`, `GET`/`PUT /story/profiles/{pid}/versions/{vid}/shell-rig`.
+  - **What it holds:** the weighting (`sleeves`, the default, or `heat`, `visible`, `transfer`), the weights painted (per mesh and soup
+    vertex of the shell as it came) and the faces removed. Cuts are reserved for later.
+  - **Where it's kept:** `story/rigs/<pid>_<vid>.json`, against its shell. A rig made on another shell reads back as the default,
+    marked stale. Writes go on the revision read, and a final version's rig can't change.
+- **Every bind reads it.** `shellRig.ts` `shellRigBind` / `rigBind` feed every bind: a scene's shell (`engine.attachProxy`), the Body
+  view's overlay and side view, the Hands view's arm, the shoe and the turn test. `bindProxy` removes the faces **before** the weights are
+  computed, so a removed web carries no heat, then lays the painted weights over the computed ones. For the hybrid and the transfer, the
+  fitted mannequin in the reference's stance is the source.
+- **The Shell bench.** Clay › Skeleton's new *Shell* part (`ShellBench.tsx`).
+  - **The view:** the shell as scenes bind it, orbited with the mouse, with the picked joint's weight as a heat map.
+  - **The toolbar:** the weighting (*hybrid · heat · visibility · transfer*), the joint, and the tools *View · Add · Subtract · Smooth ·
+    Remove faces*, with radius, strength, *mirror*, *undo* and *reset*.
+  - **The try row:** *A-pose · arms up · wave · walk · sit · crouch*.
+  - **The status line:** the share of the torso the arms pull, the vertices painted and the faces removed.
+  - **Painting:** done in the A-pose on the bind's positions, kept as each stroke is let go. *Remove faces* binds again.
+
+On char01 (a copy of stubz001):
+
+- **The weighting switch:** the arms pull 30 % of the torso with the hybrid and 72 % with heat.
+- **A subtract stroke** over the chest painted 1,542 vertices.
+- **A *Remove faces* stroke** at the armpit, mirrored, took away 1,314 faces.
+- **Arms up:** the web there is gone, leaving an opening under each arm. The shell is one closed surface, so a removed face is a hole,
+  hidden under the arm in most poses.
+
+![the Shell bench](img/sb-shell-bench.jpg) ![arms up with the faces removed](img/sb-arms-up-removed.jpg)
+
+**Still to build:**
+
+- **SB4's *Cut*:** the surface split along a stroke without a hole, Blender's *Rip*.
+- ***Clean* and *Smooth all*.**
+- **SB5:** the restructure to Body · Shell, with the hand and the shoe moved to Shell, the numbers to the Inspector, and the pictures
+  retired.

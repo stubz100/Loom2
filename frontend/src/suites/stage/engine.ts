@@ -22,6 +22,7 @@ import { placeSet, type PlaceSetDoc } from './placeSet'
 import { makeDetailed, type Detailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
+import { shellRigBind } from './shellRig'
 import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, type FootShapes, type Landmark, type Proxy } from './proxy'
 import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, View } from './stageStore'
@@ -1033,12 +1034,14 @@ export class StageEngine {
    *  face and feet points landmarks on it (dressShell). */
   private attachProxy(e: Entry, assetId: string): void {
     const id = e.doc.id
-    this.track(new GLTFLoader().loadAsync(api.assetUrl(assetId)).then((gltf) => {
+    this.track(new GLTFLoader().loadAsync(api.assetUrl(assetId)).then(async (gltf) => {
       if (this.disposed || this.entries.get(id) !== e || !e.figure) { disposeObject(gltf.scene); return }   // V78
-      e.holder.updateMatrixWorld(true)
       const fb = (e.doc as { body?: { foot_shape?: FootShapes | null; feet?: number } | null }).body
+      const rig = await shellRigBind(assetId, (e.doc.body ?? null) as never, shellPoints(assetId), e.holder)   // D231: its version's rig (the hybrid by default)
+      if (this.disposed || this.entries.get(id) !== e || !e.figure) { disposeObject(gltf.scene); return }
+      e.holder.updateMatrixWorld(true)
       const px = bindProxy(gltf.scene, e.figure.joints, e.figure.limbs, e.holder, e.doc.pose ?? null, { stance: shellStance(assetId), visible: true, hands: true, points: shellPoints(assetId), markers: e.figure.markers,
-        feet: fb?.foot_shape ? { shape: fb.foot_shape, size: fb.feet } : null })   // D140: placed by its picture   // CS2: in its reference's stance   // RG2b: its own feet
+        feet: fb?.foot_shape ? { shape: fb.foot_shape, size: fb.feet } : null, ...rig })   // D140: placed by its picture   // CS2: in its reference's stance   // RG2b: its own feet
       for (const m of px.meshes) { m.material = this.clayMat; m.userData.stageId = id; m.visible = e.doc.visible; this.scene.add(m) }
       e.proxy = px
       ownTraverse(e.holder, id, (c) => { const m = c as THREE.Mesh; if (m.isMesh) m.castShadow = false })

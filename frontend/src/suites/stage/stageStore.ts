@@ -18,11 +18,12 @@ import { matrixOf, transformOf } from './held'
 import { chainOf, clearArms, endsOf, mirrorPins, pinPose, poseContact, type End, type Pins } from './motion/contact'
 import { docFrames, mirrorContacts, portable, resolvePins, toContact, type Contact, type Contacts, type Gaze } from './motion/contacts'
 import { setShellPoints } from './proxy'
+import { setShellVersion } from './shellRig'
 import type { Keypoint, WholeBody } from './passes'
 import { instancesOf } from './scatter'
 import { keyable, propKeysOf, withoutPropKey, withoutPropKeysAt, withPropEase, withPropKey, withPropKeyMoved, type PropEase, type PropValue } from './propKeys'
 import { clampLength, sceneLength, sceneSeconds } from './sceneLength'
-import { profilesForMentions, useStory, versionPointsOfShell } from '../story/storyStore'
+import { profilesForMentions, useStory, versionPointsOfShell, versionOfShell } from '../story/storyStore'
 import { navigate, type Layer } from '../../frame/router'
 import { contextSlot } from '../../store/contexts'
 import { blockRuns, blocksReady, type MotionBlock } from './blocks'
@@ -1513,7 +1514,7 @@ export const useStage = create<StageState>()((set, get) => ({
 }))
 
 // CS2: a character's shell binds in the stance of the reference it was made from
-setShellPoints(versionPointsOfShell)
+setShellPoints(versionPointsOfShell); setShellVersion(versionOfShell)   // D231: and its rig's version
 // CA0: a Cast sheet's body edited (or the profiles loaded) — the open stage's bound figures follow
 useStory.subscribe((s, prev) => { if (s.profiles !== prev.profiles) st().syncBodies() })
 // SC3 (D120): the image → set job landed (or failed) — the stage is reloaded with its relief and the picture's camera

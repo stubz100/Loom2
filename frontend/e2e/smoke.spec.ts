@@ -6173,7 +6173,7 @@ test("the animation workshop (D182, C2b): the Library's Animations tiles; a down
   await page.screenshot({ path: 'node_modules/.e2e/c2b-animations.png' })
 })
 
-test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no dummy, a character\'s figure says its shell is owed and why; the animation bench starts on the dummy and Try it on puts a character on it, kept on the animation; a joint dragged on the skeleton bench\'s 3D pane is placed by hand and Reset clears it; a try (D228) places nothing; the Hands view\'s wrist on the shell is placed by hand and reset from its menu (Clay)', async ({ page }) => {
+test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no dummy, a character\'s figure says its shell is owed and why; the animation bench starts on the dummy and Try it on puts a character on it, kept on the animation; a joint dragged on the skeleton bench\'s 3D pane is placed by hand and Reset clears it; a try (D228) places nothing; the Hands view\'s wrist on the shell is placed by hand and reset from its menu; the Shell bench paints, removes faces and switches the weighting (D231) (Clay)', async ({ page }) => {
   test.setTimeout(150_000)
   await clayShot(page, `Shells ${Date.now().toString(36)}`)
   await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
@@ -6258,6 +6258,31 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await page.mouse.click(w2[0], w2[1], { button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: /^Reset the right wrist/ }).click()
   await expect.poll(async () => Object.keys(await offsets()), { timeout: 15_000 }).toEqual([])
+  // D231: the Shell bench — the shell bound by its version's rig (the hybrid by default), a joint's weight shown; a Subtract stroke over the
+  // chest is kept as it is let go (the rig's painted weights), a Remove faces stroke takes faces away; the way switched to heat and kept
+  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Shell' }).click()
+  const shellState = page.locator('[data-testid="shell-state"]')
+  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-bound', '1', { timeout: 30_000 })
+  type Rig = { method: string; revision: number; weights: Record<string, Record<string, number[]>>; removed: Record<string, number[]> }
+  const rigOf = async () => api<Rig>('GET', `/story/profiles/${who.id}/versions/v1/shell-rig`)
+  expect((await rigOf()).method).toBe('sleeves')
+  type ShellHook = { __loom2ShellBench?: { vertex: (i: number) => [number, number, number] | null; screen: (x: number, y: number, z: number) => [number, number] } }
+  // the brush at one of the shell's own vertices (the fake engine's shell is one large triangle: nothing else is within a brush's reach)
+  const vat = await page.evaluate(() => {                                    // just inside the triangle from its corner (2 % toward its middle)
+    const h = (window as unknown as ShellHook).__loom2ShellBench!, [a, b, c] = [h.vertex(0)!, h.vertex(1)!, h.vertex(2)!]
+    const p = [0, 1, 2].map((k) => a[k] + 0.02 * ((a[k] + b[k] + c[k]) / 3 - a[k])) as [number, number, number]
+    return h.screen(p[0], p[1], p[2]) })
+  await page.locator('[data-testid="shell-tool"] button[data-tool="subtract"]').click()
+  await page.mouse.move(vat[0], vat[1]); await page.mouse.down(); await page.mouse.move(vat[0] + 1, vat[1] + 1, { steps: 3 }); await page.mouse.up()
+  await expect.poll(async () => Object.values((await rigOf()).weights).reduce((n, m) => n + Object.keys(m).length, 0), { timeout: 15_000 }).toBeGreaterThan(0)
+  await expect(shellState).toContainText('painted')
+  await page.locator('[data-testid="shell-tool"] button[data-tool="remove"]').click()
+  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-bound', '1')
+  await page.mouse.move(vat[0], vat[1]); await page.mouse.down(); await page.mouse.move(vat[0] + 1, vat[1] + 1, { steps: 3 }); await page.mouse.up()
+  await expect.poll(async () => Object.values((await rigOf()).removed).reduce((n, l) => n + l.length, 0), { timeout: 15_000 }).toBeGreaterThan(0)
+  await page.locator('[data-testid="shell-method"] button[data-method="heat"]').click()
+  await expect.poll(async () => (await rigOf()).method, { timeout: 10_000 }).toBe('heat')
+  await page.screenshot({ path: 'node_modules/.e2e/d231-shell.png' })
 })
 
 test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate — the dialog says so, the final has no layer for it; the plate generated along the path makes its anchor stills (every five seconds and the last frame) before its clip, the clip queued with them as beats; the Stage clip card counts the range\'s other stills as anchors (Shots)', async ({ page }) => {

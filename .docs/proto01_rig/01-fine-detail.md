@@ -182,3 +182,14 @@ hand and curled the other way, and it sits at the skeleton's wrist. The fold rea
   fitted and kept as a drag does.
 - **Undo.** *Back to SDPose's points* returns to the first, whole-picture read.
 - **Feet.** Not built: the feet's own picture from the side stays their source (D188).
+
+**On the rig (char01).** Run on the real engine, the command took 15 s including the engine's cold start: two crops, each hand read at
+its size. Two fixes came from it:
+
+- A hand's side is now taken from the middle of its seen points, because the closer read leaves its own wrist point unsure under the
+  cuff.
+- A point the closer read can't see keeps the first read's, so the palm is measured.
+
+The chains then run from the wrist to the fingertips, and the hand size goes from 17.3 to 20.0 cm.
+
+![before](img/fd4-before.jpg) ![after](img/fd4-after.jpg)

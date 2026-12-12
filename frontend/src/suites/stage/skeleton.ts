@@ -17,11 +17,15 @@ export const seen = (p: number[] | undefined) => !!p && (p[2] ?? 0) >= 0.3
 export type PointKey = 'pose' | 'hand_left' | 'hand_right' | 'feet'
 const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky']                // clayHand's FINGERS (kept apart: that module draws with three)
 const FEET_NAMES = ['left big toe', 'left small toe', 'left heel', 'right big toe', 'right small toe', 'right heel']   // COCO-WholeBody's, left first
-/** D227: whose hand a hand list is — the nearer of the body's two wrists (COCO's r_wrist 4, l_wrist 7). SDPose's `hand_left` sits at the
- *  character's right wrist on every A-pose read so far (char01, Followed's three): the picture's left. By its key when a wrist is unseen. */
+/** D227: whose hand a hand list is — the body's wrist (COCO's r_wrist 4, l_wrist 7) nearer the middle of its seen points (not its own
+ *  wrist point: a closer read, E83, often leaves that one unsure under the cuff). SDPose's `hand_left` sits at the character's right wrist
+ *  on every A-pose read so far (char01, Followed's three): the picture's left. By its key when nothing is seen. */
 export function handSide(p: Points | null | undefined, key: 'hand_left' | 'hand_right'): 'left' | 'right' {
-  const h = p?.[key]?.[0], r = p?.pose?.[4], l = p?.pose?.[7]
-  if (h && r && l && seen(h) && seen(r) && seen(l)) return Math.hypot(h[0] - l[0], h[1] - l[1]) <= Math.hypot(h[0] - r[0], h[1] - r[1]) ? 'left' : 'right'
+  const ok = (p?.[key] ?? []).filter((q) => seen(q)), r = p?.pose?.[4], l = p?.pose?.[7]
+  if (ok.length && r && l && seen(r) && seen(l)) {
+    const x = ok.reduce((a, q) => a + q[0], 0) / ok.length, y = ok.reduce((a, q) => a + q[1], 0) / ok.length
+    return Math.hypot(x - l[0], y - l[1]) <= Math.hypot(x - r[0], y - r[1]) ? 'left' : 'right'
+  }
   return key === 'hand_left' ? 'left' : 'right'
 }
 /** D227: a point's name, as the bench's zoom line shows it under the pointer — the character's own left and right (a hand's `side` from

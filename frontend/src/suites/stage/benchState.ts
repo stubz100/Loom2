@@ -83,7 +83,8 @@ async function keypointsPeople(recipe: Record<string, unknown>): Promise<Record<
 }
 
 /** E83 (D228): each hand of the A-pose read again by SDPose on a close crop round its points — at its size, then shrunk to 30 % when fewer
- *  than 15 points come back (a hand closed on a handle); a hand list replaced when the closer read found the hand, kept otherwise. Two to
+ *  than 15 points come back (a hand closed on a handle); a hand list replaced when the closer read found the hand (a point it did not see
+ *  keeping the first read's), kept otherwise. Two to
  *  four short GPU jobs, one at a time through the queue. */
 export async function readHandsCloser(assetId: string, pts: Points): Promise<{ pts: Points; read: number }> {
   const next = JSON.parse(JSON.stringify(pts)) as Points
@@ -100,7 +101,11 @@ export async function readHandsCloser(assetId: string, pts: Points): Promise<{ p
       if (h && (!got || h.seen > got.seen)) got = h
       if (got && got.seen >= 15) break
     }
-    if (got && got.seen >= 10) { next[key] = got.hand.map((q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, q[2]]); read++ }
+    if (got && got.seen >= 10) {                                               // a point the closer read did not see keeps the first read's (the wrist
+      const was = pts[key] ?? []                                               // under the cuff, at the crop's edge: the palm is measured from it)
+      next[key] = got.hand.map((q, i) => (seen(q) || !seen(was[i]) ? [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, q[2]] : [...was[i]]))
+      read++
+    }
   }
   return { pts: next, read }
 }

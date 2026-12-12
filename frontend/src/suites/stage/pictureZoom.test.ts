@@ -63,6 +63,8 @@ describe("the points' names", () => {
     expect(handSide({ pose, hand_left: hand(305), hand_right: hand(698) }, 'hand_right')).toBe('left')
     expect(handSide({ pose, hand_left: hand(690), hand_right: hand(310) }, 'hand_left')).toBe('left')
     expect(handSide({ pose: pose.map(() => [0, 0, 0]), hand_left: hand(305) }, 'hand_left')).toBe('left')   // no wrists seen: by its key
+    const unsureWrist = [[690, 520, 0.1], ...Array.from({ length: 20 }, () => [300, 540, 0.9])]   // its own wrist point unsure (a closer read)
+    expect(handSide({ pose, hand_left: unsureWrist }, 'hand_left')).toBe('right')
   })
 })
 

@@ -19880,3 +19880,14 @@ come back; feet — not built.
 Offline 1154 passed under full and open (4 new; two recipe-equality expectations gained `crop: None`); Vitest 944 (2 new), typecheck/build/
 lint clean, the four audits clean; e2e 132/133 alone (FB2's frames scenario failed on "0-0" for "3-5" and passed alone; the zoom scenario
 now reads the hands closer on the fake engine). GPU: E83 only (08:07–08:09), one job at a time, no fault.
+
+## 2026-12-12 08:50 — D228 FD4 on the rig: *Read the hands closer ▶* on char01 (a copy of stubz001), two fixes
+
+The command run in the app on the real engine (two keypoints jobs with a crop, one a hand at its size, 15–16 s with the engine's cold
+start; no fault; the engine stopped after). Found and fixed:
+- the closer read's own wrist point comes back unsure (under the cuff, at the crop's edge): `handSide` read a hand's side from that point
+  and fell back to the list's key — *L hand* then framed both wrists (×0.9). A hand's side is now the wrist nearer the middle of its seen
+  points;
+- with the wrist unsure the refit measured no palm (hand size unchanged): a point the closer read does not see now keeps the first read's.
+On char01 the fingers' chains then run from the wrist to the tips, and the hand size goes 0.871 → 1.003 (17.3 → 20.0 cm) — the clay hand
+had been smaller than the picture's. Vitest 944, lint clean, the four skeleton/shell scenarios alone 4/4.

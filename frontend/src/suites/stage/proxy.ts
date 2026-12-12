@@ -14,6 +14,7 @@
 // render twice — once with the proxies for the shadow map, once without them and that map kept (engine.shotWith).
 import * as THREE from 'three'
 import { applyPose, JOINTS, POSES, type Joint, type Limbs } from './builders'
+import { heatWeights as heat, sleeveWeights, transferWeights, visibleHeatWeights, type WeightSource } from './shellWeights'
 
 
 /** The reference's stance when its points are not known: arms a little away from the body (proto01_animate 01 step 2). */
@@ -75,7 +76,9 @@ function pointSegment(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): num
   return p.distanceTo(a.clone().addScaledVector(ab, t))
 }
 
-export type Weighting = 'proximity' | 'heat'
+/** D230: 'visible' — bone heat with Pinocchio's visibility test; 'transfer' — from the fitted mannequin (BindOptions.source), the rest
+ *  inpainted; 'sleeves' — the heat with each arm held to what the transfer gives it (shellWeights.ts, E84). */
+export type Weighting = 'proximity' | 'heat' | 'visible' | 'transfer' | 'sleeves'
 export interface Segment { j: Joint; a: THREE.Vector3; b: THREE.Vector3 }
 interface Skin { idx: Uint16Array; wts: Float32Array }
 
@@ -99,73 +102,7 @@ export function proximityWeights(pos: THREE.BufferAttribute | THREE.InterleavedB
 /** E36: bone heat over the surface (Pinocchio). `pos` is a triangle soup (non-indexed): vertices are joined by their position (0.1 mm),
  *  the graph's edges weighted 1 / length² (the same units as H's 1 / d², so no constant to tune), one SPD system for every segment. */
 export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600): Skin {
-  const n = pos.count
-  const ids = new Int32Array(n), keyOf = new Map<string, number>(), xs: number[] = []
-  const p = new THREE.Vector3()
-  for (let i = 0; i < n; i++) {
-    p.fromBufferAttribute(pos, i)
-    const k = `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)},${Math.round(p.z * 1e4)}`
-    let id = keyOf.get(k)
-    if (id === undefined) { id = xs.length / 3; keyOf.set(k, id); xs.push(p.x, p.y, p.z) }
-    ids[i] = id
-  }
-  const m = xs.length / 3
-  const edges = new Map<number, number>()
-  for (let t = 0; t + 2 < n; t += 3) for (const [a, b] of [[ids[t], ids[t + 1]], [ids[t + 1], ids[t + 2]], [ids[t + 2], ids[t]]]) {
-    if (a === b) continue
-    const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * m + hi
-    if (edges.has(key)) continue
-    const dx = xs[lo * 3] - xs[hi * 3], dy = xs[lo * 3 + 1] - xs[hi * 3 + 1], dz = xs[lo * 3 + 2] - xs[hi * 3 + 2]
-    edges.set(key, 1 / (dx * dx + dy * dy + dz * dz + 1e-8))
-  }
-  const ea = new Int32Array(edges.size), eb = new Int32Array(edges.size), ew = new Float64Array(edges.size)
-  let e = 0
-  for (const [key, w] of edges) { ea[e] = Math.floor(key / m); eb[e] = key - ea[e] * m; ew[e] = w; e++ }
-  // the nearest segment and its heat at every vertex
-  const near = new Int32Array(m), H = new Float64Array(m), diag = new Float64Array(m)
-  for (let v = 0; v < m; v++) {
-    p.set(xs[v * 3], xs[v * 3 + 1], xs[v * 3 + 2])
-    let best = 0, d = Infinity
-    segs.forEach((sg, k) => { const dk = pointSegment(p, sg.a, sg.b); if (dk < d) { d = dk; best = k } })
-    near[v] = best; H[v] = 1 / (d * d + 1e-4)
-  }
-  for (let k = 0; k < ea.length; k++) { diag[ea[k]] += ew[k]; diag[eb[k]] += ew[k] }
-  for (let v = 0; v < m; v++) diag[v] += H[v]
-  const mul = (x: Float64Array, out: Float64Array) => {                    // (L + H) x
-    for (let v = 0; v < m; v++) out[v] = diag[v] * x[v]
-    for (let k = 0; k < ea.length; k++) { const a = ea[k], b = eb[k], w = ew[k]; out[a] -= w * x[b]; out[b] -= w * x[a] }
-  }
-  const W = segs.map((_, s) => {                                             // conjugate gradients, Jacobi-preconditioned
-    const b = new Float64Array(m); for (let v = 0; v < m; v++) if (near[v] === s) b[v] = H[v]
-    const x = new Float64Array(m); for (let v = 0; v < m; v++) x[v] = near[v] === s ? 1 : 0
-    const r = new Float64Array(m), z = new Float64Array(m), q = new Float64Array(m), Ax = new Float64Array(m)
-    mul(x, Ax); for (let v = 0; v < m; v++) { r[v] = b[v] - Ax[v]; z[v] = r[v] / diag[v] }
-    const d = Float64Array.from(z)
-    let rz = 0, bn = 0; for (let v = 0; v < m; v++) { rz += r[v] * z[v]; bn += b[v] * b[v] }
-    for (let it = 0; it < maxIter; it++) {
-      mul(d, q)
-      let dq = 0; for (let v = 0; v < m; v++) dq += d[v] * q[v]
-      const alpha = rz / Math.max(1e-30, dq)
-      let rr = 0
-      for (let v = 0; v < m; v++) { x[v] += alpha * d[v]; r[v] -= alpha * q[v]; rr += r[v] * r[v] }
-      if (rr <= 1e-10 * bn) break
-      let rz2 = 0; for (let v = 0; v < m; v++) { z[v] = r[v] / diag[v]; rz2 += r[v] * z[v] }
-      const beta = rz2 / Math.max(1e-30, rz); rz = rz2
-      for (let v = 0; v < m; v++) d[v] = z[v] + beta * d[v]
-    }
-    return x
-  })
-  // the four largest per joined vertex, normalised, onto every soup vertex
-  const top = new Uint16Array(m * 4), topW = new Float32Array(m * 4)
-  for (let v = 0; v < m; v++) {
-    const order = W.map((w, s) => [Math.max(0, w[v]), s] as [number, number]).sort((a, b) => b[0] - a[0]).slice(0, 4)
-    const sum = order.reduce((acc, [w]) => acc + w, 0) || 1
-    order.forEach(([w, s], k) => { top[v * 4 + k] = s; topW[v * 4 + k] = sum > 0 ? w / sum : (k === 0 ? 1 : 0) })
-    if (!order.some(([w]) => w > 0)) { top[v * 4] = near[v]; topW[v * 4] = 1 }
-  }
-  const idx = new Uint16Array(n * 4), wts = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { idx[i * 4 + k] = top[ids[i] * 4 + k]; wts[i * 4 + k] = topW[ids[i] * 4 + k] }
-  return { idx, wts }
+  return heat(pos, segs, maxIter)                                            // D230: the solve shared with the other ways (shellWeights.ts)
 }
 
 export interface Proxy {
@@ -254,6 +191,8 @@ export function bentFoot(root: THREE.Object3D, side: 'r' | 'l', bend: () => void
 }
 export interface BindOptions {
   weights?: Weighting; stance?: Record<string, number[]> | null; visible?: boolean
+  /** D230: the body the 'transfer' weights come from (shellWeights.mannequinSource of the fitted mannequin; without it, the heat). */
+  source?: ((segs: Segment[]) => WeightSource | null) | null
   /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
@@ -519,7 +458,9 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const meshes: THREE.SkinnedMesh[] = []
   for (const g of placed) {
     const all = [...segs, ...extraSegs]                                      // RG2b: the feet's segments after the twelve, as their bones are
-    const { idx, wts } = (opts.weights ?? 'heat') === 'heat' ? heatWeights(g.attributes.position, all) : proximityWeights(g.attributes.position, all)
+    const how = opts.weights ?? 'heat', src = how === 'transfer' || how === 'sleeves' ? opts.source?.(all) ?? null : null
+    const { idx, wts } = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all)
+      : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src) : src ? transferWeights(g.attributes.position, all, src) : heatWeights(g.attributes.position, all)
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4))
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
     const sm = new THREE.SkinnedMesh(g, material)

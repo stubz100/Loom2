@@ -19908,3 +19908,22 @@ On char01: wrist turns +89° / −97°, shape error 0.52 / 0.37 → 0.006 / 0.00
 fingertips 2–8 px (were 38–128), the thumbs on the picture's side, the knuckles 0.60 wide. Vitest 947 (3 new), build/typecheck/lint clean;
 e2e 132/133 alone — "Shots in the new shell" again (its second full-run failure today; passes alone; the header race needs another look).
 No GPU job (the guide is drawn in the page).
+
+## 2026-12-12 10:20 — E84 (D230): a shell's weights four ways — the visibility test fails, the transfer tears, the heat with its arms held wins
+
+`frontend/src/suites/stage/shellWeights.ts`: the surface graph and solve shared with today's heat (proxy.heatWeights delegates; the binding
+tests 23/23 unchanged), `visibleHeatWeights` (a grid of the shell's triangles; a vertex warmed only by the nearest of its four nearest
+segments the line to it reaches without crossing the shell), `transferWeights` from `mannequinSource` (the fitted Detailed mannequin's skin,
+its bones mapped to the figure's joints by `detailed.skinJoints`; copied within 5 % of the shell's size and 35° of its facing, a leg's only
+within 3 cm, the rest inpainted, 8 smoothing passes) and `sleeveWeights` (the heat, each arm held to what the transfer gives it, the rest
+to the vertex's other segments; 24 passes). bindProxy's `weights`: heat (the default, unchanged) · visible · transfer · sleeves.
+Spike `frontend/e2e/spikes/e84.run.mjs` (CPU; out engine/spikes/out/e84): the torso's share the upper arms pull (> 0.2) and E36's
+triangles stretched > 2× / squashed < ½ in walk · sit · crouch · arms up:
+- char01 (stubz001 copy): heat 0.72 pulled, 0.3/1.0/1.5/4.6 % stretched; visible 0.82 (the coat one closed surface: the arm is seen from
+  inside it), 0.8/2.5/3.0/3.0 %; transfer 0.37, 2.5/5.1/6.8/5.2 % (the sleeves shredded, the lap torn in a sit); sleeves 0.30,
+  0.7/2.8/3.5/4.6 % and squashed 2.3 % against 5.4 % with the arms up.
+- Followed (FB5's copy): heat pulled 0.43 / 0.20 / 0.30; sleeves 0.002 / 0.003 / 0.045; the walk as heat's, sit and crouch about 1.5×
+  heat's stretch (the armpit seam), arms up as heat's or better.
+By eye: the heat lifts the coat's front into a cape with the arms; visible inflates it; the transfer keeps the body still but tears
+sleeves and lap; the hybrid keeps the body still with moderate armpit webs and clean walk and sit. Bind 0.8–1.8 s (transfer 0.2 s,
+the mannequin borrowed). No GPU job. Sheet: proto01_rig/img/e84-char01.jpg.

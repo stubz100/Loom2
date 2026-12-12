@@ -31,6 +31,10 @@ export interface Detailed {
    *  false gives the whole mannequin back. A cut of the geometry, so every pass (an override material) draws the hands alone too. RG2
    *  (D187 R3): a character with its own hands (`handShape`) is drawn with its clay hands instead — the mannequin then shows nothing. */
   handsOnly: (on: boolean) => void
+  /** D230: the mannequin's skinned meshes and, for any of its bones, the figure's joint whose segment carries it — its nearest ancestor among
+   *  the mapped parts: the pelvis the root, the spine chain (and the clavicles) the spine, the hands the forearms', the feet the shins'
+   *  (as the shell's segments are). For the weights a shell borrows from it (shellWeights.transferWeights). */
+  skinJoints: () => { meshes: THREE.SkinnedMesh[]; jointOf: (bone: THREE.Object3D) => Joint | null }
   /** RG2: the clay hands built from the character's hand shape (empty without one). */
   clayHands: THREE.Mesh[]
 }
@@ -435,5 +439,14 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     for (const m of clayHands) m.visible = on
   }
   follow(J)
-  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands }
+  const PART_JOINT: Record<Part, Joint> = { hips: 'root', spineBase: 'spine', chest: 'spine', neck: 'neck', head: 'head', r_upper: 'r_shoulder', r_lower: 'r_elbow', r_hand: 'r_elbow',
+    l_upper: 'l_shoulder', l_lower: 'l_elbow', l_hand: 'l_elbow', r_thigh: 'r_hip', r_calf: 'r_knee', r_foot: 'r_knee', l_thigh: 'l_hip', l_calf: 'l_knee', l_foot: 'l_knee' }
+  const boneJoint = new Map<THREE.Object3D, Joint>()
+  for (const p of Object.keys(PART_JOINT) as Part[]) boneJoint.set(part(p), PART_JOINT[p])
+  const skinJoints = () => {
+    const meshes: THREE.SkinnedMesh[] = []
+    mannequin.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh) })
+    return { meshes, jointOf: (bone: THREE.Object3D) => { for (let b: THREE.Object3D | null = bone; b; b = b.parent) { const j = boneJoint.get(b); if (j) return j } return null } }
+  }
+  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands, skinJoints }
 }

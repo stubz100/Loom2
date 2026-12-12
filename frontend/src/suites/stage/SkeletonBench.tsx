@@ -32,7 +32,7 @@ import { setShellVersion, shellRigBind } from './shellRig'
 import { clearContent, loadOnce } from './gpu'
 import { COCO, cropOf, readOf, defaultOf, disagreements, dragFactor, lengthCm, outside, pictureMap, handSide, pointName, ROWS, seen, setLocked, unlock, type PointKey, type Points, type RowKey, type XY } from './skeleton'
 import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, setUi, ui, useUi } from './benchState'
-import { FeetPanes, FeetParts, HandParts, HandsPanes } from './RigBench'
+import { FeetParts, HandOnShell, HandParts, ShoeOnShell } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
 import { ShellBench } from './ShellBench'
 import { showMenu } from '../../frame/ContextMenu'
@@ -153,15 +153,19 @@ export default function SkeletonBench() {
   return (
     <div className="skel-bench" data-profile={p.id}>
       <div className="skel-strip">
-        <b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'hands' ? 'hands' : u.part === 'feet' ? 'feet & legs' : u.part === 'shell' ? 'shell' : 'skeleton'}</span>{/* D190: the part is switched in the panel */}
+        <b>{p.name}</b><span className="muted">· {v.id} · {u.part === 'shell' ? 'shell' : 'skeleton'}</span>{/* D190: the part is switched in the panel */}
+        {u.part === 'shell' && <span className="segmented" role="group" aria-label="the shell's view" data-testid="shell-view">{/* D230 (SB5): the hand and the shoe moved here */}
+          {([['shell', 'shell', "the shell's weights: painted, cut, faces removed"], ['hand', 'hand', "the clay hand on the shell's arm, its wrist placed"], ['shoe', 'shoe', "the shoe on the shell's foot, its heel, ball and toe placed"]] as const).map(([k, label, title]) =>
+            <button key={k} type="button" className={u.shellView === k ? 'active' : ''} aria-pressed={u.shellView === k} data-view={k} title={title} onClick={() => setUi({ shellView: k })}>{label}</button>)}
+        </span>}
         {u.part === 'body' && <span className="segmented" role="group" aria-label="the reference's side">
           {(['front', 'back'] as const).map((k) => <button key={k} type="button" className={side === k ? 'active' : ''} disabled={k === 'back' && !v.anim_ref_back_asset_id} onClick={() => setSide(k)}>{k}</button>)}
         </span>}
         <span className="spacer" />
       </div>
-      {u.part === 'shell' ? <div className="skel-panes" data-part="shell"><ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} /></div>
-        : u.part === 'hands' ? <HandsPanes key={`h${p.id}/${v.id}`} v={v} body={body} />
-        : u.part === 'feet' ? <FeetPanes key={`f${p.id}/${v.id}`} v={v} body={body} />
+      {u.part === 'shell' ? <div className="skel-panes" data-part="shell">
+          {u.shellView === 'hand' ? <HandOnShell key={`h${p.id}/${v.id}`} v={v} body={body} /> : u.shellView === 'shoe' ? <ShoeOnShell key={`f${p.id}/${v.id}`} v={v} body={body} />
+            : <ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} />}</div>
         : <div className="skel-panes">
         <RefPane key={`${p.id}/${v.id}`} v={v} body={body} stance={stance} side={side} />
         <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={u.pts ?? vp} shell={v.shell_asset_id ?? null} />
@@ -632,8 +636,8 @@ export function SkeletonParts() {
   const [busy, setBusy] = useState(false)
   const refPage = useStory((s) => s.refPage)
   if (!p || !v) return null
-  if (u.part === 'hands') return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3
-  if (u.part === 'feet') return <div className="story-insp skel-parts"><h4>{p.name}'s feet &amp; legs</h4><FeetParts v={v} /></div>
+  if (u.part === 'shell' && u.shellView === 'hand') return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3 → D230: beside the hand on the shell
+  if (u.part === 'shell' && u.shellView === 'shoe') return <div className="story-insp skel-parts"><h4>{p.name}'s feet</h4><FeetParts v={v} /></div>
   if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{p.name}'s shell <Help text="The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene." /></h4>
     <div className="hint">{v.shell_asset_id ? 'the tools are on the bench' : 'no shell yet'}</div></div>
   const b = bodyOf(v)
@@ -704,6 +708,8 @@ export function SkeletonParts() {
             <input type="range" min={lo} max={hi} step={step} value={b.hand_rest[k]} disabled={!open} aria-label={`the hand's ${k}`} onChange={(e) => set({ hand_rest: { ...b.hand_rest, [k]: Number(e.target.value) } })} />
             <span className="mono">{unit === '×' ? `×${b.hand_rest[k].toFixed(2)}` : `${Math.round(b.hand_rest[k])}°`}</span><span /></div>))}
       </div>
+      <HandParts v={v} />{/* D230 (SB5): the hand's and the foot's numbers beside the body's */}
+      <FeetParts v={v} />
       <div className="skel-group" data-group="poses">
         <div className="grp">Poses <Help text={`${p.name}'s own poses, fitted to this body in Animate › Clay: Pose the figure, pin what must stay, then Save for ${p.name}… One named as a starter pose (crouch, sit …) stands in for it on ${p.name}'s figures.`} /></div>
         {Object.keys(v.poses ?? {}).length ? Object.entries(v.poses).map(([n, x]) => {

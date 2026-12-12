@@ -41,7 +41,7 @@ describe('RS1: the place', () => {
 describe('RS1: one readiness line', () => {
   it('a character: the pictures, then the body and the shell — counted together', () => {
     const r = entityReadiness({ cls: 'character', voice_id: null }, v(), 0)
-    expect(r.items.map((x) => x.id)).toEqual(['hero', 'references', 'a_pose_front', 'a_pose_back', 'a_pose_side', 'hand_picture', 'feet_picture', 'voice', 'body', 'shell'])
+    expect(r.items.map((x) => x.id)).toEqual(['hero', 'references', 'a_pose_front', 'a_pose_back', 'a_pose_side', 'voice', 'body', 'shell'])   // D230: the hand and feet pictures retired
     expect(r.line).toBe('5 to go')
     const done = entityReadiness({ cls: 'character', voice_id: null }, v({ hero_asset_id: 'h', anim_ref_asset_id: 'a', body_fit_from: 'a', shell_asset_id: 's' }), 2)
     expect(done.line).toBe('Ready for a scene')

@@ -3021,7 +3021,7 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })   // the bench back in the centre (RS1)
 })
 
-test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; the Hands pane\'s empty line clear of its label; Read the hands closer (E83, D228) (Clay › Skeleton)', async ({ page }) => {
+test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; Read the hands closer (E83, D228) (Clay › Skeleton)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Zed ${Date.now().toString(36)}`
   const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
@@ -3077,14 +3077,8 @@ test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain w
   await page.screenshot({ path: 'node_modules/.e2e/d227-loupe.png' })
   await page.mouse.move(k0[0], k0[1], { steps: 3 }); await page.mouse.up()
   await expect(loupe).toHaveCount(0)
-  // FD5 B1: the Hands pane without a hand picture — its line below the pane's label, not over it
-  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Hands' }).click()
-  const lab = (await bench.locator('[data-testid="rig-hand-picture"] .lab').boundingBox())!
-  const line = await bench.locator('[data-testid="rig-hand-picture"] .rig-none').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects()[0]?.top ?? 0 })   // the line's text, not its box
-  expect(line).toBeGreaterThanOrEqual(lab.y + lab.height)
   // E83 (D228): Read the hands closer ▶ — each hand read again on a crop round its points (keypoints jobs with a crop), the new points
   // fitted and kept, SDPose's first read kept beside (Back to SDPose's points)
-  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Body' }).click()
   type BP = { versions: { body_points: { hand_left: number[][]; sdpose?: { hand_left?: number[][] } } | null }[] }
   const bp = async () => (await api<BP>('GET', `/story/profiles/${p.id}`)).versions[0].body_points!
   const handsBefore = JSON.stringify((await bp()).hand_left)
@@ -3097,78 +3091,41 @@ test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain w
   expect(cropped.every((j) => j.recipe.boxes === false && j.recipe.crop!.length === 4)).toBe(true)
 })
 
-test("the rigging screen's hands and feet (RG3, D187 R4, D188 F4, D190): a hand picture picked is read; the skeleton panel makes candidates on the card picked and one is picked by hand; the skeleton bench's Hands shows its 21 points and the clay hand, a point dragged is fitted and kept as it is let go with SDPose's kept beside (D191); the count and Unlink from the Inspector; Feet & legs: no feet picture, Start from a plain foot, a stiff sole, the shoe's ankle dragged (D191) (Clay)", async ({ page }) => {
+test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the Skeleton part is Body · Shell — the hand's and foot's numbers in the Body's Inspector (a human hand started, four fingers, the left unlinked); Shell › hand shows the clay hand on the arm; Shell › shoe: a plain foot, a stiff sole, the shoe rigged or missed, its ankle dragged and placed by hand on both sides; the Humanoid switch (Clay)", async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Grisk ${Date.now().toString(36)}`
   const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
-  const [ref, handPic] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id, src.id] })).ids
+  const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type Shape = { count: number; fingers: Record<string, { lengths: number[] }> }
-  type V = { id: string; body: { hand_shape: { right: Shape; left: Shape | null } | null; foot_shape: { right: { stiff: boolean } } | null } | null; hand_points: { hand: number[][]; sdpose?: number[][] } | null }
+  type V = { id: string; shell_asset_id: string | null; body: { hand_shape: { right: Shape; left: Shape | null } | null; foot_shape: { right: { stiff: boolean } } | null } | null }
   const p = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', appearance: `${name}, a gaunt grey ghoul with long bony fingers` })
-  await api('PUT', `/story/profiles/${p.id}/versions/v1/anim-ref`, { side: 'front', asset_id: ref })
-  await api('PUT', `/story/profiles/${p.id}/versions/v1/anim-ref`, { side: 'hand', asset_id: handPic })   // RG1: picked, it is read at once
+  await api('PUT', `/story/profiles/${p.id}/versions/v1/anim-ref`, { side: 'front', asset_id: ref })   // fitted at once; the shell follows the fit (D183)
   const ver = async () => (await api<{ versions: V[] }>('GET', `/story/profiles/${p.id}`)).versions[0]
-  await expect.poll(async () => (await ver()).hand_points?.hand.length ?? 0, { timeout: 60_000 }).toBe(21)
-  expect((await ver()).body!.hand_shape!.right.count).toBe(5)
+  await expect.poll(async () => (await ver()).shell_asset_id, { timeout: 60_000 }).toBeTruthy()
   await openLibrary(page, 'character', p.id)
-  await clayTab(page, 'Skeleton')                                                                       // D190 → RS1: Clay's Skeleton part
+  await clayTab(page, 'Skeleton')
   const bench = page.locator('.skel-bench'), panel = page.locator('[data-testid="rig-panel"]')
-  await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Hands' }).click()             // D190: the part is switched in the panel
-  const picture = bench.locator('[data-testid="rig-hand-picture"]')
-  await expect(picture.locator('circle.white')).toHaveCount(21, { timeout: 15_000 })
-  await expect(bench.locator('[data-testid="rig-hand-3d"] canvas')).toHaveCount(1)
-  // D227: the hand picture zooms with the plain wheel; Fit returns
-  const hsvg = picture.locator('[data-testid="rig-hand-svg"]'), hfit = await hsvg.getAttribute('viewBox'), hb = (await hsvg.boundingBox())!
-  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.wheel(0, -400)
-  await expect.poll(async () => parseFloat(((await picture.locator('[data-testid="zoom-of"]').textContent()) ?? '×1').slice(1))).toBeGreaterThan(1.5)
-  await picture.locator('[data-testid="rig-hand-svg-zoom"] button', { hasText: /^Fit$/ }).click()
-  await expect(hsvg).toHaveAttribute('viewBox', hfit!)
-  await expect(page.locator('.skel-parts h4')).toContainText(`${name}'s hands`)
-  // a fingertip dragged out and let go (D191: no Fit the hand again): the finger longer, SDPose's points kept beside (the fake's fingertips share one place:
-  // the pinky's, drawn last, is the one under the pointer)
-  const before = (await ver()).body!.hand_shape!.right.fingers.pinky.lengths.reduce((a, x) => a + x, 0)
-  const tip = (await picture.locator('circle.white[data-k="20"]').boundingBox())!, wrist = (await picture.locator('circle.white[data-k="0"]').boundingBox())!
-  const len = Math.hypot(tip.x - wrist.x, tip.y - wrist.y) || 1, [dx, dy] = [((tip.x - wrist.x) / len) * 120, ((tip.y - wrist.y) / len) * 120]   // 120 px further out, away from the wrist
-  await page.mouse.move(tip.x + tip.width / 2, tip.y + tip.height / 2); await page.mouse.down()
-  await page.mouse.move(tip.x + tip.width / 2 + dx, tip.y + tip.height / 2 + dy, { steps: 6 }); await page.mouse.up()
-  await expect.poll(async () => (await ver()).body!.hand_shape!.right.fingers.pinky.lengths.reduce((a, x) => a + x, 0), { timeout: 10_000 }).toBeGreaterThan(before + 0.05)
-  expect((await ver()).hand_points!.sdpose).toHaveLength(21)
-  await expect(picture.locator('[data-testid="rig-hand-kept"]')).toContainText(/moved by hand · kept/)
-  await expect(picture.locator('button', { hasText: /^Fit the hand again/ })).toHaveCount(0)
-  // the Inspector: four fingers, then the left hand unlinked
+  await expect(panel.locator('[data-testid="rig-parts"] button')).toHaveText(['Body', 'Shell'])     // D230: the Hands and Feet & legs parts retired
+  // the hand's numbers in the Body's Inspector: a human hand started, four fingers, the left hand unlinked
+  await page.locator('.skel-parts button', { hasText: /^Start from a human hand/ }).click()
+  await expect.poll(async () => (await ver()).body?.hand_shape?.right.count ?? null, { timeout: 10_000 }).toBe(5)
   await page.locator('[data-testid="rig-count"] button', { hasText: '4' }).click()
   await expect.poll(async () => (await ver()).body!.hand_shape!.right.count, { timeout: 10_000 }).toBe(4)
-  await expect(picture.locator('circle.white.off')).toHaveCount(4)                                   // the pinky's points dimmed
   await page.locator('.skel-parts button', { hasText: /^Unlink the left hand/ }).click()
   await expect.poll(async () => (await ver()).body!.hand_shape!.left?.count ?? null, { timeout: 10_000 }).toBe(4)
-  await page.screenshot({ path: 'node_modules/.e2e/rg3-hands.png' })
-  // D190: the panel — the hand picture in use; one candidate made on another card (Klein 4B), landed among the pictures, not picked; picked
-  // by a click, it is read
-  await expect(panel.locator('[data-testid="rig-hand-pick"] .rig-current img')).toBeVisible()
-  await panel.locator('[data-testid="rig-models"] button.model-card:has(> span:text-is("Klein 4B"))').click()
-  await panel.locator('[data-testid="rig-hand-make"] .segmented button', { hasText: /^1$/ }).click()
-  await panel.locator('button', { hasText: /^Make 1 hand picture ▶/ }).click()
-  type JobLite = { id: string; status: string; recipe: { model_id?: string; asset_id?: string }; origin: { surface?: string; ref?: string } | null }
-  const jobs = async (surface: string) => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.filter((j) => j.origin?.surface === surface && j.origin.ref === p.id)
-  await expect.poll(async () => (await jobs('anim_ref')).length, { timeout: 10_000 }).toBe(1)
-  const made = (await jobs('anim_ref'))[0]
-  expect((await api<{ models: Record<string, { label: string }> }>('GET', '/capabilities')).models[made.recipe.model_id!].label).toBe('Klein 4B')   // the card's model, not Klein 9B behind it
-  const cand = panel.locator('[data-testid="rig-hand-candidates"] button.rig-thumb:not(.picked)')
-  await expect(cand).toHaveCount(1, { timeout: 60_000 })
-  expect((await ver() as unknown as { hand_ref_asset_id: string }).hand_ref_asset_id).toBe(handPic)    // landed, not picked for the author
-  const newPic = (await cand.getAttribute('data-id'))!
-  await cand.click()
-  await expect.poll(async () => (await ver() as unknown as { hand_ref_asset_id: string }).hand_ref_asset_id, { timeout: 10_000 }).toBe(newPic)
-  await expect.poll(async () => (await jobs('hand_fit')).some((j) => j.recipe.asset_id === newPic), { timeout: 10_000 }).toBe(true)   // picked, it is read at once
-  await page.screenshot({ path: 'node_modules/.e2e/d190-panel.png' })
-  // Feet & legs: no feet picture yet; a plain foot started by hand, its sole made stiff (D189)
-  await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Feet & legs' }).click()
-  await expect(bench.locator('[data-testid="rig-feet-picture"]')).toContainText('No feet picture')
-  await page.locator('.skel-parts button', { hasText: /^Start from a plain foot/ }).click()
+  // Shell › hand: the clay hand on the shell's arm
+  await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Shell' }).click()
+  await bench.locator('[data-testid="shell-view"] button[data-view="hand"]').click()
+  await expect(bench.locator('[data-testid="rig-hand-3d"] canvas')).toHaveCount(1)
+  await expect(page.locator('.skel-parts h4')).toContainText(`${name}'s hands`)
+  await page.screenshot({ path: 'node_modules/.e2e/sb5-hand.png' })
+  // Shell › shoe: a plain foot started, its sole made stiff (D189); the shoe rigged or missed on the (fake) shell
+  await bench.locator('[data-testid="shell-view"] button[data-view="shoe"]').click()
+  await page.locator('.skel-parts button', { hasText: /^Start from a plain foot/ }).first().click()
   await expect.poll(async () => (await ver()).body?.foot_shape?.right.stiff ?? null, { timeout: 10_000 }).toBe(false)
   await page.locator('[data-testid="rig-sole"] button', { hasText: 'stiff' }).click()
   await expect.poll(async () => (await ver()).body?.foot_shape?.right.stiff ?? null, { timeout: 10_000 }).toBe(true)
-  await expect(bench.locator('[data-testid="rig-shoe-state"]')).toContainText(/rigged|misses the shoe/, { timeout: 20_000 })   // the fit made a (fake) shell: its shoe found or missed
+  await expect(bench.locator('[data-testid="rig-shoe-state"]')).toContainText(/rigged|misses the shoe/, { timeout: 20_000 })
   // D191: the shoe view's ankle is the skeleton's — dragged, it is placed by hand (both ankles while the feet are linked, the other mirrored)
   type Off = { joint_offsets?: Record<string, number[]> }
   const ankle = (await page.waitForFunction(() => (window as unknown as { __loom2RigShoe?: { screen: (k: string) => [number, number] | null } }).__loom2RigShoe?.screen('ankle') ?? null, null, { timeout: 20_000 }).then((h) => h.jsonValue())) as [number, number]
@@ -3178,7 +3135,7 @@ test("the rigging screen's hands and feet (RG3, D187 R4, D188 F4, D190): a hand 
   const offs = ((await ver()).body as Off).joint_offsets!
   expect(offs.l_ankle[0]).toBeCloseTo(-offs.r_ankle[0], 3)
   await expect(bench.locator('[data-testid="rig-shoe-state"]')).toContainText('the ankle placed by hand', { timeout: 20_000 })
-  await page.screenshot({ path: 'node_modules/.e2e/rg3-feet.png' })
+  await page.screenshot({ path: 'node_modules/.e2e/sb5-shoe.png' })
   await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Body' }).click()
   await expect(bench.locator('.skel-ref circle.white').first()).toBeVisible({ timeout: 15_000 })        // the body's view as it was
   // RG4 (D187 R6): the Humanoid switch — the parts range wider, no adult's warning
@@ -6244,7 +6201,8 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   expect(Object.keys(await offsets())).toEqual([])
   await tryBtn('stance').click()
   // FD3: the Hands view's clay hand on the shell's arm — its wrist dragged is placed by hand; right-click resets it
-  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Hands' }).click()
+  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Shell' }).click()
+  await page.locator('[data-testid="shell-view"] button[data-view="hand"]').click()   // D230 (SB5): the hand on the Shell bench
   type HandHook = { __loom2RigHand?: { screen: () => [number, number] | null } }
   const wrist = () => page.evaluate(() => (window as unknown as HandHook).__loom2RigHand?.screen() ?? null)
   let wwas = ''
@@ -6260,28 +6218,28 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await expect.poll(async () => Object.keys(await offsets()), { timeout: 15_000 }).toEqual([])
   // D231: the Shell bench — the shell bound by its version's rig (the hybrid by default), a joint's weight shown; a Subtract stroke over the
   // chest is kept as it is let go (the rig's painted weights), a Remove faces stroke takes faces away; the way switched to heat and kept
-  await page.locator('[data-testid="rig-panel"] [data-testid="rig-parts"] button', { hasText: 'Shell' }).click()
+  await page.locator('[data-testid="shell-view"] button[data-view="shell"]').click()
   const shellState = page.locator('[data-testid="shell-state"]')
   await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-bound', '1', { timeout: 30_000 })
   type Rig = { method: string; revision: number; weights: Record<string, Record<string, number[]>>; removed: Record<string, number[]> }
   const rigOf = async () => api<Rig>('GET', `/story/profiles/${who.id}/versions/v1/shell-rig`)
   expect((await rigOf()).method).toBe('sleeves')
-  type ShellHook = { __loom2ShellBench?: { vertex: (i: number) => [number, number, number] | null; screen: (x: number, y: number, z: number) => [number, number] } }
-  // the brush at one of the shell's own vertices (the fake engine's shell is one large triangle: nothing else is within a brush's reach)
-  const vat = await page.evaluate(() => {                                    // just inside the triangle from its corner (2 % toward its middle)
-    const h = (window as unknown as ShellHook).__loom2ShellBench!, [a, b, c] = [h.vertex(0)!, h.vertex(1)!, h.vertex(2)!]
-    const p = [0, 1, 2].map((k) => a[k] + 0.02 * ((a[k] + b[k] + c[k]) / 3 - a[k])) as [number, number, number]
-    return h.screen(p[0], p[1], p[2]) })
+  // the strokes at the shell's own first vertex through the bench's hook (the fake engine's shell is one large triangle: a press on the page
+  // reaches no vertex within a brush's radius)
+  type ShellHook = { __loom2ShellBench?: { vertex: (i: number) => [number, number, number] | null; strokeAt: (x: number, y: number, z: number) => void } }
+  const strokeAtCorner = () => page.evaluate(() => { const h = (window as unknown as ShellHook).__loom2ShellBench!; const v = h.vertex(0)!; h.strokeAt(v[0], v[1], v[2]) })
   await page.locator('[data-testid="shell-tool"] button[data-tool="subtract"]').click()
-  await page.mouse.move(vat[0], vat[1]); await page.mouse.down(); await page.mouse.move(vat[0] + 1, vat[1] + 1, { steps: 3 }); await page.mouse.up()
+  await strokeAtCorner()
   await expect.poll(async () => Object.values((await rigOf()).weights).reduce((n, m) => n + Object.keys(m).length, 0), { timeout: 15_000 }).toBeGreaterThan(0)
   await expect(shellState).toContainText('painted')
   await page.locator('[data-testid="shell-tool"] button[data-tool="remove"]').click()
-  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-bound', '1')
-  await page.mouse.move(vat[0], vat[1]); await page.mouse.down(); await page.mouse.move(vat[0] + 1, vat[1] + 1, { steps: 3 }); await page.mouse.up()
+  await strokeAtCorner()
   await expect.poll(async () => Object.values((await rigOf()).removed).reduce((n, l) => n + l.length, 0), { timeout: 15_000 }).toBeGreaterThan(0)
   await page.locator('[data-testid="shell-method"] button[data-method="heat"]').click()
   await expect.poll(async () => (await rigOf()).method, { timeout: 10_000 }).toBe('heat')
+  // SB4: Smooth all kept on the rig (and the shell bound again with it)
+  await page.locator('[data-testid="shell-smooth-all"]').fill('5')
+  await expect.poll(async () => (await api<{ smooth: number }>('GET', `/story/profiles/${who.id}/versions/v1/shell-rig`)).smooth, { timeout: 10_000 }).toBe(5)
   await page.screenshot({ path: 'node_modules/.e2e/d231-shell.png' })
 })
 

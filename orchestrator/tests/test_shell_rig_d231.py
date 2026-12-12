@@ -45,9 +45,11 @@ def test_the_route_reads_and_keeps_a_versions_rig(tmp_path: Path):
         url = f"/story/profiles/{p['id']}/versions/v1/shell-rig"
         r = cl.get(url)
         assert r.status_code == 200 and r.json()["method"] == "sleeves" and r.json()["revision"] == 0
-        body = {**r.json(), "method": "transfer", "removed": {"0": [1, 2, 3]}}
+        body = {**r.json(), "method": "transfer", "removed": {"0": [1, 2, 3]}, "clean": 0.05, "smooth": 4}
         r = cl.put(url, json=body)
         assert r.status_code == 200 and r.json()["revision"] == 1 and r.json()["method"] == "transfer"
         assert cl.put(url, json=body).status_code == 409                       # the same revision again: stale
         assert cl.get(url).json()["removed"] == {"0": [1, 2, 3]}
+        assert cl.get(url).json()["clean"] == 0.05 and cl.get(url).json()["smooth"] == 4       # SB4: the tidying kept
+        assert cl.put(url, json={**cl.get(url).json(), "smooth": 99}).status_code == 422       # past its bound
         assert cl.get(f"/story/profiles/{p['id']}/versions/v9/shell-rig").status_code == 404

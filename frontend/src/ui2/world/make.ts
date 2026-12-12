@@ -27,8 +27,7 @@ export const FRAMINGS: Record<ProfileClass, { id: string; label: string; tree: P
 export type RefSide = 'front' | 'back' | 'side' | 'hand' | 'feet'
 export interface RefFraming { id: string; label: string; side: RefSide }
 export const REF_FRAMINGS: Record<ProfileClass, RefFraming[]> = {
-  character: [{ id: 'apose_front', label: 'A-pose front', side: 'front' }, { id: 'apose_back', label: 'A-pose back', side: 'back' }, { id: 'apose_side', label: 'A-pose side', side: 'side' },   // D175
-    { id: 'hand', label: 'hand', side: 'hand' }, { id: 'feet', label: 'feet & shoes', side: 'feet' }],   // RG1 (D187, D188): words of their own, no sheet, no references
+  character: [{ id: 'apose_front', label: 'A-pose front', side: 'front' }, { id: 'apose_back', label: 'A-pose back', side: 'back' }, { id: 'apose_side', label: 'A-pose side', side: 'side' }],   // D175; D230 (SB5): the hand and feet pictures retired
   prop: [{ id: 'reference', label: 'reference view', side: 'front' }],
   place: [{ id: 'set_picture', label: 'set picture', side: 'front' }],
 }

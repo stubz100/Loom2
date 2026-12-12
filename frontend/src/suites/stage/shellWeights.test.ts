@@ -1,7 +1,7 @@
 // D230 (proto01_rig 02, E84): a shell's weights — the segment–surface test, the smoothing, the transfer from a body and the arms held to it.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { heatWeights, reweigh, sleeveWeights, smoothOver, surfaceGraph, transferWeights, TriGrid, type Segment, type WeightSource } from './shellWeights'
+import { heatWeights, reweigh, sleeveWeights, tidyWeights, smoothOver, surfaceGraph, transferWeights, TriGrid, type Segment, type WeightSource } from './shellWeights'
 
 /** A strip of quads along y (x in [-w, w], z = 0), as a soup: `rows` rows of two triangles. */
 function strip(rows: number, w = 0.1, dy = 0.05): THREE.BufferAttribute {
@@ -71,5 +71,20 @@ describe("the Shell bench's brush (D231)", () => {
     expect(alone[0]).toBe(7); expect(alone[4]).toBeCloseTo(0.75, 4); expect(alone[1]).toBe(3); expect(alone[5]).toBeCloseTo(0.25, 4)
     const sum = (r: number[]) => r[4] + r[5] + r[6] + r[7]
     for (const r of [up, off, alone]) expect(sum(r)).toBeCloseTo(1, 3)
+  })
+})
+
+describe("the Shell bench's tidying (SB4)", () => {
+  it('drops the weights under clean and smooths over the surface, normalised', () => {
+    const pos = strip(8)
+    const n = pos.count, idx = new Uint16Array(n * 4), wts = new Float32Array(n * 4)
+    for (let i = 0; i < n; i++) { const top = pos.getY(i) > 0.2; idx[i * 4] = top ? 1 : 0; wts[i * 4] = top ? 0.97 : 1; idx[i * 4 + 1] = 2; wts[i * 4 + 1] = top ? 0.03 : 0 }
+    const same = tidyWeights(pos, { idx, wts }, 3, 0, 0)
+    expect(same.idx).toBe(idx)                                                 // nothing asked: untouched
+    const clean = tidyWeights(pos, { idx, wts }, 3, 0.05, 0)
+    for (let i = 0; i < n; i++) { const ws = [0, 1, 2, 3].map((k) => clean.wts[i * 4 + k]); expect(ws.filter((x) => x > 0 && x < 0.05)).toEqual([]); expect(ws.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 4) }
+    const soft = tidyWeights(pos, { idx, wts }, 3, 0, 6)
+    const mixed = [...Array(n).keys()].filter((i) => [0, 1, 2, 3].filter((k) => soft.wts[i * 4 + k] > 0.05).length >= 2)
+    expect(mixed.length).toBeGreaterThan(0)                                    // the hard seam at y 0.2 softened
   })
 })

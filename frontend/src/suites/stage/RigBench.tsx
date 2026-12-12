@@ -1,12 +1,10 @@
-// RG3 (D187 R4, D188 F4; proto01_rig 00): the rigging screen's Hands and Feet & legs views — the skeleton bench's other two parts.
-//   the hand picture   SDPose's 21 points over the character's hand picture, each dragged where the finger really is; let go, the hand is
-//                      fitted to them on the CPU and kept (D191; the count, claws and widths stay); a hidden finger's points dimmed.
-//   the clay hand      the character's own hand built on its bones (clayHand.ts), the guide's 21 points on it, tried with the presets.
-//   the feet picture   the foot's big toe, small toe and heel and its ankle over the feet picture (or the A-pose side view), dragged — fitted
-//                      and kept when let go (D191).
+// RG3 (D187 R4, D188 F4; proto01_rig 00) → D230 (proto01_rig 02 §5, SB5): the rigging screen's hand and shoe, now the Shell bench's Hand and
+// Shoe views (the hand and feet pictures retired):
+//   the clay hand      the character's own hand built on its bones (clayHand.ts), on the shell's arm, its wrist dragged, the guide's 21 points
+//                      on it, tried with the presets.
 //   the shoe           the shell's foot from the side, the rig's heel, ball and toe on it: dragged onto the shoe they place it by hand (F4) —
 //                      the shoe is then rigged whatever the shell's geometry (a robe, a trouser hem); tried bent at the ankle and the ball.
-// The Inspector's parts: the count, the claws, each finger (Q4, Q5); the stiff sole (D189) and the foot's numbers; Unlink (Q2).
+// The Inspector's parts (beside the body's): the count, the claws, each finger (Q4, Q5); the stiff sole (D189) and the foot's numbers.
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -19,7 +17,7 @@ import { Help } from '../../frame/Help'
 import { useStory } from '../story/storyStore'
 import { resetPlaced, type Body, type End } from './body'
 import { mannequin, POSES, type Mannequin } from './builders'
-import { FINGERS, HIDDEN, type FingerName, type HandShapes } from './clayHand'
+import { FINGERS, HIDDEN, type HandShapes } from './clayHand'
 import { HAND_PRESETS, makeDetailed, type HandPreset } from './detailed'
 import { HAND_EDGES } from './passes'
 import { bentFoot, bindProxy, FOOT_REACH, sceneBind, stanceOf, type FootShapes, type Proxy } from './proxy'
@@ -27,117 +25,24 @@ import { clearContent, loadOnce } from './gpu'
 import { footOf, handOf, linked, moveAnkle, placeOffset, setClaw, setCount, setFinger, setFoot, type Side } from './rigEdit'
 import { setUi, useUi } from './benchState'
 import { shellRigBind } from './shellRig'
-import { usePictureZoom, type Box } from './pictureView'
-import { Loupe, ZoomBar } from './pictureZoom'
 
 type Version = Profile['versions'][number]
 const saveBody = (b: Body) => useStory.getState().setSheet({ body: b as never })
 const handsOf = (b: Body) => (b.hand_shape as HandShapes | null | undefined) ?? null
 const feetOf = (b: Body) => (b.foot_shape as FootShapes | null | undefined) ?? null
-const hue = (k: number) => `hsl(${Math.round((k / HAND_EDGES.length) * 360)} 95% 55%)`
-const FINGER_OF = (k: number): FingerName | null => (k === 0 ? null : FINGERS[Math.floor((k - 1) / 4)])
-
-/** D191: how many of a read's points the author moved — apart from SDPose's own by more than half a pixel. */
-const apart = (pts: number[][], sd: number[][]): number => pts.filter((q, k) => sd[k] && (q[2] ?? 0) > 0 && Math.hypot(q[0] - sd[k][0], q[1] - sd[k][1]) > 0.5).length
-/** D191: what the picture's foot says is kept — the points SDPose read, or how many the author moved; and how sure the read was. */
-const kept = (moved: number, conf: number | undefined): string =>
-  `${moved ? `${moved} point${moved === 1 ? '' : 's'} moved by hand · kept` : "SDPose's points"}${conf ? ` · read ${conf.toFixed(2)} sure` : ''}`
-
-/** The crop of a picture around some points, padded by `pad` of their extent (at least `min` pixels a side). */
-function around(pts: number[][], w: number, h: number, pad: number, min = 120): [number, number, number, number] {
-  const ok = pts.filter((q) => (q[2] ?? 0) > 0)
-  if (!ok.length) return [0, 0, w, h]
-  const xs = ok.map((q) => q[0]), ys = ok.map((q) => q[1])
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-  const s = Math.max(min, x1 - x0, y1 - y0) * (1 + 2 * pad)
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
-  return [cx - s / 2, cy - s / 2, s, s]
-}
-
-/** Points dragged over a picture: an SVG in the picture's pixels, each point a circle; `onDrop` gets the moved point's index and place.
- *  D227: it zooms (the wheel about the pointer, a drag on the picture pans, Fit), its rings keep their size on screen, the point under the
- *  pointer is named in its zoom line, and a dragged point shows the picture under it at 4× (the loupe). */
-function DragPicture({ src, w, h, view, points, edges, dim, onDrop, children, label, locked, testId }: { src: string; w: number; h: number; view: [number, number, number, number]; points: number[][];
-  edges: [number, number, string][]; dim?: (k: number) => boolean; onDrop: (k: number, at: [number, number]) => void; children?: React.ReactNode; label: (k: number) => string
-  /** Review K113: a final version's points — not dragged. */
-  locked?: boolean; testId?: string }) {
-  const { ref: zoomRef, ...zoom } = usePictureZoom(view as Box, src)
-  const host = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<{ k: number; at: [number, number]; c0: [number, number]; cl: [number, number]; moved: boolean; lp?: { rect: DOMRect; perUnit: number } } | null>(null)   // viewport check: a click is no drop
-  const [hover, setHover] = useState<number | null>(null)
-  const at = (e: React.PointerEvent): [number, number] => zoom.toPic(e.clientX, e.clientY)
-  const r = zoom.view[2] / 90                                                // in the view's pixels: a ring keeps its size on screen
-  const pos = (k: number): number[] => (drag?.k === k ? drag.at : points[k])
-  const name = (k: number) => label(k).split(' — ')[0]
-  const shown = drag ? drag.k : hover
-  return (
-    <>
-      <div className="skel-ref" ref={host}>
-        <svg ref={zoomRef} viewBox={zoom.view.join(' ')} className="rig-pic" data-testid={testId} onPointerDown={zoom.down}
-          onPointerMove={(e) => { if (zoom.move(e)) return; if (drag) setDrag({ ...drag, at: at(e), cl: [e.clientX, e.clientY], lp: host.current ? { rect: host.current.getBoundingClientRect(), perUnit: zoom.perUnit() } : undefined, moved: drag.moved || Math.hypot(e.clientX - drag.c0[0], e.clientY - drag.c0[1]) > 3 }) }}
-          onPointerUp={() => { if (zoom.up()) return; if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }} onPointerLeave={() => { if (drag?.moved) onDrop(drag.k, drag.at); setDrag(null) }}>
-          <image href={src} x={0} y={0} width={w} height={h} />
-          {children}
-          {edges.map(([a, b, colour]) => points[a] && points[b] && (points[a][2] ?? 0) > 0 && (points[b][2] ?? 0) > 0
-            ? <line key={`${a}-${b}`} x1={pos(a)[0]} y1={pos(a)[1]} x2={pos(b)[0]} y2={pos(b)[1]} stroke={colour} strokeWidth={r * 0.45} opacity={dim?.(b) ? 0.3 : 0.9} /> : null)}
-          {points.map((q, k) => (q[2] ?? 0) > 0 && (
-            <circle key={k} cx={pos(k)[0]} cy={pos(k)[1]} r={r} className={`white${dim?.(k) ? ' off' : ''}`} data-k={k}
-              onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover((h0) => (h0 === k ? null : h0))}
-              onPointerDown={(e) => { if (e.button !== 0 || locked) return; (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ k, at: at(e), c0: [e.clientX, e.clientY], cl: [e.clientX, e.clientY], moved: false }) }}><title>{locked ? `${name(k)} (a final version)` : label(k)}</title></circle>))}
-        </svg>
-        {drag?.moved && <Loupe src={src} w={w} h={h} at={drag.at} anchor={drag.cl} rect={drag.lp?.rect ?? null} perUnit={drag.lp?.perUnit ?? 0} />}
-      </div>
-      <ZoomBar zoom={zoom.zoom} fit={zoom.fit} testId={testId ? `${testId}-zoom` : undefined}>
-        <span className="named" data-testid="rig-point">{shown != null ? name(shown) : ''}</span>
-      </ZoomBar>
-    </>
-  )
-}
-
-// ------------------------------------------------------------------ the hands
-export function HandsPanes({ v, body }: { v: Version; body: Body }) {
+/** D230 (SB5): the clay hand on the shell's arm — the Shell bench's Hand view (the Hands view's 3D pane; the hand picture retired): the hand
+ *  tried in its presets, either side, its wrist dragged where the hand should join the arm. */
+export function HandOnShell({ v, body }: { v: Version; body: Body }) {
   const u = useUi()
-  const hp = v.hand_points as { hand?: number[][]; canvas?: number[]; from?: string; report?: { conf?: number }; sdpose?: number[][] } | null
   const shape = handsOf(body)
-  const pts = u.handPts ?? hp?.hand ?? null
-  const pic = v.hand_ref_asset_id
-  const [w, h] = (hp?.canvas?.length === 2 ? hp.canvas : [1024, 1024]) as [number, number]
-  // review K113: framed on the read (SDPose's points, else the kept ones), not the points as dragged — the picture re-cropped after a drop
-  const read = hp?.sdpose ?? hp?.hand ?? null
-  const view = useMemo(() => (read ?? pts ? around((read ?? pts)!, w, h, 0.25) : [0, 0, w, h] as [number, number, number, number]), [read, pts, w, h])
-  const hidden = shape ? HIDDEN[handOf(shape, 'r').count ?? 5] : []
-  const edges = HAND_EDGES.map(([a, b], k) => [a, b, hue(k)] as [number, number, string])
-  const stale = !!pic && hp?.from !== pic
-  const moved = hp?.hand && hp.sdpose ? apart(hp.hand, hp.sdpose) : 0
-  const drop = (k: number, at: [number, number]) => {                       // D191: fitted and kept as it is let go — no step to find
-    if (!pts || v.state !== 'open') return
-    const next = pts.map((q) => [...q]); next[k] = [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10, 1]
-    setUi({ handPts: next })
-    void useStory.getState().refitPart('hand', { hand: next }).then((ok) => { if (!ok) setUi({ handPts: null }) })   // kept: the new read clears it
-  }
   return (
-    <div className="skel-panes" data-part="hands">
-      <div className="skel-pane ref" aria-label="the hand picture" data-testid="rig-hand-picture"
-        onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.rig.handSdpose' }, { cmd: 'story.cast.readHand' }]) }}>
-        <span className="lab">the hand picture · SDPose's points</span>
-        {!pic ? <div className="hint rig-none">No hand picture — pick or make one in the panel</div>
-          : !pts || stale ? <div className="hint rig-none">{stale ? 'The hand picture is not read yet' : 'No hand read'} <CommandButton id="story.cast.readHand" text /></div>
-          : <DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={edges} locked={v.state !== 'open'} dim={(k) => { const f = FINGER_OF(k); return !!f && hidden.includes(f) }} testId="rig-hand-svg"
-              onDrop={drop} label={(k) => `${k === 0 ? 'the wrist' : `${FINGER_OF(k)} ${((k - 1) % 4) + 1}`} — drag where it is: the hand is fitted and kept when you let go`} />}
-        <div className="rig-foot">
-          <CommandButton id="cast.rig.handSdpose" text />
-          <span className="spacer" />
-          <span className="muted" data-testid="rig-hand-kept">{u.handPts ? 'fitting…' : pts && !stale ? kept(moved, hp?.report?.conf) : ''}</span>
-        </div>
-      </div>
-      <div className="skel-pane guide" aria-label="the clay hand" data-testid="rig-clay-hand">
-        <span className="lab">{`${shape ? 'the clay hand' : 'the mannequin\'s hand'}${v.shell_asset_id ? ' on the shell\'s arm · the wrist ●' : ''} · the guide's points`}</span>
-        <ClayHandView body={body} side={u.side} preset={u.preset as HandPreset} shell={v.shell_asset_id ?? null} open={v.state === 'open'} />
-        <div className="skel-motions" role="group" aria-label="the hand to try">
-          {HAND_PRESETS.map((p) => <button key={p} type="button" className={u.preset === p ? 'active' : ''} onClick={() => setUi({ preset: p })}>{p}</button>)}
-          <span className="sep" />
-          {(['r', 'l'] as const).map((s) => <button key={s} type="button" className={u.side === s ? 'active' : ''} onClick={() => setUi({ side: s })} title={s === 'r' ? 'the right hand' : 'the left hand'}>{s === 'r' ? 'right' : 'left'}</button>)}
-        </div>
+    <div className="skel-pane guide" aria-label="the clay hand" data-testid="rig-clay-hand">
+      <span className="lab">{`${shape ? 'the clay hand' : 'the mannequin\'s hand'}${v.shell_asset_id ? ' on the shell\'s arm · the wrist ●' : ''} · the guide's points`}</span>
+      <ClayHandView body={body} side={u.side} preset={u.preset as HandPreset} shell={v.shell_asset_id ?? null} open={v.state === 'open'} />
+      <div className="skel-motions" role="group" aria-label="the hand to try">
+        {HAND_PRESETS.map((p) => <button key={p} type="button" className={u.preset === p ? 'active' : ''} onClick={() => setUi({ preset: p })}>{p}</button>)}
+        <span className="sep" />
+        {(['r', 'l'] as const).map((s) => <button key={s} type="button" className={u.side === s ? 'active' : ''} onClick={() => setUi({ side: s })} title={s === 'r' ? 'the right hand' : 'the left hand'}>{s === 'r' ? 'right' : 'left'}</button>)}
       </div>
     </div>
   )
@@ -274,7 +179,7 @@ export function HandParts({ v }: { v: Version }) {
   const save = (next: HandShapes) => { if (open) saveBody({ ...b, hand_shape: next as never }) }
   if (!shape) return (
     <div className="skel-group" data-group="hands">
-      <div className="grp">The hands <Help text="No hand of its own: its figures and the guide take the mannequin's human hand. Read one from a hand picture (picked or made in the panel on the left), or start from a human hand and shape it here — a ghoul's long fingers, a dwarf's thick ones, a goblin's four." /></div>
+      <div className="grp">The hands <Help text="No hand of its own: its figures and the guide take the mannequin's human hand, sized by the body's hands. Start from a human hand and shape it here — a ghoul's long fingers, a dwarf's thick ones, a goblin's four." /></div>
       <div className="hands"><CommandButton id="cast.rig.handHuman" text /></div>
     </div>
   )
@@ -313,49 +218,14 @@ export function HandParts({ v }: { v: Version }) {
 }
 
 // ------------------------------------------------------------------ the feet & legs
-const FOOT_EDGES: [number, number, string][] = [[2, 0, '#ffc94a'], [0, 1, '#4ad08a'], [3, 2, '#ff5ad0']]   // heel → big toe, big → small, ankle → heel
-
-export function FeetPanes({ v, body }: { v: Version; body: Body }) {
+/** D230 (SB5): the shoe on the shell — the Shell bench's Shoe view (the Feet & legs view's 3D pane; the feet picture retired): its heel, ball
+ *  and toe placed by hand on the shoe, the ankle dragged, the shoe bent to try it. */
+export function ShoeOnShell({ v, body }: { v: Version; body: Body }) {
   const u = useUi()
-  const fp = v.feet_points as { foot?: number[][]; ankle?: number[] | null; leg?: number[][] | null; floor?: number | null; canvas?: number[]; from?: string; report?: { conf?: number; pitch?: number }
-    sdpose?: { foot?: number[][]; ankle?: number[] | null } } | null
-  const pic = v.feet_ref_asset_id ?? null                                    // D190: only the picture picked (the side view when picked as it)
-  const dragged = u.footPts
-  const cur = useMemo(() => dragged ?? (fp?.foot ? { foot: fp.foot, ankle: fp.ankle ?? null, leg: fp.leg ?? null, floor: fp.floor ?? null } : null), [dragged, fp])
-  const pts = useMemo(() => (cur ? [...cur.foot, cur.ankle ?? [0, 0, 0]] : null), [cur])   // big toe, small toe, heel, the ankle
-  const [w, h] = (fp?.canvas?.length === 2 ? fp.canvas : [1024, 1024]) as [number, number]
-  const read = useMemo(() => { const r = fp?.sdpose?.foot ? fp.sdpose : fp?.foot ? fp : null; return r?.foot ? [...r.foot, r.ankle ?? [0, 0, 0]] : null }, [fp])   // review K113: framed on the read
-  const view = useMemo(() => (read ?? pts ? around((read ?? pts)!, w, h, 0.45, 160) : [0, 0, w, h] as [number, number, number, number]), [read, pts, w, h])
-  const stale = !!pic && fp?.from !== pic
-  const moved = fp?.foot && fp.sdpose?.foot ? apart([...fp.foot, fp.ankle ?? [0, 0, 0]], [...fp.sdpose.foot, fp.sdpose.ankle ?? [0, 0, 0]]) : 0
-  const drop = (k: number, at: [number, number]) => {                       // D191: fitted and kept as it is let go
-    if (!cur || v.state !== 'open') return
-    const q = [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10, 1]
-    const next = k < 3 ? { ...cur, foot: cur.foot.map((x, i) => (i === k ? q : x)) } : { ...cur, ankle: q }
-    setUi({ footPts: next })
-    void useStory.getState().refitPart('feet', next as Record<string, unknown>).then((ok) => { if (!ok) setUi({ footPts: null }) })
-  }
   return (
-    <div className="skel-panes" data-part="feet">
-      <div className="skel-pane ref" aria-label="the feet picture" data-testid="rig-feet-picture"
-        onContextMenu={(e) => { e.preventDefault(); showMenu(e, [{ cmd: 'cast.rig.feetSdpose' }, { cmd: 'story.cast.readFeet' }]) }}>
-        <span className="lab">{pic && pic === v.anim_ref_side_asset_id ? 'the A-pose side view' : 'the feet picture'} · SDPose's points</span>
-        {!pic ? <div className="hint rig-none">No feet picture — pick or make one in the panel</div>
-          : !pts || stale ? <div className="hint rig-none">{stale ? 'The feet picture is not read yet' : 'No foot read'} <CommandButton id="story.cast.readFeet" text /></div>
-          : <DragPicture src={api.assetUrl(pic)} w={w} h={h} view={view} points={pts} edges={FOOT_EDGES} locked={v.state !== 'open'} testId="rig-feet-svg"
-              onDrop={drop} label={(k) => `${['the big toe', 'the small toe', 'the heel', 'the ankle'][k]} — drag where it is: the foot is fitted and kept when you let go`}>
-              {cur?.floor != null && <line x1={view[0]} x2={view[0] + view[2]} y1={cur.floor} y2={cur.floor} className="rig-floor"><title>the floor the read took</title></line>}
-            </DragPicture>}
-        <div className="rig-foot">
-          <CommandButton id="cast.rig.feetSdpose" text />
-          <span className="spacer" />
-          <span className="muted" data-testid="rig-feet-kept">{u.footPts ? 'fitting…' : pts && !stale ? `${kept(moved, fp?.report?.conf)}${fp?.report?.pitch != null ? ` · pitch ${Math.round(fp.report.pitch)}°` : ''}` : ''}</span>
-        </div>
-      </div>
-      <div className="skel-pane guide" aria-label="the shoe on the shell" data-testid="rig-shoe">
-        <span className="lab">the shoe on the shell · its heel, ball and toe</span>
-        <ShoeView v={v} body={body} side={u.side} />
-      </div>
+    <div className="skel-pane guide" aria-label="the shoe on the shell" data-testid="rig-shoe">
+      <span className="lab">the shoe on the shell · its heel, ball and toe</span>
+      <ShoeView v={v} body={body} side={u.side} />
     </div>
   )
 }
@@ -506,7 +376,7 @@ export function FeetParts({ v }: { v: Version }) {
   const side: Side = shape && !linked(shape) ? u.side : 'r'
   if (!shape) return (
     <div className="skel-group" data-group="feet">
-      <div className="grp">The feet <Help text="No foot of its own: the shoe rides on the shin and the guide's feet are the mannequin's. Read one from a feet picture (picked or made in the panel on the left — the A-pose side view may be picked as one), or start from a plain foot and place it on the shoe by hand." /></div>
+      <div className="grp">The feet <Help text="No foot of its own: the shoe rides on the shin and the guide's feet are the mannequin's. Start from a plain foot and place its heel, ball and toe on the shoe by hand (Shell › shoe)." /></div>
       <div className="hands"><CommandButton id="cast.rig.feetPlain" text /></div>
     </div>
   )

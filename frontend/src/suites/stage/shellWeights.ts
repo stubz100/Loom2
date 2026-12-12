@@ -383,3 +383,28 @@ export function reweigh(slots: number[], seg: number, f: (w: number) => number, 
   return res
 }
 
+
+/** SB4 (D231): a shell's weights tidied over the whole surface — smoothed `smooth` times over its graph, then weights under `clean` dropped
+ *  (the rest normalised; four kept). `skin` is per soup vertex, as bindProxy has it. */
+export function tidyWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, skin: Skin, segments: number, clean: number, smooth: number): Skin {
+  if (!(clean > 0) && !(smooth > 0)) return skin
+  const g = surfaceGraph(pos)
+  let W: Float64Array[] = Array.from({ length: segments }, () => new Float64Array(g.m))
+  const seen = new Uint8Array(g.m)
+  for (let i = 0; i < g.n; i++) {
+    const v = g.ids[i]
+    if (seen[v]) continue
+    seen[v] = 1
+    for (let k = 0; k < 4; k++) { const s = skin.idx[i * 4 + k], x = skin.wts[i * 4 + k]; if (x > 0 && s < segments) W[s][v] += x }
+  }
+  if (smooth > 0) W = W.map((w) => smoothOver(g, w, smooth))
+  if (clean > 0) for (let v = 0; v < g.m; v++) {
+    let total = 0; for (const w of W) total += Math.max(0, w[v])
+    if (!(total > 0)) continue
+    let kept = 0; for (const w of W) { if (w[v] / total < clean) w[v] = 0; kept += Math.max(0, w[v]) }
+    if (!(kept > 0)) { let best = 0; W.forEach((w, s) => { if (w[v] > W[best][v]) best = s }); W[best][v] = 1 }   // all under it: the largest kept
+  }
+  const fallback = new Int32Array(g.m)
+  for (let v = 0; v < g.m; v++) { let best = 0; W.forEach((w, s) => { if (w[v] > W[best][v]) best = s }); fallback[v] = best }
+  return topFour(g, W, fallback)
+}

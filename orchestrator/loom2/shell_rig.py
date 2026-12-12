@@ -5,7 +5,9 @@
 - `weights`: the weights painted on the Shell bench — per placed mesh (its index in the shell's traversal) and per soup vertex of that mesh,
   the four segments and their four weights that replace the computed ones.
 - `removed`: the faces taken away (a web at an armpit) — per mesh, the triangle indices of its soup.
-- `cuts`: SB4's cuts — per mesh, the soup vertex pairs no longer joined (the surface split along a stroke).
+- `clean`, `smooth`: SB4's tidying over the whole shell at every bind — weights under `clean` dropped (the rest normalised), the weights
+  smoothed `smooth` times over the surface. A *Cut* (the surface split along a stroke, Blender's Rip) is kept as painted weights: each
+  triangle under it given wholly to the limb or to the body, so the two sides part when posed instead of stretching a web.
 
 Kept beside the story in `story/rigs/<pid>_<vid>.json` (fsio's atomic write), against the shell it was made for: a rig of another shell
 is not applied (its vertices are not this shell's) — read back as the default, marked `stale`.
@@ -29,7 +31,8 @@ class ShellRig(BaseModel):
     method: Method = "sleeves"
     weights: dict[str, dict[str, list[float]]] = Field(default_factory=dict)   # mesh → soup vertex → [s0..s3, w0..w3]
     removed: dict[str, list[int]] = Field(default_factory=dict)                 # mesh → soup triangle indices
-    cuts: dict[str, list[list[int]]] = Field(default_factory=dict)              # mesh → [soup vertex a, soup vertex b] pairs split
+    clean: float = Field(0.0, ge=0.0, le=0.5)                                   # SB4: weights under this dropped, every bind
+    smooth: int = Field(0, ge=0, le=40)                                         # SB4: passes of smoothing over the surface, every bind
     revision: int = 0
     updated_at: str | None = None
     stale: bool = False                                                       # read back for another shell than the one it was made on

@@ -162,9 +162,39 @@ On char01 (a copy of stubz001):
 
 ![the Shell bench](img/sb-shell-bench.jpg) ![arms up with the faces removed](img/sb-arms-up-removed.jpg)
 
-**Still to build:**
+**Still to build** at the time: SB4's *Cut*, *Clean* and *Smooth all*, and SB5, the restructure (§10).
 
-- **SB4's *Cut*:** the surface split along a stroke without a hole, Blender's *Rip*.
-- ***Clean* and *Smooth all*.**
-- **SB5:** the restructure to Body · Shell, with the hand and the shoe moved to Shell, the numbers to the Inspector, and the pictures
-  retired.
+## 10. SB4 and SB5 built
+
+The author, 2026-12-12: *Continue with SB4, then SB5.*
+
+**SB4.**
+
+- ***Cut*** (Blender's *Rip*). Under the brush, each triangle goes wholly to the picked joint's limb (an arm, a leg, or neck and head;
+  the trunk for the root and the spine) or to the body.
+  - **How the side is chosen:** by the bones its middle is nearer. The first build used the triangle's own weight, and the seam came out
+    ragged.
+  - **Why it parts:** the shell is a soup of separate triangles, so corners that touch keep different weights where the sides meet. When
+    posed they part instead of stretching a web, with no opening at rest.
+  - **How it's kept:** as painted weights.
+  - **On char01's armpit:** the web parts. The edge stays ragged, as a rip without remeshing does, and the sleeve's flaps go with the arm.
+- ***Clean*** and ***Smooth all*** are kept on the rig (`clean`, `smooth`) and applied over the whole shell at every bind
+  (`shellWeights.tidyWeights`), before the painted weights.
+
+![a cut down the armpit](img/sb4-cut.jpg)
+
+**SB5.**
+
+- **The parts.** The Skeleton part is **Body · Shell**. The Shell part's strip switches between *shell · hand · shoe*: the clay hand
+  on the shell's arm (its wrist placed) and the shoe on the shell (heel, ball and toe placed, the ankle dragged) live there now.
+- **The numbers.** The hand's (count, claws, fingers) and the foot's (the sole, its numbers) join the Body's Inspector, and the Hand
+  and Shoe views show them beside them.
+- **Retired.**
+  - In the Skeleton panel: the hand and feet pictures, their picking and *Make candidates*.
+  - In World: their slots, the *Use as the hand / feet picture* verbs, the readiness chips and the Make framings *hand* and *feet &
+    shoes*.
+  - The commands that served only them (`cast.rig.hands`, `cast.rig.feet`, `cast.rig.make`, the reads, clears and makes of the two
+    pictures, `story.cast.sideAsFeet`, `world.creation.hand/feetPicture`).
+- **Kept.** The server's routes and fields, and any picture already kept.
+
+![the Body's Inspector](img/sb5-body.jpg) ![Shell › shoe](img/sb5-shoe.jpg)

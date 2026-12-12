@@ -17341,10 +17341,11 @@ export interface components {
         };
         /** ShellRig */
         ShellRig: {
-            /** Cuts */
-            cuts?: {
-                [key: string]: number[][];
-            };
+            /**
+             * Clean
+             * @default 0
+             */
+            clean?: number;
             /**
              * Method
              * @default sleeves
@@ -17367,6 +17368,11 @@ export interface components {
             schema_version?: number;
             /** Shell Asset Id */
             shell_asset_id?: string | null;
+            /**
+             * Smooth
+             * @default 0
+             */
+            smooth?: number;
             /**
              * Stale
              * @default false

@@ -28149,18 +28149,12 @@
       },
       "ShellRig": {
         "properties": {
-          "cuts": {
-            "additionalProperties": {
-              "items": {
-                "items": {
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              "type": "array"
-            },
-            "title": "Cuts",
-            "type": "object"
+          "clean": {
+            "default": 0.0,
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Clean",
+            "type": "number"
           },
           "method": {
             "default": "sleeves",
@@ -28203,6 +28197,13 @@
               }
             ],
             "title": "Shell Asset Id"
+          },
+          "smooth": {
+            "default": 0,
+            "maximum": 40.0,
+            "minimum": 0.0,
+            "title": "Smooth",
+            "type": "integer"
           },
           "stale": {
             "default": false,

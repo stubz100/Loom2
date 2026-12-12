@@ -19947,3 +19947,22 @@ On char01 (stubz001 copy): hybrid 30 % / heat 72 % pulled; a Subtract stroke 154
 open (2 new; the route snapshot gains the two), Vitest 952 (1 new), typecheck/build/lint clean, the four audits clean, e2e 133/133 alone
 (the shells scenario paints, removes and switches the way on the fake's shell). No GPU job. Owed: SB4's Cut (Rip) and Clean/Smooth all;
 SB5 (Body · Shell; the pictures retired).
+
+## 2026-12-12 14:05 — D230/D231 SB4 + SB5: Cut, Clean, Smooth all; the Skeleton part is Body · Shell (proto01_rig 02 §10)
+
+The author: continue with SB4, then SB5.
+- SB4: *Cut* on the Shell bench — under the brush each triangle wholly the picked joint's limb's or the body's (by the bones its middle is
+  nearer; by its own weight the seam came out ragged), kept as painted weights; the soup's touching corners keep different weights, so the
+  sides part when posed instead of stretching a web (no opening at rest). On char01's armpit the web parts; the edge stays ragged (a rip
+  without remeshing), the sleeve's flaps go with the arm. *Clean* and *Smooth all* on the rig (`clean`, `smooth`; shell_rig.py, the
+  `cuts` field dropped — a cut is painted weights) applied over the whole shell at every bind (`shellWeights.tidyWeights`, before the
+  painted).
+- SB5: the Skeleton part Body · Shell; the Shell part's strip *shell · hand · shoe* (RigBench `HandOnShell`, `ShoeOnShell` — the clay hand on
+  the shell's arm, the shoe on the shell); the hand's and foot's numbers in the Body's Inspector (and beside the Hand and Shoe views); the
+  hand and feet pictures retired — the panel's pictures and makes (RigPanel, rigPictures.ts gone), the picture panes (HandsPanes, FeetPanes,
+  DragPicture), World's slots, *Use as* verbs, readiness chips and the *hand* / *feet & shoes* Make framings, and their commands; the
+  server's routes and fields and any picture kept stay.
+- The Shell bench's `data-bound` now says a bind has finished (it said "not binding" before the first bind began); its driver hook gains
+  `strokeAt` and `pick` (the e2e's fake shell is one large triangle).
+Offline 1156 under full and open, Vitest 951 (2 updated, rigPictures' tests gone with it), typecheck/build/lint clean, audits clean, e2e
+133/133 alone (the RG3 scenario rewritten for Body · Shell). No GPU job.

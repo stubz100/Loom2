@@ -21,7 +21,7 @@ export const setShellVersion = (fn: typeof versionOfShell) => { versionOfShell =
 export async function shellRigBind(assetId: string, body: Body | null, points: unknown, figureRoot: THREE.Object3D): Promise<Partial<BindOptions>> {
   const who = versionOfShell(assetId)
   const rig = who ? await loadShellRig(who.pid, who.vid) : null
-  return body ? rigBind(rig, body, points, figureRoot) : { weights: rig?.method === 'visible' ? 'visible' : 'heat', edits: rig && !rig.stale ? { removed: rig.removed, weights: rig.weights } : null }
+  return body ? rigBind(rig, body, points, figureRoot) : { weights: rig?.method === 'visible' ? 'visible' : 'heat', edits: rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null }
 }
 
 const rigs = new Map<string, Promise<ShellRig | null>>()
@@ -79,7 +79,7 @@ function stanceMannequin(body: Body, points: unknown) {
  *  the transfer — the mannequin's weights, carried from its own frame into `figureRoot`'s world (the bind's). */
 export async function rigBind(rig: ShellRig | null, body: Body, points: unknown, figureRoot: THREE.Object3D): Promise<Partial<BindOptions>> {
   const method = rig?.method ?? 'sleeves'
-  const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights } : null
+  const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null
   if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits }
   const m = await stanceMannequin(body, points)
   if (!m) return { weights: 'heat', edits }                                   // no starter set (the e2e's fake): the heat

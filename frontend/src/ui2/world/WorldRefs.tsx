@@ -21,14 +21,14 @@ export function Candidates({ p, v }: { p: Profile; v: Version }) {
   const items = (bin?.items ?? []).filter((x) => x.asset.origin?.surface === 'anim_ref' && !picked.has(x.asset.id))
   const place = p.cls === 'place'
   const verbs = place ? ['world.creation.setPicture'] : p.cls === 'character' ? ['world.creation.aposeFront', 'world.creation.aposeBack', 'world.creation.aposeSide'] : ['world.creation.aposeFront']
-  const PART: Record<string, string> = { hand: 'world.creation.handPicture', feet: 'world.creation.feetPicture' }    // RG1: a hand or feet picture is used as that
+  const PART: Record<string, string> = {}                                     // D230 (SB5): the hand and feet pictures retired — such a candidate is only discarded
   const run = (id: string, cmd: string) => { useWorld.getState().select(id, 'form'); runCommand(cmd) }   // K9c: the form's verb, not a pick (the form stays)
   for (const c of [...verbs, ...Object.values(PART), 'world.creation.trash']) markUsed(c)
   return (
     <div className="anim-ref-cands" data-testid="anim-ref-candidates">
       <span className="hint">{items.length ? `${items.length} to pick from` : 'no candidates'}<Help text={place
         ? 'What Make set-picture candidates ▶ made: pick the set picture, or discard what is no good. Nothing is picked for you.'
-        : 'What the make made: pick the front (and the back, the side), or discard what is no good. Nothing is picked for you; picking the front of a body never touched fits the body to it, in Clay\'s Library. A hand or feet picture is read as soon as it is picked: its fingers, its heel and toe.'} /></span>
+        : 'What the make made: pick the front (and the back, the side), or discard what is no good. Nothing is picked for you; picking the front of a body never touched fits the body to it, in Clay\'s Library.'} /></span>
       {items.map((it) => {
         const side = (it.asset.origin?.payload as { side?: string } | undefined)?.side
         const part = side ? PART[side] : undefined

@@ -8,7 +8,6 @@ import { markUsed, runCommand, type MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { partRead } from './partRead'
 import { latestModelJob, modelSource, modelStale, NOT_WHOLE, SEVERAL, sy } from './storyStore'
 import { MeshRunForm } from './MeshRunForm'
 
@@ -50,30 +49,23 @@ export function PropModel({ p, v }: { p: Profile; v: Profile['versions'][number]
   )
 }
 
-type RefSlot = 'front' | 'back' | 'side' | 'hand' | 'feet'
+type RefSlot = 'front' | 'back' | 'side'                                    // D230 (SB5): the hand and feet pictures retired
 const SLOT_MENU: Record<RefSlot, MenuItem[]> = {
   front: [{ cmd: 'story.cast.makeAnimRef' }, { cmd: 'story.cast.fitBody' }, { cmd: 'story.cast.clearAnimRef' }],
   back: [{ cmd: 'story.cast.makeAnimRefBack' }, { cmd: 'story.cast.clearAnimRefBack' }],
-  side: [{ cmd: 'story.cast.makeAnimRefSide' }, { cmd: 'story.cast.sideAsFeet' }, { cmd: 'story.cast.clearAnimRefSide' }],
-  hand: [{ cmd: 'story.cast.makeHandRef' }, { cmd: 'story.cast.readHand' }, { cmd: 'story.cast.clearHandRef' }],          // RG1
-  feet: [{ cmd: 'story.cast.makeFeetRef' }, { cmd: 'story.cast.readFeet' }, { cmd: 'story.cast.clearFeetRef' }],
+  side: [{ cmd: 'story.cast.makeAnimRefSide' }, { cmd: 'story.cast.clearAnimRefSide' }],
 }
-const SLOT_CLEAR: Record<RefSlot, string> = { front: 'story.cast.clearAnimRef', back: 'story.cast.clearAnimRefBack', side: 'story.cast.clearAnimRefSide',
-  hand: 'story.cast.clearHandRef', feet: 'story.cast.clearFeetRef' }
+const SLOT_CLEAR: Record<RefSlot, string> = { front: 'story.cast.clearAnimRef', back: 'story.cast.clearAnimRefBack', side: 'story.cast.clearAnimRefSide' }
 
 /** CA0 → D161: the version's animation reference slots, the makes (runs: their pictures are candidates, `children` lists them to pick from)
  *  and a filled slot's ✕ (the picture stays a candidate). */
 export function AnimRef({ p, v, children }: { p: Profile; v: Profile['versions'][number]; children?: ReactNode }) {
-  const jobs = useSession((s) => s.jobs)
   const slot = (side: RefSlot, id: string | null | undefined, label: string) => {
-    const read = side === 'hand' || side === 'feet' ? partRead(v, side, jobs, p.id) : null      // RG1: what the read of the picture says, in a few words
     return (
-    <div className={`anim-ref-slot${id ? '' : ' empty'}`} data-side={side} data-read={read?.state}
+    <div className={`anim-ref-slot${id ? '' : ' empty'}`} data-side={side}
       onContextMenu={(e) => showMenu(e, SLOT_MENU[side])}>
       {id ? <img src={api.thumbUrl(id, 512)} alt={label} /> : <span className="hint">{label}: none yet</span>}
-      <span className="cell">{read && id ? `${label} · ${read.text}` : label}</span>
-      {id && read?.state === 'failed' && <button type="button" className="link ref-note" data-note="part" title={read.note ?? ''}
-        onClick={(e) => { e.stopPropagation(); runCommand(side === 'hand' ? 'story.cast.makeHandRef' : 'story.cast.makeFeetRef') }}>Not read — make candidates?</button>}
+      <span className="cell">{label}</span>
       {id && <span className="slot-clear"><CommandButton id={SLOT_CLEAR[side]} className="quiet" size={12} /></span>}
       {side === 'front' && id && v.anim_ref_note === 'arms_close' && <button type="button" className="link ref-note" data-note="arms_close"
         title="The body is fitted and the shell made only on an A-pose — the arms clear of the body, the fingers straight and spread (D139, D140): draw the reference again, then fit the body"
@@ -94,8 +86,6 @@ export function AnimRef({ p, v, children }: { p: Profile; v: Profile['versions']
         {slot('front', v.anim_ref_asset_id, p.cls === 'prop' ? 'reference' : 'front')}
         {p.cls === 'character' && slot('back', v.anim_ref_back_asset_id, 'back (optional)')}
         {p.cls === 'character' && slot('side', v.anim_ref_side_asset_id, 'side (optional)')}
-        {p.cls === 'character' && slot('hand', v.hand_ref_asset_id, 'hand')}{/* RG1 (D187, D188) */}
-        {p.cls === 'character' && slot('feet', v.feet_ref_asset_id, 'feet')}
         {p.cls === 'character' && <AnimTestSlot clipId={v.anim_test_clip_id ?? null} />}
         <div className="verbs">
           {/* RS2 (G2, PG22): no make buttons here — a reference is made with Make's framing above (its settings shown); a slot's right-click turns it on */}

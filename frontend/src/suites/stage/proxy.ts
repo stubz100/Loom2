@@ -14,7 +14,7 @@
 // render twice — once with the proxies for the shadow map, once without them and that map kept (engine.shotWith).
 import * as THREE from 'three'
 import { applyPose, JOINTS, POSES, type Joint, type Limbs } from './builders'
-import { heatWeights as heat, sleeveWeights, transferWeights, visibleHeatWeights, type WeightSource } from './shellWeights'
+import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visibleHeatWeights, type WeightSource } from './shellWeights'
 
 
 /** The reference's stance when its points are not known: arms a little away from the body (proto01_animate 01 step 2). */
@@ -195,7 +195,7 @@ export interface BindOptions {
   source?: ((segs: Segment[]) => WeightSource | null) | null
   /** D231: the version's shell rig — faces removed (per placed mesh, its soup's triangle indices; taken away before the weights, so a removed
    *  web carries no heat) and weights painted (per mesh, per soup vertex of the shell as it came: four segments and four weights). */
-  edits?: { removed?: Record<string, number[]>; weights?: Record<string, Record<string, number[]>> } | null
+  edits?: { removed?: Record<string, number[]>; weights?: Record<string, Record<string, number[]>>; clean?: number; smooth?: number } | null
   /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
@@ -479,8 +479,9 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     const all = [...segs, ...extraSegs]                                      // RG2b: the feet's segments after the twelve, as their bones are
     const { geo: g, orig } = withoutFaces(g0, opts.edits?.removed?.[String(mi)])   // D231: the faces removed first
     const how = opts.weights ?? 'heat', src = how === 'transfer' || how === 'sleeves' ? opts.source?.(all) ?? null : null
-    const { idx, wts } = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all)
+    const computed = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all)
       : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src) : src ? transferWeights(g.attributes.position, all, src) : heatWeights(g.attributes.position, all)
+    const { idx, wts } = tidyWeights(g.attributes.position, computed, all.length, opts.edits?.clean ?? 0, opts.edits?.smooth ?? 0)   // SB4: tidied, before the painted
     const painted = opts.edits?.weights?.[String(mi)]                       // D231: the weights painted, on the vertices as the shell came
     if (painted) for (let i = 0; i < orig.length; i++) {
       const w = painted[String(orig[i])]

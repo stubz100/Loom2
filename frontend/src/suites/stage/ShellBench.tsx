@@ -16,11 +16,11 @@ import { applyPose, JOINTS, mannequin, POSES, type Joint, type Mannequin } from 
 import { clearContent, loadOnce } from './gpu'
 import { bindProxy, sceneBind, stanceOf, type Proxy } from './proxy'
 import { loadShellRig, rigBind, saveShellRig } from './shellRig'
-import { reweigh } from './shellWeights'
+import { nearestOnSegment, reweigh } from './shellWeights'
 import { setUi, useUi } from './benchState'
 
 type Version = Profile['versions'][number]
-export type ShellTool = 'view' | 'add' | 'subtract' | 'smooth' | 'remove'
+export type ShellTool = 'view' | 'add' | 'subtract' | 'smooth' | 'remove' | 'cut'
 type Edits = { weights: Record<string, Record<string, number[]>>; removed: Record<string, number[]> }
 const METHODS: [ShellRig['method'], string, string][] = [
   ['sleeves', 'hybrid', "the heat, each arm held to what the fitted mannequin gives it (E84: the chest kept off the arms) — the default"],
@@ -31,6 +31,9 @@ const JOINT_LABEL: Partial<Record<Joint, string>> = { head: 'head', neck: 'neck'
   l_elbow: 'L forearm', r_hip: 'R thigh', l_hip: 'L thigh', r_knee: 'R shin', l_knee: 'L shin' }
 const TRIES: [string, string][] = [['stance', 'A-pose'], ['arms_up', 'arms up'], ['wave', 'wave'], ['walk', 'walk'], ['sit', 'sit'], ['crouch', 'crouch']]
 const ARMS_UP = { j: { r_shoulder: [0, 0, -150], l_shoulder: [0, 0, 150] } as Record<string, [number, number, number]> }
+/** SB4: the limb a joint belongs to — what a Cut parts from the rest (an arm, a leg, the neck and head; the body for the trunk's joints). */
+const LIMBS: string[][] = [['r_shoulder', 'r_elbow'], ['l_shoulder', 'l_elbow'], ['r_hip', 'r_knee'], ['l_hip', 'l_knee'], ['neck', 'head'], ['root', 'spine']]
+const limbOf = (j: string) => LIMBS.find((l) => l.includes(j)) ?? [j]
 const mirrorJoint = (j: string) => (j.startsWith('r_') ? `l_${j.slice(2)}` : j.startsWith('l_') ? `r_${j.slice(2)}` : j)
 
 export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body }) {
@@ -41,6 +44,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const open = v.state === 'open'
   const [rig, setRig] = useState<ShellRig | null>(null)
   const [binding, setBinding] = useState(false)
+  const [bound, setBound] = useState(false)                                   // a bind finished (the driver waits on it)
   const [pulled, setPulled] = useState<number | null>(null)
   const [tryPose, setTry] = useState('stance')
   const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; orbit: OrbitControls; content: THREE.Group
@@ -53,14 +57,23 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const openRef = useRef(open); useEffect(() => { openRef.current = open }, [open])
   const tryRef = useRef(tryPose); useEffect(() => { tryRef.current = tryPose }, [tryPose])
   const [bindKey, setBindKey] = useState(0)                                    // a new bind: the rig's way or faces changed, an undo
+  const [tidy, setTidy] = useState({ clean: 0, smooth: 0 })                    // SB4: the rig's tidying, kept 0.4 s after the last change
   const fns = useRef<{ brush: (at: THREE.Vector3, tool: ShellTool) => void; keep: (rebind: boolean) => Promise<void>; colour: () => void; pose: (t: string) => void } | null>(null)
 
   // the version's rig
   useEffect(() => {
     let live = true
-    void loadShellRig(p.id, v.id).then((r) => { if (!live || !r) return; setRig(r); edits.current = { weights: JSON.parse(JSON.stringify(r.stale ? {} : r.weights ?? {})), removed: JSON.parse(JSON.stringify(r.stale ? {} : r.removed ?? {})) }; undo.current = []; setBindKey((k) => k + 1) })
+    void loadShellRig(p.id, v.id).then((r) => { if (!live || !r) return; setRig(r); setTidy({ clean: r.clean ?? 0, smooth: r.smooth ?? 0 }); edits.current = { weights: JSON.parse(JSON.stringify(r.stale ? {} : r.weights ?? {})), removed: JSON.parse(JSON.stringify(r.stale ? {} : r.removed ?? {})) }; undo.current = []; setBindKey((k) => k + 1) })
     return () => { live = false }
   }, [p.id, v.id, shell])
+
+  useEffect(() => {                                                          // SB4: the tidying kept, and the shell bound again with it
+    const r = rigRef.current
+    if (!r || !open || ((r.clean ?? 0) === tidy.clean && (r.smooth ?? 0) === tidy.smooth)) return
+    const t = window.setTimeout(() => void saveShellRig(p.id, v.id, { ...r, clean: tidy.clean, smooth: tidy.smooth, weights: edits.current.weights, removed: edits.current.removed })
+      .then((out) => { setRig(out); setBindKey((x) => x + 1) }).catch((e) => useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error')), 400)
+    return () => window.clearTimeout(t)
+  }, [tidy, open, p.id, v.id])
 
   // the viewer, once
   useEffect(() => {
@@ -108,6 +121,12 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
       screen: (x: number, y: number, z: number): [number, number] => { const b = r.domElement.getBoundingClientRect(), q = new THREE.Vector3(x, y, z).project(cam); return [b.left + ((q.x + 1) / 2) * b.width, b.top + ((1 - q.y) / 2) * b.height] },
       joint: (j: string): [number, number, number] | null => { const o = w.fig?.joints[j as Joint]; if (!o) return null; const q = o.getWorldPosition(new THREE.Vector3()); return [q.x, q.y, q.z] },
       edits: () => edits.current,
+      strokeAt: (x: number, y: number, z: number): void => {               // one stroke of the tool at a world point, as a press and a let-go there
+        const tool = uiRef.current.shellTool
+        if (tool === 'view' || !openRef.current || !w.px) return
+        undo.current.push(JSON.parse(JSON.stringify(edits.current)))
+        fns.current?.brush(new THREE.Vector3(x, y, z), tool); void fns.current?.keep(tool === 'remove') },
+      pick: (x: number, y: number): boolean => { const b = r.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((x - b.left) / b.width) * 2 - 1, -((y - b.top) / b.height) * 2 + 1), cam); return !!w.px && ray.intersectObjects(w.px.meshes, false).length > 0 },
       vertex: (i: number): [number, number, number] | null => { const m = w.px?.meshes[0]; if (!m) return null; const a = m.geometry.attributes.position; return i < a.count ? [a.getX(i), a.getY(i), a.getZ(i)] : null } }
     return () => { cancelAnimationFrame(raf); ro.disconnect(); r.domElement.removeEventListener('pointerdown', down); r.domElement.removeEventListener('pointermove', move); r.domElement.removeEventListener('pointerup', up)
       w.px?.dispose(); clearContent(content); orbit.dispose(); r.dispose(); r.forceContextLoss(); r.domElement.remove(); world.current = null }
@@ -134,6 +153,26 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
         const near: number[] = []
         for (let i = 0; i < pos.count; i++) { const dx = pos.getX(i) - c.x, dy = pos.getY(i) - c.y, dz = pos.getZ(i) - c.z; if (dx * dx + dy * dy + dz * dz < R * R) near.push(i) }
         if (!near.length) continue
+        if (tool === 'cut') {                                                  // SB4: each triangle here wholly the limb's or the body's
+          const limb = new Set(limbOf(joint).flatMap((j) => w.px!.segments.map((sg, k) => (sg.j === j ? k : -1)).filter((k) => k >= 0)))
+          const painted = (edits.current.weights[mi] ??= {})
+          const tris = new Set(near.map((i) => Math.floor(i / 3)))
+          const cen = new THREE.Vector3()
+          const nearest = (inside: boolean) => { let d = Infinity; w.px!.segments.forEach((sg, k) => { if (limb.has(k) === inside) d = Math.min(d, nearestOnSegment(cen, sg.a, sg.b)) }); return d }
+          for (const t of tris) {
+            const mean = new Map<number, number>()
+            for (let q = 0; q < 3; q++) for (let k2 = 0; k2 < 4; k2++) { const sg = si.getComponent(t * 3 + q, k2), x = sw.getComponent(t * 3 + q, k2); if (x > 0) mean.set(sg, (mean.get(sg) ?? 0) + x / 3) }
+            cen.set(0, 0, 0); for (let q = 0; q < 3; q++) cen.add(new THREE.Vector3(pos.getX(t * 3 + q), pos.getY(t * 3 + q), pos.getZ(t * 3 + q))); cen.divideScalar(3)
+            const side = nearest(true) < nearest(false)                         // the side its middle is nearer: a clean seam (the weights' own 0.5 was ragged)
+            const keep = [...mean].filter(([sg]) => limb.has(sg) === side)
+            const slots = keep.length ? keep : [[side ? seg : (spineSeg >= 0 ? spineSeg : 0), 1] as [number, number]]
+            const top = slots.sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((a, [, x]) => a + x, 0) || 1
+            const next = [0, 0, 0, 0, 0, 0, 0, 0]; top.forEach(([sg, x], k2) => { next[k2] = sg; next[4 + k2] = Math.round((x / sum) * 1e4) / 1e4 })
+            for (let q = 0; q < 3; q++) { const i = t * 3 + q; for (let k2 = 0; k2 < 4; k2++) { si.setComponent(i, k2, next[k2]); sw.setComponent(i, k2, next[4 + k2]) } painted[String(orig[i])] = next }
+          }
+          si.needsUpdate = true; sw.needsUpdate = true
+          continue
+        }
         if (tool === 'remove') {
           const gone = new Set(edits.current.removed[mi] ?? [])
           for (const i of near) { const t = Math.floor(i / 3); gone.add(Math.floor(orig[t * 3] / 3)); for (let q = 0; q < 3; q++) pos.setXYZ(t * 3 + q, pos.getX(t * 3), pos.getY(t * 3), pos.getZ(t * 3)) }   // shown gone at once
@@ -204,7 +243,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
       const fig = mannequin(new THREE.MeshBasicMaterial(), POSES.stand, stance, body)
       const g = new THREE.Group(); g.add(fig.root); g.updateMatrixWorld(true)
       fig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false })
-      const r = { ...rig, weights: edits.current.weights, removed: edits.current.removed }
+      const r = { ...rig, weights: edits.current.weights, removed: edits.current.removed, clean: rigRef.current?.clean ?? rig.clean, smooth: rigRef.current?.smooth ?? rig.smooth }
       const opts = { ...sceneBind(body, stance, points as never, fig.markers), ...(await rigBind(r as ShellRig, body, points, g)) }
       if (!live) return
       const px = bindProxy(model, fig.joints, fig.limbs, g, { preset: 'stand', joints: stance }, opts)
@@ -219,7 +258,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
         const H = body.height_m
         w.cam.position.set(0, H * 0.62, H * 2.6); w.orbit.target.set(0, H * 0.55, 0); w.orbit.update()
       }
-      setBinding(false)
+      setBinding(false); setBound(true)
     })().catch((e) => { setBinding(false); useSession.getState().toast(`The shell could not be bound: ${e instanceof Error ? e.message : e}`, 'error') })
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,25 +289,28 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
 
   if (!shell) return <div className="hint rig-none">No shell yet — make it from the A-pose (Body › Make the shell ▶)</div>
   return (
-    <div className="skel-pane shell-bench" data-testid="shell-bench" data-bound={binding || !rig ? '0' : '1'}>
+    <div className="skel-pane shell-bench" data-testid="shell-bench" data-bound={binding || !bound ? '0' : '1'}>
       <span className="lab">the shell as scenes bind it · {JOINT_LABEL[u.shellJoint as Joint] ?? u.shellJoint}'s weight{binding ? ' · binding…' : ''}</span>
       <div className="shell-tools" role="toolbar" aria-label="the shell's tools">
         <span className="segmented" role="group" aria-label="the weighting" data-testid="shell-method">
           {METHODS.map(([m, label, title]) => <button key={m} type="button" className={rig?.method === m ? 'active' : ''} aria-pressed={rig?.method === m} disabled={!open} title={title} data-method={m} onClick={() => void setMethod(m)}>{label}</button>)}
         </span>
-        <Help text="How the shell follows the skeleton. The hybrid (default) keeps an arm from pulling the chest; heat, visibility and transfer are the other ways (E84). Pick a joint to see its weight (red = whole). Add, Subtract and Smooth paint the picked joint's weight under the brush; Remove faces takes faces away (a web at an armpit). Mirror paints the other side too. Painting is done in the A-pose; the try row bends the shell to check. Each stroke is kept as it is let go." />
+        <Help text="How the shell follows the skeleton. The hybrid (default) keeps an arm from pulling the chest; heat, visibility and transfer are the other ways (E84). Pick a joint to see its weight (red = whole). Add, Subtract and Smooth paint the picked joint's weight under the brush; Cut parts the picked joint's limb from the body along the stroke (the faces there go wholly to one side, so they part when posed instead of stretching a web); Remove faces takes faces away (it leaves an opening). Clean and Smooth all tidy the whole shell. Mirror paints the other side too. Painting is done in the A-pose; the try row bends the shell to check. Each stroke is kept as it is let go." />
         <span className="sep" />
         <select aria-label="the joint" value={u.shellJoint} onChange={(e) => setUi({ shellJoint: e.target.value })} data-testid="shell-joint">
           {JOINTS.map((j) => <option key={j} value={j}>{JOINT_LABEL[j] ?? j}</option>)}
         </select>
         <span className="segmented" role="group" aria-label="the tool" data-testid="shell-tool">
-          {(['view', 'add', 'subtract', 'smooth', 'remove'] as const).map((t) => <button key={t} type="button" className={u.shellTool === t ? 'active' : ''} aria-pressed={u.shellTool === t} disabled={!open && t !== 'view'} data-tool={t}
-            title={t === 'view' ? 'orbit and look (left drag turns, right drag pans, the wheel zooms)' : t === 'remove' ? 'take the faces under the brush away — a web at an armpit' : `${t} the picked joint's weight under the brush`}
+          {(['view', 'add', 'subtract', 'smooth', 'cut', 'remove'] as const).map((t) => <button key={t} type="button" className={u.shellTool === t ? 'active' : ''} aria-pressed={u.shellTool === t} disabled={!open && t !== 'view'} data-tool={t}
+            title={t === 'view' ? 'orbit and look (left drag turns, right drag pans, the wheel zooms)' : t === 'remove' ? 'take the faces under the brush away — a web at an armpit (it leaves an opening)'
+              : t === 'cut' ? "part the picked joint's limb from the body along the stroke: each face under it goes wholly to one side, so they part when posed instead of stretching a web (no opening at rest)" : `${t} the picked joint's weight under the brush`}
             onClick={() => { setUi({ shellTool: t }); if (t !== 'view') setTry('stance') }}>{t === 'remove' ? 'remove faces' : t}</button>)}
         </span>
         <label className="shell-num" title="the brush's radius">r <input type="range" min={0.01} max={0.15} step={0.005} value={u.shellRadius} onChange={(e) => setUi({ shellRadius: Number(e.target.value) })} aria-label="the brush's radius" /><span className="mono">{Math.round(u.shellRadius * 100)} cm</span></label>
         <label className="shell-num" title="the brush's strength">s <input type="range" min={0.05} max={1} step={0.05} value={u.shellStrength} onChange={(e) => setUi({ shellStrength: Number(e.target.value) })} aria-label="the brush's strength" /><span className="mono">{u.shellStrength.toFixed(2)}</span></label>
         <button type="button" className={u.shellMirror ? 'active' : ''} aria-pressed={u.shellMirror} onClick={() => setUi({ shellMirror: !u.shellMirror })} title="paint the other side too (left ↔ right)">mirror</button>
+        <label className="shell-num" title="every weight under this share dropped, the rest normalised — over the whole shell">clean <input type="range" min={0} max={0.2} step={0.01} value={tidy.clean} disabled={!open} onChange={(e) => setTidy({ ...tidy, clean: Number(e.target.value) })} aria-label="clean under" data-testid="shell-clean" /><span className="mono">{tidy.clean.toFixed(2)}</span></label>
+        <label className="shell-num" title="the weights smoothed over the surface this many times — over the whole shell">smooth all <input type="range" min={0} max={20} step={1} value={tidy.smooth} disabled={!open} onChange={(e) => setTidy({ ...tidy, smooth: Number(e.target.value) })} aria-label="smooth all" data-testid="shell-smooth-all" /><span className="mono">{tidy.smooth}</span></label>
         <button type="button" disabled={!open || !undo.current.length} onClick={doUndo} title="the last stroke undone" data-testid="shell-undo">undo</button>
         <button type="button" className="quiet danger" disabled={!open || (!paintedCount && !removedCount)} onClick={reset} title="the weights painted and the faces removed cleared">reset</button>
       </div>

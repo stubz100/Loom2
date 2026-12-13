@@ -9,7 +9,8 @@ import { Help } from '../../frame/Help'
 import { MeshRunForm } from '../story/MeshRunForm'
 import { useStory } from '../story/storyStore'
 import { useUi } from './benchState'
-import { FitRunForm } from './FitRunForm'
+import { CloserRack, FitRunForm } from './FitRunForm'
+import { GuideRack } from './RigRacks'
 
 type Version = Profile['versions'][number]
 
@@ -38,6 +39,9 @@ function BodyRefs({ p, v }: { p: Profile; v: Version }) {
         {!v.anim_ref_asset_id && <span className="hint">no A-pose picked</span>}</div>
       <h4>The fit <Help text="How the skeleton is fitted to the A-pose: the reader that finds the body's points, how sure a point must be to count, how strongly each proportion is drawn toward an adult's, and which measures are used. Fit the body reads the picture again; Fit again refits the points kept (also those moved by hand) with these settings at once." /></h4>
       <FitRunForm p={p} v={v}><CommandButton id="story.cast.fitBody" text /><CommandButton id="story.cast.refitBody" text /></FitRunForm>
+      <CloserRack p={p} v={v} />
+      <h4>The guide <Help text="What Wan Animate gets: the stage figure in the reference's stance, through a long lens, with the reference's own hands fitted (D229). Its values are in the rack." /></h4>
+      <GuideRack p={p} v={v} />
       <h4>The shell <Help text="The clay shell is made from the A-pose by Pixal3D (a GPU job of some minutes). The further settings are the model's own stages: each stage's steps and guidance, the grid the surface is rebuilt on, the room round the figure and the depth's refine. Texture off makes the shape only — the shell is drawn grey anyway." /></h4>
       <MeshRunForm p={p} v={v} testId="rig-shell-form"><CommandButton id="cast.shell.make" text /></MeshRunForm>
     </section>

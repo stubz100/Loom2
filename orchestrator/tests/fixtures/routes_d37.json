@@ -363,6 +363,7 @@
  "PUT /story/library/order",
  "PUT /story/profiles/{pid}/versions/{vid}/anim-ref",
  "PUT /story/profiles/{pid}/versions/{vid}/fit-settings",
+ "PUT /story/profiles/{pid}/versions/{vid}/guide-settings",
  "PUT /story/profiles/{pid}/versions/{vid}/mesh",
  "PUT /story/profiles/{pid}/versions/{vid}/model",
  "PUT /story/profiles/{pid}/versions/{vid}/mouth",

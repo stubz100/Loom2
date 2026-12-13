@@ -439,7 +439,7 @@ const cmds: Command[] = [
       void import('../stage/benchState').then(async (m) => {
         const pts = (m.bench.points() ?? v.body_points) as Parameters<typeof m.readHandsCloser>[1] | null
         if (!pts) return
-        const r = await m.readHandsCloser(v.anim_ref_asset_id!, pts)
+        const r = await m.readHandsCloser(v.anim_ref_asset_id!, pts, v.fit)   // D234: the closer read's rack
         if (!r.read) { useSession.getState().toast('No hand found closer — the points as they were', 'info'); return }
         m.setUi({ pts: r.pts })
         const ok = await sy().refitBody(r.pts as never)

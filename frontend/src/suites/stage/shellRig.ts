@@ -12,7 +12,7 @@ import type { HandShapes } from './clayHand'
 import { makeDetailed } from './detailed'
 import type { BindOptions, Segment } from './proxy'
 import { stanceOf } from './proxy'
-import { mannequinSource, type WeightSource } from './shellWeights'
+import { mannequinSource, type TransferOptions, type WeightSource } from './shellWeights'
 
 /** Which character version a shell is (the story store registers it, as proxy.setShellPoints). */
 let versionOfShell: (assetId: string) => { pid: string; vid: string } | null = () => null
@@ -77,12 +77,19 @@ function stanceMannequin(body: Body, points: unknown) {
 
 /** The options a bind of this version's shell takes beyond the scene's (proxy.sceneBind): its weighting, its edits and — for the hybrid and
  *  the transfer — the mannequin's weights, carried from its own frame into `figureRoot`'s world (the bind's). */
+/** D234: the shell rig's automatic-weight values as shellWeights takes them (cm → m, degrees → the cosine). */
+export function weighCalc(rig: Partial<ShellRig>): TransferOptions {
+  return { core: (rig.heat_core_cm ?? 1) / 100, maxIter: rig.iterations ?? 600, reach: rig.reach ?? 0.05, cosMin: Math.cos(THREE.MathUtils.degToRad(rig.facing_deg ?? 35)),
+    legDist: (rig.leg_cm ?? 3) / 100, smooth: rig.transfer_smooth ?? 8, hybridSmooth: rig.hybrid_smooth ?? 24 }
+}
+
 export async function rigBind(rig: ShellRig | null, body: Body, points: unknown, figureRoot: THREE.Object3D): Promise<Partial<BindOptions>> {
   const method = rig?.method ?? 'sleeves'
   const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null
-  if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits }
+  const calc = rig ? weighCalc(rig) : null                                    // D234: the rack's values (kept on a stale rig too: they are the way's)
+  if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits, calc }
   const m = await stanceMannequin(body, points)
-  if (!m) return { weights: 'heat', edits }                                   // no starter set (the e2e's fake): the heat
+  if (!m) return { weights: 'heat', edits, calc }                                   // no starter set (the e2e's fake): the heat
   const source = (segs: Segment[]): WeightSource => {
     figureRoot.updateMatrixWorld(true)
     const src = mannequinSource(m.skin, segs), M = figureRoot.matrixWorld, N = new THREE.Matrix3().getNormalMatrix(M)
@@ -93,5 +100,5 @@ export async function rigBind(rig: ShellRig | null, body: Body, points: unknown,
     }
     return src
   }
-  return { weights: method, edits, source }
+  return { weights: method, edits, source, calc }
 }

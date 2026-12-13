@@ -287,6 +287,22 @@ class FitSettings(BaseModel):
     sole: bool = Field(True, description="The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the "
                        "ankle stands on the floor.", json_schema_extra=p("shoe sole", more=True))
     sole_max: float = Field(0.4, ge=0.0, le=1.0, description="The most the shoes lift the ankle (in the figure's units).", json_schema_extra=p("sole at most", step=0.05, more=True))
+    # D234: Read the hands closer (E83) — benchState.readHandsCloser takes these
+    closer_crop_px: int = Field(768, ge=256, le=2048, description="The size a hand's crop is read at on the engine (768 px, E83): larger reads "
+                                "finer fingers, slower.", json_schema_extra=p("crop read at", step=64, unit="px", more=True))
+    closer_margin: float = Field(1.6, ge=1.0, le=3.0, description="The crop round the hand's points and its wrist, × their extent (1.6): room for "
+                                 "a finger the first read left short.", json_schema_extra=p("crop margin", step=0.1, more=True))
+    closer_min: float = Field(0.06, ge=0.02, le=0.3, description="The crop's smallest side as a share of the picture's height (6 %): a hand read "
+                              "as a few points still gets a hand's crop.", json_schema_extra=p("smallest crop", step=0.01, more=True))
+    closer_inset: float = Field(1.0, ge=0.2, le=1.0, description="The first read's size in its canvas (1: the crop as it is).",
+                                json_schema_extra=p("first read size", step=0.05, more=True))
+    closer_inset2: float = Field(0.3, ge=0.0, le=1.0, description="The second read's size in its canvas when the first saw too few points (0.3, "
+                                 "RG1's best for a lone hand); 0: no second read.", json_schema_extra=p("second read size", step=0.05, more=True))
+    closer_enough: int = Field(15, ge=5, le=21, description="Seen points of 21 that are enough: no second read (15).", json_schema_extra=p("enough points", step=1, more=True))
+    closer_accept: int = Field(10, ge=3, le=21, description="Seen points of 21 a closer read needs to replace the first (10); a point it does not "
+                               "see keeps the first read's.", json_schema_extra=p("points to take it", step=1, more=True))
+    closer_points: int = Field(5, ge=1, le=21, description="Seen points of 21 the first read must have for a hand to be read closer (5).",
+                               json_schema_extra=p("points to try", step=1, more=True))
 
     @model_validator(mode="before")
     @classmethod
@@ -311,6 +327,41 @@ class FitSettings(BaseModel):
                        limits={"head": (self.head_min, self.head_max), "arms": (self.arms_min, self.arms_max), "legs": (self.legs_min, self.legs_max)},
                        max_step=self.max_step, iterations=self.iterations, arms_close=self.arms_close, t_pose_deg=self.t_pose_deg,
                        several_share=self.several_share, sole=self.sole, sole_max=self.sole_max)
+
+
+class GuideSettings(BaseModel):
+    """D234 (proto01_rig 02 §13; D229): the guide in the reference's stance — its lens, and the fit of the stage figure's hands to the
+    reference's (stanceHands.ts: each hand's wrist turn, bend, sideways bend, spread, thumb and five curls by coordinate descent from four
+    starting turns). Kept on the version; the bench's guide, Test in motion and the Shell view use it. The defaults are D229's."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    lens_mm: float = Field(200.0, ge=18.0, le=600.0, description="The guide's lens (a 36 mm frame's): long and nearly flat like the A-pose picture "
+                           "(200 mm, D229); shorter brings the camera nearer and the shoulders wider.", json_schema_extra=p("guide lens", step=5, unit="mm"))
+    hands: bool = Field(True, description="The stage figure takes the reference's hands where it stands in the reference's stance. Off: the hands "
+                        "at rest.", json_schema_extra=p("the reference's hands"))
+    hand_points: int = Field(10, ge=3, le=21, description="Seen points of 21 a hand needs to be fitted (10).", json_schema_extra=p("points needed", step=1, more=True))
+    passes: int = Field(80, ge=5, le=400, description="The fit's passes: each number tried a step up and down, the steps halved when none helps.",
+                        json_schema_extra=p("passes", step=5, more=True))
+    starts: int = Field(4, ge=1, le=8, description="How many starting turns of the wrist the fit tries (4: 0°, 90°, 180°, −90°); the wrist's turn "
+                        "has more than one valley.", json_schema_extra=p("starting turns", step=1, more=True))
+    start_curl: float = Field(0.2, ge=0.0, le=1.0, description="The fingers' curl the fit starts from (0.2).", json_schema_extra=p("starting curl", step=0.05, more=True))
+    roll_min: float = Field(-180, ge=-180, le=180, description="The wrist's turn, its least (degrees).", json_schema_extra=p("turn from", step=5, unit="°", more=True))
+    roll_max: float = Field(180, ge=-180, le=180, description="The wrist's turn, its most.", json_schema_extra=p("turn to", step=5, unit="°", more=True))
+    roll_step: float = Field(30, ge=1, le=90, description="The turn's first step.", json_schema_extra=p("turn step", step=1, unit="°", more=True))
+    flex_min: float = Field(-70, ge=-90, le=90, description="The wrist's bend, its least.", json_schema_extra=p("bend from", step=5, unit="°", more=True))
+    flex_max: float = Field(70, ge=-90, le=90, description="The wrist's bend, its most.", json_schema_extra=p("bend to", step=5, unit="°", more=True))
+    flex_step: float = Field(15, ge=1, le=45, description="The bend's first step.", json_schema_extra=p("bend step", step=1, unit="°", more=True))
+    dev_min: float = Field(-35, ge=-60, le=60, description="The wrist's sideways bend, its least.", json_schema_extra=p("sideways from", step=5, unit="°", more=True))
+    dev_max: float = Field(35, ge=-60, le=60, description="The wrist's sideways bend, its most.", json_schema_extra=p("sideways to", step=5, unit="°", more=True))
+    dev_step: float = Field(10, ge=1, le=45, description="The sideways bend's first step.", json_schema_extra=p("sideways step", step=1, unit="°", more=True))
+    spread_min: float = Field(-10, ge=-30, le=60, description="The fingers' spread, its least.", json_schema_extra=p("spread from", step=1, unit="°", more=True))
+    spread_max: float = Field(35, ge=-30, le=60, description="The fingers' spread, its most.", json_schema_extra=p("spread to", step=1, unit="°", more=True))
+    spread_step: float = Field(8, ge=1, le=30, description="The spread's first step.", json_schema_extra=p("spread step", step=1, unit="°", more=True))
+    thumb_min: float = Field(-30, ge=-60, le=90, description="The thumb's swing, its least.", json_schema_extra=p("thumb from", step=5, unit="°", more=True))
+    thumb_max: float = Field(45, ge=-60, le=90, description="The thumb's swing, its most.", json_schema_extra=p("thumb to", step=5, unit="°", more=True))
+    thumb_step: float = Field(10, ge=1, le=45, description="The thumb's first step.", json_schema_extra=p("thumb step", step=1, unit="°", more=True))
+    curl_min: float = Field(0.0, ge=0.0, le=1.0, description="Each finger's curl, its least (0: straight).", json_schema_extra=p("curl from", step=0.05, more=True))
+    curl_max: float = Field(1.0, ge=0.0, le=1.0, description="Each finger's curl, its most (1: a fist).", json_schema_extra=p("curl to", step=0.05, more=True))
+    curl_step: float = Field(0.25, ge=0.01, le=0.5, description="The curls' first step.", json_schema_extra=p("curl step", step=0.01, more=True))
 
 
 FIT_WEIGHTS = {"w_head": "head_w", "w_head_neck": "head_neck", "w_torso": "torso", "w_shoulders": "shoulders", "w_hips": "hips", "w_legs": "leg",
@@ -436,6 +487,7 @@ class ProfileVersion(BaseModel):
     set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the clean); None = the defaults
     mesh: MeshSettings | None = None              # RS2 (G2, Q16): the image → 3D run form's settings (the shell's, a prop's model's); None = the defaults
     fit: FitSettings | None = None                # D232: the body fit's settings (its run form); None = the defaults
+    guide: GuideSettings | None = None            # D234: the guide's lens and hand fit (its rack); None = the defaults
     body_fit_report: dict[str, dict[str, float]] | None = None   # D232: the last fit's measures — the reference's value against the fitted figure's
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
     shell_from: str | None = None                 #   its figures are drawn in (bound to the skeleton); the reference it was made from (a newer one marks it stale)
@@ -3240,6 +3292,10 @@ class StoryStore(_ShotMixin, _FlowMixin):
                 raise ValueError("only a place has a set")
             v.set_run = run
         return self._change_version(pid, vid, apply)
+
+    def set_guide_settings(self, pid: str, vid: str, settings: GuideSettings | None) -> Profile:
+        """D234: the version's guide settings, as its rack sent them (None: back to the defaults). No revision guard, like the fit's."""
+        return self._change_version(pid, vid, lambda v, cur: setattr(v, "guide", settings))
 
     def set_fit_settings(self, pid: str, vid: str, settings: FitSettings | None) -> Profile:
         """D232: the version's body-fit settings, as its run form sent them (None: back to the defaults). No revision guard: a setting of

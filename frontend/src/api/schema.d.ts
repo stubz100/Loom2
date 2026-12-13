@@ -4617,6 +4617,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/guide-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Guide Settings Put
+         * @description D234 (proto01_rig 02 §13): the version's guide settings (its lens, the hand fit) — the bench's guide, Test in motion and the Shell view.
+         */
+        put: operations["profile_guide_settings_put_story_profiles__pid__versions__vid__guide_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles/{pid}/versions/{vid}/lock": {
         parameters: {
             query?: never;
@@ -10099,6 +10119,54 @@ export interface components {
              */
             boxes?: boolean;
             /**
+             * Closer Accept
+             * @description Seen points of 21 a closer read needs to replace the first (10); a point it does not see keeps the first read's.
+             * @default 10
+             */
+            closer_accept?: number;
+            /**
+             * Closer Crop Px
+             * @description The size a hand's crop is read at on the engine (768 px, E83): larger reads finer fingers, slower.
+             * @default 768
+             */
+            closer_crop_px?: number;
+            /**
+             * Closer Enough
+             * @description Seen points of 21 that are enough: no second read (15).
+             * @default 15
+             */
+            closer_enough?: number;
+            /**
+             * Closer Inset
+             * @description The first read's size in its canvas (1: the crop as it is).
+             * @default 1
+             */
+            closer_inset?: number;
+            /**
+             * Closer Inset2
+             * @description The second read's size in its canvas when the first saw too few points (0.3, RG1's best for a lone hand); 0: no second read.
+             * @default 0.3
+             */
+            closer_inset2?: number;
+            /**
+             * Closer Margin
+             * @description The crop round the hand's points and its wrist, × their extent (1.6): room for a finger the first read left short.
+             * @default 1.6
+             */
+            closer_margin?: number;
+            /**
+             * Closer Min
+             * @description The crop's smallest side as a share of the picture's height (6 %): a hand read as a few points still gets a hand's crop.
+             * @default 0.06
+             */
+            closer_min?: number;
+            /**
+             * Closer Points
+             * @description Seen points of 21 the first read must have for a hand to be read closer (5).
+             * @default 5
+             */
+            closer_points?: number;
+            /**
              * Conf
              * @description How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.
              * @default 0.3
@@ -10328,6 +10396,54 @@ export interface components {
              * @default true
              */
             boxes: boolean;
+            /**
+             * Closer Accept
+             * @description Seen points of 21 a closer read needs to replace the first (10); a point it does not see keeps the first read's.
+             * @default 10
+             */
+            closer_accept: number;
+            /**
+             * Closer Crop Px
+             * @description The size a hand's crop is read at on the engine (768 px, E83): larger reads finer fingers, slower.
+             * @default 768
+             */
+            closer_crop_px: number;
+            /**
+             * Closer Enough
+             * @description Seen points of 21 that are enough: no second read (15).
+             * @default 15
+             */
+            closer_enough: number;
+            /**
+             * Closer Inset
+             * @description The first read's size in its canvas (1: the crop as it is).
+             * @default 1
+             */
+            closer_inset: number;
+            /**
+             * Closer Inset2
+             * @description The second read's size in its canvas when the first saw too few points (0.3, RG1's best for a lone hand); 0: no second read.
+             * @default 0.3
+             */
+            closer_inset2: number;
+            /**
+             * Closer Margin
+             * @description The crop round the hand's points and its wrist, × their extent (1.6): room for a finger the first read left short.
+             * @default 1.6
+             */
+            closer_margin: number;
+            /**
+             * Closer Min
+             * @description The crop's smallest side as a share of the picture's height (6 %): a hand read as a few points still gets a hand's crop.
+             * @default 0.06
+             */
+            closer_min: number;
+            /**
+             * Closer Points
+             * @description Seen points of 21 the first read must have for a hand to be read closer (5).
+             * @default 5
+             */
+            closer_points: number;
             /**
              * Conf
              * @description How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.
@@ -11747,6 +11863,310 @@ export interface components {
              * @default 1
              */
             strength?: number;
+        };
+        /**
+         * GuideSettings
+         * @description D234 (proto01_rig 02 §13; D229): the guide in the reference's stance — its lens, and the fit of the stage figure's hands to the
+         *     reference's (stanceHands.ts: each hand's wrist turn, bend, sideways bend, spread, thumb and five curls by coordinate descent from four
+         *     starting turns). Kept on the version; the bench's guide, Test in motion and the Shell view use it. The defaults are D229's.
+         */
+        "GuideSettings-Input": {
+            /**
+             * Curl Max
+             * @description Each finger's curl, its most (1: a fist).
+             * @default 1
+             */
+            curl_max?: number;
+            /**
+             * Curl Min
+             * @description Each finger's curl, its least (0: straight).
+             * @default 0
+             */
+            curl_min?: number;
+            /**
+             * Curl Step
+             * @description The curls' first step.
+             * @default 0.25
+             */
+            curl_step?: number;
+            /**
+             * Dev Max
+             * @description The wrist's sideways bend, its most.
+             * @default 35
+             */
+            dev_max?: number;
+            /**
+             * Dev Min
+             * @description The wrist's sideways bend, its least.
+             * @default -35
+             */
+            dev_min?: number;
+            /**
+             * Dev Step
+             * @description The sideways bend's first step.
+             * @default 10
+             */
+            dev_step?: number;
+            /**
+             * Flex Max
+             * @description The wrist's bend, its most.
+             * @default 70
+             */
+            flex_max?: number;
+            /**
+             * Flex Min
+             * @description The wrist's bend, its least.
+             * @default -70
+             */
+            flex_min?: number;
+            /**
+             * Flex Step
+             * @description The bend's first step.
+             * @default 15
+             */
+            flex_step?: number;
+            /**
+             * Hand Points
+             * @description Seen points of 21 a hand needs to be fitted (10).
+             * @default 10
+             */
+            hand_points?: number;
+            /**
+             * Hands
+             * @description The stage figure takes the reference's hands where it stands in the reference's stance. Off: the hands at rest.
+             * @default true
+             */
+            hands?: boolean;
+            /**
+             * Lens Mm
+             * @description The guide's lens (a 36 mm frame's): long and nearly flat like the A-pose picture (200 mm, D229); shorter brings the camera nearer and the shoulders wider.
+             * @default 200
+             */
+            lens_mm?: number;
+            /**
+             * Passes
+             * @description The fit's passes: each number tried a step up and down, the steps halved when none helps.
+             * @default 80
+             */
+            passes?: number;
+            /**
+             * Roll Max
+             * @description The wrist's turn, its most.
+             * @default 180
+             */
+            roll_max?: number;
+            /**
+             * Roll Min
+             * @description The wrist's turn, its least (degrees).
+             * @default -180
+             */
+            roll_min?: number;
+            /**
+             * Roll Step
+             * @description The turn's first step.
+             * @default 30
+             */
+            roll_step?: number;
+            /**
+             * Spread Max
+             * @description The fingers' spread, its most.
+             * @default 35
+             */
+            spread_max?: number;
+            /**
+             * Spread Min
+             * @description The fingers' spread, its least.
+             * @default -10
+             */
+            spread_min?: number;
+            /**
+             * Spread Step
+             * @description The spread's first step.
+             * @default 8
+             */
+            spread_step?: number;
+            /**
+             * Start Curl
+             * @description The fingers' curl the fit starts from (0.2).
+             * @default 0.2
+             */
+            start_curl?: number;
+            /**
+             * Starts
+             * @description How many starting turns of the wrist the fit tries (4: 0°, 90°, 180°, −90°); the wrist's turn has more than one valley.
+             * @default 4
+             */
+            starts?: number;
+            /**
+             * Thumb Max
+             * @description The thumb's swing, its most.
+             * @default 45
+             */
+            thumb_max?: number;
+            /**
+             * Thumb Min
+             * @description The thumb's swing, its least.
+             * @default -30
+             */
+            thumb_min?: number;
+            /**
+             * Thumb Step
+             * @description The thumb's first step.
+             * @default 10
+             */
+            thumb_step?: number;
+        };
+        /**
+         * GuideSettings
+         * @description D234 (proto01_rig 02 §13; D229): the guide in the reference's stance — its lens, and the fit of the stage figure's hands to the
+         *     reference's (stanceHands.ts: each hand's wrist turn, bend, sideways bend, spread, thumb and five curls by coordinate descent from four
+         *     starting turns). Kept on the version; the bench's guide, Test in motion and the Shell view use it. The defaults are D229's.
+         */
+        "GuideSettings-Output": {
+            /**
+             * Curl Max
+             * @description Each finger's curl, its most (1: a fist).
+             * @default 1
+             */
+            curl_max: number;
+            /**
+             * Curl Min
+             * @description Each finger's curl, its least (0: straight).
+             * @default 0
+             */
+            curl_min: number;
+            /**
+             * Curl Step
+             * @description The curls' first step.
+             * @default 0.25
+             */
+            curl_step: number;
+            /**
+             * Dev Max
+             * @description The wrist's sideways bend, its most.
+             * @default 35
+             */
+            dev_max: number;
+            /**
+             * Dev Min
+             * @description The wrist's sideways bend, its least.
+             * @default -35
+             */
+            dev_min: number;
+            /**
+             * Dev Step
+             * @description The sideways bend's first step.
+             * @default 10
+             */
+            dev_step: number;
+            /**
+             * Flex Max
+             * @description The wrist's bend, its most.
+             * @default 70
+             */
+            flex_max: number;
+            /**
+             * Flex Min
+             * @description The wrist's bend, its least.
+             * @default -70
+             */
+            flex_min: number;
+            /**
+             * Flex Step
+             * @description The bend's first step.
+             * @default 15
+             */
+            flex_step: number;
+            /**
+             * Hand Points
+             * @description Seen points of 21 a hand needs to be fitted (10).
+             * @default 10
+             */
+            hand_points: number;
+            /**
+             * Hands
+             * @description The stage figure takes the reference's hands where it stands in the reference's stance. Off: the hands at rest.
+             * @default true
+             */
+            hands: boolean;
+            /**
+             * Lens Mm
+             * @description The guide's lens (a 36 mm frame's): long and nearly flat like the A-pose picture (200 mm, D229); shorter brings the camera nearer and the shoulders wider.
+             * @default 200
+             */
+            lens_mm: number;
+            /**
+             * Passes
+             * @description The fit's passes: each number tried a step up and down, the steps halved when none helps.
+             * @default 80
+             */
+            passes: number;
+            /**
+             * Roll Max
+             * @description The wrist's turn, its most.
+             * @default 180
+             */
+            roll_max: number;
+            /**
+             * Roll Min
+             * @description The wrist's turn, its least (degrees).
+             * @default -180
+             */
+            roll_min: number;
+            /**
+             * Roll Step
+             * @description The turn's first step.
+             * @default 30
+             */
+            roll_step: number;
+            /**
+             * Spread Max
+             * @description The fingers' spread, its most.
+             * @default 35
+             */
+            spread_max: number;
+            /**
+             * Spread Min
+             * @description The fingers' spread, its least.
+             * @default -10
+             */
+            spread_min: number;
+            /**
+             * Spread Step
+             * @description The spread's first step.
+             * @default 8
+             */
+            spread_step: number;
+            /**
+             * Start Curl
+             * @description The fingers' curl the fit starts from (0.2).
+             * @default 0.2
+             */
+            start_curl: number;
+            /**
+             * Starts
+             * @description How many starting turns of the wrist the fit tries (4: 0°, 90°, 180°, −90°); the wrist's turn has more than one valley.
+             * @default 4
+             */
+            starts: number;
+            /**
+             * Thumb Max
+             * @description The thumb's swing, its most.
+             * @default 45
+             */
+            thumb_max: number;
+            /**
+             * Thumb Min
+             * @description The thumb's swing, its least.
+             * @default -30
+             */
+            thumb_min: number;
+            /**
+             * Thumb Step
+             * @description The thumb's first step.
+             * @default 10
+             */
+            thumb_step: number;
         };
         /**
          * GuideUpload
@@ -16034,6 +16454,7 @@ export interface components {
             from_idea: components["schemas"]["IdeaRef"] | null;
             /** Group Id */
             group_id: string;
+            guide: components["schemas"]["GuideSettings-Output"] | null;
             /** Hand Note */
             hand_note: string | null;
             /** Hand Points */
@@ -17955,11 +18376,47 @@ export interface components {
              */
             clean?: number;
             /**
+             * Facing Deg
+             * @description A shell point copies the mannequin's weights only when their surfaces face within this angle (35°): an arm's inside does not take the chest's.
+             * @default 35
+             */
+            facing_deg?: number;
+            /**
+             * Heat Core Cm
+             * @description The heat a bone gives a point falls as 1 / (distance² + core²): a larger core spreads each bone's heat further and softer (1 cm: what every shell so far was bound with).
+             * @default 1
+             */
+            heat_core_cm?: number;
+            /**
+             * Hybrid Smooth
+             * @description The hybrid's: passes of smoothing over the arms' share before it holds the heat (24, E84: wider than the transfer's own, so the hold has no seam).
+             * @default 24
+             */
+            hybrid_smooth?: number;
+            /**
+             * Iterations
+             * @description The surface solve's iterations for each bone's heat (and the transfer's fill). More: settled further on a large shell, slower.
+             * @default 600
+             */
+            iterations?: number;
+            /**
+             * Leg Cm
+             * @description A point the mannequin gives mostly to a leg is copied only this near (3 cm): a coat's hem between the legs keeps the heat.
+             * @default 3
+             */
+            leg_cm?: number;
+            /**
              * Method
              * @default sleeves
              * @enum {string}
              */
             method?: "sleeves" | "heat" | "visible" | "transfer";
+            /**
+             * Reach
+             * @description How far a shell point copies the fitted mannequin's weights from its nearest mannequin point, as a share of the shell's size (0.05). Further: more of the shell copied, coats and sleeves included.
+             * @default 0.05
+             */
+            reach?: number;
             /** Removed */
             removed?: {
                 [key: string]: number[];
@@ -17986,6 +18443,12 @@ export interface components {
              * @default false
              */
             stale?: boolean;
+            /**
+             * Transfer Smooth
+             * @description Passes of smoothing over the transferred weights (8).
+             * @default 8
+             */
+            transfer_smooth?: number;
             /** Updated At */
             updated_at?: string | null;
             /** Weights */
@@ -29747,6 +30210,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FitSettings-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_guide_settings_put_story_profiles__pid__versions__vid__guide_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuideSettings-Input"];
             };
         };
         responses: {

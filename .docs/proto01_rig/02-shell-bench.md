@@ -291,3 +291,20 @@ The defaults are body.py's constants (`FitCalc`, the test says so), so a version
 keypoint graph with the defaults is unchanged (the parity snapshot holds).
 
 ![the rack, a weight changed](img/d233-rack.jpg)
+
+## 13. D234: the skeleton's other one-click utilities in racks
+
+The author, after D233: *open up all these calculations to an adjustable rack.* One rack component (`frontend/src/frame/Rack.tsx`)
+draws each: groups of declared rows, the count changed on the fold, *defaults*. Each default is the constant it replaces.
+
+| Rack | Where | Values (default) |
+| --- | --- | --- |
+| reading the hands closer | the panel, under *The fit*'s rack (FitSettings' `closer_*`) | the crop: read at (768 px, Keypoints.crop_px), margin (×1.6), smallest crop (6 % of the height); the reads: first and second size (100 %, 30 %; 0: no second), points to try (5), enough points (15), points to take it (10) |
+| the lens and the hands' fit | the panel's *The guide* (`GuideSettings` on the version, PUT …/guide-settings) | the guide: lens (200 mm), the reference's hands (on); the fit: points needed (10), passes (80), starting turns (4), starting curl (0.2); the wrist: turn ±180°/30, bend ±70°/15, sideways ±35°/10; the fingers: spread −10…35°/8, thumb −30…45°/10, curls 0–1/0.25 |
+| the automatic weights | the Shell part's Inspector (the shell rig) | the heat: core (1 cm — the heat falls as 1/(d² + core²)), solve iterations (600); the transfer: reach (5 % of the shell's size), facing within (35°), leg nearer than (3 cm), smoothing (8); the hybrid: smoothing (24) |
+
+The guide's values are used by the bench's guide, its overlay and figure panes, *Test in motion* (its lens and hands) and the Shell
+view; the shell's weighting values by every bind (scenes too); the Shell bench binds again as they change. The hand and feet
+pictures' reads (RG1's insets) are left: D230 retired those pictures and nothing in the app runs them.
+
+![the guide's rack](img/d234-guide-rack.jpg) ![the automatic weights' rack](img/d234-shell-rack.jpg)

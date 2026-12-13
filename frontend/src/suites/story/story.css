@@ -489,12 +489,6 @@
 .rig-panel .rig-parts { display: flex; }
 .rig-panel .rig-parts .cmd-btn { flex: 1; justify-content: center; }
 .rig-sec { display: flex; flex-direction: column; gap: 8px; }
-/* D233: the fit's rack — every value of the calculation, in groups */
-.rig-sec .fit-rack { display: flex; flex-direction: column; gap: 6px; }
-.rig-sec .fit-rack-head { display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.rig-sec .fit-rack-head > button { font-size: 11px; }
-.rig-sec .fit-rack-group { border-left: 2px solid var(--line2); padding-left: 8px; }
-.rig-sec .fit-rack-group h5 { margin: 2px 0 4px; font-size: 11px; font-weight: 500; color: var(--fg3); }
 /* D232: the fit's measures under its run form */ .rig-sec .fit-report { display: flex; flex-direction: column; gap: 4px; font-size: 11px; } .rig-sec .fit-report > button { justify-self: start; align-self: flex-start; font-size: 11px; } .rig-sec .fit-report table { border-collapse: collapse; } .rig-sec .fit-report td { padding: 1px 6px 1px 0; color: var(--fg2); } .rig-sec .fit-report tr.off td { color: var(--warn, #e0a040); }
 .rig-sec h4 { margin: 0; font-size: 12px; color: var(--fg2); display: flex; align-items: center; gap: 4px; }
 .rig-sec .w-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }   /* world.css starts its items: the cards stretch */

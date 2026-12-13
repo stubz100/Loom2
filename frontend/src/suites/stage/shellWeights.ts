@@ -103,14 +103,16 @@ const nearestSeg = (g: Graph, segs: Segment[]) => {
 }
 
 /** E36 / D138: bone heat, each vertex warmed by its nearest segment. */
-export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600): Skin {
+/** D234: the heat's core (metres): a bone's heat falls as 1 / (d² + core²) — 1 cm, what every bind before used. */
+export const HEAT_CORE = 0.01
+export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600, core = HEAT_CORE): Skin {
   const g = surfaceGraph(pos)
-  const { W, near } = heatField(g, segs, maxIter)
+  const { W, near } = heatField(g, segs, maxIter, core)
   return topFour(g, W, near)
 }
-function heatField(g: Graph, segs: Segment[], maxIter = 600): { W: Float64Array[]; near: Int32Array } {
+function heatField(g: Graph, segs: Segment[], maxIter = 600, core = HEAT_CORE): { W: Float64Array[]; near: Int32Array } {
   const { near, dist } = nearestSeg(g, segs)
-  const H = new Float64Array(g.m); for (let v = 0; v < g.m; v++) H[v] = 1 / (dist[v] * dist[v] + 1e-4)
+  const H = new Float64Array(g.m); for (let v = 0; v < g.m; v++) H[v] = 1 / (dist[v] * dist[v] + core * core)
   const W = segs.map((_, s) => {
     const b = new Float64Array(g.m), x0 = new Float64Array(g.m)
     for (let v = 0; v < g.m; v++) if (near[v] === s) { b[v] = H[v]; x0[v] = 1 }
@@ -184,7 +186,7 @@ export class TriGrid {
 
 /** D230: bone heat with the visibility test — a vertex warmed only by the nearest segment it can see (the first of its four nearest whose
  *  nearest point the line to it reaches without crossing the shell); one that sees none is left to the heat around it. */
-export function visibleHeatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600): Skin {
+export function visibleHeatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600, core = HEAT_CORE): Skin {
   const g = surfaceGraph(pos)
   const grid = new TriGrid(pos.array as Float32Array)
   const { near } = nearestSeg(g, segs)
@@ -195,7 +197,7 @@ export function visibleHeatWeights(pos: THREE.BufferAttribute | THREE.Interleave
     const order = segs.map((sg, k) => [nearestOnSegment(p, sg.a, sg.b), k] as [number, number]).sort((a, b) => a[0] - b[0]).slice(0, 4)
     for (const [d, k] of order) {
       nearestOnSegment(p, segs[k].a, segs[k].b, q)
-      if (!grid.crosses(p, q)) { seenNear[v] = k; H[v] = 1 / (d * d + 1e-4); break }
+      if (!grid.crosses(p, q)) { seenNear[v] = k; H[v] = 1 / (d * d + core * core); break }
     }
   }
   const W = segs.map((_, s) => {
@@ -213,11 +215,12 @@ export interface WeightSource { points: Float32Array; normals: Float32Array; wei
 /** D230: weights transferred from `source` — a joined vertex within `maxDist` of its nearest source point and facing within `cosMin` of it
  *  copies that point's weights; the rest are inpainted by the surface's harmonic solve with the copied ones held. Without any copied, the
  *  heat. `copied` (when given) receives each joined vertex's copied flag, for the bench and the tests. */
-export interface TransferOptions { maxDist?: number; cosMin?: number; legDist?: number; smooth?: number; maxIter?: number; copied?: (flags: Uint8Array) => void }
+export interface TransferOptions { maxDist?: number; cosMin?: number; legDist?: number; smooth?: number; maxIter?: number; copied?: (flags: Uint8Array) => void
+  reach?: number; core?: number; hybridSmooth?: number }   // D234: maxDist as a share of the shell's size, the heat's core, the hybrid's smoothing
 export function transferWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], source: WeightSource, opts: TransferOptions = {}): Skin {
   const g = surfaceGraph(pos)
   const t = transferField(g, pos, segs, source, opts)
-  if (!t) return heatWeights(pos, segs, opts.maxIter)
+  if (!t) return heatWeights(pos, segs, opts.maxIter, opts.core)
   return topFour(g, t.W, t.near)
 }
 function transferField(g: Graph, pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], source: WeightSource, opts: TransferOptions): { W: Float64Array[]; near: Int32Array } | null {
@@ -231,7 +234,7 @@ function transferField(g: Graph, pos: THREE.BufferAttribute | THREE.InterleavedB
   }
   const box = new THREE.Box3()
   for (let v = 0; v < g.m; v++) box.expandByPoint(a.set(g.xs[v * 3], g.xs[v * 3 + 1], g.xs[v * 3 + 2]))
-  const maxDist = opts.maxDist ?? 0.05 * box.getSize(a).length(), cosMin = opts.cosMin ?? Math.cos(THREE.MathUtils.degToRad(35)), legDist = opts.legDist ?? 0.03
+  const maxDist = opts.maxDist ?? (opts.reach ?? 0.05) * box.getSize(a).length(), cosMin = opts.cosMin ?? Math.cos(THREE.MathUtils.degToRad(35)), legDist = opts.legDist ?? 0.03
   const legSegs = segs.map((sg, k) => [sg.j, k] as [string, number]).filter(([j]) => /_(hip|knee)$/.test(j)).map(([, k]) => k).filter((k) => k < source.segments)
   // the source in a grid of maxDist cells
   const S = source.segments, K = source.points.length / 3, cell = maxDist
@@ -289,8 +292,8 @@ function normalised(g: Graph, W: Float64Array[]): Float64Array[] {
  *  off the arms (the heat had the upper arms over 72 % of it). */
 export function sleeveWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], source: WeightSource, opts: TransferOptions = {}): Skin {
   const g = surfaceGraph(pos)
-  const h = heatField(g, segs, opts.maxIter)
-  const t = transferField(g, pos, segs, source, { ...opts, smooth: opts.smooth ?? 24 })   // E84: the arms' share smoothed wider than a transfer's own
+  const h = heatField(g, segs, opts.maxIter, opts.core)
+  const t = transferField(g, pos, segs, source, { ...opts, smooth: opts.hybridSmooth ?? 24 })   // E84: the arms' share smoothed wider than a transfer's own
   if (!t) return topFour(g, h.W, h.near)
   const H = normalised(g, h.W), T = normalised(g, t.W)
   const sides = (['r', 'l'] as const).map((side) => segs.map((sg, k) => [sg.j, k] as [string, number]).filter(([j]) => j === `${side}_shoulder` || j === `${side}_elbow`).map(([, k]) => k))

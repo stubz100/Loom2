@@ -20017,3 +20017,21 @@ runs — a weight drops its measure, the palm calibration halved doubles the han
 arms close 0 never refuses, the several share, the sole off and capped, the box threshold and count in the graph), Vitest 952,
 typecheck/build/lint, the audits (exposure 151 shown) and the API contract clean; the skeleton and shell e2e scenarios 5/5 alone. The
 keypoint graph's defaults unchanged (parity). No GPU job.
+
+## 2026-12-13 12:43 — D234: racks for Read the hands closer, the guide and the shell's automatic weights (proto01_rig 02 §13)
+
+The author: open up all these calculations to an adjustable rack. `frame/Rack.tsx` (the D233 rack made shared) draws three more, every
+default the constant it replaces: **Read the hands closer** (FitSettings' closer_*: the crop's read size → Keypoints.crop_px → the
+engine's crop, its margin and smallest side, the two read sizes, the points to try, enough and to take it; benchState.readHandsCloser
+and closerBox take them), **the guide** (`GuideSettings` on the version, PUT …/guide-settings: the lens, the reference's hands on/off,
+the hand fit's points, passes, starting turns and curl, each hand number's range and first step — stanceHands' fitOf, the bench's
+overlay, figure and guide panes, renderTurn and Test in motion), **the shell's automatic weights** (the shell rig's heat core and
+iterations, the transfer's reach, facing, leg distance and smoothing, the hybrid's smoothing — weighCalc → bindProxy's `calc` → heat,
+visibility, transfer and hybrid; the rack in the Shell part's Inspector, the bench reloading the rig on `shellRigTick`). RG1's picture
+insets left: nothing runs them since D230.
+
+Checks: offline 1164 under full and open (test_racks_d234: the defaults are the constants, the crop's size reaches the engine's crop,
+the routes keep the guide and the weighting and bound them), Vitest 955 (racksD234: weighCalc's defaults, the heat's core moves the
+split, closerBox's margin, smallest side and points), typecheck/build/lint (no new kind of warning), the four audits (exposure 152
+shown) and the API contract clean; the skeleton, shell and turn-test e2e scenarios 5/5 alone (the three racks kept from the page).
+No GPU job.

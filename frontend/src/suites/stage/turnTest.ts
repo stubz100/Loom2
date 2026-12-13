@@ -7,6 +7,7 @@
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import type { Body } from './body'
 import { StageEngine } from './engine'
+import type { GuideSettings } from '../../api/types'
 import { stanceHands } from './stanceHands'
 import { stanceOf, type StancePoints } from './proxy'
 
@@ -16,13 +17,15 @@ import { stanceOf, type StancePoints } from './proxy'
 export const GUIDE_LENS_MM = 200
 
 export async function renderTurn(body: Body | null, frames: number, fps: number, w: number, h: number,
-                                 onProgress?: (done: number, total: number) => void, points?: StancePoints, shell?: string | null): Promise<{ blobs: Blob[]; keypoints: unknown[] }> {
+                                 onProgress?: (done: number, total: number) => void, points?: StancePoints, shell?: string | null,
+                                 guide?: GuideSettings | null): Promise<{ blobs: Blob[]; keypoints: unknown[] }> {
   const height = body?.height_m ?? 1.75
-  const hands = body && points ? await stanceHands(body, points as never) : null   // D229: the reference's own hands in its stance
+  const hands = body && points ? await stanceHands(body, points as never, guide) : null   // D229: the reference's own hands in its stance (D234: the guide's fit)
+  const lens = guide?.lens_mm ?? GUIDE_LENS_MM                                    // D234: the guide's rack
   // D229: a long lens on a 36 mm sensor: the vertical view at distance d is 2·d·tan(vfov/2); the figure fills about 70 % of the frame's height
-  const vfov = 2 * Math.atan((36 / (w / h)) / 2 / GUIDE_LENS_MM)
+  const vfov = 2 * Math.atan((36 / (w / h)) / 2 / lens)
   const dist = height / (0.7 * 2 * Math.tan(vfov / 2))
-  const cam: StageCamera = { id: 'cam', name: 'Test', pos: [0, height * 0.55, dist], target: [0, height * 0.5, 0], roll: 0, focal_mm: GUIDE_LENS_MM, sensor_mm: 36 }
+  const cam: StageCamera = { id: 'cam', name: 'Test', pos: [0, height * 0.55, dist], target: [0, height * 0.5, 0], roll: 0, focal_mm: lens, sensor_mm: 36 }
   const fig: StageObject = { id: 'fig', kind: 'mannequin', name: 'figure', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
     parent: null, parent_joint: null, locked: false, visible: true, exact: true, colour_id: 1, pose: { preset: 'stand', joints: stanceOf(points), extra: hands?.extra ?? {}, ground: 0, pins: {}, contacts: {}, gaze: null }, billboard: false, profile_id: null, version: null, body: (body ?? null) as StageObject['body'], detail: body?.figure ?? 'female', path: null, shadow_proxy: shell ?? null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null }
   const doc = { schema_version: 1, id: 'turn-test', name: 'turn test', size: { w, h, fps }, objects: [fig], cameras: [cam], active_camera: 'cam',

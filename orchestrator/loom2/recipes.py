@@ -619,6 +619,7 @@ class Keypoints(BaseModel):
                         json_schema_extra=p(same_as="body_fit.boxes"))   # RG1 (E62 a): False — SDPose reads the whole picture
     box_threshold: float = Field(0.4, ge=0.05, le=0.95, json_schema_extra=p(same_as="body_fit.box_threshold"))   # D233: RT-DETR's, the fit's rack
     max_people: int = Field(6, ge=1, le=12, json_schema_extra=p(same_as="body_fit.max_people"))
+    crop_px: int = Field(768, ge=256, le=2048, json_schema_extra=p(same_as="body_fit.closer_crop_px"))   # D234: a crop's read size (E83)
     inset: float = Field(1.0, ge=0.2, le=1.0)      # RG1 (E62 a): the picture shrunk to this share of its canvas, centred on its border's colour
     #                                                (a hand reads at 0.84–0.99 at 30 %, 0.44–0.57 at its size); the points come back in its pixels
     matte: bool = False                            # RG1: BiRefNet's subject matte of the picture saved beside (the fingers' widths, the floor)

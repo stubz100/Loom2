@@ -6,7 +6,7 @@
 // other value of the calculation, in groups (the read: the person box's box_threshold and max_people; the points; how much each measure
 // counts; the figure's calibration; the pull's targets; a human's limits; the solver; the checks; the sole), *defaults* puts them back.
 import { useState, type ReactNode } from 'react'
-import { Help } from '../../frame/Help'
+import { Rack } from '../../frame/Rack'
 import type { FitSettings, Profile } from '../../api/types'
 import { paramDefaults, paramFields } from '../../frame/params'
 import { RunForm } from '../../frame/RunForm'
@@ -29,13 +29,19 @@ export const FIT_RACK: [string, string[]][] = [
   ['the sole', ['sole', 'sole_max']],
 ]
 const RACK_KEYS = FIT_RACK.flatMap(([, k]) => k)
+/** D234: Read the hands closer's rack — its values live on FitSettings (closer_*), its button on the bench's foot. */
+export const CLOSER_RACK: [string, string[]][] = [
+  ['the crop', ['closer_crop_px', 'closer_margin', 'closer_min']],
+  ['the reads', ['closer_inset', 'closer_inset2', 'closer_points', 'closer_enough', 'closer_accept']],
+]
+const CLOSER_KEYS = CLOSER_RACK.flatMap(([, k]) => k)
 const MEASURE: Record<string, string> = { head_w: 'head (ears)', head_neck: 'nose to neck', torso: 'torso', shoulders: 'shoulders', hips: 'hips', leg: 'legs', arm: 'arms',
   palm: 'palm', elbow_at: 'elbow along the arm', knee_at: 'knee along the leg', toes: 'toes' }
 
 /** What the next fit runs with: what the version keeps, else the declared defaults (the model: the build's). */
 export function fitValues(v: Version): FitSettings {
   const params = useSession.getState().capabilities?.params?.body_fit
-  return { model_id: null, ...(paramDefaults(params, [...FIT_PARAMS, ...RACK_KEYS]) as Omit<FitSettings, 'model_id'>), ...(v.fit ?? {}) } as FitSettings
+  return { model_id: null, ...(paramDefaults(params, [...FIT_PARAMS, ...RACK_KEYS, ...CLOSER_KEYS]) as Omit<FitSettings, 'model_id'>), ...(v.fit ?? {}) } as FitSettings
 }
 
 export function FitRunForm({ p, v, children }: { p: Profile; v: Version; children?: ReactNode }) {
@@ -50,34 +56,11 @@ export function FitRunForm({ p, v, children }: { p: Profile; v: Version; childre
     <>
       <RunForm testId="fit-run-form" models={models} model={f.model_id ?? caps?.model_id ?? null} onModel={(id) => set('model_id', id)}
         fields={paramFields(params, FIT_PARAMS)} values={Object.fromEntries(FIT_PARAMS.map((k) => [k, f[k] as number | boolean]))} onChange={set}>{children}</RunForm>
-      <FitRack f={f} open={open} set={set} reset={() => { const d = paramDefaults(params, RACK_KEYS); if (open) void useStory.getState().putFit(p.id, v.id, { ...f, ...d } as FitSettings) }} />
+      <Rack testId="fit-rack" title="the calculation" params={params} groups={FIT_RACK} values={f as never} onChange={set} editable={open} why="the version is final"
+        onReset={(d) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, ...d } as FitSettings) }}
+        help="Everything the fit calculates with, each at the value it runs now: how the people are boxed, how sure a hand or foot point must be, how much each measure counts (0 leaves it out: its part keeps the body's own size), what a measure means on the stage figure, where the pull draws the elbow and knee, a human's limits, the solver's step and iterations, the checks that refuse a fit (arms held close, several figures) and the shoes' sole. Fit again uses them at once; Fit the body reads the picture again with them." />
       <FitReport v={v} />
     </>
-  )
-}
-
-/** D233: the rack — every other value of the calculation, folded until asked; each group a run form of FitSettings' declarations. */
-function FitRack({ f, open, set, reset }: { f: FitSettings; open: boolean; set: (k: string, x: number | string | boolean) => void; reset: () => void }) {
-  const [shown, setShown] = useState(false)
-  const params = useSession.getState().capabilities?.params?.body_fit
-  const defaults = paramDefaults(params, RACK_KEYS)
-  const rec = f as unknown as Record<string, number | boolean>
-  const changed = RACK_KEYS.filter((k) => k in defaults && rec[k] !== defaults[k]).length
-  return (
-    <div className="fit-rack" data-testid="fit-rack">
-      <div className="fit-rack-head">
-        <button type="button" className="quiet" aria-expanded={shown} data-testid="fit-rack-toggle" onClick={() => setShown(!shown)}
-          title="every other value of the fit's calculation">the calculation {shown ? '▴' : '▾'}{changed ? ` · ${changed} changed` : ''}</button>
-        <Help text="Everything the fit calculates with, each at the value it runs now: how the people are boxed, how sure a hand or foot point must be, how much each measure counts (0 leaves it out: its part keeps the body's own size), what a measure means on the stage figure, where the pull draws the elbow and knee, a human's limits, the solver's step and iterations, the checks that refuse a fit (arms held close, several figures) and the shoes' sole. Fit again uses them at once; Fit the body reads the picture again with them." />
-        {shown && <button type="button" className="quiet" disabled={!open || !changed} onClick={reset} data-testid="fit-rack-defaults" title="every value of the calculation back to what it runs by default">defaults</button>}
-      </div>
-      {shown && FIT_RACK.map(([title, keys]) => (
-        <div className="fit-rack-group" key={title} data-group={title}>
-          <h5>{title}</h5>
-          <RunForm models={[]} model={null} onModel={() => undefined} fields={paramFields(params, keys).map((x) => ({ ...x, more: false, fixed: open ? undefined : 'the version is final' }))}
-            values={Object.fromEntries(keys.map((k) => [k, rec[k]]))} onChange={set} />
-        </div>))}
-    </div>
   )
 }
 
@@ -96,4 +79,16 @@ function FitReport({ v }: { v: Version }) {
         <td>{MEASURE[r.k] ?? r.k}</td><td>{r.a.toFixed(3)}</td><td>{r.b.toFixed(3)}</td><td>{r.off >= 0 ? '+' : ''}{Math.round(r.off * 100)} %</td></tr>)}</tbody></table>}
     </div>
   )
+}
+
+/** D234: Read the hands closer's rack (FitSettings' closer_*), in the panel under the fit's. */
+export function CloserRack({ p, v }: { p: Profile; v: Version }) {
+  useSession((s) => s.capabilities?.params?.body_fit)
+  const params = useSession.getState().capabilities?.params?.body_fit
+  const f = fitValues(v)
+  const open = v.state === 'open'
+  return <Rack testId="closer-rack" title="reading the hands closer" params={params} groups={CLOSER_RACK} values={f as never} editable={open} why="the version is final"
+    onChange={(k, x) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, [k]: x } as FitSettings) }}
+    onReset={(d) => { if (open) void useStory.getState().putFit(p.id, v.id, { ...f, ...d } as FitSettings) }}
+    help="Read the hands closer crops each hand of the A-pose round its points (× the margin, never smaller than the smallest crop), reads the crop at the size set on the engine, first at the first read's size and, when it saw fewer points than enough, again at the second; a read with at least the points to take it replaces the first read's hand (a point it does not see keeps the first read's). A hand whose first read has fewer points than needed is not tried." />
 }

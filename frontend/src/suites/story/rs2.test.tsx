@@ -11,7 +11,7 @@ import { frameReference } from '../../ui2/world/refFraming'
 import { MeshRunForm } from './MeshRunForm'
 import { meshKey, useStory } from './storyStore'
 
-const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null, mesh: null, fit: null, body_fit_report: null,
+const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null, mesh: null, fit: null, body_fit_report: null, guide: null,
   anim_ref_asset_id: 'ast_a', body_fit_from: 'ast_a', shell_asset_id: null, ...extra }) as unknown as ProfileVersion
 const prof = (ver: ProfileVersion): Profile => ({ id: 'prf_1', name: 'Mara', cls: 'character', current: 'v1', versions: [ver], voice_id: null }) as unknown as Profile
 const MESH = { model_id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', health: 'present', missing: [], seconds: 243, cold_seconds: 361,

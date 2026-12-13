@@ -9812,6 +9812,111 @@
             "title": "Boxes",
             "type": "boolean"
           },
+          "closer_accept": {
+            "default": 10,
+            "description": "Seen points of 21 a closer read needs to replace the first (10); a point it does not see keeps the first read's.",
+            "loom": {
+              "label": "points to take it",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 3.0,
+            "title": "Closer Accept",
+            "type": "integer"
+          },
+          "closer_crop_px": {
+            "default": 768,
+            "description": "The size a hand's crop is read at on the engine (768 px, E83): larger reads finer fingers, slower.",
+            "loom": {
+              "label": "crop read at",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Closer Crop Px",
+            "type": "integer"
+          },
+          "closer_enough": {
+            "default": 15,
+            "description": "Seen points of 21 that are enough: no second read (15).",
+            "loom": {
+              "label": "enough points",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 5.0,
+            "title": "Closer Enough",
+            "type": "integer"
+          },
+          "closer_inset": {
+            "default": 1.0,
+            "description": "The first read's size in its canvas (1: the crop as it is).",
+            "loom": {
+              "label": "first read size",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.2,
+            "title": "Closer Inset",
+            "type": "number"
+          },
+          "closer_inset2": {
+            "default": 0.3,
+            "description": "The second read's size in its canvas when the first saw too few points (0.3, RG1's best for a lone hand); 0: no second read.",
+            "loom": {
+              "label": "second read size",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Closer Inset2",
+            "type": "number"
+          },
+          "closer_margin": {
+            "default": 1.6,
+            "description": "The crop round the hand's points and its wrist, × their extent (1.6): room for a finger the first read left short.",
+            "loom": {
+              "label": "crop margin",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Closer Margin",
+            "type": "number"
+          },
+          "closer_min": {
+            "default": 0.06,
+            "description": "The crop's smallest side as a share of the picture's height (6 %): a hand read as a few points still gets a hand's crop.",
+            "loom": {
+              "label": "smallest crop",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.3,
+            "minimum": 0.02,
+            "title": "Closer Min",
+            "type": "number"
+          },
+          "closer_points": {
+            "default": 5,
+            "description": "Seen points of 21 the first read must have for a hand to be read closer (5).",
+            "loom": {
+              "label": "points to try",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 1.0,
+            "title": "Closer Points",
+            "type": "integer"
+          },
           "conf": {
             "default": 0.3,
             "description": "How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.",
@@ -10294,6 +10399,111 @@
             "title": "Boxes",
             "type": "boolean"
           },
+          "closer_accept": {
+            "default": 10,
+            "description": "Seen points of 21 a closer read needs to replace the first (10); a point it does not see keeps the first read's.",
+            "loom": {
+              "label": "points to take it",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 3.0,
+            "title": "Closer Accept",
+            "type": "integer"
+          },
+          "closer_crop_px": {
+            "default": 768,
+            "description": "The size a hand's crop is read at on the engine (768 px, E83): larger reads finer fingers, slower.",
+            "loom": {
+              "label": "crop read at",
+              "more": true,
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Closer Crop Px",
+            "type": "integer"
+          },
+          "closer_enough": {
+            "default": 15,
+            "description": "Seen points of 21 that are enough: no second read (15).",
+            "loom": {
+              "label": "enough points",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 5.0,
+            "title": "Closer Enough",
+            "type": "integer"
+          },
+          "closer_inset": {
+            "default": 1.0,
+            "description": "The first read's size in its canvas (1: the crop as it is).",
+            "loom": {
+              "label": "first read size",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.2,
+            "title": "Closer Inset",
+            "type": "number"
+          },
+          "closer_inset2": {
+            "default": 0.3,
+            "description": "The second read's size in its canvas when the first saw too few points (0.3, RG1's best for a lone hand); 0: no second read.",
+            "loom": {
+              "label": "second read size",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Closer Inset2",
+            "type": "number"
+          },
+          "closer_margin": {
+            "default": 1.6,
+            "description": "The crop round the hand's points and its wrist, × their extent (1.6): room for a finger the first read left short.",
+            "loom": {
+              "label": "crop margin",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Closer Margin",
+            "type": "number"
+          },
+          "closer_min": {
+            "default": 0.06,
+            "description": "The crop's smallest side as a share of the picture's height (6 %): a hand read as a few points still gets a hand's crop.",
+            "loom": {
+              "label": "smallest crop",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.3,
+            "minimum": 0.02,
+            "title": "Closer Min",
+            "type": "number"
+          },
+          "closer_points": {
+            "default": 5,
+            "description": "Seen points of 21 the first read must have for a hand to be read closer (5).",
+            "loom": {
+              "label": "points to try",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 1.0,
+            "title": "Closer Points",
+            "type": "integer"
+          },
           "conf": {
             "default": 0.3,
             "description": "How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.",
@@ -10746,7 +10956,15 @@
           "t_pose_deg",
           "several_share",
           "sole",
-          "sole_max"
+          "sole_max",
+          "closer_crop_px",
+          "closer_margin",
+          "closer_min",
+          "closer_inset",
+          "closer_inset2",
+          "closer_enough",
+          "closer_accept",
+          "closer_points"
         ],
         "title": "FitSettings",
         "type": "object"
@@ -13858,6 +14076,692 @@
           "asset_id"
         ],
         "title": "Guide",
+        "type": "object"
+      },
+      "GuideSettings-Input": {
+        "description": "D234 (proto01_rig 02 §13; D229): the guide in the reference's stance — its lens, and the fit of the stage figure's hands to the\nreference's (stanceHands.ts: each hand's wrist turn, bend, sideways bend, spread, thumb and five curls by coordinate descent from four\nstarting turns). Kept on the version; the bench's guide, Test in motion and the Shell view use it. The defaults are D229's.",
+        "properties": {
+          "curl_max": {
+            "default": 1.0,
+            "description": "Each finger's curl, its most (1: a fist).",
+            "loom": {
+              "label": "curl to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Curl Max",
+            "type": "number"
+          },
+          "curl_min": {
+            "default": 0.0,
+            "description": "Each finger's curl, its least (0: straight).",
+            "loom": {
+              "label": "curl from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Curl Min",
+            "type": "number"
+          },
+          "curl_step": {
+            "default": 0.25,
+            "description": "The curls' first step.",
+            "loom": {
+              "label": "curl step",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.01,
+            "title": "Curl Step",
+            "type": "number"
+          },
+          "dev_max": {
+            "default": 35,
+            "description": "The wrist's sideways bend, its most.",
+            "loom": {
+              "label": "sideways to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -60.0,
+            "title": "Dev Max",
+            "type": "number"
+          },
+          "dev_min": {
+            "default": -35,
+            "description": "The wrist's sideways bend, its least.",
+            "loom": {
+              "label": "sideways from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -60.0,
+            "title": "Dev Min",
+            "type": "number"
+          },
+          "dev_step": {
+            "default": 10,
+            "description": "The sideways bend's first step.",
+            "loom": {
+              "label": "sideways step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Dev Step",
+            "type": "number"
+          },
+          "flex_max": {
+            "default": 70,
+            "description": "The wrist's bend, its most.",
+            "loom": {
+              "label": "bend to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Flex Max",
+            "type": "number"
+          },
+          "flex_min": {
+            "default": -70,
+            "description": "The wrist's bend, its least.",
+            "loom": {
+              "label": "bend from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Flex Min",
+            "type": "number"
+          },
+          "flex_step": {
+            "default": 15,
+            "description": "The bend's first step.",
+            "loom": {
+              "label": "bend step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Flex Step",
+            "type": "number"
+          },
+          "hand_points": {
+            "default": 10,
+            "description": "Seen points of 21 a hand needs to be fitted (10).",
+            "loom": {
+              "label": "points needed",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 3.0,
+            "title": "Hand Points",
+            "type": "integer"
+          },
+          "hands": {
+            "default": true,
+            "description": "The stage figure takes the reference's hands where it stands in the reference's stance. Off: the hands at rest.",
+            "loom": {
+              "label": "the reference's hands"
+            },
+            "title": "Hands",
+            "type": "boolean"
+          },
+          "lens_mm": {
+            "default": 200.0,
+            "description": "The guide's lens (a 36 mm frame's): long and nearly flat like the A-pose picture (200 mm, D229); shorter brings the camera nearer and the shoulders wider.",
+            "loom": {
+              "label": "guide lens",
+              "step": 5,
+              "unit": "mm"
+            },
+            "maximum": 600.0,
+            "minimum": 18.0,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "passes": {
+            "default": 80,
+            "description": "The fit's passes: each number tried a step up and down, the steps halved when none helps.",
+            "loom": {
+              "label": "passes",
+              "more": true,
+              "step": 5
+            },
+            "maximum": 400.0,
+            "minimum": 5.0,
+            "title": "Passes",
+            "type": "integer"
+          },
+          "roll_max": {
+            "default": 180,
+            "description": "The wrist's turn, its most.",
+            "loom": {
+              "label": "turn to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Roll Max",
+            "type": "number"
+          },
+          "roll_min": {
+            "default": -180,
+            "description": "The wrist's turn, its least (degrees).",
+            "loom": {
+              "label": "turn from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Roll Min",
+            "type": "number"
+          },
+          "roll_step": {
+            "default": 30,
+            "description": "The turn's first step.",
+            "loom": {
+              "label": "turn step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Roll Step",
+            "type": "number"
+          },
+          "spread_max": {
+            "default": 35,
+            "description": "The fingers' spread, its most.",
+            "loom": {
+              "label": "spread to",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Spread Max",
+            "type": "number"
+          },
+          "spread_min": {
+            "default": -10,
+            "description": "The fingers' spread, its least.",
+            "loom": {
+              "label": "spread from",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Spread Min",
+            "type": "number"
+          },
+          "spread_step": {
+            "default": 8,
+            "description": "The spread's first step.",
+            "loom": {
+              "label": "spread step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Spread Step",
+            "type": "number"
+          },
+          "start_curl": {
+            "default": 0.2,
+            "description": "The fingers' curl the fit starts from (0.2).",
+            "loom": {
+              "label": "starting curl",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Start Curl",
+            "type": "number"
+          },
+          "starts": {
+            "default": 4,
+            "description": "How many starting turns of the wrist the fit tries (4: 0°, 90°, 180°, −90°); the wrist's turn has more than one valley.",
+            "loom": {
+              "label": "starting turns",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Starts",
+            "type": "integer"
+          },
+          "thumb_max": {
+            "default": 45,
+            "description": "The thumb's swing, its most.",
+            "loom": {
+              "label": "thumb to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -60.0,
+            "title": "Thumb Max",
+            "type": "number"
+          },
+          "thumb_min": {
+            "default": -30,
+            "description": "The thumb's swing, its least.",
+            "loom": {
+              "label": "thumb from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -60.0,
+            "title": "Thumb Min",
+            "type": "number"
+          },
+          "thumb_step": {
+            "default": 10,
+            "description": "The thumb's first step.",
+            "loom": {
+              "label": "thumb step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Thumb Step",
+            "type": "number"
+          }
+        },
+        "title": "GuideSettings",
+        "type": "object"
+      },
+      "GuideSettings-Output": {
+        "description": "D234 (proto01_rig 02 §13; D229): the guide in the reference's stance — its lens, and the fit of the stage figure's hands to the\nreference's (stanceHands.ts: each hand's wrist turn, bend, sideways bend, spread, thumb and five curls by coordinate descent from four\nstarting turns). Kept on the version; the bench's guide, Test in motion and the Shell view use it. The defaults are D229's.",
+        "properties": {
+          "curl_max": {
+            "default": 1.0,
+            "description": "Each finger's curl, its most (1: a fist).",
+            "loom": {
+              "label": "curl to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Curl Max",
+            "type": "number"
+          },
+          "curl_min": {
+            "default": 0.0,
+            "description": "Each finger's curl, its least (0: straight).",
+            "loom": {
+              "label": "curl from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Curl Min",
+            "type": "number"
+          },
+          "curl_step": {
+            "default": 0.25,
+            "description": "The curls' first step.",
+            "loom": {
+              "label": "curl step",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.01,
+            "title": "Curl Step",
+            "type": "number"
+          },
+          "dev_max": {
+            "default": 35,
+            "description": "The wrist's sideways bend, its most.",
+            "loom": {
+              "label": "sideways to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -60.0,
+            "title": "Dev Max",
+            "type": "number"
+          },
+          "dev_min": {
+            "default": -35,
+            "description": "The wrist's sideways bend, its least.",
+            "loom": {
+              "label": "sideways from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -60.0,
+            "title": "Dev Min",
+            "type": "number"
+          },
+          "dev_step": {
+            "default": 10,
+            "description": "The sideways bend's first step.",
+            "loom": {
+              "label": "sideways step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Dev Step",
+            "type": "number"
+          },
+          "flex_max": {
+            "default": 70,
+            "description": "The wrist's bend, its most.",
+            "loom": {
+              "label": "bend to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Flex Max",
+            "type": "number"
+          },
+          "flex_min": {
+            "default": -70,
+            "description": "The wrist's bend, its least.",
+            "loom": {
+              "label": "bend from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Flex Min",
+            "type": "number"
+          },
+          "flex_step": {
+            "default": 15,
+            "description": "The bend's first step.",
+            "loom": {
+              "label": "bend step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Flex Step",
+            "type": "number"
+          },
+          "hand_points": {
+            "default": 10,
+            "description": "Seen points of 21 a hand needs to be fitted (10).",
+            "loom": {
+              "label": "points needed",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 21.0,
+            "minimum": 3.0,
+            "title": "Hand Points",
+            "type": "integer"
+          },
+          "hands": {
+            "default": true,
+            "description": "The stage figure takes the reference's hands where it stands in the reference's stance. Off: the hands at rest.",
+            "loom": {
+              "label": "the reference's hands"
+            },
+            "title": "Hands",
+            "type": "boolean"
+          },
+          "lens_mm": {
+            "default": 200.0,
+            "description": "The guide's lens (a 36 mm frame's): long and nearly flat like the A-pose picture (200 mm, D229); shorter brings the camera nearer and the shoulders wider.",
+            "loom": {
+              "label": "guide lens",
+              "step": 5,
+              "unit": "mm"
+            },
+            "maximum": 600.0,
+            "minimum": 18.0,
+            "title": "Lens Mm",
+            "type": "number"
+          },
+          "passes": {
+            "default": 80,
+            "description": "The fit's passes: each number tried a step up and down, the steps halved when none helps.",
+            "loom": {
+              "label": "passes",
+              "more": true,
+              "step": 5
+            },
+            "maximum": 400.0,
+            "minimum": 5.0,
+            "title": "Passes",
+            "type": "integer"
+          },
+          "roll_max": {
+            "default": 180,
+            "description": "The wrist's turn, its most.",
+            "loom": {
+              "label": "turn to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Roll Max",
+            "type": "number"
+          },
+          "roll_min": {
+            "default": -180,
+            "description": "The wrist's turn, its least (degrees).",
+            "loom": {
+              "label": "turn from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Roll Min",
+            "type": "number"
+          },
+          "roll_step": {
+            "default": 30,
+            "description": "The turn's first step.",
+            "loom": {
+              "label": "turn step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Roll Step",
+            "type": "number"
+          },
+          "spread_max": {
+            "default": 35,
+            "description": "The fingers' spread, its most.",
+            "loom": {
+              "label": "spread to",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Spread Max",
+            "type": "number"
+          },
+          "spread_min": {
+            "default": -10,
+            "description": "The fingers' spread, its least.",
+            "loom": {
+              "label": "spread from",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": -30.0,
+            "title": "Spread Min",
+            "type": "number"
+          },
+          "spread_step": {
+            "default": 8,
+            "description": "The spread's first step.",
+            "loom": {
+              "label": "spread step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Spread Step",
+            "type": "number"
+          },
+          "start_curl": {
+            "default": 0.2,
+            "description": "The fingers' curl the fit starts from (0.2).",
+            "loom": {
+              "label": "starting curl",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Start Curl",
+            "type": "number"
+          },
+          "starts": {
+            "default": 4,
+            "description": "How many starting turns of the wrist the fit tries (4: 0°, 90°, 180°, −90°); the wrist's turn has more than one valley.",
+            "loom": {
+              "label": "starting turns",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Starts",
+            "type": "integer"
+          },
+          "thumb_max": {
+            "default": 45,
+            "description": "The thumb's swing, its most.",
+            "loom": {
+              "label": "thumb to",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -60.0,
+            "title": "Thumb Max",
+            "type": "number"
+          },
+          "thumb_min": {
+            "default": -30,
+            "description": "The thumb's swing, its least.",
+            "loom": {
+              "label": "thumb from",
+              "more": true,
+              "step": 5,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": -60.0,
+            "title": "Thumb Min",
+            "type": "number"
+          },
+          "thumb_step": {
+            "default": 10,
+            "description": "The thumb's first step.",
+            "loom": {
+              "label": "thumb step",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 1.0,
+            "title": "Thumb Step",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lens_mm",
+          "hands",
+          "hand_points",
+          "passes",
+          "starts",
+          "start_curl",
+          "roll_min",
+          "roll_max",
+          "roll_step",
+          "flex_min",
+          "flex_max",
+          "flex_step",
+          "dev_min",
+          "dev_max",
+          "dev_step",
+          "spread_min",
+          "spread_max",
+          "spread_step",
+          "thumb_min",
+          "thumb_max",
+          "thumb_step",
+          "curl_min",
+          "curl_max",
+          "curl_step"
+        ],
+        "title": "GuideSettings",
         "type": "object"
       },
       "GuideUpload": {
@@ -24571,6 +25475,16 @@
             "title": "Group Id",
             "type": "string"
           },
+          "guide": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuideSettings-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hand_note": {
             "anyOf": [
               {
@@ -24822,6 +25736,7 @@
           "set_run",
           "mesh",
           "fit",
+          "guide",
           "body_fit_report",
           "shell_asset_id",
           "shell_from",
@@ -29364,6 +30279,69 @@
             "title": "Clean",
             "type": "number"
           },
+          "facing_deg": {
+            "default": 35.0,
+            "description": "A shell point copies the mannequin's weights only when their surfaces face within this angle (35°): an arm's inside does not take the chest's.",
+            "loom": {
+              "label": "facing within",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 5.0,
+            "title": "Facing Deg",
+            "type": "number"
+          },
+          "heat_core_cm": {
+            "default": 1.0,
+            "description": "The heat a bone gives a point falls as 1 / (distance² + core²): a larger core spreads each bone's heat further and softer (1 cm: what every shell so far was bound with).",
+            "loom": {
+              "label": "heat core",
+              "step": 0.1,
+              "unit": "cm"
+            },
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Heat Core Cm",
+            "type": "number"
+          },
+          "hybrid_smooth": {
+            "default": 24,
+            "description": "The hybrid's: passes of smoothing over the arms' share before it holds the heat (24, E84: wider than the transfer's own, so the hold has no seam).",
+            "loom": {
+              "label": "hybrid smoothing",
+              "step": 1
+            },
+            "maximum": 80.0,
+            "minimum": 0.0,
+            "title": "Hybrid Smooth",
+            "type": "integer"
+          },
+          "iterations": {
+            "default": 600,
+            "description": "The surface solve's iterations for each bone's heat (and the transfer's fill). More: settled further on a large shell, slower.",
+            "loom": {
+              "label": "solve iterations",
+              "step": 50
+            },
+            "maximum": 3000.0,
+            "minimum": 50.0,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "leg_cm": {
+            "default": 3.0,
+            "description": "A point the mannequin gives mostly to a leg is copied only this near (3 cm): a coat's hem between the legs keeps the heat.",
+            "loom": {
+              "label": "leg nearer than",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Leg Cm",
+            "type": "number"
+          },
           "method": {
             "default": "sleeves",
             "enum": [
@@ -29374,6 +30352,18 @@
             ],
             "title": "Method",
             "type": "string"
+          },
+          "reach": {
+            "default": 0.05,
+            "description": "How far a shell point copies the fitted mannequin's weights from its nearest mannequin point, as a share of the shell's size (0.05). Further: more of the shell copied, coats and sleeves included.",
+            "loom": {
+              "label": "transfer reach",
+              "step": 0.005
+            },
+            "maximum": 0.25,
+            "minimum": 0.005,
+            "title": "Reach",
+            "type": "number"
           },
           "removed": {
             "additionalProperties": {
@@ -29417,6 +30407,18 @@
             "default": false,
             "title": "Stale",
             "type": "boolean"
+          },
+          "transfer_smooth": {
+            "default": 8,
+            "description": "Passes of smoothing over the transferred weights (8).",
+            "loom": {
+              "label": "transfer smoothing",
+              "step": 1
+            },
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Transfer Smooth",
+            "type": "integer"
           },
           "updated_at": {
             "anyOf": [
@@ -50251,6 +51253,68 @@
           }
         },
         "summary": "Profile Fit Settings Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/guide-settings": {
+      "put": {
+        "description": "D234 (proto01_rig 02 §13): the version's guide settings (its lens, the hand fit) — the bench's guide, Test in motion and the Shell view.",
+        "operationId": "profile_guide_settings_put_story_profiles__pid__versions__vid__guide_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuideSettings-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Guide Settings Put",
         "tags": [
           "story"
         ]

@@ -79,7 +79,7 @@ def test_settings_records_are_declared_in_full():
     the turn test) are declared like recipes — every field with its label and help."""
     from loom2.params import settings_models
     names = set(settings_models())
-    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings", "body_fit"}   # K1d: + the pass, the render; D232: + the body fit
+    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings", "body_fit", "guide", "shell_rig"}   # K1d: + the pass, the render; D232: + the body fit; D234: + the guide, the shell weights
     for n in names:
         undeclared = [x.key for x in declare(n) if not x.declared]
         assert not undeclared, f"{n}: {undeclared}"

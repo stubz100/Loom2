@@ -26,7 +26,7 @@ from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, FitSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -828,6 +828,20 @@ async def profile_fit_settings_put(svc: Svc, pid: str, vid: str, body: FitSettin
     ws, _, _ = svc.require_project()
     try:
         p = await asyncio.to_thread(StoryStore(ws).set_fit_settings, pid, vid, body)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/guide-settings", response_model=Profile)
+async def profile_guide_settings_put(svc: Svc, pid: str, vid: str, body: GuideSettings):
+    """D234 (proto01_rig 02 §13): the version's guide settings (its lens, the hand fit) — the bench's guide, Test in motion and the Shell view."""
+    ws, _, _ = svc.require_project()
+    try:
+        p = await asyncio.to_thread(StoryStore(ws).set_guide_settings, pid, vid, body)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:

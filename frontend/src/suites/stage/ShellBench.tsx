@@ -89,7 +89,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
     let live = true
     void loadShellRig(p.id, v.id).then((r) => { if (!live || !r) return; setRig(r); setTidy({ clean: r.clean ?? 0, smooth: r.smooth ?? 0 }); edits.current = { weights: JSON.parse(JSON.stringify(r.stale ? {} : r.weights ?? {})), removed: JSON.parse(JSON.stringify(r.stale ? {} : r.removed ?? {})) }; undo.current = []; setBindKey((k) => k + 1) })
     return () => { live = false }
-  }, [p.id, v.id, shell])
+  }, [p.id, v.id, shell, u.shellRigTick])                                    // D234: the weighting's rack kept the rig
 
   useEffect(() => {                                                          // SB4: the tidying kept, and the shell bound again with it
     const r = rigRef.current

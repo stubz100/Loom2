@@ -26,8 +26,10 @@ export interface BenchUi { pts: Points | null; forVersion: string | null; row: R
   /** D231: the Shell bench's tool, joint picked, brush (metres, 0–1) and mirror. D232: Pose (the joints moved by hand), Pick (the joint under
    *  the brush), Draw (toward `shellWeight`); `shellShow` the one joint's heat or every joint's region. */
   shellTool: 'view' | 'pose' | 'pick' | 'draw' | 'add' | 'subtract' | 'smooth' | 'remove' | 'cut'; shellJoint: string; shellRadius: number; shellStrength: number; shellMirror: boolean
-  shellShow: 'joint' | 'regions'; shellWeight: number }
-export const ui: BenchUi & { subs: Set<() => void> } = { pts: null, forVersion: null, row: null, moved: [], part: 'body', handPts: null, footPts: null, side: 'r', preset: 'open', partModel: null, partCount: 2, shellView: 'shell', shellTool: 'view', shellJoint: 'r_shoulder', shellRadius: 0.05, shellStrength: 0.4, shellMirror: true, shellShow: 'joint', shellWeight: 1, subs: new Set() }
+  shellShow: 'joint' | 'regions'; shellWeight: number
+  /** D234: the shell rig kept from outside the bench (its weighting's rack) — the bench reads it again. */
+  shellRigTick: number }
+export const ui: BenchUi & { subs: Set<() => void> } = { pts: null, forVersion: null, row: null, moved: [], part: 'body', handPts: null, footPts: null, side: 'r', preset: 'open', partModel: null, partCount: 2, shellView: 'shell', shellTool: 'view', shellJoint: 'r_shoulder', shellRadius: 0.05, shellStrength: 0.4, shellMirror: true, shellShow: 'joint', shellWeight: 1, shellRigTick: 0, subs: new Set() }
 export function setUi(patch: Partial<BenchUi>) { Object.assign(ui, patch); for (const f of ui.subs) f() }
 export function useUi(): BenchUi { const [, tick] = useState(0); useEffect(() => { const f = () => tick((n) => n + 1); ui.subs.add(f); return () => { ui.subs.delete(f) } }, []); return ui }
 
@@ -54,11 +56,15 @@ export async function readPicture(assetId: string): Promise<Points | null> {
 // ------------------------------------------------------------------ E83 (D228): the hands read closer
 /** The crop a hand is read closer from: a square round its seen points and its wrist, 1.6× their extent and at least 6 % of the picture's
  *  height (E83's crop); null with fewer than five seen. */
-export function closerBox(hand: number[][] | undefined, wrist: number[] | undefined, pictureH: number): [number, number, number, number] | null {
+/** D234: Read the hands closer's values (FitSettings' closer_*; absent: E83's). */
+export type Closer = { closer_crop_px: number; closer_margin: number; closer_min: number; closer_inset: number; closer_inset2: number; closer_enough: number
+  closer_accept: number; closer_points: number }
+export const CLOSER: Closer = { closer_crop_px: 768, closer_margin: 1.6, closer_min: 0.06, closer_inset: 1, closer_inset2: 0.3, closer_enough: 15, closer_accept: 10, closer_points: 5 }
+export function closerBox(hand: number[][] | undefined, wrist: number[] | undefined, pictureH: number, c: Closer = CLOSER): [number, number, number, number] | null {
   const ok = [...(hand ?? []), ...(wrist ? [wrist] : [])].filter((q) => seen(q))
-  if ((hand ?? []).filter((q) => seen(q)).length < 5) return null
+  if ((hand ?? []).filter((q) => seen(q)).length < c.closer_points) return null
   const xs = ok.map((q) => q[0]), ys = ok.map((q) => q[1])
-  const s = Math.max(0.06 * pictureH, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 1.6)
+  const s = Math.max(c.closer_min * pictureH, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * c.closer_margin)
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2
   return [Math.round(cx - s / 2), Math.round(cy - s / 2), Math.round(s), Math.round(s)]
 }
@@ -92,22 +98,23 @@ async function keypointsPeople(recipe: Record<string, unknown>): Promise<Record<
  *  than 15 points come back (a hand closed on a handle); a hand list replaced when the closer read found the hand (a point it did not see
  *  keeping the first read's), kept otherwise. Two to
  *  four short GPU jobs, one at a time through the queue. */
-export async function readHandsCloser(assetId: string, pts: Points): Promise<{ pts: Points; read: number }> {
+export async function readHandsCloser(assetId: string, pts: Points, given?: Partial<Closer> | null): Promise<{ pts: Points; read: number }> {
+  const c: Closer = { ...CLOSER, ...Object.fromEntries(Object.entries(given ?? {}).filter(([k, x]) => k in CLOSER && typeof x === 'number')) }
   const next = JSON.parse(JSON.stringify(pts)) as Points
   const H = pts.canvas?.[1] ?? 1024
   let read = 0
   for (const key of ['hand_left', 'hand_right'] as const) {
     const wrist = pts.pose?.[handSide(pts, key) === 'right' ? 4 : 7]
-    const box = closerBox(pts[key], wrist, H)
+    const box = closerBox(pts[key], wrist, H, c)
     if (!box) continue
     let got: { hand: number[][]; seen: number } | null = null
-    for (const inset of [1, 0.3]) {
-      const people = await keypointsPeople({ kind: 'keypoints', asset_id: assetId, boxes: false, inset, crop: box })
+    for (const inset of [c.closer_inset, c.closer_inset2].filter((x) => x > 0)) {
+      const people = await keypointsPeople({ kind: 'keypoints', asset_id: assetId, boxes: false, inset, crop: box, crop_px: c.closer_crop_px })
       const h = people ? surestHand(people) : null
       if (h && (!got || h.seen > got.seen)) got = h
-      if (got && got.seen >= 15) break
+      if (got && got.seen >= c.closer_enough) break
     }
-    if (got && got.seen >= 10) {                                               // a point the closer read did not see keeps the first read's (the wrist
+    if (got && got.seen >= c.closer_accept) {                                               // a point the closer read did not see keeps the first read's (the wrist
       const was = pts[key] ?? []                                               // under the cuff, at the crop's edge: the palm is measured from it)
       next[key] = got.hand.map((q, i) => (seen(q) || !seen(was[i]) ? [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, q[2]] : [...was[i]]))
       read++

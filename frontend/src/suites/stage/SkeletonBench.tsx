@@ -15,7 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Lock, LockOpen, Trash2 } from 'lucide-react'
 import { api } from '../../api/client'
-import type { Profile, StageCamera, StageDoc, StageObject } from '../../api/types'
+import type { GuideSettings, Profile, StageCamera, StageDoc, StageObject } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { askConfirm, useSession } from '../../store/session'
@@ -35,6 +35,7 @@ import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, se
 import { FeetParts, HandOnShell, HandParts, ShoeOnShell } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
 import { ShellBench } from './ShellBench'
+import { ShellWeightsRack } from './RigRacks'
 import { showMenu } from '../../frame/ContextMenu'
 import { cellOf } from '../story/coverage'
 import { HAND_EDGES } from './passes'
@@ -70,7 +71,7 @@ function figureJoints(body: Body, stance: Record<string, number[]>): { joints: R
  *  volume does not hold. Nothing while the look is none or there is no map. FD3 (D228): the shell bound as a scene binds it (shellBind) —
  *  its hands folded into the wrists and the Detailed mannequin's hands drawn there, its own feet rigged — and its picture frame returned,
  *  for the fold drawn over the picture's hands. */
-function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, shell: string | null, map: ReturnType<typeof pictureMap>, w: number, h: number, points: Points | null): { url: string | null; outside: Joint[]; frame: PictureFrameLite | null } {
+function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, shell: string | null, map: ReturnType<typeof pictureMap>, w: number, h: number, points: Points | null, guide: GuideSettings | null = null): { url: string | null; outside: Joint[]; frame: PictureFrameLite | null } {
   const [state, setState] = useState<{ url: string | null; outside: Joint[]; key: string; frame: PictureFrameLite | null }>({ url: null, outside: [], key: '', frame: null })
   const active = !!map && (look === 'figure' || (look === 'shell' && !!shell))
   const key = active ? `${look}/${shell}/${w}x${h}` : ''
@@ -98,7 +99,7 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
           const plain = px.meshes.map((m) => new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
           plain.forEach((m) => m.updateMatrixWorld(true))
           outside = JOINTS.filter((j) => !insideShell(plain, fig.joints[j].getWorldPosition(new THREE.Vector3())))
-          const own = (await stanceHands(body, points))?.extra ?? null                // D229: in the reference's stance, the reference's own hands
+          const own = (await stanceHands(body, points, guide))?.extra ?? null         // D229: in the reference's stance, the reference's own hands (D234: the guide's fit)
           await handsAt(body, fig, new THREE.MeshLambertMaterial({ color: 0xe8b98a, transparent: true, opacity: 0.85, depthWrite: false }), own)   // the hand rig's hands, where scenes draw them
         } else {
           const { mannequinClone } = await import('./motion/mannequins')
@@ -117,7 +118,7 @@ function useOverlay(body: Body, stance: Record<string, number[]>, look: Look, sh
       } catch { /* no shell or no starter set: the points alone */ } finally { r.dispose(); r.forceContextLoss() }
     })(), 150)
     return () => { live = false; window.clearTimeout(t) }
-  }, [active, key, body, stance, look, shell, map, w, h, points])
+  }, [active, key, body, stance, look, shell, map, w, h, points, guide])
   return active && state.key === key ? { url: state.url, outside: state.outside, frame: state.frame } : { url: null, outside: [], frame: null }
 }
 
@@ -168,7 +169,7 @@ export default function SkeletonBench() {
             : <ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} />}</div>
         : <div className="skel-panes">
         <RefPane key={`${p.id}/${v.id}`} v={v} body={body} stance={stance} side={side} />
-        <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={u.pts ?? vp} shell={v.shell_asset_id ?? null} />
+        <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={u.pts ?? vp} shell={v.shell_asset_id ?? null} guide={v.guide ?? null} />
       </div>}
       {u.part === 'body' && <div className="skel-foot">
         <CommandButton id="cast.skeleton.sdpose" text />
@@ -211,7 +212,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
   const id = side === 'back' ? v.anim_ref_back_asset_id : v.anim_ref_asset_id
   const [w, h] = (pts?.canvas?.length === 2 ? pts.canvas : [1280, 720]) as [number, number]
   const map = useMemo(() => (pts && side === 'front' ? pictureMap(pts.pose, fig) : null), [pts, side, fig])
-  const over = useOverlay(body, stance, look, shell, view === 'front' ? map : null, w, h, (v.body_points ?? null) as Points | null)
+  const over = useOverlay(body, stance, look, shell, view === 'front' ? map : null, w, h, (v.body_points ?? null) as Points | null, v.guide ?? null)
   // the figure fills the pane (the SVG letterboxes it); review K113: cropped to the read (SDPose's points), not to the points as dragged —
   // the picture re-cropped under the pointer after every drop
   const crop = (pts && side === 'front' ? cropOf(readOf((v.body_points ?? null) as Points | null) ?? pts, w, h) ?? [0, 0, w, h] : null) as Box | null
@@ -287,7 +288,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     <div className="skel-pane ref" aria-label="the reference">
       <span className="lab" title="D183: drag a joint (blue) or a hand's or foot's end (green) to place it on the shell — the shell is bound again from the placed skeleton; right-click a placed one to reset it, Reset puts them all back where the fitted body has them">the figure · side</span>
       {tools}
-      <FigurePane body={body} stance={stance} shell={shell} look={look} points={(v.body_points ?? null) as Points | null} open={v.state === 'open'} />
+      <FigurePane body={body} stance={stance} shell={shell} look={look} points={(v.body_points ?? null) as Points | null} open={v.state === 'open'} guide={v.guide ?? null} />
     </div>
   )
   return (
@@ -358,7 +359,7 @@ function tryOn(t: Try, J: Record<Joint, THREE.Object3D>, stance: Record<string, 
   return { feet: t === 'step' ? { l_ball: [30, 0, 0] } : null }
 }
 const tryHands = (t: Try, d: { handPreset: (side: 'r' | 'l', preset: 'fist') => Record<string, number[]> }) => (t === 'fist' ? { ...d.handPreset('r', 'fist'), ...d.handPreset('l', 'fist') } : null)
-function FigurePane({ body, stance, shell, look, points, open }: { body: Body; stance: Record<string, number[]>; shell: string | null; look: Look; points: Points | null; open: boolean }) {
+function FigurePane({ body, stance, shell, look, points, open, guide }: { body: Body; stance: Record<string, number[]>; shell: string | null; look: Look; points: Points | null; open: boolean; guide: GuideSettings | null }) {
   const host = useRef<HTMLDivElement>(null)
   const openRef = useRef(open); useEffect(() => { openRef.current = open }, [open])   // review K113: a final version's joints are not dragged (they looked kept)
   const [outside, setOutside] = useState<Joint[]>([])                       // the joints the shell's volume does not hold (ringed)
@@ -520,7 +521,7 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
           if (feet) px.feet(feet)
           const handMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a })                 // the hand rig's hands, where scenes draw them
           const d = await handsAt(body, fig, handMat)
-          const own = tryPose === 'stance' ? (await stanceHands(body, points))?.extra ?? null : null   // D229: the A-pose with the reference's own hands
+          const own = tryPose === 'stance' ? (await stanceHands(body, points, guide))?.extra ?? null : null   // D229: the A-pose with the reference's own hands
           if (!live) return
           d.follow(fig.joints, own ?? tryHands(tryPose, d))
         }).catch(() => undefined)
@@ -545,7 +546,7 @@ function FigurePane({ body, stance, shell, look, points, open }: { body: Body; s
     }
     t = window.setTimeout(build, 120)
     return () => { live = false; window.clearTimeout(t) }
-  }, [body, stance, shell, look, u.row, points, tryPose])
+  }, [body, stance, shell, look, u.row, points, tryPose, guide])
   return (
     <>
       <div ref={host} className="skel-3d" />
@@ -563,7 +564,7 @@ const END_MARKER: Record<End, number> = { r_wrist: 4, l_wrist: 7, r_ankle: 10, l
 const endObject = (fig: Mannequin, k: End): THREE.Object3D => fig.markers[END_MARKER[k]]
 
 // ------------------------------------------------------------------ the guide
-function GuidePane({ body, stance, refId, points, shell }: { body: Body; stance: Record<string, number[]>; refId: string | null; points: Points | null; shell: string | null }) {
+function GuidePane({ body, stance, refId, points, shell, guide }: { body: Body; stance: Record<string, number[]>; refId: string | null; points: Points | null; shell: string | null; guide: GuideSettings | null }) {
   const [motion, setMotion] = useState<Motion>('stance')
   const [ghost, setGhost] = useState(true)
   const [frames, setFrames] = useState<{ urls: string[]; kp: number[][] | null } | null>(null)
@@ -576,14 +577,15 @@ function GuidePane({ body, stance, refId, points, shell }: { body: Body; stance:
         let blobs: Blob[] = [], kp: number[][] | null = null
         if (motion === 'turn') {
           const { renderTurn } = await import('./turnTest')
-          blobs = (await renderTurn(body, 24, 12, w, h, undefined, points as never, shell)).blobs
+          blobs = (await renderTurn(body, 24, 12, w, h, undefined, points as never, shell, guide)).blobs
         } else {
           const { StageEngine } = await import('./engine')
           const { GUIDE_LENS_MM } = await import('./turnTest')                  // D229: a long lens, as the A-pose picture is
-          const H = body.height_m, vfov = 2 * Math.atan((36 / (w / h)) / 2 / GUIDE_LENS_MM), dist = H / (0.7 * 2 * Math.tan(vfov / 2))
-          const cam: StageCamera = { id: 'cam', name: 'Guide', pos: [0, H * 0.55, dist], target: [0, H * 0.5, 0], roll: 0, focal_mm: GUIDE_LENS_MM, sensor_mm: 36 }
+          const lens = guide?.lens_mm ?? GUIDE_LENS_MM                                   // D234: the guide's rack
+          const H = body.height_m, vfov = 2 * Math.atan((36 / (w / h)) / 2 / lens), dist = H / (0.7 * 2 * Math.tan(vfov / 2))
+          const cam: StageCamera = { id: 'cam', name: 'Guide', pos: [0, H * 0.55, dist], target: [0, H * 0.5, 0], roll: 0, focal_mm: lens, sensor_mm: 36 }
           const joints = motion === 'stance' ? stance : (POSES[motion].j as Record<string, number[]>)
-          const extra = motion === 'stance' ? ((await stanceHands(body, points))?.extra ?? {}) : {}   // D229: the reference's own hands in its stance
+          const extra = motion === 'stance' ? ((await stanceHands(body, points, guide))?.extra ?? {}) : {}   // D229: the reference's own hands in its stance
           const fig = { id: 'fig', kind: 'mannequin', name: 'figure', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
             locked: false, visible: true, colour_id: 1, pose: { preset: motion === 'stance' ? 'stand' : motion, joints, extra }, billboard: false, profile_id: null, version: null, body: body as never,
             detail: body.figure ?? 'female', path: null, shadow_proxy: shell, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null } as unknown as StageObject
@@ -597,7 +599,7 @@ function GuidePane({ body, stance, refId, points, shell }: { body: Body; stance:
       })()
     }, 250)
     return () => { live = false; window.clearTimeout(t) }
-  }, [body, stance, motion, points, shell])
+  }, [body, stance, motion, points, shell, guide])
   useEffect(() => { if (motion !== 'turn' || !frames || frames.urls.length < 2) return; const t = window.setInterval(() => setI((n) => (n + 1) % frames.urls.length), 1000 / 12); return () => window.clearInterval(t) }, [motion, frames])
   // the reference under the stance's frame: its nose and ankles onto the guide's
   const under = useMemo(() => {
@@ -639,7 +641,8 @@ export function SkeletonParts() {
   if (u.part === 'shell' && u.shellView === 'hand') return <div className="story-insp skel-parts"><h4>{p.name}'s hands</h4><HandParts v={v} /></div>        // RG3 → D230: beside the hand on the shell
   if (u.part === 'shell' && u.shellView === 'shoe') return <div className="story-insp skel-parts"><h4>{p.name}'s feet</h4><FeetParts v={v} /></div>
   if (u.part === 'shell') return <div className="story-insp skel-parts"><h4>{p.name}'s shell <Help text="The clay shell is bound to the skeleton by a weight per joint at every point of its surface. The Shell bench shows a joint's weight, bends the shell to check it and paints it by hand; Remove faces takes a web away. Everything is kept per version and used by every scene." /></h4>
-    <div className="hint">{v.shell_asset_id ? 'the tools are on the bench' : 'no shell yet'}</div></div>
+    <div className="hint">{v.shell_asset_id ? 'the tools are on the bench' : 'no shell yet'}</div>
+    <div className="rig-sec"><ShellWeightsRack p={p} v={v} /></div></div>
   const b = bodyOf(v)
   const open = v.state === 'open'
   const set = (patch: Partial<Body>) => { if (open) saveBody({ ...b, ...patch }) }

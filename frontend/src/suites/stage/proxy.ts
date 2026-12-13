@@ -14,7 +14,7 @@
 // render twice — once with the proxies for the shadow map, once without them and that map kept (engine.shotWith).
 import * as THREE from 'three'
 import { applyPose, JOINTS, POSES, type Joint, type Limbs } from './builders'
-import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visibleHeatWeights, type WeightSource } from './shellWeights'
+import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visibleHeatWeights, type TransferOptions, type WeightSource } from './shellWeights'
 
 
 /** The reference's stance when its points are not known: arms a little away from the body (proto01_animate 01 step 2). */
@@ -101,8 +101,8 @@ export function proximityWeights(pos: THREE.BufferAttribute | THREE.InterleavedB
 
 /** E36: bone heat over the surface (Pinocchio). `pos` is a triangle soup (non-indexed): vertices are joined by their position (0.1 mm),
  *  the graph's edges weighted 1 / length² (the same units as H's 1 / d², so no constant to tune), one SPD system for every segment. */
-export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600): Skin {
-  return heat(pos, segs, maxIter)                                            // D230: the solve shared with the other ways (shellWeights.ts)
+export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, segs: Segment[], maxIter = 600, core?: number): Skin {
+  return heat(pos, segs, maxIter, core)                                      // D230: the solve shared with the other ways (shellWeights.ts); D234: its core
 }
 
 export interface Proxy {
@@ -196,6 +196,9 @@ export interface BindOptions {
   /** D231: the version's shell rig — faces removed (per placed mesh, its soup's triangle indices; taken away before the weights, so a removed
    *  web carries no heat) and weights painted (per mesh, per soup vertex of the shell as it came: four segments and four weights). */
   edits?: { removed?: Record<string, number[]>; weights?: Record<string, Record<string, number[]>>; clean?: number; smooth?: number } | null
+  /** D234: the automatic weights' own values (the shell rig's rack): the heat's core and iterations, the transfer's reach, facing, leg
+   *  distance and smoothing, the hybrid's smoothing. Absent: what every bind before used. */
+  calc?: TransferOptions | null
   /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
@@ -479,8 +482,9 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     const all = [...segs, ...extraSegs]                                      // RG2b: the feet's segments after the twelve, as their bones are
     const { geo: g, orig } = withoutFaces(g0, opts.edits?.removed?.[String(mi)])   // D231: the faces removed first
     const how = opts.weights ?? 'heat', src = how === 'transfer' || how === 'sleeves' ? opts.source?.(all) ?? null : null
-    const computed = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all)
-      : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src) : src ? transferWeights(g.attributes.position, all, src) : heatWeights(g.attributes.position, all)
+    const c = opts.calc ?? {}
+    const computed = how === 'proximity' ? proximityWeights(g.attributes.position, all) : how === 'visible' ? visibleHeatWeights(g.attributes.position, all, c.maxIter, c.core)
+      : src && how === 'sleeves' ? sleeveWeights(g.attributes.position, all, src, c) : src ? transferWeights(g.attributes.position, all, src, c) : heatWeights(g.attributes.position, all, c.maxIter, c.core)
     const { idx, wts } = tidyWeights(g.attributes.position, computed, all.length, opts.edits?.clean ?? 0, opts.edits?.smooth ?? 0)   // SB4: tidied, before the painted
     const painted = opts.edits?.weights?.[String(mi)]                       // D231: the weights painted, on the vertices as the shell came
     if (painted) for (let i = 0; i < orig.length; i++) {

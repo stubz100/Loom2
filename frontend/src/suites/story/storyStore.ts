@@ -5,7 +5,7 @@
 // the styles for its picker (09 §3a) and the profiles for its @ picker (D73 / D85).
 import { create } from 'zustand'
 import { type ApiError, api, http, unwrap } from '../../api/client'
-import type { CastReadiness, Clip, FitSettings, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
+import type { CastReadiness, Clip, FitSettings, GuideSettings, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
 import { askConfirm, useSession } from '../../store/session'
 import { adjustKey, ranOn } from '../../frame/adjustLast'
 import { useLibrary } from './libraryStore'
@@ -136,6 +136,7 @@ export interface StoryState {
   putSetRun: (pid: string, vid: string, run: SetRun) => Promise<void>
   putMesh: (pid: string, vid: string, m: MeshSettings) => Promise<void>
   putFit: (pid: string, vid: string, f: FitSettings) => Promise<void>        // D232: the body fit's settings, kept at once
+  putGuide: (pid: string, vid: string, g: GuideSettings) => Promise<void>    // D234: the guide's lens and hand fit, kept at once
   setShell: (assetId: string | null) => Promise<void>
   /** AP1b (D141): a character version's own pose saved (Animate's *Save for ‹character›*) or deleted; true when it landed. */
   saveCharacterPose: (pid: string, vid: string, name: string, pose: NonNullable<ProfileVersion['poses']>[string]) => Promise<boolean>
@@ -754,6 +755,10 @@ export const useStory = create<StoryState>()((set, get) => {
     putSetRun: async (pid, vid, run) => {
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/run', { params: { path: { pid, vid } }, body: run }))) }
       catch (e) { toast(`The set's settings: ${detail(e)}`) }
+    },
+    putGuide: async (pid, vid, g) => {
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/guide-settings', { params: { path: { pid, vid } }, body: g }))) }
+      catch (e) { toast(`The guide's settings: ${detail(e)}`) }
     },
     putFit: async (pid, vid, f) => {
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/fit-settings', { params: { path: { pid, vid } }, body: f }))) }

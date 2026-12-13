@@ -1273,6 +1273,23 @@ def mesh_graph_fixture() -> dict[str, Any]:
     return _MESH_GRAPH
 
 
+def _num(x: float) -> int | float:
+    return int(x) if float(x).is_integer() else float(x)
+
+
+def _reached(g: dict[str, Any], out: str) -> set[str]:
+    """The nodes an output reads, itself included (a link is `[node id, slot]`)."""
+    seen: set[str] = set()
+    todo = [out]
+    while todo:
+        k = todo.pop()
+        if k in seen or k not in g:
+            continue
+        seen.add(k)
+        todo += [v[0] for v in g[k]["inputs"].values() if isinstance(v, list) and len(v) == 2 and isinstance(v[0], str)]
+    return seen
+
+
 def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, image_name: str) -> Compiled:
     """The frozen graph with the roster's file names in its loaders, the source image, one seed in every sampler, the face count, the
     upsample resolution and the output prefix; a `RenderMesh` view of the final mesh saved beside the GLB for the thumbnail."""
@@ -1311,7 +1328,24 @@ def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, 
             node["inputs"]["target_resolution"] = int(recipe.resolution)
         elif role == "save":
             node["inputs"]["filename_prefix"] = out_prefix
+    # D232: the stages' own values (the frozen template's node ids: each checked, so a re-frozen template fails here, not silently)
+    def at(nid: str, cls: str) -> dict[str, Any]:
+        if g.get(nid, {}).get("class_type") != cls:
+            raise CompileError(f"the Pixal3D template's node {nid} is not a {cls} — the stage settings need its node ids checked")
+        return g[nid]["inputs"]
+    for nid, steps, cfg in (("3", recipe.structure_steps, recipe.structure_cfg), ("18", recipe.shape_steps, recipe.shape_cfg),
+                            ("23", recipe.detail_steps, recipe.detail_cfg), ("12", recipe.texture_steps, recipe.texture_cfg)):
+        at(nid, "KSampler").update(steps=int(steps), cfg=_num(cfg))     # a whole number stays one: the defaults' graph is the template's, byte for byte
+    at("241", "RemeshMesh")["resolution"] = int(recipe.remesh)
+    at("312", "ImageCropToMask")["pad_factor"] = _num(recipe.pad)
+    at("56", "MoGeInference")["refine_steps"] = int(recipe.refine)
     final = by_role.get("final_mesh")
+    if not recipe.texture:                                              # the shape only: the smoothed, reduced mesh saved; the texture stages unreached
+        at("285", "MeshToFile3D")["mesh"] = ["238", 0]
+        at("238", "MeshSmoothNormals")
+        final = "238"
+        for nid in [k for k in g if k not in _reached(g, by_role.get("save", "322"))]:
+            g.pop(nid)
     if final:
         g["900"] = {"class_type": "RenderMesh", "inputs": {"mesh": [final, 0], "mode": "auto", "width": 512, "height": 512, "background": "#2a2a2e"}}
         g["901"] = {"class_type": "SaveImage", "inputs": {"images": ["900", 0], "filename_prefix": out_prefix + "_view"}}
@@ -1319,7 +1353,9 @@ def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, 
     if cut:                                                             # CS2 (E36): the cut-out Pixal3D is given — the figure's box in its picture
         g["902"] = {"class_type": "MaskToImage", "inputs": {"mask": [cut, 0]}}
         g["903"] = {"class_type": "SaveImage", "inputs": {"images": ["902", 0], "filename_prefix": out_prefix + "_matte"}}
-    summary = {"model_id": spec.id, "resolution": recipe.resolution, "faces": recipe.faces, "seed": int(seed), "nodes": len(g), "template": fx.get("source")}
+    summary = {"model_id": spec.id, "resolution": recipe.resolution, "faces": recipe.faces, "seed": int(seed), "nodes": len(g), "template": fx.get("source"),
+               "texture": recipe.texture, "steps": [recipe.structure_steps, recipe.shape_steps, recipe.detail_steps, recipe.texture_steps],
+               "cfg": [recipe.structure_cfg, recipe.shape_cfg, recipe.detail_cfg, recipe.texture_cfg], "remesh": recipe.remesh, "pad": recipe.pad, "refine": recipe.refine}
     return Compiled(graph=g, output_node=by_role.get("save", "322"), summary=summary, serialized_prompt="")
 
 

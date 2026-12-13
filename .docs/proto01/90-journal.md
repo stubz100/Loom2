@@ -19966,3 +19966,36 @@ The author: continue with SB4, then SB5.
   `strokeAt` and `pick` (the e2e's fake shell is one large triangle).
 Offline 1156 under full and open, Vitest 951 (2 updated, rigPictures' tests gone with it), typecheck/build/lint clean, audits clean, e2e
 133/133 alone (the RG3 scenario rewritten for Body · Shell). No GPU job.
+
+## 2026-12-13 11:29 — D232: run forms for the shell and the fit; the Shell bench poses and paints by hand (proto01_rig 02 §11)
+
+The author (2026-12-12): *Make the shell* is a Pixal3D inference with everything baked in, *Fit the body* has no settings — *minor
+adjustments can go a long way*; the Shell bench made presets, not tools: the Body's skeleton on the shell, each joint moved by hand,
+and a brush that paints regions or adjusts the ones found. Answers: the full set of Pixal3D's values, the fit's five, two rig runs.
+
+- **The shell's run form** (the skeleton panel's *The shell*; World's and the Bin's forms share it): ImageToMesh and MeshSettings gain
+  `texture`, each stage's steps and guidance (structure 12 · 7.5, shape 20 · 7.5, detail 12 · 7.5, texture 12 · 1), `remesh` 768,
+  `pad` 1.1, `refine` 3 — the template's values; `build_mesh` writes them into nodes 3/18/23/12, 241, 312, 56 (each checked by its
+  class, a whole number kept whole: the defaults' graph hash is the parity snapshot's, unchanged); texture off saves node 238's mesh
+  and drops what the save no longer reads. RunForm learns a toggle and a *more ▾* fold (the stages sit behind it).
+- **The fit's run form** (`FitSettings` on the version, `PUT …/fit-settings`, `params.body_fit`, `/capabilities.keypoints`): the model
+  tile, the person box, the sureness (0.3), the pull to adult (0.02), head / palm / toes measures on or off. The fit job takes the model
+  and the box in its keypoints recipe and the rest on its origin; every refit uses the version's; `fit_with` drops a measure switched off
+  (its factor keeps the body's own). *Fit again ▶* (`story.cast.refitBody`) refits the kept points on the CPU. The fit's report is kept
+  on the version (`body_fit_report`) and folds open under the form. Keypoints.model_id / boxes leave the allow-list (declared, shown).
+- **The Shell bench**: the try row goes. Body's skeleton drawn through the shell (a dot per joint, a square per hand and foot); *pose*:
+  a dot takes TransformControls' rotate handle (and becomes the picked joint), a square the move handle with the two-bone IK
+  (`ik.solveTwoBone`); *rest*. Painting works in any pose (the hit's barycentre on the posed triangle laid on its rest corners); a ring
+  shows the brush; *pick*, *draw* (toward a weight, 1 by default); *weight · regions* (every joint's colour, the picked one brighter);
+  *grow* / *shrink* (the picked region's edge a ring over the surface, mirrored).
+- **Rig** (`engine/spikes/d232_rig.py`, char01's copy, one GPU job at a time, no fault; the copy's A-pose set back to the picture its
+  old shell came from — it had been trashed on the copy and was restored): the defaults 282 s, texture off 21 s (the picture's
+  conditioning reused: per node it is 167 s of every run; the texture stages are 56 s, the occlusion bake 23 s of it); 49 704 / 49 279
+  faces; 6.8 / 7.6 mm mean from the shell before (a new seed's difference — seed 0 is the queue's *new seed each run*, the help now
+  says so). The three shells look alike (sheet in proto01_rig 02 §11).
+- **Checks**: offline 1160 under full and open (new: test_fit_settings_d232, the stage settings and shape-only compile, the parity
+  snapshot's summary keys), Vitest 952 (runFormD232), typecheck/build/lint and the four audits clean, the API contract regenerated;
+  e2e full run alone 130/133 — *shells only* failed on the test hook's grabbed name (fixed: the Remove-faces step had also taken the
+  fake shell's only triangle, undone before Draw) and passes alone with *the hands and feet after D230* (the forms); *the frames
+  themselves…* and *Assemble in Episode…* failed under the run's load and pass alone. Screens on char01's copy: the forms, the regions,
+  the arms raised on the handle, Draw's ring on the posed chest.

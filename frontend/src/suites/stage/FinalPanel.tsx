@@ -161,7 +161,7 @@ function PlateRunForm({ f, l }: { f: Final; l: FinalLayer }) {
     fill_lead: { placeholder: caps.fill_lead } })
   return <RunForm testId="plate-run-form" models={[]} model={null} onModel={() => undefined} fields={fields}
     values={{ path_strength: run.path_strength, beat_strength: run.beat_strength, path_lead: run.path_lead ?? '', path_tail: run.path_tail ?? '', fill_expand: run.fill_expand, fill_feather: run.fill_feather, fill_lead: run.fill_lead ?? '' }}
-    onChange={(k, v) => set(k as keyof PlateRunSettings, v)} />
+    onChange={(k, v) => { if (typeof v !== 'boolean') set(k as keyof PlateRunSettings, v) }} />
 }
 
 /** RS6g (D197 G2, A32): the layer's matte — what SAM 3 looks for and how sure it must be; kept on the layer (its matte after a performance

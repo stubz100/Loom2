@@ -531,10 +531,10 @@ def test_v29_a_degenerate_refit_is_a_422(tmp_path: Path, monkeypatch):
     with cl:
         assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
         pid = cl.post("/story/profiles", json={"name": "Ines", "cls": "character", "appearance": "Ines"}).json()["id"]
-        monkeypatch.setattr(body_mod, "reference_ratios", lambda person: {"head": 0.0})
+        monkeypatch.setattr(body_mod, "reference_ratios", lambda person, conf=0.3: {"head": 0.0})   # D232: with the fit's sureness
         monkeypatch.setattr(body_mod, "stance_note", lambda person: "arms_open")
 
-        def degenerate(measured, body=None, locks=()):
+        def degenerate(measured, body=None, locks=(), pull=0.02):      # D232: with the fit's pull
             raise ZeroDivisionError("float division by zero")
         monkeypatch.setattr(body_mod, "fit_body", degenerate)
         r = cl.post(f"/story/profiles/{pid}/versions/v1/body/refit", json={"points": {"pose": [[1, 2, 1]] * 18}})

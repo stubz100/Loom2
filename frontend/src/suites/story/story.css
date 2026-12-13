@@ -441,6 +441,7 @@
 .skel-motions { display: flex; gap: 4px; padding: 6px; flex-wrap: wrap; justify-content: center; }
 .skel-motions button, .skel-parts .hands button { border: 1px solid var(--line2); border-radius: 5px; padding: 1px 7px; font-size: 11.5px; background: transparent; color: var(--fg2); }
 .skel-motions button.active, .skel-parts .hands button.active { border-color: var(--accent); color: var(--accent); }
+/* D232: the Shell bench's pose row — its buttons and what is on the handle at the left, the shell's state at the right */ .skel-motions.shell-pose { justify-content: flex-start; align-items: center; padding: 6px 10px; } .skel-motions.shell-pose .spacer { flex: 1; } .skel-motions.shell-pose .muted { font-size: 11.5px; }
 .skel-parts .skel-group { margin-top: 8px; }
 .skel-parts .grp { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg2); margin-bottom: 2px; }
 .skel-parts .skel-row { display: grid; grid-template-columns: 92px 1fr 58px 22px; gap: 6px; align-items: center; font-size: 12px; padding: 1px 2px; border-radius: 4px; }
@@ -488,6 +489,7 @@
 .rig-panel .rig-parts { display: flex; }
 .rig-panel .rig-parts .cmd-btn { flex: 1; justify-content: center; }
 .rig-sec { display: flex; flex-direction: column; gap: 8px; }
+/* D232: the fit's measures under its run form */ .rig-sec .fit-report { display: flex; flex-direction: column; gap: 4px; font-size: 11px; } .rig-sec .fit-report > button { justify-self: start; align-self: flex-start; font-size: 11px; } .rig-sec .fit-report table { border-collapse: collapse; } .rig-sec .fit-report td { padding: 1px 6px 1px 0; color: var(--fg2); } .rig-sec .fit-report tr.off td { color: var(--warn, #e0a040); }
 .rig-sec h4 { margin: 0; font-size: 12px; color: var(--fg2); display: flex; align-items: center; gap: 4px; }
 .rig-sec .w-field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }   /* world.css starts its items: the cards stretch */
 .rig-sec .w-field > span { font-size: 11px; color: var(--fg3); }

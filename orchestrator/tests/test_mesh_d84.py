@@ -171,3 +171,32 @@ def test_client_thumbnail_route(tmp_path: Path):
             assert im.size == (256, 256) and im.convert("RGB").getpixel((128, 128))[0] > 150        # the yellow view, not the dark photo
         assert cl.put(f"/assets/{a['id']}/thumbnail", content=b"not a png", headers=H).status_code == 400
         assert cl.put("/assets/ast_nope/thumbnail", content=buf.getvalue(), headers=H).status_code == 404
+
+
+def test_d232_stage_settings_and_shape_only(tmp_path: Path, object_info: dict):
+    """D232 (proto01_rig 02 §11): the template's baked values are the recipe's — the defaults unchanged (T8), each reaching its node; texture
+    off saves the smoothed, reduced mesh and drops the texture stages (their VAE, sampler and bakes are not run)."""
+    roster = _pin_review().full_roster(tmp_path)
+    base = graphs.compile_recipe(ImageToMesh(asset_id="ast_src"), roster, object_info, 7, "loom2/mesh", inputs={"image": IMG})
+    fx = graphs.mesh_graph_fixture()["graph"]
+    for nid in ("3", "12", "18", "23", "241", "312", "56"):                          # the defaults are the template's own values
+        for k in ("steps", "cfg", "resolution", "pad_factor", "refine_steps"):
+            if k in fx[nid]["inputs"] and not (nid == "241" and k != "resolution"):
+                assert base.graph[nid]["inputs"][k] == fx[nid]["inputs"][k], (nid, k)
+    r = ImageToMesh(asset_id="ast_src", structure_steps=16, structure_cfg=6.0, shape_steps=24, shape_cfg=8.0, detail_steps=10, detail_cfg=7.0,
+                    texture_steps=14, texture_cfg=2.0, remesh=1024, pad=1.25, refine=5)
+    c = graphs.compile_recipe(r, roster, object_info, 7, "loom2/mesh", inputs={"image": IMG})
+    assert c.problems == [], c.problems
+    g = c.graph
+    assert (g["3"]["inputs"]["steps"], g["3"]["inputs"]["cfg"], g["18"]["inputs"]["steps"], g["18"]["inputs"]["cfg"]) == (16, 6.0, 24, 8.0)
+    assert (g["23"]["inputs"]["steps"], g["23"]["inputs"]["cfg"], g["12"]["inputs"]["steps"], g["12"]["inputs"]["cfg"]) == (10, 7.0, 14, 2.0)
+    assert (g["241"]["inputs"]["resolution"], g["312"]["inputs"]["pad_factor"], g["56"]["inputs"]["refine_steps"]) == (1024, 1.25, 5)
+    assert c.summary["steps"] == [16, 24, 10, 14] and c.summary["texture"] is True
+    shape = graphs.compile_recipe(ImageToMesh(asset_id="ast_src", texture=False), roster, object_info, 7, "loom2/mesh", inputs={"image": IMG})
+    assert shape.problems == [], shape.problems
+    kinds = [n["class_type"] for n in shape.graph.values()]
+    for gone in ("Trellis2TextureStage", "VaeDecodeTextureTrellis", "BakeTextureFromVoxel", "UnwrapMesh", "ApplyTextureToMesh", "BakeNormalMapFromMesh", "BakeAmbientOcclusion"):
+        assert gone not in kinds, gone
+    assert sum(1 for k in kinds if k == "KSampler") == 3 and sum(1 for k in kinds if k == "VAELoader") == 1
+    assert shape.graph["285"]["inputs"]["mesh"] == ["238", 0] and shape.graph["900"]["inputs"]["mesh"] == ["238", 0]
+    assert shape.graph[shape.output_node]["class_type"] == "Save3DAdvanced" and "903" in shape.graph and shape.summary["texture"] is False

@@ -11,7 +11,7 @@ import { frameReference } from '../../ui2/world/refFraming'
 import { MeshRunForm } from './MeshRunForm'
 import { meshKey, useStory } from './storyStore'
 
-const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null, mesh: null,
+const v = (extra: Partial<ProfileVersion> = {}): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_r', candidates_group_id: null, hero_asset_id: null, mesh: null, fit: null, body_fit_report: null,
   anim_ref_asset_id: 'ast_a', body_fit_from: 'ast_a', shell_asset_id: null, ...extra }) as unknown as ProfileVersion
 const prof = (ver: ProfileVersion): Profile => ({ id: 'prf_1', name: 'Mara', cls: 'character', current: 'v1', versions: [ver], voice_id: null }) as unknown as Profile
 const MESH = { model_id: 'pixal3d-test', label: 'Pixal3D · image → mesh', short: 'Pixal3D', health: 'present', missing: [], seconds: 243, cold_seconds: 361,
@@ -23,6 +23,8 @@ const MESH_PARAMS = [
     options: [{ value: 1024, label: '1024', hint: 'the measured default' }, { value: 1536, label: '1536', hint: "the template's own: finer, slower" }] },
   { key: 'faces', label: 'faces', help: 'How many triangles the mesh is reduced to.', kind: 'number', default: 50000, min: 2000, max: 700000, step: 1000, role: 'setting', declared: true },
   { key: 'seeds', label: 'seed', help: 'The seed of the shape and texture stages.', kind: 'seed', default: 0, role: 'setting', declared: true },
+  ...([['texture', true, 'toggle'], ['structure_steps', 12], ['structure_cfg', 7.5], ['shape_steps', 20], ['shape_cfg', 7.5], ['detail_steps', 12], ['detail_cfg', 7.5],
+  ['texture_steps', 12], ['texture_cfg', 1], ['remesh', 768], ['pad', 1.1], ['refine', 3]] as [string, number | boolean, string?][]).map(([key, d, kind]) => ({ key, label: key.replace('_', ' '), help: 'D232', kind: kind ?? 'number', default: d, role: 'setting', declared: true, more: true })),   // D232: the graph's own
 ]
 
 let host: HTMLDivElement | null = null
@@ -48,7 +50,7 @@ describe('RS2: the image → 3D run form', () => {
     expect(h.querySelector<HTMLInputElement>('[data-field="faces"] input')!.step).toBe('1000')
     expect([...h.querySelectorAll('[data-field="resolution"] button')].map((b) => b.getAttribute('title'))).toEqual(['the measured default', "the template's own: finer, slower"])
     host!.remove()
-    const kept = mount(prof(v({ mesh: { model_id: null, resolution: 1536, faces: 120000, seed: 7 } })))
+    const kept = mount(prof(v({ mesh: { model_id: null, resolution: 1536, faces: 120000, seed: 7 } as never })))
     expect(kept.querySelector('[data-field="resolution"] button.active')!.textContent).toBe('1536')
     expect(kept.querySelector<HTMLInputElement>('[data-field="faces"] input')!.value).toBe('120000')
     expect(kept.querySelector('.run-cost')!.textContent).toContain('not measured yet')               // T8: no estimate invented for 1536
@@ -59,7 +61,7 @@ describe('RS2: the image → 3D run form', () => {
     useStory.setState({ profiles: [p], profileId: 'prf_1', versionId: 'v1' })
     const h = mount(p)
     act(() => { [...h.querySelectorAll<HTMLButtonElement>('[data-field="resolution"] button')].find((b) => b.textContent === '1536')!.click() })
-    expect(useStory.getState().meshDraft[meshKey('prf_1', 'v1')]).toEqual({ model_id: null, resolution: 1536, faces: 50000, seed: 0 })
+    expect(useStory.getState().meshDraft[meshKey('prf_1', 'v1')]).toMatchObject({ model_id: null, resolution: 1536, faces: 50000, seed: 0, texture: true, remesh: 768 })
     const sent: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', vi.fn(async (input: Request | string, init?: RequestInit) => {
       const req = input instanceof Request ? input : new Request(input, init)
@@ -68,7 +70,7 @@ describe('RS2: the image → 3D run form', () => {
     }))
     setBackend({ host: '127.0.0.1', port: 8766, token: 't' })
     await useStory.getState().makeShell()
-    expect(sent[0]).toEqual({ url: 'POST /story/profiles/prf_1/versions/v1/shell', body: { model_id: null, resolution: 1536, faces: 50000, seed: 0 } })
+    expect(sent[0]).toMatchObject({ url: 'POST /story/profiles/prf_1/versions/v1/shell', body: { model_id: null, resolution: 1536, faces: 50000, seed: 0, texture: true, structure_steps: 12 } })
     expect(useStory.getState().meshDraft[meshKey('prf_1', 'v1')]).toBeUndefined()                      // sent: the version keeps it now
     await useStory.getState().makeShell()
     expect(sent[1].body).toBeNull()                                                                    // no draft: the server runs what the version keeps

@@ -50,6 +50,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "stage": ["recipe:StageShot.method", "recipe:StageShot.passes", "recipe:StageShot.refs", "recipe:StageShot.te_id", "recipe:I2V.guide"],   # P13 ST3 / ST4: the Shot tab's methods, passes and the clip's guide
     "set": ["recipe:ImageToSet.model_id", "recipe:I2V.model_id", "recipe:I2V.preset"],   # RS2b: the set's run forms' tiles (the fit's model, the loop's models and presets)
     "mesh": ["recipe:ImageToMesh.model_id", "recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces"],   # P18 (D84): image → mesh props
+    "keypoints": ["recipe:Keypoints.model_id"],          # D232: the body fit's model tiles
     "story": None,                                     # 17 (D85): the Expand route's model, presets and vocabulary (plan_expand builds T2I recipes from them)
     "tiers": ["recipe:T2I.tier"],
     "tools": ["recipe:Upscale.model_id", "recipe:Segment.model_id"],          # D65: the Edit tools from the registry

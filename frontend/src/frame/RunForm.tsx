@@ -12,7 +12,8 @@ import './runForm.css'
 export interface RunChoice { value: number | string; label: string; hint?: string }
 export interface RunField {
   key: string; label: string; help?: string
-  kind: 'choice' | 'number' | 'text'
+  kind: 'choice' | 'number' | 'text' | 'toggle'                            // D232: a toggle is on / off (a bool field)
+  more?: boolean                                                           // D232: behind the form's *more* (rule 11: the form stays clean)
   placeholder?: string                                                     // a text's: what runs when it is left blank
   options?: RunChoice[]                                                    // a choice's values
   min?: number; max?: number; step?: number                                // a number's range
@@ -38,29 +39,36 @@ export function RunForm({ testId, models, model, onModel, fields, values, onChan
   testId?: string
   adjust?: Offer                                                           // K9f: the redo this form offers adjust last (JF4: remembered by the run, `ranOn`)
   models: ModelCardItem[]; model: string | null; onModel: (id: string) => void
-  fields: RunField[]; values: Record<string, number | string>; onChange: (key: string, value: number | string) => void
+  fields: RunField[]; values: Record<string, number | string | boolean>
+  onChange(key: string, value: number | string | boolean): void            // method form: a form with no toggle hands in a (number | string) setter
   cost?: string                                                            // "≈ 4 min · 14 GB", said before the click
   children?: ReactNode                                                     // the run's own verbs (the command buttons)
 }) {
   const inFoot = useContext(InAdjustFoot)
+  const [more, setMore] = useState(false)
+  const extra = fields.filter((f) => f.more).length
   useShownForm(inFoot ? undefined : adjust?.key)                           // K9f: on screen, the foot does not repeat it
   useOffer(inFoot ? undefined : adjust)
   return (
     <div className="run-form" data-testid={testId}>
       {models.length > 0 && <div className="run-row"><span>model</span><ModelCards items={models} value={model} onPick={onModel} label="the model that runs" time /></div>}{/* none: the surface shows its own card (the set's, D186) */}
-      {fields.map((f) => (
-        <div className="run-row" key={f.key} data-field={f.key}>
+      {fields.filter((f) => !f.more || more).map((f) => (
+        <div className={`run-row${f.more ? ' run-more' : ''}`} key={f.key} data-field={f.key}>
           <span>{f.label}{f.help ? <> <Help text={f.help} /></> : null}</span>
           {f.kind === 'choice'
             ? <span className="segmented" role="group" aria-label={f.label}>{(f.options ?? []).map((o) => (
               <button key={String(o.value)} type="button" className={values[f.key] === o.value ? 'active' : ''} aria-pressed={values[f.key] === o.value} disabled={!!f.fixed} title={o.hint}
                 onClick={() => onChange(f.key, o.value)}>{o.label}</button>))}</span>
+            : f.kind === 'toggle' ? <button type="button" className={values[f.key] ? 'active' : ''} aria-pressed={!!values[f.key]} aria-label={f.label} disabled={!!f.fixed}
+              onClick={() => onChange(f.key, !values[f.key])}>{values[f.key] ? 'on' : 'off'}</button>
             : f.kind === 'text' ? <input type="text" key={String(values[f.key])} aria-label={f.label} defaultValue={String(values[f.key] ?? '')} placeholder={f.placeholder} disabled={!!f.fixed}
               onBlur={(e) => { if (e.target.value !== String(values[f.key] ?? '')) onChange(f.key, e.target.value) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
             : <Num key={String(values[f.key])} f={f} value={Number(values[f.key])} onCommit={(v) => onChange(f.key, v)} />}
           {f.fixed ? <small className="run-fixed">{f.fixed}</small> : null}
         </div>
       ))}
+      {extra > 0 && <div className="run-row"><button type="button" className="quiet run-more-toggle" aria-expanded={more} data-testid="run-more" onClick={() => setMore(!more)}
+        title={more ? 'hide the further settings' : `${extra} further settings, each at the value that runs now`}>{more ? 'less ▴' : `more ▾ (${extra})`}</button></div>}
       <div className="run-foot">{children}{cost ? <span className="run-cost">{cost}</span> : null}</div>
     </div>
   )

@@ -4566,7 +4566,8 @@ export interface paths {
         /**
          * Profile Body Fit
          * @description CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body
-         *     (the height, build, head, feet and attachments stay).
+         *     (the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and
+         *     the job runs with them.
          */
         post: operations["profile_body_fit_story_profiles__pid__versions__vid__body_fit_post"];
         delete?: never;
@@ -4590,6 +4591,26 @@ export interface paths {
          *     locked factors stay; the points are kept on the version (the reference it was fitted to stays the same).
          */
         post: operations["profile_body_refit_story_profiles__pid__versions__vid__body_refit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/fit-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Fit Settings Put
+         * @description D232 (proto01_rig 02 §11): the version's body-fit settings kept without a run — the next fit and every refit run with them.
+         */
+        put: operations["profile_fit_settings_put_story_profiles__pid__versions__vid__fit_settings_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10039,6 +10060,104 @@ export interface components {
              */
             width: number;
         };
+        /**
+         * FitSettings
+         * @description D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
+         *     the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
+         *     used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).
+         */
+        "FitSettings-Input": {
+            /**
+             * Boxes
+             * @description Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.
+             * @default true
+             */
+            boxes?: boolean;
+            /**
+             * Conf
+             * @description How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.
+             * @default 0.3
+             */
+            conf?: number;
+            /**
+             * Head
+             * @description The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).
+             * @default true
+             */
+            head?: boolean;
+            /**
+             * Model Id
+             * @description The model that reads the body's points. None: the build's (SDPose).
+             */
+            model_id?: string | null;
+            /**
+             * Palm
+             * @description The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.
+             * @default true
+             */
+            palm?: boolean;
+            /**
+             * Pull
+             * @description How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
+             * @default 0.02
+             */
+            pull?: number;
+            /**
+             * Toes
+             * @description The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).
+             * @default true
+             */
+            toes?: boolean;
+        };
+        /**
+         * FitSettings
+         * @description D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
+         *     the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
+         *     used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).
+         */
+        "FitSettings-Output": {
+            /**
+             * Boxes
+             * @description Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.
+             * @default true
+             */
+            boxes: boolean;
+            /**
+             * Conf
+             * @description How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.
+             * @default 0.3
+             */
+            conf: number;
+            /**
+             * Head
+             * @description The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).
+             * @default true
+             */
+            head: boolean;
+            /**
+             * Model Id
+             * @description The model that reads the body's points. None: the build's (SDPose).
+             */
+            model_id: string | null;
+            /**
+             * Palm
+             * @description The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.
+             * @default true
+             */
+            palm: boolean;
+            /**
+             * Pull
+             * @description How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
+             * @default 0.02
+             */
+            pull: number;
+            /**
+             * Toes
+             * @description The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).
+             * @default true
+             */
+            toes: boolean;
+        };
         /** FlattenRequest */
         FlattenRequest: {
             /** Name */
@@ -13785,12 +13904,37 @@ export interface components {
          */
         "MeshSettings-Input": {
             /**
+             * Detail Cfg
+             * @default 7.5
+             */
+            detail_cfg?: number;
+            /**
+             * Detail Steps
+             * @default 12
+             */
+            detail_steps?: number;
+            /**
              * Faces
              * @default 50000
              */
             faces?: number;
             /** Model Id */
             model_id?: string | null;
+            /**
+             * Pad
+             * @default 1.1
+             */
+            pad?: number;
+            /**
+             * Refine
+             * @default 3
+             */
+            refine?: number;
+            /**
+             * Remesh
+             * @default 768
+             */
+            remesh?: number;
             /**
              * Resolution
              * @default 1024
@@ -13802,6 +13946,41 @@ export interface components {
              * @default 0
              */
             seed?: number;
+            /**
+             * Shape Cfg
+             * @default 7.5
+             */
+            shape_cfg?: number;
+            /**
+             * Shape Steps
+             * @default 20
+             */
+            shape_steps?: number;
+            /**
+             * Structure Cfg
+             * @default 7.5
+             */
+            structure_cfg?: number;
+            /**
+             * Structure Steps
+             * @default 12
+             */
+            structure_steps?: number;
+            /**
+             * Texture
+             * @default true
+             */
+            texture?: boolean;
+            /**
+             * Texture Cfg
+             * @default 1
+             */
+            texture_cfg?: number;
+            /**
+             * Texture Steps
+             * @default 12
+             */
+            texture_steps?: number;
         };
         /**
          * MeshSettings
@@ -13811,12 +13990,37 @@ export interface components {
          */
         "MeshSettings-Output": {
             /**
+             * Detail Cfg
+             * @default 7.5
+             */
+            detail_cfg: number;
+            /**
+             * Detail Steps
+             * @default 12
+             */
+            detail_steps: number;
+            /**
              * Faces
              * @default 50000
              */
             faces: number;
             /** Model Id */
             model_id: string | null;
+            /**
+             * Pad
+             * @default 1.1
+             */
+            pad: number;
+            /**
+             * Refine
+             * @default 3
+             */
+            refine: number;
+            /**
+             * Remesh
+             * @default 768
+             */
+            remesh: number;
             /**
              * Resolution
              * @default 1024
@@ -13828,6 +14032,41 @@ export interface components {
              * @default 0
              */
             seed: number;
+            /**
+             * Shape Cfg
+             * @default 7.5
+             */
+            shape_cfg: number;
+            /**
+             * Shape Steps
+             * @default 20
+             */
+            shape_steps: number;
+            /**
+             * Structure Cfg
+             * @default 7.5
+             */
+            structure_cfg: number;
+            /**
+             * Structure Steps
+             * @default 12
+             */
+            structure_steps: number;
+            /**
+             * Texture
+             * @default true
+             */
+            texture: boolean;
+            /**
+             * Texture Cfg
+             * @default 1
+             */
+            texture_cfg: number;
+            /**
+             * Texture Steps
+             * @default 12
+             */
+            texture_steps: number;
         };
         /** MissingWeight */
         MissingWeight: {
@@ -15398,6 +15637,12 @@ export interface components {
             body: components["schemas"]["Body-Output"] | null;
             /** Body Fit From */
             body_fit_from: string | null;
+            /** Body Fit Report */
+            body_fit_report: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            } | null;
             /** Body Points */
             body_points: {
                 [key: string]: unknown;
@@ -15423,6 +15668,7 @@ export interface components {
              * @default
              */
             feet_words: string;
+            fit: components["schemas"]["FitSettings-Output"] | null;
             from_idea: components["schemas"]["IdeaRef"] | null;
             /** Group Id */
             group_id: string;
@@ -29064,7 +29310,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["FitSettings-Input"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -29109,6 +29359,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BodyRefitted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_fit_settings_put_story_profiles__pid__versions__vid__fit_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitSettings-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
                 };
             };
             /** @description Validation Error */

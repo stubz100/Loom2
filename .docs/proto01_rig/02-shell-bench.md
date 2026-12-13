@@ -198,3 +198,69 @@ The author, 2026-12-12: *Continue with SB4, then SB5.*
 - **Kept.** The server's routes and fields, and any picture already kept.
 
 ![the Body's Inspector](img/sb5-body.jpg) ![Shell › shoe](img/sb5-shoe.jpg)
+
+## 11. D232: run forms for the shell and the fit; the Shell bench poses and paints by hand
+
+The author, 2026-12-12: *Make the shell* is a Pixal3D inference with everything baked into the graph, and *Fit the body* has no
+settings either — *minor adjustments can go a long way*. And the Shell bench was *creating preset options instead of tools*: the
+skeleton set up in Body should be on the shell and each joint moved by hand, not the try row's moves; the heat paint should be a brush
+that paints regions by hand or adjusts the regions found.
+
+**The shell's run form** (the skeleton panel's *The shell*, and every image → 3D form: World's, the Bin's *Make a 3D prop*):
+
+| Setting | Default (the template's) | Node |
+| --- | --- | --- |
+| texture | on | off: the mesh saved after the smoothing, before the unwrap; the texture stages, their VAE and bakes not run |
+| structure steps · guidance | 12 · 7.5 | 3, the 32³ volume |
+| shape steps · guidance | 20 · 7.5 | 18 |
+| detail steps · guidance | 12 · 7.5 | 23, the shape at the resolution |
+| texture steps · guidance | 12 · 1 | 12 |
+| remesh | 768 | 241, the grid the surface is rebuilt on |
+| padding | 1.1 | 312, the room round the figure in the crop |
+| depth refine | 3 | 56, MoGe's refine steps |
+
+Everything but the texture switch sits behind the form's *more ▾*. With the defaults the compiled graph is the template's byte for byte
+(the parity snapshot's hash is unchanged). A re-frozen template whose node ids moved fails the compile, not silently.
+
+**The fit's run form** (the panel's *The fit*): the model tile (SDPose), the person box, how sure a point must be to count (0.3), the
+pull toward an adult's proportions (0.02) and the measures used (the head from the ears, the hands from the palm, the feet from the
+toes). Kept on the version at once (`FitSettings`); the fit job is queued with them (the model and the box in its keypoints recipe, the
+rest on the job), and every refit uses them. *Fit again ▶* refits the points kept with the settings as they are, on the CPU. The
+last fit's measures fold open under the form: the reference's value against the fitted figure's, the worst share off on the fold.
+
+**The Shell bench.** The try row is gone.
+
+- **Pose.** Body's skeleton is drawn on the shell, through it: a dot per joint, a square per hand and foot. In *pose*, a dot clicked
+  takes the rotate handle in its own frame (and becomes the picked joint, so its weight shows); a square takes the move handle and the
+  arm or leg follows (the pose editor's two-bone IK). *Rest* puts the skeleton back in the reference's stance. A rebind (a face
+  removed, an undo) keeps the pose.
+- **Painting in any pose.** The hit is mapped back to the rest surface (the posed triangle's barycentre on its rest corners), so a
+  web seen with the arm raised is painted where it is.
+- **The brush** shows as a ring on the surface at its radius.
+- **Pick** takes the joint whose region is under the brush. **Draw** paints the picked joint toward the weight set (1: the region is
+  that joint's).
+- **Regions** shows every joint's region in its own colour, the picked one brighter, beside *weight* (the one joint's heat).
+- **Grow** and **Shrink** move the picked region's edge a ring over the surface (each vertex takes the most, or the least, of its own
+  and its neighbours' weight for that joint), mirrored with the mirror on; kept as painted weights.
+
+**Measured on the rig** (2026-12-13, char01's copy, `engine/spikes/d232_rig.py`; two Pixal3D jobs, one at a time, no fault). Both
+shells were made from the picture the copy's shell before D232 was made from.
+
+| Shell | Wall | Faces | From the shell before D232 (mean · p95) |
+| --- | --- | --- | --- |
+| before D232 | 246 s | 49 691 | — |
+| the defaults | 282 s | 49 704 | 6.8 · 12.4 mm |
+| texture off | 21 s (the picture's conditioning reused) | 49 279 | 7.6 · 13.9 mm |
+
+- **The defaults** run the template's graph unchanged (the parity hash is the same); the shell differs from the one before by what a
+  new seed gives (≈ 7 mm on a 0.89 m figure).
+- **Texture off.** Per node, the texture stages cost 56 s of the default's 281 s (the occlusion bake 23 s, the colour bake 14 s,
+  the normals 6 s, the sampler 4 s). So a shell made cold with the texture off takes about 225 s, and one made again from the same
+  picture about 20 s: the conditioning (DINOv3 with MoGe's lens, 167 s) is the long part and is reused while the picture is the same.
+  The shape is as good as the textured one's (the sheet).
+- **Seed 0** is the queue's *a new seed each run* (each of the three shells has its own); the form's help said otherwise and now says so.
+
+![the three shells](img/d232-shells.jpg)
+
+![the shell's run form, its further settings open](img/d232-forms.jpg)
+![every joint's region](img/d232-regions.jpg) ![the arms raised on the handle](img/d232-posed.jpg) ![Draw's ring on the posed chest](img/d232-draw.jpg)

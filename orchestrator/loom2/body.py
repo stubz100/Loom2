@@ -210,15 +210,16 @@ def dummy_ratios(b: Body) -> dict[str, float]:
     return r
 
 
-def reference_ratios(person: dict) -> dict[str, float]:
+def reference_ratios(person: dict, conf: float = 0.3) -> dict[str, float]:
     """The same measures from one SDPose person (OpenPose-18 `pose_keypoints_2d`: 0 nose, 1 neck, 2/5 shoulders, 3/6 elbows, 4/7 wrists,
     8/11 hips, 9/12 knees, 10/13 ankles; the 21-point hands, 0 the wrist and 9 the middle finger's base). Only the measures whose points were
-    found; raises ValueError when the figure is not whole (no nose, neck, hips or ankles)."""
+    found; raises ValueError when the figure is not whole (no nose, neck, hips or ankles). D232: `conf`, how sure a point must be to count
+    (the fit's settings; 0.3 what every fit before used)."""
     import numpy as np
     b = np.array(person.get("pose_keypoints_2d") or [], float).reshape(-1, 3)
-    if len(b) < 14 or (b[[0, 1, 8, 11, 10, 13], 2] < 0.3).any():
+    if len(b) < 14 or (b[[0, 1, 8, 11, 10, 13], 2] < conf).any():
         raise ValueError("the reference does not show the whole figure (nose, neck, hips and ankles)")
-    ok = lambda *i: all(b[k, 2] >= 0.3 for k in i)  # noqa: E731
+    ok = lambda *i: all(b[k, 2] >= conf for k in i)  # noqa: E731
     d = lambda i, j: float(np.linalg.norm(b[i, :2] - b[j, :2]))  # noqa: E731
     ank = (b[10, :2] + b[13, :2]) / 2
     hip = (b[8, :2] + b[11, :2]) / 2
@@ -235,7 +236,7 @@ def reference_ratios(person: dict) -> dict[str, float]:
     palms = []
     for key in ("hand_left_keypoints_2d", "hand_right_keypoints_2d"):
         q = np.array(person.get(key) or [], float).reshape(-1, 3)
-        if len(q) >= 10 and q[0, 2] >= 0.3 and q[9, 2] >= 0.3:
+        if len(q) >= 10 and q[0, 2] >= conf and q[9, 2] >= conf:
             palms.append(float(np.linalg.norm(q[0, :2] - q[9, :2])))
     if palms:
         r["palm"] = float(np.median(palms)) / h
@@ -249,7 +250,7 @@ def reference_ratios(person: dict) -> dict[str, float]:
         r["knee_at"] = float(np.mean(knees))                       # S6: the knee's place along the leg
     f = np.array(person.get("foot_keypoints_2d") or [], float).reshape(-1, 3)
     if len(f) >= 6:                                                # S5: COCO-WholeBody's feet — big toe, small toe, heel; left then right
-        toes = [float(np.linalg.norm(f[i, :2] - f[i + 1, :2])) for i in (0, 3) if f[i, 2] >= 0.3 and f[i + 1, 2] >= 0.3]
+        toes = [float(np.linalg.norm(f[i, :2] - f[i + 1, :2])) for i in (0, 3) if f[i, 2] >= conf and f[i + 1, 2] >= conf]
         if toes:
             r["toes"] = float(np.median(toes)) / h
     return r
@@ -306,7 +307,7 @@ def body_points(person: dict, canvas: list | tuple | None) -> dict[str, Any]:
             "hand_right": rows("hand_right_keypoints_2d"), "feet": rows("foot_keypoints_2d")}
 
 
-def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[str, ...] | list[str] = ()) -> tuple[Body, dict[str, dict[str, float]]]:
+def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[str, ...] | list[str] = (), pull: float = PULL) -> tuple[Body, dict[str, dict[str, float]]]:
     """The body whose dummy shows the reference's proportions: head (from the ears), neck, torso, shoulders, hips, legs, arms, the elbows'
     and knees' places, hands and feet moved (within the field bounds) until the dummy's ratios meet the measured ones; the height, build,
     figure, rest hand and attachments stay the author's, and so does every factor in `locks` (the skeleton bench's, CS2).
@@ -331,7 +332,7 @@ def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[
 
     def resid(x: np.ndarray) -> np.ndarray:
         d = dummy_ratios(at(x))
-        return np.concatenate([[np.log(d[k] / measured[k]) for k in meas], PULL * (x - home)])
+        return np.concatenate([[np.log(d[k] / measured[k]) for k in meas], pull * (x - home)])
 
     # Levenberg–Marquardt in log factors: damped, each step at most 0.2 (≈ 22 %), held inside the bounds
     x = np.log([getattr(b, k) for k in unknown])

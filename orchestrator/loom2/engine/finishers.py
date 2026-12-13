@@ -1021,8 +1021,8 @@ def _part_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: lis
 def _body_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: list[dict]) -> Any:
     """CA1b: the version's body fitted to the reference's proportions (the height, build, head, feet and attachments stay). A reference that
     shows no whole figure fails the job, so the author sees why."""
-    from ..body import body_points, figures_in, fit_body, reference_ratios, seed_body, stance_note
-    from ..story import NOT_WHOLE, SEVERAL, StoryStore, shell_box, with_sole
+    from ..body import body_points, figures_in, reference_ratios, seed_body, stance_note
+    from ..story import NOT_WHOLE, SEVERAL, FitSettings, StoryStore, fit_with, shell_box, with_sole
     store = StoryStore(q.ws)
     pid, vid = str(job.origin.ref or ""), str((job.origin.payload or {}).get("version") or "")
     cur = store.profile(pid)
@@ -1036,7 +1036,9 @@ def _body_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: lis
     try:
         if not people:
             raise ValueError("no figure found")
-        measured = reference_ratios(people[0])
+        given = (job.origin.payload or {}).get("fit") if job.origin else None   # D232: the settings it was queued with (the form's then)
+        fit = FitSettings.model_validate(given) if given else v.fit
+        reference_ratios(people[0], conf=(fit or FitSettings()).conf)          # whole or not, before anything is written
     except ValueError as e:                                                    # W9: a cut figure — said on the version, so the slot shows why
         p = store.set_stance_note(pid, v.id, "not_whole")
         q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
@@ -1048,10 +1050,10 @@ def _body_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: lis
         from ..story import ARMS_DOWN
         raise ValueError(ARMS_DOWN)
     base = seed_body(v.body, " ".join([v.appearance, v.label, v.marks]))      # D168 (M9): an untouched body starts from the sheet's words
-    body, report = fit_body(measured, base, base.locks)                        # CS2: the locked factors stay the author's
+    body, report = fit_with(reference_ratios, people[0], base, fit)           # CS2: the locked factors stay the author's; D232: the version's settings
     pts = body_points(people[0], job.result.get("canvas"))
     body = with_sole(body, pts, recipe.asset_id, v.shell_from, shell_box(q.catalogue, v))   # D196: the shell's shoes, when it is of this picture
-    p = store.set_fitted_body(pid, v.id, body, recipe.asset_id, pts, note)
+    p = store.set_fitted_body(pid, v.id, body, recipe.asset_id, pts, note, report)
     job.result["body"] = body.model_dump()
     job.result["fit"] = report
     job.log_tail.append("body fitted: " + ", ".join(f"{k} {body.model_dump()[k]}" for k in ("neck", "torso", "shoulders", "arms", "legs", "hands")))

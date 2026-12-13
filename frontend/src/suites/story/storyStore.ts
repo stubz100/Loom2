@@ -5,7 +5,7 @@
 // the styles for its picker (09 §3a) and the profiles for its @ picker (D73 / D85).
 import { create } from 'zustand'
 import { type ApiError, api, http, unwrap } from '../../api/client'
-import type { CastReadiness, Clip, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
+import type { CastReadiness, Clip, FitSettings, Final, FlowGraph, FlowNode, FlowProblem, GroupPage, Job, LoraRecord, Profile, ProfileAdded, ProfileVersion, SceneOut, Shot, ShotCard, ShotTemplate, ShotVersion, StoryBeat, StoryVariable, VoiceRecord, World, WorldStyle } from '../../api/types'
 import { askConfirm, useSession } from '../../store/session'
 import { adjustKey, ranOn } from '../../frame/adjustLast'
 import { useLibrary } from './libraryStore'
@@ -65,7 +65,9 @@ export function revealClass(cls: ProfileClass): void {
 }
 
 /** RS2 (D197 G2): an image → 3D job's settings (the server's `MeshSettings`); K1b: their defaults are the declarations' (`meshDefaults`). */
-export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; faces: number; seed: number }
+export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; faces: number; seed: number
+  texture: boolean; structure_steps: number; structure_cfg: number; shape_steps: number; shape_cfg: number; detail_steps: number; detail_cfg: number   // D232
+  texture_steps: number; texture_cfg: number; remesh: number; pad: number; refine: number }
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
 /** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
 export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; clean_feather: number; texel_m: number | null; words: Record<string, string> }
@@ -133,6 +135,7 @@ export interface StoryState {
   setTestDraft: (pid: string, vid: string, t: AnimTestSettings | null) => void
   putSetRun: (pid: string, vid: string, run: SetRun) => Promise<void>
   putMesh: (pid: string, vid: string, m: MeshSettings) => Promise<void>
+  putFit: (pid: string, vid: string, f: FitSettings) => Promise<void>        // D232: the body fit's settings, kept at once
   setShell: (assetId: string | null) => Promise<void>
   /** AP1b (D141): a character version's own pose saved (Animate's *Save for ‹character›*) or deleted; true when it landed. */
   saveCharacterPose: (pid: string, vid: string, name: string, pose: NonNullable<ProfileVersion['poses']>[string]) => Promise<boolean>
@@ -751,6 +754,10 @@ export const useStory = create<StoryState>()((set, get) => {
     putSetRun: async (pid, vid, run) => {
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/set/run', { params: { path: { pid, vid } }, body: run }))) }
       catch (e) { toast(`The set's settings: ${detail(e)}`) }
+    },
+    putFit: async (pid, vid, f) => {
+      try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/fit-settings', { params: { path: { pid, vid } }, body: f }))) }
+      catch (e) { toast(`The fit's settings: ${detail(e)}`) }
     },
     putMesh: async (pid, vid, m) => {
       try { replaceProfile(await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/mesh', { params: { path: { pid, vid } }, body: m }))) }

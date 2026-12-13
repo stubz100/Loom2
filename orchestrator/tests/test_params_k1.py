@@ -69,7 +69,7 @@ def test_served_in_capabilities_and_by_kind(tmp_path: Path):
         assert (faces["default"], faces["min"], faces["max"], faces["step"], faces["declared"]) == (50000, 2000, 700000, 1000, True)
         assert not {"faces", "faces_min", "faces_max", "resolutions"} & set(caps["mesh"])      # K1b: no copy of ImageToMesh's numbers
         r = cl.get("/params/image_to_mesh")
-        assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds"]
+        assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds", "texture", "structure_steps", "structure_cfg", "shape_steps", "shape_cfg", "detail_steps", "detail_cfg", "texture_steps", "texture_cfg", "remesh", "pad", "refine"]
         assert r.json()[0]["role"] == "structural"
         assert cl.get("/params/no_such_kind").status_code == 404
 
@@ -79,7 +79,7 @@ def test_settings_records_are_declared_in_full():
     the turn test) are declared like recipes — every field with its label and help."""
     from loom2.params import settings_models
     names = set(settings_models())
-    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings"}   # K1d: + the pass, the render
+    assert names == {"perform", "layer_run", "plate_run", "matte", "set_run", "anim_test", "pass", "render_settings", "body_fit"}   # K1d: + the pass, the render; D232: + the body fit
     for n in names:
         undeclared = [x.key for x in declare(n) if not x.declared]
         assert not undeclared, f"{n}: {undeclared}"
@@ -126,7 +126,8 @@ def test_edit_ai_fields_declared_and_nothing_owed():
     assert te.kind == "choice" and [o.value for o in te.options] == ["default", "cpu"]
     mp = {x.key: x for x in declare("inpaint")}["max_pixels"]
     assert (mp.unit, round(mp.min * mp.scale, 4), round(mp.max * mp.scale, 4)) == ("MP", 0.0625, 4.0)
-    assert all(x.role == "allowed" for x in declare("keypoints") if x.key in ("model_id", "boxes", "inset", "matte"))
+    assert all(x.role == "allowed" for x in declare("keypoints") if x.key in ("inset", "matte"))
+    assert all(x.role == "setting" and x.declared for x in declare("keypoints") if x.key in ("model_id", "boxes"))   # D232: the body fit's run form
 
 
 def test_mirrors_take_their_declaration_once():

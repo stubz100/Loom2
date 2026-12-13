@@ -22,7 +22,7 @@ const shown = (v: number | null | undefined, scale: number) => (v == null ? unde
 
 function toField(d: ParamCaps, o: Over = {}): RunField {
   const help = d.help ? (o.note ? `${d.help} ${o.note}` : d.help) : o.note
-  const base = { key: d.kind === 'seed' ? 'seed' : d.key, label: d.label, help: help ?? undefined, fixed: o.fixed }
+  const base = { key: d.kind === 'seed' ? 'seed' : d.key, label: d.label, help: help ?? undefined, fixed: o.fixed, ...(d.more ? { more: true } : {}) }
   const scale = d.scale ?? 1
   switch (d.kind) {
     case 'choice': {
@@ -37,6 +37,8 @@ function toField(d: ParamCaps, o: Over = {}): RunField {
       return { ...base, kind: 'number', min: 0, max: SEED_MAX, step: 1 }
     case 'text':
       return { ...base, kind: 'text', placeholder: o.placeholder ?? d.placeholder ?? undefined }
+    case 'toggle':
+      return { ...base, kind: 'toggle' }
     default:
       throw new Error(`a run form cannot draw the ${d.kind} parameter ${d.key}`)
   }
@@ -48,12 +50,12 @@ export function paramFields(params: readonly ParamCaps[] | undefined, keys: read
 }
 
 /** What runs when the author sets nothing: each parameter's declared default, keyed as the form keys it (`seed` for `seeds`). */
-export function paramDefaults(params: readonly ParamCaps[] | undefined, keys: readonly string[]): Record<string, number | string> {
-  const out: Record<string, number | string> = {}
+export function paramDefaults(params: readonly ParamCaps[] | undefined, keys: readonly string[]): Record<string, number | string | boolean> {
+  const out: Record<string, number | string | boolean> = {}
   for (const k of keys) {
     if (!params) continue
     const d = find(params, k)
-    out[d.kind === 'seed' ? 'seed' : d.key] = d.default as number | string
+    out[d.kind === 'seed' ? 'seed' : d.key] = d.default as number | string | boolean
   }
   return out
 }

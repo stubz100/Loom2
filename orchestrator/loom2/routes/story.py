@@ -26,7 +26,7 @@ from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, Animatic, AnimTestSettings, FitSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -443,9 +443,10 @@ class BodyFitQueued(BaseModel):
 
 
 @router.post("/story/profiles/{pid}/versions/{vid}/body/fit", response_model=BodyFitQueued)
-async def profile_body_fit(svc: Svc, pid: str, vid: str):
+async def profile_body_fit(svc: Svc, pid: str, vid: str, body: FitSettings | None = None):
     """CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body
-    (the height, build, head, feet and attachments stay)."""
+    (the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and
+    the job runs with them."""
     ws, _, _ = svc.require_project()
     if svc.queue is None:
         raise HTTPException(409, "no queue")
@@ -461,8 +462,12 @@ async def profile_body_fit(svc: Svc, pid: str, vid: str):
     from ..story import fit_blocked
     if (why := fit_blocked(v)) is not None:                                  # D140: only on an A-pose
         raise HTTPException(422, why)
+    if body is not None and body != v.fit:
+        p = await asyncio.to_thread(StoryStore(ws).set_fit_settings, pid, v.id, body)
+        v = p.version(v.id)
+        _changed(svc, p)
     try:
-        jobs = svc.queue.submit({"kind": "keypoints", "asset_id": v.anim_ref_asset_id}, origin=body_fit_origin(p.id, v.id))
+        jobs = svc.queue.submit(body_fit_recipe(v, v.anim_ref_asset_id or ""), origin=body_fit_origin(p.id, v.id, v.fit))
     except ValueError as e:
         raise HTTPException(422, str(e))
     await svc.queue.flush()
@@ -483,7 +488,8 @@ class BodyRefitted(BaseModel):
 async def profile_body_refit(svc: Svc, pid: str, vid: str, body: BodyRefit):
     """CS2 (proto01_UIcast 03 §3.2, *Fit again*): the body fitted to the given points at once, on the CPU — the bench's corrected points; the
     locked factors stay; the points are kept on the version (the reference it was fitted to stays the same)."""
-    from ..body import Body, fit_body, person_of, reference_ratios, stance_note
+    from ..body import Body, person_of, reference_ratios, stance_note
+    from ..story import fit_with
     ws, cat, _ = svc.require_project()
     store = StoryStore(ws)
     p = await asyncio.to_thread(store.profile, pid)
@@ -497,7 +503,7 @@ async def profile_body_refit(svc: Svc, pid: str, vid: str, body: BodyRefit):
         raise HTTPException(422, "only a character has a body to fit")
     person = person_of(body.points)
     try:
-        measured = await asyncio.to_thread(reference_ratios, person)
+        await asyncio.to_thread(reference_ratios, person, (v.fit or FitSettings()).conf)   # D232: with the version's sureness
     except ValueError as e:
         raise HTTPException(422, str(e))
     before = v.body_points or {}
@@ -511,13 +517,13 @@ async def profile_body_refit(svc: Svc, pid: str, vid: str, body: BodyRefit):
         raise HTTPException(422, ARMS_DOWN)
     cur = v.body or Body()
     try:
-        fitted, report = await asyncio.to_thread(fit_body, measured, cur, cur.locks)        # V29: ≈ 70 ms of least squares, off the loop
+        fitted, report = await asyncio.to_thread(fit_with, reference_ratios, person, cur, v.fit)   # V29: ≈ 70 ms of least squares, off the loop; D232: the settings
     except (ValueError, ArithmeticError) as e:                                             # a degenerate measure is the reference's fault, not a 500
         raise HTTPException(422, f"the reference cannot be fitted: {e}")
     pts = {**{k: x for k, x in body.points.items() if k != "sdpose"}, "canvas": body.points.get("canvas") or before.get("canvas") or [], "sdpose": sdpose}
     picture = v.body_fit_from or v.anim_ref_asset_id or ""
     fitted = with_sole(fitted, pts, picture, v.shell_from, await asyncio.to_thread(shell_box, cat, v))   # D196: the ankles dragged move the sole too
-    p = await asyncio.to_thread(store.set_fitted_body, pid, v.id, fitted, picture, pts, note)
+    p = await asyncio.to_thread(store.set_fitted_body, pid, v.id, fitted, picture, pts, note, report)
     _changed(svc, p)
     return {"profile": p.model_dump(), "fit": report}
 
@@ -807,6 +813,20 @@ async def profile_mesh_put(svc: Svc, pid: str, vid: str, body: MeshSettings):
     try:
         mesh_recipe(ProfileVersion(id="v", group_id="g", mesh=body), "ast", svc.app.settings.variant)   # the model named is one the build offers
         p = await asyncio.to_thread(StoryStore(ws).set_mesh_settings, pid, vid, body)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/fit-settings", response_model=Profile)
+async def profile_fit_settings_put(svc: Svc, pid: str, vid: str, body: FitSettings):
+    """D232 (proto01_rig 02 §11): the version's body-fit settings kept without a run — the next fit and every refit run with them."""
+    ws, _, _ = svc.require_project()
+    try:
+        p = await asyncio.to_thread(StoryStore(ws).set_fit_settings, pid, vid, body)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:

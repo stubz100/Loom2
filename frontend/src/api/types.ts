@@ -12,6 +12,7 @@ export type HealthInfo = S['HealthInfo']
 export type VersionInfo = S['VersionInfo']
 export type Capabilities = S['Capabilities']
 export type ParamCaps = S['ParamCaps']                  // K1 (D210): a recipe field's declaration, as a run form draws it
+export type FitSettings = S['FitSettings-Output']            // D232: the body fit's settings (its run form)
 export type ShellRig = S['ShellRig']                    // D231: a character version's shell rig (the weighting, painted weights, faces removed)
 export type Final = S['Final']                          // D111 (PS5): the final shot
 export type RenderSettings = S['RenderSettings']        // AE5: the finished shot's render settings and output modules

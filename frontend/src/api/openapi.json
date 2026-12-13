@@ -9748,6 +9748,179 @@
         "title": "Finger",
         "type": "object"
       },
+      "FitSettings-Input": {
+        "description": "D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and\nthe fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and\nused by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).",
+        "properties": {
+          "boxes": {
+            "default": true,
+            "description": "Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.",
+            "loom": {
+              "label": "person box"
+            },
+            "title": "Boxes",
+            "type": "boolean"
+          },
+          "conf": {
+            "default": 0.3,
+            "description": "How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.",
+            "loom": {
+              "label": "sureness",
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Conf",
+            "type": "number"
+          },
+          "head": {
+            "default": true,
+            "description": "The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
+            "loom": {
+              "label": "head from ears"
+            },
+            "title": "Head",
+            "type": "boolean"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that reads the body's points. None: the build's (SDPose).",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "palm": {
+            "default": true,
+            "description": "The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
+            "loom": {
+              "label": "hands from palm"
+            },
+            "title": "Palm",
+            "type": "boolean"
+          },
+          "pull": {
+            "default": 0.02,
+            "description": "How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+            "loom": {
+              "label": "pull to adult",
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Pull",
+            "type": "number"
+          },
+          "toes": {
+            "default": true,
+            "description": "The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).",
+            "loom": {
+              "label": "feet from toes"
+            },
+            "title": "Toes",
+            "type": "boolean"
+          }
+        },
+        "title": "FitSettings",
+        "type": "object"
+      },
+      "FitSettings-Output": {
+        "description": "D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and\nthe fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and\nused by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).",
+        "properties": {
+          "boxes": {
+            "default": true,
+            "description": "Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.",
+            "loom": {
+              "label": "person box"
+            },
+            "title": "Boxes",
+            "type": "boolean"
+          },
+          "conf": {
+            "default": 0.3,
+            "description": "How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.",
+            "loom": {
+              "label": "sureness",
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Conf",
+            "type": "number"
+          },
+          "head": {
+            "default": true,
+            "description": "The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
+            "loom": {
+              "label": "head from ears"
+            },
+            "title": "Head",
+            "type": "boolean"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that reads the body's points. None: the build's (SDPose).",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "palm": {
+            "default": true,
+            "description": "The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
+            "loom": {
+              "label": "hands from palm"
+            },
+            "title": "Palm",
+            "type": "boolean"
+          },
+          "pull": {
+            "default": 0.02,
+            "description": "How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+            "loom": {
+              "label": "pull to adult",
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Pull",
+            "type": "number"
+          },
+          "toes": {
+            "default": true,
+            "description": "The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).",
+            "loom": {
+              "label": "feet from toes"
+            },
+            "title": "Toes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model_id",
+          "boxes",
+          "conf",
+          "pull",
+          "head",
+          "palm",
+          "toes"
+        ],
+        "title": "FitSettings",
+        "type": "object"
+      },
       "FlattenRequest": {
         "properties": {
           "name": {
@@ -19044,6 +19217,20 @@
       "MeshSettings-Input": {
         "description": "RS2 (D197 G2, proto02 Q16): what an image → 3D job of this version runs with — its run form's fields, kept on the version so a\nre-make, the skeleton screen's *Make the shell ▶* and the shell queued by itself after a fit (D183) run what the form shows. The\ndefaults are the measured ones (E14, D84: 1024 — \"1536 is the template's own, slower\"; 50 000 faces after DecimateMesh; seed 0).",
         "properties": {
+          "detail_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Detail Cfg",
+            "type": "number"
+          },
+          "detail_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Detail Steps",
+            "type": "integer"
+          },
           "faces": {
             "default": 50000,
             "maximum": 700000.0,
@@ -19062,6 +19249,27 @@
             ],
             "title": "Model Id"
           },
+          "pad": {
+            "default": 1.1,
+            "maximum": 1.6,
+            "minimum": 1.0,
+            "title": "Pad",
+            "type": "number"
+          },
+          "refine": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Refine",
+            "type": "integer"
+          },
+          "remesh": {
+            "default": 768,
+            "maximum": 1536.0,
+            "minimum": 256.0,
+            "title": "Remesh",
+            "type": "integer"
+          },
           "resolution": {
             "default": 1024,
             "enum": [
@@ -19076,6 +19284,53 @@
             "maximum": 2147483647.0,
             "minimum": 0.0,
             "title": "Seed",
+            "type": "integer"
+          },
+          "shape_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Shape Cfg",
+            "type": "number"
+          },
+          "shape_steps": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 4.0,
+            "title": "Shape Steps",
+            "type": "integer"
+          },
+          "structure_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Structure Cfg",
+            "type": "number"
+          },
+          "structure_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Structure Steps",
+            "type": "integer"
+          },
+          "texture": {
+            "default": true,
+            "title": "Texture",
+            "type": "boolean"
+          },
+          "texture_cfg": {
+            "default": 1.0,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Texture Cfg",
+            "type": "number"
+          },
+          "texture_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Texture Steps",
             "type": "integer"
           }
         },
@@ -19085,6 +19340,20 @@
       "MeshSettings-Output": {
         "description": "RS2 (D197 G2, proto02 Q16): what an image → 3D job of this version runs with — its run form's fields, kept on the version so a\nre-make, the skeleton screen's *Make the shell ▶* and the shell queued by itself after a fit (D183) run what the form shows. The\ndefaults are the measured ones (E14, D84: 1024 — \"1536 is the template's own, slower\"; 50 000 faces after DecimateMesh; seed 0).",
         "properties": {
+          "detail_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Detail Cfg",
+            "type": "number"
+          },
+          "detail_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Detail Steps",
+            "type": "integer"
+          },
           "faces": {
             "default": 50000,
             "maximum": 700000.0,
@@ -19103,6 +19372,27 @@
             ],
             "title": "Model Id"
           },
+          "pad": {
+            "default": 1.1,
+            "maximum": 1.6,
+            "minimum": 1.0,
+            "title": "Pad",
+            "type": "number"
+          },
+          "refine": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Refine",
+            "type": "integer"
+          },
+          "remesh": {
+            "default": 768,
+            "maximum": 1536.0,
+            "minimum": 256.0,
+            "title": "Remesh",
+            "type": "integer"
+          },
           "resolution": {
             "default": 1024,
             "enum": [
@@ -19118,13 +19408,72 @@
             "minimum": 0.0,
             "title": "Seed",
             "type": "integer"
+          },
+          "shape_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Shape Cfg",
+            "type": "number"
+          },
+          "shape_steps": {
+            "default": 20,
+            "maximum": 50.0,
+            "minimum": 4.0,
+            "title": "Shape Steps",
+            "type": "integer"
+          },
+          "structure_cfg": {
+            "default": 7.5,
+            "maximum": 15.0,
+            "minimum": 1.0,
+            "title": "Structure Cfg",
+            "type": "number"
+          },
+          "structure_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Structure Steps",
+            "type": "integer"
+          },
+          "texture": {
+            "default": true,
+            "title": "Texture",
+            "type": "boolean"
+          },
+          "texture_cfg": {
+            "default": 1.0,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Texture Cfg",
+            "type": "number"
+          },
+          "texture_steps": {
+            "default": 12,
+            "maximum": 40.0,
+            "minimum": 4.0,
+            "title": "Texture Steps",
+            "type": "integer"
           }
         },
         "required": [
           "model_id",
           "resolution",
           "faces",
-          "seed"
+          "seed",
+          "texture",
+          "structure_steps",
+          "structure_cfg",
+          "shape_steps",
+          "shape_cfg",
+          "detail_steps",
+          "detail_cfg",
+          "texture_steps",
+          "texture_cfg",
+          "remesh",
+          "pad",
+          "refine"
         ],
         "title": "MeshSettings",
         "type": "object"
@@ -23265,6 +23614,23 @@
             ],
             "title": "Body Fit From"
           },
+          "body_fit_report": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Fit Report"
+          },
           "body_points": {
             "anyOf": [
               {
@@ -23350,6 +23716,16 @@
             "maxLength": 400,
             "title": "Feet Words",
             "type": "string"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitSettings-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "from_idea": {
             "anyOf": [
@@ -23615,6 +23991,8 @@
           "anim_test",
           "set_run",
           "mesh",
+          "fit",
+          "body_fit_report",
           "shell_asset_id",
           "shell_from",
           "poses",
@@ -48857,7 +49235,7 @@
     },
     "/story/profiles/{pid}/versions/{vid}/body/fit": {
       "post": {
-        "description": "CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body\n(the height, build, head, feet and attachments stay).",
+        "description": "CA1b (D104): fit the version's body to its animation reference — a short `keypoints` job (SDPose); the finisher writes the body\n(the height, build, head, feet and attachments stay). D232: the run form's settings, when sent, are kept on the version first and\nthe job runs with them.",
         "operationId": "profile_body_fit_story_profiles__pid__versions__vid__body_fit_post",
         "parameters": [
           {
@@ -48879,6 +49257,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/FitSettings-Input"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -48964,6 +49359,68 @@
           }
         },
         "summary": "Profile Body Refit",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/fit-settings": {
+      "put": {
+        "description": "D232 (proto01_rig 02 §11): the version's body-fit settings kept without a run — the next fit and every refit run with them.",
+        "operationId": "profile_fit_settings_put_story_profiles__pid__versions__vid__fit_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FitSettings-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Fit Settings Put",
         "tags": [
           "story"
         ]

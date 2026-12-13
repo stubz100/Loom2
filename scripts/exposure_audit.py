@@ -50,7 +50,7 @@ SURFACE: dict[str, list[str]] = {
     "EnhanceWords": ["frame/enhanceWords.ts"],                                    # D201: the words field's Enhance words button
     "FramesOpen": ["ui2/frames/framesStore.ts"],
     "FramesWords": ["ui2/frames/framesStore.ts"],                                 # FB5: a laid line's words placed for the lip-sync lane                                  # FB0 (D222): the Frames bench opens the stack at a layer
-    "Keypoints": [],
+    "Keypoints": ["suites/stage/FitRunForm.tsx"],                                # D232: the body fit's run form (its model, the person box)
     "AssembleFinal": [],
     "TrainLora": [],
 }

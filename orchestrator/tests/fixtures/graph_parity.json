@@ -368,12 +368,28 @@
   "graph_hash": "9c9ef88183fec70e",
   "problems": [],
   "summary": {
+   "cfg": [
+    7.5,
+    7.5,
+    7.5,
+    1.0
+   ],
    "faces": 50000,
    "model_id": "pixal3d-int8",
    "nodes": 45,
+   "pad": 1.1,
+   "refine": 3,
+   "remesh": 768,
    "resolution": 1024,
    "seed": 1,
-   "template": "3d_pixal3d_trellis2_image_to_model.json"
+   "steps": [
+    12,
+    20,
+    12,
+    12
+   ],
+   "template": "3d_pixal3d_trellis2_image_to_model.json",
+   "texture": true
   }
  },
  "image to set (moge)": {

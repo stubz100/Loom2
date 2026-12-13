@@ -508,8 +508,32 @@ class ImageToMesh(BaseModel):
     faces: int = Field(                            # DecimateMesh's target (E14: 46–50k after 50k)
         50000, ge=2000, le=700000, description="How many triangles the mesh is reduced to. 50 000 is the measured default (E14: 46–50 k, "
         "silhouettes 0.90–0.99 of the picture's); more keeps finer edges and weighs more in a scene.", json_schema_extra=p("faces", step=1000))
-    seeds: list[int] = Field(default_factory=lambda: [0], description="The seed of the shape and texture stages. 0 is what every shell so far was "
-                             "made with; another seed gives another reading of the back the picture does not show.", json_schema_extra=p("seed"))
+    seeds: list[int] = Field(default_factory=lambda: [0], description="The seed of the shape and texture stages. 0: a new seed each run (the one "
+                             "used is kept with the shell); any other number makes the same shell again. Another seed gives another reading of "
+                             "the back the picture does not show.", json_schema_extra=p("seed"))   # D232's rig: 0 is the queue's "new seed"
+    # D232 (proto01_rig 02 §11): the frozen graph's own values, each the author's — the defaults are the template's (T8: what ran before)
+    texture: bool = Field(True, description="Off: the shape only — the texture stages (the colours, the normal and occlusion bakes) are skipped. "
+                          "A shell is drawn grey in clay, so it needs no texture; a prop shows its colours.", json_schema_extra=p("texture"))
+    structure_steps: int = Field(12, ge=4, le=40, description="The steps of the first stage, the coarse volume (32³ voxels) the figure is "
+                                 "built in. More settles thin parts (an arm held out, a gap between the legs).", json_schema_extra=p("structure steps", step=1, more=True))
+    structure_cfg: float = Field(7.5, ge=1.0, le=15.0, description="How closely the coarse volume follows the picture. Higher: closer to its "
+                                 "outline, with more risk of noise.", json_schema_extra=p("structure guidance", step=0.5, more=True))
+    shape_steps: int = Field(20, ge=4, le=50, description="The steps of the shape stage, the surface inside the volume.",
+                             json_schema_extra=p("shape steps", step=1, more=True))
+    shape_cfg: float = Field(7.5, ge=1.0, le=15.0, description="How closely the shape follows the picture.", json_schema_extra=p("shape guidance", step=0.5, more=True))
+    detail_steps: int = Field(12, ge=4, le=40, description="The steps of the detail stage, the shape refined at the resolution.",
+                              json_schema_extra=p("detail steps", step=1, more=True))
+    detail_cfg: float = Field(7.5, ge=1.0, le=15.0, description="How closely the refined shape follows the picture.", json_schema_extra=p("detail guidance", step=0.5, more=True))
+    texture_steps: int = Field(12, ge=4, le=40, description="The steps of the texture stage (skipped with the texture off).",
+                               json_schema_extra=p("texture steps", step=1, more=True))
+    texture_cfg: float = Field(1.0, ge=1.0, le=10.0, description="How closely the colours follow the picture; 1 is the template's (no guidance).",
+                               json_schema_extra=p("texture guidance", step=0.5, more=True))
+    remesh: int = Field(768, ge=256, le=1536, description="The grid the surface is rebuilt on before it is reduced to the faces. Finer keeps "
+                        "fingers and folds apart; coarser closes small gaps and holes.", json_schema_extra=p("remesh", step=64, more=True))
+    pad: float = Field(1.1, ge=1.0, le=1.6, description="The room round the figure when it is cut from the picture (1.1: a tenth). More room: "
+                       "the model sees more of the figure's edge.", json_schema_extra=p("padding", step=0.05, more=True))
+    refine: int = Field(3, ge=0, le=10, description="MoGe's refine steps for the picture's lens and depth, which the model is conditioned on.",
+                        json_schema_extra=p("depth refine", step=1, more=True))
 
 
 class ImageToSet(BaseModel):
@@ -590,8 +614,9 @@ class Keypoints(BaseModel):
     version's body to them."""
     kind: Literal["keypoints"] = "keypoints"
     asset_id: str
-    model_id: str = _default("keypoints")
-    boxes: bool = True                             # RG1 (E62 a): False — SDPose reads the whole picture (a lone hand or foot has no person to box)
+    model_id: str = _default("keypoints", "The model that reads the body's points (SDPose wholebody).")   # D232: the body fit's run form
+    boxes: bool = Field(True, description="Read inside the person's box (RT-DETR's). Off: the whole picture read at once.",
+                        json_schema_extra=p(same_as="body_fit.boxes"))   # RG1 (E62 a): False — SDPose reads the whole picture
     inset: float = Field(1.0, ge=0.2, le=1.0)      # RG1 (E62 a): the picture shrunk to this share of its canvas, centred on its border's colour
     #                                                (a hand reads at 0.84–0.99 at 30 %, 0.44–0.57 at its size); the points come back in its pixels
     matte: bool = False                            # RG1: BiRefNet's subject matte of the picture saved beside (the fingers' widths, the floor)

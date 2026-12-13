@@ -23,9 +23,11 @@ export interface BenchUi { pts: Points | null; forVersion: string | null; row: R
   side: 'r' | 'l'; preset: string
   /** D190: the skeleton panel's make — the model card picked (null: the clay-reference model, E62's Klein 9B) and how many pictures. */
   partModel: string | null; partCount: number
-  /** D231: the Shell bench's tool, joint picked, brush (metres, 0–1) and mirror. */
-  shellTool: 'view' | 'add' | 'subtract' | 'smooth' | 'remove' | 'cut'; shellJoint: string; shellRadius: number; shellStrength: number; shellMirror: boolean }
-export const ui: BenchUi & { subs: Set<() => void> } = { pts: null, forVersion: null, row: null, moved: [], part: 'body', handPts: null, footPts: null, side: 'r', preset: 'open', partModel: null, partCount: 2, shellView: 'shell', shellTool: 'view', shellJoint: 'r_shoulder', shellRadius: 0.05, shellStrength: 0.4, shellMirror: true, subs: new Set() }
+  /** D231: the Shell bench's tool, joint picked, brush (metres, 0–1) and mirror. D232: Pose (the joints moved by hand), Pick (the joint under
+   *  the brush), Draw (toward `shellWeight`); `shellShow` the one joint's heat or every joint's region. */
+  shellTool: 'view' | 'pose' | 'pick' | 'draw' | 'add' | 'subtract' | 'smooth' | 'remove' | 'cut'; shellJoint: string; shellRadius: number; shellStrength: number; shellMirror: boolean
+  shellShow: 'joint' | 'regions'; shellWeight: number }
+export const ui: BenchUi & { subs: Set<() => void> } = { pts: null, forVersion: null, row: null, moved: [], part: 'body', handPts: null, footPts: null, side: 'r', preset: 'open', partModel: null, partCount: 2, shellView: 'shell', shellTool: 'view', shellJoint: 'r_shoulder', shellRadius: 0.05, shellStrength: 0.4, shellMirror: true, shellShow: 'joint', shellWeight: 1, subs: new Set() }
 export function setUi(patch: Partial<BenchUi>) { Object.assign(ui, patch); for (const f of ui.subs) f() }
 export function useUi(): BenchUi { const [, tick] = useState(0); useEffect(() => { const f = () => tick((n) => n + 1); ui.subs.add(f); return () => { ui.subs.delete(f) } }, []); return ui }
 

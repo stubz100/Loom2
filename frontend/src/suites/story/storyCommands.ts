@@ -378,6 +378,10 @@ const cmds: Command[] = [
   { id: 'story.cast.fitBody', scope: 'story', label: 'Fit the body to the animation reference', icon: Ruler,
     hint: "the reference's proportions measured (neck, shoulders, torso, limbs, hands) so the stage figure moves with the character's build; the height and build stay",
     placement: ['panel', 'inspector', 'context'], when: () => profile()?.cls === 'character' && !fitBlocked(version()) && version()?.state === 'open', run: () => void sy().fitBody() },   // D140: only on an A-pose
+  { id: 'story.cast.refitBody', scope: 'story', label: 'Fit again ▶', icon: Ruler,
+    hint: "the body fitted again to the points it keeps, with the fit's settings as they are now (on the CPU, at once — no new read of the picture)",
+    placement: ['panel', 'context'], when: () => profile()?.cls === 'character' && !fitBlocked(version()) && version()?.state === 'open' && !!version()?.body_points,
+    run: () => void import('../stage/benchState').then((m) => { const v = version(); const pts = m.bench.points() ?? v?.body_points; if (pts) void sy().refitBody(pts as never) }) },   // D232
   // CS2 (proto01_UIcast 03 §3.2, D136 U17): the skeleton bench — its view, its foot's verbs (its code loads with the stage's)
   { id: 'cast.skeleton.open', scope: 'story', label: 'Skeleton', icon: PersonStanding, hint: "the character's skeleton against its reference, its figure and its guide — fit, tune and lock each part; its hands, its feet & legs",
     placement: ['panel', 'inspector', 'context'], when: () => profile()?.cls === 'character' && !!version(),

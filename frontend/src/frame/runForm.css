@@ -14,3 +14,6 @@
 /* RS6d: in a narrow column (a final's layer row) the value cell shrinks and a choice wraps instead of running past the edge */
 .run-form .run-row > * { min-width: 0; }
 .run-form .run-row .segmented { flex-wrap: wrap; }
+/* D232: the toggle (on / off) and the fold of the further settings */
+.run-form .run-row > button[aria-pressed] { justify-self: start; min-width: 44px; }
+.run-form .run-more-toggle { grid-column: 1 / -1; justify-self: start; font-size: 11px; }

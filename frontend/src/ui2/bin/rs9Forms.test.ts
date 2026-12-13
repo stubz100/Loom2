@@ -19,7 +19,9 @@ beforeEach(() => {
   }))
   setBackend({ host: '127.0.0.1', port: 1, token: 't' } as never)
   useSession.setState({ toast: vi.fn() as never, capabilities: { mesh: { model_id: 'pixal3d', seconds: 243, models: [] },
-    params: { image_to_mesh: [P('resolution', 1024, 'choice'), P('faces', 50000), { ...P('seeds', 0, 'seed'), key: 'seeds' }] } } as never })
+    params: { image_to_mesh: [P('resolution', 1024, 'choice'), P('faces', 50000), { ...P('seeds', 0, 'seed'), key: 'seeds' },
+      ...([['texture', true, 'toggle'], ['structure_steps', 12], ['structure_cfg', 7.5], ['shape_steps', 20], ['shape_cfg', 7.5], ['detail_steps', 12], ['detail_cfg', 7.5],
+  ['texture_steps', 12], ['texture_cfg', 1], ['remesh', 768], ['pad', 1.1], ['refine', 3]] as [string, number | boolean, string?][]).map(([k, d, kind]) => P(k, d as never, (kind ?? 'number') as never))] } } as never })   // D232
   useMeshSheet.setState({ asset: null, values: {}, busy: false })
   useSampleForm.setState({ byStyle: {} })
 })
@@ -27,12 +29,13 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 describe('RS9: the run forms', () => {
   it("the Bin's 3D prop runs what its form shows: the declared defaults, then what the author set", async () => {
-    expect(meshValues({})).toEqual({ model_id: 'pixal3d', resolution: 1024, faces: 50000, seed: 0 })
+    expect(meshValues({})).toEqual({ model_id: 'pixal3d', resolution: 1024, faces: 50000, seed: 0, texture: true, structure_steps: 12, structure_cfg: 7.5, shape_steps: 20, shape_cfg: 7.5, detail_steps: 12, detail_cfg: 7.5, texture_steps: 12, texture_cfg: 1, remesh: 768, pad: 1.1, refine: 3 })
     useMeshSheet.getState().open('ast_pic')
     useMeshSheet.getState().set('resolution', 1536); useMeshSheet.getState().set('seed', 7)
     expect(await useMeshSheet.getState().queue()).toBe(true)
     expect(posted[0].url).toBe('/jobs')
-    expect(posted[0].body.recipe).toEqual(meshRecipe('ast_pic', { model_id: 'pixal3d', resolution: 1536, faces: 50000, seed: 7 }))
+    expect(posted[0].body.recipe).toEqual(meshRecipe('ast_pic', { model_id: 'pixal3d', resolution: 1536, faces: 50000, seed: 7, texture: true, structure_steps: 12, structure_cfg: 7.5, shape_steps: 20, shape_cfg: 7.5, detail_steps: 12, detail_cfg: 7.5, texture_steps: 12, texture_cfg: 1, remesh: 768, pad: 1.1, refine: 3 }))
+    expect(posted[0].body.recipe).toMatchObject({ texture: true, structure_steps: 12, remesh: 768, pad: 1.1 })   // D232: the graph's own values sent
     expect(posted[0].body.recipe).toMatchObject({ kind: 'image_to_mesh', asset_id: 'ast_pic', resolution: 1536, faces: 50000, seeds: [7] })
     expect(useMeshSheet.getState().asset).toBeNull()                                 // closed; the values kept for the next one
     expect(useMeshSheet.getState().values).toEqual({ resolution: 1536, seed: 7 })

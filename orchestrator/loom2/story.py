@@ -195,6 +195,40 @@ class MeshSettings(BaseModel):
     resolution: Literal[1024, 1536] = 1024
     faces: int = Field(50000, ge=2000, le=700000)
     seed: int = Field(0, ge=0, le=2**31 - 1)
+    texture: bool = True                               # D232: ImageToMesh's own (its declarations are the form's); defaults the template's
+    structure_steps: int = Field(12, ge=4, le=40)
+    structure_cfg: float = Field(7.5, ge=1.0, le=15.0)
+    shape_steps: int = Field(20, ge=4, le=50)
+    shape_cfg: float = Field(7.5, ge=1.0, le=15.0)
+    detail_steps: int = Field(12, ge=4, le=40)
+    detail_cfg: float = Field(7.5, ge=1.0, le=15.0)
+    texture_steps: int = Field(12, ge=4, le=40)
+    texture_cfg: float = Field(1.0, ge=1.0, le=10.0)
+    remesh: int = Field(768, ge=256, le=1536)
+    pad: float = Field(1.1, ge=1.0, le=1.6)
+    refine: int = Field(3, ge=0, le=10)
+
+
+class FitSettings(BaseModel):
+    """D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
+    the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
+    used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    model_id: str | None = Field(None, description="The model that reads the body's points. None: the build's (SDPose).", json_schema_extra=p("model"))
+    boxes: bool = Field(True, description="Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture "
+                        "read at once — for a figure the box cuts.", json_schema_extra=p("person box"))
+    conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure the reader must be of a point for it to count in a measure (0.3 is what every "
+                        "fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the "
+                        "body's own value.", json_schema_extra=p("sureness", step=0.05))
+    pull: float = Field(0.02, ge=0.0, le=0.5, description="How strongly each proportion is drawn toward an adult's against the picture (0.02: "
+                        "about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+                        json_schema_extra=p("pull to adult", step=0.01))
+    head: bool = Field(True, description="The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
+                       json_schema_extra=p("head from ears"))
+    palm: bool = Field(True, description="The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
+                       json_schema_extra=p("hands from palm"))
+    toes: bool = Field(True, description="The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the "
+                       "reader misreads).", json_schema_extra=p("feet from toes"))
 
 
 GONE_WORDS = frozenset({"crowd_start", "crowd_people", "crowd_motion", "walker_people", "walker_motion", "walker_who", "walker_fill", "loop_tail"})   # D213
@@ -256,6 +290,10 @@ class AnimTestSettings(BaseModel):
                              description="What the turn is told. Blank: the words shown in the field, with the name.")
 
 
+MESH_GRAPH_FIELDS = ("texture", "structure_steps", "structure_cfg", "shape_steps", "shape_cfg", "detail_steps", "detail_cfg", "texture_steps",
+                     "texture_cfg", "remesh", "pad", "refine")
+
+
 def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict[str, Any]:
     """RS2: the image → 3D recipe of a version's shell or model — its kept settings (`MeshSettings`, the defaults when it has none) on the
     model it names, else the build's first offered one. ValueError when the build offers none, or not the one named."""
@@ -266,7 +304,8 @@ def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict
     spec = next((s for s in offered if s.id == m.model_id), None) if m.model_id else offered[0]
     if spec is None:
         raise ValueError(f"{m.model_id!r} makes no 3D model in this build — one of: {', '.join(s.id for s in offered)}")
-    return {"kind": "image_to_mesh", "asset_id": asset_id, "model_id": spec.id, "resolution": m.resolution, "faces": m.faces, "seeds": [m.seed]}
+    return {"kind": "image_to_mesh", "asset_id": asset_id, "model_id": spec.id, "resolution": m.resolution, "faces": m.faces, "seeds": [m.seed],
+            **{k: getattr(m, k) for k in MESH_GRAPH_FIELDS}}             # D232: the graph's own values
 
 
 class ProfileVersion(BaseModel):
@@ -310,6 +349,8 @@ class ProfileVersion(BaseModel):
     anim_test: AnimTestSettings | None = None     # RS2c (G2, Q16): the turn test's run form; None = the defaults
     set_run: SetRun | None = None                 # RS2b (G2, Q16): a place's set jobs' run forms (the fit, the Fills, the clean); None = the defaults
     mesh: MeshSettings | None = None              # RS2 (G2, Q16): the image → 3D run form's settings (the shell's, a prop's model's); None = the defaults
+    fit: FitSettings | None = None                # D232: the body fit's settings (its run form); None = the defaults
+    body_fit_report: dict[str, dict[str, float]] | None = None   # D232: the last fit's measures — the reference's value against the fitted figure's
     shell_asset_id: str | None = None             # CS2 (D136 U6): a character version's shell — the image → 3D model of its animation reference, the clay
     shell_from: str | None = None                 #   its figures are drawn in (bound to the skeleton); the reference it was made from (a newer one marks it stale)
     poses: dict[str, Pose] = Field(default_factory=dict)   # AP1b (D141): the character's own poses, fitted to this body in the pose editor —
@@ -1138,8 +1179,28 @@ def queue_part_fit(queue: Any, p: Any, vid: str, part: str) -> Any:
     return queue.submit(recipe, origin=part_fit_origin(p.id, v.id, part, recipe["asset_id"]))[0]
 
 
-def body_fit_origin(pid: str, vid: str) -> JobOrigin:
-    return JobOrigin(suite="story", surface=BODY_FIT_SURFACE, ref=pid, payload={"version": vid})
+def body_fit_origin(pid: str, vid: str, fit: FitSettings | None = None) -> JobOrigin:
+    """D232: the settings the fit runs with travel with the job (the finisher fits with what the form showed when it was queued)."""
+    return JobOrigin(suite="story", surface=BODY_FIT_SURFACE, ref=pid, payload={"version": vid, "fit": (fit or FitSettings()).model_dump()})
+
+
+def body_fit_recipe(v: "ProfileVersion", asset_id: str) -> dict[str, Any]:
+    """D232: the keypoint read of a body fit — the version's model and person box (FitSettings)."""
+    f = v.fit or FitSettings()
+    return {"kind": "keypoints", "asset_id": asset_id, "boxes": f.boxes, **({"model_id": f.model_id} if f.model_id else {})}
+
+
+FIT_MEASURES = {"head": "head_w", "palm": "palm", "toes": "toes"}    # D232: a FitSettings switch → the measure it keeps or drops
+
+
+def fit_with(measured_of: Any, person: dict, body: Body, f: FitSettings | None) -> tuple[Body, dict[str, dict[str, float]]]:
+    """D232: the body fitted to one person with the version's settings — `measured_of(person, conf)` is reference_ratios; the measures
+    switched off dropped (their factors keep the body's own), the pull the settings'. ValueError as reference_ratios'."""
+    from .body import fit_body
+    f = f or FitSettings()
+    measured = measured_of(person, conf=f.conf)
+    measured = {k: x for k, x in measured.items() if not any(m == k and not getattr(f, sw) for sw, m in FIT_MEASURES.items())}
+    return fit_body(measured, body, body.locks, pull=f.pull)
 
 
 def fit_if_untouched(queue: Any, p: Any, vid: str, asset_id: str) -> bool:
@@ -1148,7 +1209,7 @@ def fit_if_untouched(queue: Any, p: Any, vid: str, asset_id: str) -> bool:
     v = p.version(vid)
     if p.cls != "character" or v.body_fit_from is not None or (v.body is not None and v.body != Body()):
         return False
-    queue.submit({"kind": "keypoints", "asset_id": asset_id}, origin=body_fit_origin(p.id, v.id))
+    queue.submit(body_fit_recipe(v, asset_id), origin=body_fit_origin(p.id, v.id, v.fit))
     return True
 
 
@@ -2976,11 +3037,15 @@ class StoryStore(_ShotMixin, _FlowMixin):
                       if f.id in had else f for f in faces]
             return self.set_place_set(pid, vid, ps.model_copy(update={"faces": merged, "baked_key": key, "keep_fills_key": None}))   # D180: a bake is the one after a clean
 
-    def set_fitted_body(self, pid: str, vid: str, body: Body, asset_id: str, points: dict[str, Any] | None = None, note: str | None = None) -> Profile:
+    def set_fitted_body(self, pid: str, vid: str, body: Body, asset_id: str, points: dict[str, Any] | None = None, note: str | None = None,
+                        report: dict[str, dict[str, float]] | None = None) -> Profile:
         """CA1b (D104): the version's body fitted to its animation reference (SDPose's proportions), with the points it was fitted to and what
-        the stance check saw (CS1: S4, S8). Like the reference itself, a product of the version (no revision guard, a final version too)."""
+        the stance check saw (CS1: S4, S8). Like the reference itself, a product of the version (no revision guard, a final version too).
+        D232: the fit's report kept beside it (the run form shows it)."""
         def apply(v: ProfileVersion, cur: Profile) -> None:
             v.body, v.body_fit_from, v.body_points, v.anim_ref_note = body, asset_id, points, note
+            if report is not None:
+                v.body_fit_report = report
         return self._change_version(pid, vid, apply)
 
     def set_part_fit(self, pid: str, vid: str, part: str, *, shape: Any = None, points: dict[str, Any] | None = None, note: str | None = None) -> Profile:
@@ -3092,6 +3157,11 @@ class StoryStore(_ShotMixin, _FlowMixin):
                 raise ValueError("only a place has a set")
             v.set_run = run
         return self._change_version(pid, vid, apply)
+
+    def set_fit_settings(self, pid: str, vid: str, settings: FitSettings | None) -> Profile:
+        """D232: the version's body-fit settings, as its run form sent them (None: back to the defaults). No revision guard: a setting of
+        a product, like the mesh's."""
+        return self._change_version(pid, vid, lambda v, cur: setattr(v, "fit", settings))
 
     def set_mesh_settings(self, pid: str, vid: str, settings: MeshSettings | None) -> Profile:
         """RS2 (Q16): the version's image → 3D settings, as its run form sent them (None: back to the defaults). No revision guard: a

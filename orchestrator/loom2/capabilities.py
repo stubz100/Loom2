@@ -76,7 +76,7 @@ def capabilities(svc: Services) -> dict:
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
-            "mesh": _mesh(svc, variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
+            "mesh": _mesh(svc, variant), "keypoints": _keypoints(variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
             "params": all_params()}                                            # K1 (D210, proto03 11): every parameter, declared once   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
 
 
@@ -329,6 +329,14 @@ def _set(variant: str) -> dict:
     return {"fit_models": [card(fit)] if fit is not None else [],
             "words": [{"key": k, "label": label, "default": text} for k, (label, text) in SET_WORDS.items()],   # RS2c: the sentences and their defaults
             "texel_by_kind": dict(TEXEL_BY_KIND)}
+
+
+def _keypoints(variant: str) -> dict:
+    """D232: the body fit's run form's tiles — the models that read a body's points in this build (SDPose today)."""
+    specs = [x for x in registry.SPECS.values() if x.recipes.keypoints and _offered(x, variant)]
+    default = registry.default_model("keypoints", variant) if specs else None
+    return {"model_id": default, "models": [{"id": x.id, "label": x.label, "short": x.short or x.label, "hint": x.hint, "seconds": x.estimates.base_seconds}
+                                            for x in sorted(specs, key=lambda x: x.id != default)]}
 
 
 def _mesh(svc: Services, variant: str) -> dict:

@@ -11,7 +11,7 @@ import { RunForm } from '../../frame/RunForm'
 import { useSession } from '../../store/session'
 import { MESH_PARAMS, meshCost, meshModels } from '../../suites/story/MeshRunForm'
 
-type Values = { model_id: string | null; resolution: number; faces: number; seed: number }
+type Values = { model_id: string | null; resolution: number; faces: number; seed: number } & Record<string, number | string | boolean | null>   // D232: the graph's own values too
 
 interface MeshSheetState {
   asset: string | null                 // the picture the prop is made from (the sheet is open while set)
@@ -19,19 +19,20 @@ interface MeshSheetState {
   busy: boolean
   open: (asset: string) => void
   close: () => void
-  set: (key: string, value: number | string) => void
+  set: (key: string, value: number | string | boolean) => void
   queue: () => Promise<boolean>
 }
 
 /** What runs: the declared defaults under what the author set (the model: the build's when none is picked). */
 export function meshValues(set: Partial<Values>): Values {
   const caps = useSession.getState().capabilities
-  return { model_id: caps?.mesh?.model_id ?? null, ...(paramDefaults(caps?.params?.image_to_mesh, MESH_PARAMS) as Omit<Values, 'model_id'>), ...set }
+  return { model_id: caps?.mesh?.model_id ?? null, ...(paramDefaults(caps?.params?.image_to_mesh, MESH_PARAMS) as Omit<Values, 'model_id'>), ...set } as Values
 }
 
 /** The recipe a run sends — every field the form shows, so the job runs what the form says. */
 export function meshRecipe(asset: string, v: Values): Record<string, unknown> {
-  return { kind: 'image_to_mesh', asset_id: asset, ...(v.model_id ? { model_id: v.model_id } : {}), resolution: Number(v.resolution), faces: Number(v.faces), seeds: [Number(v.seed)] }
+  const graph = Object.fromEntries(MESH_PARAMS.filter((k) => !['resolution', 'faces', 'seed'].includes(k)).map((k) => [k, typeof v[k] === 'boolean' ? v[k] : Number(v[k])]))   // D232
+  return { kind: 'image_to_mesh', asset_id: asset, ...(v.model_id ? { model_id: v.model_id } : {}), resolution: Number(v.resolution), faces: Number(v.faces), seeds: [Number(v.seed)], ...graph }
 }
 
 export const useMeshSheet = create<MeshSheetState>((set, get) => ({
@@ -86,7 +87,7 @@ function Sheet() {
         <div className="body">
           {caps?.model_id ? (
             <RunForm testId="mesh-run-form" models={meshModels(caps)} model={v.model_id} onModel={(id) => st.set('model_id', id)}
-              fields={paramFields(params, MESH_PARAMS)} values={{ resolution: v.resolution, faces: v.faces, seed: v.seed }} onChange={st.set} cost={meshCost(caps, v.resolution)} />
+              fields={paramFields(params, MESH_PARAMS)} values={Object.fromEntries(MESH_PARAMS.map((k) => [k, v[k] as number | string | boolean]))} onChange={st.set} cost={meshCost(caps, v.resolution)} />
           ) : <p className="hint">{caps?.why ?? 'No image → 3D model in this build.'}</p>}
           {missing ? <p className="hint">Its weights are missing (Models › Fetch).</p> : null}
         </div>

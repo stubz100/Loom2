@@ -33,7 +33,7 @@ export function AnimTestForm({ p, v, children }: { p: Profile; v: Version; child
     redo: { label: 'Test again ▶', why: () => turnTestWhy(p.id, v.id), run: () => void import('./animTest').then((m) => m.testAnimRef({ pid: p.id, vid: v.id })) } }
   return <RunForm testId="anim-test-form" adjust={adjust} models={[{ id: caps.model_id, label: caps.label, health: caps.health, seconds: caps.seconds ?? null, measured: true }]} model={caps.model_id} onModel={() => undefined}
     fields={fields} values={{ preset: presets.includes(t.preset) ? t.preset : 'draft', seed: t.seed, prompt_text: t.prompt_text, window: `${frames} frames · ${fps} fps · ${w}×${h}` }}
-    onChange={(k, x) => { if (k !== 'window') set(k, x) }} cost={secs}>{children}</RunForm>
+    onChange={(k, x) => { if (k !== 'window' && typeof x !== 'boolean') set(k, x) }} cost={secs}>{children}</RunForm>
 }
 
 /** JF4 (review J12): why the turn test cannot run again now — the command's check (story.cast.testAnimRef) for that version. */

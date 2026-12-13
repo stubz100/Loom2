@@ -3106,6 +3106,22 @@ test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the 
   await clayTab(page, 'Skeleton')
   const bench = page.locator('.skel-bench'), panel = page.locator('[data-testid="rig-panel"]')
   await expect(panel.locator('[data-testid="rig-parts"] button')).toHaveText(['Body', 'Shell'])     // D230: the Hands and Feet & legs parts retired
+  // D232: the fit's and the shell's run forms in the panel — the fit's switches kept on the version at once (the next fit and every refit
+  // run with them); Pixal3D's own stages behind the shell form's *more*, the texture switch kept on the version's mesh settings
+  type Fit = { fit: { palm: boolean; conf: number } | null; mesh: { texture: boolean; remesh: number } | null }
+  const fitOf = async () => (await api<{ versions: Fit[] }>('GET', `/story/profiles/${p.id}`)).versions[0]
+  const fitForm = panel.locator('[data-testid="fit-run-form"]'), shellForm = panel.locator('[data-testid="rig-shell-form"]')
+  await expect(fitForm.locator('[data-field="palm"] button')).toHaveText('on')
+  await fitForm.locator('[data-field="palm"] button').click()
+  await expect.poll(async () => (await fitOf()).fit?.palm ?? true, { timeout: 10_000 }).toBe(false)
+  await expect(fitForm.locator('[data-field="conf"] input')).toHaveValue('0.3')
+  await expect(panel.locator('[data-testid="fit-report"]')).toContainText('worst')
+  await expect(shellForm.locator('[data-field="structure_steps"]')).toHaveCount(0)
+  await shellForm.locator('[data-testid="run-more"]').click()
+  await expect(shellForm.locator('[data-field="remesh"] input')).toHaveValue('768')
+  await shellForm.locator('[data-field="texture"] button').click()
+  await page.screenshot({ path: 'node_modules/.e2e/d232-forms.png' })
+  await shellForm.locator('[data-testid="run-more"]').click()
   // the hand's numbers in the Body's Inspector: a human hand started, four fingers, the left hand unlinked
   await page.locator('.skel-parts button', { hasText: /^Start from a human hand/ }).click()
   await expect.poll(async () => (await ver()).body?.hand_shape?.right.count ?? null, { timeout: 10_000 }).toBe(5)
@@ -6241,6 +6257,32 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await page.locator('[data-testid="shell-smooth-all"]').fill('5')
   await expect.poll(async () => (await api<{ smooth: number }>('GET', `/story/profiles/${who.id}/versions/v1/shell-rig`)).smooth, { timeout: 10_000 }).toBe(5)
   await page.screenshot({ path: 'node_modules/.e2e/d231-shell.png' })
+  // D232: Pose — a joint's dot clicked on the page takes the handle (and becomes the picked joint); turned, the bench is posed; Rest puts it
+  // back. Draw paints the picked joint toward the weight set (1); Regions shows every joint's; Grow moves the picked region's edge
+  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-bound', '1', { timeout: 30_000 })
+  type PoseHook = { __loom2ShellBench?: { joint: (j: string) => [number, number, number] | null; screen: (x: number, y: number, z: number) => [number, number]
+    grabbed: () => string | null; turn: (j: string, d: [number, number, number]) => void; vertex: (i: number) => [number, number, number] | null
+    strokeAt: (x: number, y: number, z: number) => void; weightAt: (i: number, j: string) => number } }
+  await page.locator('[data-testid="shell-tool"] button[data-tool="pose"]').click()
+  const elbowAt = await page.evaluate(() => { const h = (window as unknown as PoseHook).__loom2ShellBench!; const j = h.joint('r_elbow')!; return h.screen(j[0], j[1], j[2]) })
+  await page.mouse.click(elbowAt[0], elbowAt[1])
+  await expect.poll(() => page.evaluate(() => (window as unknown as PoseHook).__loom2ShellBench!.grabbed()), { timeout: 10_000 }).toBe('r_elbow')
+  await expect(page.locator('[data-testid="shell-joint"]')).toHaveValue('r_elbow')
+  await page.evaluate(() => (window as unknown as PoseHook).__loom2ShellBench!.turn('r_elbow', [-70, 0, 0]))
+  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-posed', '1')
+  await page.locator('[data-testid="shell-rest"]').click()
+  await expect(page.locator('[data-testid="shell-bench"]')).toHaveAttribute('data-posed', '0')
+  await page.locator('[data-testid="shell-undo"]').click()                // the fake shell's one triangle back (Remove faces took it)
+  await expect.poll(() => page.evaluate(() => (window as unknown as PoseHook).__loom2ShellBench!.vertex(0) !== null), { timeout: 15_000 }).toBe(true)
+  await page.locator('[data-testid="shell-tool"] button[data-tool="draw"]').click()
+  await expect(page.locator('[data-testid="shell-weight"]')).toHaveValue('1')
+  await page.evaluate(() => { const h = (window as unknown as PoseHook).__loom2ShellBench!; const v = h.vertex(0)!; h.strokeAt(v[0], v[1], v[2]) })
+  await expect.poll(() => page.evaluate(() => (window as unknown as PoseHook).__loom2ShellBench!.weightAt(0, 'r_elbow')), { timeout: 10_000 }).toBeGreaterThan(0.35)
+  await page.locator('[data-testid="shell-show"] button[data-show="regions"]').click()
+  await expect(page.locator('[data-testid="shell-bench"] .lab')).toContainText("every joint's region")
+  await page.locator('[data-testid="shell-grow"]').click()
+  await expect(shellState).toContainText('painted')
+  await page.screenshot({ path: 'node_modules/.e2e/d232-shell.png' })
 })
 
 test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate — the dialog says so, the final has no layer for it; the plate generated along the path makes its anchor stills (every five seconds and the last frame) before its clip, the clip queued with them as beats; the Stage clip card counts the range\'s other stills as anchors (Shots)', async ({ page }) => {

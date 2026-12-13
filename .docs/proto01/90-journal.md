@@ -20035,3 +20035,14 @@ the routes keep the guide and the weighting and bound them), Vitest 955 (racksD2
 split, closerBox's margin, smallest side and points), typecheck/build/lint (no new kind of warning), the four audits (exposure 152
 shown) and the API contract clean; the skeleton, shell and turn-test e2e scenarios 5/5 alone (the three racks kept from the page).
 No GPU job.
+
+## 2026-12-13 12:59 — D232–D234 closed: the full e2e, the Shots race checked
+
+- **Full e2e alone after D232–D234: 133/133** (10.7 min) — the run forms, the Shell bench's posing and painting, the fit's rack and the
+  three other racks together with everything else.
+- **The recurring Shots race** (*Shots in the new shell*: the shot picked on Clay's rail, Shots' header the one before; failed in two
+  full runs on 2026-12-11/12 after RS7d's fix): not reproduced — clean in today's two full runs, and 6/6 with `--repeat-each=6` beside
+  the offline suite. The suspect left on record: the Flow canvas emits a `select` change for a node it still marks selected when it
+  rebuilds (FlowCanvas `onNodesChange` → selectNode → selectShot), which would put the earlier shot back; to look at with the
+  failing run's error context the next time it trips.
+- proto01_rig 02's status says what is built (SB1–SB5, D232–D234); the author's look owed.

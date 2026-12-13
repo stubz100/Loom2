@@ -1,6 +1,6 @@
 # proto01_rig 02 · From the Hands and Feet views to a Shell bench
 
-Status: **review and proposal, 2026-12-12 09:49; R4–R6 answered → D230 (2026-12-12 10:09).** Building: §7.
+Status: **review and proposal, 2026-12-12 09:49; R4–R6 answered → D230 (2026-12-12 10:09).** Built: SB1–SB5 (D230, D231, §7–§10), D232 run forms and the bench's posing and region painting (§11), D233 the fit's rack (§12), D234 the other racks (§13). The author's look owed.
 
 ## 1. The request
 

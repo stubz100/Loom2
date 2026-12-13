@@ -1029,21 +1029,22 @@ def _body_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: lis
     if cur is None:
         raise ValueError(f"the profile {pid} is gone")
     v = cur.version(vid)
-    if figures_in(people) > 1:                                                 # W11: three Ines side by side — said on the version, not fitted
+    given = (job.origin.payload or {}).get("fit") if job.origin else None       # D232: the settings it was queued with (the form's then)
+    fit = FitSettings.model_validate(given) if given else (v.fit or FitSettings())
+    c = fit.calc()                                                             # D233: every value of the calculation the settings'
+    if figures_in(people, c) > 1:                                              # W11: three Ines side by side — said on the version, not fitted
         p = store.set_stance_note(pid, v.id, "several")
         q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
-        raise ValueError(f"{cur.name}'s body fit: {SEVERAL} ({figures_in(people)} found)")
+        raise ValueError(f"{cur.name}'s body fit: {SEVERAL} ({figures_in(people, c)} found)")
     try:
         if not people:
             raise ValueError("no figure found")
-        given = (job.origin.payload or {}).get("fit") if job.origin else None   # D232: the settings it was queued with (the form's then)
-        fit = FitSettings.model_validate(given) if given else v.fit
-        reference_ratios(people[0], conf=(fit or FitSettings()).conf)          # whole or not, before anything is written
+        reference_ratios(people[0], c=c)                                       # whole or not, before anything is written
     except ValueError as e:                                                    # W9: a cut figure — said on the version, so the slot shows why
         p = store.set_stance_note(pid, v.id, "not_whole")
         q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
         raise ValueError(f"{cur.name}'s body fit: {NOT_WHOLE} ({e})") from e
-    note = stance_note(people[0])
+    note = stance_note(people[0], c)
     if note == "arms_close":                                                   # D140: fitted only on an A-pose — the note kept, the body as it was
         p = store.set_stance_note(pid, v.id, note)
         q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
@@ -1052,7 +1053,7 @@ def _body_fit_result(q: JobQueue, job: JobRecord, recipe: Keypoints, people: lis
     base = seed_body(v.body, " ".join([v.appearance, v.label, v.marks]))      # D168 (M9): an untouched body starts from the sheet's words
     body, report = fit_with(reference_ratios, people[0], base, fit)           # CS2: the locked factors stay the author's; D232: the version's settings
     pts = body_points(people[0], job.result.get("canvas"))
-    body = with_sole(body, pts, recipe.asset_id, v.shell_from, shell_box(q.catalogue, v))   # D196: the shell's shoes, when it is of this picture
+    body = with_sole(body, pts, recipe.asset_id, v.shell_from, shell_box(q.catalogue, v), fit)   # D196: the shell's shoes, when it is of this picture
     p = store.set_fitted_body(pid, v.id, body, recipe.asset_id, pts, note, report)
     job.result["body"] = body.model_dump()
     job.result["fit"] = report

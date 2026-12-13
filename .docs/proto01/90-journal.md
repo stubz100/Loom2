@@ -19999,3 +19999,21 @@ and a brush that paints regions or adjusts the ones found. Answers: the full set
   fake shell's only triangle, undone before Draw) and passes alone with *the hands and feet after D230* (the forms); *the frames
   themselves…* and *Assemble in Episode…* failed under the run's load and pass alone. Screens on char01's copy: the forms, the regions,
   the arms raised on the handle, Draw's ring on the posed chest.
+
+## 2026-12-13 12:09 — D233: the body fit's whole calculation in a rack (proto01_rig 02 §12)
+
+The author: *Fit the body* and *Fit again* are a calculation whose every value was hard coded — open them all, in a subrack. D232 had
+exposed five; the other 31 are now FitSettings fields (declared: label, help, range; defaults body.py's constants), kept on the version:
+the person box's threshold and count (Keypoints.box_threshold / max_people into RT-DETR's node), the hand's and foot's sureness, each of
+the eleven measures' weight (0 leaves it out; D232's head / palm / toes switches read as weights 0 or 1 by a validator), the figure's
+palm and toes per leg and ears per head, the pull's elbow and knee targets, a human's head / arms / legs limits, the solver's largest
+step and iterations, the checks (arms close, T-pose, several figures) and the sole (on, at most). body.py takes them as one record
+(`FitCalc`; `FitSettings.calc()`): reference_ratios, dummy_ratios, fit_body (the weights on the log residuals), stance_note, figures_in
+and sole_of; the finisher, the refit route and every with_sole use the version's. Frontend: *the calculation ▾* under the fit's form —
+nine groups, each a RunForm of the declarations, the count changed on the fold, *defaults*.
+
+Checks: offline 1161 under full and open (D233's test: the defaults are the constants, the old switches, and each group changes what
+runs — a weight drops its measure, the palm calibration halved doubles the hands, a limit caps the legs, ten small steps stop short,
+arms close 0 never refuses, the several share, the sole off and capped, the box threshold and count in the graph), Vitest 952,
+typecheck/build/lint, the audits (exposure 151 shown) and the API contract clean; the skeleton and shell e2e scenarios 5/5 alone. The
+keypoint graph's defaults unchanged (parity). No GPU job.

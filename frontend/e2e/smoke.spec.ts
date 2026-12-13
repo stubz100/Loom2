@@ -3108,13 +3108,22 @@ test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the 
   await expect(panel.locator('[data-testid="rig-parts"] button')).toHaveText(['Body', 'Shell'])     // D230: the Hands and Feet & legs parts retired
   // D232: the fit's and the shell's run forms in the panel — the fit's switches kept on the version at once (the next fit and every refit
   // run with them); Pixal3D's own stages behind the shell form's *more*, the texture switch kept on the version's mesh settings
-  type Fit = { fit: { palm: boolean; conf: number } | null; mesh: { texture: boolean; remesh: number } | null }
+  // D233: the rack under it — every other value of the calculation in groups; a measure's weight set to 0 kept; defaults puts it back
+  type Fit = { fit: { w_palm: number; conf: number; arms_close: number } | null; mesh: { texture: boolean; remesh: number } | null }
   const fitOf = async () => (await api<{ versions: Fit[] }>('GET', `/story/profiles/${p.id}`)).versions[0]
   const fitForm = panel.locator('[data-testid="fit-run-form"]'), shellForm = panel.locator('[data-testid="rig-shell-form"]')
-  await expect(fitForm.locator('[data-field="palm"] button')).toHaveText('on')
-  await fitForm.locator('[data-field="palm"] button').click()
-  await expect.poll(async () => (await fitOf()).fit?.palm ?? true, { timeout: 10_000 }).toBe(false)
   await expect(fitForm.locator('[data-field="conf"] input')).toHaveValue('0.3')
+  const rack = panel.locator('[data-testid="fit-rack"]')
+  await rack.locator('[data-testid="fit-rack-toggle"]').click()
+  await expect(rack.locator('.fit-rack-group h5')).toHaveText(['the read', 'the points', 'how much each measure counts', 'the figure', "the pull's targets", "a human's limits", 'the solver', 'the checks', 'the sole'])
+  await expect(rack.locator('[data-field="arms_close"] input')).toHaveValue('0.1')
+  await rack.locator('[data-field="w_palm"] input').fill('0'); await rack.locator('[data-field="w_palm"] input').press('Enter')
+  await expect.poll(async () => (await fitOf()).fit?.w_palm ?? 1, { timeout: 10_000 }).toBe(0)
+  await expect(rack.locator('[data-testid="fit-rack-toggle"]')).toContainText('1 changed')
+  await page.screenshot({ path: 'node_modules/.e2e/d233-rack.png' })
+  await rack.locator('[data-testid="fit-rack-defaults"]').click()
+  await expect.poll(async () => (await fitOf()).fit?.w_palm ?? 0, { timeout: 10_000 }).toBe(1)
+  await rack.locator('[data-testid="fit-rack-toggle"]').click()
   await expect(panel.locator('[data-testid="fit-report"]')).toContainText('worst')
   await expect(shellForm.locator('[data-field="structure_steps"]')).toHaveCount(0)
   await shellForm.locator('[data-testid="run-more"]').click()

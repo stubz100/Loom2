@@ -617,6 +617,8 @@ class Keypoints(BaseModel):
     model_id: str = _default("keypoints", "The model that reads the body's points (SDPose wholebody).")   # D232: the body fit's run form
     boxes: bool = Field(True, description="Read inside the person's box (RT-DETR's). Off: the whole picture read at once.",
                         json_schema_extra=p(same_as="body_fit.boxes"))   # RG1 (E62 a): False — SDPose reads the whole picture
+    box_threshold: float = Field(0.4, ge=0.05, le=0.95, json_schema_extra=p(same_as="body_fit.box_threshold"))   # D233: RT-DETR's, the fit's rack
+    max_people: int = Field(6, ge=1, le=12, json_schema_extra=p(same_as="body_fit.max_people"))
     inset: float = Field(1.0, ge=0.2, le=1.0)      # RG1 (E62 a): the picture shrunk to this share of its canvas, centred on its border's colour
     #                                                (a hand reads at 0.84–0.99 at 30 %, 0.44–0.57 at its size); the points come back in its pixels
     matte: bool = False                            # RG1: BiRefNet's subject matte of the picture saved beside (the fingers' widths, the floor)

@@ -157,6 +157,33 @@ FITTED = ("head_w", "head_neck", "torso", "shoulders", "hips", "leg", "arm", "pa
 HUMAN_LIMITS = {"head": (0.5, 2.5), "arms": (0.6, 1.6), "legs": (0.5, 1.6)}   # RG4: a human's fit within these; a humanoid's to the fields'
 PULL = 0.02                   # S7: the weight of each factor's pull toward its adult value, against log-ratio residuals (≈ 2 % of a measure)
 DEFAULTS = {"elbow": ELBOW_AT, "knee": KNEE_AT}
+EARS_PER_HEAD = 0.19          # builders.ts: the ear markers at ±0.095·head — ear to ear on the figure
+MEASURE_OF_FACTOR = {"head": "head_w", "hands": "palm", "elbow": "elbow_at", "knee": "knee_at", "feet": "toes"}   # a factor read only from its measure
+
+
+class FitCalc(BaseModel):
+    """D233 (proto01_rig 02 §12): every value of the fit's calculation — the defaults the constants above (what every fit before ran with).
+    story.FitSettings is the author's copy, kept on the version; `FitSettings.calc()` gives this."""
+    conf: float = 0.3                               # a body point counts from this sureness
+    hand_conf: float = 0.3                          # a hand point's
+    foot_conf: float = 0.3                          # a foot point's
+    weights: dict[str, float] = {}                  # a measure → how much it counts (absent: 1; 0 leaves it out)
+    palm_per_leg: float = PALM_PER_LEG
+    toes_per_leg: float = TOES_PER_LEG
+    ears_per_head: float = EARS_PER_HEAD
+    pull: float = PULL
+    homes: dict[str, float] = {}                    # a factor → the value the pull draws it toward (absent: DEFAULTS', else 1)
+    limits: dict[str, tuple[float, float]] = {}     # a factor → a human's range (absent: HUMAN_LIMITS', else the field's)
+    max_step: float = 0.2                           # the solver's largest step, in log factors (≈ 22 %)
+    iterations: int = 300
+    arms_close: float = 0.10                        # ARMS_CLOSE
+    t_pose_deg: float = 70.0                        # T_POSE_DEG
+    several_share: float = 0.5                      # SEVERAL_SHARE
+    sole: bool = True                               # D196: the shoes lift the ankle
+    sole_max: float = 0.4                           # SOLE_MAX
+
+
+CALC = FitCalc()
 
 
 def _nose_ankle(b: Body) -> tuple[float, float]:
@@ -167,17 +194,18 @@ def _nose_ankle(b: Body) -> tuple[float, float]:
     return nose_y, hip - 0.04 - 0.87 * b.legs
 
 
-def sole_of(points: dict[str, Any] | None, figure_box: list | None, b: Body) -> float:
+def sole_of(points: dict[str, Any] | None, figure_box: list | None, b: Body, c: FitCalc | None = None) -> float:
     """D196: the ankle's lift over the floor in the character's shoes, in the dummy's units — the picture's soles (the bottom of the shell's
     figure box: its matte's lowest row) under its ankles, as a share of its nose → ankle height, onto the fitted dummy's (every other ratio
     is over that height, so the sole is solved after the fit and moves none of them). char01's work boots: SDPose's ankles 16 cm over the
     soles where the bare dummy's stand 4 cm, which left everything under her nose 9 % long against her shell. 0 when the box or the points
     do not tell (a shell made before figure boxes, an ankle not seen)."""
     import math
+    c = c or CALC
     pose = (points or {}).get("pose") or []
-    if not figure_box or len(figure_box) < 6 or len(pose) < 14 or not figure_box[5]:
+    if not c.sole or not figure_box or len(figure_box) < 6 or len(pose) < 14 or not figure_box[5]:
         return 0.0
-    if any(len(pose[i]) < 3 or pose[i][2] < 0.3 for i in (0, 10, 13)):
+    if any(len(pose[i]) < 3 or pose[i][2] < c.conf for i in (0, 10, 13)):
         return 0.0
     canvas = (points or {}).get("canvas") or []
     soles = figure_box[3] * (canvas[1] / figure_box[5] if len(canvas) == 2 else 1.0)   # the box is in the matte's pixels, the points in the fit's
@@ -186,12 +214,13 @@ def sole_of(points: dict[str, Any] | None, figure_box: list | None, b: Body) -> 
     if h <= 1 or soles <= ay:
         return 0.0
     nose_y, ankle_y = _nose_ankle(b.model_copy(update={"sole": 0.0}))
-    return round(min(SOLE_MAX, max(0.0, (soles - ay) / h * (nose_y - ankle_y) - ankle_y)), 4)
+    return round(min(c.sole_max, max(0.0, (soles - ay) / h * (nose_y - ankle_y) - ankle_y)), 4)
 
 
-def dummy_ratios(b: Body) -> dict[str, float]:
+def dummy_ratios(b: Body, c: FitCalc | None = None) -> dict[str, float]:
     """The Stage dummy (frontend builders.ts `mannequin`) seen from the front in the A-pose, as SDPose would read it: each measure a fraction
     of the height from the nose to the ankles. Kept in step with builders.ts by tests/test_body_fit_ca1b.py's numbers."""
+    c = c or CALC
     w = BUILD_WIDTH.get(b.build, 1.0)
     hip = 0.07 + 0.88 * b.legs + b.sole                                      # D196: the shoes lift it all (no ratio moves with them)
     leg, arm = 0.87 * b.legs, 0.56 * b.arms
@@ -202,20 +231,23 @@ def dummy_ratios(b: Body) -> dict[str, float]:
     h = nose_y - ankle_y
     sx = 0.21 * b.shoulders * (0.5 + 0.5 * w)
     r = {"head_neck": (nose_y - shoulder_y) / h, "torso": (shoulder_y - hip_y) / h, "shoulders": 2 * sx / h, "hips": 0.2 * w * b.hips / h,
-         "leg": leg / h, "arm": arm / h, "palm": PALM_PER_LEG * leg * b.hands / h,
-         "head_w": 0.19 * b.head / h,                               # ear to ear (builders.ts: the ear markers at ±0.095·head)
+         "leg": leg / h, "arm": arm / h, "palm": c.palm_per_leg * leg * b.hands / h,
+         "head_w": c.ears_per_head * b.head / h,                    # ear to ear (builders.ts: the ear markers at ±0.095·head)
          "elbow_at": b.elbow, "knee_at": b.knee}                    # the joints' places along their limbs (S6)
-    if TOES_PER_LEG:
-        r["toes"] = TOES_PER_LEG * leg * b.feet / h
+    if c.toes_per_leg:
+        r["toes"] = c.toes_per_leg * leg * b.feet / h
     return r
 
 
-def reference_ratios(person: dict, conf: float = 0.3) -> dict[str, float]:
+def reference_ratios(person: dict, conf: float | None = None, c: FitCalc | None = None) -> dict[str, float]:
     """The same measures from one SDPose person (OpenPose-18 `pose_keypoints_2d`: 0 nose, 1 neck, 2/5 shoulders, 3/6 elbows, 4/7 wrists,
     8/11 hips, 9/12 knees, 10/13 ankles; the 21-point hands, 0 the wrist and 9 the middle finger's base). Only the measures whose points were
     found; raises ValueError when the figure is not whole (no nose, neck, hips or ankles). D232: `conf`, how sure a point must be to count
-    (the fit's settings; 0.3 what every fit before used)."""
+    (the fit's settings; 0.3 what every fit before used). D233: `c` — the body's, the hands' and the feet's sureness each."""
     import numpy as np
+    c = c or CALC
+    conf = c.conf if conf is None else conf
+    hc, fc = (c.hand_conf, c.foot_conf) if c is not CALC else (conf, conf)
     b = np.array(person.get("pose_keypoints_2d") or [], float).reshape(-1, 3)
     if len(b) < 14 or (b[[0, 1, 8, 11, 10, 13], 2] < conf).any():
         raise ValueError("the reference does not show the whole figure (nose, neck, hips and ankles)")
@@ -236,7 +268,7 @@ def reference_ratios(person: dict, conf: float = 0.3) -> dict[str, float]:
     palms = []
     for key in ("hand_left_keypoints_2d", "hand_right_keypoints_2d"):
         q = np.array(person.get(key) or [], float).reshape(-1, 3)
-        if len(q) >= 10 and q[0, 2] >= conf and q[9, 2] >= conf:
+        if len(q) >= 10 and q[0, 2] >= hc and q[9, 2] >= hc:
             palms.append(float(np.linalg.norm(q[0, :2] - q[9, :2])))
     if palms:
         r["palm"] = float(np.median(palms)) / h
@@ -250,7 +282,7 @@ def reference_ratios(person: dict, conf: float = 0.3) -> dict[str, float]:
         r["knee_at"] = float(np.mean(knees))                       # S6: the knee's place along the leg
     f = np.array(person.get("foot_keypoints_2d") or [], float).reshape(-1, 3)
     if len(f) >= 6:                                                # S5: COCO-WholeBody's feet — big toe, small toe, heel; left then right
-        toes = [float(np.linalg.norm(f[i, :2] - f[i + 1, :2])) for i in (0, 3) if f[i, 2] >= conf and f[i + 1, 2] >= conf]
+        toes = [float(np.linalg.norm(f[i, :2] - f[i + 1, :2])) for i in (0, 3) if f[i, 2] >= fc and f[i + 1, 2] >= fc]
         if toes:
             r["toes"] = float(np.median(toes)) / h
     return r
@@ -262,32 +294,34 @@ ARMS_CLOSE = 0.10            # S8: a wrist nearer a hip than this share of the h
 T_POSE_DEG = 70.0           # W11: both arms this far from hanging down (shoulder → wrist; an A-pose ≈ 30°, Klein's often 50–60°): a T-pose
 
 
-def stance_note(person: dict) -> str | None:
+def stance_note(person: dict, c: FitCalc | None = None) -> str | None:
     """S8: what the reference's stance gets wrong for a fit and a test — "arms_close" when a wrist sits within ARMS_CLOSE of the height of
     its hip, across the picture (A1's Mara 0.088, Ines 0.080: arms down, hands on the coat; an A-pose's are ≈ 0.15–0.2 out). W11: "t_pose"
     when both arms are held level (each over T_POSE_DEG from hanging down) — fitted, but said. None = fine."""
     import math
 
     import numpy as np
+    c = c or CALC
     b = np.array(person.get("pose_keypoints_2d") or [], float).reshape(-1, 3)
     if len(b) < 14:
         return None
     h = float(np.linalg.norm(b[0, :2] - (b[10, :2] + b[13, :2]) / 2))
-    gaps = [abs(b[w, 0] - b[hp, 0]) / h for w, hp in ((4, 8), (7, 11)) if b[w, 2] >= 0.3 and b[hp, 2] >= 0.3 and h > 1]
-    if gaps and min(gaps) < ARMS_CLOSE:
+    gaps = [abs(b[w, 0] - b[hp, 0]) / h for w, hp in ((4, 8), (7, 11)) if b[w, 2] >= c.conf and b[hp, 2] >= c.conf and h > 1]
+    if gaps and min(gaps) < c.arms_close:
         return "arms_close"
-    angles = [math.degrees(math.atan2(abs(b[w, 0] - b[s, 0]), b[w, 1] - b[s, 1])) for s, w in ((2, 4), (5, 7)) if b[s, 2] >= 0.3 and b[w, 2] >= 0.3]
-    return "t_pose" if len(angles) == 2 and min(angles) > T_POSE_DEG else None
+    angles = [math.degrees(math.atan2(abs(b[w, 0] - b[s, 0]), b[w, 1] - b[s, 1])) for s, w in ((2, 4), (5, 7)) if b[s, 2] >= c.conf and b[w, 2] >= c.conf]
+    return "t_pose" if len(angles) == 2 and min(angles) > c.t_pose_deg else None
 
 
 SEVERAL_SHARE = 0.5          # W11: a second figure found with at least this share of the first's confidence: the picture shows several
 
 
-def figures_in(people: list[dict]) -> int:
+def figures_in(people: list[dict], c: FitCalc | None = None) -> int:
     """W11: how many comparable figures a reference shows (Klein drew three Ines side by side): the first, and each found with at least
     SEVERAL_SHARE of its keypoints' summed confidence."""
     conf = [sum((p.get("pose_keypoints_2d") or [])[2::3]) for p in people]
-    return sum(1 for c in conf if conf and c >= SEVERAL_SHARE * max(conf))
+    share = (c or CALC).several_share
+    return sum(1 for x in conf if conf and x >= share * max(conf))
 
 
 def person_of(points: dict[str, Any]) -> dict[str, Any]:
@@ -307,7 +341,8 @@ def body_points(person: dict, canvas: list | tuple | None) -> dict[str, Any]:
             "hand_right": rows("hand_right_keypoints_2d"), "feet": rows("foot_keypoints_2d")}
 
 
-def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[str, ...] | list[str] = (), pull: float = PULL) -> tuple[Body, dict[str, dict[str, float]]]:
+def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[str, ...] | list[str] = (), pull: float | None = None,
+             c: FitCalc | None = None) -> tuple[Body, dict[str, dict[str, float]]]:
     """The body whose dummy shows the reference's proportions: head (from the ears), neck, torso, shoulders, hips, legs, arms, the elbows'
     and knees' places, hands and feet moved (within the field bounds) until the dummy's ratios meet the measured ones; the height, build,
     figure, rest hand and attachments stay the author's, and so does every factor in `locks` (the skeleton bench's, CS2).
@@ -317,31 +352,37 @@ def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[
     met), and keeps a loosely read length human unless the picture insists.
     Returns the body and, per measure, the reference's value against the fitted dummy's."""
     import numpy as np
+    c = c or CALC
+    pull = c.pull if pull is None else pull
     b = (body or Body()).model_copy()
-    needs = {"head": "head_w", "hands": "palm", "elbow": "elbow_at", "knee": "knee_at", "feet": "toes"}
+    weight = {k: float(c.weights.get(k, 1.0)) for k in FITTED}            # D233: how much each measure counts; 0 leaves it out
+    measured = {k: x for k, x in measured.items() if weight.get(k, 1.0) > 0}
+    needs = MEASURE_OF_FACTOR
     keys = ("head", "neck", "torso", "shoulders", "hips", "legs", "arms", "elbow", "knee", "hands", "feet")
     lim = {k: (Body.model_fields[k].metadata[0].ge, Body.model_fields[k].metadata[1].le) for k in keys}
     if not b.humanoid:                                                     # RG4: a human's fit keeps the ranges it had (the fields widened for humanoids)
         lim.update(HUMAN_LIMITS)
-    unknown = [k for k in keys if k not in locks and (k not in needs or needs[k] in measured) and (k != "feet" or TOES_PER_LEG)]
-    meas = [k for k in FITTED if k in measured and k in dummy_ratios(b)]
-    home = np.log([DEFAULTS.get(k, 1.0) for k in unknown])
+        lim.update({k: (min(lo, hi), max(lo, hi)) for k, (lo, hi) in c.limits.items() if k in lim})   # D233: the author's
+    unknown = [k for k in keys if k not in locks and (k not in needs or needs[k] in measured) and (k != "feet" or c.toes_per_leg)]
+    meas = [k for k in FITTED if k in measured and k in dummy_ratios(b, c)]
+    w = np.array([weight[k] for k in meas])
+    home = np.log([c.homes.get(k, DEFAULTS.get(k, 1.0)) for k in unknown])
 
     def at(x: np.ndarray) -> Body:
         return b.model_copy(update={k: float(np.clip(np.exp(v), *lim[k])) for k, v in zip(unknown, x)})
 
     def resid(x: np.ndarray) -> np.ndarray:
-        d = dummy_ratios(at(x))
-        return np.concatenate([[np.log(d[k] / measured[k]) for k in meas], pull * (x - home)])
+        d = dummy_ratios(at(x), c)
+        return np.concatenate([w * np.array([np.log(d[k] / measured[k]) for k in meas]), pull * (x - home)])
 
     # Levenberg–Marquardt in log factors: damped, each step at most 0.2 (≈ 22 %), held inside the bounds
     x = np.log([getattr(b, k) for k in unknown])
     lam = 1e-3
-    for _ in range(300 if unknown else 0):                                 # review K91: every factor locked — nothing to fit, the body as it is
+    for _ in range(c.iterations if unknown else 0):                                 # review K91: every factor locked — nothing to fit, the body as it is
         r = resid(x)
         jac = np.stack([(resid(x + e) - r) / 1e-6 for e in np.eye(len(x)) * 1e-6], axis=1)
         step = np.linalg.solve(jac.T @ jac + lam * np.eye(len(x)), -jac.T @ r)
-        step *= min(1.0, 0.2 / max(1e-12, float(np.abs(step).max())))
+        step *= min(1.0, c.max_step / max(1e-12, float(np.abs(step).max())))
         nx = np.log([getattr(at(x + step), k) for k in unknown])
         if float(resid(nx) @ resid(nx)) < float(r @ r):
             x, lam = nx, max(1e-6, lam / 3)
@@ -351,6 +392,6 @@ def fit_body(measured: dict[str, float], body: Body | None = None, locks: tuple[
             break
     b = at(x)
     b = b.model_copy(update={k: round(getattr(b, k), 4 if k in DEFAULTS else 3) for k in unknown})
-    d = dummy_ratios(b)
+    d = dummy_ratios(b, c)
     report = {k: {"reference": round(measured[k], 4), "fitted": round(d[k], 4)} for k in meas}
     return b, report

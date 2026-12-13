@@ -502,13 +502,14 @@ async def profile_body_refit(svc: Svc, pid: str, vid: str, body: BodyRefit):
     if p.cls != "character":
         raise HTTPException(422, "only a character has a body to fit")
     person = person_of(body.points)
+    c = (v.fit or FitSettings()).calc()                                       # D233: every value of the calculation the version's
     try:
-        await asyncio.to_thread(reference_ratios, person, (v.fit or FitSettings()).conf)   # D232: with the version's sureness
+        await asyncio.to_thread(lambda: reference_ratios(person, c=c))
     except ValueError as e:
         raise HTTPException(422, str(e))
     before = v.body_points or {}
     sdpose = before.get("sdpose") or {k: before.get(k) for k in ("pose", "hand_left", "hand_right", "feet") if k in before}   # SDPose's own read, kept for *Back to SDPose's points*
-    note = stance_note(person_of(sdpose)) if sdpose.get("pose") else stance_note(person)   # D139: the picture's stance, not the points dragged
+    note = stance_note(person_of(sdpose), c) if sdpose.get("pose") else stance_note(person, c)   # D139: the picture's stance, not the points dragged
     if note == "arms_close":                                                   # D140: fitted only on an A-pose
         from ..story import ARMS_DOWN
         if v.anim_ref_note != note:
@@ -522,7 +523,7 @@ async def profile_body_refit(svc: Svc, pid: str, vid: str, body: BodyRefit):
         raise HTTPException(422, f"the reference cannot be fitted: {e}")
     pts = {**{k: x for k, x in body.points.items() if k != "sdpose"}, "canvas": body.points.get("canvas") or before.get("canvas") or [], "sdpose": sdpose}
     picture = v.body_fit_from or v.anim_ref_asset_id or ""
-    fitted = with_sole(fitted, pts, picture, v.shell_from, await asyncio.to_thread(shell_box, cat, v))   # D196: the ankles dragged move the sole too
+    fitted = with_sole(fitted, pts, picture, v.shell_from, await asyncio.to_thread(shell_box, cat, v), v.fit)   # D196: the ankles dragged move the sole too
     p = await asyncio.to_thread(store.set_fitted_body, pid, v.id, fitted, picture, pts, note, report)
     _changed(svc, p)
     return {"profile": p.model_dump(), "fit": report}

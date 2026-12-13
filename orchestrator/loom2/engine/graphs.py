@@ -1534,7 +1534,8 @@ def build_keypoints(recipe: Keypoints, roster: Roster, image_name: str, read_nam
         src = "30"
     sd: dict[str, Any] = {"model": ["1", 0], "vae": ["1", 2], "image": [src, 0], "batch_size": 1}
     if recipe.boxes:
-        g["4"] = {"class_type": "RTDETR_detect", "inputs": {"model": ["2", 0], "image": [src, 0], "threshold": 0.4, "class_name": "person", "max_detections": 6}}
+        g["4"] = {"class_type": "RTDETR_detect", "inputs": {"model": ["2", 0], "image": [src, 0], "threshold": float(recipe.box_threshold), "class_name": "person",
+                                                 "max_detections": int(recipe.max_people)}}   # D233: the fit's rack
         sd["bboxes"] = ["4", 0]
         summary["detector"] = spec.roles.extra["detector"]
     g["5"] = {"class_type": "SDPoseKeypointExtractor", "inputs": sd}

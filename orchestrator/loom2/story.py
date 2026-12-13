@@ -210,25 +210,111 @@ class MeshSettings(BaseModel):
 
 
 class FitSettings(BaseModel):
-    """D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
-    the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
-    used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8)."""
+    """D232 (proto01_rig 02 §11) → D233 (§12): what *Fit the body to the animation reference* and *Fit again* run with — every value of the
+    calculation, kept on the version and used by the fit job and by every refit (the bench's points moved by hand). The run form shows the
+    model, the person box, the sureness and the pull; the rack under it the rest, in groups (the read, the points, the measures, the figure,
+    the pull, the limits, the solver, the checks, the sole). The defaults are what every fit so far ran with (T8; body.py's constants)."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     model_id: str | None = Field(None, description="The model that reads the body's points. None: the build's (SDPose).", json_schema_extra=p("model"))
     boxes: bool = Field(True, description="Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture "
                         "read at once — for a figure the box cuts.", json_schema_extra=p("person box"))
-    conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure the reader must be of a point for it to count in a measure (0.3 is what every "
-                        "fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the "
-                        "body's own value.", json_schema_extra=p("sureness", step=0.05))
-    pull: float = Field(0.02, ge=0.0, le=0.5, description="How strongly each proportion is drawn toward an adult's against the picture (0.02: "
-                        "about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+    conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure the reader must be of a body point for it to count in a measure (0.3 is what "
+                        "every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.",
+                        json_schema_extra=p("sureness", step=0.05))
+    pull: float = Field(0.02, ge=0.0, le=0.5, description="How strongly each proportion is drawn toward its target (an adult's) against the picture "
+                        "(0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
                         json_schema_extra=p("pull to adult", step=0.01))
-    head: bool = Field(True, description="The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
-                       json_schema_extra=p("head from ears"))
-    palm: bool = Field(True, description="The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
-                       json_schema_extra=p("hands from palm"))
-    toes: bool = Field(True, description="The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the "
-                       "reader misreads).", json_schema_extra=p("feet from toes"))
+    # D233: the rack — the read
+    box_threshold: float = Field(0.4, ge=0.05, le=0.95, description="How sure the person detector (RT-DETR) must be to box a figure. Lower finds a "
+                                 "figure it misses (a dark coat on a dark ground); higher keeps a second, half-seen figure out.",
+                                 json_schema_extra=p("box threshold", step=0.05, more=True))
+    max_people: int = Field(6, ge=1, le=12, description="How many figures the detector boxes at most; the fit uses the first (the largest), more "
+                            "than one comparable figure refuses the fit (the checks' several figures).", json_schema_extra=p("people at most", step=1, more=True))
+    # the points
+    hand_conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure a hand point (the wrist, the middle finger's base) must be for the palm "
+                             "to be measured.", json_schema_extra=p("hand sureness", step=0.05, more=True))
+    foot_conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure a foot point (the big and small toe) must be for the toes to be measured.",
+                             json_schema_extra=p("foot sureness", step=0.05, more=True))
+    # the measures: how much each counts (0 leaves it out — its factor keeps the body's own)
+    w_head: float = Field(1.0, ge=0.0, le=5.0, description="The head's size from ear to ear. 0: the head keeps its size (hair or a hood over the ears).",
+                          json_schema_extra=p("head (ears)", step=0.1, more=True))
+    w_head_neck: float = Field(1.0, ge=0.0, le=5.0, description="Nose to neck (the shoulders' middle): the neck's length.", json_schema_extra=p("nose to neck", step=0.1, more=True))
+    w_torso: float = Field(1.0, ge=0.0, le=5.0, description="Neck to hips: the torso's length.", json_schema_extra=p("torso", step=0.1, more=True))
+    w_shoulders: float = Field(1.0, ge=0.0, le=5.0, description="Shoulder to shoulder: their width (a coat's padding reads wider).", json_schema_extra=p("shoulders", step=0.1, more=True))
+    w_hips: float = Field(1.0, ge=0.0, le=5.0, description="Hip to hip: their width (a skirt or a long coat hides them).", json_schema_extra=p("hips", step=0.1, more=True))
+    w_legs: float = Field(1.0, ge=0.0, le=5.0, description="Hip to ankle, both legs' mean: the legs' length.", json_schema_extra=p("legs", step=0.1, more=True))
+    w_arms: float = Field(1.0, ge=0.0, le=5.0, description="Shoulder to wrist, both arms' mean: the arms' length.", json_schema_extra=p("arms", step=0.1, more=True))
+    w_palm: float = Field(1.0, ge=0.0, le=5.0, description="Wrist to the middle finger's base: the hands' size. 0: the hands keep their size.",
+                          json_schema_extra=p("palm", step=0.1, more=True))
+    w_elbow: float = Field(1.0, ge=0.0, le=5.0, description="Where the elbow sits along the arm (shoulder to elbow over shoulder to wrist).",
+                           json_schema_extra=p("elbow's place", step=0.1, more=True))
+    w_knee: float = Field(1.0, ge=0.0, le=5.0, description="Where the knee sits along the leg (hip to knee over hip to ankle).", json_schema_extra=p("knee's place", step=0.1, more=True))
+    w_toes: float = Field(1.0, ge=0.0, le=5.0, description="Big toe to small toe: the feet's width. 0: the feet keep their size (shoes the reader misreads).",
+                          json_schema_extra=p("toes", step=0.1, more=True))
+    # the figure: what a measure means on the stage figure (measured on Stage, CS1)
+    palm_per_leg: float = Field(0.147, ge=0.05, le=0.4, description="The stage figure's palm (wrist to the middle finger's base) per leg length at "
+                                "hand size 1 (measured on Stage, CS1). Higher: the same picture gives smaller hands.", json_schema_extra=p("palm per leg", step=0.001, more=True))
+    toes_per_leg: float = Field(0.058, ge=0.0, le=0.2, description="The stage figure's toes (big toe to small toe, from the front) per leg length at "
+                                "foot size 1 (CS1). 0: the feet are not fitted.", json_schema_extra=p("toes per leg", step=0.001, more=True))
+    ears_per_head: float = Field(0.19, ge=0.05, le=0.5, description="The stage figure's ear to ear at head size 1 (builders.ts: the ears at ±0.095). "
+                                 "Higher: the same picture gives a smaller head.", json_schema_extra=p("ears per head", step=0.01, more=True))
+    # the pull's targets
+    home_elbow: float = Field(29 / 56, ge=0.3, le=0.7, description="Where the pull draws the elbow along the arm (the figure's own: 29/56).",
+                              json_schema_extra=p("elbow target", step=0.01, more=True))
+    home_knee: float = Field(44 / 87, ge=0.3, le=0.7, description="Where the pull draws the knee along the leg (the figure's own: 44/87).",
+                             json_schema_extra=p("knee target", step=0.01, more=True))
+    # the limits of a human (a humanoid takes the fields' own, wider ranges)
+    head_min: float = Field(0.5, ge=0.2, le=3.0, description="The smallest head a human's fit gives (× an adult's).", json_schema_extra=p("head from", step=0.05, more=True))
+    head_max: float = Field(2.5, ge=0.2, le=3.0, description="The largest head a human's fit gives.", json_schema_extra=p("head to", step=0.05, more=True))
+    arms_min: float = Field(0.6, ge=0.3, le=2.0, description="The shortest arms a human's fit gives.", json_schema_extra=p("arms from", step=0.05, more=True))
+    arms_max: float = Field(1.6, ge=0.3, le=2.0, description="The longest arms a human's fit gives.", json_schema_extra=p("arms to", step=0.05, more=True))
+    legs_min: float = Field(0.5, ge=0.3, le=2.0, description="The shortest legs a human's fit gives.", json_schema_extra=p("legs from", step=0.05, more=True))
+    legs_max: float = Field(1.6, ge=0.3, le=2.0, description="The longest legs a human's fit gives.", json_schema_extra=p("legs to", step=0.05, more=True))
+    # the solver (Levenberg–Marquardt in log factors)
+    max_step: float = Field(0.2, ge=0.02, le=1.0, description="The largest change of a factor in one step, in log units (0.2 ≈ 22 %). Smaller: "
+                            "slower and steadier.", json_schema_extra=p("largest step", step=0.01, more=True))
+    iterations: int = Field(300, ge=10, le=3000, description="How many steps the solver takes at most (it stops sooner when nothing moves).",
+                            json_schema_extra=p("iterations", step=10, more=True))
+    # the checks
+    arms_close: float = Field(0.10, ge=0.0, le=0.3, description="A wrist nearer its hip than this share of the height (across the picture) means "
+                              "the arms are held against the body: the fit refuses (D140, the shell would fuse them). 0: never refuses.",
+                              json_schema_extra=p("arms close at", step=0.01, more=True))
+    t_pose_deg: float = Field(70.0, ge=30.0, le=90.0, description="Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.",
+                              json_schema_extra=p("T-pose from", step=1, unit="°", more=True))
+    several_share: float = Field(0.5, ge=0.1, le=1.0, description="A second figure found with at least this share of the first's sureness means "
+                                 "the picture shows several: the fit refuses. 1: only an equal figure refuses.", json_schema_extra=p("several from", step=0.05, more=True))
+    # the sole (D196)
+    sole: bool = Field(True, description="The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the "
+                       "ankle stands on the floor.", json_schema_extra=p("shoe sole", more=True))
+    sole_max: float = Field(0.4, ge=0.0, le=1.0, description="The most the shoes lift the ankle (in the figure's units).", json_schema_extra=p("sole at most", step=0.05, more=True))
+
+    @model_validator(mode="before")
+    @classmethod
+    def _d232_switches(cls, data: Any) -> Any:
+        """D232's three switches (head, palm, toes) kept on a version read as D233's weights (off = 0)."""
+        if isinstance(data, dict):
+            data = dict(data)
+            for old, new in (("head", "w_head"), ("palm", "w_palm"), ("toes", "w_toes")):
+                if old in data:
+                    was = data.pop(old)
+                    if was is False and new not in data:
+                        data[new] = 0.0
+        return data
+
+    def calc(self) -> Any:
+        """The calculation's record (body.FitCalc) these settings make."""
+        from .body import FitCalc
+        return FitCalc(conf=self.conf, hand_conf=self.hand_conf, foot_conf=self.foot_conf, pull=self.pull,
+                       weights={m: getattr(self, f) for f, m in FIT_WEIGHTS.items()},
+                       palm_per_leg=self.palm_per_leg, toes_per_leg=self.toes_per_leg, ears_per_head=self.ears_per_head,
+                       homes={"elbow": self.home_elbow, "knee": self.home_knee},
+                       limits={"head": (self.head_min, self.head_max), "arms": (self.arms_min, self.arms_max), "legs": (self.legs_min, self.legs_max)},
+                       max_step=self.max_step, iterations=self.iterations, arms_close=self.arms_close, t_pose_deg=self.t_pose_deg,
+                       several_share=self.several_share, sole=self.sole, sole_max=self.sole_max)
+
+
+FIT_WEIGHTS = {"w_head": "head_w", "w_head_neck": "head_neck", "w_torso": "torso", "w_shoulders": "shoulders", "w_hips": "hips", "w_legs": "leg",
+               "w_arms": "arm", "w_palm": "palm", "w_elbow": "elbow_at", "w_knee": "knee_at", "w_toes": "toes"}   # D233: a weight → its measure
 
 
 GONE_WORDS = frozenset({"crowd_start", "crowd_people", "crowd_motion", "walker_people", "walker_motion", "walker_who", "walker_fill", "loop_tail"})   # D213
@@ -1187,20 +1273,16 @@ def body_fit_origin(pid: str, vid: str, fit: FitSettings | None = None) -> JobOr
 def body_fit_recipe(v: "ProfileVersion", asset_id: str) -> dict[str, Any]:
     """D232: the keypoint read of a body fit — the version's model and person box (FitSettings)."""
     f = v.fit or FitSettings()
-    return {"kind": "keypoints", "asset_id": asset_id, "boxes": f.boxes, **({"model_id": f.model_id} if f.model_id else {})}
-
-
-FIT_MEASURES = {"head": "head_w", "palm": "palm", "toes": "toes"}    # D232: a FitSettings switch → the measure it keeps or drops
+    return {"kind": "keypoints", "asset_id": asset_id, "boxes": f.boxes, "box_threshold": f.box_threshold, "max_people": f.max_people,
+            **({"model_id": f.model_id} if f.model_id else {})}
 
 
 def fit_with(measured_of: Any, person: dict, body: Body, f: FitSettings | None) -> tuple[Body, dict[str, dict[str, float]]]:
-    """D232: the body fitted to one person with the version's settings — `measured_of(person, conf)` is reference_ratios; the measures
-    switched off dropped (their factors keep the body's own), the pull the settings'. ValueError as reference_ratios'."""
+    """D232 → D233: the body fitted to one person with the version's settings — `measured_of(person, c=…)` is reference_ratios; every value
+    of the calculation the settings' (FitSettings.calc). ValueError as reference_ratios'."""
     from .body import fit_body
-    f = f or FitSettings()
-    measured = measured_of(person, conf=f.conf)
-    measured = {k: x for k, x in measured.items() if not any(m == k and not getattr(f, sw) for sw, m in FIT_MEASURES.items())}
-    return fit_body(measured, body, body.locks, pull=f.pull)
+    c = (f or FitSettings()).calc()
+    return fit_body(measured_of(person, c=c), body, body.locks, c=c)
 
 
 def fit_if_untouched(queue: Any, p: Any, vid: str, asset_id: str) -> bool:
@@ -1287,11 +1369,12 @@ def shell_box(catalogue: Any, v: ProfileVersion) -> list | None:
     return box if isinstance(box, list) else None
 
 
-def with_sole(body: Body, points: dict[str, Any] | None, picture: str | None, shell_from: str | None, box: list | None) -> Body:
+def with_sole(body: Body, points: dict[str, Any] | None, picture: str | None, shell_from: str | None, box: list | None,
+              fit: FitSettings | None = None) -> Body:
     """D196: the body standing in its shell's shoes — the sole measured when the shell was made from the picture the body is fitted to,
-    else 0 (no shell to meet, or one from another picture: the skeleton keeps the bare dummy's ankle)."""
+    else 0 (no shell to meet, or one from another picture: the skeleton keeps the bare dummy's ankle). D233: the fit's sole settings."""
     from .body import sole_of
-    sole = sole_of(points, box, body) if picture and shell_from == picture else 0.0
+    sole = sole_of(points, box, body, (fit or FitSettings()).calc()) if picture and shell_from == picture else 0.0
     return body if body.sole == sole else Body.model_validate({**body.model_dump(), "sole": sole})
 
 
@@ -3143,7 +3226,7 @@ class StoryStore(_ShotMixin, _FlowMixin):
                 raise ValueError("only a character has a shell (a prop has its 3D model)")
             v.shell_asset_id, v.shell_from = asset_id, (source if asset_id else None)
             if v.body is not None:
-                v.body = with_sole(v.body, v.body_points, v.body_fit_from, v.shell_from, figure_box)
+                v.body = with_sole(v.body, v.body_points, v.body_fit_from, v.shell_from, figure_box, v.fit)
         return self._change_version(pid, vid, apply)
 
     def set_anim_test_settings(self, pid: str, vid: str, settings: "AnimTestSettings | None") -> Profile:

@@ -10062,11 +10062,36 @@ export interface components {
         };
         /**
          * FitSettings
-         * @description D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
-         *     the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
-         *     used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).
+         * @description D232 (proto01_rig 02 §11) → D233 (§12): what *Fit the body to the animation reference* and *Fit again* run with — every value of the
+         *     calculation, kept on the version and used by the fit job and by every refit (the bench's points moved by hand). The run form shows the
+         *     model, the person box, the sureness and the pull; the rack under it the rest, in groups (the read, the points, the measures, the figure,
+         *     the pull, the limits, the solver, the checks, the sole). The defaults are what every fit so far ran with (T8; body.py's constants).
          */
         "FitSettings-Input": {
+            /**
+             * Arms Close
+             * @description A wrist nearer its hip than this share of the height (across the picture) means the arms are held against the body: the fit refuses (D140, the shell would fuse them). 0: never refuses.
+             * @default 0.1
+             */
+            arms_close?: number;
+            /**
+             * Arms Max
+             * @description The longest arms a human's fit gives.
+             * @default 1.6
+             */
+            arms_max?: number;
+            /**
+             * Arms Min
+             * @description The shortest arms a human's fit gives.
+             * @default 0.6
+             */
+            arms_min?: number;
+            /**
+             * Box Threshold
+             * @description How sure the person detector (RT-DETR) must be to box a figure. Lower finds a figure it misses (a dark coat on a dark ground); higher keeps a second, half-seen figure out.
+             * @default 0.4
+             */
+            box_threshold?: number;
             /**
              * Boxes
              * @description Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.
@@ -10075,47 +10100,228 @@ export interface components {
             boxes?: boolean;
             /**
              * Conf
-             * @description How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.
+             * @description How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.
              * @default 0.3
              */
             conf?: number;
             /**
-             * Head
-             * @description The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).
-             * @default true
+             * Ears Per Head
+             * @description The stage figure's ear to ear at head size 1 (builders.ts: the ears at ±0.095). Higher: the same picture gives a smaller head.
+             * @default 0.19
              */
-            head?: boolean;
+            ears_per_head?: number;
+            /**
+             * Foot Conf
+             * @description How sure a foot point (the big and small toe) must be for the toes to be measured.
+             * @default 0.3
+             */
+            foot_conf?: number;
+            /**
+             * Hand Conf
+             * @description How sure a hand point (the wrist, the middle finger's base) must be for the palm to be measured.
+             * @default 0.3
+             */
+            hand_conf?: number;
+            /**
+             * Head Max
+             * @description The largest head a human's fit gives.
+             * @default 2.5
+             */
+            head_max?: number;
+            /**
+             * Head Min
+             * @description The smallest head a human's fit gives (× an adult's).
+             * @default 0.5
+             */
+            head_min?: number;
+            /**
+             * Home Elbow
+             * @description Where the pull draws the elbow along the arm (the figure's own: 29/56).
+             * @default 0.5178571428571429
+             */
+            home_elbow?: number;
+            /**
+             * Home Knee
+             * @description Where the pull draws the knee along the leg (the figure's own: 44/87).
+             * @default 0.5057471264367817
+             */
+            home_knee?: number;
+            /**
+             * Iterations
+             * @description How many steps the solver takes at most (it stops sooner when nothing moves).
+             * @default 300
+             */
+            iterations?: number;
+            /**
+             * Legs Max
+             * @description The longest legs a human's fit gives.
+             * @default 1.6
+             */
+            legs_max?: number;
+            /**
+             * Legs Min
+             * @description The shortest legs a human's fit gives.
+             * @default 0.5
+             */
+            legs_min?: number;
+            /**
+             * Max People
+             * @description How many figures the detector boxes at most; the fit uses the first (the largest), more than one comparable figure refuses the fit (the checks' several figures).
+             * @default 6
+             */
+            max_people?: number;
+            /**
+             * Max Step
+             * @description The largest change of a factor in one step, in log units (0.2 ≈ 22 %). Smaller: slower and steadier.
+             * @default 0.2
+             */
+            max_step?: number;
             /**
              * Model Id
              * @description The model that reads the body's points. None: the build's (SDPose).
              */
             model_id?: string | null;
             /**
-             * Palm
-             * @description The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.
-             * @default true
+             * Palm Per Leg
+             * @description The stage figure's palm (wrist to the middle finger's base) per leg length at hand size 1 (measured on Stage, CS1). Higher: the same picture gives smaller hands.
+             * @default 0.147
              */
-            palm?: boolean;
+            palm_per_leg?: number;
             /**
              * Pull
-             * @description How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
+             * @description How strongly each proportion is drawn toward its target (an adult's) against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
              * @default 0.02
              */
             pull?: number;
             /**
-             * Toes
-             * @description The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).
+             * Several Share
+             * @description A second figure found with at least this share of the first's sureness means the picture shows several: the fit refuses. 1: only an equal figure refuses.
+             * @default 0.5
+             */
+            several_share?: number;
+            /**
+             * Sole
+             * @description The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the ankle stands on the floor.
              * @default true
              */
-            toes?: boolean;
+            sole?: boolean;
+            /**
+             * Sole Max
+             * @description The most the shoes lift the ankle (in the figure's units).
+             * @default 0.4
+             */
+            sole_max?: number;
+            /**
+             * T Pose Deg
+             * @description Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.
+             * @default 70
+             */
+            t_pose_deg?: number;
+            /**
+             * Toes Per Leg
+             * @description The stage figure's toes (big toe to small toe, from the front) per leg length at foot size 1 (CS1). 0: the feet are not fitted.
+             * @default 0.058
+             */
+            toes_per_leg?: number;
+            /**
+             * W Arms
+             * @description Shoulder to wrist, both arms' mean: the arms' length.
+             * @default 1
+             */
+            w_arms?: number;
+            /**
+             * W Elbow
+             * @description Where the elbow sits along the arm (shoulder to elbow over shoulder to wrist).
+             * @default 1
+             */
+            w_elbow?: number;
+            /**
+             * W Head
+             * @description The head's size from ear to ear. 0: the head keeps its size (hair or a hood over the ears).
+             * @default 1
+             */
+            w_head?: number;
+            /**
+             * W Head Neck
+             * @description Nose to neck (the shoulders' middle): the neck's length.
+             * @default 1
+             */
+            w_head_neck?: number;
+            /**
+             * W Hips
+             * @description Hip to hip: their width (a skirt or a long coat hides them).
+             * @default 1
+             */
+            w_hips?: number;
+            /**
+             * W Knee
+             * @description Where the knee sits along the leg (hip to knee over hip to ankle).
+             * @default 1
+             */
+            w_knee?: number;
+            /**
+             * W Legs
+             * @description Hip to ankle, both legs' mean: the legs' length.
+             * @default 1
+             */
+            w_legs?: number;
+            /**
+             * W Palm
+             * @description Wrist to the middle finger's base: the hands' size. 0: the hands keep their size.
+             * @default 1
+             */
+            w_palm?: number;
+            /**
+             * W Shoulders
+             * @description Shoulder to shoulder: their width (a coat's padding reads wider).
+             * @default 1
+             */
+            w_shoulders?: number;
+            /**
+             * W Toes
+             * @description Big toe to small toe: the feet's width. 0: the feet keep their size (shoes the reader misreads).
+             * @default 1
+             */
+            w_toes?: number;
+            /**
+             * W Torso
+             * @description Neck to hips: the torso's length.
+             * @default 1
+             */
+            w_torso?: number;
         };
         /**
          * FitSettings
-         * @description D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and
-         *     the fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and
-         *     used by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).
+         * @description D232 (proto01_rig 02 §11) → D233 (§12): what *Fit the body to the animation reference* and *Fit again* run with — every value of the
+         *     calculation, kept on the version and used by the fit job and by every refit (the bench's points moved by hand). The run form shows the
+         *     model, the person box, the sureness and the pull; the rack under it the rest, in groups (the read, the points, the measures, the figure,
+         *     the pull, the limits, the solver, the checks, the sole). The defaults are what every fit so far ran with (T8; body.py's constants).
          */
         "FitSettings-Output": {
+            /**
+             * Arms Close
+             * @description A wrist nearer its hip than this share of the height (across the picture) means the arms are held against the body: the fit refuses (D140, the shell would fuse them). 0: never refuses.
+             * @default 0.1
+             */
+            arms_close: number;
+            /**
+             * Arms Max
+             * @description The longest arms a human's fit gives.
+             * @default 1.6
+             */
+            arms_max: number;
+            /**
+             * Arms Min
+             * @description The shortest arms a human's fit gives.
+             * @default 0.6
+             */
+            arms_min: number;
+            /**
+             * Box Threshold
+             * @description How sure the person detector (RT-DETR) must be to box a figure. Lower finds a figure it misses (a dark coat on a dark ground); higher keeps a second, half-seen figure out.
+             * @default 0.4
+             */
+            box_threshold: number;
             /**
              * Boxes
              * @description Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.
@@ -10124,39 +10330,195 @@ export interface components {
             boxes: boolean;
             /**
              * Conf
-             * @description How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.
+             * @description How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.
              * @default 0.3
              */
             conf: number;
             /**
-             * Head
-             * @description The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).
-             * @default true
+             * Ears Per Head
+             * @description The stage figure's ear to ear at head size 1 (builders.ts: the ears at ±0.095). Higher: the same picture gives a smaller head.
+             * @default 0.19
              */
-            head: boolean;
+            ears_per_head: number;
+            /**
+             * Foot Conf
+             * @description How sure a foot point (the big and small toe) must be for the toes to be measured.
+             * @default 0.3
+             */
+            foot_conf: number;
+            /**
+             * Hand Conf
+             * @description How sure a hand point (the wrist, the middle finger's base) must be for the palm to be measured.
+             * @default 0.3
+             */
+            hand_conf: number;
+            /**
+             * Head Max
+             * @description The largest head a human's fit gives.
+             * @default 2.5
+             */
+            head_max: number;
+            /**
+             * Head Min
+             * @description The smallest head a human's fit gives (× an adult's).
+             * @default 0.5
+             */
+            head_min: number;
+            /**
+             * Home Elbow
+             * @description Where the pull draws the elbow along the arm (the figure's own: 29/56).
+             * @default 0.5178571428571429
+             */
+            home_elbow: number;
+            /**
+             * Home Knee
+             * @description Where the pull draws the knee along the leg (the figure's own: 44/87).
+             * @default 0.5057471264367817
+             */
+            home_knee: number;
+            /**
+             * Iterations
+             * @description How many steps the solver takes at most (it stops sooner when nothing moves).
+             * @default 300
+             */
+            iterations: number;
+            /**
+             * Legs Max
+             * @description The longest legs a human's fit gives.
+             * @default 1.6
+             */
+            legs_max: number;
+            /**
+             * Legs Min
+             * @description The shortest legs a human's fit gives.
+             * @default 0.5
+             */
+            legs_min: number;
+            /**
+             * Max People
+             * @description How many figures the detector boxes at most; the fit uses the first (the largest), more than one comparable figure refuses the fit (the checks' several figures).
+             * @default 6
+             */
+            max_people: number;
+            /**
+             * Max Step
+             * @description The largest change of a factor in one step, in log units (0.2 ≈ 22 %). Smaller: slower and steadier.
+             * @default 0.2
+             */
+            max_step: number;
             /**
              * Model Id
              * @description The model that reads the body's points. None: the build's (SDPose).
              */
             model_id: string | null;
             /**
-             * Palm
-             * @description The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.
-             * @default true
+             * Palm Per Leg
+             * @description The stage figure's palm (wrist to the middle finger's base) per leg length at hand size 1 (measured on Stage, CS1). Higher: the same picture gives smaller hands.
+             * @default 0.147
              */
-            palm: boolean;
+            palm_per_leg: number;
             /**
              * Pull
-             * @description How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
+             * @description How strongly each proportion is drawn toward its target (an adult's) against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.
              * @default 0.02
              */
             pull: number;
             /**
-             * Toes
-             * @description The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).
+             * Several Share
+             * @description A second figure found with at least this share of the first's sureness means the picture shows several: the fit refuses. 1: only an equal figure refuses.
+             * @default 0.5
+             */
+            several_share: number;
+            /**
+             * Sole
+             * @description The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the ankle stands on the floor.
              * @default true
              */
-            toes: boolean;
+            sole: boolean;
+            /**
+             * Sole Max
+             * @description The most the shoes lift the ankle (in the figure's units).
+             * @default 0.4
+             */
+            sole_max: number;
+            /**
+             * T Pose Deg
+             * @description Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.
+             * @default 70
+             */
+            t_pose_deg: number;
+            /**
+             * Toes Per Leg
+             * @description The stage figure's toes (big toe to small toe, from the front) per leg length at foot size 1 (CS1). 0: the feet are not fitted.
+             * @default 0.058
+             */
+            toes_per_leg: number;
+            /**
+             * W Arms
+             * @description Shoulder to wrist, both arms' mean: the arms' length.
+             * @default 1
+             */
+            w_arms: number;
+            /**
+             * W Elbow
+             * @description Where the elbow sits along the arm (shoulder to elbow over shoulder to wrist).
+             * @default 1
+             */
+            w_elbow: number;
+            /**
+             * W Head
+             * @description The head's size from ear to ear. 0: the head keeps its size (hair or a hood over the ears).
+             * @default 1
+             */
+            w_head: number;
+            /**
+             * W Head Neck
+             * @description Nose to neck (the shoulders' middle): the neck's length.
+             * @default 1
+             */
+            w_head_neck: number;
+            /**
+             * W Hips
+             * @description Hip to hip: their width (a skirt or a long coat hides them).
+             * @default 1
+             */
+            w_hips: number;
+            /**
+             * W Knee
+             * @description Where the knee sits along the leg (hip to knee over hip to ankle).
+             * @default 1
+             */
+            w_knee: number;
+            /**
+             * W Legs
+             * @description Hip to ankle, both legs' mean: the legs' length.
+             * @default 1
+             */
+            w_legs: number;
+            /**
+             * W Palm
+             * @description Wrist to the middle finger's base: the hands' size. 0: the hands keep their size.
+             * @default 1
+             */
+            w_palm: number;
+            /**
+             * W Shoulders
+             * @description Shoulder to shoulder: their width (a coat's padding reads wider).
+             * @default 1
+             */
+            w_shoulders: number;
+            /**
+             * W Toes
+             * @description Big toe to small toe: the feet's width. 0: the feet keep their size (shoes the reader misreads).
+             * @default 1
+             */
+            w_toes: number;
+            /**
+             * W Torso
+             * @description Neck to hips: the torso's length.
+             * @default 1
+             */
+            w_torso: number;
         };
         /** FlattenRequest */
         FlattenRequest: {

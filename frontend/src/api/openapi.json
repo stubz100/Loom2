@@ -9749,8 +9749,60 @@
         "type": "object"
       },
       "FitSettings-Input": {
-        "description": "D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and\nthe fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and\nused by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).",
+        "description": "D232 (proto01_rig 02 §11) → D233 (§12): what *Fit the body to the animation reference* and *Fit again* run with — every value of the\ncalculation, kept on the version and used by the fit job and by every refit (the bench's points moved by hand). The run form shows the\nmodel, the person box, the sureness and the pull; the rack under it the rest, in groups (the read, the points, the measures, the figure,\nthe pull, the limits, the solver, the checks, the sole). The defaults are what every fit so far ran with (T8; body.py's constants).",
         "properties": {
+          "arms_close": {
+            "default": 0.1,
+            "description": "A wrist nearer its hip than this share of the height (across the picture) means the arms are held against the body: the fit refuses (D140, the shell would fuse them). 0: never refuses.",
+            "loom": {
+              "label": "arms close at",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Arms Close",
+            "type": "number"
+          },
+          "arms_max": {
+            "default": 1.6,
+            "description": "The longest arms a human's fit gives.",
+            "loom": {
+              "label": "arms to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Arms Max",
+            "type": "number"
+          },
+          "arms_min": {
+            "default": 0.6,
+            "description": "The shortest arms a human's fit gives.",
+            "loom": {
+              "label": "arms from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Arms Min",
+            "type": "number"
+          },
+          "box_threshold": {
+            "default": 0.4,
+            "description": "How sure the person detector (RT-DETR) must be to box a figure. Lower finds a figure it misses (a dark coat on a dark ground); higher keeps a second, half-seen figure out.",
+            "loom": {
+              "label": "box threshold",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Box Threshold",
+            "type": "number"
+          },
           "boxes": {
             "default": true,
             "description": "Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.",
@@ -9762,7 +9814,7 @@
           },
           "conf": {
             "default": 0.3,
-            "description": "How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.",
+            "description": "How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.",
             "loom": {
               "label": "sureness",
               "step": 0.05
@@ -9772,14 +9824,161 @@
             "title": "Conf",
             "type": "number"
           },
-          "head": {
-            "default": true,
-            "description": "The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
+          "ears_per_head": {
+            "default": 0.19,
+            "description": "The stage figure's ear to ear at head size 1 (builders.ts: the ears at ±0.095). Higher: the same picture gives a smaller head.",
             "loom": {
-              "label": "head from ears"
+              "label": "ears per head",
+              "more": true,
+              "step": 0.01
             },
-            "title": "Head",
-            "type": "boolean"
+            "maximum": 0.5,
+            "minimum": 0.05,
+            "title": "Ears Per Head",
+            "type": "number"
+          },
+          "foot_conf": {
+            "default": 0.3,
+            "description": "How sure a foot point (the big and small toe) must be for the toes to be measured.",
+            "loom": {
+              "label": "foot sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Foot Conf",
+            "type": "number"
+          },
+          "hand_conf": {
+            "default": 0.3,
+            "description": "How sure a hand point (the wrist, the middle finger's base) must be for the palm to be measured.",
+            "loom": {
+              "label": "hand sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Hand Conf",
+            "type": "number"
+          },
+          "head_max": {
+            "default": 2.5,
+            "description": "The largest head a human's fit gives.",
+            "loom": {
+              "label": "head to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 3.0,
+            "minimum": 0.2,
+            "title": "Head Max",
+            "type": "number"
+          },
+          "head_min": {
+            "default": 0.5,
+            "description": "The smallest head a human's fit gives (× an adult's).",
+            "loom": {
+              "label": "head from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 3.0,
+            "minimum": 0.2,
+            "title": "Head Min",
+            "type": "number"
+          },
+          "home_elbow": {
+            "default": 0.5178571428571429,
+            "description": "Where the pull draws the elbow along the arm (the figure's own: 29/56).",
+            "loom": {
+              "label": "elbow target",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.7,
+            "minimum": 0.3,
+            "title": "Home Elbow",
+            "type": "number"
+          },
+          "home_knee": {
+            "default": 0.5057471264367817,
+            "description": "Where the pull draws the knee along the leg (the figure's own: 44/87).",
+            "loom": {
+              "label": "knee target",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.7,
+            "minimum": 0.3,
+            "title": "Home Knee",
+            "type": "number"
+          },
+          "iterations": {
+            "default": 300,
+            "description": "How many steps the solver takes at most (it stops sooner when nothing moves).",
+            "loom": {
+              "label": "iterations",
+              "more": true,
+              "step": 10
+            },
+            "maximum": 3000.0,
+            "minimum": 10.0,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "legs_max": {
+            "default": 1.6,
+            "description": "The longest legs a human's fit gives.",
+            "loom": {
+              "label": "legs to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Legs Max",
+            "type": "number"
+          },
+          "legs_min": {
+            "default": 0.5,
+            "description": "The shortest legs a human's fit gives.",
+            "loom": {
+              "label": "legs from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Legs Min",
+            "type": "number"
+          },
+          "max_people": {
+            "default": 6,
+            "description": "How many figures the detector boxes at most; the fit uses the first (the largest), more than one comparable figure refuses the fit (the checks' several figures).",
+            "loom": {
+              "label": "people at most",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Max People",
+            "type": "integer"
+          },
+          "max_step": {
+            "default": 0.2,
+            "description": "The largest change of a factor in one step, in log units (0.2 ≈ 22 %). Smaller: slower and steadier.",
+            "loom": {
+              "label": "largest step",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.02,
+            "title": "Max Step",
+            "type": "number"
           },
           "model_id": {
             "anyOf": [
@@ -9796,18 +9995,22 @@
             },
             "title": "Model Id"
           },
-          "palm": {
-            "default": true,
-            "description": "The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
+          "palm_per_leg": {
+            "default": 0.147,
+            "description": "The stage figure's palm (wrist to the middle finger's base) per leg length at hand size 1 (measured on Stage, CS1). Higher: the same picture gives smaller hands.",
             "loom": {
-              "label": "hands from palm"
+              "label": "palm per leg",
+              "more": true,
+              "step": 0.001
             },
-            "title": "Palm",
-            "type": "boolean"
+            "maximum": 0.4,
+            "minimum": 0.05,
+            "title": "Palm Per Leg",
+            "type": "number"
           },
           "pull": {
             "default": 0.02,
-            "description": "How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+            "description": "How strongly each proportion is drawn toward its target (an adult's) against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
             "loom": {
               "label": "pull to adult",
               "step": 0.01
@@ -9817,22 +10020,271 @@
             "title": "Pull",
             "type": "number"
           },
-          "toes": {
-            "default": true,
-            "description": "The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).",
+          "several_share": {
+            "default": 0.5,
+            "description": "A second figure found with at least this share of the first's sureness means the picture shows several: the fit refuses. 1: only an equal figure refuses.",
             "loom": {
-              "label": "feet from toes"
+              "label": "several from",
+              "more": true,
+              "step": 0.05
             },
-            "title": "Toes",
+            "maximum": 1.0,
+            "minimum": 0.1,
+            "title": "Several Share",
+            "type": "number"
+          },
+          "sole": {
+            "default": true,
+            "description": "The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the ankle stands on the floor.",
+            "loom": {
+              "label": "shoe sole",
+              "more": true
+            },
+            "title": "Sole",
             "type": "boolean"
+          },
+          "sole_max": {
+            "default": 0.4,
+            "description": "The most the shoes lift the ankle (in the figure's units).",
+            "loom": {
+              "label": "sole at most",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sole Max",
+            "type": "number"
+          },
+          "t_pose_deg": {
+            "default": 70.0,
+            "description": "Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.",
+            "loom": {
+              "label": "T-pose from",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 30.0,
+            "title": "T Pose Deg",
+            "type": "number"
+          },
+          "toes_per_leg": {
+            "default": 0.058,
+            "description": "The stage figure's toes (big toe to small toe, from the front) per leg length at foot size 1 (CS1). 0: the feet are not fitted.",
+            "loom": {
+              "label": "toes per leg",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.2,
+            "minimum": 0.0,
+            "title": "Toes Per Leg",
+            "type": "number"
+          },
+          "w_arms": {
+            "default": 1.0,
+            "description": "Shoulder to wrist, both arms' mean: the arms' length.",
+            "loom": {
+              "label": "arms",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Arms",
+            "type": "number"
+          },
+          "w_elbow": {
+            "default": 1.0,
+            "description": "Where the elbow sits along the arm (shoulder to elbow over shoulder to wrist).",
+            "loom": {
+              "label": "elbow's place",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Elbow",
+            "type": "number"
+          },
+          "w_head": {
+            "default": 1.0,
+            "description": "The head's size from ear to ear. 0: the head keeps its size (hair or a hood over the ears).",
+            "loom": {
+              "label": "head (ears)",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Head",
+            "type": "number"
+          },
+          "w_head_neck": {
+            "default": 1.0,
+            "description": "Nose to neck (the shoulders' middle): the neck's length.",
+            "loom": {
+              "label": "nose to neck",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Head Neck",
+            "type": "number"
+          },
+          "w_hips": {
+            "default": 1.0,
+            "description": "Hip to hip: their width (a skirt or a long coat hides them).",
+            "loom": {
+              "label": "hips",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Hips",
+            "type": "number"
+          },
+          "w_knee": {
+            "default": 1.0,
+            "description": "Where the knee sits along the leg (hip to knee over hip to ankle).",
+            "loom": {
+              "label": "knee's place",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Knee",
+            "type": "number"
+          },
+          "w_legs": {
+            "default": 1.0,
+            "description": "Hip to ankle, both legs' mean: the legs' length.",
+            "loom": {
+              "label": "legs",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Legs",
+            "type": "number"
+          },
+          "w_palm": {
+            "default": 1.0,
+            "description": "Wrist to the middle finger's base: the hands' size. 0: the hands keep their size.",
+            "loom": {
+              "label": "palm",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Palm",
+            "type": "number"
+          },
+          "w_shoulders": {
+            "default": 1.0,
+            "description": "Shoulder to shoulder: their width (a coat's padding reads wider).",
+            "loom": {
+              "label": "shoulders",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Shoulders",
+            "type": "number"
+          },
+          "w_toes": {
+            "default": 1.0,
+            "description": "Big toe to small toe: the feet's width. 0: the feet keep their size (shoes the reader misreads).",
+            "loom": {
+              "label": "toes",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Toes",
+            "type": "number"
+          },
+          "w_torso": {
+            "default": 1.0,
+            "description": "Neck to hips: the torso's length.",
+            "loom": {
+              "label": "torso",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Torso",
+            "type": "number"
           }
         },
         "title": "FitSettings",
         "type": "object"
       },
       "FitSettings-Output": {
-        "description": "D232 (proto01_rig 02 §11): what *Fit the body to the animation reference* runs with — the keypoint read (its model, the person box) and\nthe fit (how sure a point must be to count, the pull toward an adult's proportions, which measures are used), kept on the version and\nused by the fit job and by every refit (the bench's points moved by hand). The defaults are what every fit so far ran with (T8).",
+        "description": "D232 (proto01_rig 02 §11) → D233 (§12): what *Fit the body to the animation reference* and *Fit again* run with — every value of the\ncalculation, kept on the version and used by the fit job and by every refit (the bench's points moved by hand). The run form shows the\nmodel, the person box, the sureness and the pull; the rack under it the rest, in groups (the read, the points, the measures, the figure,\nthe pull, the limits, the solver, the checks, the sole). The defaults are what every fit so far ran with (T8; body.py's constants).",
         "properties": {
+          "arms_close": {
+            "default": 0.1,
+            "description": "A wrist nearer its hip than this share of the height (across the picture) means the arms are held against the body: the fit refuses (D140, the shell would fuse them). 0: never refuses.",
+            "loom": {
+              "label": "arms close at",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Arms Close",
+            "type": "number"
+          },
+          "arms_max": {
+            "default": 1.6,
+            "description": "The longest arms a human's fit gives.",
+            "loom": {
+              "label": "arms to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Arms Max",
+            "type": "number"
+          },
+          "arms_min": {
+            "default": 0.6,
+            "description": "The shortest arms a human's fit gives.",
+            "loom": {
+              "label": "arms from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Arms Min",
+            "type": "number"
+          },
+          "box_threshold": {
+            "default": 0.4,
+            "description": "How sure the person detector (RT-DETR) must be to box a figure. Lower finds a figure it misses (a dark coat on a dark ground); higher keeps a second, half-seen figure out.",
+            "loom": {
+              "label": "box threshold",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Box Threshold",
+            "type": "number"
+          },
           "boxes": {
             "default": true,
             "description": "Read inside the person's box (RT-DETR's): the figure read at a larger size. Off: the whole picture read at once — for a figure the box cuts.",
@@ -9844,7 +10296,7 @@
           },
           "conf": {
             "default": 0.3,
-            "description": "How sure the reader must be of a point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — a hand under a cuff, an ear under hair — so that measure keeps the body's own value.",
+            "description": "How sure the reader must be of a body point for it to count in a measure (0.3 is what every fit so far used). Higher drops uncertain points — an ear under hair — so that measure keeps the body's own value.",
             "loom": {
               "label": "sureness",
               "step": 0.05
@@ -9854,14 +10306,161 @@
             "title": "Conf",
             "type": "number"
           },
-          "head": {
-            "default": true,
-            "description": "The head's size from the ears. Off: the head keeps its size (hair or a hood over the ears).",
+          "ears_per_head": {
+            "default": 0.19,
+            "description": "The stage figure's ear to ear at head size 1 (builders.ts: the ears at ±0.095). Higher: the same picture gives a smaller head.",
             "loom": {
-              "label": "head from ears"
+              "label": "ears per head",
+              "more": true,
+              "step": 0.01
             },
-            "title": "Head",
-            "type": "boolean"
+            "maximum": 0.5,
+            "minimum": 0.05,
+            "title": "Ears Per Head",
+            "type": "number"
+          },
+          "foot_conf": {
+            "default": 0.3,
+            "description": "How sure a foot point (the big and small toe) must be for the toes to be measured.",
+            "loom": {
+              "label": "foot sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Foot Conf",
+            "type": "number"
+          },
+          "hand_conf": {
+            "default": 0.3,
+            "description": "How sure a hand point (the wrist, the middle finger's base) must be for the palm to be measured.",
+            "loom": {
+              "label": "hand sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Hand Conf",
+            "type": "number"
+          },
+          "head_max": {
+            "default": 2.5,
+            "description": "The largest head a human's fit gives.",
+            "loom": {
+              "label": "head to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 3.0,
+            "minimum": 0.2,
+            "title": "Head Max",
+            "type": "number"
+          },
+          "head_min": {
+            "default": 0.5,
+            "description": "The smallest head a human's fit gives (× an adult's).",
+            "loom": {
+              "label": "head from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 3.0,
+            "minimum": 0.2,
+            "title": "Head Min",
+            "type": "number"
+          },
+          "home_elbow": {
+            "default": 0.5178571428571429,
+            "description": "Where the pull draws the elbow along the arm (the figure's own: 29/56).",
+            "loom": {
+              "label": "elbow target",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.7,
+            "minimum": 0.3,
+            "title": "Home Elbow",
+            "type": "number"
+          },
+          "home_knee": {
+            "default": 0.5057471264367817,
+            "description": "Where the pull draws the knee along the leg (the figure's own: 44/87).",
+            "loom": {
+              "label": "knee target",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.7,
+            "minimum": 0.3,
+            "title": "Home Knee",
+            "type": "number"
+          },
+          "iterations": {
+            "default": 300,
+            "description": "How many steps the solver takes at most (it stops sooner when nothing moves).",
+            "loom": {
+              "label": "iterations",
+              "more": true,
+              "step": 10
+            },
+            "maximum": 3000.0,
+            "minimum": 10.0,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "legs_max": {
+            "default": 1.6,
+            "description": "The longest legs a human's fit gives.",
+            "loom": {
+              "label": "legs to",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Legs Max",
+            "type": "number"
+          },
+          "legs_min": {
+            "default": 0.5,
+            "description": "The shortest legs a human's fit gives.",
+            "loom": {
+              "label": "legs from",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.3,
+            "title": "Legs Min",
+            "type": "number"
+          },
+          "max_people": {
+            "default": 6,
+            "description": "How many figures the detector boxes at most; the fit uses the first (the largest), more than one comparable figure refuses the fit (the checks' several figures).",
+            "loom": {
+              "label": "people at most",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Max People",
+            "type": "integer"
+          },
+          "max_step": {
+            "default": 0.2,
+            "description": "The largest change of a factor in one step, in log units (0.2 ≈ 22 %). Smaller: slower and steadier.",
+            "loom": {
+              "label": "largest step",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.02,
+            "title": "Max Step",
+            "type": "number"
           },
           "model_id": {
             "anyOf": [
@@ -9878,18 +10477,22 @@
             },
             "title": "Model Id"
           },
-          "palm": {
-            "default": true,
-            "description": "The hands' size from the palm (wrist to the middle finger's base). Off: the hands keep their size.",
+          "palm_per_leg": {
+            "default": 0.147,
+            "description": "The stage figure's palm (wrist to the middle finger's base) per leg length at hand size 1 (measured on Stage, CS1). Higher: the same picture gives smaller hands.",
             "loom": {
-              "label": "hands from palm"
+              "label": "palm per leg",
+              "more": true,
+              "step": 0.001
             },
-            "title": "Palm",
-            "type": "boolean"
+            "maximum": 0.4,
+            "minimum": 0.05,
+            "title": "Palm Per Leg",
+            "type": "number"
           },
           "pull": {
             "default": 0.02,
-            "description": "How strongly each proportion is drawn toward an adult's against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
+            "description": "How strongly each proportion is drawn toward its target (an adult's) against the picture (0.02: about 2 % of a measure). 0 follows the picture wholly; more keeps a stylised figure nearer a human's.",
             "loom": {
               "label": "pull to adult",
               "step": 0.01
@@ -9899,14 +10502,211 @@
             "title": "Pull",
             "type": "number"
           },
-          "toes": {
-            "default": true,
-            "description": "The feet's width from the toes (big toe to small toe). Off: the feet keep their size (shoes the reader misreads).",
+          "several_share": {
+            "default": 0.5,
+            "description": "A second figure found with at least this share of the first's sureness means the picture shows several: the fit refuses. 1: only an equal figure refuses.",
             "loom": {
-              "label": "feet from toes"
+              "label": "several from",
+              "more": true,
+              "step": 0.05
             },
-            "title": "Toes",
+            "maximum": 1.0,
+            "minimum": 0.1,
+            "title": "Several Share",
+            "type": "number"
+          },
+          "sole": {
+            "default": true,
+            "description": "The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the ankle stands on the floor.",
+            "loom": {
+              "label": "shoe sole",
+              "more": true
+            },
+            "title": "Sole",
             "type": "boolean"
+          },
+          "sole_max": {
+            "default": 0.4,
+            "description": "The most the shoes lift the ankle (in the figure's units).",
+            "loom": {
+              "label": "sole at most",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sole Max",
+            "type": "number"
+          },
+          "t_pose_deg": {
+            "default": 70.0,
+            "description": "Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.",
+            "loom": {
+              "label": "T-pose from",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 30.0,
+            "title": "T Pose Deg",
+            "type": "number"
+          },
+          "toes_per_leg": {
+            "default": 0.058,
+            "description": "The stage figure's toes (big toe to small toe, from the front) per leg length at foot size 1 (CS1). 0: the feet are not fitted.",
+            "loom": {
+              "label": "toes per leg",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.2,
+            "minimum": 0.0,
+            "title": "Toes Per Leg",
+            "type": "number"
+          },
+          "w_arms": {
+            "default": 1.0,
+            "description": "Shoulder to wrist, both arms' mean: the arms' length.",
+            "loom": {
+              "label": "arms",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Arms",
+            "type": "number"
+          },
+          "w_elbow": {
+            "default": 1.0,
+            "description": "Where the elbow sits along the arm (shoulder to elbow over shoulder to wrist).",
+            "loom": {
+              "label": "elbow's place",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Elbow",
+            "type": "number"
+          },
+          "w_head": {
+            "default": 1.0,
+            "description": "The head's size from ear to ear. 0: the head keeps its size (hair or a hood over the ears).",
+            "loom": {
+              "label": "head (ears)",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Head",
+            "type": "number"
+          },
+          "w_head_neck": {
+            "default": 1.0,
+            "description": "Nose to neck (the shoulders' middle): the neck's length.",
+            "loom": {
+              "label": "nose to neck",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Head Neck",
+            "type": "number"
+          },
+          "w_hips": {
+            "default": 1.0,
+            "description": "Hip to hip: their width (a skirt or a long coat hides them).",
+            "loom": {
+              "label": "hips",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Hips",
+            "type": "number"
+          },
+          "w_knee": {
+            "default": 1.0,
+            "description": "Where the knee sits along the leg (hip to knee over hip to ankle).",
+            "loom": {
+              "label": "knee's place",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Knee",
+            "type": "number"
+          },
+          "w_legs": {
+            "default": 1.0,
+            "description": "Hip to ankle, both legs' mean: the legs' length.",
+            "loom": {
+              "label": "legs",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Legs",
+            "type": "number"
+          },
+          "w_palm": {
+            "default": 1.0,
+            "description": "Wrist to the middle finger's base: the hands' size. 0: the hands keep their size.",
+            "loom": {
+              "label": "palm",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Palm",
+            "type": "number"
+          },
+          "w_shoulders": {
+            "default": 1.0,
+            "description": "Shoulder to shoulder: their width (a coat's padding reads wider).",
+            "loom": {
+              "label": "shoulders",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Shoulders",
+            "type": "number"
+          },
+          "w_toes": {
+            "default": 1.0,
+            "description": "Big toe to small toe: the feet's width. 0: the feet keep their size (shoes the reader misreads).",
+            "loom": {
+              "label": "toes",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Toes",
+            "type": "number"
+          },
+          "w_torso": {
+            "default": 1.0,
+            "description": "Neck to hips: the torso's length.",
+            "loom": {
+              "label": "torso",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "W Torso",
+            "type": "number"
           }
         },
         "required": [
@@ -9914,9 +10714,39 @@
           "boxes",
           "conf",
           "pull",
-          "head",
-          "palm",
-          "toes"
+          "box_threshold",
+          "max_people",
+          "hand_conf",
+          "foot_conf",
+          "w_head",
+          "w_head_neck",
+          "w_torso",
+          "w_shoulders",
+          "w_hips",
+          "w_legs",
+          "w_arms",
+          "w_palm",
+          "w_elbow",
+          "w_knee",
+          "w_toes",
+          "palm_per_leg",
+          "toes_per_leg",
+          "ears_per_head",
+          "home_elbow",
+          "home_knee",
+          "head_min",
+          "head_max",
+          "arms_min",
+          "arms_max",
+          "legs_min",
+          "legs_max",
+          "max_step",
+          "iterations",
+          "arms_close",
+          "t_pose_deg",
+          "several_share",
+          "sole",
+          "sole_max"
         ],
         "title": "FitSettings",
         "type": "object"

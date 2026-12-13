@@ -264,3 +264,30 @@ shells were made from the picture the copy's shell before D232 was made from.
 
 ![the shell's run form, its further settings open](img/d232-forms.jpg)
 ![every joint's region](img/d232-regions.jpg) ![the arms raised on the handle](img/d232-posed.jpg) ![Draw's ring on the posed chest](img/d232-draw.jpg)
+
+## 12. D233: the fit's whole calculation in a rack
+
+The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation where all settings got templated and hard coded
+into the application. We need to open up the settings of all these "one-click" utilities* — a subrack for the body fitting where all
+elements of the calculation are open and adjustable.
+
+Under the fit's run form, *the calculation ▾* folds open a rack in groups, each row a FitSettings field with its label, its range and
+its reason behind the ?. The fold says how many differ from the defaults; *defaults* puts them back. Kept on the version at once; *Fit
+again ▶* refits with them on the CPU, *Fit the body* reads the picture again with them.
+
+| Group | Values (default) | What it does |
+| --- | --- | --- |
+| the read | box threshold (0.4), people at most (6) | RT-DETR's person boxes in the keypoint job |
+| the points | hand sureness (0.3), foot sureness (0.3) | beside the form's sureness for the body's points |
+| how much each measure counts | head (ears), nose to neck, torso, shoulders, hips, legs, arms, palm, elbow's place, knee's place, toes (1 each) | each measure's weight in the least squares; 0 leaves it out and its part keeps the body's own (D232's three switches read as these) |
+| the figure | palm per leg (0.147), toes per leg (0.058), ears per head (0.19) | what a measure means on the stage figure (CS1's calibration) |
+| the pull's targets | elbow (29/56), knee (44/87) | where the pull draws them (the pull's weight is the form's) |
+| a human's limits | head 0.5–2.5, arms 0.6–1.6, legs 0.5–1.6 | a human's range (a humanoid keeps the fields' wider ones) |
+| the solver | largest step (0.2), iterations (300) | Levenberg–Marquardt in log factors |
+| the checks | arms close at (0.10), T-pose from (70°), several from (0.5) | what refuses a fit (arms held close, several figures) or notes it (a T-pose); arms close 0 never refuses |
+| the sole | shoe sole (on), sole at most (0.4) | D196's ankle over the shoes |
+
+The defaults are body.py's constants (`FitCalc`, the test says so), so a version that never opens the rack fits as before; the
+keypoint graph with the defaults is unchanged (the parity snapshot holds).
+
+![the rack, a weight changed](img/d233-rack.jpg)

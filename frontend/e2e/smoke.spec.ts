@@ -2698,6 +2698,18 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   await expect(sec.locator('button', { hasText: /^Clean the set picture again/ })).toBeEnabled()
   await expect(sec.locator('[data-testid="set-fit-form"] [data-field="relief"] button.active')).toHaveText('cut')                 // RS2b–c: the set's run forms
   await expect(sec.locator('[data-testid="set-paint-form"] [data-field="texel_m"] input')).toHaveValue('0')
+  // D235: the set's calculation rack — its groups, a value kept on the version at once, defaults put it back
+  const setRack = sec.locator('[data-testid="set-rack"]')
+  await setRack.locator('[data-testid="set-rack-toggle"]').click()
+  await expect(setRack.locator('.rack-group h5')).toHaveText(['fitting the set', 'sizes not seen', 'the bake', 'what the Fill takes', "the picture's letterbox", 'the things'])
+  await expect(setRack.locator('[data-field="street_length_m"] input')).toHaveValue('30')
+  await setRack.locator('[data-field="street_length_m"] input').fill('60'); await setRack.locator('[data-field="street_length_m"] input').press('Enter')
+  type SR = { versions: { set_run: { street_length_m: number } | null }[] }
+  await expect.poll(async () => (await api<SR>('GET', `/story/profiles/${place.id}`)).versions[0].set_run?.street_length_m ?? 0, { timeout: 10_000 }).toBe(60)
+  await page.screenshot({ path: 'node_modules/.e2e/d235-set-rack.png' })
+  await setRack.locator('[data-testid="set-rack-defaults"]').click()
+  await expect.poll(async () => (await api<SR>('GET', `/story/profiles/${place.id}`)).versions[0].set_run?.street_length_m ?? 0, { timeout: 10_000 }).toBe(30)
+  await setRack.locator('[data-testid="set-rack-toggle"]').click()
   await sec.locator('[data-testid="set-words"] button.link').click()
   await expect(sec.locator('[data-testid="set-words"] [data-word="clean"] textarea')).toHaveValue(/^Remove \{what\}/)
   await page.screenshot({ path: 'node_modules/.e2e/rs2c-set-forms.png' })

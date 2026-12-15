@@ -20,27 +20,34 @@ export const FACADE_COS = 0.7
  *  texel under this cosine is the Fill's too (place_sets.GROUND_COS). */
 export const GROUND_COS = 0.35
 /** The cosine under which a face's texel counts as unseen (place_sets.unseen_cos): a facade's, the ground's outside a room, else 0.05. */
-export function unseenCos(id: string, kind: PlaceSetDoc['kind'] = 'room'): number {
-  if (id.split('_')[0] === 'facade') return FACADE_COS
-  return isGround(id, kind) ? GROUND_COS : UNSEEN_COS
+/** D235: the place's set rack (its SetRun's) — what the server's Fill reads too; absent: the constants. */
+export type BakeRack = { unseen_cos?: number; facade_cos?: number; ground_cos?: number; coarse_texels?: number; texel_room?: number; texel_corridor?: number
+  texel_street?: number; texel_ground?: number }
+export function unseenCos(id: string, kind: PlaceSetDoc['kind'] = 'room', r: BakeRack | null = null): number {
+  if (id.split('_')[0] === 'facade') return r?.facade_cos ?? FACADE_COS
+  return isGround(id, kind) ? r?.ground_cos ?? GROUND_COS : r?.unseen_cos ?? UNSEEN_COS
+}
+/** D235: a face's texel by the set's kind — the rack's, else D143's. */
+export function texelOf(kind: PlaceSetDoc['kind'], r: BakeRack | null = null): number {
+  return (r as Record<string, number | undefined> | null)?.[`texel_${kind}`] ?? TEXEL_BY_KIND[kind]
 }
 /** D143: the texel by kind — the picture's pixel on the faces measured 1.1–1.8 cm in rooms, 4.6 in corridors, 8–12 in streets. */
 export const TEXEL_BY_KIND: Record<PlaceSetDoc['kind'], number> = { room: 0.01, corridor: 0.02, street: 0.04, ground: 0.04 }
 
 /** A baked face's coverage read back (RGBA bytes): the share of texels the picture saw at all, and the share the Fill takes. */
-export function coverageShares(px: Uint8ClampedArray | Uint8Array, unseen = UNSEEN_COS): { seen: number; bad: number } {
+export function coverageShares(px: Uint8ClampedArray | Uint8Array, unseen = UNSEEN_COS, coarse = COARSE_TEXELS, seenFrom = UNSEEN_COS): { seen: number; bad: number } {
   let seen = 0, bad = 0
   const n = px.length / 4
   for (let i = 0; i < px.length; i += 4) {
     const cos = px[i] / 255, ratio = (px[i + 1] / 255) * COVERAGE_RATIO_SCALE
-    if (cos >= UNSEEN_COS) seen++
-    if (cos < unseen || ratio > COARSE_TEXELS) bad++
+    if (cos >= seenFrom) seen++
+    if (cos < unseen || ratio > coarse) bad++
   }
   return { seen: n ? +(seen / n).toFixed(4) : 0, bad: n ? +(bad / n).toFixed(4) : 0 }
 }
 
 /** Every face of the set baked from one picture: its texture and its coverage at `texelM` (a face's side capped at `maxPx`). */
-export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048): Promise<BakedFace[]> {
+export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048, rack: BakeRack | null = null): Promise<BakedFace[]> {
   const aspect = plate.width / plate.height
   const pc = sourceCamera(cam, aspect)
   const projVP = new THREE.Matrix4().multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse)
@@ -87,7 +94,7 @@ export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: 
       const gl = r.getContext(), buf = new Uint8Array(W * H * 4)
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf)
       const coverage = await toBlob(r.domElement)
-      out.push({ id: f.id, w: f.w, h: f.h, px: [W, H], texel_m: +tx.toFixed(5), texture, coverage, ...coverageShares(buf, unseenCos(f.id, ps.kind)) })
+      out.push({ id: f.id, w: f.w, h: f.h, px: [W, H], texel_m: +tx.toFixed(5), texture, coverage, ...coverageShares(buf, unseenCos(f.id, ps.kind, rack), rack?.coarse_texels ?? COARSE_TEXELS, rack?.unseen_cos ?? UNSEEN_COS) })
       scene.remove(mesh); mesh.geometry.dispose()
     }
     return out

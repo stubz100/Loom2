@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { Help } from '../../frame/Help'
 import type { Profile } from '../../api/types'
 import { declaredDefaults, paramFields } from '../../frame/params'
+import { Rack, type RackGroups } from '../../frame/Rack'
 import { RunForm } from '../../frame/RunForm'
 import { adjustKey, useAdjustLast, type Offer } from '../../frame/adjustLast'
 import { CommandButton } from '../../frame/CommandButton'
@@ -44,6 +45,25 @@ export function SetPaintForm({ p, v, children }: { p: Profile; v: Version; child
   return <RunForm testId="set-paint-form" adjust={adjust} models={[]} model={null} onModel={() => undefined} fields={paramFields(params, PAINT)}
     values={{ fill_expand: run.fill_expand, fill_feather: run.fill_feather, clean_feather: run.clean_feather, texel_m: run.texel_m ? +(run.texel_m * 100).toFixed(1) : 0 }}
     onChange={(k, x) => keep(p, v, k === 'texel_m' ? { texel_m: Number(x) >= 0.5 ? Number(x) / 100 : null } : { [k]: x } as Partial<SetRun>)}>{children}</RunForm>
+}
+
+/** D235 (.docs/racks 00 §2): every other value the place's set jobs calculate with — the fit, the bake and Fill, the picture's letterbox,
+ *  the things — kept on the version (SetRun) at once; the next job (and the page's bake) runs with them. */
+const SET_RACK: RackGroups = [
+  ['fitting the set', ['wall_share', 'wall_far_m', 'wall_top_m', 'floor_drop_m', 'level_max_deg', 'snap_deg', 'street_width_m', 'corridor_width_m']],
+  ['sizes not seen', ['room_height_m', 'corridor_height_m', 'street_height_m', 'street_length_m', 'pavement_m']],
+  ['the bake', ['texel_room', 'texel_corridor', 'texel_street', 'texel_ground']],
+  ['what the Fill takes', ['unseen_cos', 'facade_cos', 'ground_cos', 'coarse_texels', 'fill_min', 'seam_band', 'seam_min', 'seam_max']],
+  ['the picture\'s letterbox', ['bar_min', 'bar_max', 'bar_step', 'bar_share']],
+  ['the things', ['clean_grow', 'clean_same', 'thin_step', 'thin_reach', 'far_m', 'shadow_ratio', 'shadow_side', 'shadow_reach', 'shadow_chroma', 'shadow_scale']],
+]
+
+export function SetRack({ p, v }: { p: Profile; v: Version }) {
+  const params = useSession((s) => s.capabilities?.params?.set_run)
+  const open = v.state === 'open'
+  return <Rack testId="set-rack" title="the set's calculation" params={params} groups={SET_RACK} values={runOf(v) as never} editable={open} why="the version is final"
+    onChange={(k, x) => { if (open) keep(p, v, { [k]: x } as Partial<SetRun>) }} onReset={(d) => { if (open) keep(p, v, d as Partial<SetRun>) }}
+    help="Everything the set's jobs calculate with, each at the value it runs now: how the set is fitted to the picture's depth (what counts as a wall, the floor, a street or a corridor, the snap to square), the sizes taken when the picture does not show them, the bake's texel per kind, what the Fill takes (unseen or too coarse a texel, the least worth filling, the seam's tone match), how the picture's letterbox bars are found, and the things' clean, thin parts, distance and shadows. Build the set, Bake, Fill and Clean use them at once." />
 }
 
 /** JF4 (review J12): why the last Fill cannot run again now — its place gone, its set busy (a Fill or fit still on its way), its faces gone. */

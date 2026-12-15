@@ -92,7 +92,7 @@ def ray(cam: SourceCamera, w: int, h: int, px: float, py: float) -> tuple[np.nda
     return o, d / float(np.linalg.norm(d)), 2 * tan_x / w
 
 
-def stand(cam: SourceCamera, mask: np.ndarray) -> dict[str, Any]:
+def stand(cam: SourceCamera, mask: np.ndarray, far_m: float = FAR_M) -> dict[str, Any]:
     """Where a thing stands, from its mask on the set picture: its bottom centre's ray meets the floor (y = 0), else it stands FAR_M out;
     its width and height are its pixels at that depth; it is turned to face the camera."""
     h, w = mask.shape
@@ -105,7 +105,7 @@ def stand(cam: SourceCamera, mask: np.ndarray) -> dict[str, Any]:
     if d[1] < -1e-3 and o[1] > 0:
         dist = -o[1] / d[1]
     else:
-        dist = FAR_M
+        dist = far_m                                                           # D235: the set rack's (FAR_M by default)
     base = o + d * dist
     base[1] = 0.0
     f = np.asarray(cam.target, float) - o
@@ -150,7 +150,7 @@ def keep(store: Any, documents: Any, catalogue: Any, pid: str, vid: str, name: s
     with Image.open(catalogue.abs_path(catalogue.get(picture_of(ps)))) as im:
         rgb = np.asarray(im.convert("RGB"))
     if rgb.shape[:2] == mask.shape:
-        mask = thin_parts(rgb, mask)
+        mask = thin_parts(rgb, mask, _run(store, pid, vid))
     tmp = catalogue.ws.temp_dir / "things" / f"{new_id('msk')}.png"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.where(mask, 255, 0).astype(np.uint8), "L").save(tmp, "PNG")
@@ -159,7 +159,7 @@ def keep(store: Any, documents: Any, catalogue: Any, pid: str, vid: str, name: s
                                                        prompt_text=label, params={"profile_id": pid, "version": vid, "thing": label, "points": points},
                                                        origin=_mine(pid, vid)))
     crec = card(catalogue, picture_of(ps), mask, _mine(pid, vid))
-    t = PlaceThing(name=label, mask_asset_id=mrec.id, card_asset_id=crec.id, points=points, **stand(ps.sources[0].camera, mask))
+    t = PlaceThing(name=label, mask_asset_id=mrec.id, card_asset_id=crec.id, points=points, **stand(ps.sources[0].camera, mask, getattr(_run(store, pid, vid), "far_m", FAR_M)))
     p = _put(store, pid, vid, lambda x: x.things.append(t))
     return p, t, [mrec, crec]
 
@@ -178,16 +178,26 @@ def clicked(mask: np.ndarray, points: list[dict[str, int]]) -> np.ndarray:
     return _reach(seed, mask) if seed.any() else mask
 
 
-def thin_parts(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
+def _run(store: Any, pid: str, vid: str) -> Any:
+    """D235: the place version's set rack (its SetRun), None when it cannot be read (the constants then)."""
+    try:
+        from .story import set_run
+        p = store.profile(pid)
+        return set_run(p.version(vid)) if p is not None else None
+    except (KeyError, ValueError):
+        return None
+
+
+def thin_parts(rgb: np.ndarray, mask: np.ndarray, run: Any = None) -> np.ndarray:
     """What SAM 3 leaves out of a thing (E57): its thin parts — a mast, a yard, an aerial, 2–3 px at the set picture's size, which a click
     on them does not add — as the pixels standing THIN_STEP off their 9 px median that are connected to the mask, within THIN_REACH of
     the thing's height of it. Left out, the clean leaves the mast standing and the Fill paints a ferry back around it."""
     from .set_things import _grow, _reach
     grey = rgb.astype(np.float32).mean(2)
     med = np.asarray(Image.fromarray(grey.astype(np.uint8)).filter(ImageFilter.MedianFilter(9))).astype(np.float32)
-    thin = np.abs(grey - med) > THIN_STEP
+    thin = np.abs(grey - med) > (getattr(run, "thin_step", THIN_STEP) if run is not None else THIN_STEP)
     ys = np.nonzero(mask)[0]
-    near = _grow(mask, max(16, int(THIN_REACH * (int(ys.max()) - int(ys.min()) + 1))))
+    near = _grow(mask, max(16, int((getattr(run, "thin_reach", THIN_REACH) if run is not None else THIN_REACH) * (int(ys.max()) - int(ys.min()) + 1))))
     return mask | _reach(_grow(mask, 1) & thin, (thin | mask) & near)
 
 
@@ -329,7 +339,8 @@ def prepare_clean(store: Any, documents: Any, catalogue: Any, pid: str, vid: str
         if m.shape != union.shape:
             raise ValueError(f"{t.name}'s mask ({m.shape[1]}×{m.shape[0]}) does not fit the set picture ({od.doc.w}×{od.doc.h})")
         union |= m
-    grown = np.asarray(Image.fromarray(np.where(union, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * CLEAN_GROW + 1))) > 127
+    grow = int(getattr(_run(store, pid, vid), "clean_grow", CLEAN_GROW))      # D235: the set rack's
+    grown = np.asarray(Image.fromarray(np.where(union, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * grow + 1))) > 127
     od.selection = np.where(grown, 255, 0).astype(np.uint8)
     od.doc.has_selection = True
     od.dirty = True
@@ -371,7 +382,7 @@ def clean_landed(q: Any, job: Any, od: Any) -> Any | None:
         return clean_failed(q, job)
     merged = od.flatten()
     moved = same_as_picked(q.catalogue, ps, tids, merged)
-    if moved is not None and moved < CLEAN_SAME:
+    if moved is not None and moved < getattr(_run(store, pid, vid), "clean_same", CLEAN_SAME):   # D235
         why = f"the clean painted the things back (their pixels moved {moved:.1f} of 255) — Clean again ▶ tries another seed"
         job.log_tail.append(why)
         p = clean_failed(q, job)
@@ -429,12 +440,12 @@ def clean_failed(q: Any, job: Any) -> Any | None:
         return None
 
 
-def keep_fill(filled: np.ndarray, bake: np.ndarray, cov: np.ndarray, fid: str, kind: str) -> np.ndarray:
+def keep_fill(filled: np.ndarray, bake: np.ndarray, cov: np.ndarray, fid: str, kind: str, run: Any = None) -> np.ndarray:
     """A face baked again from the cleaned picture keeps its Fill: the new bake where the picture sees it well (the thing gone from it), the
     Fill where the Fill painted (`fill_mask` of the coverage) and wherever the bake is unseen."""
     from .place_sets import fill_mask, unseen_cos
     out = np.ascontiguousarray(bake[..., :3]).copy()
-    take = fill_mask(cov, unseen_cos(fid, kind)) | (bake[..., 3] < 255)
+    take = fill_mask(cov, unseen_cos(fid, kind, run), getattr(run, "coarse_texels", 2.0) if run is not None else 2.0) | (bake[..., 3] < 255)   # D235
     out[take] = filled[..., :3][take]
     return out
 
@@ -448,7 +459,7 @@ def _root(catalogue: Any, aid: str) -> str:
     return aid
 
 
-def restand(catalogue: Any, keep: PlaceSet | None, new: PlaceSet) -> PlaceSet:
+def restand(catalogue: Any, keep: PlaceSet | None, new: PlaceSet, run: Any = None) -> PlaceSet:
     """A set fitted again keeps the things picked on the picture it was fitted to (cleaned or not), each stood again under the new camera;
     none is cleaned from the picture it now has (the things' document is made again from it). A thing picked on another picture goes."""
     if keep is None or not keep.things or not new.sources:
@@ -458,7 +469,7 @@ def restand(catalogue: Any, keep: PlaceSet | None, new: PlaceSet) -> PlaceSet:
         try:
             if _root(catalogue, _picked_on(catalogue, keep, t)) != root:
                 continue
-            things.append(t.model_copy(update={**stand(cam, _mask(catalogue, t)), "cleaned": False}))
+            things.append(t.model_copy(update={**stand(cam, _mask(catalogue, t), getattr(run, "far_m", FAR_M) if run is not None else FAR_M), "cleaned": False}))
         except Exception:  # noqa: BLE001 — a mask gone from the Catalogue: the thing goes with it
             continue
     return new.model_copy(update={"things": things})

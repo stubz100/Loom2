@@ -29500,6 +29500,58 @@
       "SetRun-Input": {
         "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its\nloop went with D173's crowd — a record that kept them reads without them.",
         "properties": {
+          "bar_max": {
+            "default": 0.2,
+            "description": "… and at most this share (20 %).",
+            "loom": {
+              "label": "bar to",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Bar Max",
+            "type": "number"
+          },
+          "bar_min": {
+            "default": 0.03,
+            "description": "A band from the picture's edge at least this share of its height can be a letterbox bar (3 %).",
+            "loom": {
+              "label": "bar from",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Bar Min",
+            "type": "number"
+          },
+          "bar_share": {
+            "default": 0.9,
+            "description": "… in this share of the columns, on one row (90 %).",
+            "loom": {
+              "label": "bar edge share",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bar Share",
+            "type": "number"
+          },
+          "bar_step": {
+            "default": 8.0,
+            "description": "The brightness step across a bar's edge, column by column (8 of 255).",
+            "loom": {
+              "label": "bar edge step",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Bar Step",
+            "type": "number"
+          },
           "clean_feather": {
             "default": 8,
             "description": "The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).",
@@ -29512,6 +29564,74 @@
             "title": "Clean Feather",
             "type": "integer"
           },
+          "clean_grow": {
+            "default": 14,
+            "description": "A thing's removal mask grown over its soft edge and contact shadow (14 px, E28b).",
+            "loom": {
+              "label": "clean mask grown",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Clean Grow",
+            "type": "integer"
+          },
+          "clean_same": {
+            "default": 8.0,
+            "description": "A clean whose things' pixels moved less than this (mean, of 255) painted them back (8, E58).",
+            "loom": {
+              "label": "clean painted back under",
+              "more": true,
+              "step": 0.5
+            },
+            "maximum": 255.0,
+            "minimum": 0.0,
+            "title": "Clean Same",
+            "type": "number"
+          },
+          "coarse_texels": {
+            "default": 2.0,
+            "description": "A texel seen through a picture pixel wider than this many texels is the Fill's too (2).",
+            "loom": {
+              "label": "too coarse over",
+              "more": true,
+              "step": 0.5
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Coarse Texels",
+            "type": "number"
+          },
+          "corridor_height_m": {
+            "default": 2.6,
+            "description": "A corridor's height when the picture does not show it (2.6 m).",
+            "loom": {
+              "label": "a corridor's height",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 30.0,
+            "minimum": 1.5,
+            "title": "Corridor Height M",
+            "type": "number"
+          },
+          "corridor_width_m": {
+            "default": 3.2,
+            "description": "Two walls at most this far apart, running ahead, make a corridor (3.2 m).",
+            "loom": {
+              "label": "corridor up to",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Corridor Width M",
+            "type": "number"
+          },
           "decimation": {
             "default": 2,
             "description": "Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.",
@@ -29523,6 +29643,33 @@
             "minimum": 1.0,
             "title": "Decimation",
             "type": "integer"
+          },
+          "facade_cos": {
+            "default": 0.7,
+            "description": "A street front's texel under this cosine is the Fill's too: its stalls, steps and awnings stand out from it (0.7, D170).",
+            "loom": {
+              "label": "a facade unseen under",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Facade Cos",
+            "type": "number"
+          },
+          "far_m": {
+            "default": 40.0,
+            "description": "A thing whose bottom is above the horizon stands this far out along its ray (40 m).",
+            "loom": {
+              "label": "far away at",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Far M",
+            "type": "number"
           },
           "fill_expand": {
             "default": 6,
@@ -29548,6 +29695,46 @@
             "title": "Fill Feather",
             "type": "integer"
           },
+          "fill_min": {
+            "default": 0.002,
+            "description": "A face with less than this share to fill keeps its bake (0.2 %).",
+            "loom": {
+              "label": "worth a Fill from",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Fill Min",
+            "type": "number"
+          },
+          "floor_drop_m": {
+            "default": 0.5,
+            "description": "A floor nearer under the camera than this is a misread band of wall; the lowest points are tried instead (0.5 m).",
+            "loom": {
+              "label": "floor's least drop",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Floor Drop M",
+            "type": "number"
+          },
+          "ground_cos": {
+            "default": 0.35,
+            "description": "Outside a room, the ground's texel under this cosine is the Fill's too: what stands on it lies on it as a smear (0.35, D172).",
+            "loom": {
+              "label": "the ground unseen under",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Ground Cos",
+            "type": "number"
+          },
           "lens_deg": {
             "anyOf": [
               {
@@ -29566,6 +29753,34 @@
               "step": 1
             },
             "title": "Lens Deg"
+          },
+          "level_max_deg": {
+            "default": 25.0,
+            "description": "A floor steeper than this is not one (a wall, a slope): the set is not fitted to it (25°).",
+            "loom": {
+              "label": "steepest floor",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Level Max Deg",
+            "type": "number"
+          },
+          "pavement_m": {
+            "default": 2.0,
+            "description": "A street's pavement's width each side (2 m).",
+            "loom": {
+              "label": "pavement",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Pavement M",
+            "type": "number"
           },
           "relief": {
             "default": "cut",
@@ -29592,6 +29807,212 @@
             "title": "Relief",
             "type": "string"
           },
+          "room_height_m": {
+            "default": 3.0,
+            "description": "A room's height when the picture does not show its ceiling (3 m).",
+            "loom": {
+              "label": "a room's height",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 30.0,
+            "minimum": 1.5,
+            "title": "Room Height M",
+            "type": "number"
+          },
+          "seam_band": {
+            "default": 12,
+            "description": "A face filled in part: its fill's tone matched to the seen part's within this many pixels of the seam (12, D179).",
+            "loom": {
+              "label": "seam band",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Seam Band",
+            "type": "integer"
+          },
+          "seam_max": {
+            "default": 0.98,
+            "description": "… and at most this (98 %; a face filled whole has no seam).",
+            "loom": {
+              "label": "seam matched to",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seam Max",
+            "type": "number"
+          },
+          "seam_min": {
+            "default": 0.02,
+            "description": "… when the share filled is at least this (2 %)",
+            "loom": {
+              "label": "seam matched from",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seam Min",
+            "type": "number"
+          },
+          "shadow_chroma": {
+            "default": 0.12,
+            "description": "How far a shadow's colour may stray from the surface it falls on (0.12).",
+            "loom": {
+              "label": "shadow colour",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Shadow Chroma",
+            "type": "number"
+          },
+          "shadow_ratio": {
+            "default": 0.72,
+            "description": "A shadow is the surface at most this bright against the same surface lit round it (0.72, D124).",
+            "loom": {
+              "label": "shadow darker than",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.1,
+            "title": "Shadow Ratio",
+            "type": "number"
+          },
+          "shadow_reach": {
+            "default": 0.9,
+            "description": "How far a thing's shadow may reach from it, a share of the thing's width (0.9).",
+            "loom": {
+              "label": "shadow reach",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Shadow Reach",
+            "type": "number"
+          },
+          "shadow_scale": {
+            "default": 640,
+            "description": "The shadow search runs on the picture this wide (640 px).",
+            "loom": {
+              "label": "shadow search width",
+              "more": true,
+              "step": 32,
+              "unit": "px"
+            },
+            "maximum": 4096.0,
+            "minimum": 128.0,
+            "title": "Shadow Scale",
+            "type": "integer"
+          },
+          "shadow_side": {
+            "default": 1.5,
+            "description": "One side's dark this many times the other's tells where the light comes from (1.5).",
+            "loom": {
+              "label": "shadow side",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Shadow Side",
+            "type": "number"
+          },
+          "snap_deg": {
+            "default": 15.0,
+            "description": "A wall within this of the square axes is taken as square (15°).",
+            "loom": {
+              "label": "square snap",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "title": "Snap Deg",
+            "type": "number"
+          },
+          "street_height_m": {
+            "default": 9.0,
+            "description": "A street's fronts' height when the picture does not show their tops (9 m).",
+            "loom": {
+              "label": "a street's height",
+              "more": true,
+              "step": 0.5,
+              "unit": "m"
+            },
+            "maximum": 100.0,
+            "minimum": 2.0,
+            "title": "Street Height M",
+            "type": "number"
+          },
+          "street_length_m": {
+            "default": 30.0,
+            "description": "How long a street is made, two thirds ahead of the camera (30 m).",
+            "loom": {
+              "label": "a street's length",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 500.0,
+            "minimum": 5.0,
+            "title": "Street Length M",
+            "type": "number"
+          },
+          "street_width_m": {
+            "default": 5.0,
+            "description": "Two walls at least this far apart make a street (5 m).",
+            "loom": {
+              "label": "street from",
+              "more": true,
+              "step": 0.5,
+              "unit": "m"
+            },
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Street Width M",
+            "type": "number"
+          },
+          "texel_corridor": {
+            "default": 0.02,
+            "description": "… on a corridor's (2 cm).",
+            "loom": {
+              "label": "corridor texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Corridor",
+            "type": "number"
+          },
+          "texel_ground": {
+            "default": 0.04,
+            "description": "… on open ground's (4 cm).",
+            "loom": {
+              "label": "ground texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Ground",
+            "type": "number"
+          },
           "texel_m": {
             "anyOf": [
               {
@@ -29612,6 +30033,116 @@
               "unit": "cm"
             },
             "title": "Texel M"
+          },
+          "texel_room": {
+            "default": 0.01,
+            "description": "The bake's texture pixel on a room's faces when the bake texel is 0 (1 cm).",
+            "loom": {
+              "label": "room texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Room",
+            "type": "number"
+          },
+          "texel_street": {
+            "default": 0.04,
+            "description": "… on a street's (4 cm).",
+            "loom": {
+              "label": "street texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Street",
+            "type": "number"
+          },
+          "thin_reach": {
+            "default": 0.4,
+            "description": "… within this share of the thing's height of its mask (0.4).",
+            "loom": {
+              "label": "thin part reach",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Thin Reach",
+            "type": "number"
+          },
+          "thin_step": {
+            "default": 25.0,
+            "description": "A thin part stands this many grey levels off its 9 px median (25, E57: a mast against fog).",
+            "loom": {
+              "label": "thin part step",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 255.0,
+            "minimum": 0.0,
+            "title": "Thin Step",
+            "type": "number"
+          },
+          "unseen_cos": {
+            "default": 0.05,
+            "description": "A face's texel the picture sees at a cosine under this is unseen: the Fill paints it (0.05).",
+            "loom": {
+              "label": "unseen under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Unseen Cos",
+            "type": "number"
+          },
+          "wall_far_m": {
+            "default": 25.0,
+            "description": "A vertical plane farther than this is a backdrop — hills, a skyline (25 m; E38 read the field's hills as 70 m walls).",
+            "loom": {
+              "label": "wall at most",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Wall Far M",
+            "type": "number"
+          },
+          "wall_share": {
+            "default": 0.03,
+            "description": "A vertical plane holding fewer than this share of the standing points is clutter, not a wall (3 %).",
+            "loom": {
+              "label": "wall's least share",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Wall Share",
+            "type": "number"
+          },
+          "wall_top_m": {
+            "default": 1.8,
+            "description": "A vertical plane ending lower is furniture or a fence, not a wall (1.8 m).",
+            "loom": {
+              "label": "wall's lowest top",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Wall Top M",
+            "type": "number"
           },
           "words": {
             "additionalProperties": {
@@ -29631,6 +30162,58 @@
       "SetRun-Output": {
         "description": "RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before\nthere is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own\nreading of the lens (D120, D143); a Fill's expand 6 and feather 8 (W21); the clean's feather 8 (E57). D213: a crowd's refine and its\nloop went with D173's crowd — a record that kept them reads without them.",
         "properties": {
+          "bar_max": {
+            "default": 0.2,
+            "description": "… and at most this share (20 %).",
+            "loom": {
+              "label": "bar to",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Bar Max",
+            "type": "number"
+          },
+          "bar_min": {
+            "default": 0.03,
+            "description": "A band from the picture's edge at least this share of its height can be a letterbox bar (3 %).",
+            "loom": {
+              "label": "bar from",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Bar Min",
+            "type": "number"
+          },
+          "bar_share": {
+            "default": 0.9,
+            "description": "… in this share of the columns, on one row (90 %).",
+            "loom": {
+              "label": "bar edge share",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bar Share",
+            "type": "number"
+          },
+          "bar_step": {
+            "default": 8.0,
+            "description": "The brightness step across a bar's edge, column by column (8 of 255).",
+            "loom": {
+              "label": "bar edge step",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Bar Step",
+            "type": "number"
+          },
           "clean_feather": {
             "default": 8,
             "description": "The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).",
@@ -29643,6 +30226,74 @@
             "title": "Clean Feather",
             "type": "integer"
           },
+          "clean_grow": {
+            "default": 14,
+            "description": "A thing's removal mask grown over its soft edge and contact shadow (14 px, E28b).",
+            "loom": {
+              "label": "clean mask grown",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Clean Grow",
+            "type": "integer"
+          },
+          "clean_same": {
+            "default": 8.0,
+            "description": "A clean whose things' pixels moved less than this (mean, of 255) painted them back (8, E58).",
+            "loom": {
+              "label": "clean painted back under",
+              "more": true,
+              "step": 0.5
+            },
+            "maximum": 255.0,
+            "minimum": 0.0,
+            "title": "Clean Same",
+            "type": "number"
+          },
+          "coarse_texels": {
+            "default": 2.0,
+            "description": "A texel seen through a picture pixel wider than this many texels is the Fill's too (2).",
+            "loom": {
+              "label": "too coarse over",
+              "more": true,
+              "step": 0.5
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Coarse Texels",
+            "type": "number"
+          },
+          "corridor_height_m": {
+            "default": 2.6,
+            "description": "A corridor's height when the picture does not show it (2.6 m).",
+            "loom": {
+              "label": "a corridor's height",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 30.0,
+            "minimum": 1.5,
+            "title": "Corridor Height M",
+            "type": "number"
+          },
+          "corridor_width_m": {
+            "default": 3.2,
+            "description": "Two walls at most this far apart, running ahead, make a corridor (3.2 m).",
+            "loom": {
+              "label": "corridor up to",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Corridor Width M",
+            "type": "number"
+          },
           "decimation": {
             "default": 2,
             "description": "Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.",
@@ -29654,6 +30305,33 @@
             "minimum": 1.0,
             "title": "Decimation",
             "type": "integer"
+          },
+          "facade_cos": {
+            "default": 0.7,
+            "description": "A street front's texel under this cosine is the Fill's too: its stalls, steps and awnings stand out from it (0.7, D170).",
+            "loom": {
+              "label": "a facade unseen under",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Facade Cos",
+            "type": "number"
+          },
+          "far_m": {
+            "default": 40.0,
+            "description": "A thing whose bottom is above the horizon stands this far out along its ray (40 m).",
+            "loom": {
+              "label": "far away at",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Far M",
+            "type": "number"
           },
           "fill_expand": {
             "default": 6,
@@ -29679,6 +30357,46 @@
             "title": "Fill Feather",
             "type": "integer"
           },
+          "fill_min": {
+            "default": 0.002,
+            "description": "A face with less than this share to fill keeps its bake (0.2 %).",
+            "loom": {
+              "label": "worth a Fill from",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Fill Min",
+            "type": "number"
+          },
+          "floor_drop_m": {
+            "default": 0.5,
+            "description": "A floor nearer under the camera than this is a misread band of wall; the lowest points are tried instead (0.5 m).",
+            "loom": {
+              "label": "floor's least drop",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Floor Drop M",
+            "type": "number"
+          },
+          "ground_cos": {
+            "default": 0.35,
+            "description": "Outside a room, the ground's texel under this cosine is the Fill's too: what stands on it lies on it as a smear (0.35, D172).",
+            "loom": {
+              "label": "the ground unseen under",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Ground Cos",
+            "type": "number"
+          },
           "lens_deg": {
             "anyOf": [
               {
@@ -29697,6 +30415,34 @@
               "step": 1
             },
             "title": "Lens Deg"
+          },
+          "level_max_deg": {
+            "default": 25.0,
+            "description": "A floor steeper than this is not one (a wall, a slope): the set is not fitted to it (25°).",
+            "loom": {
+              "label": "steepest floor",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Level Max Deg",
+            "type": "number"
+          },
+          "pavement_m": {
+            "default": 2.0,
+            "description": "A street's pavement's width each side (2 m).",
+            "loom": {
+              "label": "pavement",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Pavement M",
+            "type": "number"
           },
           "relief": {
             "default": "cut",
@@ -29723,6 +30469,212 @@
             "title": "Relief",
             "type": "string"
           },
+          "room_height_m": {
+            "default": 3.0,
+            "description": "A room's height when the picture does not show its ceiling (3 m).",
+            "loom": {
+              "label": "a room's height",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 30.0,
+            "minimum": 1.5,
+            "title": "Room Height M",
+            "type": "number"
+          },
+          "seam_band": {
+            "default": 12,
+            "description": "A face filled in part: its fill's tone matched to the seen part's within this many pixels of the seam (12, D179).",
+            "loom": {
+              "label": "seam band",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Seam Band",
+            "type": "integer"
+          },
+          "seam_max": {
+            "default": 0.98,
+            "description": "… and at most this (98 %; a face filled whole has no seam).",
+            "loom": {
+              "label": "seam matched to",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seam Max",
+            "type": "number"
+          },
+          "seam_min": {
+            "default": 0.02,
+            "description": "… when the share filled is at least this (2 %)",
+            "loom": {
+              "label": "seam matched from",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Seam Min",
+            "type": "number"
+          },
+          "shadow_chroma": {
+            "default": 0.12,
+            "description": "How far a shadow's colour may stray from the surface it falls on (0.12).",
+            "loom": {
+              "label": "shadow colour",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Shadow Chroma",
+            "type": "number"
+          },
+          "shadow_ratio": {
+            "default": 0.72,
+            "description": "A shadow is the surface at most this bright against the same surface lit round it (0.72, D124).",
+            "loom": {
+              "label": "shadow darker than",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.1,
+            "title": "Shadow Ratio",
+            "type": "number"
+          },
+          "shadow_reach": {
+            "default": 0.9,
+            "description": "How far a thing's shadow may reach from it, a share of the thing's width (0.9).",
+            "loom": {
+              "label": "shadow reach",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Shadow Reach",
+            "type": "number"
+          },
+          "shadow_scale": {
+            "default": 640,
+            "description": "The shadow search runs on the picture this wide (640 px).",
+            "loom": {
+              "label": "shadow search width",
+              "more": true,
+              "step": 32,
+              "unit": "px"
+            },
+            "maximum": 4096.0,
+            "minimum": 128.0,
+            "title": "Shadow Scale",
+            "type": "integer"
+          },
+          "shadow_side": {
+            "default": 1.5,
+            "description": "One side's dark this many times the other's tells where the light comes from (1.5).",
+            "loom": {
+              "label": "shadow side",
+              "more": true,
+              "step": 0.1
+            },
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Shadow Side",
+            "type": "number"
+          },
+          "snap_deg": {
+            "default": 15.0,
+            "description": "A wall within this of the square axes is taken as square (15°).",
+            "loom": {
+              "label": "square snap",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "title": "Snap Deg",
+            "type": "number"
+          },
+          "street_height_m": {
+            "default": 9.0,
+            "description": "A street's fronts' height when the picture does not show their tops (9 m).",
+            "loom": {
+              "label": "a street's height",
+              "more": true,
+              "step": 0.5,
+              "unit": "m"
+            },
+            "maximum": 100.0,
+            "minimum": 2.0,
+            "title": "Street Height M",
+            "type": "number"
+          },
+          "street_length_m": {
+            "default": 30.0,
+            "description": "How long a street is made, two thirds ahead of the camera (30 m).",
+            "loom": {
+              "label": "a street's length",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 500.0,
+            "minimum": 5.0,
+            "title": "Street Length M",
+            "type": "number"
+          },
+          "street_width_m": {
+            "default": 5.0,
+            "description": "Two walls at least this far apart make a street (5 m).",
+            "loom": {
+              "label": "street from",
+              "more": true,
+              "step": 0.5,
+              "unit": "m"
+            },
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Street Width M",
+            "type": "number"
+          },
+          "texel_corridor": {
+            "default": 0.02,
+            "description": "… on a corridor's (2 cm).",
+            "loom": {
+              "label": "corridor texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Corridor",
+            "type": "number"
+          },
+          "texel_ground": {
+            "default": 0.04,
+            "description": "… on open ground's (4 cm).",
+            "loom": {
+              "label": "ground texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Ground",
+            "type": "number"
+          },
           "texel_m": {
             "anyOf": [
               {
@@ -29743,6 +30695,116 @@
               "unit": "cm"
             },
             "title": "Texel M"
+          },
+          "texel_room": {
+            "default": 0.01,
+            "description": "The bake's texture pixel on a room's faces when the bake texel is 0 (1 cm).",
+            "loom": {
+              "label": "room texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Room",
+            "type": "number"
+          },
+          "texel_street": {
+            "default": 0.04,
+            "description": "… on a street's (4 cm).",
+            "loom": {
+              "label": "street texel",
+              "more": true,
+              "scale": 100,
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.002,
+            "title": "Texel Street",
+            "type": "number"
+          },
+          "thin_reach": {
+            "default": 0.4,
+            "description": "… within this share of the thing's height of its mask (0.4).",
+            "loom": {
+              "label": "thin part reach",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Thin Reach",
+            "type": "number"
+          },
+          "thin_step": {
+            "default": 25.0,
+            "description": "A thin part stands this many grey levels off its 9 px median (25, E57: a mast against fog).",
+            "loom": {
+              "label": "thin part step",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 255.0,
+            "minimum": 0.0,
+            "title": "Thin Step",
+            "type": "number"
+          },
+          "unseen_cos": {
+            "default": 0.05,
+            "description": "A face's texel the picture sees at a cosine under this is unseen: the Fill paints it (0.05).",
+            "loom": {
+              "label": "unseen under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Unseen Cos",
+            "type": "number"
+          },
+          "wall_far_m": {
+            "default": 25.0,
+            "description": "A vertical plane farther than this is a backdrop — hills, a skyline (25 m; E38 read the field's hills as 70 m walls).",
+            "loom": {
+              "label": "wall at most",
+              "more": true,
+              "step": 1,
+              "unit": "m"
+            },
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Wall Far M",
+            "type": "number"
+          },
+          "wall_share": {
+            "default": 0.03,
+            "description": "A vertical plane holding fewer than this share of the standing points is clutter, not a wall (3 %).",
+            "loom": {
+              "label": "wall's least share",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Wall Share",
+            "type": "number"
+          },
+          "wall_top_m": {
+            "default": 1.8,
+            "description": "A vertical plane ending lower is furniture or a fence, not a wall (1.8 m).",
+            "loom": {
+              "label": "wall's lowest top",
+              "more": true,
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Wall Top M",
+            "type": "number"
           },
           "words": {
             "additionalProperties": {
@@ -29764,7 +30826,46 @@
           "fill_feather",
           "clean_feather",
           "texel_m",
-          "words"
+          "words",
+          "wall_share",
+          "wall_far_m",
+          "wall_top_m",
+          "floor_drop_m",
+          "snap_deg",
+          "street_width_m",
+          "corridor_width_m",
+          "room_height_m",
+          "corridor_height_m",
+          "street_height_m",
+          "street_length_m",
+          "pavement_m",
+          "level_max_deg",
+          "texel_room",
+          "texel_corridor",
+          "texel_street",
+          "texel_ground",
+          "unseen_cos",
+          "facade_cos",
+          "ground_cos",
+          "coarse_texels",
+          "fill_min",
+          "seam_band",
+          "seam_min",
+          "seam_max",
+          "bar_min",
+          "bar_max",
+          "bar_step",
+          "bar_share",
+          "clean_grow",
+          "shadow_ratio",
+          "shadow_side",
+          "shadow_reach",
+          "shadow_scale",
+          "shadow_chroma",
+          "far_m",
+          "clean_same",
+          "thin_step",
+          "thin_reach"
         ],
         "title": "SetRun",
         "type": "object"

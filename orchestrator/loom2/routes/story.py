@@ -762,7 +762,7 @@ async def _place(svc, pid: str, vid: str) -> tuple[Any, Any]:
     return p, v
 
 
-def _bars(path: Path) -> tuple[int, int]:
+def _bars(path: Path, run: Any = None) -> tuple[int, int]:
     """W65: a picture's letterbox bars in its own pixels (measured on a 256-wide copy)."""
     import numpy as np
     from PIL import Image
@@ -771,7 +771,7 @@ def _bars(path: Path) -> tuple[int, int]:
     with Image.open(path) as im:
         w, h = im.size
         small = im.convert("RGB").resize((256, max(1, round(256 * h / w))), Image.Resampling.BOX)
-    top, bottom = letterbox(np.asarray(small))
+    top, bottom = letterbox(np.asarray(small), run)                           # D235: the set's rack
     k = h / small.height
     return round(top * k), round(bottom * k)
 
@@ -792,7 +792,7 @@ async def profile_set_fit(svc: Svc, pid: str, vid: str, body: SetFitBody):
     rec = await asyncio.to_thread(cat.get, source)
     if rec is None or rec.trashed_at is not None or rec.kind != "image":
         raise HTTPException(422, "the set picture must be an image in the Catalogue")
-    top, bottom = await asyncio.to_thread(_bars, cat.abs_path(rec))
+    top, bottom = await asyncio.to_thread(_bars, cat.abs_path(rec), set_run(v))
     if top or bottom:                                                     # W65: the bars would be projected into every plate
         raise HTTPException(422, f"the set picture is letterboxed — black bars of {top} px at the top and {bottom} px at the bottom (a Look's "
                                  "'cinematic' or 'widescreen' words do it); they would be projected into every plate: make it again, or pick another")
@@ -948,7 +948,7 @@ async def profile_set_bake(svc: Svc, pid: str, vid: str, body: SetBake):
             return None
         path = ws.temp_dir / "set_fills" / f"{new_id('sfill')}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(keep_fill(filled, bake, cv, fid, ps.kind)).save(path, "PNG")
+        Image.fromarray(keep_fill(filled, bake, cv, fid, ps.kind, set_run(v))).save(path, "PNG")
         return cat.make_thumbs(cat.ingest_file(path, kind="image", move=True, suite="story", lineage_kind="set-fill", parents=[bake_id, old.id],
                                                params={**params, "kept_from": old.id}, origin=mine))
 
@@ -1005,7 +1005,7 @@ async def profile_set_fill(svc: Svc, pid: str, vid: str, body: SetFillBody):
         ws, _, _ = svc.require_project()
         for fid in stale:
             await asyncio.to_thread(StoryStore(ws).update_face, pid, vid, fid, fill_job_id=None)
-    order = fill_order(ps, body.faces)
+    order = fill_order(ps, body.faces, set_run(v))
     if not order:
         raise HTTPException(422, "nothing to fill: every face the picture did not see well is filled")
     try:

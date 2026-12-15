@@ -20046,3 +20046,17 @@ No GPU job.
   rebuilds (FlowCanvas `onNodesChange` → selectNode → selectShot), which would put the earlier shot back; to look at with the
   failing run's error context the next time it trips.
 - proto01_rig 02's status says what is built (SB1–SB5, D232–D234); the author's look owed.
+
+## 2026-12-15 15:14 — D235: the set's calculation in a rack (.docs/racks 00 §2)
+
+The author: finish what we started, then more racks — World › places first. 39 fixed values of a place's set jobs are SetRun fields
+(declared, defaults the constants, kept on the place's version): fitting the set (wall share, far, lowest top, the floor's least drop
+and steepest, the square snap, street and corridor widths — set_fit.fit_set via `_rack`, relief.floor_fit's level_max_deg), the sizes
+not seen (room / corridor / street heights, a street's length and pavement), the bake's texel per kind (place_sets.texel_of and the
+page's setBake.texelOf), what the Fill takes (unseen, facade and ground cosines, too coarse, worth a Fill, the seam's band and span —
+unseen_cos, fill_mask, fill_order, prepare_fill, seam_match, keep_fill and the page's coverageShares), the picture's letterbox (the
+set picture's route) and the things (place_things' clean growth, clean-back threshold, thin parts, far distance; set_things' shadows
+through the place a stage picture set is bound to). The rack (*the set's calculation*) sits under the set's paint form. A new doc,
+.docs/racks/00-racks.md, lists every rack. Checks: offline 1168 under full and open (test_set_rack_d235: the defaults are the
+constants; the fit, the bake, the Fill, the seam, the letterbox and the things each follow the rack), Vitest 956 (setRackD235),
+typecheck/build/lint, the audits and the API contract clean; the place e2e scenarios 6/6 alone. No GPU job.

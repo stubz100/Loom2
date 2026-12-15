@@ -1,0 +1,46 @@
+# Racks · every value a one-click utility calculates with, open to the author
+
+Status: **D233–D235 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
+where all settings got templated and hard coded into the application. We need to open up the settings of all these "one-click"
+utilities!* — and after the skeleton's: *move on to creating other racks*.
+
+## 1. What a rack is
+
+- **One component** (`frontend/src/frame/Rack.tsx`): a fold under a utility's run form, its values in named groups, each row a run-form
+  row drawn from the server's declaration (label, range, the reason behind the ?). The fold says how many values differ from the
+  defaults; *defaults* puts them all back.
+- **The values are fields of the settings record the utility already keeps** (FitSettings, GuideSettings, the shell rig, SetRun),
+  declared once (`params.p`), kept on the thing at once (no save step, D191), read by the job and by the page.
+- **Every default is the constant it replaces** (T8), and a test says so: a thing whose rack is never opened runs as before.
+- **What stays fixed**: encodings between the page and the server (the coverage's green × 8), schema numbers, file formats.
+
+| Rack | Where | Decision |
+| --- | --- | --- |
+| the calculation (Fit the body, Fit again) | Clay › Skeleton, under the fit's form | D233 |
+| reading the hands closer | Clay › Skeleton, under the fit's rack | D234 |
+| the lens and the hands' fit (the guide) | Clay › Skeleton, *The guide* | D234 |
+| the automatic weights (the shell) | Clay › Skeleton › Shell, the Inspector | D234 |
+| the set's calculation | World › a place › its set, under the paint form | D235 |
+
+The skeleton's racks are written up in proto01_rig 02 §12–§13.
+
+## 2. D235: the set's calculation
+
+| Group | Values (default) | Where it runs |
+| --- | --- | --- |
+| fitting the set | a wall's least share of the standing points (3 %), its farthest (25 m), its lowest top (1.8 m); the floor's least drop under the camera (0.5 m) and steepest (25°); the square snap (15°); a street from (5 m), a corridor up to (3.2 m) | `set_fit.fit_set`, `relief.floor_fit` |
+| sizes not seen | a room's, a corridor's, a street's height (3, 2.6, 9 m); a street's length (30 m) and pavement (2 m) | `set_fit.fit_set` |
+| the bake | the texel of a room, a corridor, a street, open ground (1, 2, 4, 4 cm) when the form's texel is 0 | `place_sets.texel_of`; the page's `setBake.texelOf` |
+| what the Fill takes | unseen under (0.05), a facade's (0.7), the ground's outside a room (0.35), too coarse over (2 texels), worth a Fill from (0.2 %), the seam's band (12 px) and the share filled it matches (2–98 %) | `place_sets.unseen_cos`, `fill_mask`, `fill_order`, `prepare_fill`, `seam_match`; `place_things.keep_fill`; the page's `coverageShares` |
+| the picture's letterbox | a bar from / to (3 %, 20 % of the height), its edge's step (8) and share of columns (90 %) | `place_sets.letterbox` (the set picture's route) |
+| the things | the clean mask's growth (14 px), a clean painted back under (8 of 255), a thin part's step and reach (25, 0.4), far away at (40 m), the shadows' ratio, side, reach, colour and search width (0.72, 1.5, 0.9, 0.12, 640 px) | `place_things` (keep, stand, restand, clean), `set_things` (a stage picture set bound to a place) |
+
+The page's bake and the server's Fill read the same values (the bake's *bad* share decides which faces the Fill takes).
+
+## 3. Next
+
+Surveyed and left for the author's word (2026-12-13): the final and Post (the plate's anchor stills and Fill threshold, the figure's
+window, the face and lip-sync crops, the word aligner's timing), Edit (the heal's solve), the stage figures (the shell's placement, the
+hand collapse, contacts and pins).
+
+![the set's calculation, a value changed](img/d235-set-rack.jpg)

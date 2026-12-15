@@ -91,7 +91,7 @@ def focal_mm_for(lens_deg: float, sensor_mm: float = 36.0) -> float:
 LEVEL_MAX_DEG = 25.0                                       # a steeper "floor" is not one (a wall, a slope): the set stays as it came
 
 
-def floor_fit(pos: np.ndarray, uv: np.ndarray, rows: float = 0.62, keep: np.ndarray | None = None) -> dict | None:
+def floor_fit(pos: np.ndarray, uv: np.ndarray, rows: float = 0.62, keep: np.ndarray | None = None, level_max_deg: float = LEVEL_MAX_DEG) -> dict | None:
     """The floor plane y = a·x + b·z + c among the picture's lowest rows (v > `rows`; `keep` a vertex mask of the points it may use): a
     seeded RANSAC over near-level planes only (within LEVEL_MAX_DEG — the walls, a box's front and a cupboard in those rows are vertical
     and never the floor), its inliers within a tolerance growing with depth (MoGe's noise does), then least squares on them. None when the
@@ -105,7 +105,7 @@ def floor_fit(pos: np.ndarray, uv: np.ndarray, rows: float = 0.62, keep: np.ndar
     rng = np.random.default_rng(0)
     probe = p[rng.choice(len(p), min(len(p), 20000), replace=False)]
     tol = lambda q: 0.02 + 0.01 * np.abs(q[:, 2])  # noqa: E731
-    min_ny = math.cos(math.radians(LEVEL_MAX_DEG))
+    min_ny = math.cos(math.radians(level_max_deg))                     # D235: the set's rack (LEVEL_MAX_DEG by default)
     best, best_n = None, 0
     for _ in range(256):
         a, b, c = probe[rng.choice(len(probe), 3, replace=False)]

@@ -51,30 +51,35 @@ EDGE_STEP = 8.0                                  # W65: the luminance step acros
 EDGE_SHARE = 0.9                                 # W65: … in this share of the columns, on one row
 
 
-def _bar(lum: np.ndarray) -> int:
+def _g(run: Any, k: str, d: Any) -> Any:
+    """D235: a set rack's value (a SetRun; None or absent: the constant)."""
+    return getattr(run, k, d) if run is not None else d
+
+
+def _bar(lum: np.ndarray, run: Any = None) -> int:
     """W65: the rows of a bar from the top edge of a luminance image (rows × columns), 0 when there is none: near-black flat rows, or a
     darker band ending in a straight edge on one row across nearly every column (a semi-transparent bar the picture shows through)."""
     n = lum.shape[0]
     dark = (lum.mean(axis=1) <= 14) & (np.percentile(lum, 98, axis=1) <= 28)
     top = n if dark.all() else int(np.argmin(dark))
-    least = max(2, int(np.ceil(LETTERBOX_MIN * n)))
+    least = max(2, int(np.ceil(_g(run, "bar_min", LETTERBOX_MIN) * n)))
     if top >= least:
         return top
     best, at = 0.0, 0
-    for r in range(least, int(LETTERBOX_MAX * n)):
+    for r in range(least, int(_g(run, "bar_max", LETTERBOX_MAX) * n)):
         above, below = lum[r - 2:r].mean(axis=0), lum[r:r + 2].mean(axis=0)
-        share = float(((below - above) >= EDGE_STEP).mean())
+        share = float(((below - above) >= _g(run, "bar_step", EDGE_STEP)).mean())
         if share > best:
             best, at = share, r
-    return at if best >= EDGE_SHARE and lum[:at].mean() < 0.8 * lum[at:at + max(2, at)].mean() else 0
+    return at if best >= _g(run, "bar_share", EDGE_SHARE) and lum[:at].mean() < 0.8 * lum[at:at + max(2, at)].mean() else 0
 
 
-def letterbox(rgb: np.ndarray) -> tuple[int, int]:
+def letterbox(rgb: np.ndarray, run: Any = None) -> tuple[int, int]:
     """W65: the rows of black bars at the top and at the bottom of a picture — a letterboxed frame (the Look's "cinematic … film grain"
     made the pier's and the street's set pictures so, and the bars were projected into every plate); 0 where there is none. A bar is a band
     from the edge, LETTERBOX_MIN to LETTERBOX_MAX of the height, near black and flat or ending in a straight full-width edge."""
     lum = rgb[..., :3].astype(np.float32).mean(axis=2)
-    return _bar(lum), _bar(lum[::-1])
+    return _bar(lum, run), _bar(lum[::-1], run)
 
 
 def set_picture(v: Any) -> str | None:
@@ -82,14 +87,14 @@ def set_picture(v: Any) -> str | None:
     return v.anim_ref_asset_id or v.hero_asset_id
 
 
-def place_set_from_fit(f: dict[str, Any], asset_id: str, relief_asset_id: str | None, keep: PlaceSet | None = None) -> PlaceSet:
+def place_set_from_fit(f: dict[str, Any], asset_id: str, relief_asset_id: str | None, keep: PlaceSet | None = None, run: Any = None) -> PlaceSet:
     """A fit as the version's set: its kind and sizes, the parts as the kind has them (a set fitted again keeps the parts the author turned
     off, and the faces' materials), the picture as its one source with the camera and what the fit assumed; no faces yet (the bake's)."""
     cam = SourceCamera(**f["camera"])
     src = SetSource(asset_id=asset_id, camera=cam, relief_asset_id=relief_asset_id, assumed=list(f.get("assumed") or []), lens_deg=f.get("lens_deg"))
     same = keep is not None and keep.kind == f["kind"]
     materials = {x.id: x.material for x in keep.faces if x.material} if keep is not None else {}
-    faces = [SetFace(id=fid, material=m, texel_m=TEXEL_BY_KIND[f["kind"]]) for fid, m in materials.items()] if same else []
+    faces = [SetFace(id=fid, material=m, texel_m=texel_of(f["kind"], run)) for fid, m in materials.items()] if same else []
     return PlaceSet(kind=f["kind"], sizes=dict(f["sizes"]), parts=dict(keep.parts) if same and keep is not None else {}, faces=faces, sources=[src],
                     model_id=keep.model_id if keep is not None else None)   # review K91: the set's painting model (D186) is the author's — a refit keeps it
 
@@ -109,14 +114,15 @@ def fit_landed(q: Any, job: Any, relief_asset_id: str, glb: Path) -> None:
         if uv is None:
             raise ValueError("the relief carries no UVs — the lens cannot be read from it")
         lens = lens_of(pos, uv) or {}
-        f = fit_set(pos, uv, lens.get("fov_x"), camera_height_m=h)
         store = StoryStore(q.ws)
         p = store.profile(pid)
         if p is None:
             raise ValueError("the place is gone")
+        run = _run_of(p.version(vid))                                          # D235: the set's rack
+        f = fit_set(pos, uv, lens.get("fov_x"), camera_height_m=h, run=run)
         keep = p.version(vid).place_set
         from .place_things import restand
-        p = store.set_place_set(pid, vid, restand(q.catalogue, keep, place_set_from_fit(f, source, relief_asset_id, keep)))   # D180: the things stay
+        p = store.set_place_set(pid, vid, restand(q.catalogue, keep, place_set_from_fit(f, source, relief_asset_id, keep, run), run))   # D180: the things stay
         job.result["set"] = {"kind": f["kind"], "sizes": f["sizes"], "assumed": f["assumed"], "pitch_deg": f["pitch_deg"], "scale": f["scale"]}
         job.log_tail.append(f"the set: a {f['kind']} {', '.join(f'{k} {v} m' for k, v in f['sizes'].items())}; the camera {h} m up, "
                             f"pitched {f['pitch_deg']}°; assumed: {', '.join(f['assumed']) or 'nothing'}")
@@ -188,26 +194,31 @@ def fill_prompt(fid: str, material: str, place: str, kind: str = "room", run: An
     return f"{lead} The place: {place}." if place and not named else lead
 
 
-def unseen_cos(fid: str, kind: str = "room") -> float:
+def texel_of(kind: str, run: Any = None) -> float:
+    """D235: a face's bake texel by the set's kind — the rack's (TEXEL_BY_KIND by default)."""
+    return float(_g(run, f"texel_{kind}", TEXEL_BY_KIND.get(kind, 0.02)))
+
+
+def unseen_cos(fid: str, kind: str = "room", run: Any = None) -> float:
     """The cosine under which a face's texel counts as unseen: a facade's FACADE_COS (D170), the ground's outside a room GROUND_COS (D172),
     any other face's UNSEEN_COS."""
     part = fid.split("_")[0]
     if part == "facade":
-        return FACADE_COS
-    return GROUND_COS if kind != "room" and part in GROUND_FACES else UNSEEN_COS
+        return _g(run, "facade_cos", FACADE_COS)
+    return _g(run, "ground_cos", GROUND_COS) if kind != "room" and part in GROUND_FACES else _g(run, "unseen_cos", UNSEEN_COS)
 
 
-def fill_mask(cov: np.ndarray, unseen: float = UNSEEN_COS) -> np.ndarray:
+def fill_mask(cov: np.ndarray, unseen: float = UNSEEN_COS, coarse: float = COARSE_TEXELS) -> np.ndarray:
     """The texels a face's Fill takes, from its coverage (RGB bytes): unseen (a cosine under `unseen`, unseen_cos), or seen through a pixel
     over two texels wide."""
     c = cov.astype(np.float32) / 255.0
-    return (c[..., 0] < unseen) | (c[..., 1] * RATIO_SCALE > COARSE_TEXELS)
+    return (c[..., 0] < unseen) | (c[..., 1] * RATIO_SCALE > coarse)
 
 
-def fill_order(ps: PlaceSet, only: list[str] | None = None) -> list[str]:
+def fill_order(ps: PlaceSet, only: list[str] | None = None, run: Any = None) -> list[str]:
     """The faces to fill, the most seen first (D143: a corner's neighbour gives the next its edge): baked, not filled, with something to
     fill; `only` picks some — a face picked by name is filled again from its bake when it already was (another seed)."""
-    faces = [f for f in ps.faces if f.baked_asset_id and f.coverage_asset_id and (f.bad or 0.0) >= FILL_MIN and (only is None or f.id in only)
+    faces = [f for f in ps.faces if f.baked_asset_id and f.coverage_asset_id and (f.bad or 0.0) >= _g(run, "fill_min", FILL_MIN) and (only is None or f.id in only)
              and (not f.filled or only is not None)]
     return [f.id for f in sorted(faces, key=lambda f: (f.bad or 0.0, f.id))]
 
@@ -283,8 +294,9 @@ def prepare_fill(q: Any, pid: str, vid: str, order: list[str], seed: int | None 
         with Image.open(q.catalogue.abs_path(tex_rec)) as im:
             rgba = np.asarray(im.convert("RGBA")).copy()
         with Image.open(q.catalogue.abs_path(cov_rec)) as im:
-            mask = fill_mask(np.asarray(im.convert("RGB")), unseen_cos(fid, ps.kind))
-        if mask.shape != rgba.shape[:2] or float(mask.mean()) < FILL_MIN:
+            run = _run_of(v)                                                  # D235: the set's rack
+            mask = fill_mask(np.asarray(im.convert("RGB")), unseen_cos(fid, ps.kind, run), _g(run, "coarse_texels", COARSE_TEXELS))
+        if mask.shape != rgba.shape[:2] or float(mask.mean()) < _g(run, "fill_min", FILL_MIN):
             why.add("small")
             continue
         rgba[rgba[..., 3] < 255, :3] = 128                                      # unseen texels grey before the Fill paints them (E38)
@@ -349,13 +361,13 @@ def _grow(m: np.ndarray, r: int) -> np.ndarray:
     return out
 
 
-def seam_match(rgb: np.ndarray, filled: np.ndarray, band: int = SEAM_BAND) -> np.ndarray:
+def seam_match(rgb: np.ndarray, filled: np.ndarray, band: int = SEAM_BAND, span: tuple[float, float] = SEAM_FILLED) -> np.ndarray:
     """D179 (W22, E55): a face filled in part, its fill's tone continued from what the picture saw — the filled region's Lab means and
     spreads, measured within `band` px of the seam, mapped onto the seen part's within `band` px of it (uint8 RGB; unchanged when the face
     is filled whole or not at all). E55: the seam's step 15–24 ΔE before, about 1 after."""
     from .tone import SCALE_LIMITS, lab_stats, lab_to_srgb, srgb_to_lab
     share = float(filled.mean()) if filled.size else 0.0
-    if not (SEAM_FILLED[0] <= share <= SEAM_FILLED[1]):
+    if not (span[0] <= share <= span[1]) or band <= 0:
         return rgb
     seen_band = _grow(filled, band) & ~filled
     fill_band = filled & ~_grow(~filled, band)
@@ -384,7 +396,9 @@ def fill_landed(q: Any, job: Any, od: Any) -> list[str]:
         merged = od.flatten()
         rgb = np.ascontiguousarray(merged[..., :3])
         if od.selection is not None and od.selection.shape == rgb.shape[:2]:
-            rgb = seam_match(rgb, od.selection > 0)                             # D179: the fill continues the seen part's tone
+            vr = StoryStore(q.ws).profile(pid)
+            run = _run_of(vr.version(vid)) if vr is not None else None          # D235: the set's rack
+            rgb = seam_match(rgb, od.selection > 0, int(_g(run, "seam_band", SEAM_BAND)), (_g(run, "seam_min", SEAM_FILLED[0]), _g(run, "seam_max", SEAM_FILLED[1])))   # D179
         path = q.ws.temp_dir / "set_fills" / f"{new_id('sfill')}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(rgb).save(path, "PNG")

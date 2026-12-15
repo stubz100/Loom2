@@ -17,7 +17,7 @@ import { autoBake, faceNoun, saveSet, setCamera, setPicture, setStatus, useSetBu
 import { onStoryItem } from './storyCommands'
 import { PlaceThingsSheet, ThingRows } from './PlaceThingsSheet'
 import { MeshRunForm } from './MeshRunForm'
-import { SetFitForm, SetPaintForm, SetWords } from './SetRunForms'
+import { SetRack, SetFitForm, SetPaintForm, SetWords } from './SetRunForms'
 import { ModelCards } from '../../frame/ModelCards'
 import { defaultFirstItems, imageModelItems } from '../../frame/modelCardItems'
 import { defaultModel } from '../../store/modelCaps'
@@ -97,6 +97,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
           {!ps && <div className="verbs set-starter"><MenuButton label="Lay a starter" text items={() => [{ cmd: 'cast.place.starter.street' }, { cmd: 'cast.place.starter.room' }, { cmd: 'cast.place.starter.corridor' }, { cmd: 'cast.place.starter.ground' }]} />
             <Help text="No picture yet? Lay a starter: the kind's blocks with no picture, their faces blank — name each face's material, then Fill ▶ paints it whole. Its blocks are moved and sized below." /></div>}
           {ps && <SetPaintForm p={p} v={v}><CommandButton id="cast.place.fill" text /></SetPaintForm>}
+          <SetRack p={p} v={v} />{/* D235: the set's calculation */}
           <div className="verbs">
             <CommandButton id="cast.place.bake" text />
             <CommandButton id="story.cast.bench" text />

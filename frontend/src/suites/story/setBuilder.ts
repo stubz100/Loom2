@@ -129,10 +129,11 @@ export async function bakeSet(): Promise<boolean> {
     img.crossOrigin = 'anonymous'
     img.src = api.assetUrl(ps.sources[0].asset_id)
     await img.decode()
-    const { bakeSet: bake, TEXEL_BY_KIND } = await import('../stage/setBake')
+    const { bakeSet: bake, texelOf } = await import('../stage/setBake')
     const doc = ps as PlaceSetDoc
-    const texel = (c.v.set_run as { texel_m?: number | null } | null | undefined)?.texel_m || TEXEL_BY_KIND[ps.kind]   // RS2c (G2): the form's texel, else the kind's (D143)
-    const faces = await bake(doc, img, cam, texel)
+    const rack = (c.v.set_run ?? null) as import('../stage/setBake').BakeRack & { texel_m?: number | null } | null   // D235: the set's rack
+    const texel = rack?.texel_m || texelOf(ps.kind, rack)                    // RS2c (G2): the form's texel, else the kind's (D143, the rack's)
+    const faces = await bake(doc, img, cam, texel, 2048, rack)
     const up = async (b: Blob) => { const sha = await sha256Hex(await b.arrayBuffer()); await api.putBlob(sha, b); return sha }
     const body = { key: bakeKey(doc, cam), faces: [] as { id: string; image: string; coverage: string; texel_m: number; seen: number; bad: number }[] }
     for (const f of faces) body.faces.push({ id: f.id, image: await up(f.texture), coverage: await up(f.coverage), texel_m: f.texel_m, seen: f.seen, bad: f.bad })
@@ -176,9 +177,10 @@ export async function bakeBlankSet(): Promise<boolean> {
   if (!c || !ps || useSetBuilder.getState().baking) return false
   useSetBuilder.setState({ baking: true })
   try {
-    const { bakeBlank, TEXEL_BY_KIND } = await import('../stage/setBake')
+    const { bakeBlank, texelOf } = await import('../stage/setBake')
     const doc = ps as PlaceSetDoc
-    const texel = (c.v.set_run as { texel_m?: number | null } | null | undefined)?.texel_m || TEXEL_BY_KIND[ps.kind]
+    const rack = (c.v.set_run ?? null) as import('../stage/setBake').BakeRack & { texel_m?: number | null } | null
+    const texel = rack?.texel_m || texelOf(ps.kind, rack)
     const faces = await bakeBlank(doc, texel)
     const up = async (b: Blob) => { const sha = await sha256Hex(await b.arrayBuffer()); await api.putBlob(sha, b); return sha }
     const body = { key: bakeKey(doc, BLANK_CAM), faces: [] as { id: string; image: string; coverage: string; texel_m: number; seen: number; bad: number }[] }

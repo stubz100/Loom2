@@ -202,7 +202,23 @@ def _reach(seed: np.ndarray, within: np.ndarray) -> np.ndarray:
     return np.cumsum(out, axis=1)[:, :w] > 0
 
 
-def shadows_of(rgb: np.ndarray, masks: list[np.ndarray]) -> list[np.ndarray]:
+def run_of(store: Any, obj: Any) -> Any:
+    """D235: the set rack of the place a picture set is bound to (its profile and version), else None (the constants)."""
+    if not getattr(obj, "profile_id", None):
+        return None
+    try:
+        from .story import StoryStore, set_run
+        p = StoryStore(store.ws).profile(obj.profile_id)
+        return set_run(p.version(obj.version or p.current)) if p is not None else None
+    except (KeyError, ValueError, AttributeError):
+        return None
+
+
+def _r(run: Any, k: str, d: Any) -> Any:
+    return getattr(run, k, d) if run is not None else d
+
+
+def shadows_of(rgb: np.ndarray, masks: list[np.ndarray], run: Any = None) -> list[np.ndarray]:
     """D124: the shadow each picked thing casts in its picture — the surface beside it darker than the same surface lit around it (at
     most SHADOW_RATIO of the local level, the things left out of that level) and of its colour (within SHADOW_CHROMA of the local
     chromaticity: a dark thing of another colour is no shadow), grown out from the thing itself through such pixels and no farther than
@@ -214,7 +230,9 @@ def shadows_of(rgb: np.ndarray, masks: list[np.ndarray]) -> list[np.ndarray]:
     if not masks:
         return []
     H, W = masks[0].shape
-    k = SHADOW_SCALE / W if W > SHADOW_SCALE else 1.0
+    scale, ratio, chroma_max = _r(run, "shadow_scale", SHADOW_SCALE), _r(run, "shadow_ratio", SHADOW_RATIO), _r(run, "shadow_chroma", SHADOW_CHROMA)
+    reach, side = _r(run, "shadow_reach", SHADOW_REACH), _r(run, "shadow_side", SHADOW_SIDE)   # D235: the place's set rack
+    k = scale / W if W > scale else 1.0
     w, h = max(1, round(W * k)), max(1, round(H * k))
     small = lambda m: np.asarray(Image.fromarray(np.where(m, 255, 0).astype(np.uint8)).resize((w, h), Image.BILINEAR)) > 127  # noqa: E731
     opened = lambda m, n: np.asarray(Image.fromarray(np.where(m, 255, 0).astype(np.uint8)).filter(ImageFilter.MinFilter(n)).filter(ImageFilter.MaxFilter(n))) > 127  # noqa: E731
@@ -230,7 +248,7 @@ def shadows_of(rgb: np.ndarray, masks: list[np.ndarray]) -> list[np.ndarray]:
     level = np.maximum(_box(logy * keep, r) / norm, _box(logy * keep, 2 * r) / np.maximum(1e-3, _box(keep, 2 * r)))   # the brighter of two reaches:
     dark = level - logy                                                          # inside a wide shadow the near mean is the shadow itself
     tone = np.stack([_box(chroma[..., i] * keep, r) / norm for i in range(2)], axis=-1)
-    cand = opened((dark > -np.log(SHADOW_RATIO)) & (np.abs(chroma - tone).max(axis=-1) < SHADOW_CHROMA) & ~out, 3)
+    cand = opened((dark > -np.log(ratio)) & (np.abs(chroma - tone).max(axis=-1) < chroma_max) & ~out, 3)
     cols, rows = np.arange(w)[None, :], np.arange(h)[:, None]
     found: list[tuple[np.ndarray, np.ndarray, np.ndarray] | None] = []           # per thing: its region, the region's left and right parts
     weight = {"left": 0.0, "right": 0.0}
@@ -242,16 +260,16 @@ def shadows_of(rgb: np.ndarray, masks: list[np.ndarray]) -> list[np.ndarray]:
             continue
         x0, x1 = float(np.percentile(xs, 2)), float(np.percentile(xs, 98))    # robust: SAM's stray specks do not widen it
         top = float(np.percentile(np.nonzero(thing)[0], 2))
-        zone = _grow(thing, int(np.clip(SHADOW_REACH * (x1 - x0 + 1), 6, w // 6))) & (rows >= top)
+        zone = _grow(thing, int(np.clip(reach * (x1 - x0 + 1), 6, w // 6))) & (rows >= top)
         region = _reach(_grow(thing, 4) & cand & zone, cand & zone)           # out from the thing (past the things' own 2 px) through the dark
         left, right = region & (cols < x0), region & (cols > x1)
         weight["left"] += float(dark[left].sum())
         weight["right"] += float(dark[right].sum())
         found.append((region, left, right))
     lit = None                                                                   # the side the light comes from: its parts are shade
-    if weight["right"] > SHADOW_SIDE * weight["left"]:
+    if weight["right"] > side * weight["left"]:
         lit = "left"
-    elif weight["left"] > SHADOW_SIDE * weight["right"]:
+    elif weight["left"] > side * weight["right"]:
         lit = "right"
     res = []
     for f in found:
@@ -287,13 +305,13 @@ def cutout(catalogue: Any, plate_id: str, mask: np.ndarray, margin: float = 0.12
     return path
 
 
-def shadow_masks(od: Any, catalogue: Any, todo: list[SetThing]) -> list[np.ndarray]:
+def shadow_masks(od: Any, catalogue: Any, todo: list[SetThing], run: Any = None) -> list[np.ndarray]:
     """D124: the shadows of the things to make, found together (one light, one side) on the set's document as the author sees it."""
     masks = [_mask(catalogue, t.mask_asset_id) for t in todo]
     rgb = np.ascontiguousarray(od.flatten()[..., :3])
     if any(m.shape != rgb.shape[:2] for m in masks):
         raise ValueError(f"the masks do not fit the set's document ({rgb.shape[1]}×{rgb.shape[0]})")
-    return shadows_of(rgb, masks)
+    return shadows_of(rgb, masks, run)
 
 
 def things_shadows(store: StageStore, documents: Any, catalogue: Any, st_id: str, set_id: str) -> np.ndarray:
@@ -304,7 +322,7 @@ def things_shadows(store: StageStore, documents: Any, catalogue: Any, st_id: str
     od = ensure_document(store, documents, catalogue, st_id, set_id)
     if not todo:
         return np.zeros((od.doc.h, od.doc.w), bool)
-    return np.logical_or.reduce(shadow_masks(od, catalogue, todo))
+    return np.logical_or.reduce(shadow_masks(od, catalogue, todo, run_of(store, obj)))
 
 
 def prepare_make(store: StageStore, documents: Any, catalogue: Any, st_id: str, set_id: str, variant: str) -> dict[str, Any]:
@@ -326,8 +344,9 @@ def prepare_make(store: StageStore, documents: Any, catalogue: Any, st_id: str, 
     things = union_mask(catalogue, todo)
     if things.shape != (od.doc.h, od.doc.w):
         raise ValueError(f"the masks ({things.shape[1]}×{things.shape[0]}) do not fit the set's document ({od.doc.w}×{od.doc.h})")
-    shadows = np.logical_or.reduce(shadow_masks(od, catalogue, todo))          # D124: the clean takes their shadows too
-    union = np.asarray(Image.fromarray(np.where(things | shadows, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * CLEAN_GROW + 1))) > 127
+    run = run_of(store, obj)                                                    # D235: the place's set rack
+    shadows = np.logical_or.reduce(shadow_masks(od, catalogue, todo, run))     # D124: the clean takes their shadows too
+    union = np.asarray(Image.fromarray(np.where(things | shadows, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * int(_r(run, "clean_grow", CLEAN_GROW)) + 1))) > 127
     od.selection = np.where(union, 255, 0).astype(np.uint8)
     od.doc.has_selection = True
     od.dirty = True

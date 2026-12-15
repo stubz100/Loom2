@@ -18059,17 +18059,83 @@ export interface components {
          */
         "SetRun-Input": {
             /**
+             * Bar Max
+             * @description … and at most this share (20 %).
+             * @default 0.2
+             */
+            bar_max?: number;
+            /**
+             * Bar Min
+             * @description A band from the picture's edge at least this share of its height can be a letterbox bar (3 %).
+             * @default 0.03
+             */
+            bar_min?: number;
+            /**
+             * Bar Share
+             * @description … in this share of the columns, on one row (90 %).
+             * @default 0.9
+             */
+            bar_share?: number;
+            /**
+             * Bar Step
+             * @description The brightness step across a bar's edge, column by column (8 of 255).
+             * @default 8
+             */
+            bar_step?: number;
+            /**
              * Clean Feather
              * @description The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).
              * @default 8
              */
             clean_feather?: number;
             /**
+             * Clean Grow
+             * @description A thing's removal mask grown over its soft edge and contact shadow (14 px, E28b).
+             * @default 14
+             */
+            clean_grow?: number;
+            /**
+             * Clean Same
+             * @description A clean whose things' pixels moved less than this (mean, of 255) painted them back (8, E58).
+             * @default 8
+             */
+            clean_same?: number;
+            /**
+             * Coarse Texels
+             * @description A texel seen through a picture pixel wider than this many texels is the Fill's too (2).
+             * @default 2
+             */
+            coarse_texels?: number;
+            /**
+             * Corridor Height M
+             * @description A corridor's height when the picture does not show it (2.6 m).
+             * @default 2.6
+             */
+            corridor_height_m?: number;
+            /**
+             * Corridor Width M
+             * @description Two walls at most this far apart, running ahead, make a corridor (3.2 m).
+             * @default 3.2
+             */
+            corridor_width_m?: number;
+            /**
              * Decimation
              * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
              * @default 2
              */
             decimation?: number;
+            /**
+             * Facade Cos
+             * @description A street front's texel under this cosine is the Fill's too: its stalls, steps and awnings stand out from it (0.7, D170).
+             * @default 0.7
+             */
+            facade_cos?: number;
+            /**
+             * Far M
+             * @description A thing whose bottom is above the horizon stands this far out along its ray (40 m).
+             * @default 40
+             */
+            far_m?: number;
             /**
              * Fill Expand
              * @description A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).
@@ -18083,10 +18149,40 @@ export interface components {
              */
             fill_feather?: number;
             /**
+             * Fill Min
+             * @description A face with less than this share to fill keeps its bake (0.2 %).
+             * @default 0.002
+             */
+            fill_min?: number;
+            /**
+             * Floor Drop M
+             * @description A floor nearer under the camera than this is a misread band of wall; the lowest points are tried instead (0.5 m).
+             * @default 0.5
+             */
+            floor_drop_m?: number;
+            /**
+             * Ground Cos
+             * @description Outside a room, the ground's texel under this cosine is the Fill's too: what stands on it lies on it as a smear (0.35, D172).
+             * @default 0.35
+             */
+            ground_cos?: number;
+            /**
              * Lens Deg
              * @description The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.
              */
             lens_deg?: number | null;
+            /**
+             * Level Max Deg
+             * @description A floor steeper than this is not one (a wall, a slope): the set is not fitted to it (25°).
+             * @default 25
+             */
+            level_max_deg?: number;
+            /**
+             * Pavement M
+             * @description A street's pavement's width each side (2 m).
+             * @default 2
+             */
+            pavement_m?: number;
             /**
              * Relief
              * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
@@ -18095,10 +18191,148 @@ export interface components {
              */
             relief?: "cut" | "sheet";
             /**
+             * Room Height M
+             * @description A room's height when the picture does not show its ceiling (3 m).
+             * @default 3
+             */
+            room_height_m?: number;
+            /**
+             * Seam Band
+             * @description A face filled in part: its fill's tone matched to the seen part's within this many pixels of the seam (12, D179).
+             * @default 12
+             */
+            seam_band?: number;
+            /**
+             * Seam Max
+             * @description … and at most this (98 %; a face filled whole has no seam).
+             * @default 0.98
+             */
+            seam_max?: number;
+            /**
+             * Seam Min
+             * @description … when the share filled is at least this (2 %)
+             * @default 0.02
+             */
+            seam_min?: number;
+            /**
+             * Shadow Chroma
+             * @description How far a shadow's colour may stray from the surface it falls on (0.12).
+             * @default 0.12
+             */
+            shadow_chroma?: number;
+            /**
+             * Shadow Ratio
+             * @description A shadow is the surface at most this bright against the same surface lit round it (0.72, D124).
+             * @default 0.72
+             */
+            shadow_ratio?: number;
+            /**
+             * Shadow Reach
+             * @description How far a thing's shadow may reach from it, a share of the thing's width (0.9).
+             * @default 0.9
+             */
+            shadow_reach?: number;
+            /**
+             * Shadow Scale
+             * @description The shadow search runs on the picture this wide (640 px).
+             * @default 640
+             */
+            shadow_scale?: number;
+            /**
+             * Shadow Side
+             * @description One side's dark this many times the other's tells where the light comes from (1.5).
+             * @default 1.5
+             */
+            shadow_side?: number;
+            /**
+             * Snap Deg
+             * @description A wall within this of the square axes is taken as square (15°).
+             * @default 15
+             */
+            snap_deg?: number;
+            /**
+             * Street Height M
+             * @description A street's fronts' height when the picture does not show their tops (9 m).
+             * @default 9
+             */
+            street_height_m?: number;
+            /**
+             * Street Length M
+             * @description How long a street is made, two thirds ahead of the camera (30 m).
+             * @default 30
+             */
+            street_length_m?: number;
+            /**
+             * Street Width M
+             * @description Two walls at least this far apart make a street (5 m).
+             * @default 5
+             */
+            street_width_m?: number;
+            /**
+             * Texel Corridor
+             * @description … on a corridor's (2 cm).
+             * @default 0.02
+             */
+            texel_corridor?: number;
+            /**
+             * Texel Ground
+             * @description … on open ground's (4 cm).
+             * @default 0.04
+             */
+            texel_ground?: number;
+            /**
              * Texel M
              * @description The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.
              */
             texel_m?: number | null;
+            /**
+             * Texel Room
+             * @description The bake's texture pixel on a room's faces when the bake texel is 0 (1 cm).
+             * @default 0.01
+             */
+            texel_room?: number;
+            /**
+             * Texel Street
+             * @description … on a street's (4 cm).
+             * @default 0.04
+             */
+            texel_street?: number;
+            /**
+             * Thin Reach
+             * @description … within this share of the thing's height of its mask (0.4).
+             * @default 0.4
+             */
+            thin_reach?: number;
+            /**
+             * Thin Step
+             * @description A thin part stands this many grey levels off its 9 px median (25, E57: a mast against fog).
+             * @default 25
+             */
+            thin_step?: number;
+            /**
+             * Unseen Cos
+             * @description A face's texel the picture sees at a cosine under this is unseen: the Fill paints it (0.05).
+             * @default 0.05
+             */
+            unseen_cos?: number;
+            /**
+             * Wall Far M
+             * @description A vertical plane farther than this is a backdrop — hills, a skyline (25 m; E38 read the field's hills as 70 m walls).
+             * @default 25
+             */
+            wall_far_m?: number;
+            /**
+             * Wall Share
+             * @description A vertical plane holding fewer than this share of the standing points is clutter, not a wall (3 %).
+             * @default 0.03
+             */
+            wall_share?: number;
+            /**
+             * Wall Top M
+             * @description A vertical plane ending lower is furniture or a fence, not a wall (1.8 m).
+             * @default 1.8
+             */
+            wall_top_m?: number;
             /**
              * Words
              * @description The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.
@@ -18116,17 +18350,83 @@ export interface components {
          */
         "SetRun-Output": {
             /**
+             * Bar Max
+             * @description … and at most this share (20 %).
+             * @default 0.2
+             */
+            bar_max: number;
+            /**
+             * Bar Min
+             * @description A band from the picture's edge at least this share of its height can be a letterbox bar (3 %).
+             * @default 0.03
+             */
+            bar_min: number;
+            /**
+             * Bar Share
+             * @description … in this share of the columns, on one row (90 %).
+             * @default 0.9
+             */
+            bar_share: number;
+            /**
+             * Bar Step
+             * @description The brightness step across a bar's edge, column by column (8 of 255).
+             * @default 8
+             */
+            bar_step: number;
+            /**
              * Clean Feather
              * @description The clean of the set picture under its things that move: its edge softened over this many pixels. 8 is the default (E57).
              * @default 8
              */
             clean_feather: number;
             /**
+             * Clean Grow
+             * @description A thing's removal mask grown over its soft edge and contact shadow (14 px, E28b).
+             * @default 14
+             */
+            clean_grow: number;
+            /**
+             * Clean Same
+             * @description A clean whose things' pixels moved less than this (mean, of 255) painted them back (8, E58).
+             * @default 8
+             */
+            clean_same: number;
+            /**
+             * Coarse Texels
+             * @description A texel seen through a picture pixel wider than this many texels is the Fill's too (2).
+             * @default 2
+             */
+            coarse_texels: number;
+            /**
+             * Corridor Height M
+             * @description A corridor's height when the picture does not show it (2.6 m).
+             * @default 2.6
+             */
+            corridor_height_m: number;
+            /**
+             * Corridor Width M
+             * @description Two walls at most this far apart, running ahead, make a corridor (3.2 m).
+             * @default 3.2
+             */
+            corridor_width_m: number;
+            /**
              * Decimation
              * @description Every n-th point of the depth map is kept (1–4). 2 is the default; 1 is the finest and slower, more is coarser.
              * @default 2
              */
             decimation: number;
+            /**
+             * Facade Cos
+             * @description A street front's texel under this cosine is the Fill's too: its stalls, steps and awnings stand out from it (0.7, D170).
+             * @default 0.7
+             */
+            facade_cos: number;
+            /**
+             * Far M
+             * @description A thing whose bottom is above the horizon stands this far out along its ray (40 m).
+             * @default 40
+             */
+            far_m: number;
             /**
              * Fill Expand
              * @description A face's Fill: the unseen part grown by this many pixels before it is painted. 6 is the measured default (W21).
@@ -18140,10 +18440,40 @@ export interface components {
              */
             fill_feather: number;
             /**
+             * Fill Min
+             * @description A face with less than this share to fill keeps its bake (0.2 %).
+             * @default 0.002
+             */
+            fill_min: number;
+            /**
+             * Floor Drop M
+             * @description A floor nearer under the camera than this is a misread band of wall; the lowest points are tried instead (0.5 m).
+             * @default 0.5
+             */
+            floor_drop_m: number;
+            /**
+             * Ground Cos
+             * @description Outside a room, the ground's texel under this cosine is the Fill's too: what stands on it lies on it as a smear (0.35, D172).
+             * @default 0.35
+             */
+            ground_cos: number;
+            /**
              * Lens Deg
              * @description The picture's horizontal field of view, 20–150°. 0: MoGe reads it from the picture (the default, D143); set it when you know the lens the picture was made with.
              */
             lens_deg: number | null;
+            /**
+             * Level Max Deg
+             * @description A floor steeper than this is not one (a wall, a slope): the set is not fitted to it (25°).
+             * @default 25
+             */
+            level_max_deg: number;
+            /**
+             * Pavement M
+             * @description A street's pavement's width each side (2 m).
+             * @default 2
+             */
+            pavement_m: number;
             /**
              * Relief
              * @description How the depth map becomes a surface before the set is fitted to it. Cut tears it where the depth jumps (the default, D120: a sheet smears a thing in front across the wall behind it); sheet keeps one surface.
@@ -18152,10 +18482,148 @@ export interface components {
              */
             relief: "cut" | "sheet";
             /**
+             * Room Height M
+             * @description A room's height when the picture does not show its ceiling (3 m).
+             * @default 3
+             */
+            room_height_m: number;
+            /**
+             * Seam Band
+             * @description A face filled in part: its fill's tone matched to the seen part's within this many pixels of the seam (12, D179).
+             * @default 12
+             */
+            seam_band: number;
+            /**
+             * Seam Max
+             * @description … and at most this (98 %; a face filled whole has no seam).
+             * @default 0.98
+             */
+            seam_max: number;
+            /**
+             * Seam Min
+             * @description … when the share filled is at least this (2 %)
+             * @default 0.02
+             */
+            seam_min: number;
+            /**
+             * Shadow Chroma
+             * @description How far a shadow's colour may stray from the surface it falls on (0.12).
+             * @default 0.12
+             */
+            shadow_chroma: number;
+            /**
+             * Shadow Ratio
+             * @description A shadow is the surface at most this bright against the same surface lit round it (0.72, D124).
+             * @default 0.72
+             */
+            shadow_ratio: number;
+            /**
+             * Shadow Reach
+             * @description How far a thing's shadow may reach from it, a share of the thing's width (0.9).
+             * @default 0.9
+             */
+            shadow_reach: number;
+            /**
+             * Shadow Scale
+             * @description The shadow search runs on the picture this wide (640 px).
+             * @default 640
+             */
+            shadow_scale: number;
+            /**
+             * Shadow Side
+             * @description One side's dark this many times the other's tells where the light comes from (1.5).
+             * @default 1.5
+             */
+            shadow_side: number;
+            /**
+             * Snap Deg
+             * @description A wall within this of the square axes is taken as square (15°).
+             * @default 15
+             */
+            snap_deg: number;
+            /**
+             * Street Height M
+             * @description A street's fronts' height when the picture does not show their tops (9 m).
+             * @default 9
+             */
+            street_height_m: number;
+            /**
+             * Street Length M
+             * @description How long a street is made, two thirds ahead of the camera (30 m).
+             * @default 30
+             */
+            street_length_m: number;
+            /**
+             * Street Width M
+             * @description Two walls at least this far apart make a street (5 m).
+             * @default 5
+             */
+            street_width_m: number;
+            /**
+             * Texel Corridor
+             * @description … on a corridor's (2 cm).
+             * @default 0.02
+             */
+            texel_corridor: number;
+            /**
+             * Texel Ground
+             * @description … on open ground's (4 cm).
+             * @default 0.04
+             */
+            texel_ground: number;
+            /**
              * Texel M
              * @description The bake: a face's texture pixel, in centimetres. 0: by the set's kind (D143: 1 cm a room, 2 cm a corridor, 4 cm a street or open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.
              */
             texel_m: number | null;
+            /**
+             * Texel Room
+             * @description The bake's texture pixel on a room's faces when the bake texel is 0 (1 cm).
+             * @default 0.01
+             */
+            texel_room: number;
+            /**
+             * Texel Street
+             * @description … on a street's (4 cm).
+             * @default 0.04
+             */
+            texel_street: number;
+            /**
+             * Thin Reach
+             * @description … within this share of the thing's height of its mask (0.4).
+             * @default 0.4
+             */
+            thin_reach: number;
+            /**
+             * Thin Step
+             * @description A thin part stands this many grey levels off its 9 px median (25, E57: a mast against fog).
+             * @default 25
+             */
+            thin_step: number;
+            /**
+             * Unseen Cos
+             * @description A face's texel the picture sees at a cosine under this is unseen: the Fill paints it (0.05).
+             * @default 0.05
+             */
+            unseen_cos: number;
+            /**
+             * Wall Far M
+             * @description A vertical plane farther than this is a backdrop — hills, a skyline (25 m; E38 read the field's hills as 70 m walls).
+             * @default 25
+             */
+            wall_far_m: number;
+            /**
+             * Wall Share
+             * @description A vertical plane holding fewer than this share of the standing points is clutter, not a wall (3 %).
+             * @default 0.03
+             */
+            wall_share: number;
+            /**
+             * Wall Top M
+             * @description A vertical plane ending lower is furniture or a fence, not a wall (1.8 m).
+             * @default 1.8
+             */
+            wall_top_m: number;
             /**
              * Words
              * @description The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.

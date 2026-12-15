@@ -371,6 +371,13 @@ FIT_WEIGHTS = {"w_head": "head_w", "w_head_neck": "head_neck", "w_torso": "torso
 GONE_WORDS = frozenset({"crowd_start", "crowd_people", "crowd_motion", "walker_people", "walker_motion", "walker_who", "walker_fill", "loop_tail"})   # D213
 
 
+SET_RACK_FIELDS = ("wall_share", "wall_far_m", "wall_top_m", "floor_drop_m", "snap_deg", "street_width_m", "corridor_width_m", "room_height_m",
+                   "corridor_height_m", "street_height_m", "street_length_m", "pavement_m", "level_max_deg", "texel_room", "texel_corridor", "texel_street",
+                   "texel_ground", "unseen_cos", "facade_cos", "ground_cos", "coarse_texels", "fill_min", "seam_band", "seam_min", "seam_max", "bar_min",
+                   "bar_max", "bar_step", "bar_share", "clean_grow", "shadow_ratio", "shadow_side", "shadow_reach", "shadow_scale", "shadow_chroma",
+                   "far_m", "clean_same", "thin_step", "thin_reach")   # D235
+
+
 class SetRun(BaseModel):
     """RS2b (D197 G2, proto02 Q16): what a place's set jobs run with — its run forms' fields, kept on the version (the fit runs before
     there is a set). The defaults are the measured ones, each with its decision: the fit's relief `cut` at decimation 2 and MoGe's own
@@ -397,6 +404,85 @@ class SetRun(BaseModel):
         "open ground — a larger face at a finer texel is a large texture to Fill). Bake again ▶ uses it.")
     words: dict[str, str] = Field(default_factory=dict, json_schema_extra=p("the words the jobs add"),   # RS2c — place_sets.SET_WORDS' keys; absent = the default
         description="The sentences the set's jobs add to their prompts, as the author rewrote them; a sentence not rewritten runs its default.")
+    # D235 (.docs/racks 00 §2): every other value a place's set jobs calculate with — the rack beside the run forms; defaults the constants
+    wall_share: float = Field(0.03, ge=0.0, le=0.5, json_schema_extra=p("wall's least share", step=0.01, more=True),
+        description="A vertical plane holding fewer than this share of the standing points is clutter, not a wall (3 %).")
+    wall_far_m: float = Field(25.0, ge=1.0, le=200.0, json_schema_extra=p("wall at most", step=1, unit="m", more=True),
+        description="A vertical plane farther than this is a backdrop — hills, a skyline (25 m; E38 read the field's hills as 70 m walls).")
+    wall_top_m: float = Field(1.8, ge=0.0, le=10.0, json_schema_extra=p("wall's lowest top", step=0.1, unit="m", more=True),
+        description="A vertical plane ending lower is furniture or a fence, not a wall (1.8 m).")
+    floor_drop_m: float = Field(0.5, ge=0.0, le=5.0, json_schema_extra=p("floor's least drop", step=0.1, unit="m", more=True),
+        description="A floor nearer under the camera than this is a misread band of wall; the lowest points are tried instead (0.5 m).")
+    snap_deg: float = Field(15.0, ge=0.0, le=45.0, json_schema_extra=p("square snap", step=1, unit="°", more=True),
+        description="A wall within this of the square axes is taken as square (15°).")
+    street_width_m: float = Field(5.0, ge=1.0, le=50.0, json_schema_extra=p("street from", step=0.5, unit="m", more=True),
+        description="Two walls at least this far apart make a street (5 m).")
+    corridor_width_m: float = Field(3.2, ge=0.5, le=20.0, json_schema_extra=p("corridor up to", step=0.1, unit="m", more=True),
+        description="Two walls at most this far apart, running ahead, make a corridor (3.2 m).")
+    room_height_m: float = Field(3.0, ge=1.5, le=30.0, json_schema_extra=p("a room's height", step=0.1, unit="m", more=True),
+        description="A room's height when the picture does not show its ceiling (3 m).")
+    corridor_height_m: float = Field(2.6, ge=1.5, le=30.0, json_schema_extra=p("a corridor's height", step=0.1, unit="m", more=True),
+        description="A corridor's height when the picture does not show it (2.6 m).")
+    street_height_m: float = Field(9.0, ge=2.0, le=100.0, json_schema_extra=p("a street's height", step=0.5, unit="m", more=True),
+        description="A street's fronts' height when the picture does not show their tops (9 m).")
+    street_length_m: float = Field(30.0, ge=5.0, le=500.0, json_schema_extra=p("a street's length", step=1, unit="m", more=True),
+        description="How long a street is made, two thirds ahead of the camera (30 m).")
+    pavement_m: float = Field(2.0, ge=0.0, le=10.0, json_schema_extra=p("pavement", step=0.1, unit="m", more=True),
+        description="A street's pavement's width each side (2 m).")
+    level_max_deg: float = Field(25.0, ge=0.0, le=60.0, json_schema_extra=p("steepest floor", step=1, unit="°", more=True),
+        description="A floor steeper than this is not one (a wall, a slope): the set is not fitted to it (25°).")
+    texel_room: float = Field(0.01, ge=0.002, le=0.2, json_schema_extra=p("room texel", step=0.5, unit="cm", scale=100, more=True),
+        description="The bake's texture pixel on a room's faces when the bake texel is 0 (1 cm).")
+    texel_corridor: float = Field(0.02, ge=0.002, le=0.2, json_schema_extra=p("corridor texel", step=0.5, unit="cm", scale=100, more=True),
+        description="… on a corridor's (2 cm).")
+    texel_street: float = Field(0.04, ge=0.002, le=0.2, json_schema_extra=p("street texel", step=0.5, unit="cm", scale=100, more=True),
+        description="… on a street's (4 cm).")
+    texel_ground: float = Field(0.04, ge=0.002, le=0.2, json_schema_extra=p("ground texel", step=0.5, unit="cm", scale=100, more=True),
+        description="… on open ground's (4 cm).")
+    unseen_cos: float = Field(0.05, ge=0.0, le=0.9, json_schema_extra=p("unseen under", step=0.01, more=True),
+        description="A face's texel the picture sees at a cosine under this is unseen: the Fill paints it (0.05).")
+    facade_cos: float = Field(0.7, ge=0.0, le=0.99, json_schema_extra=p("a facade unseen under", step=0.05, more=True),
+        description="A street front's texel under this cosine is the Fill's too: its stalls, steps and awnings stand out from it (0.7, D170).")
+    ground_cos: float = Field(0.35, ge=0.0, le=0.99, json_schema_extra=p("the ground unseen under", step=0.05, more=True),
+        description="Outside a room, the ground's texel under this cosine is the Fill's too: what stands on it lies on it as a smear (0.35, D172).")
+    coarse_texels: float = Field(2.0, ge=0.5, le=20.0, json_schema_extra=p("too coarse over", step=0.5, more=True),
+        description="A texel seen through a picture pixel wider than this many texels is the Fill's too (2).")
+    fill_min: float = Field(0.002, ge=0.0, le=0.5, json_schema_extra=p("worth a Fill from", step=0.001, more=True),
+        description="A face with less than this share to fill keeps its bake (0.2 %).")
+    seam_band: int = Field(12, ge=0, le=64, json_schema_extra=p("seam band", step=1, unit="px", more=True),
+        description="A face filled in part: its fill's tone matched to the seen part's within this many pixels of the seam (12, D179).")
+    seam_min: float = Field(0.02, ge=0.0, le=1.0, json_schema_extra=p("seam matched from", step=0.01, more=True),
+        description="… when the share filled is at least this (2 %)")
+    seam_max: float = Field(0.98, ge=0.0, le=1.0, json_schema_extra=p("seam matched to", step=0.01, more=True),
+        description="… and at most this (98 %; a face filled whole has no seam).")
+    bar_min: float = Field(0.03, ge=0.0, le=0.5, json_schema_extra=p("bar from", step=0.01, more=True),
+        description="A band from the picture's edge at least this share of its height can be a letterbox bar (3 %).")
+    bar_max: float = Field(0.2, ge=0.0, le=0.5, json_schema_extra=p("bar to", step=0.01, more=True),
+        description="… and at most this share (20 %).")
+    bar_step: float = Field(8.0, ge=0.0, le=100.0, json_schema_extra=p("bar edge step", step=1, more=True),
+        description="The brightness step across a bar's edge, column by column (8 of 255).")
+    bar_share: float = Field(0.9, ge=0.0, le=1.0, json_schema_extra=p("bar edge share", step=0.05, more=True),
+        description="… in this share of the columns, on one row (90 %).")
+    clean_grow: int = Field(14, ge=0, le=128, json_schema_extra=p("clean mask grown", step=1, unit="px", more=True),
+        description="A thing's removal mask grown over its soft edge and contact shadow (14 px, E28b).")
+    shadow_ratio: float = Field(0.72, ge=0.1, le=1.0, json_schema_extra=p("shadow darker than", step=0.01, more=True),
+        description="A shadow is the surface at most this bright against the same surface lit round it (0.72, D124).")
+    shadow_side: float = Field(1.5, ge=1.0, le=10.0, json_schema_extra=p("shadow side", step=0.1, more=True),
+        description="One side's dark this many times the other's tells where the light comes from (1.5).")
+    shadow_reach: float = Field(0.9, ge=0.0, le=5.0, json_schema_extra=p("shadow reach", step=0.1, more=True),
+        description="How far a thing's shadow may reach from it, a share of the thing's width (0.9).")
+    shadow_scale: int = Field(640, ge=128, le=4096, json_schema_extra=p("shadow search width", step=32, unit="px", more=True),
+        description="The shadow search runs on the picture this wide (640 px).")
+    shadow_chroma: float = Field(0.12, ge=0.0, le=1.0, json_schema_extra=p("shadow colour", step=0.01, more=True),
+        description="How far a shadow's colour may stray from the surface it falls on (0.12).")
+    far_m: float = Field(40.0, ge=1.0, le=1000.0, json_schema_extra=p("far away at", step=1, unit="m", more=True),
+        description="A thing whose bottom is above the horizon stands this far out along its ray (40 m).")
+    clean_same: float = Field(8.0, ge=0.0, le=255.0, json_schema_extra=p("clean painted back under", step=0.5, more=True),
+        description="A clean whose things' pixels moved less than this (mean, of 255) painted them back (8, E58).")
+    thin_step: float = Field(25.0, ge=0.0, le=255.0, json_schema_extra=p("thin part step", step=1, more=True),
+        description="A thin part stands this many grey levels off its 9 px median (25, E57: a mast against fog).")
+    thin_reach: float = Field(0.4, ge=0.0, le=2.0, json_schema_extra=p("thin part reach", step=0.05, more=True),
+        description="… within this share of the thing's height of its mask (0.4).")
 
     @field_validator("words")
     @classmethod

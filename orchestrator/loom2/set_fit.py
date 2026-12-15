@@ -36,6 +36,17 @@ DEFAULT_STREET_LENGTH = 30.0
 DEFAULT_PAVEMENT = 2.0
 
 
+def _rack(run: Any) -> dict[str, Any]:
+    """D235: the set rack's values for the fit (a SetRun; None: the constants)."""
+    g = (lambda k, d: getattr(run, k, d) if run is not None else d)  # noqa: E731
+    return {"wall_share": g("wall_share", WALL_MIN_SHARE), "wall_far_m": g("wall_far_m", WALL_MAX_M), "wall_top_m": g("wall_top_m", WALL_MIN_TOP_M),
+            "floor_drop_m": g("floor_drop_m", FLOOR_MIN_DROP_M), "snap_deg": g("snap_deg", SNAP_DEG), "street_width_m": g("street_width_m", STREET_MIN_WIDTH),
+            "corridor_width_m": g("corridor_width_m", CORRIDOR_MAX_WIDTH), "street_length_m": g("street_length_m", DEFAULT_STREET_LENGTH),
+            "pavement_m": g("pavement_m", DEFAULT_PAVEMENT), "level_max_deg": g("level_max_deg", LEVEL_MAX_DEG),
+            "height": {"room": g("room_height_m", DEFAULT_HEIGHT["room"]), "corridor": g("corridor_height_m", DEFAULT_HEIGHT["corridor"]),
+                       "street": g("street_height_m", DEFAULT_HEIGHT["street"])}}
+
+
 def _rot_to_up(n: np.ndarray) -> np.ndarray:
     """The least rotation taking unit vector `n` to +Y (Rodrigues)."""
     up = np.array([0.0, 1.0, 0.0])
@@ -53,7 +64,7 @@ def _yaw(deg: float) -> np.ndarray:
     return np.array([[math.cos(t), 0.0, math.sin(t)], [0.0, 1.0, 0.0], [-math.sin(t), 0.0, math.cos(t)]])
 
 
-def vertical_planes(q: np.ndarray, rng: np.random.Generator, max_planes: int = 5) -> list[dict[str, Any]]:
+def vertical_planes(q: np.ndarray, rng: np.random.Generator, max_planes: int = 5, share: float = WALL_MIN_SHARE) -> list[dict[str, Any]]:
     """Vertical planes among level points `q` (y up): seeded RANSAC on pairs (the plane through them, containing +Y), inliers within a
     tolerance growing with distance from the camera (MoGe's noise does), the largest first; each refined by least squares on its own."""
     pts = q.copy()
@@ -64,7 +75,7 @@ def vertical_planes(q: np.ndarray, rng: np.random.Generator, max_planes: int = 5
     tol = 0.03 + 0.012 * dist
     for _ in range(max_planes):
         idx = np.flatnonzero(keep)
-        if len(idx) < max(200, WALL_MIN_SHARE * total):
+        if len(idx) < max(200, share * total):
             break
         probe = idx[rng.choice(len(idx), min(len(idx), 20000), replace=False)]
         best, best_n = None, 0
@@ -83,7 +94,7 @@ def vertical_planes(q: np.ndarray, rng: np.random.Generator, max_planes: int = 5
             break
         a, n = best
         inl = keep & (np.abs((pts - a) @ n) <= tol)
-        if inl.sum() < max(200, WALL_MIN_SHARE * total):
+        if inl.sum() < max(200, share * total):
             break
         # refine: the line in xz through the inliers (total least squares), the normal its perpendicular
         xz = pts[inl][:, [0, 2]]
@@ -102,20 +113,22 @@ def vertical_planes(q: np.ndarray, rng: np.random.Generator, max_planes: int = 5
     return out
 
 
-def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed: int = 0, camera_height_m: float | None = None) -> dict[str, Any]:
+def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed: int = 0, camera_height_m: float | None = None,
+            run: Any = None) -> dict[str, Any]:
     """The set and camera a picture's point map shows (see the module). `camera_height_m`: the camera's height over the floor when the author
     knows it (eye level, 1.6 m, by default in the builder) — E38: MoGe-2's metric scale ran 1.06–2× short even on Stage's exact clay
     renders, so the scale comes from that height, before the sizes and the kind are read. Raises ValueError when the picture shows too little
     floor."""
+    rk = _rack(run)                                                      # D235: the place's set rack (the constants by default)
     ok = np.isfinite(pos).all(axis=1)
     pos, uv = pos[ok], uv[ok]
-    fl = floor_fit(pos, uv)
-    if fl is not None and floor_height(fl) < FLOOR_MIN_DROP_M:
+    fl = floor_fit(pos, uv, level_max_deg=rk["level_max_deg"])
+    if fl is not None and floor_height(fl) < rk["floor_drop_m"]:
         # E38's corridor: a plane through the two walls' feet collected more points than the narrow floor — the floor is the lowest
         low = uv[:, 1] > 0.62
         if low.sum() > 200:
-            fl = floor_fit(pos, uv, keep=pos[:, 1] <= float(np.percentile(pos[low, 1], 30)))
-    if fl is None or floor_height(fl) < FLOOR_MIN_DROP_M or math.degrees(math.atan(math.hypot(fl["a"], fl["b"]))) > LEVEL_MAX_DEG:
+            fl = floor_fit(pos, uv, keep=pos[:, 1] <= float(np.percentile(pos[low, 1], 30)), level_max_deg=rk["level_max_deg"])
+    if fl is None or floor_height(fl) < rk["floor_drop_m"] or math.degrees(math.atan(math.hypot(fl["a"], fl["b"]))) > rk["level_max_deg"]:
         raise ValueError("the picture shows too little floor to stand a set on")   # a steep "floor" is a band of wall (as SC3's levelling says)
     scale = 1.0
     if camera_height_m:                                              # the scale from the camera's height (after the floor is read, its retry too)
@@ -134,7 +147,7 @@ def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed
     pitch = math.degrees(math.asin(max(-1.0, min(1.0, float(fwd[1])))))
     rng = np.random.default_rng(seed)
     standing = (q[:, 1] > 0.15)
-    planes = vertical_planes(q[standing], rng) if standing.sum() > 200 else []
+    planes = vertical_planes(q[standing], rng, share=rk["wall_share"]) if standing.sum() > 200 else []
     on_wall = np.zeros(len(q), bool)
     st_idx = np.flatnonzero(standing)
     for p in planes:
@@ -155,14 +168,14 @@ def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed
     wall_pts = standing
     # a plane farther than WALL_MAX_M is a backdrop (hills, a skyline), and one ending below WALL_MIN_TOP_M furniture or a fence (E38: a
     # kitchen's cabinet fronts, the field's fence) — neither is a wall of the set
-    planes = [p for p in planes if abs(p["offset"]) <= WALL_MAX_M and p["top"] >= WALL_MIN_TOP_M]
+    planes = [p for p in planes if abs(p["offset"]) <= rk["wall_far_m"] and p["top"] >= rk["wall_top_m"]]
     # the square axes: the largest wall's normal and its perpendicular; others snapped to them or dropped
     walls: list[dict[str, Any]] = []
     if planes:
         ax = planes[0]["normal"]
         for p in planes:
             ang = math.degrees(math.atan2(p["normal"][2], p["normal"][0]) - math.atan2(ax[2], ax[0])) % 90.0
-            if min(ang, 90.0 - ang) <= SNAP_DEG:
+            if min(ang, 90.0 - ang) <= rk["snap_deg"]:
                 walls.append(p)
     # the set's frame: of the four square turns the walls allow, the one that sets the camera looking most nearly down −Z (a room's wall
     # in front becomes its back; a street's façades its sides)
@@ -205,8 +218,8 @@ def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed
     if not walls:
         kind = "ground"
     elif z_b is None or abs(z_b) > 25.0:
-        kind = "street" if width >= STREET_MIN_WIDTH else "corridor"
-    elif width <= CORRIDOR_MAX_WIDTH and abs(z_b) >= 2.0 * width:
+        kind = "street" if width >= rk["street_width_m"] else "corridor"
+    elif width <= rk["corridor_width_m"] and abs(z_b) >= 2.0 * width:
         kind = "corridor"
     else:
         kind = "room"
@@ -226,15 +239,15 @@ def fit_set(pos: np.ndarray, uv: np.ndarray, lens_deg: float | None = None, seed
         for p in walls:
             on_walls |= p["mask"]
         edge = float(uv[wall_pts][on_walls, 1].min()) if on_walls.any() else 0.0
-        height = top if edge > 0.03 else max(top, DEFAULT_HEIGHT.get(kind, 3.0))
+        height = top if edge > 0.03 else max(top, rk["height"].get(kind, 3.0))
         if edge <= 0.03:
             assumed.append("height")
     else:
-        height = DEFAULT_HEIGHT.get(kind, 3.0); assumed.append("height")
+        height = rk["height"].get(kind, 3.0); assumed.append("height")
     centre = np.array([(x_l + x_r) / 2, 0.0, (z_b + z_f) / 2])
     if kind == "street":
-        sizes = {"width": round(width, 3), "length": DEFAULT_STREET_LENGTH, "pavement": DEFAULT_PAVEMENT, "height_l": round(height, 3), "height_r": round(height, 3)}
-        centre = np.array([(x_l + x_r) / 2, 0.0, cam[2] - DEFAULT_STREET_LENGTH / 6])   # the street runs 2/3 ahead, 1/3 behind (placeSet.ts)
+        sizes = {"width": round(width, 3), "length": rk["street_length_m"], "pavement": rk["pavement_m"], "height_l": round(height, 3), "height_r": round(height, 3)}
+        centre = np.array([(x_l + x_r) / 2, 0.0, cam[2] - rk["street_length_m"] / 6])   # the street runs 2/3 ahead, 1/3 behind (placeSet.ts)
         assumed += ["length", "pavement"]
     elif kind == "ground":
         sizes = {"size": 40.0, "backdrop": 30.0, "height": 12.0}

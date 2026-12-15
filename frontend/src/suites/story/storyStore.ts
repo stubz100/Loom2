@@ -71,6 +71,7 @@ export type MeshSettings = { model_id: string | null; resolution: 1024 | 1536; f
 export const meshKey = (pid: string, vid: string): string => `${pid}/${vid}`
 /** RS2b (D197 G2): a place's set jobs' settings (the server's `SetRun`) and their measured defaults. */
 export type SetRun = { lens_deg: number | null; relief: 'cut' | 'sheet'; decimation: number; fill_expand: number; fill_feather: number; clean_feather: number; texel_m: number | null; words: Record<string, string> }
+  & Record<string, unknown>   // D235: the set's rack (the server's SetRun; its declarations draw the rack)
 // K1c: SET_RUN_DEFAULTS went — the declared defaults are the settings record's (`declaredDefaults(capabilities.params.set_run)`)
 /** RS2c (D197 G2): a turn test's settings (the server's `AnimTestSettings`) and CA0's defaults. */
 export type AnimTestSettings = { preset: string; seed: number; prompt_text: string }

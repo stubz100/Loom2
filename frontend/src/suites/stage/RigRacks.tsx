@@ -3,6 +3,7 @@
 // smoothing, the hybrid's smoothing), in the Shell part's Inspector — the Shell bench binds the shell again when they change.
 import { useEffect, useState } from 'react'
 import type { GuideSettings, Profile, ShellRig } from '../../api/types'
+import type { Body } from './body'
 import { paramDefaults } from '../../frame/params'
 import { Rack, type RackGroups } from '../../frame/Rack'
 import { useSession } from '../../store/session'
@@ -35,9 +36,28 @@ const SHELL_RACK: RackGroups = [
   ['the heat', ['heat_core_cm', 'iterations']],
   ['the transfer', ['reach', 'facing_deg', 'leg_cm', 'transfer_smooth']],
   ['the hybrid', ['hybrid_smooth']],
+  ['placing the shell', ['point_conf', 'hand_cm', 'fold_depth_cm', 'fold_hand_depth_cm']],   // D236
+  ['the shoe', ['shoe_miss_cm', 'foot_per_leg']],
 ]
 
 /** The shell rig's weighting values, read and kept here; the Shell bench reloads the rig (and binds again) on `shellRigTick`. */
+/** D236: how the figure moves in scenes — its Body's motion (the body travels with every stage figure bound to the version). */
+const MOTION_RACK: RackGroups = [
+  ['the feet on the floor', ['ease_frames', 'under_mm']],
+  ['the gaze', ['gaze_yaw', 'gaze_up', 'gaze_down']],
+  ['the arms clear of the body', ['clear_step', 'clear_max', 'clear_margin_cm']],
+]
+const MOTION_KEYS = MOTION_RACK.flatMap(([, k]) => k)
+
+export function MotionRack({ b, open, set }: { b: Body; open: boolean; set: (patch: Partial<Body>) => void }) {
+  useSession((s) => s.capabilities?.params?.figure_motion)
+  const params = useSession.getState().capabilities?.params?.figure_motion
+  const m = { ...paramDefaults(params, MOTION_KEYS), ...(b.motion ?? {}) } as NonNullable<Body['motion']>
+  return <Rack testId="motion-rack" title="the figure in scenes" params={params} groups={MOTION_RACK} values={m as never} editable={open} why="the version is final"
+    onChange={(k, x) => set({ motion: { ...m, [k]: x } })} onReset={(d) => set({ motion: { ...m, ...d } as NonNullable<Body['motion']> })}
+    help="How the figure moves in scenes: a clip's steps kept on the floor (the heights eased over so many frames, a foot this far under the floor bent up onto it), how far the head turns to look at something, and how its arms are swung clear of a broad body (in steps, up to a limit, by a margin). Every stage figure bound to this version moves by them." />
+}
+
 export function ShellWeightsRack({ p, v }: { p: Profile; v: Version }) {
   useSession((s) => s.capabilities?.params?.shell_rig)
   const params = useSession.getState().capabilities?.params?.shell_rig
@@ -55,7 +75,7 @@ export function ShellWeightsRack({ p, v }: { p: Profile; v: Version }) {
     } catch (e) { useSession.getState().toast(`The shell's weighting was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
   if (!v.shell_asset_id) return null
-  return <Rack testId="shell-rack" title="the automatic weights" params={params} groups={SHELL_RACK} values={(rig ?? {}) as never} editable={open && !!rig} why="the version is final"
+  return <Rack testId="shell-rack" title="the shell's calculation" params={params} groups={SHELL_RACK} values={(rig ?? {}) as never} editable={open && !!rig} why="the version is final"
     onChange={(k, x) => void keep({ [k]: x } as Partial<ShellRig>)} onReset={(d) => void keep(d as Partial<ShellRig>)}
-    help="How the shell's weights are worked out before anything painted: the heat a bone gives a point falls as 1 / (distance² + core²) and is spread over the surface by a solve of so many iterations; the transfer copies the fitted mannequin's weights onto shell points within its reach (a share of the shell's size) that face the same way, a leg's only when nearer than set, then smooths them; the hybrid holds each arm to the transfer's share, smoothed so many times. The shell is bound again as they change; painting and removed faces stay." />
+    help="How the shell is placed on the figure and its weights worked out before anything painted. Placing: the picture's nose and hand points count from the sureness set; the shell's own hand is folded into the hand rig's at the hand's length past the wrist, a point only so far in front of or behind its bone (further where the picture shows the hand); a shoe is rigged when its ball and toe miss the foot by less than set, a foot's length per leg when its shape does not say. Weights: the heat a bone gives a point falls as 1 / (distance² + core²) and is spread over the surface by a solve of so many iterations; the transfer copies the fitted mannequin's weights onto shell points within its reach (a share of the shell's size) that face the same way, a leg's only when nearer than set, then smooths them; the hybrid holds each arm to the transfer's share, smoothed so many times. The shell is bound again as they change; painting and removed faces stay." />
 }

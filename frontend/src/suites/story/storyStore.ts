@@ -1492,7 +1492,7 @@ export function versionOfShell(asset: string): { pid: string; vid: string } | nu
 }
 
 export function versionPointsOfShell(asset: string): { pose?: number[][] } | null {
-  for (const p of useStory.getState().profiles) for (const v of p.versions) if (v.shell_asset_id === asset) return (v.body_points ?? null) as { pose?: number[][] } | null
+  for (const p of useStory.getState().profiles) for (const v of p.versions) if (v.shell_asset_id === asset) return v.body_points ? { ...(v.body_points as object), fit: v.fit ?? null } as { pose?: number[][] } : null   // D236: the stance's values with it
   return null
 }
 

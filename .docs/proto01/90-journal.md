@@ -20060,3 +20060,16 @@ through the place a stage picture set is bound to). The rack (*the set's calcula
 .docs/racks/00-racks.md, lists every rack. Checks: offline 1168 under full and open (test_set_rack_d235: the defaults are the
 constants; the fit, the bake, the Fill, the seam, the letterbox and the things each follow the rack), Vitest 956 (setRackD235),
 typecheck/build/lint, the audits and the API contract clean; the place e2e scenarios 6/6 alone. No GPU job.
+
+## 2026-12-15 16:11 — D236: a stage figure's calculation in racks (.docs/racks 00 §3)
+
+The author: stage figures first, then Edit, then the rest. The figure in scenes is `Body.motion` (FigureMotion: the stance heights'
+easing, a foot under the floor, the gaze's three limits, the arms' clearing step, limit and margin — motion/contact.ts reads the body's,
+aimHead takes the figure's body from the engine); placing the shell grows the shell rig (the points' sureness, the hand past the wrist,
+the fold's two depths, a shoe's miss, a foot per leg — rigBind's `place` into bindProxy, handRegion, collapseHands and the feet's rig);
+the stance is two FitSettings fields read by stanceOf, the version's points carrying them (`withFit`, stable per points and fit; the
+store's shell registry adds them). Racks: *the figure in scenes* in the Body's Inspector, *the shell's calculation* (D234's weights with
+two more groups), a *stance* group in the fit's rack. Checks: offline 1170 under full and open (test_figure_rack_d236; D234's test
+follows the grown field list), Vitest 960 (figureRackD236: the gaze limit, the arms held at clear_max 0, the stance's sureness and legs,
+withFit's identity, placeCalc's defaults), typecheck/build/lint, the audits and the API contract clean; the skeleton, shell and pose
+e2e scenarios 14/14 alone. No GPU job.

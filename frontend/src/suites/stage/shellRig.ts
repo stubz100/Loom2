@@ -83,13 +83,20 @@ export function weighCalc(rig: Partial<ShellRig>): TransferOptions {
     legDist: (rig.leg_cm ?? 3) / 100, smooth: rig.transfer_smooth ?? 8, hybridSmooth: rig.hybrid_smooth ?? 24 }
 }
 
+/** D236: the shell rig's placing values as bindProxy takes them (cm → m). */
+export function placeCalc(rig: Partial<ShellRig>): NonNullable<BindOptions['place']> {
+  return { hand_m: (rig.hand_cm ?? 18) / 100, fold_depth_m: (rig.fold_depth_cm ?? 30) / 100, fold_hand_depth_m: (rig.fold_hand_depth_cm ?? 40) / 100,
+    shoe_miss_m: (rig.shoe_miss_cm ?? 6) / 100, foot_per_leg: rig.foot_per_leg ?? 0.3, point_conf: rig.point_conf ?? 0.3 }
+}
+
 export async function rigBind(rig: ShellRig | null, body: Body, points: unknown, figureRoot: THREE.Object3D): Promise<Partial<BindOptions>> {
   const method = rig?.method ?? 'sleeves'
   const edits = rig && !rig.stale ? { removed: rig.removed, weights: rig.weights, clean: rig.clean ?? 0, smooth: rig.smooth ?? 0 } : null
   const calc = rig ? weighCalc(rig) : null                                    // D234: the rack's values (kept on a stale rig too: they are the way's)
-  if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits, calc }
+  const place = rig ? placeCalc(rig) : null                                   // D236: placing the shell
+  if (method !== 'sleeves' && method !== 'transfer') return { weights: method, edits, calc, place }
   const m = await stanceMannequin(body, points)
-  if (!m) return { weights: 'heat', edits, calc }                                   // no starter set (the e2e's fake): the heat
+  if (!m) return { weights: 'heat', edits, calc, place }                                   // no starter set (the e2e's fake): the heat
   const source = (segs: Segment[]): WeightSource => {
     figureRoot.updateMatrixWorld(true)
     const src = mannequinSource(m.skin, segs), M = figureRoot.matrixWorld, N = new THREE.Matrix3().getNormalMatrix(M)
@@ -100,5 +107,5 @@ export async function rigBind(rig: ShellRig | null, body: Body, points: unknown,
     }
     return src
   }
-  return { weights: method, edits, source, calc }
+  return { weights: method, edits, source, calc, place }
 }

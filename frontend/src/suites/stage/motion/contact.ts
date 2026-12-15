@@ -17,6 +17,9 @@ import type { MotionFrame } from './retarget'
 
 const EASE = 2                                                              // frames each side the stances' heights are eased over
 const UNDER_M = 0.003                                                       // a foot this far under the floor is bent up onto it
+/** D236: the figure's own movement values (Body.motion, its rack); absent: the constants here. */
+type Motion = { ease_frames?: number; under_mm?: number; gaze_yaw?: number; gaze_up?: number; gaze_down?: number; clear_step?: number; clear_max?: number; clear_margin_cm?: number }
+const motionOf = (body?: Body | null): Motion => ((body as { motion?: Motion | null } | null | undefined)?.motion ?? {})
 
 const ankleY = (fig: Mannequin, side: 'r' | 'l') => new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).y
 
@@ -93,13 +96,14 @@ export function footContact(frames: MotionFrame[], body?: Body | null): MotionFr
     i = j
   }
   for (let i = 0; i < shift.length; i++) if (Number.isNaN(shift[i])) shift[i] = i > 0 ? shift[i - 1] : (shift.find((x) => !Number.isNaN(x)) ?? 0)   // the air keeps the last stance's
-  const eased = shift.map((_, i) => { let sum = 0, n = 0; for (let k = Math.max(0, i - EASE); k <= Math.min(shift.length - 1, i + EASE); k++) { sum += shift[k]; n++ } return sum / n })
+  const M = motionOf(body), ease = M.ease_frames ?? EASE, under = (M.under_mm ?? UNDER_M * 1000) / 1000
+  const eased = shift.map((_, i) => { let sum = 0, n = 0; for (let k = Math.max(0, i - ease); k <= Math.min(shift.length - 1, i + ease); k++) { sum += shift[k]; n++ } return sum / n })
   return frames.map((f, i) => {
     const offset: [number, number, number] = [f.offset[0], f.offset[1] + eased[i], f.offset[2]]
     posed(fig, f.joints, offset)
     const joints = { ...f.joints }
     for (const side of ['r', 'l'] as const) {
-      if (ankleY(fig, side) - rest[side] < -UNDER_M) {
+      if (ankleY(fig, side) - rest[side] < -under) {
         const t = legTo(fig, side, rest[side])
         joints[side === 'r' ? 'r_hip' : 'l_hip'] = t.hip; joints[side === 'r' ? 'r_knee' : 'l_knee'] = t.knee
       }
@@ -112,13 +116,14 @@ export function footContact(frames: MotionFrame[], body?: Body | null): MotionFr
  *  bent up where it would go under. `joints` as the figure's pose (the preset's own where it gives none). */
 export function poseContact(preset: string, joints: Record<string, number[]> | undefined, body?: Body | null): { ground: number; joints: Record<string, number[]> } {
   const fig = mannequin(new THREE.MeshBasicMaterial(), POSES.stand, undefined, body)
+  const under = (motionOf(body).under_mm ?? UNDER_M * 1000) / 1000              // D236
   const rest = standing(fig)
   posed(fig, joints, [0, 0, 0], preset)
   const low = Math.min(ankleY(fig, 'r') - rest.r, ankleY(fig, 'l') - rest.l)
   posed(fig, joints, [0, -low, 0], preset)
   const out = { ...(joints ?? {}) }
   for (const side of ['r', 'l'] as const) {
-    if (ankleY(fig, side) - rest[side] < -UNDER_M) {
+    if (ankleY(fig, side) - rest[side] < -under) {
       const t = legTo(fig, side, rest[side])
       out[side === 'r' ? 'r_hip' : 'l_hip'] = t.hip; out[side === 'r' ? 'r_knee' : 'l_knee'] = t.knee
     }
@@ -194,7 +199,8 @@ export const GAZE_LIMITS = { yaw: 80, up: 35, down: 45 }
 /** The head turned to look at `target` (the figure's own space), a third of the turn on the neck, within GAZE_LIMITS — the nose's way
  *  (+Z of the head) toward the point from the head's pivot. The turns written on the figure and returned (degrees YXZ); the pose's own
  *  neck and head give way. */
-export function aimHead(fig: Mannequin, target: THREE.Vector3): { neck: number[]; head: number[] } {
+export function aimHead(fig: Mannequin, target: THREE.Vector3, body?: Body | null): { neck: number[]; head: number[] } {
+  const M = motionOf(body), lim = { yaw: M.gaze_yaw ?? GAZE_LIMITS.yaw, up: M.gaze_up ?? GAZE_LIMITS.up, down: M.gaze_down ?? GAZE_LIMITS.down }   // D236
   fig.root.updateWorldMatrix(true, true)
   const neck = fig.joints.neck, head = fig.joints.head
   const rest = () => ({ neck: turns(fig, 'neck'), head: turns(fig, 'head') })
@@ -203,8 +209,8 @@ export function aimHead(fig: Mannequin, target: THREE.Vector3): { neck: number[]
   const d = toWorld(fig, target.clone()).sub(head.getWorldPosition(new THREE.Vector3()))
   if (d.length() < 0.05) return rest()
   d.normalize().applyQuaternion(fig.joints.spine.getWorldQuaternion(new THREE.Quaternion()).invert())   // the spine's frame: +Z forward, +Y up, +X the figure's left
-  const yaw = clamp(THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z)), -GAZE_LIMITS.yaw, GAZE_LIMITS.yaw)
-  const pitch = clamp(THREE.MathUtils.radToDeg(Math.atan2(-d.y, Math.hypot(d.x, d.z))), -GAZE_LIMITS.up, GAZE_LIMITS.down)
+  const yaw = clamp(THREE.MathUtils.radToDeg(Math.atan2(d.x, d.z)), -lim.yaw, lim.yaw)
+  const pitch = clamp(THREE.MathUtils.radToDeg(Math.atan2(-d.y, Math.hypot(d.x, d.z))), -lim.up, lim.down)
   const n = 1 / 3
   const whole = new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(pitch), rad(yaw), 0, 'YXZ'))         // the look, in the spine's frame
   neck.quaternion.setFromEuler(new THREE.Euler(rad(pitch * n), rad(yaw * n), 0, 'YXZ'))
@@ -220,7 +226,8 @@ const CLEAR_STEP = 3, CLEAR_MAX = 45, CLEAR_MARGIN = 0.02
 export function clearArms(preset: string, joints: Record<string, number[]>, ground: number, body: Body | null | undefined): Record<string, number[]> {
   if (!body) return joints
   const fig = posedFigure(preset, joints, ground, body)
-  const w = BUILD_WIDTH[body.build] ?? 1, t = body.torso, hp = body.hips ?? 1, m = CLEAR_MARGIN
+  const M = motionOf(body), STEP = M.clear_step ?? CLEAR_STEP, MAX = M.clear_max ?? CLEAR_MAX   // D236: the figure's rack
+  const w = BUILD_WIDTH[body.build] ?? 1, t = body.torso, hp = body.hips ?? 1, m = (M.clear_margin_cm ?? CLEAR_MARGIN * 100) / 100
   const v = new THREE.Vector3()
   const depth = (p: THREE.Vector3): number => {                                   // how far inside the deeper box (0: clear)
     const s = fig.joints.spine.worldToLocal(p.clone()), r = fig.joints.root.worldToLocal(p.clone())
@@ -239,10 +246,10 @@ export function clearArms(preset: string, joints: Record<string, number[]>, grou
     }
     const penetration = () => points().reduce((a, p) => a + depth(p), 0)
     let swung = 0
-    while (penetration() > 0 && swung < CLEAR_MAX) {
-      swung += CLEAR_STEP
+    while (penetration() > 0 && swung < MAX) {
+      swung += STEP
       const e = turns(fig, sh)
-      const tries: [number, number, number][] = [[e[0] - CLEAR_STEP, e[1], e[2]], [e[0], e[1], e[2] + (side === 'r' ? -CLEAR_STEP : CLEAR_STEP)]]   // forward, outward
+      const tries: [number, number, number][] = [[e[0] - STEP, e[1], e[2]], [e[0], e[1], e[2] + (side === 'r' ? -STEP : STEP)]]   // forward, outward
       let best: [number, number, number] = tries[0], least = Infinity
       for (const tr of tries) { fig.joints[sh].rotation.set(rad(tr[0]), rad(tr[1]), rad(tr[2]), 'YXZ'); const d = penetration(); if (d < least) { least = d; best = tr } }
       fig.joints[sh].rotation.set(rad(best[0]), rad(best[1]), rad(best[2]), 'YXZ')

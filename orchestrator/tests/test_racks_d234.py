@@ -22,8 +22,8 @@ def test_the_defaults_are_the_constants_they_replace():
         [-180, 180, -70, 70, -35, 35, -10, 35, -30, 45, 0, 1]                  # stanceHands.ts' LO / HI (D229)
     assert [g.roll_step, g.flex_step, g.dev_step, g.spread_step, g.thumb_step, g.curl_step] == [30, 15, 10, 8, 10, 0.25]
     r = ShellRig()
-    assert {k: getattr(r, k) for k in SHELL_WEIGHTS} == {"heat_core_cm": 1.0, "iterations": 600, "reach": 0.05, "facing_deg": 35.0, "leg_cm": 3.0,
-                                                         "transfer_smooth": 8, "hybrid_smooth": 24}
+    assert {k: getattr(r, k) for k in SHELL_WEIGHTS[:7]} == {"heat_core_cm": 1.0, "iterations": 600, "reach": 0.05, "facing_deg": 35.0, "leg_cm": 3.0,
+                                                             "transfer_smooth": 8, "hybrid_smooth": 24}   # D236 added the placing values after these
     f = FitSettings()
     assert (f.closer_crop_px, f.closer_margin, f.closer_min, f.closer_inset, f.closer_inset2, f.closer_enough, f.closer_accept, f.closer_points) == \
         (768, 1.6, 0.06, 1.0, 0.3, 15, 10, 5)                                 # benchState.readHandsCloser's (E83)

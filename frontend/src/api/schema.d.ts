@@ -7327,6 +7327,7 @@ export interface components {
             legs?: number;
             /** Locks */
             locks?: string[];
+            motion?: components["schemas"]["FigureMotion-Input"] | null;
             /**
              * Neck
              * @default 1
@@ -7442,6 +7443,7 @@ export interface components {
             legs: number;
             /** Locks */
             locks: string[];
+            motion: components["schemas"]["FigureMotion-Output"] | null;
             /**
              * Neck
              * @default 1
@@ -9592,6 +9594,116 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * FigureMotion
+         * @description D236 (.docs/racks 00 §3): how the figure moves in scenes (frontend motion/contact.ts) — the defaults what every scene ran with (T8).
+         *     On the body, so every stage figure bound to the version carries it.
+         */
+        "FigureMotion-Input": {
+            /**
+             * Clear Margin Cm
+             * @description How far the arm keeps off the torso when cleared (2 cm).
+             * @default 2
+             */
+            clear_margin_cm?: number;
+            /**
+             * Clear Max
+             * @description … at most this far (45°); 0 never clears them.
+             * @default 45
+             */
+            clear_max?: number;
+            /**
+             * Clear Step
+             * @description The arms are swung clear of a broad torso in steps of this many degrees (3°).
+             * @default 3
+             */
+            clear_step?: number;
+            /**
+             * Ease Frames
+             * @description A clip's stances' heights eased over this many frames each side when the feet are kept on the floor (2).
+             * @default 2
+             */
+            ease_frames?: number;
+            /**
+             * Gaze Down
+             * @description How far the head tips down to look (45°).
+             * @default 45
+             */
+            gaze_down?: number;
+            /**
+             * Gaze Up
+             * @description How far the head tips up to look (35°).
+             * @default 35
+             */
+            gaze_up?: number;
+            /**
+             * Gaze Yaw
+             * @description How far the head turns sideways to look at something (80°).
+             * @default 80
+             */
+            gaze_yaw?: number;
+            /**
+             * Under Mm
+             * @description A foot this far under the floor is bent up onto it (3 mm).
+             * @default 3
+             */
+            under_mm?: number;
+        };
+        /**
+         * FigureMotion
+         * @description D236 (.docs/racks 00 §3): how the figure moves in scenes (frontend motion/contact.ts) — the defaults what every scene ran with (T8).
+         *     On the body, so every stage figure bound to the version carries it.
+         */
+        "FigureMotion-Output": {
+            /**
+             * Clear Margin Cm
+             * @description How far the arm keeps off the torso when cleared (2 cm).
+             * @default 2
+             */
+            clear_margin_cm: number;
+            /**
+             * Clear Max
+             * @description … at most this far (45°); 0 never clears them.
+             * @default 45
+             */
+            clear_max: number;
+            /**
+             * Clear Step
+             * @description The arms are swung clear of a broad torso in steps of this many degrees (3°).
+             * @default 3
+             */
+            clear_step: number;
+            /**
+             * Ease Frames
+             * @description A clip's stances' heights eased over this many frames each side when the feet are kept on the floor (2).
+             * @default 2
+             */
+            ease_frames: number;
+            /**
+             * Gaze Down
+             * @description How far the head tips down to look (45°).
+             * @default 45
+             */
+            gaze_down: number;
+            /**
+             * Gaze Up
+             * @description How far the head tips up to look (35°).
+             * @default 35
+             */
+            gaze_up: number;
+            /**
+             * Gaze Yaw
+             * @description How far the head turns sideways to look at something (80°).
+             * @default 80
+             */
+            gaze_yaw: number;
+            /**
+             * Under Mm
+             * @description A foot this far under the floor is bent up onto it (3 mm).
+             * @default 3
+             */
+            under_mm: number;
+        };
+        /**
          * FilmCraftSettings
          * @description CE1 (proto01_animate 30 §10, D126): the cut editor's engine — the pinned `filmcraft-cli` (engine/filmcraft.pin.json, built by
          *     scripts/build_filmcraft.py into engine/tools/, never in git) driven as one MCP session beside the orchestrator (loom2/filmcraft.py); the
@@ -10221,6 +10333,12 @@ export interface components {
              */
             iterations?: number;
             /**
+             * Leg Stance Max
+             * @description How far out from straight down a leg's stance is read (25°): a wide stance, not a split.
+             * @default 25
+             */
+            leg_stance_max?: number;
+            /**
              * Legs Max
              * @description The longest legs a human's fit gives.
              * @default 1.6
@@ -10279,6 +10397,12 @@ export interface components {
              * @default 0.4
              */
             sole_max?: number;
+            /**
+             * Stance Conf
+             * @description How sure a body point must be for the reference's stance to be read from it (0.3); an arm or leg not seen stands as the A-pose's.
+             * @default 0.3
+             */
+            stance_conf?: number;
             /**
              * T Pose Deg
              * @description Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.
@@ -10499,6 +10623,12 @@ export interface components {
              */
             iterations: number;
             /**
+             * Leg Stance Max
+             * @description How far out from straight down a leg's stance is read (25°): a wide stance, not a split.
+             * @default 25
+             */
+            leg_stance_max: number;
+            /**
              * Legs Max
              * @description The longest legs a human's fit gives.
              * @default 1.6
@@ -10557,6 +10687,12 @@ export interface components {
              * @default 0.4
              */
             sole_max: number;
+            /**
+             * Stance Conf
+             * @description How sure a body point must be for the reference's stance to be read from it (0.3); an arm or leg not seen stands as the A-pose's.
+             * @default 0.3
+             */
+            stance_conf: number;
             /**
              * T Pose Deg
              * @description Both arms this far from hanging down (degrees) is a T-pose: fitted, but said.
@@ -18850,6 +18986,30 @@ export interface components {
              */
             facing_deg?: number;
             /**
+             * Fold Depth Cm
+             * @description A shell point lying further than this in front of or behind its bone is not the hand's, and is not folded (30 cm).
+             * @default 30
+             */
+            fold_depth_cm?: number;
+            /**
+             * Fold Hand Depth Cm
+             * @description … within the picture's hand region (a hand reaching forward: 40 cm).
+             * @default 40
+             */
+            fold_hand_depth_cm?: number;
+            /**
+             * Foot Per Leg
+             * @description A foot's length per leg length when the foot's own shape does not say (0.3).
+             * @default 0.3
+             */
+            foot_per_leg?: number;
+            /**
+             * Hand Cm
+             * @description The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's mitten) is folded into it when the hand rig draws the hands (18 cm).
+             * @default 18
+             */
+            hand_cm?: number;
+            /**
              * Heat Core Cm
              * @description The heat a bone gives a point falls as 1 / (distance² + core²): a larger core spreads each bone's heat further and softer (1 cm: what every shell so far was bound with).
              * @default 1
@@ -18880,6 +19040,12 @@ export interface components {
              */
             method?: "sleeves" | "heat" | "visible" | "transfer";
             /**
+             * Point Conf
+             * @description How sure the picture's nose and hand points must be for the shell to be placed by its picture and its hands found (0.3).
+             * @default 0.3
+             */
+            point_conf?: number;
+            /**
              * Reach
              * @description How far a shell point copies the fitted mannequin's weights from its nearest mannequin point, as a share of the shell's size (0.05). Further: more of the shell copied, coats and sleeves included.
              * @default 0.05
@@ -18901,6 +19067,12 @@ export interface components {
             schema_version?: number;
             /** Shell Asset Id */
             shell_asset_id?: string | null;
+            /**
+             * Shoe Miss Cm
+             * @description A shoe whose ball and toe miss the foot placed from the character's feet by more than this is not rigged: it rides on the shin (6 cm).
+             * @default 6
+             */
+            shoe_miss_cm?: number;
             /**
              * Smooth
              * @default 0

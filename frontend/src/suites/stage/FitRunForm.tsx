@@ -27,6 +27,7 @@ export const FIT_RACK: [string, string[]][] = [
   ['the solver', ['max_step', 'iterations']],
   ['the checks', ['arms_close', 't_pose_deg', 'several_share']],
   ['the sole', ['sole', 'sole_max']],
+  ['the stance', ['stance_conf', 'leg_stance_max']],                   // D236: the reference's stance, wherever the figure stands in it
 ]
 const RACK_KEYS = FIT_RACK.flatMap(([, k]) => k)
 /** D234: Read the hands closer's rack — its values live on FitSettings (closer_*), its button on the bench's foot. */

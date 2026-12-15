@@ -20,7 +20,7 @@ import { mannequin, POSES, type Mannequin } from './builders'
 import { FINGERS, HIDDEN, type HandShapes } from './clayHand'
 import { HAND_PRESETS, makeDetailed, type HandPreset } from './detailed'
 import { HAND_EDGES } from './passes'
-import { bentFoot, bindProxy, FOOT_REACH, sceneBind, stanceOf, type FootShapes, type Proxy } from './proxy'
+import { withFit, bentFoot, bindProxy, FOOT_REACH, sceneBind, stanceOf, type FootShapes, type Proxy } from './proxy'
 import { clearContent, loadOnce } from './gpu'
 import { footOf, handOf, linked, moveAnkle, placeOffset, setClaw, setCount, setFinger, setFoot, type Side } from './rigEdit'
 import { setUi, useUi } from './benchState'
@@ -56,7 +56,7 @@ function ClayHandView({ body, side, preset, shell, open }: { body: Body; side: S
   const host = useRef<HTMLDivElement>(null)
   const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; orbit: OrbitControls; content: THREE.Group; wrist: THREE.Mesh | null; fig: Mannequin | null; px: Proxy | null; framed: string | null } | null>(null)
   const glb = useRef<{ id: string; p: Promise<THREE.Object3D> } | null>(null)
-  const points = useStory((s) => s.version()?.body_points ?? null)
+  const points = withFit(useStory((s) => s.version()?.body_points ?? null), useStory((s) => s.version()?.fit ?? null))   // D236: the stance's values
   const bodyRef = useRef(body); useEffect(() => { bodyRef.current = body }, [body])
   const sideRef = useRef(side); useEffect(() => { sideRef.current = side }, [side])
   const openRef = useRef(open); useEffect(() => { openRef.current = open }, [open])
@@ -247,7 +247,7 @@ function ShoeView({ v, body, side }: { v: Version; body: Body; side: Side }) {
   const sideRef = useRef(side); useEffect(() => { sideRef.current = side }, [side])
   const openRef = useRef(v.state === 'open'); useEffect(() => { openRef.current = v.state === 'open' }, [v.state])   // review K113: a final version's points are not dragged
   const shell = v.shell_asset_id ?? null
-  const points = v.body_points ?? null
+  const points = withFit(v.body_points ?? null, v.fit)                     // D236
   useEffect(() => {
     const el = host.current!
     const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); el.appendChild(r.domElement)

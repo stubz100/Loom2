@@ -287,6 +287,11 @@ class FitSettings(BaseModel):
     sole: bool = Field(True, description="The shoes lift the ankle: the sole read from the shell's figure under the picture's ankles. Off: the "
                        "ankle stands on the floor.", json_schema_extra=p("shoe sole", more=True))
     sole_max: float = Field(0.4, ge=0.0, le=1.0, description="The most the shoes lift the ankle (in the figure's units).", json_schema_extra=p("sole at most", step=0.05, more=True))
+    # D236: the reference's stance (proxy.stanceOf) — the arms and legs as the A-pose holds them, read wherever the figure stands in it
+    stance_conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure a body point must be for the reference's stance to be read from it "
+                               "(0.3); an arm or leg not seen stands as the A-pose's.", json_schema_extra=p("stance sureness", step=0.05, more=True))
+    leg_stance_max: float = Field(25.0, ge=0.0, le=90.0, description="How far out from straight down a leg's stance is read (25°): a wide stance, not a "
+                                  "split.", json_schema_extra=p("legs out at most", step=1, unit="°", more=True))
     # D234: Read the hands closer (E83) — benchState.readHandsCloser takes these
     closer_crop_px: int = Field(768, ge=256, le=2048, description="The size a hand's crop is read at on the engine (768 px, E83): larger reads "
                                 "finer fingers, slower.", json_schema_extra=p("crop read at", step=64, unit="px", more=True))

@@ -24,7 +24,7 @@ import { DEFAULT_BODY, ENDS, placedCount, rangeOf, resetPlaced, type Body, type 
 import { applyPose, JOINTS, mannequin, POSE_NAMES, POSES, type Joint, type Mannequin } from './builders'
 import { HAND_PRESETS, makeDetailed } from './detailed'
 import type { HandShapes } from './clayHand'
-import { bindProxy, insideShell, sceneBind, setShellPoints, shellPictureFrame, stanceOf, type Proxy } from './proxy'
+import { withFit, bindProxy, insideShell, sceneBind, setShellPoints, shellPictureFrame, stanceOf, type Proxy } from './proxy'
 import { foldCells, foldImage, type PictureFrameLite } from './foldMask'
 import { handsAt } from './benchHands'
 import { stanceHands } from './stanceHands'
@@ -35,7 +35,7 @@ import { bench, handFromPicture, movedLast, movedOf, orderMoved, readPicture, se
 import { FeetParts, HandOnShell, HandParts, ShoeOnShell } from './RigBench'
 import { HumanoidSwitch } from './HumanoidSwitch'
 import { ShellBench } from './ShellBench'
-import { ShellWeightsRack } from './RigRacks'
+import { MotionRack, ShellWeightsRack } from './RigRacks'
 import { showMenu } from '../../frame/ContextMenu'
 import { cellOf } from '../story/coverage'
 import { HAND_EDGES } from './passes'
@@ -138,6 +138,7 @@ export default function SkeletonBench() {
   const [side, setSide] = useState<'front' | 'back'>('front')
   const key = p && v ? `${p.id}/${v.id}` : null
   const fitted = v?.body_points ?? null
+  const fit = v?.fit ?? null                                                 // D236: the stance's values
   useEffect(() => {                                                          // another character or version, or a new fit: its points
     // RG3: a new read drops the drags too; D191: the moved ones are those apart from SDPose's — review K113: in the order they were moved
     // while the version stays (a refit's new points), so Mirror copies the side moved last
@@ -148,9 +149,9 @@ export default function SkeletonBench() {
   useEffect(() => { setUi({ handPts: null }) }, [handRead])
   useEffect(() => { setUi({ footPts: null }) }, [feetRead])
   const body = useMemo(() => bodyOf(v), [v])
-  const stance = useMemo(() => stanceOf((u.pts ?? fitted) as never), [u.pts, fitted])
+  const stance = useMemo(() => stanceOf((u.pts ?? fitted) as never, fit), [u.pts, fitted, fit])
   if (!p || !v) return <div className="story-empty"><div>Pick a character on the left.</div></div>
-  const vp = (v.body_points ?? null) as Points | null
+  const vp = withFit(v.body_points ?? null, v.fit) as Points | null
   return (
     <div className="skel-bench" data-profile={p.id}>
       <div className="skel-strip">
@@ -169,7 +170,7 @@ export default function SkeletonBench() {
             : <ShellBench key={`s${p.id}/${v.id}`} p={p} v={v} body={body} />}</div>
         : <div className="skel-panes">
         <RefPane key={`${p.id}/${v.id}`} v={v} body={body} stance={stance} side={side} />
-        <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={u.pts ?? vp} shell={v.shell_asset_id ?? null} guide={v.guide ?? null} />
+        <GuidePane body={body} stance={stance} refId={v.anim_ref_asset_id ?? null} points={(u.pts ? withFit(u.pts, v.fit) : vp) as Points | null} shell={v.shell_asset_id ?? null} guide={v.guide ?? null} />
       </div>}
       {u.part === 'body' && <div className="skel-foot">
         <CommandButton id="cast.skeleton.sdpose" text />
@@ -288,7 +289,7 @@ function RefPane({ v, body, stance, side }: { v: Profile['versions'][number]; bo
     <div className="skel-pane ref" aria-label="the reference">
       <span className="lab" title="D183: drag a joint (blue) or a hand's or foot's end (green) to place it on the shell — the shell is bound again from the placed skeleton; right-click a placed one to reset it, Reset puts them all back where the fitted body has them">the figure · side</span>
       {tools}
-      <FigurePane body={body} stance={stance} shell={shell} look={look} points={(v.body_points ?? null) as Points | null} open={v.state === 'open'} guide={v.guide ?? null} />
+      <FigurePane body={body} stance={stance} shell={shell} look={look} points={withFit(v.body_points ?? null, v.fit) as Points | null} open={v.state === 'open'} guide={v.guide ?? null} />
     </div>
   )
   return (
@@ -713,6 +714,7 @@ export function SkeletonParts() {
       </div>
       <HandParts v={v} />{/* D230 (SB5): the hand's and the foot's numbers beside the body's */}
       <FeetParts v={v} />
+      <div className="rig-sec"><MotionRack b={b} open={open} set={set} /></div>{/* D236: the figure in scenes */}
       <div className="skel-group" data-group="poses">
         <div className="grp">Poses <Help text={`${p.name}'s own poses, fitted to this body in Animate › Clay: Pose the figure, pin what must stay, then Save for ${p.name}… One named as a starter pose (crouch, sit …) stands in for it on ${p.name}'s figures.`} /></div>
         {Object.keys(v.poses ?? {}).length ? Object.entries(v.poses).map(([n, x]) => {

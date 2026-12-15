@@ -18,6 +18,7 @@ export interface Body {
   foot_shape?: components['schemas']['Feet-Output'] | null                        // RG1 (D188): its own feet, read from its feet picture (or the A-pose side view)
   joint_offsets?: Record<string, number[]>                                 // D183 (C2c): a joint placed on the shell by hand — from where the fitted body
   //                                                                          puts it, in its parent's frame, in the figure's own units (the 1.75 m adult's)
+  motion?: components['schemas']['FigureMotion-Output'] | null                     // D236: how the figure moves in scenes (its rack); null = the defaults
   sole?: number                                                            // D196: the ankle's lift in the character's shoes (dummy units), from its shell's
   //                                                                          picture (body.py sole_of); 0 / absent: the bare dummy's ankle 0.04 over the floor
 }

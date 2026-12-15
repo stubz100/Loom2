@@ -1,6 +1,6 @@
 # Racks · every value a one-click utility calculates with, open to the author
 
-Status: **D233–D235 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
+Status: **D233–D236 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
 where all settings got templated and hard coded into the application. We need to open up the settings of all these "one-click"
 utilities!* — and after the skeleton's: *move on to creating other racks*.
 
@@ -21,6 +21,9 @@ utilities!* — and after the skeleton's: *move on to creating other racks*.
 | the lens and the hands' fit (the guide) | Clay › Skeleton, *The guide* | D234 |
 | the automatic weights (the shell) | Clay › Skeleton › Shell, the Inspector | D234 |
 | the set's calculation | World › a place › its set, under the paint form | D235 |
+| the figure in scenes | Clay › Skeleton, the Body's Inspector | D236 |
+| the shell's calculation (grows D234's weights: placing the shell, the shoe) | Clay › Skeleton › Shell, the Inspector | D236 |
+| the stance (a group of the fit's rack) | Clay › Skeleton, under the fit's form | D236 |
 
 The skeleton's racks are written up in proto01_rig 02 §12–§13.
 
@@ -37,10 +40,19 @@ The skeleton's racks are written up in proto01_rig 02 §12–§13.
 
 The page's bake and the server's Fill read the same values (the bake's *bad* share decides which faces the Fill takes).
 
-## 3. Next
+## 3. D236: a stage figure's calculation
+
+| Rack | Values (default) | Where it runs |
+| --- | --- | --- |
+| the figure in scenes (`Body.motion` — every stage figure bound to the version carries it) | the feet on the floor: a clip's stance heights eased over (2 frames), a foot under the floor bent onto it from (3 mm); the gaze: sideways, up and down (80°, 35°, 45°); the arms cleared of a broad body in steps of (3°) up to (45°; 0 never) by (2 cm) | `motion/contact.ts` footContact, poseContact, aimHead, clearArms |
+| the shell's calculation: placing the shell, the shoe (the shell rig) | the picture's nose and hand points' sureness (0.3); the hand past the wrist (18 cm); the fold's depth (30 cm; 40 at the picture's hand); a shoe may miss its foot by (6 cm); a foot per leg (0.3) | `proxy.ts` pictureFrame, handRegion, collapseHands, the feet's rig |
+| the stance (FitSettings) | how sure a point must be (0.3), the legs out at most (25°) | `proxy.stanceOf` — the version's points carry the values (`withFit`, the store's shell registry) wherever the figure stands in the reference's stance |
+
+![the figure in scenes](img/d236-motion-rack.jpg)
+
+## 4. Next
 
 Surveyed and left for the author's word (2026-12-13): the final and Post (the plate's anchor stills and Fill threshold, the figure's
-window, the face and lip-sync crops, the word aligner's timing), Edit (the heal's solve), the stage figures (the shell's placement, the
-hand collapse, contacts and pins).
+window, the face and lip-sync crops, the word aligner's timing), Edit (the heal's solve).
 
 ![the set's calculation, a value changed](img/d235-set-rack.jpg)

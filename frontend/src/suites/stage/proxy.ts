@@ -20,6 +20,18 @@ import { heatWeights as heat, sleeveWeights, tidyWeights, transferWeights, visib
 /** The reference's stance when its points are not known: arms a little away from the body (proto01_animate 01 step 2). */
 export const A_POSE: Record<string, number[]> = { r_shoulder: [0, 0, -22], l_shoulder: [0, 0, 22], r_elbow: [0, 0, 0], l_elbow: [0, 0, 0] }
 export type StancePoints = { pose?: number[][] } | null | undefined
+/** D236: the fit settings' stance values (FitSettings.stance_conf, leg_stance_max). */
+export type StanceFit = { stance_conf?: number; leg_stance_max?: number }
+/** D236: a version's points carrying its fit's stance values (stanceOf reads `fit` from the points), the same object while neither changes. */
+const fitted = new WeakMap<object, { fit: unknown; out: object }>()
+export function withFit<T>(points: T, fit: StanceFit | null | undefined): T {
+  if (!points || typeof points !== 'object') return points
+  const was = fitted.get(points as object)
+  if (was && was.fit === fit) return was.out as T
+  const out = { ...(points as object), fit: fit ?? null }
+  fitted.set(points as object, { fit, out })
+  return out as T
+}
 
 /** D196: the most a leg's stance is read out from straight down (a hip's swing, a knee's on from it) — a wide stance, not a split. */
 export const LEG_STANCE_MAX = 25
@@ -29,12 +41,14 @@ export const LEG_STANCE_MAX = 25
  *  plane (the front view). D196: the legs too (8–10 the right hip, knee, ankle, 11–13 the left's), within LEG_STANCE_MAX — the picture's
  *  feet apart had left each of char01's boots 7 cm outside the skeleton's ankle, bound to a straight leg. Missing points: A_POSE (the
  *  legs straight). */
-export function stanceOf(points: StancePoints): Record<string, number[]> {
+export function stanceOf(points: StancePoints, fit?: StanceFit | null): Record<string, number[]> {
   const p = points?.pose
   if (!p || p.length < 8) return A_POSE
-  const seen = (i: number) => (p[i]?.[2] ?? 0) >= 0.3
+  const f = fit ?? (points as { fit?: StanceFit | null } | null | undefined)?.fit ?? null   // D236: the version's (the store's registry carries it)
+  const conf = f?.stance_conf ?? 0.3, LEGS = f?.leg_stance_max ?? LEG_STANCE_MAX
+  const seen = (i: number) => (p[i]?.[2] ?? 0) >= conf
   const out: Record<string, number[]> = { ...A_POSE }
-  const limbs = [[2, 3, 4, -1, 'shoulder', 'elbow', 180], [5, 6, 7, 1, 'shoulder', 'elbow', 180], [8, 9, 10, -1, 'hip', 'knee', LEG_STANCE_MAX], [11, 12, 13, 1, 'hip', 'knee', LEG_STANCE_MAX]] as const
+  const limbs = [[2, 3, 4, -1, 'shoulder', 'elbow', 180], [5, 6, 7, 1, 'shoulder', 'elbow', 180], [8, 9, 10, -1, 'hip', 'knee', LEGS], [11, 12, 13, 1, 'hip', 'knee', LEGS]] as const
   for (const [s, e, wr, side, top, mid, max] of limbs) {
     if (!seen(s) || !seen(e) || !seen(wr)) continue
     const out1 = (a: number, b: number) => Math.atan2(side * (p[b][0] - p[a][0]), p[b][1] - p[a][1]) * 180 / Math.PI   // outward from straight down
@@ -199,6 +213,9 @@ export interface BindOptions {
   /** D234: the automatic weights' own values (the shell rig's rack): the heat's core and iterations, the transfer's reach, facing, leg
    *  distance and smoothing, the hybrid's smoothing. Absent: what every bind before used. */
   calc?: TransferOptions | null
+  /** D236: placing the shell (the shell rig's rack): the hand past the wrist, the fold's depths, a shoe's miss, a foot per leg, the points'
+   *  sureness. Absent: the constants. */
+  place?: { hand_m?: number; fold_depth_m?: number; fold_hand_depth_m?: number; shoe_miss_m?: number; foot_per_leg?: number; point_conf?: number } | null
   /** CS3 (06 §2.5): the character's hand rig draws the hands — the shell's own (Pixal3D's mittens) collapse into the wrists. */
   hands?: boolean
   /** D140: the points the figure was fitted to (its reference's) and the figure's 18 markers — with the GLB's figure box (the cut-out
@@ -217,7 +234,7 @@ export interface BindOptions {
 function pictureFrame(model: THREE.Object3D, figureRoot: THREE.Object3D, root: THREE.Object3D, opts: BindOptions): PictureFrame | null {
   const fb = (model.userData?.loom2 as { figure_box?: number[] } | undefined)?.figure_box
   const nose = opts.points?.pose?.[0]
-  if (!fb || fb.length < 6 || !nose || (nose[2] ?? 0) < 0.3 || !opts.markers?.length) return null
+  if (!fb || fb.length < 6 || !nose || (nose[2] ?? 0) < (opts.place?.point_conf ?? 0.3) || !opts.markers?.length) return null
   const inv = figureRoot.matrixWorld.clone().invert()
   const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)
   const cv = opts.points?.canvas, kx = cv?.length === 2 ? cv[0] / fb[4] : 1, ky = cv?.length === 2 ? cv[1] / fb[5] : 1   // the fit's picture size against the matte's
@@ -259,8 +276,8 @@ function placeByPicture(pf: PictureFrame | null, box: THREE.Box3, figureRoot: TH
  *  the fingers — the keypoints are the joints' centres and Pixal3D's hands are fuller (on Followed the man's hangs 5 cm below its outline,
  *  Nora's 3.5 cm), while the sleeve's cuff behind the wrist is kept. A predicate on a point of the figure's frame (its z is not read: the
  *  hands' depth is the shell's own). Null without a hand's points. */
-export function handRegion(hands: (number[][] | undefined)[], toFigure: (px: number, py: number) => THREE.Vector3, margin = 0.03, far = 0.07): ((p: THREE.Vector3) => boolean) | null {
-  const regions = hands.map((pts) => (pts ?? []).filter((q) => (q[2] ?? 0) >= 0.3).map((q) => { const v = toFigure(q[0], q[1]); return [v.x, v.y] as [number, number] }))
+export function handRegion(hands: (number[][] | undefined)[], toFigure: (px: number, py: number) => THREE.Vector3, margin = 0.03, far = 0.07, conf = 0.3): ((p: THREE.Vector3) => boolean) | null {
+  const regions = hands.map((pts) => (pts ?? []).filter((q) => (q[2] ?? 0) >= conf).map((q) => { const v = toFigure(q[0], q[1]); return [v.x, v.y] as [number, number] }))
     .filter((pts) => pts.length >= 5).map((pts) => {
       const w = pts[0], cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length
       const L = Math.hypot(cx - w[0], cy - w[1]) || 1
@@ -312,7 +329,9 @@ function edge2d(h: [number, number][], x: number, y: number): number {
  *  the man's at it), which only the picture's hands tell. */
 const DEPTH_M = 0.3
 const HAND_DEPTH_M = 0.4                                                       // the picture's hands: a hand reaching forward (the man's, 29 cm)
-export function collapseHands(pos: THREE.BufferAttribute, segs: Segment[], depth?: THREE.Vector3, inHand?: ((world: THREE.Vector3) => boolean) | null): number {
+export function collapseHands(pos: THREE.BufferAttribute, segs: Segment[], depth?: THREE.Vector3, inHand?: ((world: THREE.Vector3) => boolean) | null,
+                              c: { hand_m?: number; fold_depth_m?: number; fold_hand_depth_m?: number } = {}): number {
+  const handM = c.hand_m ?? HAND_M, deep = c.fold_depth_m ?? DEPTH_M, deepHand = c.fold_hand_depth_m ?? HAND_DEPTH_M   // D236
   const fore = segs.filter((g) => g.j === 'r_elbow' || g.j === 'l_elbow')
   const v = new THREE.Vector3(), d = new THREE.Vector3(), wrist = new THREE.Vector3(), axis = new THREE.Vector3()
   const flat = (x: THREE.Vector3) => (depth ? x.addScaledVector(depth, -x.dot(depth)) : x)       // into the picture's plane
@@ -324,9 +343,9 @@ export function collapseHands(pos: THREE.BufferAttribute, segs: Segment[], depth
     if (!near || !fore.includes(near)) continue
     const ab = near.b.clone().sub(near.a), L = ab.length()
     if (L < 1e-6) continue
-    wrist.copy(near.b).addScaledVector(ab, -Math.min(HAND_M, L * 0.5) / L)            // the wrist: the hand's length back from the segment's end
+    wrist.copy(near.b).addScaledVector(ab, -Math.min(handM, L * 0.5) / L)            // the wrist: the hand's length back from the segment's end
     d.copy(v).sub(wrist)
-    if (depth && Math.abs(d.dot(depth)) > (inHand ? HAND_DEPTH_M : DEPTH_M)) continue
+    if (depth && Math.abs(d.dot(depth)) > (inHand ? deepHand : deep)) continue
     if (inHand) {                                                              // the picture's hands known: exactly what they cover, wherever the skeleton's wrist sits
       if (!inHand(v)) continue
       pos.setXYZ(i, wrist.x, wrist.y, wrist.z); n++
@@ -381,7 +400,7 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const pf = pictureFrame(model, figureRoot, J.root, opts)
   const place = placeByPicture(pf, box, figureRoot) ?? new THREE.Matrix4().compose(new THREE.Vector3(centre.x, floorY, centre.z), turn, new THREE.Vector3(s, s, s))
     .multiply(new THREE.Matrix4().makeTranslation(-mid.x, -box.min.y, -mid.z))
-  const region = opts.hands && pf ? handRegion([opts.points?.hand_left, opts.points?.hand_right], pf.toFigure) : null   // the shell's own hands, from its picture
+  const region = opts.hands && pf ? handRegion([opts.points?.hand_left, opts.points?.hand_right], pf.toFigure, 0.03, 0.07, opts.place?.point_conf ?? 0.3) : null   // the shell's own hands, from its picture
   const toFig = figureRoot.matrixWorld.clone().invert(), tmp = new THREE.Vector3()
   const inHand = region ? (w: THREE.Vector3) => region(tmp.copy(w).applyMatrix4(toFig)) : null
   const placed: THREE.BufferGeometry[] = []                                // the shell's geometry, placed (and its mittens folded), before weighting
@@ -401,7 +420,7 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     .map((o) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFigure))
   const depth = depthFit(placed, inner, toFigure)
   if (depth) { const t = facing.clone().multiplyScalar(depth); for (const g of placed) g.translate(t.x, t.y, t.z) }
-  if (opts.hands) for (const g of placed) collapseHands(g.attributes.position as THREE.BufferAttribute, segs, facing, inHand)
+  if (opts.hands) for (const g of placed) collapseHands(g.attributes.position as THREE.BufferAttribute, segs, facing, inHand, opts.place ?? {})
   const reach = (p: THREE.Vector3): number => {                            // how far the shell's surface is from a point
     let best = Infinity
     const v = new THREE.Vector3()
@@ -441,7 +460,7 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
       } }
       ahead.sort((x, y) => x - y)
       const toeAhead = ahead.length >= 20 ? ahead[Math.floor(0.98 * (ahead.length - 1))] : 0
-      const L = toeAhead > 0.03 ? toeAhead / Math.max(0.3, 1 - shape.ankle_at) : shape.length_leg ? shape.length_leg * leg : FOOT_PER_LEG * leg * (opts.feet.size ?? 1)
+      const L = toeAhead > 0.03 ? toeAhead / Math.max(0.3, 1 - shape.ankle_at) : shape.length_leg ? shape.length_leg * leg : (opts.place?.foot_per_leg ?? FOOT_PER_LEG) * leg * (opts.feet.size ?? 1)
       const heel = A.clone().addScaledVector(fwd, -shape.ankle_at * L); heel.y = floor + shape.heel_up * L
       const toe = heel.clone().addScaledVector(fwd, L); toe.y = floor + shape.toe_up * L
       const ballP = heel.clone().lerp(toe, shape.ball_at); ballP.y = floor + 0.03
@@ -453,7 +472,7 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
       }
       // D191: a placed foot measured too (the shell may have moved since it was placed): near the surface, and its toe at the sole's tip
       const missed = Math.max(reach(toe), reach(ballP), place?.heel && toeAhead > 0.03 ? Math.abs(toe.clone().sub(A).dot(fwd) - toeAhead) : 0)
-      if (!place?.heel && missed > FOOT_REACH) { footPoints[side] = { ankle: A.clone(), ball: ballP.clone(), toe: toe.clone(), heel: heel.clone(), rigged: false, missed }; continue }
+      if (!place?.heel && missed > (opts.place?.shoe_miss_m ?? FOOT_REACH)) { footPoints[side] = { ankle: A.clone(), ball: ballP.clone(), toe: toe.clone(), heel: heel.clone(), rigged: false, missed }; continue }
       const k = segs.findIndex((g) => g.j === knee.name || g.j === (side === 'r' ? 'r_knee' : 'l_knee'))
       if (k >= 0) segs[k] = { ...segs[k], b: A.clone() }
       knee.updateMatrixWorld(true)

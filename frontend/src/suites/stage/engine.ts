@@ -474,7 +474,7 @@ export class StageEngine {
     const f = this.framesOf(e, this.lastDoc)
     if (pins && Object.keys(pins).length) holdPins(e.figure, resolvePins(pins as Pins, e.doc.pose?.contacts as Contacts, f), chainOf(this.posing.joint))
     const look = gazeTarget(e.doc.pose?.gaze as Gaze | null, f)
-    if (look) aimHead(e.figure, look)
+    if (look) aimHead(e.figure, look, (e.doc.body ?? null) as never)
     this.selection.setFromObject(e.holder)
   }
   /** AP1b, the rest: the frames a figure's contacts and gaze are read in — the live scene's holders, joints and the active camera. */
@@ -510,7 +510,7 @@ export class StageEngine {
       for (const end of Object.keys(contacts) as (keyof Pins)[]) if (all[end]) held[end] = all[end]
       if (Object.keys(held).length && !(this.ik && this.ik.id === e.doc.id)) holdPins(e.figure, held, this.posing?.id === e.doc.id ? chainOf(this.posing.joint) : null)
       const look = gazeTarget(gaze, f)
-      if (look) aimHead(e.figure, look)
+      if (look) aimHead(e.figure, look, (e.doc.body ?? null) as never)
       this.syncPins(e)                                                                   // the rings at the resolved points (keyed on them)
     }
   }

@@ -20,7 +20,7 @@ import type { Body } from './body'
 import { applyPose, JOINTS, mannequin, POSES, type Joint, type Mannequin } from './builders'
 import { clearContent, loadOnce } from './gpu'
 import { figureChain, solveTwoBone, type Chain } from './ik'
-import { bindProxy, sceneBind, stanceOf, type Proxy } from './proxy'
+import { withFit, bindProxy, sceneBind, stanceOf, type Proxy } from './proxy'
 import { loadShellRig, rigBind, saveShellRig } from './shellRig'
 import { nearestOnSegment, reweigh, surfaceGraph, type Graph } from './shellWeights'
 import { setUi, useUi } from './benchState'
@@ -59,7 +59,7 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const host = useRef<HTMLDivElement>(null)
   const u = useUi()
   const shell = v.shell_asset_id ?? null
-  const points = v.body_points ?? null
+  const points = withFit(v.body_points ?? null, v.fit)                     // D236: the stance's values
   const open = v.state === 'open'
   const [rig, setRig] = useState<ShellRig | null>(null)
   const [binding, setBinding] = useState(false)

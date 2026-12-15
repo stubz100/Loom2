@@ -49,6 +49,19 @@ class ShellRig(BaseModel):
     transfer_smooth: int = Field(8, ge=0, le=60, description="Passes of smoothing over the transferred weights (8).", json_schema_extra=p("transfer smoothing", step=1))
     hybrid_smooth: int = Field(24, ge=0, le=80, description="The hybrid's: passes of smoothing over the arms' share before it holds the heat (24, E84: "
                                "wider than the transfer's own, so the hold has no seam).", json_schema_extra=p("hybrid smoothing", step=1))
+    # D236 (.docs/racks 00 §3): placing the shell on the figure (proxy.ts' bindProxy) — the defaults what every bind ran with
+    hand_cm: float = Field(18.0, ge=5.0, le=40.0, description="The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's "
+                           "mitten) is folded into it when the hand rig draws the hands (18 cm).", json_schema_extra=p("hand past the wrist", step=0.5, unit="cm"))
+    fold_depth_cm: float = Field(30.0, ge=1.0, le=100.0, description="A shell point lying further than this in front of or behind its bone is not "
+                                 "the hand's, and is not folded (30 cm).", json_schema_extra=p("fold depth", step=1, unit="cm"))
+    fold_hand_depth_cm: float = Field(40.0, ge=1.0, le=100.0, description="… within the picture's hand region (a hand reaching forward: 40 cm).",
+                                      json_schema_extra=p("fold depth at the hand", step=1, unit="cm"))
+    shoe_miss_cm: float = Field(6.0, ge=0.0, le=50.0, description="A shoe whose ball and toe miss the foot placed from the character's feet by more "
+                                "than this is not rigged: it rides on the shin (6 cm).", json_schema_extra=p("shoe may miss by", step=0.5, unit="cm"))
+    foot_per_leg: float = Field(0.3, ge=0.1, le=0.6, description="A foot's length per leg length when the foot's own shape does not say (0.3).",
+                                json_schema_extra=p("foot per leg", step=0.01))
+    point_conf: float = Field(0.3, ge=0.05, le=0.95, description="How sure the picture's nose and hand points must be for the shell to be placed "
+                              "by its picture and its hands found (0.3).", json_schema_extra=p("point sureness", step=0.05))
     revision: int = 0
     updated_at: str | None = None
     stale: bool = False                                                       # read back for another shell than the one it was made on
@@ -83,4 +96,5 @@ def write_rig(story_dir: Path, pid: str, vid: str, shell_asset_id: str | None, r
     return out
 
 
-SHELL_WEIGHTS = ("heat_core_cm", "iterations", "reach", "facing_deg", "leg_cm", "transfer_smooth", "hybrid_smooth")   # D234: the rack's
+SHELL_WEIGHTS = ("heat_core_cm", "iterations", "reach", "facing_deg", "leg_cm", "transfer_smooth", "hybrid_smooth",
+                 "hand_cm", "fold_depth_cm", "fold_hand_depth_cm", "shoe_miss_cm", "foot_per_leg", "point_conf")   # D234 + D236: the rack's

@@ -11,6 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .hands import Feet, Hands
+from .params import p
 
 BodyBuild = Literal["slim", "average", "broad", "heavy"]
 AttachmentKind = Literal["tail", "horns", "ears", "wings", "antennae", "hat", "backpack", "other"]
@@ -42,6 +43,26 @@ class HandRest(BaseModel):
     curl: float = Field(1.0, ge=0.0, le=1.6)      # × the preset's curl (0: the open hand)
     spread: float = Field(0.0, ge=-10.0, le=30.0)  # CS2: the fingers fanned (degrees at the knuckles, the index's way out; − closes them)
     thumb: float = Field(0.0, ge=-30.0, le=40.0)   # CS2: the thumb opened from the palm (degrees)
+
+
+class FigureMotion(BaseModel):
+    """D236 (.docs/racks 00 §3): how the figure moves in scenes (frontend motion/contact.ts) — the defaults what every scene ran with (T8).
+    On the body, so every stage figure bound to the version carries it."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    ease_frames: int = Field(2, ge=0, le=24, description="A clip's stances' heights eased over this many frames each side when the feet are "
+                             "kept on the floor (2).", json_schema_extra=p("ease over", step=1, unit="frames"))
+    under_mm: float = Field(3.0, ge=0.0, le=100.0, description="A foot this far under the floor is bent up onto it (3 mm).",
+                            json_schema_extra=p("foot under the floor from", step=0.5, unit="mm"))
+    gaze_yaw: float = Field(80.0, ge=0.0, le=180.0, description="How far the head turns sideways to look at something (80°).",
+                            json_schema_extra=p("look sideways up to", step=1, unit="°"))
+    gaze_up: float = Field(35.0, ge=0.0, le=90.0, description="How far the head tips up to look (35°).", json_schema_extra=p("look up to", step=1, unit="°"))
+    gaze_down: float = Field(45.0, ge=0.0, le=90.0, description="How far the head tips down to look (45°).", json_schema_extra=p("look down to", step=1, unit="°"))
+    clear_step: float = Field(3.0, ge=0.5, le=20.0, description="The arms are swung clear of a broad torso in steps of this many degrees (3°).",
+                              json_schema_extra=p("arms cleared in steps of", step=0.5, unit="°"))
+    clear_max: float = Field(45.0, ge=0.0, le=120.0, description="… at most this far (45°); 0 never clears them.",
+                             json_schema_extra=p("arms cleared up to", step=1, unit="°"))
+    clear_margin_cm: float = Field(2.0, ge=0.0, le=20.0, description="How far the arm keeps off the torso when cleared (2 cm).",
+                                   json_schema_extra=p("arm off the torso by", step=0.5, unit="cm"))
 
 
 class Body(BaseModel):
@@ -78,6 +99,7 @@ class Body(BaseModel):
     hand_shape: Hands | None = None                # RG1 (D187): the character's own hands, read from its hand picture (hands.py); None = the
     #                                                mannequin's; the size stays `hands`, fitted from the A-pose's palm
     foot_shape: Feet | None = None                 # RG1 (D188): its own feet, read from its feet picture (or the A-pose side view); None = the mannequin's
+    motion: FigureMotion | None = None             # D236: how the figure moves in scenes (its rack); None = the defaults
 
     @field_validator("joint_offsets")
     @classmethod

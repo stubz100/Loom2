@@ -3127,7 +3127,7 @@ test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the 
   await expect(fitForm.locator('[data-field="conf"] input')).toHaveValue('0.3')
   const rack = panel.locator('[data-testid="fit-rack"]')
   await rack.locator('[data-testid="fit-rack-toggle"]').click()
-  await expect(rack.locator('.rack-group h5')).toHaveText(['the read', 'the points', 'how much each measure counts', 'the figure', "the pull's targets", "a human's limits", 'the solver', 'the checks', 'the sole'])
+  await expect(rack.locator('.rack-group h5')).toHaveText(['the read', 'the points', 'how much each measure counts', 'the figure', "the pull's targets", "a human's limits", 'the solver', 'the checks', 'the sole', 'the stance'])
   await expect(rack.locator('[data-field="arms_close"] input')).toHaveValue('0.1')
   await rack.locator('[data-field="w_palm"] input').fill('0'); await rack.locator('[data-field="w_palm"] input').press('Enter')
   await expect.poll(async () => (await fitOf()).fit?.w_palm ?? 1, { timeout: 10_000 }).toBe(0)
@@ -3165,6 +3165,14 @@ test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the 
   await expect.poll(async () => (await ver()).body!.hand_shape!.right.count, { timeout: 10_000 }).toBe(4)
   await page.locator('.skel-parts button', { hasText: /^Unlink the left hand/ }).click()
   await expect.poll(async () => (await ver()).body!.hand_shape!.left?.count ?? null, { timeout: 10_000 }).toBe(4)
+  // D236: the figure in scenes — the Body's motion rack in the Inspector, kept on the body
+  const motionRack = page.locator('.skel-parts [data-testid="motion-rack"]')
+  await motionRack.locator('[data-testid="motion-rack-toggle"]').click()
+  await expect(motionRack.locator('[data-field="gaze_yaw"] input')).toHaveValue('80')
+  await motionRack.locator('[data-field="gaze_yaw"] input').fill('40'); await motionRack.locator('[data-field="gaze_yaw"] input').press('Enter')
+  type MB = { versions: { body: { motion?: { gaze_yaw: number } | null } | null }[] }
+  await expect.poll(async () => (await api<MB>('GET', `/story/profiles/${p.id}`)).versions[0].body?.motion?.gaze_yaw ?? 0, { timeout: 10_000 }).toBe(40)
+  await page.screenshot({ path: 'node_modules/.e2e/d236-motion-rack.png' })
   // D234: the shell's automatic weights' rack in the Shell part's Inspector — kept on the shell rig
   await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Shell' }).click()
   const shellRack = page.locator('.skel-parts [data-testid="shell-rack"]')
@@ -3173,6 +3181,7 @@ test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the 
   await shellRack.locator('[data-field="hybrid_smooth"] input').fill('40'); await shellRack.locator('[data-field="hybrid_smooth"] input').press('Enter')
   await expect.poll(async () => (await api<{ hybrid_smooth: number }>('GET', `/story/profiles/${p.id}/versions/v1/shell-rig`)).hybrid_smooth, { timeout: 10_000 }).toBe(40)
   await expect(shellRack.locator('[data-testid="shell-rack-toggle"]')).toContainText('1 changed')
+  await expect(shellRack.locator('.rack-group h5')).toContainText(['placing the shell', 'the shoe'])   // D236
   await page.screenshot({ path: 'node_modules/.e2e/d234-shell-rack.png' })
   // Shell › hand: the clay hand on the shell's arm
   await panel.locator('[data-testid="rig-parts"] button', { hasText: 'Shell' }).click()

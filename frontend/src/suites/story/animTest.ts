@@ -2,6 +2,7 @@
 // animation shows whether it animates well: a turn on the spot (the version's body in the reference's A-pose, the Stage's pose renderer,
 // stage/turnTest.ts), performed by the Stage's pose-driven model with the reference as the character. The cost is asked first; the
 // sequence and the clip land on the version's candidates page and the clip is recorded on the version (anim_test_clip_id).
+import { withFit } from '../stage/proxy'
 import { api, http, sha256Hex, unwrap, type ApiError } from '../../api/client'
 import { askConfirm, useSession } from '../../store/session'
 import { meshKey, useStory } from './storyStore'
@@ -40,7 +41,7 @@ export async function runAnimTest(pid: string, vid: string, stage = false): Prom
   const frames = caps.frames_max ?? 77, fps = caps.fps ?? 16
   const [w, h] = (caps.size?.length ? caps.size : [832, 480]) as [number, number]
   const { renderTurn } = await import('../stage/turnTest')
-  const out = await renderTurn((v.body ?? null) as never, frames, fps, w, h, undefined, v.body_points as never, v.shell_asset_id ?? null, v.guide ?? null)   // S4: in the reference's stance; CS3: on its shell
+  const out = await renderTurn((v.body ?? null) as never, frames, fps, w, h, undefined, withFit(v.body_points ?? null, v.fit) as never, v.shell_asset_id ?? null, v.guide ?? null)   // S4: in the reference's stance; CS3: on its shell
   const shas: string[] = []
   for (const blob of out.blobs) {
     const sha = await sha256Hex(await blob.arrayBuffer())

@@ -2660,6 +2660,16 @@
             "title": "Locks",
             "type": "array"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FigureMotion-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "neck": {
             "default": 1.0,
             "maximum": 3.0,
@@ -2853,6 +2863,16 @@
             "title": "Locks",
             "type": "array"
           },
+          "motion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FigureMotion-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "neck": {
             "default": 1.0,
             "maximum": 3.0,
@@ -2914,7 +2934,8 @@
           "joint_offsets",
           "humanoid",
           "hand_shape",
-          "foot_shape"
+          "foot_shape",
+          "motion"
         ],
         "title": "Body",
         "type": "object"
@@ -8382,6 +8403,238 @@
         "title": "FetchState",
         "type": "object"
       },
+      "FigureMotion-Input": {
+        "description": "D236 (.docs/racks 00 §3): how the figure moves in scenes (frontend motion/contact.ts) — the defaults what every scene ran with (T8).\nOn the body, so every stage figure bound to the version carries it.",
+        "properties": {
+          "clear_margin_cm": {
+            "default": 2.0,
+            "description": "How far the arm keeps off the torso when cleared (2 cm).",
+            "loom": {
+              "label": "arm off the torso by",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Clear Margin Cm",
+            "type": "number"
+          },
+          "clear_max": {
+            "default": 45.0,
+            "description": "… at most this far (45°); 0 never clears them.",
+            "loom": {
+              "label": "arms cleared up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Clear Max",
+            "type": "number"
+          },
+          "clear_step": {
+            "default": 3.0,
+            "description": "The arms are swung clear of a broad torso in steps of this many degrees (3°).",
+            "loom": {
+              "label": "arms cleared in steps of",
+              "step": 0.5,
+              "unit": "°"
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Clear Step",
+            "type": "number"
+          },
+          "ease_frames": {
+            "default": 2,
+            "description": "A clip's stances' heights eased over this many frames each side when the feet are kept on the floor (2).",
+            "loom": {
+              "label": "ease over",
+              "step": 1,
+              "unit": "frames"
+            },
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Ease Frames",
+            "type": "integer"
+          },
+          "gaze_down": {
+            "default": 45.0,
+            "description": "How far the head tips down to look (45°).",
+            "loom": {
+              "label": "look down to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Gaze Down",
+            "type": "number"
+          },
+          "gaze_up": {
+            "default": 35.0,
+            "description": "How far the head tips up to look (35°).",
+            "loom": {
+              "label": "look up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Gaze Up",
+            "type": "number"
+          },
+          "gaze_yaw": {
+            "default": 80.0,
+            "description": "How far the head turns sideways to look at something (80°).",
+            "loom": {
+              "label": "look sideways up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Gaze Yaw",
+            "type": "number"
+          },
+          "under_mm": {
+            "default": 3.0,
+            "description": "A foot this far under the floor is bent up onto it (3 mm).",
+            "loom": {
+              "label": "foot under the floor from",
+              "step": 0.5,
+              "unit": "mm"
+            },
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Under Mm",
+            "type": "number"
+          }
+        },
+        "title": "FigureMotion",
+        "type": "object"
+      },
+      "FigureMotion-Output": {
+        "description": "D236 (.docs/racks 00 §3): how the figure moves in scenes (frontend motion/contact.ts) — the defaults what every scene ran with (T8).\nOn the body, so every stage figure bound to the version carries it.",
+        "properties": {
+          "clear_margin_cm": {
+            "default": 2.0,
+            "description": "How far the arm keeps off the torso when cleared (2 cm).",
+            "loom": {
+              "label": "arm off the torso by",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Clear Margin Cm",
+            "type": "number"
+          },
+          "clear_max": {
+            "default": 45.0,
+            "description": "… at most this far (45°); 0 never clears them.",
+            "loom": {
+              "label": "arms cleared up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Clear Max",
+            "type": "number"
+          },
+          "clear_step": {
+            "default": 3.0,
+            "description": "The arms are swung clear of a broad torso in steps of this many degrees (3°).",
+            "loom": {
+              "label": "arms cleared in steps of",
+              "step": 0.5,
+              "unit": "°"
+            },
+            "maximum": 20.0,
+            "minimum": 0.5,
+            "title": "Clear Step",
+            "type": "number"
+          },
+          "ease_frames": {
+            "default": 2,
+            "description": "A clip's stances' heights eased over this many frames each side when the feet are kept on the floor (2).",
+            "loom": {
+              "label": "ease over",
+              "step": 1,
+              "unit": "frames"
+            },
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Ease Frames",
+            "type": "integer"
+          },
+          "gaze_down": {
+            "default": 45.0,
+            "description": "How far the head tips down to look (45°).",
+            "loom": {
+              "label": "look down to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Gaze Down",
+            "type": "number"
+          },
+          "gaze_up": {
+            "default": 35.0,
+            "description": "How far the head tips up to look (35°).",
+            "loom": {
+              "label": "look up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Gaze Up",
+            "type": "number"
+          },
+          "gaze_yaw": {
+            "default": 80.0,
+            "description": "How far the head turns sideways to look at something (80°).",
+            "loom": {
+              "label": "look sideways up to",
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Gaze Yaw",
+            "type": "number"
+          },
+          "under_mm": {
+            "default": 3.0,
+            "description": "A foot this far under the floor is bent up onto it (3 mm).",
+            "loom": {
+              "label": "foot under the floor from",
+              "step": 0.5,
+              "unit": "mm"
+            },
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Under Mm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ease_frames",
+          "under_mm",
+          "gaze_yaw",
+          "gaze_up",
+          "gaze_down",
+          "clear_step",
+          "clear_max",
+          "clear_margin_cm"
+        ],
+        "title": "FigureMotion",
+        "type": "object"
+      },
       "FilmCraftSettings": {
         "description": "CE1 (proto01_animate 30 §10, D126): the cut editor's engine — the pinned `filmcraft-cli` (engine/filmcraft.pin.json, built by\nscripts/build_filmcraft.py into engine/tools/, never in git) driven as one MCP session beside the orchestrator (loom2/filmcraft.py); the\nmovie is its export in a process of its own. A `.py` runs under the orchestrator's interpreter (the tests' fake).",
         "properties": {
@@ -10033,6 +10286,20 @@
             "title": "Iterations",
             "type": "integer"
           },
+          "leg_stance_max": {
+            "default": 25.0,
+            "description": "How far out from straight down a leg's stance is read (25°): a wide stance, not a split.",
+            "loom": {
+              "label": "legs out at most",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Leg Stance Max",
+            "type": "number"
+          },
           "legs_max": {
             "default": 1.6,
             "description": "The longest legs a human's fit gives.",
@@ -10159,6 +10426,19 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Sole Max",
+            "type": "number"
+          },
+          "stance_conf": {
+            "default": 0.3,
+            "description": "How sure a body point must be for the reference's stance to be read from it (0.3); an arm or leg not seen stands as the A-pose's.",
+            "loom": {
+              "label": "stance sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Stance Conf",
             "type": "number"
           },
           "t_pose_deg": {
@@ -10620,6 +10900,20 @@
             "title": "Iterations",
             "type": "integer"
           },
+          "leg_stance_max": {
+            "default": 25.0,
+            "description": "How far out from straight down a leg's stance is read (25°): a wide stance, not a split.",
+            "loom": {
+              "label": "legs out at most",
+              "more": true,
+              "step": 1,
+              "unit": "°"
+            },
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Leg Stance Max",
+            "type": "number"
+          },
           "legs_max": {
             "default": 1.6,
             "description": "The longest legs a human's fit gives.",
@@ -10746,6 +11040,19 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Sole Max",
+            "type": "number"
+          },
+          "stance_conf": {
+            "default": 0.3,
+            "description": "How sure a body point must be for the reference's stance to be read from it (0.3); an arm or leg not seen stands as the A-pose's.",
+            "loom": {
+              "label": "stance sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Stance Conf",
             "type": "number"
           },
           "t_pose_deg": {
@@ -10957,6 +11264,8 @@
           "several_share",
           "sole",
           "sole_max",
+          "stance_conf",
+          "leg_stance_max",
           "closer_crop_px",
           "closer_margin",
           "closer_min",
@@ -31393,6 +31702,57 @@
             "title": "Facing Deg",
             "type": "number"
           },
+          "fold_depth_cm": {
+            "default": 30.0,
+            "description": "A shell point lying further than this in front of or behind its bone is not the hand's, and is not folded (30 cm).",
+            "loom": {
+              "label": "fold depth",
+              "step": 1,
+              "unit": "cm"
+            },
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Fold Depth Cm",
+            "type": "number"
+          },
+          "fold_hand_depth_cm": {
+            "default": 40.0,
+            "description": "… within the picture's hand region (a hand reaching forward: 40 cm).",
+            "loom": {
+              "label": "fold depth at the hand",
+              "step": 1,
+              "unit": "cm"
+            },
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Fold Hand Depth Cm",
+            "type": "number"
+          },
+          "foot_per_leg": {
+            "default": 0.3,
+            "description": "A foot's length per leg length when the foot's own shape does not say (0.3).",
+            "loom": {
+              "label": "foot per leg",
+              "step": 0.01
+            },
+            "maximum": 0.6,
+            "minimum": 0.1,
+            "title": "Foot Per Leg",
+            "type": "number"
+          },
+          "hand_cm": {
+            "default": 18.0,
+            "description": "The hand's length past the wrist on the forearm: the shell's own hand (Pixal3D's mitten) is folded into it when the hand rig draws the hands (18 cm).",
+            "loom": {
+              "label": "hand past the wrist",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 40.0,
+            "minimum": 5.0,
+            "title": "Hand Cm",
+            "type": "number"
+          },
           "heat_core_cm": {
             "default": 1.0,
             "description": "The heat a bone gives a point falls as 1 / (distance² + core²): a larger core spreads each bone's heat further and softer (1 cm: what every shell so far was bound with).",
@@ -31454,6 +31814,18 @@
             "title": "Method",
             "type": "string"
           },
+          "point_conf": {
+            "default": 0.3,
+            "description": "How sure the picture's nose and hand points must be for the shell to be placed by its picture and its hands found (0.3).",
+            "loom": {
+              "label": "point sureness",
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Point Conf",
+            "type": "number"
+          },
           "reach": {
             "default": 0.05,
             "description": "How far a shell point copies the fitted mannequin's weights from its nearest mannequin point, as a share of the shell's size (0.05). Further: more of the shell copied, coats and sleeves included.",
@@ -31496,6 +31868,19 @@
               }
             ],
             "title": "Shell Asset Id"
+          },
+          "shoe_miss_cm": {
+            "default": 6.0,
+            "description": "A shoe whose ball and toe miss the foot placed from the character's feet by more than this is not rigged: it rides on the shin (6 cm).",
+            "loom": {
+              "label": "shoe may miss by",
+              "step": 0.5,
+              "unit": "cm"
+            },
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Shoe Miss Cm",
+            "type": "number"
           },
           "smooth": {
             "default": 0,

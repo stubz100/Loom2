@@ -9190,6 +9190,67 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /**
+         * EditCalc
+         * @description D237 (.docs/racks 00 §4): Edit's retouch calculation — the heal (heal.py), the Poisson solve (poisson.py) and the AI tab's paste-back
+         *     (edit_ai.harmonise). The app's, kept with the settings; the defaults what Edit ran with before (T8).
+         */
+        EditCalc: {
+            /**
+             * Clone Smooth
+             * @description The AI tab's Seamless: the seam's colour mismatch smoothed over this many pixels (σ) before the solve (2): light and colour drift corrected, the seam's noise left to the feather.
+             * @default 2
+             */
+            clone_smooth: number;
+            /**
+             * Coarse Iters
+             * @description Sweeps on the coarsest level (2000).
+             * @default 2000
+             */
+            coarse_iters: number;
+            /**
+             * Coarse Omega
+             * @description Their over-relaxation (1.85).
+             * @default 1.85
+             */
+            coarse_omega: number;
+            /**
+             * Fine Iters
+             * @description Sweeps on each level above the coarsest (30).
+             * @default 30
+             */
+            fine_iters: number;
+            /**
+             * Fine Omega
+             * @description Their over-relaxation (1.7): above 1 converges faster, near 2 overshoots.
+             * @default 1.7
+             */
+            fine_omega: number;
+            /**
+             * Heal Grow
+             * @description The stroke grown by this many pixels for the patch synthesis (2): the healed area samples a little past the stroke.
+             * @default 2
+             */
+            heal_grow: number;
+            /**
+             * Heal Ring
+             * @description The healed area blended back over the stroke grown by this many pixels (1): the ring the Poisson membrane corrects.
+             * @default 1
+             */
+            heal_ring: number;
+            /**
+             * Match Ring
+             * @description The AI tab's Match colour: measured on a ring this many pixels past the feather (4).
+             * @default 4
+             */
+            match_ring: number;
+            /**
+             * Tol
+             * @description The solve stops when no pixel moves more than this in a sweep (2·10⁻⁵ of the 0–1 range). Smaller: closer to the exact membrane, slower.
+             * @default 0.00002
+             */
+            tol: number;
+        };
         /** EditFrameBody */
         EditFrameBody: {
             /** Frame */
@@ -18841,6 +18902,7 @@ export interface components {
              */
             api_port: number;
             audio: components["schemas"]["AudioSettings"];
+            edit_calc: components["schemas"]["EditCalc"];
             effectcraft: components["schemas"]["EffectCraftSettings"];
             engine: components["schemas"]["EngineSettings"];
             filmcraft: components["schemas"]["FilmCraftSettings"];

@@ -7349,6 +7349,136 @@
         "title": "EditBody",
         "type": "object"
       },
+      "EditCalc": {
+        "description": "D237 (.docs/racks 00 §4): Edit's retouch calculation — the heal (heal.py), the Poisson solve (poisson.py) and the AI tab's paste-back\n(edit_ai.harmonise). The app's, kept with the settings; the defaults what Edit ran with before (T8).",
+        "properties": {
+          "clone_smooth": {
+            "default": 2.0,
+            "description": "The AI tab's Seamless: the seam's colour mismatch smoothed over this many pixels (σ) before the solve (2): light and colour drift corrected, the seam's noise left to the feather.",
+            "loom": {
+              "label": "seam smoothed over",
+              "step": 0.5,
+              "unit": "px"
+            },
+            "maximum": 16.0,
+            "minimum": 0.0,
+            "title": "Clone Smooth",
+            "type": "number"
+          },
+          "coarse_iters": {
+            "default": 2000,
+            "description": "Sweeps on the coarsest level (2000).",
+            "loom": {
+              "label": "coarse sweeps",
+              "step": 100
+            },
+            "maximum": 20000.0,
+            "minimum": 10.0,
+            "title": "Coarse Iters",
+            "type": "integer"
+          },
+          "coarse_omega": {
+            "default": 1.85,
+            "description": "Their over-relaxation (1.85).",
+            "loom": {
+              "label": "coarse over-relaxation",
+              "step": 0.05
+            },
+            "maximum": 1.99,
+            "minimum": 1.0,
+            "title": "Coarse Omega",
+            "type": "number"
+          },
+          "fine_iters": {
+            "default": 30,
+            "description": "Sweeps on each level above the coarsest (30).",
+            "loom": {
+              "label": "fine sweeps",
+              "step": 1
+            },
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Fine Iters",
+            "type": "integer"
+          },
+          "fine_omega": {
+            "default": 1.7,
+            "description": "Their over-relaxation (1.7): above 1 converges faster, near 2 overshoots.",
+            "loom": {
+              "label": "fine over-relaxation",
+              "step": 0.05
+            },
+            "maximum": 1.99,
+            "minimum": 1.0,
+            "title": "Fine Omega",
+            "type": "number"
+          },
+          "heal_grow": {
+            "default": 2,
+            "description": "The stroke grown by this many pixels for the patch synthesis (2): the healed area samples a little past the stroke.",
+            "loom": {
+              "label": "heal grown by",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 32.0,
+            "minimum": 0.0,
+            "title": "Heal Grow",
+            "type": "integer"
+          },
+          "heal_ring": {
+            "default": 1,
+            "description": "The healed area blended back over the stroke grown by this many pixels (1): the ring the Poisson membrane corrects.",
+            "loom": {
+              "label": "blended past the stroke",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 32.0,
+            "minimum": 0.0,
+            "title": "Heal Ring",
+            "type": "integer"
+          },
+          "match_ring": {
+            "default": 4,
+            "description": "The AI tab's Match colour: measured on a ring this many pixels past the feather (4).",
+            "loom": {
+              "label": "colour ring past the feather",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 64.0,
+            "minimum": 0.0,
+            "title": "Match Ring",
+            "type": "integer"
+          },
+          "tol": {
+            "default": 2e-05,
+            "description": "The solve stops when no pixel moves more than this in a sweep (2·10⁻⁵ of the 0–1 range). Smaller: closer to the exact membrane, slower.",
+            "loom": {
+              "label": "solve tolerance",
+              "step": 1e-06
+            },
+            "maximum": 0.01,
+            "minimum": 1e-07,
+            "title": "Tol",
+            "type": "number"
+          }
+        },
+        "required": [
+          "heal_grow",
+          "heal_ring",
+          "tol",
+          "fine_iters",
+          "fine_omega",
+          "coarse_iters",
+          "coarse_omega",
+          "clone_smooth",
+          "match_ring"
+        ],
+        "title": "EditCalc",
+        "type": "object"
+      },
       "EditFrameBody": {
         "properties": {
           "frame": {
@@ -31394,6 +31524,9 @@
           "audio": {
             "$ref": "#/components/schemas/AudioSettings"
           },
+          "edit_calc": {
+            "$ref": "#/components/schemas/EditCalc"
+          },
           "effectcraft": {
             "$ref": "#/components/schemas/EffectCraftSettings"
           },
@@ -31510,6 +31643,7 @@
           "reopen_last_project",
           "show_process",
           "licences_answered",
+          "edit_calc",
           "h3_licence_confirmed",
           "samples",
           "motion",

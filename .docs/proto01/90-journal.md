@@ -20073,3 +20073,14 @@ two more groups), a *stance* group in the fit's rack. Checks: offline 1170 under
 follows the grown field list), Vitest 960 (figureRackD236: the gaze limit, the arms held at clear_max 0, the stance's sureness and legs,
 withFit's identity, placeCalc's defaults), typecheck/build/lint, the audits and the API contract clean; the skeleton, shell and pose
 e2e scenarios 14/14 alone. No GPU job.
+
+## 2026-12-15 16:32 — D237: Edit's retouch calculation in a rack (.docs/racks 00 §4)
+
+The heal's grow and blend ring, the Poisson solve's tolerance, sweeps and over-relaxation (fine and coarse), the paste-back's seam
+smoothing and colour ring are `Settings.edit_calc` (EditCalc, declared, defaults the constants): heal.spot_heal takes it from the /heal
+route (the app's settings), poisson.seamless_clone and solve_membrane thread it, edit_ai.harmonise and assemble_layer take it (Quick
+Remove passes the app's). Racks: *the heal's calculation* in the Heal tool's options, *the paste-back's calculation* in Inpaint's
+Advanced; saved quietly (PUT /settings, no toast or rescan — the first try went through saveSettings and toasted every change).
+Checks: offline 1174 under full and open (test_edit_rack_d237: the defaults are the constants, the solve and the paste-back follow it,
+the heal with the native extension, PUT /settings keeps it; R6's heal stub takes the calc), Vitest 960, typecheck/build/lint, the
+audits and the API contract clean; the Edit scenarios 27/27 alone. No GPU job.

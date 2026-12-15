@@ -51,7 +51,8 @@ async def heal(request: Request, w: int, h: int, seed: int = 1):
     rgba = buf[: n * 4].reshape(h, w, 4)
     cov = buf[n * 4:].reshape(h, w)
     try:
-        out = await asyncio.wait_for(asyncio.to_thread(spot_heal, rgba, cov, seed), HEAL_TIMEOUT_S)
+        calc = getattr(getattr(getattr(request.app.state, "services", None), "app", None), "settings", None)   # D237: Edit's rack
+        out = await asyncio.wait_for(asyncio.to_thread(spot_heal, rgba, cov, seed, getattr(calc, "edit_calc", None)), HEAL_TIMEOUT_S)
     except asyncio.TimeoutError:
         raise HTTPException(504, f"Spot Healing took longer than {HEAL_TIMEOUT_S:g} s — heal a smaller stroke")
     return Response(content=out.tobytes(), media_type="application/octet-stream", headers={"Cache-Control": "no-store"})

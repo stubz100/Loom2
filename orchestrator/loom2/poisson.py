@@ -13,6 +13,8 @@ PhotoCraft contributors, MIT OR Apache-2.0.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 Arr = np.ndarray
@@ -21,6 +23,11 @@ FINE_ITERS = 30      # sweeps per level above the coarsest (PhotoCraft: within ~
 FINE_OMEGA = 1.7
 COARSE_ITERS = 2000
 COARSE_OMEGA = 1.85
+
+
+def _c(calc: Any, k: str, d: Any) -> Any:
+    """D237: a value of Edit's rack (config.EditCalc), the constant without one."""
+    return getattr(calc, k, d) if calc is not None else d
 
 
 def _neighbours(v: Arr) -> Arr:
@@ -42,7 +49,7 @@ def _counts(h: int, w: int) -> Arr:
     return np.maximum(n, 1.0)[..., None]
 
 
-def _sor(v: Arr, unknown: Arr, iters: int, omega: float) -> None:
+def _sor(v: Arr, unknown: Arr, iters: int, omega: float, tol: float = TOL) -> None:
     h, w = unknown.shape
     n = _counts(h, w)
     yy, xx = np.indices((h, w))
@@ -55,11 +62,11 @@ def _sor(v: Arr, unknown: Arr, iters: int, omega: float) -> None:
             d[~colour] = 0
             v += d
             top = max(top, float(np.abs(d).max()) if d.size else 0.0)
-        if top < TOL:
+        if top < tol:
             break
 
 
-def solve_membrane(v: Arr, unknown: Arr, depth: int = 0) -> Arr:
+def solve_membrane(v: Arr, unknown: Arr, depth: int = 0, calc: Any = None) -> Arr:
     """Solve Δv = 0 on `unknown` (H×W bool) with the other pixels of `v` (H×W×C float) as Dirichlet values; returns v."""
     h, w = unknown.shape
     n_unknown = int(unknown.sum())
@@ -76,7 +83,7 @@ def solve_membrane(v: Arr, unknown: Arr, depth: int = 0) -> Arr:
         s = vals.reshape(ch, 2, cw, 2, -1).sum(axis=(1, 3))
         cu = k == 0
         cv = np.where(cu[..., None], 0.0, s / np.maximum(k, 1)[..., None])
-        cv = solve_membrane(cv, cu, depth + 1)
+        cv = solve_membrane(cv, cu, depth + 1, calc)
         # prolong: a bilinear sample of the coarse solution as the initial guess for the unknown pixels
         fy = np.clip((np.arange(h) + 0.5) / 2 - 0.5, 0, ch - 1)
         fx = np.clip((np.arange(w) + 0.5) / 2 - 0.5, 0, cw - 1)
@@ -87,15 +94,15 @@ def solve_membrane(v: Arr, unknown: Arr, depth: int = 0) -> Arr:
         b = cv[y1][:, x0] + (cv[y1][:, x1] - cv[y1][:, x0]) * tx
         guess = a + (b - a) * ty
         v = np.where(unknown[..., None], guess, v)
-        _sor(v, unknown, FINE_ITERS, FINE_OMEGA)
+        _sor(v, unknown, _c(calc, "fine_iters", FINE_ITERS), _c(calc, "fine_omega", FINE_OMEGA), _c(calc, "tol", TOL))   # D237: Edit's rack
     else:
         mean = v[~unknown].mean(axis=0)
         v = np.where(unknown[..., None], mean, v)
-        _sor(v, unknown, COARSE_ITERS, COARSE_OMEGA)
+        _sor(v, unknown, _c(calc, "coarse_iters", COARSE_ITERS), _c(calc, "coarse_omega", COARSE_OMEGA), _c(calc, "tol", TOL))
     return v
 
 
-def seamless_clone(src: Arr, dst: Arr, mask: Arr, smooth: float = 2.0) -> Arr:
+def seamless_clone(src: Arr, dst: Arr, mask: Arr, smooth: float = 2.0, calc: Any = None) -> Arr:
     """Pérez seamless cloning: `dst` outside `mask` (H×W bool), inside `src` plus the membrane that removes the boundary mismatch.
     src / dst: H×W×C uint8 or float 0–1 (same type returned). Leave a 1-px unmasked margin for a fully Dirichlet problem.
 
@@ -121,7 +128,7 @@ def seamless_clone(src: Arr, dst: Arr, mask: Arr, smooth: float = 2.0) -> Arr:
         known = (~m).astype(np.float64)
         den = gaussian_blur(known, smooth)
         diff = np.stack([gaussian_blur(diff[..., c] * known, smooth) for c in range(diff.shape[2])], axis=-1) / np.maximum(den, 1e-9)[..., None]
-    h = solve_membrane(np.where(m[..., None], 0.0, diff), m)
+    h = solve_membrane(np.where(m[..., None], 0.0, diff), m, calc=calc)
     out[y0:y1, x0:x1] = np.where(m[..., None], s + h, d)
     if as_u8:
         return np.clip(np.rint(out * 255), 0, 255).astype(np.uint8)

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+from typing import Any
+
 import numpy as np
 from PIL import Image, ImageFilter
 
@@ -195,7 +197,8 @@ def combine_selection(current: np.ndarray | None, mask: np.ndarray, op: str) -> 
     raise ValueError(f"unknown selection op {op!r}")
 
 
-def harmonise(rgb: np.ndarray, context: np.ndarray, mask: np.ndarray, feather_px: int, blend: str = "feather", match_colour: bool = False) -> np.ndarray:
+def harmonise(rgb: np.ndarray, context: np.ndarray, mask: np.ndarray, feather_px: int, blend: str = "feather", match_colour: bool = False,
+              calc: Any = None) -> np.ndarray:
     """Make an engine result sit in the plate (crop-sized uint8 RGB in, out). `context` is the original composite over the same crop,
     `mask` the selection there (before feathering).
 
@@ -204,19 +207,19 @@ def harmonise(rgb: np.ndarray, context: np.ndarray, mask: np.ndarray, feather_px
     D47 seamless: the result is Poisson-cloned onto the plate through the mask contracted by the feather, so where the layer is (almost)
     opaque it keeps the AI texture but meets the plate's colour and light; the feathered mask then fades it in as before."""
     if match_colour:
-        ring = maskops.expand(mask, feather_px + 4) < 128
+        ring = maskops.expand(mask, feather_px + (int(getattr(calc, "match_ring", 4)) if calc is not None else 4)) < 128   # D237
         rgb = tone.match_colour(rgb, rgb, context, ring)
     if blend == "seamless":
         core = maskops.contract(mask, max(1, feather_px)) >= 128
         core[0, :] = core[-1, :] = False                  # a 1-px plate margin: a fully Dirichlet problem
         core[:, 0] = core[:, -1] = False
         if core.any():
-            rgb = poisson.seamless_clone(rgb, context, core)
+            rgb = poisson.seamless_clone(rgb, context, core, getattr(calc, "clone_smooth", 2.0) if calc is not None else 2.0, calc)
     return rgb
 
 
 def assemble_layer(result: np.ndarray, plan: RegionPlan, alpha_mask: np.ndarray | None, feather_px: int, context: np.ndarray | None = None,
-                   blend: str = "feather", match_colour: bool = False, match_on: str = "ring") -> np.ndarray:
+                   blend: str = "feather", match_colour: bool = False, match_on: str = "ring", calc: Any = None) -> np.ndarray:
     """The new layer's RGBA (h×w) from the engine result: resized back to the crop, alpha = feathered mask
     (document-sized `alpha_mask` cropped to the plan, or opaque when None). With `context` (the plate over the crop), D47 / D48 run
     first: `match_on="ring"` measures the colour drift around a selection (`harmonise`), `"all"` over the whole image or layer (a refine
@@ -231,7 +234,7 @@ def assemble_layer(result: np.ndarray, plan: RegionPlan, alpha_mask: np.ndarray 
     if context is not None and match_colour and match_on == "all":
         rgb = tone.match_colour(rgb, rgb, context, a > 0)
     elif context is not None and alpha_mask is not None and (blend != "feather" or match_colour):
-        rgb = harmonise(rgb, context, a, feather_px, blend, match_colour)
+        rgb = harmonise(rgb, context, a, feather_px, blend, match_colour, calc)
     if alpha_mask is not None:
         a = feather(a, feather_px)
     return np.dstack([rgb, a]).astype(np.uint8)

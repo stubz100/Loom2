@@ -1,6 +1,6 @@
 # Racks · every value a one-click utility calculates with, open to the author
 
-Status: **D233–D236 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
+Status: **D233–D237 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
 where all settings got templated and hard coded into the application. We need to open up the settings of all these "one-click"
 utilities!* — and after the skeleton's: *move on to creating other racks*.
 
@@ -24,6 +24,8 @@ utilities!* — and after the skeleton's: *move on to creating other racks*.
 | the figure in scenes | Clay › Skeleton, the Body's Inspector | D236 |
 | the shell's calculation (grows D234's weights: placing the shell, the shoe) | Clay › Skeleton › Shell, the Inspector | D236 |
 | the stance (a group of the fit's rack) | Clay › Skeleton, under the fit's form | D236 |
+| the heal's calculation | Edit › the Heal tool's options | D237 |
+| the paste-back's calculation | Edit › AI › Inpaint's Advanced | D237 |
 
 The skeleton's racks are written up in proto01_rig 02 §12–§13.
 
@@ -50,9 +52,22 @@ The page's bake and the server's Fill read the same values (the bake's *bad* sha
 
 ![the figure in scenes](img/d236-motion-rack.jpg)
 
-## 4. Next
+## 4. D237: Edit's retouch calculation
+
+Edit keeps no record per document for its tools and the heal is a stateless route, so these are the app's settings
+(`Settings.edit_calc`, kept like the others; the rack saves quietly, without the settings' toast and models rescan).
+
+| Group | Values (default) | Where it runs |
+| --- | --- | --- |
+| the heal | the stroke grown for the patch synthesis (2 px) and for the blend back (1 px) | `heal.spot_heal` (the `/heal` route) |
+| the Poisson solve | tolerance (2·10⁻⁵), sweeps and over-relaxation above the coarsest level (30, 1.7) and at it (2000, 1.85) | `poisson.solve_membrane`, shared by the heal and Seamless |
+| the paste-back | the seam smoothed over (σ 2 px) before the solve, the colour ring past the feather (4 px) | `edit_ai.harmonise` (Quick Remove and the AI modes' Seamless / Match colour) |
+
+![the paste-back's calculation](img/d237-paste-rack.jpg)
+
+## 5. Next
 
 Surveyed and left for the author's word (2026-12-13): the final and Post (the plate's anchor stills and Fill threshold, the figure's
-window, the face and lip-sync crops, the word aligner's timing), Edit (the heal's solve).
+window, the face and lip-sync crops, the word aligner's timing).
 
 ![the set's calculation, a value changed](img/d235-set-rack.jpg)

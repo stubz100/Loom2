@@ -13,6 +13,8 @@ import secrets
 from pathlib import Path
 from typing import Literal
 
+
+from .params import p
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .fsio import atomic_write_json, new_id, read_json_or, utc_now
@@ -244,6 +246,28 @@ LICENCE_CONFIRMATIONS: list[dict[str, str]] = [
 ]
 
 
+class EditCalc(BaseModel):
+    """D237 (.docs/racks 00 §4): Edit's retouch calculation — the heal (heal.py), the Poisson solve (poisson.py) and the AI tab's paste-back
+    (edit_ai.harmonise). The app's, kept with the settings; the defaults what Edit ran with before (T8)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    heal_grow: int = Field(2, ge=0, le=32, description="The stroke grown by this many pixels for the patch synthesis (2): the healed area samples "
+                           "a little past the stroke.", json_schema_extra=p("heal grown by", step=1, unit="px"))
+    heal_ring: int = Field(1, ge=0, le=32, description="The healed area blended back over the stroke grown by this many pixels (1): the ring "
+                           "the Poisson membrane corrects.", json_schema_extra=p("blended past the stroke", step=1, unit="px"))
+    tol: float = Field(2e-5, ge=1e-7, le=1e-2, description="The solve stops when no pixel moves more than this in a sweep (2·10⁻⁵ of the 0–1 "
+                       "range). Smaller: closer to the exact membrane, slower.", json_schema_extra=p("solve tolerance", step=1e-6))
+    fine_iters: int = Field(30, ge=1, le=1000, description="Sweeps on each level above the coarsest (30).", json_schema_extra=p("fine sweeps", step=1))
+    fine_omega: float = Field(1.7, ge=1.0, le=1.99, description="Their over-relaxation (1.7): above 1 converges faster, near 2 overshoots.",
+                              json_schema_extra=p("fine over-relaxation", step=0.05))
+    coarse_iters: int = Field(2000, ge=10, le=20000, description="Sweeps on the coarsest level (2000).", json_schema_extra=p("coarse sweeps", step=100))
+    coarse_omega: float = Field(1.85, ge=1.0, le=1.99, description="Their over-relaxation (1.85).", json_schema_extra=p("coarse over-relaxation", step=0.05))
+    clone_smooth: float = Field(2.0, ge=0.0, le=16.0, description="The AI tab's Seamless: the seam's colour mismatch smoothed over this many pixels "
+                                "(σ) before the solve (2): light and colour drift corrected, the seam's noise left to the feather.",
+                                json_schema_extra=p("seam smoothed over", step=0.5, unit="px"))
+    match_ring: int = Field(4, ge=0, le=64, description="The AI tab's Match colour: measured on a ring this many pixels past the feather (4).",
+                            json_schema_extra=p("colour ring past the feather", step=1, unit="px"))
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)   # D38: present in every reply → required in the schema
     schema_version: int = APP_SCHEMA_VERSION
@@ -263,6 +287,7 @@ class Settings(BaseModel):
     reopen_last_project: bool = True
     show_process: bool = False              # K3d (D210, proto03 13): Clay's old Process mode beside Draft — kept one wave as a fallback, shown only when ticked
     licences_answered: list[str] = Field(default_factory=list)   # D199: the confirmations answered at startup (ticked or not) — not asked again
+    edit_calc: EditCalc = Field(default_factory=EditCalc)   # D237: Edit's retouch calculation (its rack)
     h3_licence_confirmed: bool = False      # D17 / D192: the author confirms MiniMax's answer (an individual without income needs no authorization); D193: H3 is offered and run only then (the roster's `confirm`)
     samples: SampleSettings = Field(default_factory=SampleSettings)     # D90: the scenes of the style samples and the preset swatches
     motion: MotionSettings = Field(default_factory=MotionSettings)      # CA1: the motion library's starter set and local folder

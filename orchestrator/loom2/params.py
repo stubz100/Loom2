@@ -139,13 +139,15 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .recipes import RenderSettings
     from .routes.finals import PassBody, RunBody
     from .body import FigureMotion
+    from .config import EditCalc
     from .shell_rig import SHELL_WEIGHTS, ShellRig
     from .story import AnimTestSettings, FitSettings, GuideSettings, SetRun
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
             "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None),
             "body_fit": (FitSettings, None),                           # D232: the body fit's run form
             "guide": (GuideSettings, None), "shell_rig": (ShellRig, SHELL_WEIGHTS),   # D234: the guide's and the shell weights' racks
-            "figure_motion": (FigureMotion, None)}                    # D236: the figure in scenes
+            "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes
+            "edit_calc": (EditCalc, None)}                            # D237: Edit's retouch calculation
 
 
 def _model_of(name: str) -> tuple[type[BaseModel], tuple[str, ...] | None]:

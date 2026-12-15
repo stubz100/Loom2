@@ -2445,7 +2445,7 @@ async def run_quick_remove(job: JobRecord, recipe: Inpaint, q: JobQueue) -> bool
         hole = mask[plan.y:plan.y + plan.h, plan.x:plan.x + plan.w] > 127
         filled = native.content_aware_fill(crop, hole, seed=job.seed or 1)
         arr = np.dstack([filled, np.full(filled.shape[:2], 255, np.uint8)])
-        return assemble_layer(arr, plan, mask, recipe.feather, crop, recipe.blend), plan
+        return assemble_layer(arr, plan, mask, recipe.feather, crop, recipe.blend, calc=q.app.settings.edit_calc), plan   # D237
 
     q.check_cancel(job)
     t = time.time()

@@ -1,5 +1,6 @@
 // Edit suite (10): toolbox and tool options in the Panel, zoom/overlay strip, PixiJS stage, inspector with
 // Layers / Properties / History / Info; Save (the document and a Catalogue version, D95) · Export as the pinned primary actions.
+import { EditRack } from './EditRack'
 import { DeclField } from './DeclField'
 import { LoraSlotsView, useLoraOptions, type LoraRef } from '../generate/LoraSlots'
 import { paramOf } from '../../frame/params'
@@ -108,6 +109,7 @@ function HealOptions() {
       <ValueField label="size" value={size} min={1} max={1000} unit="px" title="brush diameter — [ and ] change it" onChange={(v) => ed().setView({ healSize: Math.max(1, Math.round(v)) })} />
       <label /><label className="chk" title="heal what you see (all visible layers); off: only the active layer"><input type="checkbox" checked={all} onChange={(e) => ed().setView({ healSampleAll: e.target.checked })} /> sample all layers</label>
       {ok ? <Help className="full" text={"Paint over a blemish: on release it is rebuilt from its surroundings (PatchMatch, then a Poisson blend) onto a \"Spot healing\" layer above — non-destructive, one undo step per stroke. CPU, no GPU."} /> : <span className="hint full">needs the native extension: uv sync --project orchestrator --extra native, then restart the orchestrator</span>}
+      <EditRack which="heal" />{/* D237 */}
     </div>
   )
 }
@@ -573,6 +575,7 @@ function AiTab() {
           <DeclField plain kind="inpaint" k="expand" value={p.expand} max={64} onChange={(v) => setP({ expand: Number(v) })} />
           <DeclField plain kind="inpaint" k="blend" value={p.blend} onChange={(v) => setP({ blend: v as AiPanelState['blend'] })} />
           <Help className="full" text={"Results land with a layer mask: paint it (click the mask thumbnail) to adjust the seam."} />
+          <EditRack which="paste" />{/* D237 */}
           </>)}
         </>}
         {p.op === 'outpaint' && <>

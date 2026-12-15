@@ -198,7 +198,7 @@ def test_review_r6_heal_bounds_size_area_and_time(tmp_path, monkeypatch):
     from loom2.routes import retouch
     monkeypatch.setattr(native, "_pc", object())
 
-    def slow_heal(rgba, cov, seed):
+    def slow_heal(rgba, cov, seed, calc=None):
         time.sleep(0.5)
         return rgba
     monkeypatch.setattr(retouch, "spot_heal", slow_heal)

@@ -22,3 +22,5 @@ Between the keys (06, the author 2026-12-16):
 | **WG1** | Gap words in *From keys* (W1 for both models; W2/W3 as a switch if E86 says so) | rig | **built on the Draft graph's Picture to clip 2026-12-16** (D245); *From keys* (KY3) makes that node; the rig with KY3 |
 
 Then, as the author asked: **D240** (fingers as joints in the pose editor) and **D239** (groups of a scene's things — its design first).
+
+D246 (the author, 2026-12-16) shapes KY1 and KY2: the keys on **their own lane** (*Shot keys*, a picture-frame mark, *Take a shot key here*), never touched by the animation keys' commands; a key out of date when the clay at its frame changes; **each key drawn by its own GPU job** with a model card and the full run form; *Edit the key* as World's pictures; a sketch key made a shot key (*Use as a shot key*, drawn from the sketch) only by choice — the sketch lanes stay helpers.

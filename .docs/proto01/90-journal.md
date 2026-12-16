@@ -20221,3 +20221,10 @@ Checks: offline 1180 under full (3 new), the graph tests under open (171); Vites
 owed); API contract regenerated (no change of shape). The full e2e 138/138 alone (with CV1–CV3, before WG1); with WG1 the Draft scenarios
 14/15 twice — a different one each time (*the Library's groups*, *World's Look and Sketches*), each passing alone: flakes, noted; the new
 *gap words* scenario passes. No GPU job.
+
+## 2026-12-16 21:34 — D246: the author's answers to KQ1–KQ3 and KQ5 (keys in Clay)
+
+- KQ1 (a), with the author's condition "check it won't interfere with any other timeline event in Scene". Checked in `StageParts.tsx`'s timeline: its rows are the camera, each figure/thing (keys, corrections, clip blocks, held), skeleton keys, sketch lanes (K5c), property lanes (K7c), the Lines and back-to-camera rows. Their keys are routed by the row's prefix (`cam:`, `obj:`, `skl:`, `skt:`, `prp:`) in `moveKey`/`removeRowKey`/the key menu; *Remove the keys at this frame* (Alt+Shift+K) acts on every keyed frame; *Key the selection* is Shift+K. A shot key sharing the ◆, the word "key" or those commands would collide — so D246 gives shot keys their own lane, mark, command and row, and an out-of-date state when the clay at their frame changes (shot keys live on the shot's version, outside the scene's undo, so removing asks first).
+- KQ2 (b): a GPU job per key, model card + full run form; Edit as World's pictures. KQ3 (a). KQ5: sketches stay a helper timeline (their lanes exist, K5c); *Use as a shot key* draws a shot key from a sketch, only by choice.
+- Documents only; no code, no GPU.
+

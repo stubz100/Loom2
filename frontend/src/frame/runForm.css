@@ -19,7 +19,12 @@
 .run-form .run-more-toggle { grid-column: 1 / -1; justify-self: start; font-size: 11px; }
 /* D233 → D234: a rack — a utility's every value in groups, folded (frame/Rack.tsx) */
 .rack { display: flex; flex-direction: column; gap: 6px; }
-.rack-head { display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.rack-head > button { font-size: 11px; }
+.rack-head { display: flex; align-items: center; gap: 6px; font-size: 11px; min-width: 0; }
+.rack-head > button { font-size: 11px; flex: 0 0 auto; white-space: nowrap; }
+/* the fold's title stays on one line in a narrow column: the title gives way (…, the whole title in the tooltip), the mark and the count never */
+.rack-head > .rack-toggle { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; text-align: left; }
+.rack-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-mark, .rack-count { flex: 0 0 auto; white-space: nowrap; }
+.rack-head > .help { flex: 0 0 auto; }
 .rack-group { border-left: 2px solid var(--line2); padding-left: 8px; }
 .rack-group h5 { margin: 2px 0 4px; font-size: 11px; font-weight: 500; color: var(--fg3); }

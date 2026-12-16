@@ -20096,3 +20096,12 @@ the plate's settings, the performance form, the matte fields, the Passes form's 
 settings audit now scans frames_bench.py. Checks: offline 1177 under full and open (test_final_rack_d238; three equality tests take
 the new defaults), Vitest 962 (fillRackD238), typecheck/build/lint, the audits and the API contract clean; full e2e 133/133 alone.
 No GPU job.
+
+## 2026-12-16 12:18 — racks: the fold's title on one line (follows D238)
+
+The rack's fold title wrapped onto several lines in narrow columns (the plate's settings). `frame/Rack.tsx`: the toggle is title · mark · count
+in spans; `runForm.css`: the head never wraps, the title gives way with an ellipsis (the whole title and the help in the toggle's tooltip), the
+▾ and "· n changed" never shrink. Measured in Edge against the dev server on the scratch copy (char01's skeleton racks): 28 px high, one
+line, at their own width (275–331 px), at 200 px with "· 3 changed", and at 150 px (title cut to "the c…", mark and count whole).
+Vitest 962, typecheck/build/lint clean; the e2e not run (1420 held by the author's dev server — the rack scenarios only check
+"n changed" in the toggle's text, which the spans keep). No GPU job.

@@ -27,8 +27,10 @@ export function Rack({ testId, title, help, params, groups, values, onChange, on
   return (
     <div className="rack" data-testid={testId}>
       <div className="rack-head">
-        <button type="button" className="quiet" aria-expanded={shown} data-testid={`${testId}-toggle`} onClick={() => setShown(!shown)} title={help}>
-          {title} {shown ? '▴' : '▾'}{changed ? ` · ${changed} changed` : ''}</button>
+        <button type="button" className="quiet rack-toggle" aria-expanded={shown} data-testid={`${testId}-toggle`} onClick={() => setShown(!shown)}
+          title={`${title} — ${help}`}>
+          <span className="rack-title">{title}</span><span className="rack-mark">{shown ? '▴' : '▾'}</span>
+          {changed ? <span className="rack-count">· {changed} changed</span> : null}</button>
         <Help text={help} />
         {shown && <button type="button" className="quiet" disabled={!editable || !changed} onClick={() => onReset(defaults)} data-testid={`${testId}-defaults`}
           title="every value here back to what it runs by default">defaults</button>}

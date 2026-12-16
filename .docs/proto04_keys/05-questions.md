@@ -1,0 +1,17 @@
+# 05 — Questions for the author
+
+Each with a recommendation; an answer becomes a decision (a D-number) before the build.
+
+| # | Question | Options | Recommended |
+| --- | --- | --- | --- |
+| **KQ1** | **Where keys are taken.** | (a) Clay's Scene mode, on the timeline (◆ at the playhead) with a Keys strip under the viewer; (b) a new place of their own; (c) the Draft graph only | (a): the keys are a moment of the blocking — taken where the blocking is played |
+| **KQ2** | **What a key is before a model runs.** | (a) the clay picture and its passes at the frame (CPU, instant), drawn later in one go; (b) a still at once, as today's Still (a GPU job per key) | (a): snapshots stay free and fast; *Draw the keys ▶* makes them pictures when the keys are settled |
+| **KQ3** | **The key's record.** | (a) on the shot's version (frame, passes, its pictures as versions, the gap words), shown in the Draft graph as nodes (KY4); (b) only as Draft graph nodes | (a): the shot owns its keys (as it owns its scene, D197); the graph reads them, so a changed key makes the take stale |
+| **KQ4** | **The model for From keys.** | (a) LTX-2.5 with guides (E69's best mover; new in the product, measured again in E85); (b) LTX-2.3 beats (in the product today); (c) both, LTX-2.5 the default | (c), after E85: LTX-2.3 beats work at once, LTX-2.5 becomes the default if E85 confirms E69 |
+| **KQ5** | **The sketch with a key** (K5's strokes). | (a) the strokes at the key's frame go to the model with the clay picture (an arrow, a gesture) — a measured combination owed; (b) the sketch stays its own starter (*From a sketch*) | (a), measured in KY2's rig before it is on by default |
+| **KQ6** | **Windows of a long range** (Q33 b). | (a) up to 4 shots and 10 s a pass, windows meeting at a cut; (b) one pass per shot pair | (a): E68h's 3 shots / 10 s at 7.9 GB leaves room; E85 measures 3 × 3 keys |
+| **KQ7** | **Clay's motion between the keys.** | (a) the keys and the words only (E69); (b) the clay's depth (or pose) sequence as a guide too, so the blocking between the keys holds | after E85 case c: (b) if it keeps the blocking without stiffening the motion |
+| **KQ8** | **Keys inside a multishot pass.** | (a) every key of every shot at its place; (b) only each shot's first key, at its cut (E68h) | after E85 cases d–e |
+| **KQ9** | **Where multishot starts** (Q33 c). | (a) Episode's cut, on a selected range; (b) Shots' storyboard; (c) both | (a): a pass is a finishing step over the episode's order; one shot stays one scene (D197) |
+
+Lip-sync stays Post's pass over a take (D218); a key does not carry speech.

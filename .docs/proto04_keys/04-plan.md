@@ -1,0 +1,14 @@
+# 04 — The waves (proposed)
+
+Each wave ends usable; each closes with its tests, the full e2e alone, and the rig where a model runs (rule 1). Order as recommended in 05.
+
+| Wave | What | GPU | Needs |
+| --- | --- | --- | --- |
+| **KY0** | Spike E85 (03): keys from Followed's clay, cases a–e, a sheet and a video | yes, ≈ 1 h, one job at a time | the author's go |
+| **KY1** | **Keys in Clay**: ◆ *Key here* at the playhead (timeline toolbar + right-click), the key kept on the shot's version (frame, passes, state), the ◆ on the timeline, the Keys strip under the viewer, move / take again / remove; the key's passes rendered by the page as the Still's are | no | — |
+| **KY2** | **A key into a picture**: *Draw the keys ▶* (Redraw through the Still's model card and run form, the sketch's strokes at the key's frame read with the clay — KQ5); *Edit the key* with *Save and back* (the Frames bench's round trip), the key's pictures kept as its versions; the words of each gap | Klein jobs (the rig: one shot's three keys) | KY1 |
+| **KY3** | **From keys**: a Process kind and a Draft starter — *Picture to clip* with the keys as `key:<frame>` inputs and the gap words joined; LTX-2.3 beats at once; **LTX-2.5 as an I2V model with guides** (its spec's recipe, the engine's guide chain from E68h/E69) if E85 confirms, measured on the rig before it is offered | yes (rig) | KY2, E85 |
+| **KY4** | **Keys in the Draft graph**: the keys shown as the graph's nodes (*Frame* → *Redraw* → an edited picture → `key:`), so a key's change makes the take stale and *Render the stale* re-makes only what changed | no | KY3 |
+| **KY5** | **Multishot** (D200, Q33): *Make in one pass ▸* on a range of shots in Episode's cut, the keys placed on the pass's timeline, the screenplay in the run form, windows that meet at cuts, the pass cut back into one take per shot (marked) | yes (rig) | KY3, E85 d–e |
+
+Then, as the author asked: **D240** (fingers as joints in the pose editor) and **D239** (groups of a scene's things — its design first).

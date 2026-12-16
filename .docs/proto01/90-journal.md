@@ -20121,3 +20121,14 @@ Vitest 962, typecheck/build/lint clean; the e2e not run (1420 held by the author
 - **The author's answers:** D226 accepted, with a grouping of a scene's things to come (D239, proposed, design owed); Q23 → (a),
   fingers as joints in the pose editor (D240, build owed); Q24 parked again. Q33 and proto03 Q11 (the sketch layer) unparked: the
   author wants Clay → snapshots → Edit as the basis for multishot — a study proposed (E69's keys and E68h's multishot the evidence).
+
+## 2026-12-16 13:54 — proto04_keys: the study of Clay → keys → Edit → a take or a pass (documents only)
+
+The author's ask (2026-12-16): snapshots from Clay, edited in Edit, as the basis for multishot. `.docs/proto04_keys` 00–05: what exists
+(Clay's Still already makes a still at the playhead's frame and keeps it; D184's *guided* method holds the range's stills as LTX-2.3 beats —
+keys in all but name; the Draft graph's *Frame* → *Redraw* → *Picture to clip* with `key:<frame>` inputs, K3f; the sketch layer with keys,
+K5/D212 — proto03 Q11 was answered and built, a correction to today's list of open questions; Edit's round trip exists for the Frames
+bench only; LTX-2.5 is Post's Detail only, its guides and multishot in spike code), the flow (◆ *Key here*, the Keys strip, *Draw the
+keys ▶*, *Edit the key* with *Save and back*, the words between keys, *From keys*, *Make in one pass ▸*), spike E85 (Followed's clay
+keys: LTX-2.3 beats, LTX-2.5 guides, with the clay's depth, one pass with all keys or the first only), waves KY0–KY5, questions KQ1–KQ9.
+No GPU job; E85 waits on the author's go.

@@ -462,9 +462,13 @@ export const useFrames = create<FramesState>()((set, get) => ({
     watcher = window.setTimeout(tick, 2000)
   },
   load: async () => {
+    const before = get().current?.id ?? null
     const r = await unwrap(http.GET('/frames'))
     const cur = get().current
-    set({ sessions: r.items, current: cur ? r.items.find((s) => s.id === cur.id) ?? null : null })
+    // a session opened while the list was read is not in that list yet: it stays open (dropping it reopened it at frame 0, the pick lost —
+    // the e2e race of FB2); one that was open before and is gone from the list was dropped elsewhere
+    const kept = cur ? r.items.find((s) => s.id === cur.id) ?? (cur.id !== before ? cur : null) : null
+    set({ sessions: r.items, current: kept })
   },
   openSession: async (id) => {
     const s = await unwrap(http.GET('/frames/{sid}', { params: { path: { sid: id } } }))

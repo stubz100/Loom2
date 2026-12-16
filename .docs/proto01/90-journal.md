@@ -20105,3 +20105,19 @@ in spans; `runForm.css`: the head never wraps, the title gives way with an ellip
 line, at their own width (275–331 px), at 200 px with "· 3 changed", and at 150 px (title cut to "the c…", mark and count whole).
 Vitest 962, typecheck/build/lint clean; the e2e not run (1420 held by the author's dev server — the rack scenarios only check
 "n changed" in the toggle's text, which the spans keep). No GPU job.
+
+## 2026-12-16 13:13 — two e2e races fixed; the author's answers (D226 accepted, D239, D240, Q24 parked)
+
+- **The author's look:** the skeleton bench (zoom, the close hand read, the guide's fitted hands) "looks good — much easier to fit the fingers".
+- **The rack title fix** (1b60da1) under the full e2e alone: 132/133 — the one failure FB2 (*the frames themselves*), below.
+- **The Shots race** (*Shots in the new shell*): a shot picked while the Flow was not yet loaded left the Flow's node on the earlier
+  shot (selectShot set the node only when the Flow held it; loadFlow never caught up), and the canvas announcing that node opened the
+  earlier shot again. `flow/types.nodeForShot`: the node follows the open shot — its own node once the Flow holds it, another shot's
+  node never kept, a node with no shot picked by hand kept; used by selectShot and by loadFlow (5 Vitest cases).
+- **The FB2 race** (failure screenshot: the bench open at frame 0, the pick lost): a sessions list read before *Open in Frames* made
+  its session dropped the open session (`load()` kept only what the list held) and its reopening reset the frame and the range.
+  `load()` keeps a session opened while the list was read.
+- Vitest 967, typecheck/lint clean; the full e2e alone **133/133**. No GPU job.
+- **The author's answers:** D226 accepted, with a grouping of a scene's things to come (D239, proposed, design owed); Q23 → (a),
+  fingers as joints in the pose editor (D240, build owed); Q24 parked again. Q33 and proto03 Q11 (the sketch layer) unparked: the
+  author wants Clay → snapshots → Edit as the basis for multishot — a study proposed (E69's keys and E68h's multishot the evidence).

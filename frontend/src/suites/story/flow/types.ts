@@ -11,3 +11,13 @@ export const NODE_TYPES = Object.keys(NODE_LABEL) as FlowNode['type'][]
 export function canvasSelection(own: ReadonlySet<string>, nodeId: string | null): (id: string) => boolean {
   return nodeId && own.has(nodeId) ? (id) => own.has(id) : (id) => id === nodeId
 }
+/** The Flow's node in step with the open shot: the shot's own node once the Flow holds it; a node of another shot never stays picked
+ *  (the canvas would announce it and open that shot again — the e2e race *Shots in the new shell*); a node with no shot (a Choice, a
+ *  note) picked by hand stays. `undefined`: leave the store's node as it is. */
+export function nodeForShot(cur: string | null, shot: { id: string; owner_node?: string | null } | undefined,
+  nodes: Record<string, Pick<FlowNode, 'shot_id'>>): string | null | undefined {
+  if (!shot) return undefined
+  if (shot.owner_node && nodes[shot.owner_node]) return cur === shot.owner_node ? undefined : shot.owner_node
+  const n = cur ? nodes[cur] : undefined
+  return n?.shot_id && n.shot_id !== shot.id ? null : undefined
+}

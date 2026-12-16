@@ -10,6 +10,7 @@ import { askConfirm, useSession } from '../../store/session'
 import { adjustKey, ranOn } from '../../frame/adjustLast'
 import { useLibrary } from './libraryStore'
 import { startPlay, stepPlay, type PlayState } from './flow/play'
+import { nodeForShot } from './flow/types'
 import { spineEdges, spineRow, spineTodo } from './episodeVerbs'
 import type { BoardSort } from './board'
 import { currentPlace, layerOf, navigate, setRailTab } from '../../frame/router'
@@ -1048,7 +1049,7 @@ export const useStory = create<StoryState>()((set, get) => {
     selectShot: (id, version) => {
       const s = id ? get().shots.find((x) => x.id === id) : undefined
       set({ shotId: s ? id : null, shotVersionId: s ? (version && s.versions.some((v) => v.id === version) ? version : s.current) : null,
-        ...(s?.owner_node && get().flowNodes[s.owner_node] ? { nodeId: s.owner_node } : {}),                   // D125 (S10): a shot selects its node
+        ...(() => { const n = nodeForShot(get().nodeId, s, get().flowNodes); return n === undefined ? {} : { nodeId: n } })(),   // D125 (S10): a shot selects its node; never another shot's
         ...((s ? id : null) !== get().shotId ? { lipsyncOpts: { ...get().lipsyncOpts, node_id: null, index: null } } : {}) })   // K77: a line picked for another shot is not this one's
       void get().loadShotDetails()
     },
@@ -1146,7 +1147,9 @@ export const useStory = create<StoryState>()((set, get) => {
         // K73: a node with an edit of ours still on its way keeps what is typed; a reply older than our last save's keeps our node too
         for (const n of r.nodes) { const m = mine[n.id]; flowNodes[n.id] = m && (nodeBusy(n.id) || m.revision > n.revision) ? m : n }
         const scenes = sc?.items ?? get().scenes
-        set({ flowNodes, flowGraph: r.graph, flowLoaded: true, scenes, ...(get().nodeId && !flowNodes[get().nodeId!] ? { nodeId: null } : {}),
+        const kept = get().nodeId && !flowNodes[get().nodeId!] ? null : get().nodeId
+        const synced = nodeForShot(kept, get().shot(), flowNodes)                                    // a shot picked before the Flow loaded gets its node now
+        set({ flowNodes, flowGraph: r.graph, flowLoaded: true, scenes, ...(synced !== undefined ? { nodeId: synced } : kept !== get().nodeId ? { nodeId: kept } : {}),
           ...(get().sceneId && !scenes.some((s) => s.id === get().sceneId) ? { sceneId: null } : {}) })
       } catch (e) { if ((e as ApiError).status !== 409) toast(`Flow: ${detail(e)}`) }
       })()

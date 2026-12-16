@@ -10,7 +10,7 @@ import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
-import { Aperture, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
+import { Aperture, DiamondPlus, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
@@ -56,14 +56,14 @@ import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
 import { StageEngine } from './engine'
 import { CHAINS } from './ik'
-import { landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
+import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
 import { keyable, propKeysOf } from './propKeys'
 import { KeyProp, propMenu } from './KeyProp'
 import { CurvesView } from './CurvesView'
 import { canHold, descendsFrom, HAND_LABEL, holders } from './held'
 import { meshLabel, propMeshes } from './meshes'
-import { castPoses, effectiveJoints, st, TEMPLATE_KINDS, useStage, type ShotState, imageSetBudget } from './stageStore'
+import { castPoses, endOfJoint, keysAround, effectiveJoints, st, TEMPLATE_KINDS, useStage, type ShotState, imageSetBudget } from './stageStore'
 import { ENDS, type End } from './motion/contact'
 import { contactChoices, SELF, type Contact, type Contacts } from './motion/contacts'
 import './stage.css'
@@ -669,6 +669,7 @@ export function PosesTab() {
       <div className="kv"><span>joint</span><select value={joint ?? ''} onChange={(e) => st().selectJoint(e.target.value || null)}><option value="">— click one in the viewport —</option>{JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
       {v && <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />}
       {o.detail && <FingerRow o={o} />}
+      <TrailRow o={o} />
       <p className="hint">Gizmos <Help text="Pose shows them on the figure: orange spheres are joints (rotate), blue cubes are hands and feet (drag; elbow and shoulder follow), the small light-blue dots are finger joints (rotate; a hand preset is where they start). The figure's own transform stays on the Move / Rotate tools." /></p>
     </div>
     </>
@@ -682,6 +683,26 @@ function GroupInFinal({ o, doc }: { o: StageObject; doc: StageDoc }) {
   const text = g.how === 'layer' ? (n > 1 ? `its own layer, with the ${n - 1} thing${n === 2 ? '' : 's'} under it` : 'its own layer')
     : g.how === 'group' ? `in ${g.root.name}'s layer` : g.root.id === o.id ? (n > 1 ? `on the plate, with the ${n - 1} thing${n === 2 ? '' : 's'} under it` : 'on the plate (scenery)') : `on the plate, with ${g.root.name}`
   return <div className="kv" data-testid="object-in-final" data-how={g.how}><span>in a final <Help text="A thing parented to another moves with it, and the group is drawn as one object: the same layer, lit and shadowed together. The group's top decides — a 3D model or an image plane gives the group its own layer; a set or a block puts it on the plate with the scenery. Something hanging on a figure stays a layer of its own." /></span><span className="hint">{text}</span></div>
+}
+
+/** CV2 (D243): the figure's motion trail — which end it follows, how far from the playhead it stays bright, a tick every n frames. */
+function TrailRow({ o }: { o: StageObject }) {
+  const trail = useStage((s) => s.trail), span = useStage((s) => s.trailSpan), every = useStage((s) => s.trailEvery)
+  const mine = trail?.kind === 'figure' && trail.id === o.id ? trail : null
+  return (<>
+    <div className="kv" data-testid="pose-trail" data-end={mine?.end ?? ''}><span>trail <Help text="The path an end of the figure takes over the clip's range, drawn in the viewport: a dot at each key (drag it: the key re-posed, the arm or leg following by the pose editor's reach; click it: go to that frame), a tick every few frames — close ticks are a slow move, far ones a fast one. Never in a render." /></span>
+      <MenuButton label="Show a motion trail" icon={Spline} text items={trailItems} />
+      <span className="hint">{mine ? TRAIL_ENDS.find((x) => x.end === mine.end)?.label : 'none'}</span>
+    </div>
+    {mine && <div className="kv"><span>bright</span>
+      <select aria-label="how far from the playhead the trail stays bright" value={span} onChange={(e) => st().setTrailLook({ span: Number(e.target.value) })}>
+        <option value={0}>the whole range</option><option value={12}>½ s each side</option><option value={24}>1 s each side</option><option value={48}>2 s each side</option></select>
+    </div>}
+    {mine && <div className="kv"><span>ticks</span>
+      <select aria-label="a tick every n frames" value={every} onChange={(e) => st().setTrailLook({ every: Number(e.target.value) })}>
+        <option value={1}>every frame</option><option value={2}>every 2 frames</option><option value={4}>every 4 frames</option></select>
+    </div>}
+  </>)
 }
 
 /** D240: the finger joint the rings are on — its name, its turn, straighten it; a hand preset (Detailed level) is where the fingers start. */
@@ -1147,16 +1168,22 @@ function Timeline() {
   }
   const rows: TLRow[] = []
   const extraRows = useReadOnlyRows(current, cam, start, end)
-  if (cam) rows.push(row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera()))   // U5e (04 §3.2): the camera's track, keyed or not
+  const wayOf = (ks: { frame: number; ease: string }[] | undefined, f: number) => WAYS.find((x) => x.ease === ks?.find((y) => y.frame === f)?.ease)?.label.toLowerCase() ?? ''   // CV1: the key's way in, in its title
+  if (cam) { const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())   // U5e (04 §3.2): the camera's track, keyed or not
+    cr.keys = cr.keys?.map((kk) => ({ ...kk, title: `key at frame ${kk.frame} (${wayOf(k.camera[cam.id], kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it` }))
+    rows.push(cr) }
   for (const o of objects) {
     const r = row(`obj:${o.id}`, o.name, (k.objects[o.id] ?? []).map((x) => x.frame), selected === o.id, () => st().select(o.id), () => st().keyObject(o.id))
     r.keys = r.keys?.map((kk) => { const ck = (k.objects[o.id] ?? []).find((x) => x.frame === kk.frame)                 // C2 (P8): a correction over a block is a hollow diamond
-      return ck?.correction ? { ...kk, className: 'correction', title: `correction at frame ${kk.frame}: ${correctionWords(ck)} — over the clip, eased in and out; drag: move it; right-click: remove it` } : kk })
+      return ck?.correction ? { ...kk, className: 'correction', title: `correction at frame ${kk.frame}: ${correctionWords(ck)} — over the clip, eased in and out; drag: move it; right-click: remove it` }
+        : { ...kk, title: `key at frame ${kk.frame} (${wayOf(k.objects[o.id], kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it` } })
     // U5 (G8): the figure's clip blocks — the clip and its loops, past the range's end when longer than the shot (the range never moves by itself)
     r.onMenu = (e) => {                                                           // U5c: a block's own menu, else the track's
       e.preventDefault()
       const bid = (e.target as HTMLElement).closest('[data-block]')?.getAttribute('data-block')
-      showMenu(e, bid ? blockMenu(o.id, bid) : [{ label: `Save ${o.name}'s motion in the shot's range as an animation…`, run: () => void saveRangeAsAnimation(o.id) }])
+      const around = keysAround(k.objects[o.id], frame)                          // CV1 (D242): a key between two, at the playhead
+      showMenu(e, bid ? blockMenu(o.id, bid) : [{ label: `Save ${o.name}'s motion in the shot's range as an animation…`, run: () => void saveRangeAsAnimation(o.id) },
+        { label: `Key between at frame ${frame}`, items: [0.25, 0.5, 0.75].map((w) => ({ label: `${Math.round(w * 100)} % of the way`, disabled: !around, run: () => st().keyBetween(`obj:${o.id}`, w) })) }])
     }
     r.bars = [...(tracks[o.id] ?? []).map((b) => ({ id: `blk:${b.id}`, from: b.start, to: blockEnd(b), className: `block${blockErrors[b.id] ? ' failed' : ''}`, drag: true, data: { block: b.id },
       label: `${b.source.clip || 'animation'}${b.loops > 1 ? ` ×${b.loops}` : b.loops === 0 ? ' · along its path' : ''}`,
@@ -1199,13 +1226,15 @@ function Timeline() {
     const id = r.slice(4)
     const [pid, ppath] = r.startsWith('prp:') ? id.split('|') : ['', '']                                    // K7c: a property key's ease
     const pkey = pid ? propKeysOf(current)[pid]?.[ppath]?.find((x) => x.frame === f) : undefined
+    const okey = r.startsWith('obj:') ? (k.objects[id] ?? []).find((x) => x.frame === f) : r.startsWith('cam:') ? (k.camera[id] ?? []).find((x) => x.frame === f) : undefined
+    const ways = okey && !(okey as { correction?: boolean }).correction ? [sep, ...WAYS.map((x) => ({ label: x.label, checked: okey.ease === x.ease, run: () => st().setKeyEase(r, f, x.ease) }))] : []   // CV1 (D242)
     const eases = pkey && keyable(ppath)?.kind !== 'bool' ? [sep, ...(['linear', 'ease', 'hold'] as const).map((ease) => ({ label: ease === 'hold' ? 'Hold until this key' : ease === 'ease' ? 'Ease into this key' : 'Straight into this key',
       checked: pkey.ease === ease, run: () => st().setPropEase(pid, ppath, f, ease) }))] : []
     showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
       { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f, run: () => st().moveKey(r, f, frame) },   // D32: the drag's menu equivalent
       ...(skl ? [sep, ...[0, 12, 24, 48].map((n) => ({ label: n ? `Reached over ${n} frames` : 'A cut', checked: skl.transition === n, run: () => st().setSkeletonKey(id, { ...skl, transition: n }) })), sep,
         { label: "World's skeleton from here", checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
-        { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...eases,
+        { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...ways, ...eases,
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(r, f) }])
   }
   return (
@@ -1220,6 +1249,8 @@ function Timeline() {
         <CommandButton id="stage.anim.keyCamera" text label="Key camera" active={keyed.includes(frame) && !!(st().keys().camera[current.active_camera ?? ''] ?? []).some((x) => x.frame === frame)} />
         <CommandButton id="stage.anim.keyObject" text label={selected ? 'Key object' : 'Key object (select one)'} />
         <CommandButton id="stage.anim.removeKey" />
+        <MenuButton label="How the key at the playhead is reached" icon={Spline} items={() => WAYS.map((x) => ({ cmd: `stage.anim.way.${x.ease}`, checked: keyRow()?.keys.find((y) => y.frame === frame)?.ease === x.ease }))} />{/* CV1 (D242) */}
+        <MenuButton label="Key between the keys around the playhead" icon={DiamondPlus} items={() => [25, 50, 75].map((n) => ({ cmd: `stage.anim.between.${n}` }))} />
         <span className="sep" />
         <CommandButton id="stage.timeline.curves" text active={timelineView === 'curves'} />{/* K7c */}
       </TransportBar>
@@ -1355,6 +1386,7 @@ function Viewport() {
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
     viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
     if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240
+      trailDot: (f: number) => engine.trailDotScreen(f), trailPoints: () => engine.trailPoints(),   // CV2 (D243)
       worldOf: (id: string) => engine.worldOf(id), heightOf: (id: string) => engine.heightOf(id), screenOf: (at: string) => engine.screenOf(at as Joint), cameraScreen: (id: string) => engine.cameraScreen(id), pathScreen: (id: string, i: number) => engine.pathScreen(id, i), pick: (x: number, y: number) => engine.pick(x, y), gizmoAxis: () => engine.gizmo.axis, pathDragging: () => pathDrag.current, gizmoMode: () => engine.gizmoMode(), pipRect: () => engine.pipRect(), imageSetLayers: (id: string) => engine.imageSetLayers(id),
       frameTime: (n: number, on: boolean) => { const was = useStage.getState().pip; engine.setPip(on); const t = engine.measureFrame(n); engine.setPip(was); return t }, meshes: () => ({ loaded: [...engine.meshesLoaded], failed: Object.fromEntries(engine.meshesFailed) }) })   // the smoke test aims the mouse at joints and handles; P18 asks which props loaded
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
@@ -1372,6 +1404,26 @@ function Viewport() {
     const t = window.setInterval(() => { const s = st(); const cur = s.current; if (!cur) return; s.setFrame(s.frame + 1 > cur.range.end ? cur.range.start : s.frame + 1) }, 1000 / Math.max(1, current.size.fps))
     return () => window.clearInterval(t)
   }, [playing, active, current?.size.fps]) // eslint-disable-line react-hooks/exhaustive-deps
+  // CV2 (D243): the motion trail over the clip's range — read after the frame's own sync (the engine restores the figure to it)
+  const trail = useStage((s) => s.trail), trailSpan = useStage((s) => s.trailSpan), trailEvery = useStage((s) => s.trailEvery)
+  const trailJoint = trail?.kind === 'figure' && trail.end === 'picked' ? selectedJoint : null
+  useEffect(() => {
+    const e = engineRef.current
+    if (!e || !current) return
+    if (!trail) { e.setTrail(null); return }
+    const k = keyframesOf(current), frames: number[] = []
+    for (let f = current.range.start; f <= current.range.end; f++) frames.push(f)
+    if (trail.kind === 'camera') {
+      const cam = current.cameras.find((c) => c.id === trail.id)
+      e.setTrail(cam ? { id: trail.id, points: frames.map((f) => ({ frame: f, at: sampleCamera(cam, k.camera[cam.id], f).pos })), keys: (k.camera[cam.id] ?? []).map((x) => x.frame), frame, every: trailEvery, span: trailSpan } : null)
+      return
+    }
+    if (!current.objects.some((o) => o.id === trail.id)) { e.setTrail(null); return }
+    e.setTrail({ id: trail.id, end: trail.end === 'picked' ? endOfJoint(trailJoint) : trail.end, samples: frames.map((f) => ({ frame: f, doc: shownInViewport(sampleDoc(current, f)) })),
+      keys: (k.objects[trail.id] ?? []).filter((x) => !x.correction).map((x) => x.frame), frame, every: trailEvery, span: trailSpan })
+  }, [current, blocksVersion, trail, trailSpan, trailEvery, trailJoint]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { engineRef.current?.setTrailFrame(frame) }, [frame])
+  const trailDrag = useRef<{ id: string; frame: number; x: number; y: number; moved: boolean } | null>(null)
   const selectedCamera = useStage((s) => s.selectedCamera)
   useEffect(() => { engineRef.current?.select(selected) }, [selected])
   useEffect(() => { engineRef.current?.selectCamera(selectedCamera) }, [selectedCamera])                   // D119 (SC1)
@@ -1413,6 +1465,11 @@ function Viewport() {
     const eng = engineRef.current
     const hot = !!eng?.gizmo.object && !!eng.gizmo.axis                                                         // on a gizmo handle (a stale axis with nothing attached is not)
     const p = eng && st().mode !== 'record' && !hot ? eng.pick(e.clientX, e.clientY) : null
+    if (p && p.trailKey !== undefined && p.id) {                                                              // CV2 (D243): a trail's key dot grabbed
+      trailDrag.current = { id: p.id, frame: p.trailKey, x: e.clientX, y: e.clientY, moved: false }
+      eng!.beginTrailDrag(p.trailKey); e.currentTarget.setPointerCapture(e.pointerId); down.current = null
+      return
+    }
     if (p && p.pathPoint !== undefined && p.id) {                                                              // C2 (P9): grab the point; it follows the floor until let go
       pathDrag.current = { id: p.id, index: p.pathPoint, x: e.clientX, y: e.clientY, moved: false }
       eng!.beginPathDrag(); e.currentTarget.setPointerCapture(e.pointerId); down.current = null
@@ -1436,6 +1493,8 @@ function Viewport() {
     lastPointer.current = { x: e.clientX, y: e.clientY }
     if (engineRef.current?.isDrawing) { engineRef.current.extendStroke(e.clientX, e.clientY); return }   // K5b
     if (erasing.current) { eraseAt(e.clientX, e.clientY); return }
+    const td = trailDrag.current
+    if (td) { if (Math.hypot(e.clientX - td.x, e.clientY - td.y) > 2) td.moved = true; if (td.moved) engineRef.current?.moveTrailDot(e.clientX, e.clientY); return }   // CV2
     const d = pathDrag.current, eng = engineRef.current
     if (!d || !eng) return
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true
@@ -1448,6 +1507,19 @@ function Viewport() {
       if (erasing.current) erasing.current = false                                                  // holdOrbit lets go on the pointer-up itself
       try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* released */ }
       if (pts) st().addSketchStroke(pts)
+      return
+    }
+    const td = trailDrag.current
+    if (td) {                                                                                                     // CV2 (D243): the key re-posed where the dot was let go; a click goes to its frame
+      trailDrag.current = null
+      const eng = engineRef.current, r = eng?.endTrailDrag(), s = st(), tr = s.trail, cur = s.current
+      try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* released */ }
+      if (!td.moved || !r || !tr || !cur || !eng) { s.setPlaying(false); s.setFrame(td.frame); return }
+      if (tr.kind === 'camera') { s.reachAtKey(`cam:${tr.id}`, r.frame, { pos: [r.at.x, r.at.y, r.at.z] }); return }
+      const end = tr.end === 'picked' ? endOfJoint(s.selectedJoint) : tr.end
+      const change = eng.reachFor(tr.id, end, shownInViewport(sampleDoc(cur, r.frame)), r.at)
+      if (change) s.reachAtKey(`obj:${tr.id}`, r.frame, change)
+      else { useSession.getState().toast('The head has no reach — turn the neck in pose mode at that key', 'info'); s.setTrail({ ...tr }) }   // the dot back where the key is
       return
     }
     const pd = pathDrag.current

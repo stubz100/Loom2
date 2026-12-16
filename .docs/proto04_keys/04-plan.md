@@ -18,7 +18,7 @@ Between the keys (06, the author 2026-12-16):
 | **CV1** | Smooth through a key (smooth, hold; quaternion turns under smooth), *Key between ▸* | no | — |
 | **CV2** | Motion trails with key dots and frame ticks, a dot dragged through the pose editor's reach | no | CV1 |
 | **CV3** | Curves for figures: place, turn and a joint's angles in the Curves view, tangent handles | no | CV1 |
-| **WG0** | Spike E86 (06 §3): the words of each gap three ways | yes, ≈ 45 min | the author's go (given) |
+| **WG0** | Spike E86 (06 §3): the words of each gap three ways | yes, 50 min | **done 2026-12-16**: W1 only |
 | **WG1** | Gap words in *From keys* (W1 for both models; W2/W3 as a switch if E86 says so) | rig | KY2, KY3, E86 |
 
 Then, as the author asked: **D240** (fingers as joints in the pose editor) and **D239** (groups of a scene's things — its design first).

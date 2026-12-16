@@ -63,6 +63,31 @@ one text (the windows alone, the control), against E85's one-sentence clips. Bes
 change in its five largest frame steps — a jump crowds it, a smooth move spreads it). The result picks the way of WG1 (§4) and
 whether W2 or W3 is offered beside W1.
 
+### E86's results (2026-12-16 18:05–18:54, journal 2026-12-16 18:56)
+
+E85's two full-figure shots, E85's keys and seed, one job at a time, **no GPU fault** (`engine/spikes/e86_gap_words.py`, out in
+`engine/spikes/out/e86/`). PCK at the three keys was 1.0 for every way but W3 (0.78 at shot 1's middle key); one figure in every clip.
+
+| Way | Time per shot | Seam at the middle key (shots 1 / 2) | Gaps' top-5 share (lower = more even) | Jumps | By eye |
+| --- | --- | --- | --- | --- | --- |
+| **w0** one sentence (E85 a) | 132–161 s | ×4.2 · ×1.7 | 0.29 0.29 · 0.24 0.32 | ×10.2 · ×4.6 | the bar |
+| **W1** gap words, LTX-2.3 | 138–166 s | ×8.6 · ×6.9 | 0.30 0.29 · 0.34 0.31 | ×14.5 · ×9.4 | as w0; a sharper step at the middle key |
+| **W1** gap words, LTX-2.5 | 262–360 s | **×0.8 · ×1.1** | 0.39 0.45 · 0.49 0.60 | ×38.7 · ×45.0 | crosses the middle key smoothly; jumps elsewhere (the coat change), the umbrellas flung wide |
+| **W2** a clip per gap | 191–203 s (2 jobs) | ×6.4 · ×2.9 | **0.19** 0.29 · 0.29 **0.20** | ×9.6 · ×6.3 | the most even gaps by number, but the action drifts: she stands at once (shot 1), swings the umbrellas overhead before the wave (shot 2) |
+| **W3** windows, gap words | 165–174 s | ×3.1 · ×1.3 | 0.30 0.30 · 0.60 0.41 | ×16.2 · ×37.5 | shot 2 stands still through the first window, then jumps |
+| **W3c** windows, one text | 161–169 s | ×2.7 · ×0.7 | 0.27 0.29 · 0.24 0.40 | ×13.0 · ×15.3 | **the windows themselves damage the clip**: a frame of coloured noise (shot 1), a mangled kick (shot 2) |
+
+What it says:
+
+1. **Words per gap don't smooth LTX-2.3.** Joined gap words (W1) behave like one well-written sentence; the seam at the middle key got
+   sharper, not softer. Their value is the author's: writing what happens in each gap beside its keys.
+2. **LTX-2.5 is the one that crosses a key smoothly** (seam ×0.8–1.1, every other way ×1.3–8.6) — at twice the time, and with jumps where
+   its keys disagree (E85's coat). The smoothness lever is the model (D241's choice per take) and the clay's depth, not the words.
+3. **A clip per gap (W2)** spreads the motion most evenly in a gap but loses the action between the keys, and costs a second job.
+4. **Context windows (W3) are not usable** on LTX-2.3 at this length: the control with one text already broke frames.
+
+**KQ13, recommended: W1 only** — each gap's line on the keys, joined for either model; W2 and W3 not offered.
+
 ## 4. Waves (added to 04)
 
 | Wave | What | GPU | Needs |
@@ -70,7 +95,7 @@ whether W2 or W3 is offered beside W1.
 | **CV1** | Smooth through a key (smooth, hold; quaternion turns under smooth; the way in on the diamond, the Inspector and the toolbar), *Key between ▸* | no | — |
 | **CV2** | Motion trails: a joint's path with key dots and frame ticks, a dot dragged through the pose editor's reach; the trail's rack | no | CV1 (the sampling it draws) |
 | **CV3** | Curves for figures: a figure's place, turn and a joint's angles in the Curves view, tangent handles on smooth keys | no | CV1 |
-| **WG0** | Spike E86 (§3): W1–W3 on E85's shots | yes, ≈ 45 min, one job at a time | the author's go (given 2026-12-16) |
+| **WG0** | Spike E86 (§3): W1–W3 on E85's shots | yes, 50 min, one job at a time | **done 2026-12-16**: W1 only (§3 results) |
 | **WG1** | Gap words in *From keys*: each gap's line on the shot's keys, joined (W1) for both models; W2 and/or W3 offered as a switch of the run form if E86 says so | rig (KY3's) | KY2, KY3, E86 |
 
 ## 5. Questions (added to 05)
@@ -80,4 +105,4 @@ whether W2 or W3 is offered beside W1.
 | **KQ10** | **The way in for a new key.** | (a) smooth; (b) ease, as today; (c) the last way picked | (a): keys stop being stops; old keys keep theirs |
 | **KQ11** | **Which joints get a trail.** | (a) the picked joint only; (b) hands, feet and hips at once; (c) the author's pick per figure, kept | (a) by default, (c) from the Pose section |
 | **KQ12** | **Curves for figures before or after the trails.** | (a) CV2 then CV3; (b) CV3 first | (a): the trail is where a bad gap is seen; the curve is where it is fine-tuned |
-| **KQ13** | **The words' way** (after E86). | W1 only; W1 + W2; W1 + W3; all three | after E86 |
+| **KQ13** | **The words' way** (after E86). | W1 only; W1 + W2; W1 + W3; all three | **W1 only** (E86: words don't smooth LTX-2.3; W2 drifts the action, W3's windows break frames) |

@@ -7207,3 +7207,73 @@ test("PO4b (D224): Widen — room beyond the frame: the frame shrinks while the 
   await lanes.first().locator('.lane-name').click()
   await page.screenshot({ path: 'node_modules/.e2e/po4b-widen-step.png' })
 })
+
+test('smooth and held keys (CV1, D242): a key reached smooth or held from its right-click and the toolbar, Key between at the playhead, a key keyed again keeps its way', async ({ page }) => {
+  await clayShot(page, 'Smooth keys test')
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Doc = { name: string; keyframes: { camera: Record<string, { frame: number; ease: string }[]> } }
+  const camKeys = async () => (Object.values((await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Smooth keys test')!.keyframes?.camera ?? {})[0] ?? [])
+    .map((k) => `${k.frame}:${k.ease}`)
+  const tl = page.locator('.stage-timeline')
+  const camRow = tl.locator('.tl-row[data-row^="cam:"]')
+  const at = async (f: number) => { await tl.locator('.frame-field').fill(String(f)); await tl.locator('.frame-field').dispatchEvent('change') }
+  for (const f of [0, 20, 40]) { await at(f); await tl.locator('button', { hasText: /^Key camera$/ }).click() }
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '20:ease', '40:ease'])
+  // the key at 20 reached smooth, from its diamond's right-click
+  await camRow.locator('.tl-key').nth(1).click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' }).click()
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '20:smooth', '40:ease'])
+  // Key between at frame 10, from the toolbar: reached the way its gap's end is (smooth)
+  await at(10)
+  await tl.locator('button[aria-label="Key between the keys around the playhead"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Key between · 50 %' }).click()
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:ease'])
+  // the key at 40 held, from the toolbar's way menu
+  await at(40)
+  await tl.locator('button[aria-label="How the key at the playhead is reached"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Hold until this key' }).click()
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:hold'])
+  // keyed again at 20: still smooth
+  await at(20); await tl.locator('button', { hasText: /^Key camera$/ }).click()
+  await expect(async () => {
+    await camRow.locator('.tl-key').nth(2).click({ button: 'right' })
+    await expect(page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' })).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/cv1-ways.png' })
+  await page.keyboard.press('Escape')
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:hold'])
+})
+
+test('motion trails (CV2, D243): a figure keyed at two frames shows its right hand\'s trail from the Pose section; a key dot dragged re-poses that key by the reach, a click goes to its frame (Clay)', async ({ page }) => {
+  await clayShot(page, 'Trail test')
+  await addCharacter(page)                                                                       // a figure, selected (U18)
+  type Doc = { name: string; objects: { id: string; kind: string }[]; keyframes: { objects: Record<string, { frame: number; pose: { joints: Record<string, number[]> } | null }[]> } }
+  const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Trail test')!
+  type Hooks = { setFrame: (f: number) => void; applyPose: (id: string, p: string) => void; keyObject: (id: string) => void; select: (id: string) => void
+    trailDot: (f: number) => [number, number] | null; trailPoints: () => number; state: () => { frame: number } }
+  await expect.poll(async () => (await doc()).objects.find((o) => o.kind === 'mannequin')?.id ?? null, { timeout: 10_000 }).not.toBeNull()
+  const fid = (await doc()).objects.find((o) => o.kind === 'mannequin')!.id
+  for (const [f, pose] of [[0, 'stand'], [40, 'wave']] as const) {
+    await page.evaluate(([id, fr, p]) => { const h = (window as unknown as { __loom2Stage: Hooks }).__loom2Stage; h.select(id); h.setFrame(fr); h.applyPose(id, p); h.keyObject(id) }, [fid, f, pose] as const)
+  }
+  await expect.poll(async () => ((await doc()).keyframes?.objects?.[fid] ?? []).map((k) => k.frame), { timeout: 10_000 }).toEqual([0, 40])
+  await section(page, 'motion')
+  await page.locator('[data-testid="pose-trail"] button[aria-label="Show a motion trail"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Show the trail of the right hand' }).click()
+  await expect(page.locator('[data-testid="pose-trail"]')).toHaveAttribute('data-end', 'r_hand')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.trailPoints()), { timeout: 10_000 }).toBeGreaterThan(40)
+  const before = JSON.stringify(((await doc()).keyframes.objects[fid].find((k) => k.frame === 40)?.pose?.joints) ?? {})
+  const dot = (await page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.trailDot(40)))!
+  expect(dot).not.toBeNull()
+  await page.screenshot({ path: 'node_modules/.e2e/cv2-trail.png' })
+  await page.mouse.move(dot[0], dot[1]); await page.mouse.down()
+  await page.mouse.move(dot[0] - 40, dot[1] + 30, { steps: 8 }); await page.mouse.up()
+  await expect.poll(async () => JSON.stringify(((await doc()).keyframes.objects[fid].find((k) => k.frame === 40)?.pose?.joints) ?? {}), { timeout: 10_000 }).not.toBe(before)
+  const j = (await doc()).keyframes.objects[fid].find((k) => k.frame === 40)!.pose!.joints
+  expect(j.r_shoulder && j.r_elbow).toBeTruthy()                                                  // the right arm's two turns, by the reach
+  // a click on the dot at 0 goes there
+  await page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.setFrame(20))
+  const d0 = (await page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.trailDot(0)))!
+  await page.mouse.click(d0[0], d0[1])
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.state().frame)).toBe(0)
+})

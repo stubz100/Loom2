@@ -7,10 +7,15 @@
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
 import { expanded } from './scatter'
 import { sampleProps, type PropKeys } from './propKeys'
+import { hermite, hermiteV, squadDeg, type Near } from './spline'
 
-export type Ease = 'linear' | 'ease'
-export interface CameraKey { frame: number; ease: Ease; pos: number[]; target: number[]; focal_mm: number }
-export interface ObjectKey { correction?: boolean; frame: number; ease: Ease; transform: { pos: number[]; rot: number[]; scale: number[] }; pose?: { preset?: string | null; joints: Record<string, number[]>; extra?: Record<string, number[]>; ground?: number; pins?: Record<string, number[]>;
+/** How a key is reached from the one before: straight, eased (smoothstep: it arrives at rest), smooth (CV1, D242: through it without
+ *  stopping — a spline through the neighbours, turns as whole rotations) or held (the state before holds until this key's frame). */
+export type Ease = 'linear' | 'ease' | 'smooth' | 'hold'
+/** CV3 (D244): a smooth key's tangent weights — how steeply the motion arrives (`in`) and leaves (`out`), 1 the spline's own, 0 flat. */
+export interface Tangents { in: number; out: number }
+export interface CameraKey { frame: number; ease: Ease; pos: number[]; target: number[]; focal_mm: number; tangents?: Tangents }
+export interface ObjectKey { correction?: boolean; frame: number; ease: Ease; tangents?: Tangents; transform: { pos: number[]; rot: number[]; scale: number[] }; pose?: { preset?: string | null; joints: Record<string, number[]>; extra?: Record<string, number[]>; ground?: number; pins?: Record<string, number[]>;
   contacts?: NonNullable<StageObject['pose']>['contacts']; gaze?: NonNullable<StageObject['pose']>['gaze'] } | null }
 /** CS3: from `frame` the figure's body is `body` (null: the figure's own — its Cast version's, whatever it is now), reached over
  *  `transition` frames from the body before it (0: a cut). */
@@ -37,29 +42,50 @@ export function keyframesOf(doc: Pick<StageDoc, 'keyframes'>): Keyframes {
 
 /** The two keys around a frame and the eased weight between them; null without keys. */
 export function bracket<T extends { frame: number; ease: Ease }>(keys: T[], frame: number): { a: T; b: T; w: number } | null {
+  const g = gapAt(keys, frame)
+  return g && { a: g.a, b: g.b, w: g.w }
+}
+
+/** CV1: the gap a frame lies in — its keys, the eased weight, the plain share `t`, and on a smooth gap the neighbours that shape it:
+ *  `p0` the key before `a` (null when `a` is reached eased or held — the motion leaves it from rest) and `p3` the key after `b` (null when
+ *  that key is reached eased or held — the motion arrives at `b` at rest). */
+export function gapAt<T extends { frame: number; ease: Ease }>(keys: T[], frame: number): { a: T; b: T; w: number; t: number; p0: T | null; p3: T | null } | null {
   if (!keys.length) return null
-  if (frame <= keys[0].frame) return { a: keys[0], b: keys[0], w: 0 }
+  if (frame <= keys[0].frame) return { a: keys[0], b: keys[0], w: 0, t: 0, p0: null, p3: null }
   const last = keys[keys.length - 1]
-  if (frame >= last.frame) return { a: last, b: last, w: 0 }
+  if (frame >= last.frame) return { a: last, b: last, w: 0, t: 0, p0: null, p3: null }
   let i = 0
   while (i + 1 < keys.length && keys[i + 1].frame <= frame) i++
   const a = keys[i], b = keys[i + 1]
   const t = b.frame === a.frame ? 0 : (frame - a.frame) / (b.frame - a.frame)
-  return { a, b, w: b.ease === 'ease' ? smoothstep(t) : t }
+  const flows = (k: T | undefined) => !!k && (k.ease === 'smooth' || k.ease === 'linear')
+  const p0 = i > 0 && flows(a) ? keys[i - 1] : null, p3 = flows(keys[i + 2]) ? keys[i + 2] : null
+  return { a, b, t, p0, p3, w: b.ease === 'ease' ? smoothstep(t) : b.ease === 'hold' ? 0 : t }
 }
+const nearV = (k: { frame: number } | null, v: number[] | undefined): Near<number[]> | null => (k && v ? { v, f: k.frame } : null)
 
 export function sampleCamera(cam: StageCamera, keys: CameraKey[] | undefined, frame: number): StageCamera {
-  const br = keys ? bracket(keys, frame) : null
+  const br = keys ? gapAt(keys, frame) : null
   if (!br) return cam
-  const { a, b, w } = br
+  const { a, b, w, t, p0, p3 } = br
+  const wa = a.tangents?.out ?? 1, wb = b.tangents?.in ?? 1                                           // CV3
+  if (b.ease === 'smooth' && a !== b) return { ...cam, pos: hermiteV(a.pos, b.pos, a.frame, b.frame, nearV(p0, p0?.pos), nearV(p3, p3?.pos), t, wa, wb),   // CV1
+    target: hermiteV(a.target, b.target, a.frame, b.frame, nearV(p0, p0?.target), nearV(p3, p3?.target), t, wa, wb),
+    focal_mm: hermite(a.focal_mm, b.focal_mm, a.frame, b.frame, p0 ? { v: p0.focal_mm, f: p0.frame } : null, p3 ? { v: p3.focal_mm, f: p3.frame } : null, t, wa, wb) }
   return { ...cam, pos: lerpV(a.pos, b.pos, w), target: lerpV(a.target, b.target, w), focal_mm: lerp(a.focal_mm, b.focal_mm, w) }
 }
 
 export function sampleObject(o: StageObject, keys: ObjectKey[] | undefined, frame: number): StageObject {
-  const br = keys ? bracket(keys, frame) : null
+  const br = keys ? gapAt(keys, frame) : null
   if (!br) return o
-  const { a, b, w } = br
-  const transform = { pos: lerpV(a.transform.pos, b.transform.pos, w), rot: lerpDeg(a.transform.rot, b.transform.rot, w), scale: lerpV(a.transform.scale, b.transform.scale, w) }
+  const { a, b, w, t, p0, p3 } = br
+  const smooth = b.ease === 'smooth' && a !== b                                                     // CV1: through the key, turns whole
+  const wa = a.tangents?.out ?? 1, wb = b.tangents?.in ?? 1                                           // CV3: the keys' tangent weights
+  const transform = smooth
+    ? { pos: hermiteV(a.transform.pos, b.transform.pos, a.frame, b.frame, nearV(p0, p0?.transform.pos), nearV(p3, p3?.transform.pos), t, wa, wb),
+        rot: squadDeg(a.transform.rot, b.transform.rot, p0?.transform.rot ?? null, p3?.transform.rot ?? null, t, 'XYZ', wa, wb),
+        scale: hermiteV(a.transform.scale, b.transform.scale, a.frame, b.frame, nearV(p0, p0?.transform.scale), nearV(p3, p3?.transform.scale), t, wa, wb) }
+    : { pos: lerpV(a.transform.pos, b.transform.pos, w), rot: lerpDeg(a.transform.rot, b.transform.rot, w), scale: lerpV(a.transform.scale, b.transform.scale, w) }
   // a pose preset switches at the halfway point; explicit joints interpolate when both keys carry the same joint names
   let pose = o.pose
   const pa = a.pose ?? o.pose, pb = b.pose ?? o.pose
@@ -69,10 +95,14 @@ export function sampleObject(o: StageObject, keys: ObjectKey[] | undefined, fram
     const names = Object.keys(ja).filter((n) => n in jb)
     // CA1: two keys that both carry every joint (a library clip's, a preset keyed on a keyed figure) interpolate across a preset change too
     const full = names.length >= 12
-    const joints = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, lerpDeg(ja[n], jb[n], w)])) : (near?.joints ?? {})
+    const j0 = smooth ? (p0?.pose ?? o.pose)?.joints ?? {} : {}, j3 = smooth ? (p3?.pose ?? o.pose)?.joints ?? {} : {}
+    const turn = (u: number[], v: number[], n: string, x0: Record<string, number[]>, x3: Record<string, number[]>) =>
+      smooth ? squadDeg(u, v, p0 ? x0[n] ?? null : null, p3 ? x3[n] ?? null : null, t, 'YXZ', wa, wb) : lerpDeg(u, v, w)   // CV1: a joint turns whole
+    const joints = names.length && (pa?.preset === pb?.preset || full) ? Object.fromEntries(names.map((n) => [n, turn(ja[n], jb[n], n, j0, j3)])) : (near?.joints ?? {})
     // CA1: the Detailed level's own bones interpolate the same way (a bone only one key has holds that key's turn)
     const xa = pa?.extra ?? {}, xb = pb?.extra ?? {}
-    const extra = Object.fromEntries([...new Set([...Object.keys(xa), ...Object.keys(xb)])].map((n) => [n, xa[n] && xb[n] ? lerpDeg(xa[n], xb[n], w) : (w < 0.5 ? xa[n] ?? xb[n] : xb[n] ?? xa[n])]))
+    const x0 = smooth ? (p0?.pose ?? o.pose)?.extra ?? {} : {}, x3 = smooth ? (p3?.pose ?? o.pose)?.extra ?? {} : {}
+    const extra = Object.fromEntries([...new Set([...Object.keys(xa), ...Object.keys(xb)])].map((n) => [n, xa[n] && xb[n] ? turn(xa[n], xb[n], n, x0, x3) : (w < 0.5 ? xa[n] ?? xb[n] : xb[n] ?? xa[n])]))
     pose = { preset: near?.preset ?? 'stand', joints, extra, ground: lerp(pa?.ground ?? 0, pb?.ground ?? 0, w), pins: { ...(near?.pins ?? {}) }, contacts: { ...(near?.contacts ?? {}) }, gaze: near?.gaze ?? null }   // AP1: the drop eases between keys; AP1b: the nearer key's pins, contacts and gaze
   }
   return { ...o, transform, pose }

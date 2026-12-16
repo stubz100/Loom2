@@ -25,7 +25,7 @@ import { measure } from './motion/path'
 import { shellRigBind } from './shellRig'
 import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, type FootShapes, type Landmark, type Proxy } from './proxy'
 import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
-import type { RenderedPasses, Tool, Transform, View } from './stageStore'
+import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageStore'
 import { sizedExtent } from './meshSize'
 import { distToLine, drawingAt, onPlane, rounded, simplify, type Pt, type SketchLayer } from './sketch'
 import { disposeObject } from './gpu'
@@ -49,11 +49,12 @@ export interface EngineHooks {
   onCameraMoved?: (id: string, pos: number[]) => void
   onCameraTurned?: (id: string, target: number[], roll: number) => void     // the camera's body turned with the rotate tool: a new target at the old distance, the roll about it
 }
-export interface Pick { id: string | null; joint?: Joint; ik?: Chain; camera?: string; pathPoint?: number; finger?: string }   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
+export interface Pick { id: string | null; joint?: Joint; ik?: Chain; camera?: string; pathPoint?: number; finger?: string; trailKey?: number }   // CV2 (D243): a trail's key dot (its frame)   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
 
 interface Entry { holder: THREE.Group; body: THREE.Object3D; doc: StageObject; figure?: Mannequin; pickers?: THREE.Object3D[]; detailed?: Detailed; proxy?: Proxy; unmark?: () => void; pinKey?: string }
 
 const deg = THREE.MathUtils.radToDeg, rad = THREE.MathUtils.degToRad
+const TRAIL_CHAIN: Record<'r_hand' | 'l_hand' | 'r_foot' | 'l_foot', Chain> = { r_hand: 'r_arm', l_hand: 'l_arm', r_foot: 'r_leg', l_foot: 'l_leg' }   // CV2
 const BEAUTY_ENV = 0.8                            // D109: the beauty pass's room-environment intensity (E28c: the models read near the plate's brightness)
 const BACKDROP_MARGIN = 0.06                      // SC3e: the picture behind a set carried on past its edge, a share of its size each side
 
@@ -629,6 +630,8 @@ export class StageEngine {
       if (fh) return { id: this.selectedId, finger: fh.object.userData.finger as string }
       if (hit) return hit.object.userData.joint ? { id: this.selectedId, joint: hit.object.userData.joint as Joint } : { id: this.selectedId, ik: hit.object.userData.ik as Chain }
     }
+    const tk = this.trail?.group.visible ? this.ray.intersectObjects(this.trail.dots, false)[0] : undefined   // CV2 (D243): a trail's key dot first — it is small
+    if (tk && this.trail) return { id: this.trail.id, trailKey: tk.object.userData.trailKey as number }
     const dots = [...this.paths.values()].flatMap((p) => (p.obj.visible ? p.dots : []))   // C2 (P9): a path point before the things — it is small and lies on the floor
     const dot = dots.length ? this.ray.intersectObjects(dots, false)[0] : undefined
     if (dot) { const pp = dot.object.userData.pathPoint as { id: string; index: number }; return { id: pp.id, pathPoint: pp.index } }
@@ -1161,6 +1164,142 @@ export class StageEngine {
   /** C2 (P9): a path point grabbed in the viewport — the orbit is held while it is dragged; the point and its line follow the floor under
    *  the pointer (movePathPointTo), and the viewport writes the point on release. */
   beginPathDrag(): void { this.orbit.enabled = false }
+
+  // ---- CV2 (D243, proto04_keys 06 §2): the motion trail ---------------------------------------------------------------------------
+  private trail: { id: string; group: THREE.Group; line: THREE.Line; ticks: THREE.Points; dots: THREE.Mesh[]; frames: number[]; every: number; span: number } | null = null
+  private trailDotMat = new THREE.MeshBasicMaterial({ color: 0xffc24d, depthTest: false, transparent: true })
+  private trailDrag: { frame: number; plane: THREE.Plane } | null = null
+  /** The end of a figure as it stands at another frame: the entry posed to `at` (its place, its parents', its pose and its held contacts —
+   *  the other things as they are now), the end's world point read; `restoreTrail` puts the figure back after a batch. */
+  private endAt(id: string, end: Exclude<TrailEnd, 'picked'>, at: StageDoc): THREE.Vector3 | null {
+    const e = this.entries.get(id), o = at.objects.find((x) => x.id === id)
+    if (!e?.figure || !o) return null
+    for (let a: StageObject | undefined = o; a; a = a.parent && !a.parent_joint ? at.objects.find((x) => x.id === a!.parent) : undefined) {
+      const h = this.entries.get(a.id)?.holder
+      if (h) { h.position.set(a.transform.pos[0], a.transform.pos[1], a.transform.pos[2]); h.rotation.set(rad(a.transform.rot[0]), rad(a.transform.rot[1]), rad(a.transform.rot[2])); h.scale.set(a.transform.scale[0], a.transform.scale[1], a.transform.scale[2]) }
+    }
+    if (o.pose) applyPose(e.figure.joints, POSES[o.pose.preset ?? 'stand'] ?? POSES.stand, o.pose.joints, o.pose.ground ?? 0)
+    e.holder.updateWorldMatrix(true, true)
+    const contacts = (o.pose?.contacts ?? {}) as Contacts
+    if (o.pose && Object.keys(contacts).length) {                                     // its held hands and feet, as holdContacts holds them
+      const all = resolvePins(o.pose.pins as Pins, contacts, this.framesOf(e, at)), held: Pins = {}
+      for (const k of Object.keys(contacts) as (keyof Pins)[]) if (all[k]) held[k] = all[k]
+      if (Object.keys(held).length) holdPins(e.figure, held, null)
+    }
+    if (end === 'head') return e.figure.markers[0].getWorldPosition(new THREE.Vector3())
+    if (end === 'hips') return e.figure.joints.root.getWorldPosition(new THREE.Vector3())
+    const c = figureChain(e.figure.limbs, TRAIL_CHAIN[end]), lower = e.figure.joints[c.lower]
+    lower.updateWorldMatrix(true, false)
+    return lower.localToWorld(new THREE.Vector3(0, -c.b, 0))
+  }
+  /** After a batch of `endAt`: the figure and its parents as the document now says (sync's own steps for them). */
+  private restoreTrail(id: string): void {
+    for (let e = this.entries.get(id); e; e = e.doc.parent && !e.doc.parent_joint ? this.entries.get(e.doc.parent) : undefined) {
+      const t = e.doc.transform
+      e.holder.position.set(t.pos[0], t.pos[1], t.pos[2]); e.holder.rotation.set(rad(t.rot[0]), rad(t.rot[1]), rad(t.rot[2])); e.holder.scale.set(t.scale[0], t.scale[1], t.scale[2])
+      if (e.figure && e.doc.pose) applyPose(e.figure.joints, POSES[e.doc.pose.preset ?? 'stand'] ?? POSES.stand, e.doc.pose.joints, e.doc.pose.ground ?? 0)
+    }
+    if (this.lastDoc) this.holdContacts(this.lastDoc)
+    this.followAll(); this.placeHeld(); this.seatIk()
+    this.dirty = true
+  }
+  /** The trail drawn (null: none): a figure's end read at each sample (`samples`: the document at those frames), or a camera's `points`;
+   *  `keys` the keyed frames (a dot each, dragged to re-pose the key), a tick every `every` frames, fading `span` frames from the playhead
+   *  (0: none). Never in a pass. */
+  setTrail(spec: { id: string; end?: Exclude<TrailEnd, 'picked'>; samples?: { frame: number; doc: StageDoc }[]; points?: { frame: number; at: number[] }[];
+    keys: number[]; frame: number; every: number; span: number } | null): void {
+    if (this.trail) { this.scene.remove(this.trail.group); disposeObject(this.trail.group, new Set([this.trailDotMat])); this.trail = null }
+    if (!spec) { this.dirty = true; return }
+    let pts: { frame: number; at: THREE.Vector3 }[] = []
+    if (spec.points) pts = spec.points.map((p) => ({ frame: p.frame, at: new THREE.Vector3(p.at[0], p.at[1], p.at[2]) }))
+    else if (spec.samples && spec.end) {
+      for (const smp of spec.samples) { const v = this.endAt(spec.id, spec.end, smp.doc); if (v) pts.push({ frame: smp.frame, at: v }) }
+      this.restoreTrail(spec.id)
+    }
+    if (pts.length < 2) { this.dirty = true; return }
+    const group = new THREE.Group(); group.userData.helper = 'trail'; group.renderOrder = 13
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map((p) => p.at)), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true }))
+    line.renderOrder = 13
+    const tickAt = pts.filter((p) => p.frame % spec.every === 0)
+    const ticks = new THREE.Points(new THREE.BufferGeometry().setFromPoints(tickAt.map((p) => p.at)), new THREE.PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, depthTest: false, transparent: true }))
+    ticks.renderOrder = 13
+    const keyed = new Set(spec.keys)
+    const dots = pts.filter((p) => keyed.has(p.frame)).map((p) => {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), this.trailDotMat)
+      d.position.copy(p.at); d.renderOrder = 14; d.userData.trailKey = p.frame; group.add(d); return d
+    })
+    group.add(line, ticks)
+    this.scene.add(group)
+    this.trail = { id: spec.id, group, line, ticks, dots, frames: pts.map((p) => p.frame), every: spec.every, span: spec.span }
+    ;(ticks.userData as { frames: number[] }).frames = tickAt.map((p) => p.frame)
+    this.setTrailFrame(spec.frame)
+  }
+  /** The trail's shading at the playhead: bright near it, fading `span` frames away (the whole trail bright with span 0). */
+  setTrailFrame(frame: number): void {
+    const t = this.trail
+    if (!t) return
+    const near = new THREE.Color(0xffc24d), far = new THREE.Color(0x5b5446)
+    const shade = (frames: number[], geo: THREE.BufferGeometry) => {
+      const c = new Float32Array(frames.length * 3)
+      frames.forEach((f, i) => { const k = t.span > 0 ? Math.min(1, Math.abs(f - frame) / t.span) : 0; const col = near.clone().lerp(far, k); c.set([col.r, col.g, col.b], i * 3) })
+      geo.setAttribute('color', new THREE.BufferAttribute(c, 3))
+    }
+    shade(t.frames, t.line.geometry)
+    shade((t.ticks.userData as { frames: number[] }).frames, t.ticks.geometry)
+    this.dirty = true
+  }
+  /** A trail's key dot grabbed: it follows the pointer on the plane facing the view through where it was. */
+  beginTrailDrag(frame: number): void {
+    const d = this.trail?.dots.find((x) => x.userData.trailKey === frame)
+    if (!d) return
+    const n = this.camera().getWorldDirection(new THREE.Vector3())
+    this.trailDrag = { frame, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(n, d.position) }
+    this.orbit.enabled = false
+  }
+  moveTrailDot(x: number, y: number): THREE.Vector3 | null {
+    const t = this.trailDrag, d = this.trail?.dots.find((m) => m.userData.trailKey === t?.frame)
+    if (!t || !d) return null
+    const r = this.canvas.getBoundingClientRect()
+    this.ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera())
+    const hit = this.ray.ray.intersectPlane(t.plane, new THREE.Vector3())
+    if (hit) { d.position.copy(hit); this.dirty = true }
+    return hit
+  }
+  endTrailDrag(): { frame: number; at: THREE.Vector3 } | null {
+    const t = this.trailDrag, d = this.trail?.dots.find((m) => m.userData.trailKey === t?.frame)
+    this.trailDrag = null; this.orbit.enabled = this.view === 'free'
+    return t && d ? { frame: t.frame, at: d.position.clone() } : null
+  }
+  /** CV2: what reaching `target` with a figure's end at another frame comes to — a hand or a foot: its limb's two turns by the pose
+   *  editor's reach; the hips: the figure's place moved by as much; the head: nothing (it has no reach). */
+  reachFor(id: string, end: Exclude<TrailEnd, 'picked'>, at: StageDoc, target: THREE.Vector3): { joints?: Record<string, number[]>; pos?: number[] } | null {
+    const e = this.entries.get(id), o = at.objects.find((x) => x.id === id)
+    if (!e?.figure || !o || end === 'head') return null
+    const now = this.endAt(id, end, at)
+    let out: { joints?: Record<string, number[]>; pos?: number[] } | null = null
+    if (now && end === 'hips') {
+      e.holder.updateWorldMatrix(true, false)
+      const w = e.holder.getWorldPosition(new THREE.Vector3()).add(target.clone().sub(now))
+      const local = e.holder.parent ? e.holder.parent.worldToLocal(w) : w
+      out = { pos: [local.x, local.y, local.z] }
+    } else if (now) {
+      const c = figureChain(e.figure.limbs, TRAIL_CHAIN[end as keyof typeof TRAIL_CHAIN])
+      const upper = e.figure.joints[c.upper], parent = upper.parent!
+      parent.updateWorldMatrix(true, false)
+      const sol = solveTwoBone(upper.position, parent.worldToLocal(target.clone()), c.a, c.b, new THREE.Vector3(...c.bend))
+      out = { joints: { [c.upper]: sol.upper, [c.lower]: sol.lower } }
+    }
+    this.restoreTrail(id)
+    return out
+  }
+  /** A dev hook's check: a trail key dot's place on the screen. */
+  trailDotScreen(frame: number): [number, number] | null {
+    const d = this.trail?.dots.find((m) => m.userData.trailKey === frame)
+    if (!d) return null
+    const r = this.canvas.getBoundingClientRect(), v = d.position.clone().project(this.camera())
+    return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]
+  }
+  trailPoints(): number { return this.trail?.frames.length ?? 0 }
   movePathPointTo(id: string, index: number, x: number, z: number): void {
     const p = this.paths.get(id), dot = p?.dots[index]
     if (!p || !dot) return
@@ -1443,6 +1582,7 @@ export class StageEngine {
     hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup); e.pickers?.forEach(hide)
     for (const h of this.camHelpers.values()) hide(h)
     for (const p of this.paths.values()) hide(p.obj)
+    if (this.trail) hide(this.trail.group)                                             // CV2: the motion trail is a guide
     const bg = this.scene.background
     this.scene.background = new THREE.Color(0x2a2a2e)
     try {
@@ -1505,7 +1645,8 @@ export class StageEngine {
     const hide = (o: THREE.Object3D | undefined) => { if (o && o.visible) { o.visible = false; hidden.push(o) } }
     hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup)
     for (const e of this.entries.values()) if (e.doc.kind === 'light' || e.doc.kind === 'scatter') hide(e.body)   // E23c: a light's marker is a guide; K7b: a scatter's outline too
-    for (const p of this.paths.values()) hide(p.obj)                                  // CA1: the floor paths are a guide
+    for (const p of this.paths.values()) hide(p.obj)
+    if (this.trail) hide(this.trail.group)                                             // CV2: the motion trail is a guide                                  // CA1: the floor paths are a guide
     for (const l of this.lights.values()) hide(l.aim)                                 // D110: a light's aim line is a guide
     for (const hlp of this.camHelpers.values()) hide(hlp)
     for (const e of this.entries.values()) { e.pickers?.forEach(hide); if (e.doc.visible && e.doc.kind === 'plane' && e.doc.billboard) e.body.lookAt(camera.position) }

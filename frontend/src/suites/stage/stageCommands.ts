@@ -2,14 +2,15 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { ChartSpline, Eraser, Layers3, PenLine, Sparkles, SquareDashed, SquarePen, Users } from 'lucide-react'
+import { ChartSpline, Eraser, Layers3, PenLine, Sparkles, Spline, SquareDashed, SquarePen, Users } from 'lucide-react'
 import { propKeysOf } from './propKeys'
 import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { MANNEQUIN_PRESETS } from './builders'
-import { st, useStage, type Kind, type Tool } from './stageStore'
+import { keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
+import { keyframesOf, type Ease } from './anim'
 import { nextFinalStep, useFinals } from './finalShot'
 import type { HandPreset } from './detailed'
 import { canHold, HAND_LABEL, holders } from './held'
@@ -19,6 +20,26 @@ import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
 
 const hasStage = () => !!st().current
+/** CV1 (D242): the keys the way-in and *Key between* commands work on — the selected object's (when it has keys), else the active camera's. */
+export function keyRow(): { row: string; keys: { frame: number; ease: Ease }[] } | null {
+  const cur = st().current
+  if (!cur) return null
+  const k = keyframesOf(cur), id = st().selected
+  if (id && (k.objects[id] ?? []).length) return { row: `obj:${id}`, keys: k.objects[id] }
+  const cam = cur.active_camera
+  return cam && (k.camera[cam] ?? []).length ? { row: `cam:${cam}`, keys: k.camera[cam] } : null
+}
+const keyHere = () => { const r = keyRow(); return r?.keys.find((x) => x.frame === st().frame) ?? null }
+/** CV2 (D243): the ends a figure's motion trail can follow, in its menus' order. */
+export const TRAIL_ENDS: { end: TrailEnd; label: string }[] = [
+  { end: 'picked', label: 'the picked joint' }, { end: 'r_hand', label: 'the right hand' }, { end: 'l_hand', label: 'the left hand' },
+  { end: 'r_foot', label: 'the right foot' }, { end: 'l_foot', label: 'the left foot' }, { end: 'hips', label: 'the hips' }, { end: 'head', label: 'the head' }]
+const trailOn = (end: TrailEnd) => { const t = st().trail; return !!t && t.kind === 'figure' && t.id === st().selected && t.end === end }
+/** The figure's *Motion trail* menu: one entry per end (ticked when shown), and *Hide the trail*. */
+export function trailItems(): MenuItem[] { return [...TRAIL_ENDS.map((x) => ({ cmd: `stage.trail.${x.end}`, checked: trailOn(x.end) })), sep, { cmd: 'stage.trail.hide' }] }
+export const WAYS: { ease: Ease; label: string }[] = [
+  { ease: 'linear', label: 'Straight into this key' }, { ease: 'ease', label: 'Ease into this key' },
+  { ease: 'smooth', label: 'Smooth through this key' }, { ease: 'hold', label: 'Hold until this key' }]
 const propTarget = () => { const t = st().propTarget; return t && st().current?.objects.some((o) => o.id === t.id) ? t : null }   // K7c
 const sel = () => st().object(st().selected)
 const hasSel = () => !!sel()
@@ -229,6 +250,22 @@ registerCommands([
   { id: 'stage.anim.keyCamera', scope: 'stage', label: 'Key the camera here', icon: Diamond, placement: ['strip', 'context'], when: () => hasStage() && !!st().activeCamera(), run: () => st().keyCamera() },
   { id: 'stage.anim.keyObject', scope: 'stage', label: 'Key the selection here (the object; nothing selected: the camera)', icon: Diamond, keys: 'Shift+K', placement: ['strip', 'inspector', 'context'], when: () => hasStage() && (!!st().selected || !!st().activeCamera()),
     run: () => { const id = st().selected; if (id) st().keyObject(id); else st().keyCamera() } },   // D99 (UX0 #19): Shift+K keys the selection, else the camera
+  // CV1 (D242, proto04_keys 06 §2): how the key at the playhead is reached, and a key placed between two
+  ...WAYS.map(({ ease, label }): Command => ({ id: `stage.anim.way.${ease}`, scope: 'stage', label, icon: Diamond, placement: ['strip', 'context'],
+    when: () => hasStage() && !!keyHere() && !(keyHere() as { correction?: boolean }).correction,
+    why: () => (keyHere() ? null : 'no key of the selection (or the camera) at the playhead'),
+    run: () => { const r = keyRow(); if (r) st().setKeyEase(r.row, st().frame, ease) } })),
+  ...[0.25, 0.5, 0.75].map((share): Command => ({ id: `stage.anim.between.${Math.round(share * 100)}`, scope: 'stage', label: `Key between · ${Math.round(share * 100)} %`,
+    icon: Diamond, placement: ['strip', 'context'], when: () => hasStage() && !!keysAround(keyRow()?.keys, st().frame),
+    why: () => (keysAround(keyRow()?.keys, st().frame) ? null : 'the playhead is not between two keys of the selection (or the camera)'),
+    run: () => { const r = keyRow(); if (r) st().keyBetween(r.row, share) } })),
+  // CV2 (D243): the motion trail — a figure's end, or the camera's place, over the clip's range
+  ...TRAIL_ENDS.map(({ end, label }): Command => ({ id: `stage.trail.${end}`, scope: 'stage', label: `Show the trail of ${label}`, icon: Spline, placement: ['context', 'panel'],
+    when: () => hasStage() && sel()?.kind === 'mannequin', why: () => (sel()?.kind === 'mannequin' ? null : 'select a figure'),
+    run: () => { const id = st().selected; if (id) st().setTrail(trailOn(end) ? null : { kind: 'figure', id, end }) } })),
+  { id: 'stage.trail.camera', scope: 'stage', label: "Show the camera's trail", icon: Spline, placement: ['context'], when: () => hasStage() && !!st().current?.active_camera,
+    run: () => { const id = st().current?.active_camera, t = st().trail; if (id) st().setTrail(t?.kind === 'camera' && t.id === id ? null : { kind: 'camera', id }) } },
+  { id: 'stage.trail.hide', scope: 'stage', label: 'Hide the trail', icon: X, placement: ['context', 'panel'], when: () => !!st().trail, run: () => st().setTrail(null) },
   { id: 'stage.anim.removeKey', scope: 'stage', label: 'Remove the keys at this frame', icon: X, keys: 'Alt+Shift+K', placement: ['strip', 'context'], when: () => hasStage() && st().keyedFrames().includes(st().frame), run: () => st().removeKeyAt(st().frame) },
   { id: 'stage.clip.guide', scope: 'stage', label: 'Render the sequence', icon: Layers, placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !st().rendering, run: () => void st().renderGuide() },
   { id: 'stage.clip.animate', scope: 'stage', label: 'Render clip', icon: Clapperboard, placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !!st().shotStart && !st().rendering && !!st().clipCaps(),
@@ -298,19 +335,19 @@ export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
     ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
-      ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
+      ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),
       ...(sel()?.kind === 'set' && sel()?.profile_id ? [{ cmd: 'stage.figure.openInCast' }, { cmd: 'stage.set.things' }] : []),   // CW7: a bound set's way to its place; D180: its things
       ...(sel()?.kind === 'set' && sel()?.preset === 'image' ? [{ cmd: 'stage.set.toPlace' }] : []),
       { cmd: 'stage.anim.keyObject' }, { cmd: 'stage.viewLayer.new' }, ...(sel()?.kind === 'scatter' ? [{ cmd: 'stage.scatter.makeFigures' }, { cmd: 'stage.path.clear' }] : []), sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
     : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.add.scatter' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
-      { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
+      { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.trail.camera', checked: st().trail?.kind === 'camera' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
       { cmd: 'stage.undo' }, { cmd: 'stage.redo' }, sep, { label: 'Stage', icon: Frame, items: [{ cmd: 'stage.rename' }, { cmd: 'stage.delete' }, sep, { cmd: 'stage.new' }] }]
 }
 
 /** The right-click menu of a camera row (the camera is made active first). */
 export function cameraMenu(): MenuItem[] {
-  return [{ cmd: 'stage.view.camera' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.camera.delete' }]
+  return [{ cmd: 'stage.view.camera' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), { cmd: 'stage.trail.camera', checked: st().trail?.kind === 'camera' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.camera.delete' }]
 }
 
 export { useStage }

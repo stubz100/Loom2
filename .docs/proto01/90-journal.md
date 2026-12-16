@@ -20184,3 +20184,20 @@ akeytsu idea (curves joining the keys) and words between the keys → **06-curve
   Questions KQ10–KQ13.
 - E86 (`engine/spikes/e86_gap_words.py`) started on the GPU: E85's two full-figure shots and keys, cases w1 on LTX-2.3 and LTX-2.5,
   w2, w3, w3c (the windows with one text); E85's case a re-read as w0. Every graph dry-built first; one job at a time.
+
+## 2026-12-16 18:56 — Spike E86 (the words of each gap) measured; CV1 (D242) and CV2 (D243) built
+
+**E86** (proto04_keys 06 §3), GPU 18:05–18:54, one job at a time, the engine started and stopped by the script, **no fault**. E85's two
+full-figure shots and keys: W1 (gap words joined) on LTX-2.3 138–166 s and LTX-2.5 262–360 s, W2 (a clip per gap, 2 jobs) 191–203 s, W3
+(`LTXVContextWindows`, 65 frames / 16 overlap, one text per window) 165–174 s and its control W3c (windows, one text) 161–169 s. Words per
+gap did not smooth LTX-2.3 (seam at the middle key ×6.9–8.6 against the one sentence's ×1.7–4.2); LTX-2.5 crossed the key smoothly (×0.8–1.1)
+at twice the time; W2 had the most even gaps but drifted the action; the windows broke frames even with one text. KQ13 → W1 only (06 §3).
+
+**CV1 (D242)**: a camera's or object's key reached straight, eased, **smooth** (Catmull-Rom on frames for places and the lens, squad of
+quaternions for every turn, the Euler solution nearest the plain blend) or **held**; old keys unchanged; a key keyed again keeps its way;
+*Key between · 25/50/75 %*; the four ways on the key's right-click and a toolbar menu, the way in each key's tooltip. `spline.ts`, `anim.ts`.
+**CV2 (D243)**: the motion trail — the picked joint's end (or a chosen hand, foot, the hips, the head) or the camera over the clip's range,
+the figure posed at each frame and restored; a tick every n frames, fading from the playhead, a dot per key; a dot dragged re-poses its key
+by the two-bone reach (the hips: the place; the camera: its place), clicked goes to its frame; the figure's right-click *Motion trail ▸*,
+the camera's menu, the Pose section; hidden in every pass. CV3's tangent weights are in the sampling (`tangents` on a key; no UI yet).
+Vitest 987 (12 new), lint clean, the two new e2e scenarios pass alone; full e2e owed with CV3.

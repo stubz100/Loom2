@@ -85,7 +85,8 @@ function devHook(): Record<string, unknown> {
     updateCamera: (id: string, patch: Partial<StageCamera>) => st().updateCamera(id, patch), setTransform: (id: string, t: { pos: number[]; rot: number[]; scale: number[] }) => st().setTransform(id, t),
     frameAll: () => st().frameView(null),
     bindFigure: (id: string, pid: string | null, v?: string | null) => st().bindFigure(id, pid, v ?? null), select: (id: string | null) => st().select(id),   // D93 (C8)
-    selectCamera: (id: string | null) => st().selectCamera(id) }   // D119 (SC1)
+    selectCamera: (id: string | null) => st().selectCamera(id),   // D119 (SC1)
+    applyPose: (id: string, preset: string) => st().applyPose(id, preset), keyObject: (id: string) => st().keyObject(id) }   // E85: keys posed by the spike's driver
   return w.__loom2Stage
 }
 if (DEV_HOOKS) devHook()

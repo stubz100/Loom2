@@ -20149,3 +20149,22 @@ No GPU job; E85 waits on the author's go.
   until their pictures loaded, so the strip shifted under the test's mouse. Each thumbnail now takes the frame's aspect before it
   loads (the strip never shifts — for the author's mouse too).
 - Vitest 975, typecheck/lint clean; the full e2e alone **135/135**. No GPU job.
+
+## 2026-12-16 15:51 — Spike E85: keys from real clay, each shot alone and three in one pass (proto04_keys 03)
+
+The author's go 14:40. Followed's project is gone, so three shots were built in a scratch copy of stubz001 (char01's shell, a block
+floor and wall; crouch → stand → point, stand → walk → wave, a 70 mm close look left → stand → point), keys at clip frames 0 / 56 / 112,
+the depth sequence rendered in the page (CPU). GPU 14:44–15:49, one job at a time, the engine started and stopped by the script; **no
+fault**. `engine/spikes/e85_clay_keys.py`, out in `engine/spikes/out/e85/`.
+
+- Keys (Klein 9B clay method, hero as reference; ≈ 14 s warm, 47 s cold): the two full-figure shots held pose and camera; **the close shot
+  failed** — two keys drawn wide, one with the clay figure left beside her as a grey statue, the third with a clay forearm; shot 1's last
+  key changed her coat. Edits (Qwen-Image-Edit, 19–40 s): hood ✓, umbrella in both hands ✗, smile kept the wrong key.
+- Each shot alone, 113 frames: a LTX-2.3 beats 132–161 s, 9.7 GB, PCK 1.0 at every right key, jumps ×4.6–9.8 (smoothest); b LTX-2.5 guides
+  325–389 s, 10.5 GB, same PCK, jumps ×8.9–73.7 (cuts to a key it can't reach); c LTX-2.3 beats + the clay's depth (IC-LoRA union) 170–177 s,
+  9.8 GB, the only one to keep shot 3's close framing against its wrong keys. One figure 9/9 in every clip.
+- One LTX-2.5 pass, 241 frames, cuts asked at 80 / 160: d every key (8 guides) 929 s, 9.5 GB, no cut found, the shots melt together;
+  e first keys at the cuts 400 s, 9.7 GB, cuts at 76 / 163 (×12.5 / ×18.6), one woman and coat across the shots, inner keys not followed.
+- Reading: KQ4 → LTX-2.3 beats; KQ7 → the clay's depth as a switch; KQ8 → first keys at the cuts; the keys' drawing is the weak link
+  (a look-over and Edit before a clip; the close-up's drawing a spike of its own). The author's answers to KQ1–KQ9 owed.
+- Dev hooks for the spike's scene builder: `applyPose(id, preset)` and `keyObject(id)` on the stage's dev hook (StageParts).

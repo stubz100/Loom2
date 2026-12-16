@@ -22,8 +22,9 @@ instruction, and a sketch over it to say what happens); the shot's take is made 
 - **E68h** (2026-11-17): three shots in **one LTX-2.5 pass** with each shot's still placed at its cut — the cuts land on the frame (79 / 162
   for 80 / 160), each shot starts on its picture, the face carries across the cuts (0.51 to the close-up's face against 0.14 as separate
   clips), 261 s and 7.9 GB for 10 s at Draft.
-- Not measured yet: keys from real clay (E69's came from the bench), larger moves, two characters, and whether Clay's blocking *between*
-  the keys survives — spike E85 (03).
+- **E85** (2026-12-16, 03): keys from real clay — every clip model hit every key it was given; **LTX-2.3 beats** were the smoothest and
+  fastest, the clay's depth kept Clay's framing against wrong keys, and one pass held its cuts only with first keys at the cuts. The keys
+  themselves were the weak link: a close-up drawn wide, a coat that changed between keys. Not measured yet: two characters.
 
 ## Reading order
 

@@ -4,7 +4,7 @@ Each wave ends usable; each closes with its tests, the full e2e alone, and the r
 
 | Wave | What | GPU | Needs |
 | --- | --- | --- | --- |
-| **KY0** | Spike E85 (03): keys from Followed's clay, cases a–e, a sheet and a video | yes, ≈ 1 h, one job at a time | the author's go |
+| **KY0** | Spike E85 (03): keys from real clay (a scratch copy of stubz001; Followed is gone), cases a–e, sheets and videos | yes, 65 min, one job at a time | **done 2026-12-16**: LTX-2.3 beats for *From keys*, the clay's depth as a switch, first keys at the cuts in a pass; drawing the keys is the weak link (03 Results) |
 | **KY1** | **Keys in Clay**: ◆ *Key here* at the playhead (timeline toolbar + right-click), the key kept on the shot's version (frame, passes, state), the ◆ on the timeline, the Keys strip under the viewer, move / take again / remove; the key's passes rendered by the page as the Still's are | no | — |
 | **KY2** | **A key into a picture**: *Draw the keys ▶* (Redraw through the Still's model card and run form, the sketch's strokes at the key's frame read with the clay — KQ5); *Edit the key* with *Save and back* (the Frames bench's round trip), the key's pictures kept as its versions; the words of each gap | Klein jobs (the rig: one shot's three keys) | KY1 |
 | **KY3** | **From keys**: a Process kind and a Draft starter — *Picture to clip* with the keys as `key:<frame>` inputs and the gap words joined; LTX-2.3 beats at once; **LTX-2.5 as an I2V model with guides** (its spec's recipe, the engine's guide chain from E68h/E69) if E85 confirms, measured on the rig before it is offered | yes (rig) | KY2, E85 |

@@ -1378,7 +1378,7 @@ async def finish_face_take(job: JobRecord, recipe: LayerPass, q: JobQueue, store
     boxes = [tuple(int(v) for v in b) for b in plan["boxes"]]
 
     def paste_all() -> None:
-        paste_take(take_dir, heads, base, mattes, comp_mattes, boxes, n)       # the frames, head/, matte/, matte_comp/
+        paste_take(take_dir, heads, base, mattes, comp_mattes, boxes, n, recipe.head)   # the frames, head/, matte/, matte_comp/ (D238: the pass's head)
         shutil.rmtree(work, ignore_errors=True)
     await asyncio.to_thread(paste_all)
     take = {"id": step.take_id, "preset": recipe.preset, "strength": recipe.strength, "model_id": recipe.model_id, "job_id": job.id, "frames": n, "seed": job.seed,
@@ -1476,7 +1476,8 @@ def _animate_model(q: JobQueue) -> str:
     return spec.id
 
 
-def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], pick: list[float], work: Path, rate: int, ref_src: Path | None) -> dict[str, Any]:
+def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], pick: list[float], work: Path, rate: int, ref_src: Path | None,
+                   head: dict[str, float] | None = None) -> dict[str, Any]:
     """D208 (PO5b): the read's results into the face pass's plan — the person picked followed through the take (heads.follow), their head
     boxes (heads.head_boxes), the drawn pose cropped to the head as one video, the reference head (the character's picture's widest head, else
     the person's own head at the picked frame). Writes `pose_head.mp4`, `ref_head.png` under `work`; returns the plan."""
@@ -1492,7 +1493,7 @@ def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], 
     if len(ppl) < n:
         raise ValueError(f"the read returned keypoints for {len(ppl)} of {n} frames")
     kps, seen = follow(ppl[:n], (float(pick[0]), float(pick[1]), int(pick[2])), w)
-    boxes = head_boxes(kps, n, w, h)
+    boxes = head_boxes(kps, n, w, h, head=head)                         # D238: the pass's head rack
     pd = work / "pose_head"
     pd.mkdir(parents=True, exist_ok=True)
     crops = []
@@ -1508,10 +1509,11 @@ def face_read_plan(texts: dict[str, str], pose: list[Path], frames: list[Path], 
     f0 = max(0, min(n - 1, int(pick[2])))
     ref = f"frame {f0 + 1}"
     if ref_src is not None:
-        rp = [p for p in (people(texts.get("23") or "") or [[]])[0] if head_of(p)]
+        least = float((head or {}).get("head_conf", 0.3))
+        rp = [p for p in (people(texts.get("23") or "") or [[]])[0] if head_of(p, least)]
         if not rp:
             raise ValueError("no one's face was found in the character's picture — give a picture where the face shows")
-        best = max(rp, key=lambda p: head_of(p)[2])                      # type: ignore[index]
+        best = max(rp, key=lambda p: head_of(p, least)[2])               # type: ignore[index]
         with Image.open(ref_src) as im:
             im = im.convert("RGB")
             ref_box = head_boxes([best], 1, im.width, im.height)[0]
@@ -1540,7 +1542,7 @@ async def _finish_face_read(job: JobRecord, recipe: LayerPass, files: list[dict]
         if len(frames) != f.frames:
             raise ValueError(f"the stack below has {len(frames)} frames, the final {f.frames}")
         ref_src = work / "ref_src.png" if recipe.ref_asset else None
-        plan = await asyncio.to_thread(face_read_plan, texts, paths, frames, list(recipe.pick or [0, 0, 0]), work, f.rate, ref_src)
+        plan = await asyncio.to_thread(face_read_plan, texts, paths, frames, list(recipe.pick or [0, 0, 0]), work, f.rate, ref_src, recipe.head)
         plan |= {"processing": summ.get("processing") or {}}
         if recipe.preset == "lipsync" and recipe.face_lane is not None:   # FB5 (D223 b): the mouth lane's pictures are the face video — no talking head
             plan["windows"] = await asyncio.to_thread(lane_faces, recipe, q.ws.path, plan, work)
@@ -1581,7 +1583,8 @@ async def finish_face_below(job: JobRecord, recipe: LayerPass, q: JobQueue, stor
         out_dir.mkdir(parents=True)
         for i in range(n):
             with Image.open(base[i]) as b_, Image.open(heads[i]) as h_:
-                frame, _, _ = paste_head(np.asarray(b_.convert("RGB")), h_.convert("RGBA"), boxes[i], None, BELOW_GROW, BELOW_SOFT)  # type: ignore[arg-type]
+                frame, _, _ = paste_head(np.asarray(b_.convert("RGB")), h_.convert("RGBA"), boxes[i], None, float((recipe.head or {}).get("below_grow", BELOW_GROW)),
+                                         float((recipe.head or {}).get("below_soft", BELOW_SOFT)), calc=recipe.head)  # type: ignore[arg-type]   # D238
             Image.fromarray(frame).save(out_dir / f"{i:04d}.png")
         if not frames_mode:
             shutil.rmtree(take_dir / "in", ignore_errors=True)

@@ -33,7 +33,7 @@ def test_the_matte_and_the_clip_keep_their_settings(tmp_path: Path):
         assert (job(r)["recipe"]["text"], job(r)["recipe"]["threshold"]) == ("person", 0.4) and FinalStore(svc.ws).get(f.id).layers[2].matte is None
         r = cl.post(url, json={"text": "a robot", "threshold": 0.3}, headers=H)
         assert (job(r)["recipe"]["text"], job(r)["recipe"]["threshold"]) == ("a robot", 0.3)
-        assert FinalStore(svc.ws).get(f.id).layers[2].matte.model_dump() == {"text": "a robot", "threshold": 0.3}   # kept on the layer
+        assert FinalStore(svc.ws).get(f.id).layers[2].matte.model_dump() == {"text": "a robot", "threshold": 0.3, "stray_cover": 0.5, "stray_ratio": 2.5}   # kept on the layer (D238: + the stray check's defaults)
         r = cl.post(url, json={}, headers=H)                                                        # again: what the layer keeps
         assert (job(r)["recipe"]["text"], job(r)["recipe"]["threshold"]) == ("a robot", 0.3)
         assert cl.post(url, json={"threshold": 0.99}, headers=H).status_code == 422

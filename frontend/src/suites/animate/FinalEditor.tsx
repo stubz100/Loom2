@@ -4,6 +4,7 @@
 // (drawn on the frame: rectangle, ellipse, the pen, from the layer's content, EffectCraft's object matte; mode, inverted, feather, opacity,
 // expansion; tracked) and Effects (Effects.tsx). Every action is one engine command on the composition (a mouse home here, the toolbar's
 // commands and the row's right-click menu too, D32); the viewer follows the new revision. Help hides behind ? (D116).
+import { Rack } from '../../frame/Rack'
 import { Lock, Volume2 } from 'lucide-react'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { paramOf } from '../../frame/params'
@@ -306,6 +307,7 @@ function PassRunFields({ preset }: { preset: string }) {
   const seed = useComposition((s) => s.passSeed)
   const params = usePassParams()
   const dw = paramOf(params, 'words'), ds = paramOf(params, 'seed')                                  // K1d: PassBody's declarations
+  const head = useComposition((s) => s.passHead)
   if (!caps) return null
   return (
     <div className="pass-run" data-pass-run={preset}>
@@ -314,6 +316,10 @@ function PassRunFields({ preset }: { preset: string }) {
         <input type="text" aria-label="the pass's words" placeholder={caps.words} value={words} onChange={(e) => cp().setPassWords(e.target.value)} /></label>
       <label className="kv"><span>{ds?.label ?? 'seed'} {ds?.help ? <Help text={ds.help} /> : null}</span>
         <input type="number" aria-label="the pass's seed" min={0} placeholder="the layer's" value={seed ?? ''} onChange={(e) => cp().setPassSeed(e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))))} /></label>
+      {(preset === 'face' || preset === 'lipsync') && <Rack testId="head-rack" title="the head's calculation" params={params} editable
+        groups={[['the head box', ['head_smooth', 'head_conf', 'head_min_px']], ['the paste', ['paste_grow', 'paste_soft', 'crop_edge']], ['over everything below', ['below_grow', 'below_soft']]]}
+        values={head} onChange={(k, v) => { if (typeof v === 'number') cp().setPassHead({ ...head, [k]: v }) }} onReset={() => cp().setPassHead({})}
+        help="How the face and lip-sync passes find, crop and paste the head: its box (smoothed over so many frames, from points this sure, never smaller than set), the paste under the head's silhouette grown and feathered, inside the crop's rounded edge; over everything below, pulled in and feathered instead. Sent with the next pass (D238)." />}
     </div>
   )
 }

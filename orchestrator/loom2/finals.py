@@ -88,6 +88,15 @@ class PerformSettings(BaseModel):
         "frames face away, the side view in profile, else the front.")
     tail: str = Field(CHARACTER_TAIL, max_length=600, json_schema_extra=p("words"),
                       description="The words after the character's sheet — what the take is told about the motion and the frame. Blank: the words shown.")
+    # D238: the figure's window (D163) — Wan Animate's portrait (480 × 848) round the figure, frame by frame
+    window_smooth: int = Field(9, ge=1, le=49, json_schema_extra=p("window smoothed over", step=2, unit="frames", more=True),
+                               description="The window's centre and height smoothed over this many frames (9): steadier, never cutting the figure.")
+    window_top: float = Field(0.10, ge=0.0, le=1.0, json_schema_extra=p("room above", step=0.01, more=True),
+                              description="Room above the figure's highest point, a share of its height (10 %: the skull over the eyes and ears).")
+    window_bottom: float = Field(0.05, ge=0.0, le=1.0, json_schema_extra=p("room below", step=0.01, more=True),
+                                 description="Room below the ankles (5 %).")
+    window_margin: float = Field(1.15, ge=1.0, le=3.0, json_schema_extra=p("room all round", step=0.05, unit="×", more=True),
+                                 description="The window round the figure, all round (×1.15).")
 
 
 class PlateRun(BaseModel):
@@ -111,6 +120,23 @@ class PlateRun(BaseModel):
     fill_feather: int = Field(32, ge=0, le=128, json_schema_extra=p("fill edge", step=1), description="A keyframe Fill: how soft its edge (px; D135's 32).")
     fill_lead: str | None = Field(None, max_length=600, json_schema_extra=p("fill words"),
                                   description="A keyframe Fill: the sentence before the place — blank: continue the surfaces, add nothing (shown).")
+    # D238 (.docs/racks 00 §5): the plate's calculation — the anchors along a generated plate, and the projected plate's keyframes (the page's)
+    beat_seconds: float = Field(5.0, ge=0.5, le=60.0, json_schema_extra=p("an anchor every", step=0.5, unit="s", more=True),
+                                description="A generated plate: an anchor still every this many seconds, and the last frame (D184: 5 s).")
+    key_fill_min: float = Field(0.002, ge=0.0, le=0.5, json_schema_extra=p("keyframe Filled from", step=0.001, more=True),
+                                description="A projected keyframe whose share of bad pixels is below this keeps its projection, no Fill (0.2 %).")
+    key_bad: float = Field(0.08, ge=0.0, le=1.0, json_schema_extra=p("next keyframe past", step=0.01, more=True),
+                           description="A frame past this share of bad pixels becomes the next keyframe (8 %, E35d).")
+    heal_left: float = Field(0.005, ge=0.0, le=0.5, json_schema_extra=p("heal until", step=0.001, more=True),
+                             description="The heal goes on until no frame keeps more than this share of bad pixels (0.5 %).")
+    seen_cos: float = Field(0.05, ge=0.0, le=0.9, json_schema_extra=p("not seen under", step=0.01, more=True),
+                            description="A surface a keyframe sees at a cosine under this is not seen by it (outside its view or edge-on, 0.05).")
+    graze_cos: float = Field(0.34, ge=0.0, le=0.99, json_schema_extra=p("grazing under", step=0.01, more=True),
+                             description="Seen below this cosine (70°) …")
+    magnified: float = Field(2.0, ge=1.0, le=10.0, json_schema_extra=p("magnified past", step=0.1, unit="×", more=True),
+                             description="… and more than this many times as head-on from the frame: magnified, bad (2×).")
+    stack: int = Field(3, ge=1, le=8, json_schema_extra=p("keyframes per frame", step=1, more=True),
+                       description="The keyframes a frame is made from (3).")
 
 
 class MatteSettings(BaseModel):
@@ -122,6 +148,10 @@ class MatteSettings(BaseModel):
                       description="What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).")
     threshold: float = Field(0.4, ge=0.05, le=0.95, json_schema_extra=p("sure", step=0.05),
                              description="How sure SAM 3 must be — 0.4 is E23b's; lower takes more, higher less.")
+    stray_cover: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p("strays under", step=0.05, more=True),   # D238
+                               description="A matte strays from its figure when it covers less than this share of the figure's silhouette (50 %, E43) — then it is made again by the other model.")
+    stray_ratio: float = Field(2.5, ge=1.0, le=20.0, json_schema_extra=p("strays over", step=0.1, unit="×", more=True),
+                               description="… or is more than this many times the silhouette (2.5×).")
 
 
 class FinalLayer(BaseModel):
@@ -526,23 +556,25 @@ HAND_EDGES = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (0
               (0, 17), (17, 18), (18, 19), (19, 20)]
 
 
-def figure_windows(kps: list, n: int) -> list[list[float]]:
+def figure_windows(kps: list, n: int, run: Any = None) -> list[list[float]]:
     """[x0, y0, scale] per frame: a WINDOW round all 18 of the figure's points (in the frame or not — Stage projects them all), the skull
     and the soles added, a margin all round, widened for spread arms; its centre smoothed and its height the largest over WINDOW_SMOOTH
     frames, so the smoothing never cuts the figure. `scale` is window pixels per frame pixel."""
     import numpy as np
+    g = (lambda k, d: getattr(run, k, d) if run is not None else d)  # noqa: E731   D238: the layer's window rack (its PerformSettings)
+    top_k, bottom_k, margin_k = g("window_top", WINDOW_TOP), g("window_bottom", WINDOW_BOTTOM), g("window_margin", WINDOW_MARGIN)
     ww, wh = WINDOW
     cs, hs, boxes = [], [], []
     for i in range(n):
         k = np.array(kps[min(i, len(kps) - 1)], dtype=float).reshape(-1, 3)[:18, :2]
         (x0, y0), (x1, y1) = k.min(axis=0), k.max(axis=0)
         tall = max(8.0, float(y1 - y0))
-        y0, y1 = y0 - WINDOW_TOP * tall, y1 + WINDOW_BOTTOM * tall
+        y0, y1 = y0 - top_k * tall, y1 + bottom_k * tall
         boxes.append((float(x0), float(y0), float(x1), float(y1)))
         cs.append(((x0 + x1) / 2, (y0 + y1) / 2))
-        hs.append(max((y1 - y0) * WINDOW_MARGIN, (x1 - x0) * WINDOW_MARGIN * wh / ww))
+        hs.append(max((y1 - y0) * margin_k, (x1 - x0) * margin_k * wh / ww))
     c, hh = np.array(cs), np.array(hs)
-    pad, out = WINDOW_SMOOTH // 2, []
+    pad, out = int(g("window_smooth", WINDOW_SMOOTH)) // 2, []
     for i in range(n):
         a, b = max(0, i - pad), min(n, i + pad + 1)
         cx, cy = (float(v) for v in c[a:b].mean(axis=0))
@@ -556,7 +588,7 @@ def figure_windows(kps: list, n: int) -> list[list[float]]:
     return out
 
 
-def layer_window(kps: list | None, n: int, size: tuple[int, int] | None = None) -> list[list[float]]:
+def layer_window(kps: list | None, n: int, size: tuple[int, int] | None = None, run: Any = None) -> list[list[float]]:
     """D163: the window a figure layer is performed in — when it gives the figure at least the frame's pixels on every frame (every figure
     but a close shot cut by the frame, which stays at the frame); else none. D216 (K8e): with the frame's size, judged from the figure's
     first frame whole in view — the frames before it are not performed (a passer-by the camera passed close by before he came in, E76c),
@@ -564,7 +596,7 @@ def layer_window(kps: list | None, n: int, size: tuple[int, int] | None = None) 
     if not kps or n <= 0:
         return []
     s = (first_in_view(kps[:n], *size) or 0) if size else 0
-    wins = figure_windows(kps[s:], n - s)
+    wins = figure_windows(kps[s:], n - s, run)
     wins = [wins[0]] * s + wins
     return wins if min(w[2] for w in wins[s:]) >= 1.0 else []
 
@@ -663,6 +695,8 @@ def matte_check(store: "FinalStore", f: "Final", lid: str, name: str = "matte") 
     gray = lambda p: np.asarray(Image.open(p).convert("L"), dtype=np.float32) / 255.0  # noqa: E731
     strays, covers, ratios, seen = [], [], [], 0
     start = next((x.start for x in f.layers if x.id == lid), 0)               # D216: before its first frame in view the layer is empty by design
+    ms = next((x.matte for x in f.layers if x.id == lid), None)                # D238: the layer's matte rack
+    cover_min, ratio_max = getattr(ms, "stray_cover", STRAY_COVER) if ms else STRAY_COVER, getattr(ms, "stray_ratio", STRAY_RATIO) if ms else STRAY_RATIO
     for i in range(start, f.frames):
         a, b, m = dep / f"{i:04d}.png", bare / f"{i:04d}.png", mat / f"{i:04d}.png"
         if not (a.is_file() and b.is_file() and m.is_file()):
@@ -677,7 +711,7 @@ def matte_check(store: "FinalStore", f: "Final", lid: str, name: str = "matte") 
         cover, ratio = float((mm & sil).sum() / sil.sum()), float(mm.sum() / sil.sum())
         covers.append(cover)
         ratios.append(ratio)
-        if cover < STRAY_COVER or ratio > STRAY_RATIO:
+        if cover < cover_min or ratio > ratio_max:
             strays.append(i)
     if not seen:
         return None
@@ -747,12 +781,12 @@ def plate_path_recipe(f: "Final", model_id: str, still_id: str, guide_id: str, p
     return r
 
 
-def plate_beats_wanted(f: "Final") -> list[int]:
+def plate_beats_wanted(f: "Final", run: Any = None) -> list[int]:
     """D184 (C5): the frames (indices into the final's frames) a generated plate anchors with a still besides its first — one every
     BEAT_SECONDS, and the last frame unless a beat is within half a second of it; none for a plate shorter than a second."""
     if f.frames <= f.rate:
         return []
-    step = BEAT_SECONDS * f.rate
+    step = max(1, int(round((getattr(run, "beat_seconds", BEAT_SECONDS) if run is not None else BEAT_SECONDS) * f.rate)))   # D238: the plate's rack
     beats = list(range(step, f.frames - 1, step))
     last = f.frames - 1
     if not beats or last - beats[-1] > f.rate // 2:
@@ -964,7 +998,7 @@ class FinalStore:
             x.passes = {name: len(files) for name, files in passes.get(x.id, {}).items()}
             x.keypoints = x.id in keypoints
             if x.kind == "figure":
-                x.window = layer_window(keypoints.get(x.id), f.frames, (f.size["w"], f.size["h"]))
+                x.window = layer_window(keypoints.get(x.id), f.frames, (f.size["w"], f.size["h"]), x.perform)   # D238: the layer's window rack
         check(f)
         try:
             for x in f.layers:
@@ -1022,7 +1056,7 @@ class FinalStore:
             x.passes = {name: len(files) for name, files in passes.get(x.id, {}).items()}
             x.keypoints = x.id in keypoints
             if x.kind == "figure":
-                x.window = layer_window(keypoints.get(x.id), new.frames, (new.size["w"], new.size["h"]))
+                x.window = layer_window(keypoints.get(x.id), new.frames, (new.size["w"], new.size["h"]), x.perform)
         keep = self.kept_layers(old, new)
         olds = {x.id: x for x in old.layers}
         layers: list[FinalLayer] = []

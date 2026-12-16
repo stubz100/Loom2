@@ -952,13 +952,13 @@ def laid_lines(ws: Any, s: FrameSession) -> list[dict[str, Any]]:
     return sorted(out, key=lambda x: x["in"])
 
 
-def words_on_frames(placed: list[dict[str, Any]], line: dict[str, Any], rate: int, frames: int) -> list[LipWord]:
+def words_on_frames(placed: list[dict[str, Any]], line: dict[str, Any], rate: int, frames: int, bias_s: float = ALIGN_BIAS_S) -> list[LipWord]:
     """The aligner's words (seconds of the line's file) on the session's frames: the bias taken out, moved to where the line plays on the
     lanes (shot time = file time + start), kept where the line plays, each at least one frame long."""
     out = []
     for w in placed:
-        t0 = float(w["start"]) - ALIGN_BIAS_S + line["start"]
-        t1 = float(w["end"]) - ALIGN_BIAS_S + line["start"]
+        t0 = float(w["start"]) - bias_s + line["start"]
+        t1 = float(w["end"]) - bias_s + line["start"]
         if t1 <= line["in"] or t0 >= line["out"]:
             continue
         f0 = max(0, min(frames - 1, int(round(max(t0, line["in"]) * rate))))
@@ -1041,7 +1041,7 @@ async def run_words(job: Any, recipe: Any, q: Any) -> bool:
         raise ValueError(f"the word aligner exited with {proc.returncode}: " + " | ".join(tail)[-700:])
     got = read_json(rdir / "result.json")["items"][0]
     s = st.get(recipe.session_id) or s                                   # the session as it is now (the bench may have moved on)
-    words = words_on_frames(got["words"], line, s.rate, s.frames)
+    words = words_on_frames(got["words"], line, s.rate, s.frames, recipe.bias_ms / 1000.0)   # D238: the aligner's rack
     old = next((x for x in s.lip.lines if x.layer == line["layer"]), None)
     if old is not None:                                                  # a word set by hand stays where the author put it
         hand = {k: w for k, w in enumerate(old.words) if w.by == "hand"}

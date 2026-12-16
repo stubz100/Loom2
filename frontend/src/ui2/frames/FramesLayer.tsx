@@ -2,6 +2,7 @@
 // opened from Post: the stack from a layer down, or a layer's own frames); in the centre the frame, big, with the onion skin, the transport
 // and the strip of every frame (a click shows one, a drag picks a range — Play loops it with the shot's lines); on the right the session in
 // Properties (where it came from, its edit list, Write back). FB0 has no edit tools yet: what is written back is what was opened.
+import { Rack } from '../../frame/Rack'
 import { useEffect, useRef, useState } from 'react'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
@@ -405,6 +406,7 @@ function LipSection({ s }: { s: FrameSession }) {
         <div className="kv"><span>words</span><span data-placed={placed?.words.length ?? 0}>{placed?.words.length ? `${placed.words.length} on frames ${placed.words[0].f0}–${placed.words[placed.words.length - 1].f1 - 1}` : 'not placed'}
           <CommandButton id="frames.words.place" text label={job ? 'Placing…' : placed?.words.length ? 'Place again ▶' : 'Place the words ▶'} />
           {why ? <span className="hint" title={why}> · {why}</span> : null}{ln && !ln.text ? <span className="hint"> · the line has no words</span> : null}</span></div>
+        <WordsRack />{/* D238: the aligner's rack */}
         <MouthRows s={s} chart={(ln?.chart ?? null) as { name: string; shapes: Record<string, string>; closeup: string } | null} />
       </> : <span className="hint">no line laid over these frames</span>}
     </div>
@@ -508,4 +510,13 @@ export function FramesLayer() {
       <Properties place="frames" pick={current ? { tab: 'session', key: current.id } : null} tabs={[{ id: 'session', body: <SessionPane /> }]} />
     </div>
   )
+}
+
+/** D238: the word aligner's rack — the words placed earlier than it says by (FramesWords.bias_ms); kept for the session, sent with Place the words. */
+function WordsRack() {
+  const params = useSession((s) => s.capabilities?.params?.frames_words)
+  const bias = useFrames((s) => s.wordsBias)
+  return <Rack testId="words-rack" title="the aligner's calculation" params={params} groups={[['the words', ['bias_ms']]]} values={{ bias_ms: bias ?? undefined }} editable
+    onChange={(_k, v) => { if (typeof v === 'number') useFrames.getState().setWordsBias(v) }} onReset={() => useFrames.getState().setWordsBias(null)}
+    help="The aligner (S2V's wav2vec2) fires a little after each word starts: the words are placed this much earlier (65 ms, E82). Used by the next Place the words." />
 }

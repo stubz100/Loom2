@@ -10,6 +10,8 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 import hashlib
 import json
 from typing import TYPE_CHECKING, Any
@@ -28,11 +30,11 @@ MIN_SIZE = 8.0            # px: the smallest window height or head box side a ke
 HEAD_POINTS = (0, 14, 15, 16, 17)                                       # COCO-18: the nose, the eyes, the ears
 
 
-def window_track(kps: list, n: int) -> list[dict[str, float]]:
+def window_track(kps: list, n: int, run: Any = None) -> list[dict[str, float]]:
     """The automatic window, frame by frame, as centre and height (whether or not D163's rule would use it)."""
     ww, wh = WINDOW
     out = []
-    for x0, y0, s in figure_windows(kps, n):
+    for x0, y0, s in figure_windows(kps, n, run):
         h = wh / s
         out.append({"cx": x0 + ww / s / 2, "cy": y0 + h / 2, "h": h})
     return out
@@ -125,14 +127,14 @@ def heads_from(keys: list[dict[str, float]], n: int, w: int, h: int) -> list[tup
 def layer_windows(layer: "FinalLayer", kps: list | None, n: int, size: tuple[int, int] | None = None) -> list[list[float]]:
     """The windows the layer is performed in: its keys' when the author set them, none when they removed it, else D163's rule."""
     if layer.window_keys is None:
-        return layer_window(kps, n, size)
+        return layer_window(kps, n, size, layer.perform)                 # D238: the layer's window rack
     return windows_from(layer.window_keys, n) if layer.window_keys else []
 
 
-def layer_heads(layer: "FinalLayer", kps: list, n: int, w: int, h: int) -> list[tuple[int, int, int]] | None:
+def layer_heads(layer: "FinalLayer", kps: list, n: int, w: int, h: int, head: Any = None) -> list[tuple[int, int, int]] | None:
     """The head boxes the face pass crops: its keys' when the author set them, None when they removed it, else the tracked ones."""
     if layer.head_keys is None:
-        return head_boxes(kps, n, w, h)
+        return head_boxes(kps, n, w, h, head=head)                       # D238: the pass's head rack
     return heads_from(layer.head_keys, n, w, h) if layer.head_keys else None
 
 

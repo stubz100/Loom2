@@ -712,6 +712,8 @@ class FramesWords(BaseModel):
     kind: Literal["frames_words"] = "frames_words"
     session_id: str = Field(pattern=r"^frs_[0-9a-f]{8}$")
     layer: int = Field(ge=0, description="The line: its audio layer on the composition's lanes.", json_schema_extra=p("line"))
+    bias_ms: float = Field(65.0, ge=-500.0, le=500.0, description="The words placed this much earlier than the aligner says (65 ms, E82: its CTC "
+                           "head fires after each word starts).", json_schema_extra=p("words earlier by", step=5, unit="ms"))   # D238
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
@@ -788,6 +790,9 @@ class LayerPass(BaseModel):
     lines: list[LineAt] | None = Field(None, max_length=200)  # PO5c (D218): Lip-sync over everything below / over frames — the speaker's lines, timed on the frames
     speaker: str | None = Field(None, max_length=80, json_schema_extra=p(same_as="pass.speaker"))   # PO5c: whose lines those are (a profile; kept on the step so Run again repeats it)
     face_lane: list[str | None] | None = Field(None, max_length=2000)   # FB5 (D223 b): Lip-sync over the bench's frames following its mouth lane — per frame the
+    head: dict[str, float] | None = Field(None, description="The face and lip-sync passes' head values (the Passes form's rack: the box's smoothing, "
+        "the points' sureness, the smallest head, the paste's grow and feather, the crop's edge, over everything below); none: the defaults.",
+        json_schema_extra=p("the head"))                                        # D238
                                                                      # mouth chart's picture (project-relative) Wan Animate's face follows, None: the reference's head
 
     @model_validator(mode="after")

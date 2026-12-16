@@ -276,7 +276,7 @@ async def final_plate(svc: Svc, fid: str, body: PlateBody):
     mentions = [{"profile_id": x.get("profile_id"), "version": x.get("version"), "figure": x.get("object_id")} for x in plate.extras if x.get("profile_id")]
     recipe = {"kind": "stage_shot", "stage_id": f.stage_id, "camera_id": f.camera_id, "passes": {"clay": rec.id}, "method": "clay", "empty": not people,
               "prompt_text": text, "refs": refs, "mentions": mentions, "seeds": [body.seed], "width": w, "height": h, "model_id": body.model_id, "te_id": body.te_id}   # D186: the Still's card; RS6j its encoder
-    wanted = plate_beats_wanted(f) if plate.method == "generated" and body.beats else []
+    wanted = plate_beats_wanted(f, plate.plate_run) if plate.method == "generated" and body.beats else []   # D238: the plate's rack
     payload = {"prompt": extra, "text": text, "refs": refs, "mentions": mentions, "seed": body.seed, "size": [w, h], "people": people, "model_id": body.model_id, "te_id": body.te_id}
     try:
         jobs = svc.queue.submit(recipe, origin=JobOrigin(suite="stage", surface=FINAL_PLATE_SURFACE, ref=fid, payload=payload))
@@ -401,7 +401,7 @@ async def final_plate_key(svc: Svc, fid: str, body: KeyBody):
         raise HTTPException(422, f"the mask ({mask.shape[1]}×{mask.shape[0]}) is not the keyframe's size ({rec.w}×{rec.h})")
     share = float(mask.mean())
     key: dict[str, Any] = {"frame": body.frame, "asset_id": rec.id, "filled": round(share, 4), "job_id": None, "heal": body.heal}
-    if share >= KEY_FILL_MIN:
+    if share >= (plate.plate_run.key_fill_min if plate.plate_run else KEY_FILL_MIN):   # D238: the plate's rack
         docs = svc.require_documents()
 
         def document() -> Any:
@@ -1090,6 +1090,8 @@ async def final_layer_boxes(svc: Svc, fid: str, lid: str, body: BoxesBody):
 class MatteBody(BaseModel):
     text: str | None = Field(None, max_length=120)  # what SAM 3 looks for in the layer's frames — none: what the layer keeps, else `person`
     threshold: float | None = Field(None, ge=0.05, le=0.95)   # RS6g (A32): how sure it must be — none: the layer's, else 0.4
+    stray_cover: float | None = Field(None, ge=0.0, le=1.0)   # D238: the matte's check — none: the layer's, else 0.5
+    stray_ratio: float | None = Field(None, ge=1.0, le=20.0)  # D238: none: the layer's, else 2.5
 
 
 def widen_sides(sides: list[int] | None, w: int, h: int) -> list[int]:
@@ -1103,6 +1105,9 @@ def widen_sides(sides: list[int] | None, w: int, h: int) -> list[int]:
     if l + r > w * WIDEN_MAX + 0.5 or t + b > h * WIDEN_MAX + 0.5:
         raise ValueError(f"Widen reaches at most half the frame again on each axis: {int(w * WIDEN_MAX)} px across, {int(h * WIDEN_MAX)} px up and down")
     return [v - v % 2 for v in (l, t, r, b)]
+
+
+PASS_HEAD = ("head_smooth", "head_conf", "head_min_px", "paste_grow", "paste_soft", "crop_edge", "below_grow", "below_soft")   # D238
 
 
 class PassBody(BaseModel):
@@ -1165,6 +1170,23 @@ class PassBody(BaseModel):
         description="Whose lines move the mouth: the lines of that character laid on the lanes, at their places there (move a line on its lane to "
         "time it). Blank when only one speaker's lines are laid.")
 
+    # D238: the face and lip-sync passes' head (heads.py) — the defaults E29b's and D208's
+    head_smooth: int = Field(9, ge=1, le=49, json_schema_extra=p("head box smoothed over", step=2, unit="frames", more=True),
+                             description="Face and Lip-sync: the head box's centre and side smoothed over this many frames (9).")
+    head_conf: float = Field(0.3, ge=0.05, le=0.95, json_schema_extra=p("head sureness", step=0.05, more=True),
+                             description="How sure the head's points must be for the person picked to be found (0.3).")
+    head_min_px: float = Field(48.0, ge=8.0, le=512.0, json_schema_extra=p("smallest head", step=4, unit="px", more=True),
+                               description="The head box's smallest side (48 px): a smaller head is crop-limited, not owed a pass.")
+    paste_grow: float = Field(0.06, ge=-0.2, le=0.5, json_schema_extra=p("paste grown by", step=0.01, more=True),
+                              description="The head pasted back under its silhouette grown by this share of the box (6 %) …")
+    paste_soft: float = Field(0.04, ge=0.0, le=0.5, json_schema_extra=p("paste feathered by", step=0.01, more=True),
+                              description="… and feathered by this share (4 %).")
+    crop_edge: float = Field(0.12, ge=0.0, le=0.5, json_schema_extra=p("crop edge", step=0.01, more=True),
+                             description="The crop's rounded-square feather (12 %): the paste never reaches its hard edge.")
+    below_grow: float = Field(-0.03, ge=-0.3, le=0.3, json_schema_extra=p("over all below: grown by", step=0.005, more=True),
+                              description="Over everything below (D208): the head's silhouette pulled in (−3 %) …")
+    below_soft: float = Field(0.012, ge=0.0, le=0.3, json_schema_extra=p("over all below: feathered by", step=0.002, more=True),
+                              description="… and feathered (1.2 %), so the render's shaded edge is not pasted.")
 
 class SourceBody(BaseModel):
     take: str | None = None                        # the take the layer shows; None: its original frames
@@ -1343,8 +1365,10 @@ async def final_layer_matte(svc: Svc, fid: str, lid: str, body: MatteBody):
         raise HTTPException(409, "the layer's windows changed since it was performed — perform it again, then matte it")
     from ..finals import MatteSettings
     kept = layer.matte or MatteSettings()                                         # RS6g (A32): the form's, kept on the layer
-    ms = MatteSettings(text=(body.text or "").strip() or kept.text, threshold=body.threshold if body.threshold is not None else kept.threshold)
-    if ms != kept or layer.matte is None and (body.text is not None or body.threshold is not None):
+    ms = MatteSettings(text=(body.text or "").strip() or kept.text, threshold=body.threshold if body.threshold is not None else kept.threshold,
+                       stray_cover=body.stray_cover if body.stray_cover is not None else kept.stray_cover,
+                       stray_ratio=body.stray_ratio if body.stray_ratio is not None else kept.stray_ratio)   # D238
+    if ms != kept or layer.matte is None and (body.text is not None or body.threshold is not None or body.stray_cover is not None or body.stray_ratio is not None):
         f = await asyncio.to_thread(store.update_layer, fid, lid, matte=ms)
     try:
         from ..recipes import matte_mode
@@ -1410,6 +1434,8 @@ async def final_layer_pass(svc: Svc, fid: str, lid: str, body: PassBody):
     variant = svc.app.settings.variant
     seed = (layer.seed if layer is not None else 0) if body.seed is None else body.seed
     recipe: dict[str, Any] = {"kind": "layer_pass", "final_id": fid, "layer_id": lid, "preset": body.preset, "strength": body.strength, "seeds": [seed], "scope": body.scope}
+    if body.preset in ("face", "lipsync"):                                  # D238: the head's rack rides on the recipe (every step of the chain)
+        recipe["head"] = {k: float(getattr(body, k)) for k in PASS_HEAD}
     payload: dict[str, Any] = {"layer": lid, "pass": body.preset, "strength": body.strength, "scope": body.scope}
     if body.preset in ("face", "lipsync") and body.scope == "below":     # D208 (PO5b): on the person picked — the pose read first, then the head; PO5c (D218): Lip-sync too
         from ..fsio import new_id

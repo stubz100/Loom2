@@ -14698,6 +14698,10 @@ export interface components {
         };
         /** MatteBody */
         MatteBody: {
+            /** Stray Cover */
+            stray_cover?: number | null;
+            /** Stray Ratio */
+            stray_ratio?: number | null;
             /** Text */
             text?: string | null;
             /** Threshold */
@@ -14710,6 +14714,18 @@ export interface components {
          *     matte after a performance and *Matte it again* run it.
          */
         MatteSettings: {
+            /**
+             * Stray Cover
+             * @description A matte strays from its figure when it covers less than this share of the figure's silhouette (50 %, E43) — then it is made again by the other model.
+             * @default 0.5
+             */
+            stray_cover: number;
+            /**
+             * Stray Ratio
+             * @description … or is more than this many times the silhouette (2.5×).
+             * @default 2.5
+             */
+            stray_ratio: number;
             /**
              * Text
              * @description What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).
@@ -15655,12 +15671,60 @@ export interface components {
              */
             area?: number[] | null;
             /**
+             * Below Grow
+             * @description Over everything below (D208): the head's silhouette pulled in (−3 %) …
+             * @default -0.03
+             */
+            below_grow?: number;
+            /**
+             * Below Soft
+             * @description … and feathered (1.2 %), so the render's shaded edge is not pasted.
+             * @default 0.012
+             */
+            below_soft?: number;
+            /**
+             * Crop Edge
+             * @description The crop's rounded-square feather (12 %): the paste never reaches its hard edge.
+             * @default 0.12
+             */
+            crop_edge?: number;
+            /**
+             * Head Conf
+             * @description How sure the head's points must be for the person picked to be found (0.3).
+             * @default 0.3
+             */
+            head_conf?: number;
+            /**
+             * Head Min Px
+             * @description The head box's smallest side (48 px): a smaller head is crop-limited, not owed a pass.
+             * @default 48
+             */
+            head_min_px?: number;
+            /**
+             * Head Smooth
+             * @description Face and Lip-sync: the head box's centre and side smoothed over this many frames (9).
+             * @default 9
+             */
+            head_smooth?: number;
+            /**
              * Mouth
              * @description Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++).
              * @default head
              * @enum {string}
              */
             mouth?: "head" | "model";
+            /**
+             * Paste Grow
+             * @description The head pasted back under its silhouette grown by this share of the box (6 %) …
+             * @default 0.06
+             */
+            paste_grow?: number;
+            /**
+             * Paste Soft
+             * @description … and feathered by this share (4 %).
+             * @default 0.04
+             */
+            paste_soft?: number;
             /**
              * Pick
              * @description Click the head of the person whose face to make, at a frame where it shows. The pose reader reads everyone's pose over the shot first; the person is followed from your click both ways — the nearest head each frame. Their head is then rendered at 512 px by Wan Animate in batches and pasted back over the picture under its own outline: only the head changes.
@@ -15800,6 +15864,30 @@ export interface components {
              * @default moving exactly as the pose shows. Plain studio background, static camera.
              */
             tail?: string;
+            /**
+             * Window Bottom
+             * @description Room below the ankles (5 %).
+             * @default 0.05
+             */
+            window_bottom?: number;
+            /**
+             * Window Margin
+             * @description The window round the figure, all round (×1.15).
+             * @default 1.15
+             */
+            window_margin?: number;
+            /**
+             * Window Smooth
+             * @description The window's centre and height smoothed over this many frames (9): steadier, never cutting the figure.
+             * @default 9
+             */
+            window_smooth?: number;
+            /**
+             * Window Top
+             * @description Room above the figure's highest point, a share of its height (10 %: the skull over the eyes and ears).
+             * @default 0.1
+             */
+            window_top?: number;
         };
         /**
          * PerformSettings
@@ -15834,6 +15922,30 @@ export interface components {
              * @default moving exactly as the pose shows. Plain studio background, static camera.
              */
             tail: string;
+            /**
+             * Window Bottom
+             * @description Room below the ankles (5 %).
+             * @default 0.05
+             */
+            window_bottom: number;
+            /**
+             * Window Margin
+             * @description The window round the figure, all round (×1.15).
+             * @default 1.15
+             */
+            window_margin: number;
+            /**
+             * Window Smooth
+             * @description The window's centre and height smoothed over this many frames (9): steadier, never cutting the figure.
+             * @default 9
+             */
+            window_smooth: number;
+            /**
+             * Window Top
+             * @description Room above the figure's highest point, a share of its height (10 %: the skull over the eyes and ears).
+             * @default 0.1
+             */
+            window_top: number;
         };
         /** PixelsPut */
         PixelsPut: {
@@ -16173,6 +16285,12 @@ export interface components {
          */
         "PlateRun-Input": {
             /**
+             * Beat Seconds
+             * @description A generated plate: an anchor still every this many seconds, and the last frame (D184: 5 s).
+             * @default 5
+             */
+            beat_seconds?: number;
+            /**
              * Beat Strength
              * @description Along the path: how hard the anchor stills hold the place (D184; 1 as before).
              * @default 1
@@ -16196,6 +16314,36 @@ export interface components {
              */
             fill_lead?: string | null;
             /**
+             * Graze Cos
+             * @description Seen below this cosine (70°) …
+             * @default 0.34
+             */
+            graze_cos?: number;
+            /**
+             * Heal Left
+             * @description The heal goes on until no frame keeps more than this share of bad pixels (0.5 %).
+             * @default 0.005
+             */
+            heal_left?: number;
+            /**
+             * Key Bad
+             * @description A frame past this share of bad pixels becomes the next keyframe (8 %, E35d).
+             * @default 0.08
+             */
+            key_bad?: number;
+            /**
+             * Key Fill Min
+             * @description A projected keyframe whose share of bad pixels is below this keeps its projection, no Fill (0.2 %).
+             * @default 0.002
+             */
+            key_fill_min?: number;
+            /**
+             * Magnified
+             * @description … and more than this many times as head-on from the frame: magnified, bad (2×).
+             * @default 2
+             */
+            magnified?: number;
+            /**
              * Path Lead
              * @description Along the path: the sentence before the place — blank: the plate's own (shown).
              */
@@ -16217,6 +16365,18 @@ export interface components {
              * @description Along the path: the sentence after the place — blank: the plate's own (shown).
              */
             path_tail?: string | null;
+            /**
+             * Seen Cos
+             * @description A surface a keyframe sees at a cosine under this is not seen by it (outside its view or edge-on, 0.05).
+             * @default 0.05
+             */
+            seen_cos?: number;
+            /**
+             * Stack
+             * @description The keyframes a frame is made from (3).
+             * @default 3
+             */
+            stack?: number;
         };
         /**
          * PlateRun
@@ -16226,6 +16386,12 @@ export interface components {
          *     soft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.
          */
         "PlateRun-Output": {
+            /**
+             * Beat Seconds
+             * @description A generated plate: an anchor still every this many seconds, and the last frame (D184: 5 s).
+             * @default 5
+             */
+            beat_seconds: number;
             /**
              * Beat Strength
              * @description Along the path: how hard the anchor stills hold the place (D184; 1 as before).
@@ -16250,6 +16416,36 @@ export interface components {
              */
             fill_lead: string | null;
             /**
+             * Graze Cos
+             * @description Seen below this cosine (70°) …
+             * @default 0.34
+             */
+            graze_cos: number;
+            /**
+             * Heal Left
+             * @description The heal goes on until no frame keeps more than this share of bad pixels (0.5 %).
+             * @default 0.005
+             */
+            heal_left: number;
+            /**
+             * Key Bad
+             * @description A frame past this share of bad pixels becomes the next keyframe (8 %, E35d).
+             * @default 0.08
+             */
+            key_bad: number;
+            /**
+             * Key Fill Min
+             * @description A projected keyframe whose share of bad pixels is below this keeps its projection, no Fill (0.2 %).
+             * @default 0.002
+             */
+            key_fill_min: number;
+            /**
+             * Magnified
+             * @description … and more than this many times as head-on from the frame: magnified, bad (2×).
+             * @default 2
+             */
+            magnified: number;
+            /**
              * Path Lead
              * @description Along the path: the sentence before the place — blank: the plate's own (shown).
              */
@@ -16271,6 +16467,18 @@ export interface components {
              * @description Along the path: the sentence after the place — blank: the plate's own (shown).
              */
             path_tail: string | null;
+            /**
+             * Seen Cos
+             * @description A surface a keyframe sees at a cosine under this is not seen by it (outside its view or edge-on, 0.05).
+             * @default 0.05
+             */
+            seen_cos: number;
+            /**
+             * Stack
+             * @description The keyframes a frame is made from (3).
+             * @default 3
+             */
+            stack: number;
         };
         /** Pose */
         "Pose-Input": {
@@ -21970,6 +22178,12 @@ export interface components {
         };
         /** WordsBody */
         WordsBody: {
+            /**
+             * Bias Ms
+             * @description The words placed this much earlier than the aligner says (D238: its rack; 65 ms, E82).
+             * @default 65
+             */
+            bias_ms?: number;
             /**
              * Layer
              * @description The line: its audio layer on the composition's lanes.

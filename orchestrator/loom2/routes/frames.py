@@ -154,6 +154,7 @@ class MouthPaste(BaseModel):
 
 class WordsBody(BaseModel):
     layer: int = Field(ge=0, description="The line: its audio layer on the composition's lanes.")
+    bias_ms: float = Field(65.0, ge=-500.0, le=500.0, description="The words placed this much earlier than the aligner says (D238: its rack; 65 ms, E82).")
 
 
 class WordsQueued(BaseModel):
@@ -454,7 +455,7 @@ async def frames_words(svc: Svc, sid: str, body: WordsBody):
     if svc.queue is None:
         raise HTTPException(503, "the queue is not running")
     try:
-        job = svc.queue.submit({"kind": "frames_words", "session_id": sid, "layer": body.layer}, origin=JobOrigin(suite="stage", surface="frames_words", ref=sid))[0]
+        job = svc.queue.submit({"kind": "frames_words", "session_id": sid, "layer": body.layer, "bias_ms": body.bias_ms}, origin=JobOrigin(suite="stage", surface="frames_words", ref=sid))[0]
     except ValueError as x:
         raise HTTPException(422, str(x))
     return {"job_id": job.id}

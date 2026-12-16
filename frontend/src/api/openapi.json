@@ -20862,6 +20862,32 @@
       },
       "MatteBody": {
         "properties": {
+          "stray_cover": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stray Cover"
+          },
+          "stray_ratio": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stray Ratio"
+          },
           "text": {
             "anyOf": [
               {
@@ -20895,6 +20921,33 @@
         "additionalProperties": false,
         "description": "RS6g (D197 G2, A32): a character layer's matte — what SAM 3 looks for in its frames and how sure it must be (E22 / E23b's `person`\nat 0.4). The mode is the build's (SAM 3 by text under `full`, BiRefNet's subject matte under `open`). Kept on the layer: its automatic\nmatte after a performance and *Matte it again* run it.",
         "properties": {
+          "stray_cover": {
+            "default": 0.5,
+            "description": "A matte strays from its figure when it covers less than this share of the figure's silhouette (50 %, E43) — then it is made again by the other model.",
+            "loom": {
+              "label": "strays under",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Stray Cover",
+            "type": "number"
+          },
+          "stray_ratio": {
+            "default": 2.5,
+            "description": "… or is more than this many times the silhouette (2.5×).",
+            "loom": {
+              "label": "strays over",
+              "more": true,
+              "step": 0.1,
+              "unit": "×"
+            },
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Stray Ratio",
+            "type": "number"
+          },
           "text": {
             "default": "person",
             "description": "What SAM 3 looks for in the layer's frames — a person, by default; a word for something else the character is (a robot, a dog).",
@@ -20921,7 +20974,9 @@
         },
         "required": [
           "text",
-          "threshold"
+          "threshold",
+          "stray_cover",
+          "stray_ratio"
         ],
         "title": "MatteSettings",
         "type": "object"
@@ -23183,6 +23238,86 @@
             },
             "title": "Area"
           },
+          "below_grow": {
+            "default": -0.03,
+            "description": "Over everything below (D208): the head's silhouette pulled in (−3 %) …",
+            "loom": {
+              "label": "over all below: grown by",
+              "more": true,
+              "step": 0.005
+            },
+            "maximum": 0.3,
+            "minimum": -0.3,
+            "title": "Below Grow",
+            "type": "number"
+          },
+          "below_soft": {
+            "default": 0.012,
+            "description": "… and feathered (1.2 %), so the render's shaded edge is not pasted.",
+            "loom": {
+              "label": "over all below: feathered by",
+              "more": true,
+              "step": 0.002
+            },
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Below Soft",
+            "type": "number"
+          },
+          "crop_edge": {
+            "default": 0.12,
+            "description": "The crop's rounded-square feather (12 %): the paste never reaches its hard edge.",
+            "loom": {
+              "label": "crop edge",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Crop Edge",
+            "type": "number"
+          },
+          "head_conf": {
+            "default": 0.3,
+            "description": "How sure the head's points must be for the person picked to be found (0.3).",
+            "loom": {
+              "label": "head sureness",
+              "more": true,
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Head Conf",
+            "type": "number"
+          },
+          "head_min_px": {
+            "default": 48.0,
+            "description": "The head box's smallest side (48 px): a smaller head is crop-limited, not owed a pass.",
+            "loom": {
+              "label": "smallest head",
+              "more": true,
+              "step": 4,
+              "unit": "px"
+            },
+            "maximum": 512.0,
+            "minimum": 8.0,
+            "title": "Head Min Px",
+            "type": "number"
+          },
+          "head_smooth": {
+            "default": 9,
+            "description": "Face and Lip-sync: the head box's centre and side smoothed over this many frames (9).",
+            "loom": {
+              "label": "head box smoothed over",
+              "more": true,
+              "step": 2,
+              "unit": "frames"
+            },
+            "maximum": 49.0,
+            "minimum": 1.0,
+            "title": "Head Smooth",
+            "type": "integer"
+          },
           "mouth": {
             "default": "head",
             "description": "Two ways to move the mouth. The talking head: S2V speaks the line as a close-up of the reference and Wan Animate follows that face (the mouth can look exaggerated at this size). The model: the head is rendered calm, then LatentSync redraws the mouth from the line — a separate tool in its own venv, the engine stopped while it runs; full variant only (its weights are OpenRAIL++).",
@@ -23207,6 +23342,32 @@
             },
             "title": "Mouth",
             "type": "string"
+          },
+          "paste_grow": {
+            "default": 0.06,
+            "description": "The head pasted back under its silhouette grown by this share of the box (6 %) …",
+            "loom": {
+              "label": "paste grown by",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": -0.2,
+            "title": "Paste Grow",
+            "type": "number"
+          },
+          "paste_soft": {
+            "default": 0.04,
+            "description": "… and feathered by this share (4 %).",
+            "loom": {
+              "label": "paste feathered by",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Paste Soft",
+            "type": "number"
           },
           "pick": {
             "anyOf": [
@@ -23624,6 +23785,60 @@
             "maxLength": 600,
             "title": "Tail",
             "type": "string"
+          },
+          "window_bottom": {
+            "default": 0.05,
+            "description": "Room below the ankles (5 %).",
+            "loom": {
+              "label": "room below",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Window Bottom",
+            "type": "number"
+          },
+          "window_margin": {
+            "default": 1.15,
+            "description": "The window round the figure, all round (×1.15).",
+            "loom": {
+              "label": "room all round",
+              "more": true,
+              "step": 0.05,
+              "unit": "×"
+            },
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Window Margin",
+            "type": "number"
+          },
+          "window_smooth": {
+            "default": 9,
+            "description": "The window's centre and height smoothed over this many frames (9): steadier, never cutting the figure.",
+            "loom": {
+              "label": "window smoothed over",
+              "more": true,
+              "step": 2,
+              "unit": "frames"
+            },
+            "maximum": 49.0,
+            "minimum": 1.0,
+            "title": "Window Smooth",
+            "type": "integer"
+          },
+          "window_top": {
+            "default": 0.1,
+            "description": "Room above the figure's highest point, a share of its height (10 %: the skull over the eyes and ears).",
+            "loom": {
+              "label": "room above",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Window Top",
+            "type": "number"
           }
         },
         "title": "PerformSettings",
@@ -23699,13 +23914,71 @@
             "maxLength": 600,
             "title": "Tail",
             "type": "string"
+          },
+          "window_bottom": {
+            "default": 0.05,
+            "description": "Room below the ankles (5 %).",
+            "loom": {
+              "label": "room below",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Window Bottom",
+            "type": "number"
+          },
+          "window_margin": {
+            "default": 1.15,
+            "description": "The window round the figure, all round (×1.15).",
+            "loom": {
+              "label": "room all round",
+              "more": true,
+              "step": 0.05,
+              "unit": "×"
+            },
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Window Margin",
+            "type": "number"
+          },
+          "window_smooth": {
+            "default": 9,
+            "description": "The window's centre and height smoothed over this many frames (9): steadier, never cutting the figure.",
+            "loom": {
+              "label": "window smoothed over",
+              "more": true,
+              "step": 2,
+              "unit": "frames"
+            },
+            "maximum": 49.0,
+            "minimum": 1.0,
+            "title": "Window Smooth",
+            "type": "integer"
+          },
+          "window_top": {
+            "default": 0.1,
+            "description": "Room above the figure's highest point, a share of its height (10 %: the skull over the eyes and ears).",
+            "loom": {
+              "label": "room above",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Window Top",
+            "type": "number"
           }
         },
         "required": [
           "preset",
           "pose_strength",
           "reference",
-          "tail"
+          "tail",
+          "window_smooth",
+          "window_top",
+          "window_bottom",
+          "window_margin"
         ],
         "title": "PerformSettings",
         "type": "object"
@@ -24607,6 +24880,20 @@
         "additionalProperties": false,
         "description": "RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard\nthe bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the\nplate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how\nsoft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.",
         "properties": {
+          "beat_seconds": {
+            "default": 5.0,
+            "description": "A generated plate: an anchor still every this many seconds, and the last frame (D184: 5 s).",
+            "loom": {
+              "label": "an anchor every",
+              "more": true,
+              "step": 0.5,
+              "unit": "s"
+            },
+            "maximum": 60.0,
+            "minimum": 0.5,
+            "title": "Beat Seconds",
+            "type": "number"
+          },
           "beat_strength": {
             "default": 1.0,
             "description": "Along the path: how hard the anchor stills hold the place (D184; 1 as before).",
@@ -24658,6 +24945,72 @@
               "label": "fill words"
             },
             "title": "Fill Lead"
+          },
+          "graze_cos": {
+            "default": 0.34,
+            "description": "Seen below this cosine (70°) …",
+            "loom": {
+              "label": "grazing under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Graze Cos",
+            "type": "number"
+          },
+          "heal_left": {
+            "default": 0.005,
+            "description": "The heal goes on until no frame keeps more than this share of bad pixels (0.5 %).",
+            "loom": {
+              "label": "heal until",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Heal Left",
+            "type": "number"
+          },
+          "key_bad": {
+            "default": 0.08,
+            "description": "A frame past this share of bad pixels becomes the next keyframe (8 %, E35d).",
+            "loom": {
+              "label": "next keyframe past",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Key Bad",
+            "type": "number"
+          },
+          "key_fill_min": {
+            "default": 0.002,
+            "description": "A projected keyframe whose share of bad pixels is below this keeps its projection, no Fill (0.2 %).",
+            "loom": {
+              "label": "keyframe Filled from",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Key Fill Min",
+            "type": "number"
+          },
+          "magnified": {
+            "default": 2.0,
+            "description": "… and more than this many times as head-on from the frame: magnified, bad (2×).",
+            "loom": {
+              "label": "magnified past",
+              "more": true,
+              "step": 0.1,
+              "unit": "×"
+            },
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Magnified",
+            "type": "number"
           },
           "path_lead": {
             "anyOf": [
@@ -24713,6 +25066,32 @@
               "label": "after"
             },
             "title": "Path Tail"
+          },
+          "seen_cos": {
+            "default": 0.05,
+            "description": "A surface a keyframe sees at a cosine under this is not seen by it (outside its view or edge-on, 0.05).",
+            "loom": {
+              "label": "not seen under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Seen Cos",
+            "type": "number"
+          },
+          "stack": {
+            "default": 3,
+            "description": "The keyframes a frame is made from (3).",
+            "loom": {
+              "label": "keyframes per frame",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Stack",
+            "type": "integer"
           }
         },
         "title": "PlateRun",
@@ -24722,6 +25101,20 @@
         "additionalProperties": false,
         "description": "RS6h (D197 G2, A28 · A29 · B25): how the plate is made where it is generated or filled — along the path: LTX-2.3's preset, how hard\nthe bare set's depth holds it, how hard the anchor stills hold it (D184), the sentence before the place and the one after it (none: the\nplate's own, with or without the people the clay shows); its keyframe Fills: how far each grows past what the still never saw and how\nsoft its edge (D135's 48 and 32 px), and the sentence before the place (none: FILL_LEAD). Kept on the plate layer.",
         "properties": {
+          "beat_seconds": {
+            "default": 5.0,
+            "description": "A generated plate: an anchor still every this many seconds, and the last frame (D184: 5 s).",
+            "loom": {
+              "label": "an anchor every",
+              "more": true,
+              "step": 0.5,
+              "unit": "s"
+            },
+            "maximum": 60.0,
+            "minimum": 0.5,
+            "title": "Beat Seconds",
+            "type": "number"
+          },
           "beat_strength": {
             "default": 1.0,
             "description": "Along the path: how hard the anchor stills hold the place (D184; 1 as before).",
@@ -24773,6 +25166,72 @@
               "label": "fill words"
             },
             "title": "Fill Lead"
+          },
+          "graze_cos": {
+            "default": 0.34,
+            "description": "Seen below this cosine (70°) …",
+            "loom": {
+              "label": "grazing under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.99,
+            "minimum": 0.0,
+            "title": "Graze Cos",
+            "type": "number"
+          },
+          "heal_left": {
+            "default": 0.005,
+            "description": "The heal goes on until no frame keeps more than this share of bad pixels (0.5 %).",
+            "loom": {
+              "label": "heal until",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Heal Left",
+            "type": "number"
+          },
+          "key_bad": {
+            "default": 0.08,
+            "description": "A frame past this share of bad pixels becomes the next keyframe (8 %, E35d).",
+            "loom": {
+              "label": "next keyframe past",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Key Bad",
+            "type": "number"
+          },
+          "key_fill_min": {
+            "default": 0.002,
+            "description": "A projected keyframe whose share of bad pixels is below this keeps its projection, no Fill (0.2 %).",
+            "loom": {
+              "label": "keyframe Filled from",
+              "more": true,
+              "step": 0.001
+            },
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Key Fill Min",
+            "type": "number"
+          },
+          "magnified": {
+            "default": 2.0,
+            "description": "… and more than this many times as head-on from the frame: magnified, bad (2×).",
+            "loom": {
+              "label": "magnified past",
+              "more": true,
+              "step": 0.1,
+              "unit": "×"
+            },
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Magnified",
+            "type": "number"
           },
           "path_lead": {
             "anyOf": [
@@ -24828,6 +25287,32 @@
               "label": "after"
             },
             "title": "Path Tail"
+          },
+          "seen_cos": {
+            "default": 0.05,
+            "description": "A surface a keyframe sees at a cosine under this is not seen by it (outside its view or edge-on, 0.05).",
+            "loom": {
+              "label": "not seen under",
+              "more": true,
+              "step": 0.01
+            },
+            "maximum": 0.9,
+            "minimum": 0.0,
+            "title": "Seen Cos",
+            "type": "number"
+          },
+          "stack": {
+            "default": 3,
+            "description": "The keyframes a frame is made from (3).",
+            "loom": {
+              "label": "keyframes per frame",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Stack",
+            "type": "integer"
           }
         },
         "required": [
@@ -24838,7 +25323,15 @@
           "path_tail",
           "fill_expand",
           "fill_feather",
-          "fill_lead"
+          "fill_lead",
+          "beat_seconds",
+          "key_fill_min",
+          "key_bad",
+          "heal_left",
+          "seen_cos",
+          "graze_cos",
+          "magnified",
+          "stack"
         ],
         "title": "PlateRun",
         "type": "object"
@@ -38986,6 +39479,14 @@
       },
       "WordsBody": {
         "properties": {
+          "bias_ms": {
+            "default": 65.0,
+            "description": "The words placed this much earlier than the aligner says (D238: its rack; 65 ms, E82).",
+            "maximum": 500.0,
+            "minimum": -500.0,
+            "title": "Bias Ms",
+            "type": "number"
+          },
           "layer": {
             "description": "The line: its audio layer on the composition's lanes.",
             "minimum": 0.0,

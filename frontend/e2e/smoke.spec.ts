@@ -1389,9 +1389,12 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect.poll(async () => (await matteJob())?.status, { timeout: 15_000 }).toBe('done')               // PS5d: SAM 3 on the layer's frames, by itself (it lands after the batch)
   // RS6g (A32): the matte's own settings — what SAM 3 looks for and how sure, run again and kept on the layer
   const mf = page.locator('.final-section [data-matte-fields]')
+  await mf.locator('[data-testid="matte-rack-toggle"]').click()                                          // D238: the matte's check, sent with it
+  await mf.locator('[data-testid="matte-rack"] [data-field="stray_ratio"] input').fill('3'); await mf.locator('[data-testid="matte-rack"] [data-field="stray_ratio"] input').press('Enter')
   await mf.locator('input[aria-label="what the matte looks for"]').fill('a woman in a coat')
   await mf.locator('button', { hasText: 'Matte it again with these' }).click()
   await expect.poll(async () => (await api<{ layers: (Lay & { matte: { text: string } | null })[] }>('GET', `/finals/${fin.id}`)).layers.find((l) => l.id === fin.layers[1].id)!.matte?.text ?? null, { timeout: 10_000 }).toBe('a woman in a coat')
+  await expect.poll(async () => (await api<{ layers: (Lay & { matte: { stray_ratio: number } | null })[] }>('GET', `/finals/${fin.id}`)).layers.find((l) => l.id === fin.layers[1].id)!.matte?.stray_ratio ?? null, { timeout: 15_000 }).toBe(3)
   // D125 (A1, WB1/WB2): a Story shot on the final's camera — the final was made without the For chip, so its clips follow the camera
   const linked = { id: made.shot }                                                                          // Shots makes the final for the shot itself (no link by camera, D157)
   // PS5e: the assembly — the layers composited into a clip on the final
@@ -1949,6 +1952,14 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
   await expect(prf.locator('[data-field="fill_lead"] input')).toHaveAttribute('placeholder', /Continue the surrounding surfaces/)
   await prf.locator('[data-field="fill_expand"] input').fill('64'); await prf.locator('[data-field="fill_expand"] input').press('Enter')
   await expect.poll(async () => ((await plateOf()) as unknown as { plate_run: { fill_expand: number } | null }).plate_run?.fill_expand ?? null, { timeout: 10_000 }).toBe(64)
+  // D238: the plate's calculation — the projected plate's values kept on the plate
+  const plateRack = page.locator('.final-section [data-testid="plate-rack"]')
+  await plateRack.locator('[data-testid="plate-rack-toggle"]').click()
+  await expect(plateRack.locator('.rack-group h5')).toHaveText(['the anchors', 'the projected plate'])
+  await expect(plateRack.locator('[data-field="key_bad"] input')).toHaveValue('0.08')
+  await plateRack.locator('[data-field="key_bad"] input').fill('0.12'); await plateRack.locator('[data-field="key_bad"] input').press('Enter')
+  await expect.poll(async () => ((await plateOf()) as unknown as { plate_run: { key_bad: number } | null }).plate_run?.key_bad ?? null, { timeout: 10_000 }).toBe(0.12)
+  await page.screenshot({ path: 'node_modules/.e2e/d238-plate-rack.png' })
 })
 
 test("an episode (17 / SY4, D85): the Shots bin lists a final shot and adds it stamped; the checklist names the plain clip; Export asks, writes the FCPXML with a chapter marker and markers.txt, and the SRT carries the node's line; the old deep link redirects (Shots and Episode, B2a)", async ({ page }) => {
@@ -5632,6 +5643,9 @@ test("the words on the frames (FB5-1, D222 FQ4): a voiced line laid on the lanes
   const lip = page.locator('[data-testid="frames-lip"]')
   await expect(lip.locator('select[aria-label="the line"]')).toContainText('Wait I know', { timeout: 15_000 })
   await expect(lip.locator('[data-placed]')).toHaveAttribute('data-placed', '0')
+  await lip.locator('[data-testid="words-rack-toggle"]').click()                                       // D238: the aligner's rack
+  await expect(lip.locator('[data-testid="words-rack"] [data-field="bias_ms"] input')).toHaveValue('65')
+  await lip.locator('[data-testid="words-rack-toggle"]').click()
   await expect(page.locator('[data-testid="frames-strip"] .fr-col')).toHaveCount(33)                    // the lanes under the frames
   await lip.locator('button', { hasText: 'Place the words' }).click()
   const first = page.locator('[data-testid="frames-strip"] .fr-word.first')

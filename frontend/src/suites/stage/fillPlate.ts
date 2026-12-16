@@ -44,27 +44,30 @@ export function bestOf(covers: Uint8ClampedArray[], pixels: number): { best: Uin
 }
 
 /** The bad pixels: seen by none, or seen below GRAZE by the best while the frame itself (`self`, its own coverage) sees them MAG times as head-on. */
-export function badMask(best: Uint8Array, self: Uint8ClampedArray): { mask: Uint8Array; share: number } {
+/** D238: the plate's rack (its PlateRun) for the projection; absent: the constants here. */
+export type FillRack = { key_bad?: number; heal_left?: number; seen_cos?: number; graze_cos?: number; magnified?: number; stack?: number }
+export function badMask(best: Uint8Array, self: Uint8ClampedArray, r: FillRack = {}): { mask: Uint8Array; share: number } {
+  const seen = (r.seen_cos ?? SEEN) * 255, graze = (r.graze_cos ?? GRAZE) * 255, mag = r.magnified ?? MAG
   const mask = new Uint8Array(best.length)
   let n = 0
   for (let p = 0; p < best.length; p++) {
     const b = best[p], m = self[p * 4]
-    if (b < SEEN * 255 || (b < GRAZE * 255 && m > MAG * Math.max(b, 1))) { mask[p] = 255; n++ }
+    if (b < seen || (b < graze && m > mag * Math.max(b, 1))) { mask[p] = 255; n++ }
   }
   return { mask, share: n / Math.max(1, best.length) }
 }
 
 /** The composite: each pixel from the layer that saw it most head-on; where none saw it, the first layer's (clamped) colour. */
-export function compose(colours: Uint8ClampedArray[], best: Uint8Array, who: Int8Array): Uint8ClampedArray<ArrayBuffer> {
+export function compose(colours: Uint8ClampedArray[], best: Uint8Array, who: Int8Array, seenCos = SEEN): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(colours[0].length)
   out.set(colours[0])
-  for (let p = 0; p < best.length; p++) if (who[p] > 0 && best[p] >= SEEN * 255) out.set(colours[who[p]].subarray(p * 4, p * 4 + 4), p * 4)
+  for (let p = 0; p < best.length; p++) if (who[p] > 0 && best[p] >= seenCos * 255) out.set(colours[who[p]].subarray(p * 4, p * 4 + 4), p * 4)
   return out
 }
 
 /** Q29: the frame to heal — in the span with the most bad pixels left (above HEAL_LEFT), its worst frame; null when none is left. */
-export function healPick(bad: (number | null)[], keys: number[]): number | null {
-  let pick: number | null = null, worst = HEAL_LEFT
+export function healPick(bad: (number | null)[], keys: number[], left = HEAL_LEFT): number | null {
+  let pick: number | null = null, worst = left
   bad.forEach((b, t) => { if (b !== null && b > worst && !keys.includes(t)) { worst = b; pick = t } })
   return pick
 }
@@ -121,6 +124,8 @@ export type FillState = { step: 'waiting' } | { step: 'key'; frame: number; heal
 export async function fillStep(f: Final, frames: Frame[], restore: StageDoc, onProgress?: (what: string) => void): Promise<FillState> {
   const plate = f.layers.find((l) => l.id === 'plate')
   if (!plate?.still_asset_id) throw new Error('the plate has no still yet')
+  const R = ((plate as { plate_run?: FillRack | null }).plate_run ?? {}) as FillRack   // D238: the plate's rack
+  const S = R.stack ?? STACK
   const made = (plate.keys as unknown as Key[]) ?? []
   if (made.some((k) => !k.asset_id)) return { step: 'waiting' }
   const keyAsset: Record<number, string> = { 0: plate.still_asset_id }
@@ -136,8 +141,8 @@ export async function fillStep(f: Final, frames: Frame[], restore: StageDoc, onP
     const m = await project(frames, [t], KW, KH, stackOf(stack), restore, true)
     const px = KW * KH
     const { best, who } = bestOf(m.covers.map((c) => c[0]), px)
-    const { mask } = badMask(best, m.selves[0])
-    const comp = compose(m.colours.map((c) => c[0]), best, who)
+    const { mask } = badMask(best, m.selves[0], R)
+    const comp = compose(m.colours.map((c) => c[0]), best, who, R.seen_cos ?? SEEN)
     const grey = new Uint8ClampedArray(px * 4)
     for (let p = 0; p < px; p++) { const v = mask[p]; grey[p * 4] = v; grey[p * 4 + 1] = v; grey[p * 4 + 2] = v; grey[p * 4 + 3] = 255 }
     const [image, maskSha] = [await upload(await png(comp, KW, KH)), await upload(await png(grey, KW, KH))]
@@ -147,9 +152,9 @@ export async function fillStep(f: Final, frames: Frame[], restore: StageDoc, onP
   if (last < n - 1) {                                                   // place the next keyframe: walk on from the last one
     for (let t = last + 1; t < n; t++) {
       onProgress?.(`probing frame ${t} of ${n - 1}`)
-      const m = await project(frames, [t], PROBE[0], PROBE[1], stackOf(stackBefore(keys, last)), restore, false)
+      const m = await project(frames, [t], PROBE[0], PROBE[1], stackOf(stackBefore(keys, last, S)), restore, false)
       const { best } = bestOf(m.covers.map((c) => c[0]), PROBE[0] * PROBE[1])
-      if (badMask(best, m.selves[0]).share > KEY_BAD || t === n - 1) return sendKey(t, stackBefore(keys, last), false)
+      if (badMask(best, m.selves[0], R).share > (R.key_bad ?? KEY_BAD) || t === n - 1) return sendKey(t, stackBefore(keys, last, S), false)
     }
   }
   if (plate.heal) {                                                     // Q29: heal what no keyframe saw in the frames between
@@ -157,23 +162,23 @@ export async function fillStep(f: Final, frames: Frame[], restore: StageDoc, onP
     for (let t = 0; t < n; t++) {
       if (keys.includes(t)) { bad.push(null); continue }
       onProgress?.(`checking frame ${t} for the heal`)
-      const m = await project(frames, [t], PROBE[0], PROBE[1], stackOf(stackAround(keys, t)), restore, false)
-      bad.push(badMask(bestOf(m.covers.map((c) => c[0]), PROBE[0] * PROBE[1]).best, m.selves[0]).share)
+      const m = await project(frames, [t], PROBE[0], PROBE[1], stackOf(stackAround(keys, t, S)), restore, false)
+      bad.push(badMask(bestOf(m.covers.map((c) => c[0]), PROBE[0] * PROBE[1]).best, m.selves[0], R).share)
     }
-    const pick = healPick(bad, keys)
-    if (pick !== null) return sendKey(pick, stackAround(keys, pick), true)
+    const pick = healPick(bad, keys, R.heal_left ?? HEAL_LEFT)
+    if (pick !== null) return sendKey(pick, stackAround(keys, pick, S), true)
   }
   const { w, h } = f.size
   const shas: string[] = new Array(n)
   for (let t = 0; t < n;) {                                             // the frames: their neighbouring keyframes, the most head-on per pixel
-    const stack = stackAround(keys, t)                                  // the run of frames made from the same keyframes, projected together
+    const stack = stackAround(keys, t, S)                                  // the run of frames made from the same keyframes, projected together
     const run: number[] = []
-    for (let u = t; u < n && run.length < 12 && stackAround(keys, u).join() === stack.join(); u++) run.push(u)
+    for (let u = t; u < n && run.length < 12 && stackAround(keys, u, S).join() === stack.join(); u++) run.push(u)
     onProgress?.(`frames ${t + 1}–${t + run.length} of ${n}`)
     const m = await project(frames, run, w, h, stackOf(stack), restore, true, false)
     for (let i = 0; i < run.length; i++) {
       const { best, who } = bestOf(m.covers.map((c) => c[i]), w * h)
-      shas[run[i]] = await upload(await png(compose(m.colours.map((c) => c[i]), best, who), w, h))
+      shas[run[i]] = await upload(await png(compose(m.colours.map((c) => c[i]), best, who, R.seen_cos ?? SEEN), w, h))
     }
     t += run.length
   }

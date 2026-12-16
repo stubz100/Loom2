@@ -1,6 +1,7 @@
 // D111 (PS5): the final shot in Animate's Shot section — *Make the final shot…* splits the finished scene into layers (their passes rendered
 // here and stored with the final); the stage's finals listed with their layers. PS5b: the plate's still (*Make the plate*) and its
 // projection along the camera path, which runs here when the still lands. PS5c–f add the characters, mattes, assembly and re-takes.
+import { Rack, type RackGroups } from '../../frame/Rack'
 import { adjustKey, type Offer } from '../../frame/adjustLast'
 import { useEffect, useMemo, useState } from 'react'
 import { Help } from '../../frame/Help'
@@ -11,7 +12,7 @@ import { markUsed, runCommand } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { showMenu } from '../../frame/ContextMenu'
 import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings, type PlateRunSettings } from './finalShot'
-import { paramFields, paramOf } from '../../frame/params'
+import { paramDefaults, paramFields, paramOf } from '../../frame/params'
 import { RunForm, type RunField } from '../../frame/RunForm'
 import { askConfirm } from '../../store/session'
 import { ModelCards } from '../../frame/ModelCards'
@@ -143,6 +144,9 @@ function PerformForm({ f, l, working }: { f: Final; l: FinalLayer; working: bool
     <button type="button" className="quiet" disabled={working} onClick={() => void useFinals.getState().perform(f.id, l.id, now.seed ?? (l.batches.length ? l.seed + 1 : undefined))}>
       {l.batches.length ? 'Re-take with these ▶' : 'Perform with these ▶'}</button>
     <MatteFields f={f} l={l} working={working} />
+    <Rack testId="window-rack" title="the figure's window" params={params?.perform} groups={WINDOW_RACK} values={now.settings as never} editable={!working}
+      onChange={(k, v) => { if (typeof v === 'number') set(k, v) }} onReset={(d) => useFinals.getState().setPerformDraft(f.id, l.id, { ...now, settings: { ...now.settings, ...d } as PerformSettings })}
+      help="The layer is performed in Wan Animate's portrait round its figure, frame by frame: the window's centre and height smoothed over so many frames, with room above the skull, below the ankles and all round. Kept with the performance (Perform or Re-take with these)." />
   </RunForm>
 }
 
@@ -159,10 +163,17 @@ function PlateRunForm({ f, l }: { f: Final; l: FinalLayer }) {
   const fields = paramFields(params, ['path_strength', 'beat_strength', 'path_lead', 'path_tail', 'fill_expand', 'fill_feather', 'fill_lead'], {   // K1c: PlateRun's declarations
     path_lead: { placeholder: people ? caps.path_lead_people : caps.path_lead }, path_tail: { placeholder: people ? caps.path_tail_people : caps.path_tail },
     fill_lead: { placeholder: caps.fill_lead } })
-  return <RunForm testId="plate-run-form" models={[]} model={null} onModel={() => undefined} fields={fields}
+  return <><RunForm testId="plate-run-form" models={[]} model={null} onModel={() => undefined} fields={fields}
     values={{ path_strength: run.path_strength, beat_strength: run.beat_strength, path_lead: run.path_lead ?? '', path_tail: run.path_tail ?? '', fill_expand: run.fill_expand, fill_feather: run.fill_feather, fill_lead: run.fill_lead ?? '' }}
     onChange={(k, v) => { if (typeof v !== 'boolean') set(k as keyof PlateRunSettings, v) }} />
+    <Rack testId="plate-rack" title="the plate's calculation" params={params} groups={PLATE_RACK} values={run as never} editable
+      onChange={(k, v) => void useFinals.getState().setPlateRun(f.id, { ...run, [k]: v } as PlateRunSettings)}
+      onReset={(d) => void useFinals.getState().setPlateRun(f.id, { ...run, ...d } as PlateRunSettings)}
+      help="How the plate is made beyond its form: a generated plate's anchor stills (one every so many seconds, and the last frame); a projected plate's keyframes — a frame past the share of bad pixels becomes the next keyframe, a keyframe below the least is kept as projected, the heal goes on until no frame keeps more; a pixel is bad when no keyframe sees it (under the cosine) or one sees it grazing (under the cosine) while the frame sees it far more head-on (past the ratio); a frame is made from so many keyframes." /></>
 }
+const PLATE_RACK: RackGroups = [['the anchors', ['beat_seconds']], ['the projected plate', ['key_bad', 'key_fill_min', 'heal_left', 'seen_cos', 'graze_cos', 'magnified', 'stack']]]   // D238
+const WINDOW_RACK: RackGroups = [['the window', ['window_smooth', 'window_top', 'window_bottom', 'window_margin']]]
+const MATTE_RACK: RackGroups = [["the matte's check", ['stray_cover', 'stray_ratio']]]
 
 /** RS6g (D197 G2, A32): the layer's matte — what SAM 3 looks for and how sure it must be; kept on the layer (its matte after a performance
  *  runs them), *Matte it again with these* re-runs it. The mode is the build's (SAM 3 by text; BiRefNet's subject matte under open). */
@@ -172,14 +183,18 @@ function MatteFields({ f, l, working }: { f: Final; l: FinalLayer; working: bool
   const kept = (l.matte ?? { text: String(dt?.default ?? 'person'), threshold: Number(dth?.default ?? 0.4) }) as { text: string; threshold: number }
   const [text, setText] = useState(kept.text)
   const [threshold, setThreshold] = useState(kept.threshold)
+  const [stray, setStray] = useState<Record<string, number>>({ ...paramDefaults(params, ['stray_cover', 'stray_ratio']) as Record<string, number>, ...pick(l.matte as Record<string, unknown> | null, ['stray_cover', 'stray_ratio']) })   // D238
   const lo = dth?.min ?? 0.05, hi = dth?.max ?? 0.95
   return (
     <div className="matte-fields" data-matte-fields>
       <label className="kv"><span>{dt?.label ?? 'matte'} {dt?.help ? <Help text={dt.help} /> : null}</span>
         <input type="text" aria-label="what the matte looks for" value={text} onChange={(e) => setText(e.target.value)} /></label>
       <label className="kv"><span>{dth?.label ?? 'sure'} {dth?.help ? <Help text={dth.help} /> : null}</span><input type="number" aria-label="the matte's threshold" min={lo} max={hi} step={dth?.step ?? 0.05} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} /></label>
-      <button type="button" className="quiet" disabled={working || l.frames_done !== f.frames} onClick={() => void useFinals.getState().matte(f.id, l.id, { text: text.trim() || String(dt?.default ?? 'person'), threshold: Math.min(hi, Math.max(lo, threshold || Number(dth?.default ?? 0.4))) })}>
+      <button type="button" className="quiet" disabled={working || l.frames_done !== f.frames} onClick={() => void useFinals.getState().matte(f.id, l.id, { text: text.trim() || String(dt?.default ?? 'person'), threshold: Math.min(hi, Math.max(lo, threshold || Number(dth?.default ?? 0.4))), ...stray })}>
         Matte it again with these ▶</button>
+      <Rack testId="matte-rack" title="the matte's check" params={params} groups={MATTE_RACK} values={stray} editable={!working}
+        onChange={(k, v) => { if (typeof v === 'number') setStray({ ...stray, [k]: v }) }} onReset={(d) => setStray(d as Record<string, number>)}
+        help="After a matte is made it is checked against the figure's silhouette frame by frame: it strays when it covers less than the share set or is more than so many times the silhouette — then the other model makes it again. Kept with the matte (Matte it again with these)." />
     </div>
   )
 }
@@ -360,4 +375,9 @@ export function FinalShotFoot() {
       <div className="estimate">{step.why ? <span style={{ color: 'var(--fg3)' }}>{step.why}</span> : <span>{current ? `${current.name} · the next step` : ''}</span>}</div>
     </div>
   )
+}
+
+/** D238: some keys of a kept record (absent ones left to the defaults). */
+function pick(o: Record<string, unknown> | null | undefined, keys: string[]): Record<string, number> {
+  return Object.fromEntries(keys.filter((k) => typeof o?.[k] === 'number').map((k) => [k, o![k] as number]))
 }

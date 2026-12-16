@@ -20084,3 +20084,15 @@ Advanced; saved quietly (PUT /settings, no toast or rescan — the first try wen
 Checks: offline 1174 under full and open (test_edit_rack_d237: the defaults are the constants, the solve and the paste-back follow it,
 the heal with the native extension, PUT /settings keeps it; R6's heal stub takes the calc), Vitest 960, typecheck/build/lint, the
 audits and the API contract clean; the Edit scenarios 27/27 alone. No GPU job.
+
+## 2026-12-16 09:53 — D238: the final's and Post's calculation in racks (.docs/racks 00 §5) — every surveyed area done
+
+The plate's anchors and the projected plate's keyframe values (PlateRun: finals.plate_beats_wanted, the keyframe route's Fill threshold,
+the page's fillPlate — badMask, compose, healPick, the stack), the figure's window (PerformSettings: finals.figure_windows, boxes),
+the matte's check (MatteSettings: finals.matte_check; the matte route and the store now send its two values — the first e2e run showed
+they were dropped), the face and lip-sync passes' head (PassBody → LayerPass.head: heads.head_boxes, paste_mask, paste_head,
+paste_take, the face read plan, over everything below) and the word aligner's bias (FramesWords.bias_ms via the words route). Racks:
+the plate's settings, the performance form, the matte fields, the Passes form's Face / Lip-sync, Frames' lip-sync section. The
+settings audit now scans frames_bench.py. Checks: offline 1177 under full and open (test_final_rack_d238; three equality tests take
+the new defaults), Vitest 962 (fillRackD238), typecheck/build/lint, the audits and the API contract clean; full e2e 133/133 alone.
+No GPU job.

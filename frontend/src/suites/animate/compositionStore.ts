@@ -293,6 +293,8 @@ interface CompState {
   passMouth: PassMouth                                   // AE4d (lipsync): the talking head drives the mouth, or the lip-sync model redraws it
   passScope: PassScope                                   // AE4e: this layer, or the stack from it down
   passWords: string                                      // RS6f (B25): what the pass is told — blank: the pass's own sentence (/capabilities.stage.layer_passes)
+  passHead: Record<string, number>                     // D238: the face and lip-sync passes' head rack (the session's; sent with the pass)
+  setPassHead: (head: Record<string, number>) => void
   passSeed: number | null                                // RS6f: the run's seed — none: the layer's
   repairArea: [number, number, number, number] | null     // D207 (PO4a): Repair's box on the frame [x, y, w, h] in the Post's pixels
   setRepairArea: (area: [number, number, number, number] | null) => void
@@ -662,6 +664,8 @@ export const useComposition = create<CompState>((set, get) => {
     // ---- D118 (AE4a): passes ----
     setPass: (preset, strength) => set({ passPreset: preset, passStrength: strength ?? passStrength(preset), ...(preset !== get().passPreset ? { passWords: '' } : {}) }),   // another pass: its own words
     setPassWords: (passWords) => set({ passWords }),
+    passHead: {},
+    setPassHead: (passHead) => set({ passHead }),
     setPassSeed: (passSeed) => set({ passSeed }),
     setRepairArea: (repairArea) => set({ repairArea }),
     widenSides: null, widenEven: true,
@@ -766,7 +770,7 @@ export const useComposition = create<CompState>((set, get) => {
       const lips = below && s.passPreset === 'lipsync'
       if (face && !s.facePick) { useSession.getState().toast(`Pick the person first: ${passLabel(s.passPreset)} › Pick the person, then click their head on the frame`, 'info'); return false }
       const r = await http.POST('/finals/{fid}/layers/{lid}/pass', { params: { path: { fid: s.finalId, lid } }, body: { preset: s.passPreset, strength: s.passStrength, mouth: s.passMouth, scope: below ? 'below' : s.passScope, ...(s.passPreset === 'repair' && s.repairArea ? { area: s.repairArea } : {}), ...(widen ? { widen } : {}),
-        ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), ...(lips ? { speaker: speakerFor(s) } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
+        ...(face && s.facePick ? { pick: s.facePick, ref_asset: s.faceRef?.id ?? null } : {}), ...(s.passPreset === 'face' || s.passPreset === 'lipsync' ? s.passHead : {}), ...(lips ? { speaker: speakerFor(s) } : {}), words: s.passWords.trim() || null, seed: s.passSeed } })
       if (r.error) { useSession.getState().toast(`Pass: ${(r.error as { detail?: string }).detail ?? 'refused'}`, 'error'); return false }
       useSession.getState().toast(lips ? 'Lip-sync queued over the stack from the layer down — the pose read, a talking head per line, then the head in batches; a new step lands above it'
         : face ? 'Face queued over the stack from the layer down — the pose read first, then the head in batches; a new step lands above it'

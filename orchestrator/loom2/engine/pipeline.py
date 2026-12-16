@@ -1079,7 +1079,7 @@ async def prepare_face_pass(job: JobRecord, recipe: LayerPass, q: JobQueue) -> d
             matte_dir = store.matte_dir(f.id, layer.id)
             w, h = f.size["w"], f.size["h"]
             from ..boxes import layer_heads
-            boxes = layer_heads(layer, kps, f.frames, w, h)                 # D165: the author's head keys, or the tracked boxes
+            boxes = layer_heads(layer, kps, f.frames, w, h, recipe.head)    # D165: the author's head keys, or the tracked boxes (D238: the pass's head)
             if boxes is None:
                 raise ValueError(f"{layer.name}'s head box was removed by hand — add it back in Performance's Windows view")
             placed = root / layer.id / "reference.png"

@@ -210,6 +210,8 @@ interface FramesState {
   wordsJob: string | null
   loadLines: () => Promise<void>
   setLipLine: (layer: number | null) => void
+  wordsBias: number | null                                  // D238: the aligner's rack (ms earlier; null: the declared 65)
+  setWordsBias: (ms: number | null) => void
   placeWords: () => Promise<boolean>
   moveWord: (layer: number, index: number, f0: number, f1: number) => Promise<void>
   /** FB5: the mouth lane — proposed from the picked line's words, a shape set on the range picked (or the frame shown), slipped by frames;
@@ -312,12 +314,14 @@ export const useFrames = create<FramesState>()((set, get) => ({
     } catch { set({ lines: [], lipLine: null }) }
   },
   setLipLine: (lipLine) => set({ lipLine }),
+  wordsBias: null,
+  setWordsBias: (wordsBias) => set({ wordsBias }),
   placeWords: async () => {
     const s = get().current, layer = get().lipLine
     if (!s || layer === null) return false
     set({ busy: true })
     try {
-      const r = await unwrap(http.POST('/frames/{sid}/words', { params: { path: { sid: s.id } }, body: { layer } }))
+      const r = await unwrap(http.POST('/frames/{sid}/words', { params: { path: { sid: s.id } }, body: { layer, ...(get().wordsBias != null ? { bias_ms: get().wordsBias! } : {}) } }))
       set({ wordsJob: r.job_id })
       return true
     } catch (e) {

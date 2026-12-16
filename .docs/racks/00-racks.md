@@ -1,6 +1,6 @@
 # Racks · every value a one-click utility calculates with, open to the author
 
-Status: **D233–D237 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
+Status: **D233–D238 built (2026-12-13 → 15).** The author, 2026-12-13: *"fit the body…" and "fit again" is an algorithmic calculation
 where all settings got templated and hard coded into the application. We need to open up the settings of all these "one-click"
 utilities!* — and after the skeleton's: *move on to creating other racks*.
 
@@ -26,6 +26,11 @@ utilities!* — and after the skeleton's: *move on to creating other racks*.
 | the stance (a group of the fit's rack) | Clay › Skeleton, under the fit's form | D236 |
 | the heal's calculation | Edit › the Heal tool's options | D237 |
 | the paste-back's calculation | Edit › AI › Inpaint's Advanced | D237 |
+| the plate's calculation | Clay › Final › the plate's settings | D238 |
+| the figure's window | Clay › Final › a layer's performance form | D238 |
+| the matte's check | Clay › Final › a layer's matte fields | D238 |
+| the head's calculation | Post › Passes, Face and Lip-sync | D238 |
+| the aligner's calculation | Frames › Lip-sync | D238 |
 
 The skeleton's racks are written up in proto01_rig 02 §12–§13.
 
@@ -65,9 +70,21 @@ Edit keeps no record per document for its tools and the heal is a stateless rout
 
 ![the paste-back's calculation](img/d237-paste-rack.jpg)
 
-## 5. Next
+## 5. D238: the final's and Post's calculation
 
-Surveyed and left for the author's word (2026-12-13): the final and Post (the plate's anchor stills and Fill threshold, the figure's
-window, the face and lip-sync crops, the word aligner's timing).
+| Rack | Values (default) | Kept on · where it runs |
+| --- | --- | --- |
+| the plate's calculation | an anchor every (5 s); the projected plate: next keyframe past (8 % bad), a keyframe Filled from (0.2 %), heal until (0.5 %), not seen under (cos 0.05), grazing under (0.34) and magnified past (2×), keyframes per frame (3) | PlateRun · `finals.plate_beats_wanted`, the keyframe route, the page's `fillPlate` |
+| the figure's window | smoothed over (9 frames), room above (10 %), below (5 %), all round (×1.15) | PerformSettings (with the performance) · `finals.figure_windows` |
+| the matte's check | strays under (50 % of the silhouette) or over (2.5×) | MatteSettings (with the matte) · `finals.matte_check` |
+| the head's calculation | the head box smoothed over (9 frames), its points' sureness (0.3), the smallest head (48 px); the paste grown (6 %), feathered (4 %), the crop's edge (12 %); over everything below, pulled in (−3 %) and feathered (1.2 %) | PassBody → LayerPass.head (every step of the chain) · `heads.py`, the face finishers |
+| the aligner's calculation | the words earlier by (65 ms) | FramesWords.bias_ms (the session's) · `frames_bench.words_on_frames` |
 
-![the set's calculation, a value changed](img/d235-set-rack.jpg)
+Fixed: Wan Animate's window (480 × 848) and its face crop (512 px) — the model's own sizes.
+
+![the plate's calculation](img/d238-plate-rack.jpg)
+
+## 6. Next
+
+Every area surveyed on 2026-12-13 has its rack. Values that remain fixed in code are encodings between the page and the server, model
+working sizes, schema numbers and safety caps (a route's largest region, a timeout).

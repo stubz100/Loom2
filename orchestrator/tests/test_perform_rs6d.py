@@ -72,7 +72,7 @@ def test_a_character_layers_performance_runs_its_form(tmp_path: Path):
         assert r.json()["from_behind"] and r.json()["back_view"]                                   # the back, though the frames face the camera
         assert j["recipe"]["guide"]["strength"] == 0.8 and j["recipe"]["prompt_text"].endswith(s["tail"]) and BACK_WORDS in j["recipe"]["prompt_text"]
         kept = FinalStore(ws).get(f.id).layers[1].perform
-        assert kept is not None and kept.model_dump() == s
+        assert kept is not None and kept.model_dump().items() >= s.items()             # D238: + the window rack's defaults
         cancel(r)
         FinalStore(ws).update_layer(f.id, "fig", status="passes", batches=[])
         r = cl.post(url, json={"seed": 7}, headers=H)                                                # a re-run without the form runs what the layer keeps

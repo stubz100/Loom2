@@ -33,7 +33,7 @@ def test_the_plate_runs_its_settings(tmp_path: Path):
         run = {"path_preset": "draft", "path_strength": 0.8, "beat_strength": 0.6, "path_lead": "An empty harbour.", "path_tail": "The camera drifts.",
                "fill_expand": 64, "fill_feather": 16, "fill_lead": "Continue the stone."}
         r = cl.put(f"/finals/{f.id}/plate/run", json=run, headers=H)
-        assert r.status_code == 200 and next(x for x in r.json()["layers"] if x["id"] == "plate")["plate_run"] == run
+        assert r.status_code == 200 and next(x for x in r.json()["layers"] if x["id"] == "plate")["plate_run"].items() >= run.items()   # D238: + the rack's defaults
         kept = FinalStore(svc.ws).get(f.id).layers[0].plate_run
         r1 = plate_path_recipe(f, "ltx", "ast_s", "ast_g", "a quay at night", (512, 288), 3, beats=beats, run=kept)
         assert r1["guide"]["strength"] == 0.8 and r1["beats"][0]["strength"] == 0.6 and r1["prompt_text"] == "An empty harbour. a quay at night. The camera drifts."

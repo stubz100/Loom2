@@ -20,10 +20,16 @@ EDGE = 0.12                                       # E29b's rounded-square feathe
 MIN_SIDE = 48.0
 
 
-def head_boxes(kps: list, n: int, w: int, h: int, smooth: int = SMOOTH) -> list[tuple[int, int, int]]:
+def _h(head: Any, k: str, d: Any) -> Any:
+    """D238: a value of the pass's head rack (LayerPass.head, a dict), the constant without one."""
+    return (head or {}).get(k, d) if isinstance(head, dict) else getattr(head, k, d) if head is not None else d
+
+
+def head_boxes(kps: list, n: int, w: int, h: int, smooth: int = SMOOTH, head: Any = None) -> list[tuple[int, int, int]]:
     """(x0, y0, side) per frame from COCO-18 keypoints (0 nose, 1 neck, 14 / 15 eyes, 16 / 17 ears; [x, y, visible]): the head's centre
     over the visible head points, a square of 2.6 × the nose–neck distance (at least 1.8 × the ear spread), smoothed, the head in the
     upper part of the box, clamped to the picture. E29b's tracker."""
+    smooth = int(_h(head, "head_smooth", smooth)); least_side = float(_h(head, "head_min_px", MIN_SIDE))   # D238
     cs, ss = [], []
     for i in range(n):
         k = np.array(kps[min(i, len(kps) - 1)], dtype=float).reshape(-1, 3)
@@ -33,7 +39,7 @@ def head_boxes(kps: list, n: int, w: int, h: int, smooth: int = SMOOTH) -> list[
         nose_neck = float(np.hypot(*(k[0][:2] - k[1][:2]))) if len(k) > 1 and k[0][2] > 0 and k[1][2] > 0 else 40.0
         ears = float(np.hypot(*(k[16][:2] - k[17][:2]))) if len(k) > 17 and k[16][2] > 0 and k[17][2] > 0 else 0.0
         cs.append(c)
-        ss.append(max(2.6 * nose_neck, 1.8 * ears, MIN_SIDE))
+        ss.append(max(2.6 * nose_neck, 1.8 * ears, least_side))
     cs_a, ss_a = np.array(cs), np.array(ss)
     pad = smooth // 2
     boxes = []
@@ -60,7 +66,7 @@ def feather_square(size: int, soft: float = EDGE) -> np.ndarray:
     return np.asarray(m, dtype=np.float32) / 255.0
 
 
-def paste_mask(alpha: np.ndarray, old_sil: np.ndarray | None, grow: float = GROW, soft: float = SOFT) -> np.ndarray:
+def paste_mask(alpha: np.ndarray, old_sil: np.ndarray | None, grow: float = GROW, soft: float = SOFT, edge: float = EDGE) -> np.ndarray:
     """Where the rendered head replaces the layer, at the box's size: the union of the new head's silhouette and the old one's (so the old
     head's remains are covered — E29b's halo), grown by `grow` of the side, feathered by `soft`, inside the rounded square."""
     s = alpha.shape[0]
@@ -73,7 +79,7 @@ def paste_mask(alpha: np.ndarray, old_sil: np.ndarray | None, grow: float = GROW
         im = im.filter(ImageFilter.MinFilter(2 * -r + 1))
     im = im.filter(ImageFilter.GaussianBlur(max(0.5, soft * s)))
     m = np.asarray(im, dtype=np.float32) / 255.0
-    return np.clip(m * feather_square(s), 0.0, 1.0)
+    return np.clip(m * feather_square(s, edge), 0.0, 1.0)
 
 
 RGB_GROW, RGB_SOFT = 0.02, 0.01                  # the colour paste: the head's own silhouette with a hair-thin margin
@@ -81,7 +87,7 @@ BELOW_GROW, BELOW_SOFT = -0.03, 0.012            # D208 (PO5b): over everything 
 
 
 def paste_head(base: np.ndarray, head: Image.Image, box: tuple[int, int, int], old_sil: np.ndarray | None,
-               rgb_grow: float = RGB_GROW, rgb_soft: float = RGB_SOFT) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+               rgb_grow: float = RGB_GROW, rgb_soft: float = RGB_SOFT, calc: Any = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The rendered head (RGBA at the crop size: its colour and its silhouette) back onto the layer's frame at the box. The colour comes
     in under the head's own silhouette with a hair-thin margin only — the render's background around the head is shaded (a soft darkening
     the model paints) and a wider paste carried it in as a dark rim (rig 2026-10-22); what the old head leaves beyond the new one is cut
@@ -91,15 +97,17 @@ def paste_head(base: np.ndarray, head: Image.Image, box: tuple[int, int, int], o
     h = head.convert("RGBA").resize((s, s), Image.LANCZOS)
     arr = np.asarray(h, dtype=np.float32)
     rgb, alpha = arr[..., :3], arr[..., 3] / 255.0
-    p_rgb = paste_mask(alpha, None, rgb_grow, rgb_soft)
-    p = paste_mask(alpha, old_sil)
+    edge = float(_h(calc, "crop_edge", EDGE))                            # D238: the pass's head rack
+    p_rgb = paste_mask(alpha, None, rgb_grow, rgb_soft, edge)
+    p = paste_mask(alpha, old_sil, float(_h(calc, "paste_grow", GROW)), float(_h(calc, "paste_soft", SOFT)), edge)
     out = np.asarray(base, dtype=np.float32).copy()
     region = out[y0:y0 + s, x0:x0 + s]
     out[y0:y0 + s, x0:x0 + s] = region * (1 - p_rgb[..., None]) + rgb * p_rgb[..., None]
     return np.clip(out + 0.5, 0, 255).astype(np.uint8), p, alpha
 
 
-def paste_take(take_dir: Path, heads: list[Path], base: list[Path], mattes: list[Path], comp_mattes: list[Path], boxes: list[tuple[int, int, int]], n: int) -> None:
+def paste_take(take_dir: Path, heads: list[Path], base: list[Path], mattes: list[Path], comp_mattes: list[Path], boxes: list[tuple[int, int, int]], n: int,
+               calc: Any = None) -> None:
     """A take's frames from its rendered heads (RGBA at the crop size, kept under `head/`): each pasted back onto the base frame at its
     box; the layer's matte updated in the box (the old one outside the mask, the new head's silhouette inside) into `matte/`, and the
     composition's matte footage likewise into `matte_comp/` — a nearer prop's cut kept as the ratio of the old composition matte to the
@@ -126,7 +134,7 @@ def paste_take(take_dir: Path, heads: list[Path], base: list[Path], mattes: list
             him = him.convert("RGBA")
             if not keep_heads:
                 him.save(hd / f"{i:04d}.png")
-            out, p, alpha = paste_head(np.asarray(Image.open(base[i]).convert("RGB")), him, boxes[i], old)
+            out, p, alpha = paste_head(np.asarray(Image.open(base[i]).convert("RGB")), him, boxes[i], old, calc=calc)
         Image.fromarray(out).save(take_dir / f"{i:04d}.png")
         if old is not None and old_full is not None:
             new_full = old_full.copy()

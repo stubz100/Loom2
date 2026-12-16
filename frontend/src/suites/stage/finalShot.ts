@@ -431,7 +431,7 @@ interface FinalsState {
   /** CA4: every character layer not performed yet, staged in the queue (Run staged releases them — an overnight start). */
   stagePerformances: (id: string) => Promise<void>
   /** PS5d: matte a performed character layer again (SAM 3 on its frames; it runs by itself after the last batch). */
-  matte: (id: string, layer: string, settings?: { text?: string; threshold?: number }) => Promise<void>
+  matte: (id: string, layer: string, settings?: { text?: string; threshold?: number; stray_cover?: number; stray_ratio?: number }) => Promise<void>
   /** PS5e: composite the layers into the shot (a CPU job) — the clip lands on the final. */
   assemble: (id: string) => Promise<void>
   /** PS5e: the assembled shot in Animate's player. */

@@ -45,7 +45,49 @@ export const batchCount = (n: number): number => (n <= 77 ? 1 : 1 + Math.ceil((n
 
 /** D226 (RS8, Q22): a block is the scene's geometry — scenery like a set, in the plate's passes, never a layer; a block held in a hand
  *  (D129) moves with its figure and stays an actor. */
-const isActor = (o: StageObject) => o.visible && (o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'plane' || (o.kind === 'prop' && !!o.parent_joint))
+const actorKind = (o: StageObject) => o.kind === 'mannequin' || o.kind === 'mesh' || o.kind === 'plane' || (o.kind === 'prop' && !!o.parent_joint)
+
+// ---- D239: groups — a thing parented to another moves with it (the stage's `parent`), and a group is drawn as one object --------------
+/** The top of a thing's group: up its parents while they are not a figure (a figure is performed by its own model: what hangs on it — a held
+ *  prop, D129, or anything parented to it — stays a layer of its own and moves with it). */
+const byIdOf = new WeakMap<StageDoc['objects'], Map<string, StageObject>>()            // one index per scene sample (every pass asks per object)
+const indexOf = (doc: StageDoc): Map<string, StageObject> => {
+  let by = byIdOf.get(doc.objects)
+  if (!by) { by = new Map(doc.objects.map((x) => [x.id, x])); byIdOf.set(doc.objects, by) }
+  return by
+}
+export function groupRoot(doc: StageDoc, o: StageObject): StageObject {
+  const by = indexOf(doc)
+  let r = o
+  for (let n = 0; n < 64; n++) {                                                                    // parents never cycle (stages.py); a bound
+    const p = r.parent ? by.get(r.parent) : undefined
+    if (!p || p.kind === 'mannequin') return r
+    r = p
+  }
+  return r
+}
+/** D239: a group's own layer — its top is a figure, a 3D model, an image plane or a thing hanging on a figure; otherwise (its top a set or a
+ *  block) the group is scenery and the plate draws it whole (D226). */
+const ownsLayer = (doc: StageDoc, o: StageObject): boolean => {
+  if (o.kind === 'mannequin') return true
+  if (groupRoot(doc, o) !== o) return false
+  const p = o.parent ? indexOf(doc).get(o.parent) : undefined
+  return actorKind(o) || p?.kind === 'mannequin'
+}
+/** D239: the things drawn in a layer's passes — its top and everything of its group (lights aside: they light every layer). */
+export function groupOf(doc: StageDoc, root: StageObject): string[] {
+  if (root.kind === 'mannequin') return [root.id]
+  return doc.objects.filter((x) => x.kind !== 'light' && x.kind !== 'mannequin' && groupRoot(doc, x).id === root.id).map((x) => x.id)
+}
+/** D239: how a thing is drawn in a final — its own layer, in a group's layer (its top's), or on the plate (scenery). */
+export function inFinal(doc: StageDoc, o: StageObject): { how: 'layer' | 'group' | 'plate'; root: StageObject } {
+  const root = groupRoot(doc, o)
+  if (ownsLayer(doc, root)) return { how: root.id === o.id ? 'layer' : 'group', root }
+  return { how: 'plate', root }
+}
+/** A thing drawn in some layer of its own group (not on the plate): out of the plate's passes and of every other layer's. */
+const inLayer = (doc: StageDoc, o: StageObject): boolean => o.kind !== 'light' && ownsLayer(doc, groupRoot(doc, o))
+const isActor = (o: StageObject, doc: StageDoc) => o.visible && ownsLayer(doc, o)
 /** K7a: what a view layer renders — its visible objects but its lights (the lights light every layer). */
 const rendersIn = (o: StageObject) => o.visible && o.kind !== 'light'
 /** SC3e (D120): a stage with a visible picture set — its plate is that picture through the relief, not a Klein still (finals.py picture_plate). */
@@ -113,8 +155,10 @@ export function planFinal(doc: StageDoc, rate: Rate, range: { start: number; end
   const sets = doc.objects.filter((o) => o.kind === 'set' && o.visible && inMain(o, doc))
   const layers: PlanLayer[] = [{ id: 'plate', kind: 'plate', name: sets.map((o) => o.name).join(' + ') || 'the set', object_id: null, profile_id: null, version: null }]
   const extras: PlanLayer[] = []
-  for (const o of doc.objects.filter((x) => isActor(x) && inMain(x, doc))) {
-    const l: PlanLayer = { id: o.id, kind: o.kind === 'mannequin' ? 'figure' : 'prop', name: o.name, object_id: o.id, profile_id: o.profile_id ?? null, version: o.version ?? null }
+  for (const o of doc.objects.filter((x) => isActor(x, doc) && inMain(x, doc))) {
+    const group = groupOf(doc, o).filter((id) => { const x = doc.objects.find((y) => y.id === id); return !!x?.visible && inMain(x, doc) })
+    const l: PlanLayer = { id: o.id, kind: o.kind === 'mannequin' ? 'figure' : 'prop', name: o.name, object_id: o.id, profile_id: o.profile_id ?? null, version: o.version ?? null,
+      ...(group.length > 1 ? { objects: group } : {}) }                                             // D239: drawn with its group, lit and shadowed as one
     if (onPlate(o)) extras.push(l); else layers.push(l)                                           // D184 (C5): an extra rides on the plate
   }
   for (const v of viewLayersOf(doc)) {                                                              // K7a: the view layers, each its objects alone
@@ -127,7 +171,7 @@ export function planFinal(doc: StageDoc, rate: Rate, range: { start: number; end
 
 /** The scene with only these actors visible (the sets and the lights stay); K7a: Main's — another view layer's objects are left out. */
 function only(d: StageDoc, keep: string[]): StageDoc {
-  return { ...d, objects: d.objects.map((o) => ((isActor(o) || (!inMain(o, d) && o.kind !== 'light')) && !keep.includes(o.id) ? { ...o, visible: false } : o)) }   // a light lights every layer
+  return { ...d, objects: d.objects.map((o) => ((inLayer(d, o) || (!inMain(o, d) && o.kind !== 'light')) && !keep.includes(o.id) ? { ...o, visible: false } : o)) }   // a light lights every layer; D239: a group's things with their layer
 }
 /** K7a: these objects alone (and the lights): a view layer's passes, on grey — no set, nothing of the other layers. */
 function alone(d: StageDoc, keep: string[]): StageDoc {
@@ -166,7 +210,7 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
   const sampled = plan.times.map((t) => { const d = sampleDoc(doc, t); return { cam: d.cameras.find((c) => c.id === cam.id) ?? cam, doc: d, frame: t } })   // K5d: the sketch keyed at each frame
   const depth = (await st().depthRanger?.(sampled, sampleDoc(doc, st().frame))) ?? null   // D167: one range for every depth pass of the final
   const extras = plan.extras.map((l) => l.object_id!)                                               // D184 (C5): on the plate, in its passes and the shadows'
-  const actors = [...plan.layers.filter((l) => l.object_id).map((l) => l.object_id!), ...extras]
+  const actors = [...plan.layers.filter((l) => l.object_id).flatMap((l) => l.objects ?? [l.object_id!]), ...extras]   // D239: a group's every thing
   const todo = plan.layers.flatMap((l) => passesOf(l, hasStrokes(sketchOf(doc))).map((p) => ({ l, p })))
   const uploaded = new Set<string>()
   const layers: Record<string, { passes: Record<string, string[]>; keypoints?: unknown[]; wholebody?: unknown[] }> = {}
@@ -175,7 +219,7 @@ export async function makeFinal(opts: MakeOptions): Promise<Final> {
   const unseen = new Set<string>()                                                // W54: a figure never in the frame gets no layer
   for (const { l, p } of todo) {
     if (unseen.has(l.id)) { done += plan.times.length; continue }
-    const keep = p.keep === 'alone' ? l.objects ?? [] : p.keep === 'all' ? actors : p.keep === 'self' ? [l.object_id!] : l.kind === 'plate' ? extras : []   // D184: the plate carries its extras; K7a: a view layer's own
+    const keep = p.keep === 'alone' ? l.objects ?? [] : p.keep === 'all' ? actors : p.keep === 'self' ? l.objects ?? [l.object_id!] : l.kind === 'plate' ? extras : []   // D184: the plate carries its extras; K7a: a view layer's own
     const out = await renderPass(render, sampled, keep, w, h, p.kind, doc, uploaded, (n) => opts.onProgress?.(done + n, total, `${l.name} · ${p.name}`), depth, p.keep === 'alone')
     done += plan.times.length
     const entry = layers[l.id] ??= { passes: {} }

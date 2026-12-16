@@ -272,7 +272,7 @@ function Strip({ s }: { s: FrameSession }) {
             title={`frame ${i} — drag across frames to pick a range`}
             onPointerDown={(e) => { if (e.button !== 0) return; drag.current = i; useFrames.getState().setPlaying(false); useFrames.getState().setRange(null); useFrames.getState().setFrame(i) }}
             onPointerEnter={() => { if (drag.current !== null && drag.current !== i) useFrames.getState().setRange(rangeOf(drag.current, i, s.frames)) }}>
-            <img src={frameUrl(s, i, 'out', 96)} alt="" loading="lazy" draggable={false} /><small>{i}</small>
+            <img src={frameUrl(s, i, 'out', 96)} alt="" loading="lazy" draggable={false} style={{ aspectRatio: `${s.size[0]} / ${s.size[1]}` }} /><small>{i}</small>
           </button>
         )
         if (!lanes) return thumb

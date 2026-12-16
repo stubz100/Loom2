@@ -23,6 +23,12 @@ export interface Detailed {
    *  line, `flex` toward the palm, `dev` toward the thumb, degrees) and each finger curled by its share of the fist (0 flat … 1 a fist), the
    *  fingers fanned by `spread` and the thumb opened by `thumb` (degrees, as handPreset). Fitted to the A-pose's hands (stanceHands.ts). */
   handPose: (side: 'r' | 'l', pose: HandPose) => Record<string, number[]>
+  /** D240: every finger joint the rig has (three per finger, the thumb's too), for the pose editor to pick and turn. */
+  fingerJoints: FingerJoint[]
+  /** D240: a bone's turn on its rest now, as `extra` keeps it (Euler degrees YXZ, rounded) — what the rotate rings left it at. */
+  turnOf: (name: string) => number[] | null
+  /** D240: the bone being turned by hand is left as the rings hold it (follow does not put it back to `extra`); null lets go. */
+  hold: (name: string | null) => void
   /** D101: markers on the mannequin's hands and feet for the pose pass (null when the rig has no fingers): COCO-WholeBody's feet (left big
    *  toe, small toe, heel, then the right's), OpenPose's 21 points per hand. */
   wholebody: { feet: THREE.Object3D[]; left: THREE.Object3D[]; right: THREE.Object3D[] } | null
@@ -56,6 +62,11 @@ const CURL: Record<HandPreset, Record<Finger, [number, number, number]>> = {
   grip: { thumb: [25, 30, 20], index: [55, 65, 35], middle: [55, 65, 35], ring: [55, 65, 35], pinky: [55, 65, 35] },
   pinch: { thumb: [35, 30, 25], index: [40, 45, 25], middle: [15, 20, 10], ring: [18, 22, 12], pinky: [20, 25, 12] },
 }
+
+/** D240: a finger joint of the rig, as the pose editor picks it (k = 1 the knuckle … 3 the tip joint). */
+export interface FingerJoint { name: string; side: 'r' | 'l'; finger: Finger; k: number; bone: THREE.Object3D }
+export const FINGER_LABEL = (j: Pick<FingerJoint, 'side' | 'finger' | 'k'>): string =>
+  `${j.side === 'r' ? 'right' : 'left'} ${j.finger} · ${j.k === 1 ? 'knuckle' : j.k === 2 ? 'middle joint' : 'tip joint'}`
 
 /** D229: a hand's free pose (Detailed.handPose). */
 export interface HandPose { roll: number; flex: number; dev: number; spread: number; thumb: number; curl: Record<(typeof FINGER_NAMES)[number], number> }
@@ -217,6 +228,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     b.updateMatrixWorld(true)
   }
 
+  let held: string | null = null                                                   // D240: the finger bone under the rotate rings
   const follow = (Jt: Record<Joint, THREE.Object3D>, extra?: Record<string, number[]> | null) => {
     // the bones of their own first (they sit between and below the mapped ones): rest, or rest × the keyed turn
     mannequin.traverse((o) => {
@@ -224,6 +236,7 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
       if (!o.name || linked.has(k)) return
       const r = restLocal.get(o.uuid)
       if (!r) return
+      if (held === o.name) return                                            // D240: under the rotate rings
       const e = extra?.[o.name] ?? extra?.[k] ?? restHand[o.name]
       o.quaternion.copy(r)
       if (e) o.quaternion.multiply(tmp.setFromEuler(new THREE.Euler(rad(e[0]), rad(e[1]), rad(e[2]), 'YXZ')))
@@ -448,5 +461,19 @@ export function makeDetailed(mannequin: THREE.Object3D, rig: RigName, parent: TH
     mannequin.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh) })
     return { meshes, jointOf: (bone: THREE.Object3D) => { for (let b: THREE.Object3D | null = bone; b; b = b.parent) { const j = boneJoint.get(b); if (j) return j } return null } }
   }
-  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands, skinJoints }
+  // D240: the finger joints the pose editor picks; a bone's turn on its rest; the one under the rings held
+  const fingerJoints: FingerJoint[] = []
+  for (const side of ['r', 'l'] as const) for (const finger of FINGER_NAMES) for (const k of [1, 2, 3]) {
+    const bone = bones.get(norm(fingerBone(rig, side, finger, k)))
+    if (bone && restLocal.has(bone.uuid)) fingerJoints.push({ name: bone.name, side, finger, k, bone })
+  }
+  const turnOf = (name: string): number[] | null => {
+    const bone = fingerJoints.find((j) => j.name === name)?.bone
+    const r = bone && restLocal.get(bone.uuid)
+    if (!bone || !r) return null
+    const e = new THREE.Euler().setFromQuaternion(r.clone().invert().multiply(bone.quaternion), 'YXZ')
+    return [e.x, e.y, e.z].map((v) => Math.round(THREE.MathUtils.radToDeg(v) * 100) / 100 || 0)
+  }
+  const hold = (name: string | null) => { held = name }
+  return { object, bones, follow, handPreset, handPose, wholebody, handsOnly, clayHands, skinJoints, fingerJoints, turnOf, hold }
 }

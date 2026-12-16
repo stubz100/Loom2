@@ -183,11 +183,13 @@ interface StageState {
   saving: boolean
   frameRequest: { ids: string[] | null; n: number }         // the viewport frames these (null = everything) when n changes
   selectedJoint: string | null                              // ST2: the joint the rotate gizmo is on
+  selectedFinger: string | null                             // D240: the finger joint (its bone) the rotate rings are on
   posing: boolean                                           // D121: pose mode on the selected figure (the pose pill) — its joint pickers in the viewport
   setPosing: (on: boolean) => void
   userPoses: Record<string, PoseDef>                        // ST2: the project's saved poses (stages/poses.json)
   posesRevision: number                                     // V28: the library's revision as read — a save names it (409 → reloaded)
   selectJoint: (j: string | null) => void
+  selectFinger: (bone: string | null) => void
   /** A pose edit; AP1b: the pinned hands and feet stay (`moved`: the limb the author turned or dragged, whose pin goes with it; undefined =
    *  read from the joints that changed). */
   setJoints: (id: string, joints: Record<string, number[]>, moved?: Chain | null) => void
@@ -460,7 +462,7 @@ async function openStage(get: () => StageState, set: (p: Partial<StageState>) =>
   if (!id) { set({ current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, undo: [], redo: [] }); return }
   try {
     const st = await unwrap(http.GET('/stages/{st_id}', { params: { path: { st_id: id } } }))
-    set({ current: st, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, selectedJoint: null, undo: [], redo: [], stages: get().stages.some((s) => s.id === st.id) ? get().stages.map((s) => (s.id === st.id ? st : s)) : st.purpose === 'stage' ? [st, ...get().stages] : get().stages,   // D142: a bench stays out of the picker
+    set({ current: st, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, selectedJoint: null, selectedFinger: null, undo: [], redo: [], stages: get().stages.some((s) => s.id === st.id) ? get().stages.map((s) => (s.id === st.id ? st : s)) : st.purpose === 'stage' ? [st, ...get().stages] : get().stages,   // D142: a bench stays out of the picker
       shot: { ...get().shot, refs: [], use_as_is: false }, shots: [], frame: st.range?.start ?? 0, playing: false, shotStart: null })
     void get().loadShots(); void get().refreshShotPreview()
     if (st.objects.some((o) => o.profile_id)) { profilesForMentions(); get().syncBodies() }        // CA0: the bound figures' bodies
@@ -588,7 +590,7 @@ export function undoneTo(snap: StageDoc, cur: StageDoc): StageDoc {
  *  dropped it and the Inspector kept it. */
 function stillSelected(s: Pick<StageState, 'selected' | 'selectedCamera'>, doc: StageDoc): Partial<StageState> {
   const out: Partial<StageState> = {}
-  if (s.selected && !doc.objects.some((o) => o.id === s.selected)) Object.assign(out, { selected: null, posing: false, selectedJoint: null })
+  if (s.selected && !doc.objects.some((o) => o.id === s.selected)) Object.assign(out, { selected: null, posing: false, selectedJoint: null, selectedFinger: null })
   if (s.selectedCamera && !doc.cameras.some((c) => c.id === s.selectedCamera)) out.selectedCamera = null
   return out
 }
@@ -622,7 +624,7 @@ async function putPoses(poses: Record<string, PoseDef>, set: (p: Partial<StageSt
 
 export const useStage = create<StageState>()((set, get) => ({
   stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
-  frameRequest: { ids: null, n: 0 }, selectedJoint: null, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
+  frameRequest: { ids: null, n: 0 }, selectedJoint: null, selectedFinger: null, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
   sketchLayer: null, sketchWidth: SKETCH_WIDTH,
   frame: 0, playing: false, guideKind: 'depth', clipMethod: 'guided', clipPreset: 'draft', clipStrength: 1, clipSeed: 0, shotStart: null, rendered: null, sequenceRenderer: null, depthRanger: null, plateProjector: null,
@@ -995,8 +997,9 @@ export const useStage = create<StageState>()((set, get) => ({
     if (get().shots.some((x) => x.id === id)) set({ shots: get().shots.filter((x) => x.id !== id) })
   },
 
-  selectJoint: (j) => set(j ? { selectedJoint: j, posing: true } : { selectedJoint: null }),   // D121: a joint picked by name enters pose mode
-  setPosing: (on) => set(on && get().object(get().selected)?.kind === 'mannequin' ? { posing: true } : { posing: false, selectedJoint: null }),
+  selectJoint: (j) => set(j ? { selectedJoint: j, selectedFinger: null, posing: true } : { selectedJoint: null }),
+  selectFinger: (bone) => set(bone ? { selectedFinger: bone, selectedJoint: null, posing: true } : { selectedFinger: null }),   // D240   // D121: a joint picked by name enters pose mode
+  setPosing: (on) => set(on && get().object(get().selected)?.kind === 'mannequin' ? { posing: true } : { posing: false, selectedJoint: null, selectedFinger: null }),
   setJoints: (id, joints, moved) => {
     const o = get().sampledDoc()?.objects.find((x) => x.id === id) ?? get().object(id)
     if (!o || JSON.stringify(effectiveJoints(o)) === JSON.stringify(joints)) return        // a gizmo click without a turn commits nothing (no undo entry)

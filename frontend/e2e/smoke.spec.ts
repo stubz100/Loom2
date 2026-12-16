@@ -3377,6 +3377,51 @@ test('the Detailed level (CA1, 01 §9a; U18 every figure): a figure switched to 
   await page.screenshot({ path: 'node_modules/.e2e/ca1-detailed.png' })
 })
 
+test("fingers as joints (D240, proto02 04 Q23 (a)): in pose mode a finger joint's dot takes the rotate rings, its turn is kept with the pose as a hand preset's is, Straighten lays it flat (Clay)", async ({ page }) => {
+  await clayShot(page, 'Finger test')
+  await addCharacter(page)                                                                       // a Detailed ♀ figure, selected (U18)
+  type Doc = { name: string; objects: { pose: { extra: Record<string, number[]> } | null }[] }
+  const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Finger test')
+  type Hooks = { fingerAt: (b: string) => { x: number; y: number } | null; turnHeldFinger: (d: number) => boolean; gizmoMode: () => string }
+  await section(page, 'motion')
+  await page.locator('.pose-pill button').click()
+  await expect(page.locator('.pose-pill button')).toHaveClass(/active/)
+  // the mannequin loads from the starter folder (the test rig has index and pinky joints); its finger dots show in pose mode
+  await expect.poll(() => page.evaluate((b) => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.fingerAt(b), 'index_02_r'), { timeout: 15_000 }).not.toBeNull()
+  const at = (await page.evaluate((b) => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.fingerAt(b), 'index_02_r'))!
+  await page.mouse.click(at.x, at.y)
+  const row = page.locator('[data-testid="pose-finger"]')
+  await expect(row).toHaveAttribute('data-bone', 'index_02_r')
+  await expect(row).toContainText('right index · middle joint')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.gizmoMode())).toBe('rotate')
+  // the rings turned (the hook turns the held joint as a drag of the rings would) — kept with the pose, one undo step
+  expect(await page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.turnHeldFinger(40))).toBe(true)
+  await expect.poll(async () => (await doc())?.objects[0]?.pose?.extra?.index_02_r ?? null, { timeout: 10_000 }).not.toBeNull()
+  const turned = (await doc())!.objects[0].pose!.extra.index_02_r
+  expect(turned.some((v) => Math.abs(v) > 5)).toBe(true)
+  await expect(row).toContainText('°')
+  await page.screenshot({ path: 'node_modules/.e2e/d240-finger.png' })
+  // Straighten (the row's button; also the figure's right-click): flat on its rest
+  await page.locator('button.cmd-btn', { hasText: /^Straighten$/ }).first().click()
+  await expect.poll(async () => (await doc())?.objects[0]?.pose?.extra?.index_02_r ?? null, { timeout: 10_000 }).toEqual([0, 0, 0])
+})
+
+test("groups in a final (D239): a block parented to another block is on the plate with it — the inspector says how each is drawn in a final (Clay)", async ({ page }) => {
+  await clayShot(page, 'Group test')
+  await libAdd(page, 'blocks', 'block'); await libAdd(page, 'blocks', 'block')
+  type Doc = { name: string; objects: { id: string; name: string; kind: string; parent: string | null }[] }
+  const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Group test')
+  await expect.poll(async () => (await doc())?.objects.filter((o) => o.kind === 'prop').length ?? 0, { timeout: 10_000 }).toBe(2)
+  const [first, second] = (await doc())!.objects.filter((o) => o.kind === 'prop')
+  const row = page.locator('[data-testid="object-in-final"]')
+  await expect(row).toHaveAttribute('data-how', 'plate')                                       // the selected (second) block: scenery
+  await expect(row).toContainText('on the plate (scenery)')
+  await page.locator('.kv', { hasText: /^parent/ }).locator('select').selectOption(first.id)    // parented to the first block
+  await expect.poll(async () => (await doc())!.objects.find((o) => o.id === second.id)?.parent ?? null, { timeout: 10_000 }).toBe(first.id)
+  await expect(row).toContainText(`on the plate, with ${first.name}`)
+  await page.screenshot({ path: 'node_modules/.e2e/d239-group.png' })
+})
+
 test('a floor path (CA1, 01 step 5): the Path tool adds the floor points clicked to the selected figure\'s path, and a clip applied along it walks it with the feet locked (Shots, B2a)', async ({ page }) => {
   await clayShot(page, 'Path test')
   const who = await addCharacter(page)                        // a character's figure, selected (D183)

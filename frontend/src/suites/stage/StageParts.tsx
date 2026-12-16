@@ -28,7 +28,7 @@ import { DEV_HOOKS } from '../../devHooks'
 import { BoundTag, FigureCharacter, LibraryProps, MeshProp } from './FigureBinding'
 import { AmbientControl, LightControls } from './LightControls'
 import { MotionLibrary } from './motion/MotionLibrary'
-import { HAND_PRESETS, type HandPreset } from './detailed'
+import { FINGER_LABEL, HAND_PRESETS, type HandPreset } from './detailed'
 import { useStageActive } from '../../frame/stageKeep'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { scatterEntity, sketchOf } from './stageStore'
@@ -40,6 +40,7 @@ import { clipDrop, correctionWords } from './corrections'
 import type { DragPayload } from '../../frame/drag'
 import { AnimColumn, Sec } from '../animate/column'
 import type { StageCamera, StageDoc, StageObject } from '../../api/types'
+import { groupOf, inFinal } from './finalShot'
 import { keyedFrames as keyedFramesOf, keyframesOf, objectSampler, sampleCamera, sampleDoc } from './anim'
 import { NumField } from './NumField'
 import { applyTemplate, useTemplates, blockMenu, dragBlock, saveRangeAsAnimation } from './blockEdit'
@@ -513,6 +514,7 @@ function ObjectEditor({ o }: { o: StageObject }) {
         <option value="">— none —</option>
         {canHold(o) && holders(current.objects).flatMap((f) => (['r_hand', 'l_hand'] as const).map((h) => <option key={`${f.id}:${h}`} value={`hand:${f.id}:${h}`}>{`${f.name} · ${HAND_LABEL[h]}`}</option>))}{/* W37: a hand, not only the figure */}
         {current.objects.filter((x) => x.id !== o.id && !descendsFrom(current.objects, x.id, o.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>}
+      {o.kind !== 'light' && o.kind !== 'mannequin' && <GroupInFinal o={o} doc={current} />}{/* D239 */}
       {o.kind !== 'light' && <div className="kv"><span>view layer <Help text="A part of the scene rendered apart: its objects alone (clay, depth, pose on grey) become one layer of the final, and Main's passes leave them out. Main is the scene as it renders today." /></span>
         <select data-testid="object-view-layer" value={layerOf(o) ?? ''} onChange={(e) => { if (e.target.value === '+') runCommand('stage.viewLayer.new'); else st().apply((d) => withObjectIn(d, o.id, e.target.value || null), 'into view layer') }}>
           <option value="">Main</option>
@@ -665,10 +667,37 @@ export function PosesTab() {
       <h4>Joint <CommandButton id="stage.pose.mode" text label={posing ? 'Done posing' : 'Pose'} active={posing} /></h4>
       <div className="kv"><span>joint</span><select value={joint ?? ''} onChange={(e) => st().selectJoint(e.target.value || null)}><option value="">— click one in the viewport —</option>{JOINTS.map((j) => <option key={j} value={j}>{j}</option>)}</select></div>
       {v && <Vec label="x · y · z °" v={v} onChange={setJoint} step={5} />}
-      <p className="hint">Gizmos <Help text="Pose shows them on the figure: orange spheres are joints (rotate), blue cubes are hands and feet (drag; elbow and shoulder follow). The figure's own transform stays on the Move / Rotate tools." /></p>
+      {o.detail && <FingerRow o={o} />}
+      <p className="hint">Gizmos <Help text="Pose shows them on the figure: orange spheres are joints (rotate), blue cubes are hands and feet (drag; elbow and shoulder follow), the small light-blue dots are finger joints (rotate; a hand preset is where they start). The figure's own transform stays on the Move / Rotate tools." /></p>
     </div>
     </>
   )
+}
+
+/** D239: how a thing is drawn in a final — its own layer, its group's layer (lit and shadowed as one object), or on the plate with the scenery. */
+function GroupInFinal({ o, doc }: { o: StageObject; doc: StageDoc }) {
+  const g = inFinal(doc, o)
+  const n = groupOf(doc, g.root).length
+  const text = g.how === 'layer' ? (n > 1 ? `its own layer, with the ${n - 1} thing${n === 2 ? '' : 's'} under it` : 'its own layer')
+    : g.how === 'group' ? `in ${g.root.name}'s layer` : g.root.id === o.id ? (n > 1 ? `on the plate, with the ${n - 1} thing${n === 2 ? '' : 's'} under it` : 'on the plate (scenery)') : `on the plate, with ${g.root.name}`
+  return <div className="kv" data-testid="object-in-final" data-how={g.how}><span>in a final <Help text="A thing parented to another moves with it, and the group is drawn as one object: the same layer, lit and shadowed together. The group's top decides — a 3D model or an image plane gives the group its own layer; a set or a block puts it on the plate with the scenery. Something hanging on a figure stays a layer of its own." /></span><span className="hint">{text}</span></div>
+}
+
+/** D240: the finger joint the rings are on — its name, its turn, straighten it; a hand preset (Detailed level) is where the fingers start. */
+function FingerRow({ o }: { o: StageObject }) {
+  const bone = useStage((s) => s.selectedFinger)
+  const turn = bone ? o.pose?.extra?.[bone] : undefined
+  return (<>
+    <div className="kv" data-testid="pose-finger" data-bone={bone ?? ''}><span>finger</span>
+      {bone ? <span>{fingerLabelOf(bone)}{turn ? ` · ${turn.map((x) => Math.round(x)).join(' · ')}°` : ''}</span>
+        : <span className="hint">click a light-blue dot on a finger</span>}
+    </div>
+    {bone && <div className="verbs"><CommandButton id="stage.pose.finger.straighten" text label="Straighten" /></div>}
+  </>)
+}
+const fingerLabelOf = (bone: string): string => {
+  const j = viewport.fingerJoint?.(bone)
+  return j ? FINGER_LABEL(j) : bone
 }
 
 const END_LABEL: Record<End, string> = { r_hand: 'right hand', l_hand: 'left hand', r_foot: 'right foot', l_foot: 'left foot' }
@@ -1314,6 +1343,7 @@ function Viewport() {
       onCameraMoved: (id, pos) => st().moveCamera(id, pos),                                                // D119 (SC1): the camera's body dragged
       onCameraTurned: (id, target, roll) => st().updateCamera(id, { target, roll }),                      // the body turned with the rotate tool
       onPosed: (id, joints, moved) => st().setJoints(id, joints, moved),
+      onFingered: (id, bone, turn, label) => st().setExtra(id, { [bone]: turn }, label),   // D240: kept with the pose, as a hand preset is
       onDetailError: (_id, message) => useSession.getState().toast(`The Detailed mannequin did not load — the figure stays Simple: ${message}`, 'error'),   // CA1
       onMeshThumb: (assetId, view) => void st().uploadMeshThumbnail(assetId, view),
     })
@@ -1322,7 +1352,9 @@ function Viewport() {
     useStage.setState({ passRenderer: (cam, w, h) => { const s = st(); if (s.current) engine.sync(sampleDoc(s.current, s.frame)); return engine.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // U5: the document at the playhead, its blocks evaluated sequenceRenderer: (fr, w, h, kind, restore, on, depth) => engine.renderSequence(fr, w, h, kind, restore, on, depth), depthRanger: (fr, restore) => engine.depthRangeOf(fr, restore),
       plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => engine.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage) })   // ST3 / ST4, D111; D132: coverage
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
-    if (DEV_HOOKS) Object.assign(devHook(), { worldOf: (id: string) => engine.worldOf(id), heightOf: (id: string) => engine.heightOf(id), screenOf: (at: string) => engine.screenOf(at as Joint), cameraScreen: (id: string) => engine.cameraScreen(id), pathScreen: (id: string, i: number) => engine.pathScreen(id, i), pick: (x: number, y: number) => engine.pick(x, y), gizmoAxis: () => engine.gizmo.axis, pathDragging: () => pathDrag.current, gizmoMode: () => engine.gizmoMode(), pipRect: () => engine.pipRect(), imageSetLayers: (id: string) => engine.imageSetLayers(id),
+    viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
+    if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240
+      worldOf: (id: string) => engine.worldOf(id), heightOf: (id: string) => engine.heightOf(id), screenOf: (at: string) => engine.screenOf(at as Joint), cameraScreen: (id: string) => engine.cameraScreen(id), pathScreen: (id: string, i: number) => engine.pathScreen(id, i), pick: (x: number, y: number) => engine.pick(x, y), gizmoAxis: () => engine.gizmo.axis, pathDragging: () => pathDrag.current, gizmoMode: () => engine.gizmoMode(), pipRect: () => engine.pipRect(), imageSetLayers: (id: string) => engine.imageSetLayers(id),
       frameTime: (n: number, on: boolean) => { const was = useStage.getState().pip; engine.setPip(on); const t = engine.measureFrame(n); engine.setPip(was); return t }, meshes: () => ({ loaded: [...engine.meshesLoaded], failed: Object.fromEntries(engine.meshesFailed) }) })   // the smoke test aims the mouse at joints and handles; P18 asks which props loaded
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
     ro.observe(host)
@@ -1441,7 +1473,8 @@ function Viewport() {
       if (at) s.addPathPoint(fig.id, [at[0], at[2]])
       return
     }
-    if (p.joint && p.id) { st().selectJoint(p.joint); eng.selectJoint(p.id, p.joint) }   // the rotate gizmo moves to the joint (FK) — the same joint again too
+    if (p.finger && p.id) { st().selectFinger(p.finger); eng.selectFinger(p.id, p.finger) }   // D240: the rings on a finger joint
+    else if (p.joint && p.id) { st().selectJoint(p.joint); eng.selectJoint(p.id, p.joint) }   // the rotate gizmo moves to the joint (FK) — the same joint again too
     else if (p.ik && p.id) {
       if (s.tool === 'rotate') st().selectJoint(CHAINS[p.ik].lower)                     // viewport check: under Rotate a hand / foot turns its elbow / knee
       else { st().selectJoint(null); eng.startIk(p.id, p.ik) }                          // a translate handle on the hand / foot (IK)

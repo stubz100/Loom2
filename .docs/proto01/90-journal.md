@@ -20132,3 +20132,20 @@ bench only; LTX-2.5 is Post's Detail only, its guides and multishot in spike cod
 keys ▶*, *Edit the key* with *Save and back*, the words between keys, *From keys*, *Make in one pass ▸*), spike E85 (Followed's clay
 keys: LTX-2.3 beats, LTX-2.5 guides, with the clay's depth, one pass with all keys or the first only), waves KY0–KY5, questions KQ1–KQ9.
 No GPU job; E85 waits on the author's go.
+
+## 2026-12-16 14:26 — D240 fingers as joints, D239 groups in a final, the Frames strip's layout shift
+
+- **D240** (proto02 04 Q23 (a)): `detailed.ts` lists the rig's finger joints (`fingerJoints`), reads a bone's turn on its rest as `extra`
+  keeps it (`turnOf`) and holds the bone under the rings (`hold`, follow skips it); `engine.ts` puts a 9 mm light-blue picker on each
+  (world size whatever the rig's scale, shown in pose mode on the selected figure, picked before the wrist's sphere), the rotate rings
+  on a picked joint, the turn sent on release (`onFingered` → `setExtra`); the Pose section's *finger* row and *Straighten*
+  (`stage.pose.finger.straighten`, also on the figure's right-click). Vitest 4 (fingersD240), e2e *fingers as joints*.
+- **D239**: parenting existed (the stage's `parent`); the final now follows it — `finalShot.groupRoot / groupOf / inFinal`: the group's
+  top decides (a 3D model, an image plane or a thing hanging on a figure: one layer with the group's every thing in its passes,
+  `PlanLayer.objects`; a set or a block: the plate with the scenery, D226); a figure stops a group (what hangs on it stays its own
+  layer, D129); `only()` keeps a group's things out of the other layers and the plate; the shadows pass carries every group's things.
+  The inspector's *in a final* row under *parent*. Vitest 4 (groupsD239), e2e *groups in a final*.
+- **FB2 again** (the full run after D240: the drag 3→5 landed on 0–1): the strip's thumbnails were 54 px high with `width: auto` — narrow
+  until their pictures loaded, so the strip shifted under the test's mouse. Each thumbnail now takes the frame's aspect before it
+  loads (the strip never shifts — for the author's mouse too).
+- Vitest 975, typecheck/lint clean; the full e2e alone **135/135**. No GPU job.

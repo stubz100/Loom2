@@ -32988,6 +32988,224 @@
         "title": "ShotGraph",
         "type": "object"
       },
+      "ShotKey": {
+        "description": "D246 (KY1, proto04_keys): a moment of the shot's blocking kept as a key of the version — its frame on the scene's timeline, the\ncamera it was taken through, the scene's passes there (assets, as the Still's), and the clay's stamp at that frame as the page\nsampled it (a key whose clay changed since shows out of date). Drawn from the clay, or — the author's choice (KQ5) — from a sketch\nlayer's drawing at that frame. KY2 draws it into a picture.",
+        "properties": {
+          "camera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
+          "frame": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "passes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Passes",
+            "type": "object"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "sketch_layer": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sketch Layer"
+          },
+          "source": {
+            "default": "clay",
+            "enum": [
+              "clay",
+              "sketch"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stamp": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Stamp",
+            "type": "string"
+          },
+          "taken_at": {
+            "title": "Taken At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "frame",
+          "camera_id",
+          "size",
+          "passes",
+          "stamp",
+          "source",
+          "sketch_layer",
+          "taken_at"
+        ],
+        "title": "ShotKey",
+        "type": "object"
+      },
+      "ShotKeyMove": {
+        "properties": {
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame"
+        ],
+        "title": "ShotKeyMove",
+        "type": "object"
+      },
+      "ShotKeyTake": {
+        "description": "D246 (KY1): a key taken at a frame — the passes the page rendered there through the shot's camera (each a PNG put through\n`PUT /blobs/{sha}`, as the Still's), the clay's stamp at the frame; `key_id` takes an existing key again.",
+        "properties": {
+          "camera_id": {
+            "title": "Camera Id",
+            "type": "string"
+          },
+          "frame": {
+            "minimum": 0.0,
+            "title": "Frame",
+            "type": "integer"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "pattern": "^key_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "keypoints": {
+            "default": [],
+            "items": {},
+            "title": "Keypoints",
+            "type": "array"
+          },
+          "legend": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Legend",
+            "type": "object"
+          },
+          "passes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Passes",
+            "type": "object"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "size": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Size",
+            "type": "object"
+          },
+          "sketch_layer": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sketch Layer"
+          },
+          "source": {
+            "default": "clay",
+            "enum": [
+              "clay",
+              "sketch"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stamp": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Stamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frame",
+          "camera_id",
+          "revision",
+          "size",
+          "passes"
+        ],
+        "title": "ShotKeyTake",
+        "type": "object"
+      },
+      "ShotKeysRemove": {
+        "properties": {
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          }
+        },
+        "title": "ShotKeysRemove",
+        "type": "object"
+      },
       "ShotLevel": {
         "properties": {
           "edges": {
@@ -33485,6 +33703,14 @@
             "title": "Id",
             "type": "string"
           },
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/ShotKey"
+            },
+            "maxItems": 64,
+            "title": "Keys",
+            "type": "array"
+          },
           "method": {
             "anyOf": [
               {
@@ -33638,7 +33864,8 @@
           "animatic",
           "settings",
           "draft_graph_id",
-          "post_graph_id"
+          "post_graph_id",
+          "keys"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -56080,6 +56307,201 @@
           }
         },
         "summary": "Shot Finalize",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys": {
+      "post": {
+        "description": "D246 (KY1): a key of the shot taken at a frame (or taken again: `key_id`) — its passes made assets on the scene's album page as\nthe Still's are (`stage-pass`, the key's frame in their params), kept on the open version with the clay's stamp. No GPU.",
+        "operationId": "shot_key_take_story_shots__sid__versions__vid__keys_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeyTake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Take",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/remove": {
+      "post": {
+        "description": "D246: keys removed (none named: every key of the version); their passes stay in the Bin.",
+        "operationId": "shot_keys_remove_story_shots__sid__versions__vid__keys_remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeysRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Keys Remove",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}": {
+      "patch": {
+        "description": "D246: a key moved to another frame (one key per frame).",
+        "operationId": "shot_key_move_story_shots__sid__versions__vid__keys__kid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeyMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Move",
         "tags": [
           "story"
         ]

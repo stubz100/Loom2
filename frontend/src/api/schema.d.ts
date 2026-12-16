@@ -5447,6 +5447,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Key Take
+         * @description D246 (KY1): a key of the shot taken at a frame (or taken again: `key_id`) — its passes made assets on the scene's album page as
+         *     the Still's are (`stage-pass`, the key's frame in their params), kept on the open version with the clay's stamp. No GPU.
+         */
+        post: operations["shot_key_take_story_shots__sid__versions__vid__keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/shots/{sid}/versions/{vid}/keys/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Keys Remove
+         * @description D246: keys removed (none named: every key of the version); their passes stay in the Bin.
+         */
+        post: operations["shot_keys_remove_story_shots__sid__versions__vid__keys_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Shot Key Move
+         * @description D246: a key moved to another frame (one key per frame).
+         */
+        patch: operations["shot_key_move_story_shots__sid__versions__vid__keys__kid__patch"];
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/level": {
         parameters: {
             query?: never;
@@ -19529,6 +19590,105 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * ShotKey
+         * @description D246 (KY1, proto04_keys): a moment of the shot's blocking kept as a key of the version — its frame on the scene's timeline, the
+         *     camera it was taken through, the scene's passes there (assets, as the Still's), and the clay's stamp at that frame as the page
+         *     sampled it (a key whose clay changed since shows out of date). Drawn from the clay, or — the author's choice (KQ5) — from a sketch
+         *     layer's drawing at that frame. KY2 draws it into a picture.
+         */
+        ShotKey: {
+            /** Camera Id */
+            camera_id: string | null;
+            /**
+             * Frame
+             * @default 0
+             */
+            frame: number;
+            /** Id */
+            id: string;
+            /** Passes */
+            passes: {
+                [key: string]: string;
+            };
+            /** Size */
+            size: {
+                [key: string]: number;
+            } | null;
+            /** Sketch Layer */
+            sketch_layer: string | null;
+            /**
+             * Source
+             * @default clay
+             * @enum {string}
+             */
+            source: "clay" | "sketch";
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+            /** Taken At */
+            taken_at: string;
+        };
+        /** ShotKeyMove */
+        ShotKeyMove: {
+            /** Frame */
+            frame: number;
+        };
+        /**
+         * ShotKeyTake
+         * @description D246 (KY1): a key taken at a frame — the passes the page rendered there through the shot's camera (each a PNG put through
+         *     `PUT /blobs/{sha}`, as the Still's), the clay's stamp at the frame; `key_id` takes an existing key again.
+         */
+        ShotKeyTake: {
+            /** Camera Id */
+            camera_id: string;
+            /** Frame */
+            frame: number;
+            /** Key Id */
+            key_id?: string | null;
+            /**
+             * Keypoints
+             * @default []
+             */
+            keypoints?: unknown[];
+            /**
+             * Legend
+             * @default {}
+             */
+            legend?: {
+                [key: string]: unknown;
+            };
+            /** Passes */
+            passes: {
+                [key: string]: string;
+            };
+            /** Revision */
+            revision: number;
+            /** Size */
+            size: {
+                [key: string]: number;
+            };
+            /** Sketch Layer */
+            sketch_layer?: string | null;
+            /**
+             * Source
+             * @default clay
+             * @enum {string}
+             */
+            source?: "clay" | "sketch";
+            /**
+             * Stamp
+             * @default
+             */
+            stamp?: string;
+        };
+        /** ShotKeysRemove */
+        ShotKeysRemove: {
+            /** Ids */
+            ids?: string[] | null;
+        };
         /** ShotLevel */
         ShotLevel: {
             /** Edges */
@@ -19719,6 +19879,8 @@ export interface components {
             frame_asset_id: string | null;
             /** Id */
             id: string;
+            /** Keys */
+            keys: components["schemas"]["ShotKey"][];
             /** Method */
             method: ("layered" | "one_pass" | "start_still" | "speaking") | null;
             /** Post Graph Id */
@@ -32810,6 +32972,115 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_take_story_shots__sid__versions__vid__keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeyTake"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_keys_remove_story_shots__sid__versions__vid__keys_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeysRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_move_story_shots__sid__versions__vid__keys__kid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeyMove"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

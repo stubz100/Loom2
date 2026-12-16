@@ -26,7 +26,7 @@ from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
-from ..story import FOR_SHOT, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, ShotKey, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -1961,6 +1961,94 @@ async def shot_settings(svc: Svc, sid: str, vid: str, body: dict[str, Any]):
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:                                          # pydantic's ValidationError too
         raise HTTPException(422, str(e)[:600])
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
+class ShotKeyTake(BaseModel):
+    """D246 (KY1): a key taken at a frame — the passes the page rendered there through the shot's camera (each a PNG put through
+    `PUT /blobs/{sha}`, as the Still's), the clay's stamp at the frame; `key_id` takes an existing key again."""
+    frame: int = Field(ge=0)
+    camera_id: str
+    revision: int
+    size: dict[str, int]
+    passes: dict[str, str]
+    keypoints: list[Any] = []
+    legend: dict[str, Any] = {}
+    stamp: str = Field("", max_length=128)
+    key_id: str | None = Field(None, pattern=r"^key_[A-Za-z0-9_]{1,40}$")
+    source: Literal["clay", "sketch"] = "clay"
+    sketch_layer: str | None = Field(None, max_length=40)
+
+
+class ShotKeyMove(BaseModel):
+    frame: int = Field(ge=0)
+
+
+class ShotKeysRemove(BaseModel):
+    ids: list[str] | None = Field(None, max_length=64)              # none: every key of the version
+
+
+def _key_error(e: Exception) -> HTTPException:
+    return HTTPException(404, str(e.args[0])) if isinstance(e, KeyError) else HTTPException(422, str(e)[:600])
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/keys", response_model=Shot)
+async def shot_key_take(svc: Svc, sid: str, vid: str, body: ShotKeyTake):
+    """D246 (KY1): a key of the shot taken at a frame (or taken again: `key_id`) — its passes made assets on the scene's album page as
+    the Still's are (`stage-pass`, the key's frame in their params), kept on the open version with the clay's stamp. No GPU."""
+    from .stages import PassesUpload, ingest_passes
+    ws, catalogue, _ = svc.require_project()
+    groups = svc.require_groups()
+    s = await asyncio.to_thread(StoryStore(ws).shot, sid)
+    if s is None:
+        raise HTTPException(404, "shot not found")
+    v = next((x for x in s.versions if x.id == vid), None)
+    if v is None:
+        raise HTTPException(404, f"{sid} has no version {vid}")
+    if v.state != "open":
+        raise HTTPException(422, f"version {vid} is final — its keys are the ones it was made with")
+    if not v.stage_id:
+        raise HTTPException(422, "the shot has no scene to take a key from")
+    st = await asyncio.to_thread(StageStore(ws).get, v.stage_id)
+    if st is None:
+        raise HTTPException(404, "the shot's scene is gone")
+    if not any(c.id == body.camera_id for c in st.cameras):
+        raise HTTPException(422, f"camera {body.camera_id!r} is not in the scene")
+    if body.key_id and not any(k.id == body.key_id for k in v.keys):
+        raise HTTPException(404, f"no key {body.key_id}")
+    up = PassesUpload(camera_id=body.camera_id, revision=body.revision, size=body.size, passes=body.passes, keypoints=body.keypoints, legend=body.legend)
+    assets, _gid = await ingest_passes(svc, ws, catalogue, groups, st, up, surface="shot-key", extra={"shot_id": sid, "key_frame": body.frame})
+    key = ShotKey(**({"id": body.key_id} if body.key_id else {}), frame=body.frame, camera_id=body.camera_id, size=body.size, passes=assets, stamp=body.stamp,
+                  source=body.source, sketch_layer=body.sketch_layer if body.source == "sketch" else None)
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).set_shot_key, sid, vid, key)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
+@router.patch("/story/shots/{sid}/versions/{vid}/keys/{kid}", response_model=Shot)
+async def shot_key_move(svc: Svc, sid: str, vid: str, kid: str, body: ShotKeyMove):
+    """D246: a key moved to another frame (one key per frame)."""
+    ws, _, _ = svc.require_project()
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).move_shot_key, sid, vid, kid, body.frame)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/keys/remove", response_model=Shot)
+async def shot_keys_remove(svc: Svc, sid: str, vid: str, body: ShotKeysRemove):
+    """D246: keys removed (none named: every key of the version); their passes stay in the Bin."""
+    ws, _, _ = svc.require_project()
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).remove_shot_keys, sid, vid, body.ids)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
     _shot_changed(svc, s)
     return s.model_dump()
 

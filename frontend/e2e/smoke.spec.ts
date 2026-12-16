@@ -7397,3 +7397,48 @@ test('lanes on Clay\'s timeline (D247): a figure\'s group with its lanes, a skel
   await expect(skl).toHaveCount(0)
   await expect(tl.locator(`.tl-row[data-row="obj:${fid}"]`)).toContainText(who.name)            // one lane again: one row
 })
+
+test('shot keys in Clay (KY1, D246): taken at the playhead on their own lane and strip, untouched by Remove the keys at this frame, out of date when the clay at their frame changes, taken again, moved and removed after asking', async ({ page }) => {
+  const { shot } = await clayShot(page, 'Shot keys test')
+  await addCharacter(page)                                                                       // a figure, selected (U18)
+  type Key = { id: string; frame: number; stamp: string; passes: Record<string, string> }
+  const keys = async () => (await api<{ current: string; versions: { id: string; keys: Key[] }[] }>('GET', `/story/shots/${shot}`)).versions[0].keys
+  type Doc = { name: string; objects: { id: string; kind: string }[] }
+  await expect.poll(async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Shot keys test')!.objects.find((o) => o.kind === 'mannequin')?.id ?? null, { timeout: 10_000 }).not.toBeNull()
+  const fid = (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Shot keys test')!.objects.find((o) => o.kind === 'mannequin')!.id
+  const tl = page.locator('.stage-timeline')
+  const lane = tl.locator(`.tl-row[data-row="shk:${shot}"]`)
+  await expect(lane).toContainText('Shot keys')                                                 // the lane, empty, at the top
+  const at = async (f: number) => { await tl.locator('.frame-field').fill(String(f)); await tl.locator('.frame-field').dispatchEvent('change') }
+  await at(0); await tl.locator('button', { hasText: /^Shot key$/ }).click()
+  await expect.poll(async () => (await keys()).map((k) => k.frame), { timeout: 20_000 }).toEqual([0])
+  await at(20); await lane.locator('.tl-keybtn').click()                                         // the lane's own ◆
+  await expect.poll(async () => (await keys()).map((k) => k.frame), { timeout: 20_000 }).toEqual([0, 20])
+  expect(Object.keys((await keys())[0].passes)).toContain('clay')
+  await expect(lane.locator('.tl-key.shot-key')).toHaveCount(2)
+  await expect(page.locator('[data-testid="shot-keys-strip"] .shot-key-card')).toHaveCount(2)
+  await expect(page.locator('[data-testid="shot-keys-strip"] .shot-key-card img').first()).toBeVisible()
+  // an animation key at 20, then Remove the keys at this frame: the shot key stays
+  await tl.locator('button', { hasText: /^Key camera$/ }).click()
+  await tl.locator('button[aria-label^="Remove the keys at this frame"]').click()
+  await expect(lane.locator('.tl-key.shot-key')).toHaveCount(2)
+  // the figure re-posed and keyed at 0: that key is out of date, the one at 20 too (the pose holds after the key)
+  await page.evaluate(([id]) => { const h = (window as unknown as { __loom2Stage: { select: (i: string) => void; setFrame: (f: number) => void; applyPose: (i: string, p: string) => void; keyObject: (i: string) => void } }).__loom2Stage
+    h.select(id); h.setFrame(0); h.applyPose(id, 'wave'); h.keyObject(id) }, [fid] as const)
+  await expect(lane.locator('.tl-key.shot-key.stale').first()).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('[data-testid="shot-keys-strip"] .shot-key-card.stale').first()).toContainText('out of date')
+  await page.screenshot({ path: 'node_modules/.e2e/ky1-shot-keys.png' })
+  // taken again from its right-click: no longer out of date
+  await page.locator('[data-testid="shot-keys-strip"] .shot-key-card[data-frame="0"]').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Take it again' }).click()
+  await expect(page.locator('[data-testid="shot-keys-strip"] .shot-key-card[data-frame="0"]')).not.toHaveClass(/stale/, { timeout: 20_000 })
+  // moved to the playhead, then removed after asking
+  await at(30)
+  await page.locator('[data-testid="shot-keys-strip"] .shot-key-card[data-frame="20"]').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Move this key to the playhead (frame 30)' }).click()
+  await expect.poll(async () => (await keys()).map((k) => k.frame), { timeout: 10_000 }).toEqual([0, 30])
+  await page.locator('[data-testid="shot-keys-strip"] .shot-key-card[data-frame="30"]').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Remove this shot key…' }).click()
+  await page.locator('.modal.ask button.danger', { hasText: 'Remove' }).click()
+  await expect.poll(async () => (await keys()).map((k) => k.frame), { timeout: 10_000 }).toEqual([0])
+})

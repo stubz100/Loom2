@@ -794,6 +794,26 @@ class ShotSettings(BaseModel):
     i2v: I2VSettings | None = None
 
 
+class ShotKey(BaseModel):
+    """D246 (KY1, proto04_keys): a moment of the shot's blocking kept as a key of the version — its frame on the scene's timeline, the
+    camera it was taken through, the scene's passes there (assets, as the Still's), and the clay's stamp at that frame as the page
+    sampled it (a key whose clay changed since shows out of date). Drawn from the clay, or — the author's choice (KQ5) — from a sketch
+    layer's drawing at that frame. KY2 draws it into a picture."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    id: str = Field(default_factory=lambda: new_id("key"))
+    frame: int = Field(0, ge=0)
+    camera_id: str | None = None
+    size: dict[str, int] | None = None
+    passes: dict[str, str] = Field(default_factory=dict)          # pass name → asset id
+    stamp: str = Field("", max_length=128)
+    source: Literal["clay", "sketch"] = "clay"
+    sketch_layer: str | None = Field(None, max_length=40)
+    taken_at: str = Field(default_factory=utc_now)
+
+
+SHOT_KEYS_MAX = 64
+
+
 class ShotVersion(BaseModel):
     """One version of a shot (loom R62): where it is made (a stage camera, or nothing — a clip from Animate), the frame and the one clip it
     owns, every take tried; `final` fixes the clip the Flow and the Episode bind (one per version, loom R166). `stage_revision` is the
@@ -820,6 +840,7 @@ class ShotVersion(BaseModel):
     settings: ShotSettings | None = None          # RS4c (D197, PG9): the Still's, the stage clip's and Image to video's forms, kept on the version
     draft_graph_id: str | None = None             # K3b (D210, proto03 13): the version's draft — a node graph of the project's (`graphs/<id>.json`)
     post_graph_id: str | None = None              # K4b (D210, D204; proto03 14): the version's Post — a graph reading the draft's output (one way)
+    keys: list[ShotKey] = Field(default_factory=list, max_length=SHOT_KEYS_MAX)   # D246 (KY1): the shot's keys, in frame order — one per frame
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -1837,6 +1858,44 @@ class _ShotMixin:
             nv = v.model_copy(update={"settings": None if merged == ShotSettings() else merged})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
         return self._change_part(sid, apply)
+
+    def _change_keys(self, sid: str, vid: str, fn: Any) -> Shot:
+        """D246: the open version's keys changed by `fn(keys) -> keys` — kept in frame order, one per frame; a final version keeps its own."""
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            v = next((x for x in part.versions if x.id == vid), None)
+            if v is None:
+                raise KeyError(f"{sid} has no version {vid}")
+            if v.state != "open":
+                raise ValueError(f"version {vid} is final — its keys are the ones it was made with; a new version takes them further")
+            keys = sorted(fn(list(v.keys)), key=lambda k: k.frame)
+            frames = [k.frame for k in keys]
+            if len(frames) != len(set(frames)):
+                raise ValueError("a shot has one key per frame — another key is on that frame")
+            if len(keys) > SHOT_KEYS_MAX:
+                raise ValueError(f"a shot keeps at most {SHOT_KEYS_MAX} keys")
+            nv = v.model_copy(update={"keys": keys})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
+
+    def set_shot_key(self, sid: str, vid: str, key: ShotKey) -> Shot:
+        """D246 (KY1): a key taken (a new one) or taken again (the same id: its frame, passes and stamp replaced)."""
+        return self._change_keys(sid, vid, lambda ks: [k for k in ks if k.id != key.id] + [key])
+
+    def move_shot_key(self, sid: str, vid: str, kid: str, frame: int) -> Shot:
+        """D246: a key moved to another frame (its passes stay; the page shows it out of date when the clay there differs)."""
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            if not any(k.id == kid for k in ks):
+                raise KeyError(f"no key {kid}")
+            return [k.model_copy(update={"frame": max(0, int(frame))}) if k.id == kid else k for k in ks]
+        return self._change_keys(sid, vid, fn)
+
+    def remove_shot_keys(self, sid: str, vid: str, kids: list[str] | None) -> Shot:
+        """D246: keys removed (None: every key of the version). Their pass assets stay in the Bin."""
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            if kids is not None and not all(any(k.id == x for k in ks) for x in kids):
+                raise KeyError("no such key")
+            return [] if kids is None else [k for k in ks if k.id not in kids]
+        return self._change_keys(sid, vid, fn)
 
     def set_shot_draft(self, sid: str, vid: str, graph_id: str | None) -> Shot:
         """K3b: the version's draft graph named (None: none). A final version keeps the draft it was made with — K3d: it gets its first one

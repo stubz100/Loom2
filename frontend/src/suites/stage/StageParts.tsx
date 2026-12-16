@@ -59,6 +59,7 @@ import { CHAINS } from './ik'
 import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
 import { KEYABLE, keyable, propKeysOf } from './propKeys'
+import { KEY_STATE_WORDS, keyState, versionOf } from './shotKeys'
 import { laneRows, lanesOf, withAdded, withCollapsed, withHidden, withoutLane, type Lane, type LaneGroup } from './lanes'
 import { KeyProp, propMenu } from './KeyProp'
 import { CurvesView } from './CurvesView'
@@ -1149,6 +1150,11 @@ function Timeline() {
   const selectedCamera = useStage((s) => s.selectedCamera)
   const sketchLayer = useStage((s) => s.sketchLayer)
   const timelineView = useStage((s) => s.timelineView)
+  const lineShot = useLineShot(current.id, current.active_camera ?? null)              // D246 (KY1): the open shot's keys
+  const keyVersion = versionOf(lineShot)
+  const shotKeys = useMemo(() => keyVersion?.keys ?? [], [keyVersion])
+  const kr0 = keyVersion?.range?.start ?? current.range.start, kr1 = keyVersion?.range?.end ?? current.range.end
+  const keyStates = useMemo(() => shotKeys.map((sk) => keyState(current, sk, { start: kr0, end: kr1 })), [current, shotKeys, kr0, kr1])
   const k = keyframesOf(current)                                                  // derived from `current` (subscribed): a selector must not return a fresh object
   const keyed = keyedFramesOf(k, current.active_camera)
   const { start, end } = current.range
@@ -1176,6 +1182,13 @@ function Timeline() {
   const wayOf = (ks: { frame: number; ease: string }[] | undefined, f: number) => WAYS.find((x) => x.ease === ks?.find((y) => y.frame === f)?.ease)?.label.toLowerCase() ?? ''   // CV1: the key's way in, in its title
   const keyTitle = (ks: { frame: number; ease: string }[] | undefined) => (kk: { frame: number }) => `key at frame ${kk.frame} (${wayOf(ks, kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it`
   const groups: LaneGroup[] = []
+  // D246 (KY1): the shot's keys on a lane of their own, at the top — never touched by the animation keys' commands
+  if (lineShot && keyVersion) groups.push({ id: 'g:shk', label: 'Shot keys', lanes: [{ id: `shk:${lineShot.id}`, label: 'Shot keys', lane: 'shk', empty: !shotKeys.length, main: true, readOnly: true,
+    data: { kind: 'shk' }, onKey: () => void st().takeShotKey(), keyTitle: `Take a shot key at frame ${frame}`,
+    title: shotKeys.length ? `${lineShot.name}'s keys — the moments its clip is made from` : 'no shot keys yet — the ◆ takes one at the playhead',
+    keys: shotKeys.map((sk, i) => ({ frame: sk.frame, className: `shot-key ${keyStates[i]}`,
+      title: `shot key at frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; click: go there; drag: move it; right-click: take it again or remove it` })),
+    menuItems: () => [{ cmd: 'stage.shotKey.take' }, ...(shotKeys.length ? [{ label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
   if (cam) {                                                                    // U5e (04 §3.2): the camera's track, keyed or not
     const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())
     cr.keys = cr.keys?.map((kk) => ({ ...kk, title: keyTitle(k.camera[cam.id])(kk) }))
@@ -1281,6 +1294,18 @@ function Timeline() {
   const lanesMenu = (): MenuItem[] => [{ cmd: 'stage.lanes.collapseAll' }, { cmd: 'stage.lanes.expandAll' }, sep,
     { label: sel ? `Add a lane for ${sel.name}` : 'Add a lane (select a thing first)', disabled: !addable.length, items: addable }, { cmd: 'stage.sketch.layer.add' },
     ...(hiddenIds.length ? [sep, ...hiddenIds.map((h) => ({ label: `Show ${laneName.get(h)}`, run: () => st().layoutLanes((d) => withHidden(d, h, false)) })), { cmd: 'stage.lanes.showHidden' }] : [])]
+  const removeShotKeys = async (ids: string[] | null, what = 'every shot key of the shot') => {
+    if (!(await askConfirm({ title: `Remove ${what}?`, text: "Shot keys are kept on the shot, not in the scene — the scene's undo does not bring them back.", okLabel: 'Remove', danger: true }))) return
+    void st().removeShotKeys(ids)
+  }
+  const shotKeyMenu = (e: React.MouseEvent, f: number) => {
+    const sk = shotKeys.find((x) => x.frame === f)
+    if (!sk) return
+    showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
+      { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f || shotKeys.some((x) => x.frame === frame), run: () => void st().moveShotKey(sk.id, frame) },
+      { label: 'Take it again', run: () => void st().takeShotKey(sk.id) }, sep,
+      { label: 'Remove this shot key…', danger: true, run: () => void removeShotKeys([sk.id], `the shot key at frame ${f}`) }])
+  }
   const keyMenu = (e: React.MouseEvent, r: string, f: number) => {
     const skl = r.startsWith('skl:') ? (k.skeleton?.[r.slice(4)] ?? []).find((x) => x.frame === f) : undefined
     const id = r.slice(4)
@@ -1299,6 +1324,16 @@ function Timeline() {
   }
   return (
     <div className="stage-timeline" onPointerDown={(e) => e.stopPropagation()}>
+      {shotKeys.length > 0 && <div className="shot-keys-strip" data-testid="shot-keys-strip" aria-label="the shot's keys">{/* D246 (KY1): the keys as pictures, in order */}
+        {shotKeys.map((sk, i) => (
+          <button key={sk.id} type="button" className={`shot-key-card ${keyStates[i]}${sk.frame === frame ? ' here' : ''}`} data-frame={sk.frame}
+            title={`frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; right-click: take it again, move or remove it`}
+            onClick={() => { st().setPlaying(false); st().setFrame(sk.frame) }} onContextMenu={(e) => { e.preventDefault(); shotKeyMenu(e, sk.frame) }}>
+            {sk.passes.clay ? <img src={api.thumbUrl(sk.passes.clay)} alt={`the clay at frame ${sk.frame}`} loading="lazy" /> : <span className="none">no clay pass</span>}
+            <span className="cap">{sk.frame}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : ''}</span>
+          </button>
+        ))}
+      </div>}
       <TransportBar frame={frame} last={span[1]} playing={playing} onFrame={(f) => st().setFrame(f)} counter={`${(frame / Math.max(1, current.size.fps)).toFixed(2)} s`}>
         <span className="range-field" title="the clip's range (frames, inclusive) at the project's fps — or drag its ends on the ruler">
           {/* review K60: committed on blur / Enter — every keystroke was a range, an undo step and a clamp with a toast (48 typed into the end gave 25) */}
@@ -1312,12 +1347,14 @@ function Timeline() {
         <MenuButton label="How the key at the playhead is reached" icon={Spline} items={() => WAYS.map((x) => ({ cmd: `stage.anim.way.${x.ease}`, checked: keyRow()?.keys.find((y) => y.frame === frame)?.ease === x.ease }))} />{/* CV1 (D242) */}
         <MenuButton label="Key between the keys around the playhead" icon={DiamondPlus} items={() => [25, 50, 75].map((n) => ({ cmd: `stage.anim.between.${n}` }))} />
         <span className="sep" />
+        <CommandButton id="stage.shotKey.take" text label="Shot key" />{/* D246 (KY1) */}
         <MenuButton label={hiddenIds.length ? `Lanes · ${hiddenIds.length} hidden` : 'Lanes'} icon={Rows3} text items={lanesMenu} />{/* D247 */}
         <CommandButton id="stage.timeline.curves" text active={timelineView === 'curves'} />{/* K7c */}
       </TransportBar>
       {timelineView === 'curves' ? <CurvesView doc={current} span={span} frame={frame} focus={selected} /> : <TimelineView className="stage-tl" span={span} fps={current.size.fps} frame={frame} onSeek={(f) => { st().setPlaying(false); st().setFrame(f) }}
         work={{ from: start, to: end, title: "the clip's range", onChange: (a, b) => st().setRange(a, b) }} rows={rows}
-        onKeyDrag={(r, from, to) => st().moveKey(keyRowOf(r), from, to)} onKeyMenu={(e, r, f) => keyMenu(e, keyRowOf(r), f)}
+        onKeyDrag={(r, from, to) => { if (r.startsWith('shk:')) { const sk = shotKeys.find((x) => x.frame === from); if (sk) void st().moveShotKey(sk.id, to) } else st().moveKey(keyRowOf(r), from, to) }}
+        onKeyMenu={(e, r, f) => (r.startsWith('shk:') ? shotKeyMenu(e, f) : keyMenu(e, keyRowOf(r), f))}
         onBarDrag={(r, bar, mode, delta) => { if (r.startsWith('clp:') && bar.startsWith('blk:')) dragBlock(r.slice(4), bar.slice(4), mode, delta) }}
         acceptDrop={(p, r) => (r.startsWith('obj:') || r.startsWith('clp:')) && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))} onDrop={dropOnTrack} />}
     </div>

@@ -61,3 +61,8 @@
 .tl-key.summary { top: 6px; width: 5px; height: 5px; margin-left: -2.5px; background: var(--fg3); }
 .tl-key.summary.here { background: var(--fg); }
 .tl-bar.summary { opacity: .45; pointer-events: none; }
+/* D246 (KY1): a shot key — a small picture frame, not an animation key's diamond; out of date dashed; outside the range faint */
+.tl-key.shot-key { transform: none; top: 4px; width: 10px; height: 9px; margin-left: -5px; background: var(--bg1); border: 2px solid var(--accent); border-radius: 1px; box-sizing: border-box; }
+.tl-key.shot-key.here { border-color: var(--fg); }
+.tl-key.shot-key.stale { border-style: dashed; border-color: var(--warn, #d9a441); }
+.tl-key.shot-key.outside { opacity: .4; }

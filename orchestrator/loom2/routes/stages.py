@@ -536,19 +536,9 @@ async def stage_thing_remove(svc: Svc, st_id: str, set_id: str, thing_id: str):
     return st.model_dump()
 
 
-@router.post("/stages/{st_id}/passes", response_model=Stage)
-async def stage_passes(svc: Svc, st_id: str, body: PassesUpload):
-    """Each pass becomes an asset (`lineage_kind = stage-pass`, suite stage, `params {stage_id, camera_id, revision, pass, size}`, the
-    keypoints on the pose pass, the legend on the mask pass) placed on the stage's album page (made on first use, D34); the document
-    records them for the camera and comes back at its new revision."""
-    ws, catalogue, _ = svc.require_project()
-    groups = svc.require_groups()
-    store = StageStore(ws)
-    st = await asyncio.to_thread(store.get, st_id)
-    if st is None:
-        raise HTTPException(404, "stage not found")
-    if not any(c.id == body.camera_id for c in st.cameras):
-        raise HTTPException(422, f"camera {body.camera_id!r} is not in the stage")
+async def ingest_passes(svc: Any, ws: Any, catalogue: Any, groups: Any, st: Stage, body: PassesUpload, *, surface: str, extra: dict[str, Any] | None = None) -> tuple[dict[str, str], str]:
+    """ST3: each uploaded pass made an asset (`stage-pass`, its params the stage, camera, revision, pass and size — `extra` added: a shot
+    key's frame, D246), placed on the stage's album page (made on first use, D34). (pass name → asset id, the page)."""
     bad = [k for k in body.passes if k not in STAGE_PASSES]
     if bad or not body.passes:
         raise HTTPException(422, f"passes are {', '.join(STAGE_PASSES)}; got {sorted(body.passes) or 'none'}")
@@ -563,10 +553,10 @@ async def stage_passes(svc: Svc, st_id: str, body: PassesUpload):
     gid = st.group_id if st.group_id and st.group_id in groups.groups else None
     if gid is None:
         gid = (await asyncio.to_thread(lambda: groups.create(f"Stage · {st.name}", parent_id=stage_home(groups, ws, st).id))).id   # B3 (D159): in its shot's home
-    origin = JobOrigin(suite="stage", surface="passes", ref=st_id, payload={"camera_id": body.camera_id})
+    origin = JobOrigin(suite="stage", surface=surface, ref=st.id, payload={"camera_id": body.camera_id})
     assets: dict[str, str] = {}
     for name, p in files.items():
-        params = {"stage_id": st_id, "camera_id": body.camera_id, "revision": body.revision, "pass": name, "size": body.size}
+        params = {**(extra or {}), "stage_id": st.id, "camera_id": body.camera_id, "revision": body.revision, "pass": name, "size": body.size}
         if name == "pose":
             params["keypoints"] = body.keypoints
         if name == "mask":
@@ -577,6 +567,23 @@ async def stage_passes(svc: Svc, st_id: str, body: PassesUpload):
         svc.hub.broadcast("asset.created", rec.model_dump())
         assets[name] = rec.id
     await asyncio.to_thread(groups.move, [("asset", a) for a in assets.values()], gid)
+    return assets, gid
+
+
+@router.post("/stages/{st_id}/passes", response_model=Stage)
+async def stage_passes(svc: Svc, st_id: str, body: PassesUpload):
+    """Each pass becomes an asset (`lineage_kind = stage-pass`, suite stage, `params {stage_id, camera_id, revision, pass, size}`, the
+    keypoints on the pose pass, the legend on the mask pass) placed on the stage's album page (made on first use, D34); the document
+    records them for the camera and comes back at its new revision."""
+    ws, catalogue, _ = svc.require_project()
+    groups = svc.require_groups()
+    store = StageStore(ws)
+    st = await asyncio.to_thread(store.get, st_id)
+    if st is None:
+        raise HTTPException(404, "stage not found")
+    if not any(c.id == body.camera_id for c in st.cameras):
+        raise HTTPException(422, f"camera {body.camera_id!r} is not in the stage")
+    assets, gid = await ingest_passes(svc, ws, catalogue, groups, st, body, surface="passes")
     entry = {"camera_id": body.camera_id, "revision": body.revision, "size": body.size, "assets": assets, "keypoints": body.keypoints, "legend": body.legend,
              "rendered_at": utc_now()}
     st2 = await asyncio.to_thread(store.set_passes, st_id, entry, gid)

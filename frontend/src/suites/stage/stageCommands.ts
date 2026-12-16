@@ -267,6 +267,8 @@ registerCommands([
   { id: 'stage.trail.camera', scope: 'stage', label: "Show the camera's trail", icon: Spline, placement: ['context'], when: () => hasStage() && !!st().current?.active_camera,
     run: () => { const id = st().current?.active_camera, t = st().trail; if (id) st().setTrail(t?.kind === 'camera' && t.id === id ? null : { kind: 'camera', id }) } },
   { id: 'stage.trail.hide', scope: 'stage', label: 'Hide the trail', icon: X, placement: ['context', 'panel'], when: () => !!st().trail, run: () => st().setTrail(null) },
+  // D246 (KY1): a key of the open shot at the playhead — the scene's passes there through the shot's camera, on the Shot keys lane
+  { id: 'stage.shotKey.take', scope: 'stage', label: 'Take a shot key here', icon: Frame, placement: ['strip', 'context'], when: hasStage, run: () => void st().takeShotKey() },
   // D247: the timeline's lanes — every group folded into one row or unfolded, every hidden lane shown again (each lane's own right-click hides it)
   { id: 'stage.lanes.collapseAll', scope: 'stage', label: 'Fold every group into one row', icon: ChevronsDownUp, placement: ['strip'], when: hasStage,
     run: () => st().layoutLanes((d) => withLanes(d, { collapsed: groupIds(d) })) },

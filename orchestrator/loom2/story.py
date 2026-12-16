@@ -897,7 +897,7 @@ def copy_scene(ws: Any, stage_id: str, name: str) -> Any:
 # JF3 (review J6): the fields copy_scene carries over — every Stage field but the record's own (id, name, revision, timestamps), what is
 # rendered from it (passes) and where it is filed (group_id, purpose, bound); `size` goes through create(). tests/test_graph_fixes_jf3.py
 # fails on a Stage field in neither list.
-SCENE_COPIED = ("objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "ambient", "sketch", "view_layers")
+SCENE_COPIED = ("objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "ambient", "sketch", "view_layers", "lanes")
 SCENE_NOT_COPIED = ("schema_version", "id", "name", "size", "revision", "created_at", "updated_at", "passes", "group_id", "purpose", "bound")
 
 

@@ -451,6 +451,22 @@ class ViewLayer(BaseModel):
 StageObject.model_rebuild()                        # K7b: `scatter` names ScatterSpec, defined after it
 
 
+class StageLanes(BaseModel):
+    """D247: the timeline's lanes as the author left them — lanes hidden (their keys still play), groups collapsed to one summary row, and
+    empty lanes the author added (a thing's clips, skeleton or a property, before it has keys). Ids are the timeline's lane and group ids."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    hidden: list[str] = Field(default_factory=list, max_length=400)
+    collapsed: list[str] = Field(default_factory=list, max_length=400)
+    added: list[str] = Field(default_factory=list, max_length=400)
+
+    @field_validator("hidden", "collapsed", "added")
+    @classmethod
+    def _ids(cls, v: list[str]) -> list[str]:
+        if any(not x or len(x) > 160 for x in v):
+            raise ValueError("a lane id is 1–160 characters")
+        return list(dict.fromkeys(v))
+
+
 class Stage(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     schema_version: int = STAGE_SCHEMA_VERSION
@@ -470,6 +486,7 @@ class Stage(BaseModel):
     ambient: float | None = Field(None, ge=0.0, le=5.0)                                        # D110 (PS4): the sky light's strength; None = 0.85 with lights, 1.1 without
     sketch: list[SketchLayer] = Field(default_factory=list, max_length=32)                     # K5b (proto03 15): the strokes drawn over the blocking, layer by layer, keyed
     view_layers: list[ViewLayer] = Field(default_factory=list, max_length=16)                  # K7a (proto03 17): the parts rendered apart; Main is not listed
+    lanes: StageLanes = Field(default_factory=StageLanes)                                       # D247: the timeline's lanes — hidden, collapsed, added
     group_id: str | None = None                                                                # ST3: the album page the passes and shots are placed on (server-set)
     revision: int = 0
     created_at: str = Field(default_factory=utc_now)
@@ -814,7 +831,7 @@ class StageStore:
             base = data.get("revision")
             if base is not None and int(base) != cur.revision:
                 raise StaleStage(f"the stage is at revision {cur.revision}, the change is based on {base} — reload it first")
-            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch", "view_layers")   # K5b: the sketch; K7a
+            keep = ("name", "size", "objects", "cameras", "active_camera", "keyframes", "tracks", "range", "length", "passes", "ambient", "sketch", "view_layers", "lanes")   # K5b: the sketch; K7a; D247: the lanes
             merged = {**cur.model_dump(), **{k: v for k, v in data.items() if k in keep}, "id": st_id, "schema_version": STAGE_SCHEMA_VERSION,
                       "revision": cur.revision + 1, "created_at": cur.created_at, "updated_at": utc_now()}
             alive = {o.get("id") for o in merged.get("objects") or [] if isinstance(o, dict)}

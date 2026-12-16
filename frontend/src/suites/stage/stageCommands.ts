@@ -2,7 +2,7 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { Hammer } from 'lucide-react'
 import { faceCamera, landing } from './placement'
-import { ChartSpline, Eraser, Layers3, PenLine, Sparkles, Spline, SquareDashed, SquarePen, Users } from 'lucide-react'
+import { ChartSpline, ChevronsDownUp, ChevronsUpDown, Eraser, Layers3, PenLine, Sparkles, Spline, SquareDashed, SquarePen, Users } from 'lucide-react'
 import { propKeysOf } from './propKeys'
 import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
 import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
@@ -10,6 +10,7 @@ import { registerCommands, sep, type Command, type MenuItem } from '../../frame/
 import { askConfirm, askText, useSession } from '../../store/session'
 import { MANNEQUIN_PRESETS } from './builders'
 import { keysAround, st, useStage, type Kind, type Tool, type TrailEnd } from './stageStore'
+import { groupIds, lanesOf, withLanes } from './lanes'
 import { keyframesOf, type Ease } from './anim'
 import { nextFinalStep, useFinals } from './finalShot'
 import type { HandPreset } from './detailed'
@@ -266,6 +267,13 @@ registerCommands([
   { id: 'stage.trail.camera', scope: 'stage', label: "Show the camera's trail", icon: Spline, placement: ['context'], when: () => hasStage() && !!st().current?.active_camera,
     run: () => { const id = st().current?.active_camera, t = st().trail; if (id) st().setTrail(t?.kind === 'camera' && t.id === id ? null : { kind: 'camera', id }) } },
   { id: 'stage.trail.hide', scope: 'stage', label: 'Hide the trail', icon: X, placement: ['context', 'panel'], when: () => !!st().trail, run: () => st().setTrail(null) },
+  // D247: the timeline's lanes — every group folded into one row or unfolded, every hidden lane shown again (each lane's own right-click hides it)
+  { id: 'stage.lanes.collapseAll', scope: 'stage', label: 'Fold every group into one row', icon: ChevronsDownUp, placement: ['strip'], when: hasStage,
+    run: () => st().layoutLanes((d) => withLanes(d, { collapsed: groupIds(d) })) },
+  { id: 'stage.lanes.expandAll', scope: 'stage', label: 'Unfold every group', icon: ChevronsUpDown, placement: ['strip'], when: () => hasStage() && lanesOf(st().current).collapsed.length > 0,
+    run: () => st().layoutLanes((d) => withLanes(d, { collapsed: [] })) },
+  { id: 'stage.lanes.showHidden', scope: 'stage', label: 'Show every hidden lane', icon: Eye, placement: ['strip'], when: () => hasStage() && lanesOf(st().current).hidden.length > 0,
+    run: () => st().layoutLanes((d) => withLanes(d, { hidden: [] })) },
   { id: 'stage.anim.removeKey', scope: 'stage', label: 'Remove the keys at this frame', icon: X, keys: 'Alt+Shift+K', placement: ['strip', 'context'], when: () => hasStage() && st().keyedFrames().includes(st().frame), run: () => st().removeKeyAt(st().frame) },
   { id: 'stage.clip.guide', scope: 'stage', label: 'Render the sequence', icon: Layers, placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !st().rendering, run: () => void st().renderGuide() },
   { id: 'stage.clip.animate', scope: 'stage', label: 'Render clip', icon: Clapperboard, placement: ['panel', 'context'], when: () => hasStage() && !!st().activeCamera() && !!st().shotStart && !st().rendering && !!st().clipCaps(),

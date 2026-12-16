@@ -33993,6 +33993,9 @@
             "title": "Keyframes",
             "type": "object"
           },
+          "lanes": {
+            "$ref": "#/components/schemas/StageLanes"
+          },
           "length": {
             "default": 0,
             "minimum": 0.0,
@@ -34099,6 +34102,7 @@
           "ambient",
           "sketch",
           "view_layers",
+          "lanes",
           "group_id",
           "revision",
           "created_at",
@@ -34448,6 +34452,42 @@
           }
         },
         "title": "StageCreate",
+        "type": "object"
+      },
+      "StageLanes": {
+        "description": "D247: the timeline's lanes as the author left them — lanes hidden (their keys still play), groups collapsed to one summary row, and\nempty lanes the author added (a thing's clips, skeleton or a property, before it has keys). Ids are the timeline's lane and group ids.",
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 400,
+            "title": "Added",
+            "type": "array"
+          },
+          "collapsed": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 400,
+            "title": "Collapsed",
+            "type": "array"
+          },
+          "hidden": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 400,
+            "title": "Hidden",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hidden",
+          "collapsed",
+          "added"
+        ],
+        "title": "StageLanes",
         "type": "object"
       },
       "StageList": {

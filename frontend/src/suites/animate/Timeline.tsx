@@ -10,7 +10,9 @@ import { deltaFrames, frameAt, pct, ticks, type Span } from './timelineMath'
 import './timeline.css'
 
 export interface TLBar { id: string; from: number; to: number; label?: ReactNode; title?: string; className?: string; style?: CSSProperties; drag?: boolean; data?: Record<string, string> }
-export interface TLKey { frame: number; title?: string; className?: string }
+export interface TLKey { frame: number; title?: string; className?: string
+  /** D247: a folded group's tick — a click goes to its frame; never dragged, no menu. */
+  fixed?: boolean }
 export interface TLMarker { frame: number; glyph: string; title: string; className?: string; onClick?: () => void }
 export interface TLRow {
   id: string; label: ReactNode; title?: string; selected?: boolean; className?: string; data?: Record<string, string>
@@ -142,7 +144,10 @@ export function Timeline({ className = '', span, fps, frame, onSeek, work, rows,
                 </div>
               )
             })}
-            {r.keys?.map((k) => (
+            {r.keys?.map((k) => k.fixed ? (
+              <i key={k.frame} className={`tl-key key-mark fixed${k.frame === frame ? ' here' : ''}${k.className ? ` ${k.className}` : ''}`} style={{ left: pct(k.frame, span) }} title={k.title ?? `frame ${k.frame}`}
+                onPointerDown={(e) => { if (e.button !== 0) return; e.stopPropagation(); onSeek(k.frame) }} />
+            ) : (
               <i key={k.frame} className={`tl-key key-mark${k.frame === frame ? ' here' : ''}${k.className ? ` ${k.className}` : ''}${onKeyDrag ? ' draggable' : ''}`} style={{ left: pct(keyAt(r.id, k.frame), span) }} title={k.title ?? `key at frame ${k.frame}`}
                 onPointerDown={(e) => grab(e, { kind: 'key', row: r.id, frame: k.frame, x0: e.clientX, dx: 0, width: width(e) })} {...handlers}
                 onContextMenu={onKeyMenu ? (e) => { e.preventDefault(); e.stopPropagation(); onKeyMenu(e, r.id, k.frame) } : undefined} />

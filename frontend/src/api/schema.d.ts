@@ -19913,6 +19913,7 @@ export interface components {
             keyframes: {
                 [key: string]: unknown;
             };
+            lanes: components["schemas"]["StageLanes"];
             /**
              * Length
              * @default 0
@@ -20087,6 +20088,19 @@ export interface components {
              * @default Stage
              */
             name?: string;
+        };
+        /**
+         * StageLanes
+         * @description D247: the timeline's lanes as the author left them — lanes hidden (their keys still play), groups collapsed to one summary row, and
+         *     empty lanes the author added (a thing's clips, skeleton or a property, before it has keys). Ids are the timeline's lane and group ids.
+         */
+        StageLanes: {
+            /** Added */
+            added: string[];
+            /** Collapsed */
+            collapsed: string[];
+            /** Hidden */
+            hidden: string[];
         };
         /**
          * StageList

@@ -7351,3 +7351,49 @@ test("gap words (WG1, D245): a clip from pictures held at frames has a line for 
   const r = plan.nodes.find((n) => n.id === 'clip')?.recipe
   if (r) expect(r.prompt_text).toBe(`A woman ${tag}. First, she rises slowly. Then, she points at the door.`)
 })
+
+test('lanes on Clay\'s timeline (D247): a figure\'s group with its lanes, a skeleton lane added from Lanes ▾ and keyed, the group folded into one row, a lane hidden and shown, deleted with its keys after asking', async ({ page }) => {
+  await clayShot(page, 'Lanes test')
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  const who = await addCharacter(page)                                                           // a figure, selected (U18)
+  type Doc = { name: string; objects: { id: string; kind: string }[]; keyframes: { objects: Record<string, { frame: number }[]>; skeleton?: Record<string, { frame: number }[]> }
+    lanes: { hidden: string[]; collapsed: string[]; added: string[] } }
+  const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Lanes test')!
+  await expect.poll(async () => (await doc()).objects.find((o) => o.kind === 'mannequin')?.id ?? null, { timeout: 10_000 }).not.toBeNull()
+  const fid = (await doc()).objects.find((o) => o.kind === 'mannequin')!.id
+  const tl = page.locator('.stage-timeline')
+  await expect(tl.locator(`.tl-row[data-row="obj:${fid}"]`)).toContainText(who.name)            // one lane: one row, named by the figure
+  // a skeleton lane added for the selected figure, from the timeline's Lanes ▾
+  await tl.locator('button[aria-label="Lanes"]').click()
+  await page.locator('.ctx-menu .item.sub', { hasText: `Add a lane for ${who.name}` }).hover()
+  await page.locator('.ctx-menu button.item', { hasText: `${who.name} · skeleton` }).click()
+  await expect.poll(async () => (await doc()).lanes?.added ?? [], { timeout: 10_000 }).toEqual([`skl:${fid}`])
+  const head = tl.locator(`.tl-row[data-row="grp:g:${fid}"]`)
+  await expect(head).toContainText(who.name)                                                    // now a header with its lanes under it
+  await expect(tl.locator(`.tl-row.tl-sub[data-row="obj:${fid}"]`)).toContainText('pose & place')
+  const skl = tl.locator(`.tl-row.tl-sub[data-row="skl:${fid}"]`)
+  await skl.locator('.tl-keybtn').click()                                                       // the empty lane's own ◆: World's skeleton keyed here
+  await expect.poll(async () => ((await doc()).keyframes.skeleton?.[fid] ?? []).map((k) => k.frame), { timeout: 10_000 }).toEqual([0])
+  // folded into one row: its ticks the lanes' keys, the lanes gone; kept with the scene
+  await head.locator('.tl-fold').click()
+  await expect(tl.locator(`.tl-row.tl-sub[data-row="skl:${fid}"]`)).toHaveCount(0)
+  await expect(head.locator('.tl-key.summary')).toHaveCount(1)
+  await expect.poll(async () => (await doc()).lanes?.collapsed ?? [], { timeout: 10_000 }).toEqual([`g:${fid}`])
+  await page.screenshot({ path: 'node_modules/.e2e/d247-folded.png' })
+  await head.locator('.tl-fold').click()
+  // hidden from its right-click; Lanes ▾ names it and shows it again
+  await skl.locator('.tl-label').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Hide the lane' }).click()
+  await expect(skl).toHaveCount(0)
+  await tl.locator('button[aria-label="Lanes · 1 hidden"]').click()
+  await page.locator('.ctx-menu button.item', { hasText: `Show ${who.name} · skeleton` }).click()
+  await expect(skl).toBeVisible()
+  await page.screenshot({ path: 'node_modules/.e2e/d247-lanes.png' })
+  // deleted with its keys, after asking
+  await skl.locator('.tl-label').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Delete the lane and its keys…' }).click()
+  await page.locator('.modal.ask button.danger', { hasText: 'Delete' }).click()
+  await expect.poll(async () => ((await doc()).keyframes.skeleton?.[fid] ?? []).length, { timeout: 10_000 }).toBe(0)
+  await expect(skl).toHaveCount(0)
+  await expect(tl.locator(`.tl-row[data-row="obj:${fid}"]`)).toContainText(who.name)            // one lane again: one row
+})

@@ -383,6 +383,8 @@ interface StageState {
   destroy: () => Promise<void>
   /** Apply a document edit (undoable) and save. */
   apply: (fn: (doc: StageDoc) => StageDoc, label: string) => void
+  /** D247: the timeline's lanes laid out (folded, hidden, added) — saved with the scene, not an undo step. */
+  layoutLanes: (fn: (doc: StageDoc) => StageDoc) => void
   undoEdit: () => void
   redoEdit: () => void
   select: (id: string | null) => void
@@ -624,7 +626,7 @@ export const sketchOf = (d: StageDoc): SketchLayer[] => ((d as { sketch?: Sketch
  *  (V86). The whole snapshot came back before: after a render, Ctrl+Z of an earlier edit wiped the passes record on the server. */
 export function undoneTo(snap: StageDoc, cur: StageDoc): StageDoc {
   const objects = snap.objects.map(synced)
-  return { ...snap, passes: cur.passes, group_id: cur.group_id, revision: cur.revision, updated_at: cur.updated_at, objects: objects.every((o, i) => o === snap.objects[i]) ? snap.objects : objects }
+  return { ...snap, passes: cur.passes, group_id: cur.group_id, revision: cur.revision, updated_at: cur.updated_at, lanes: cur.lanes /* D247: an undo never re-shows or re-folds a lane */, objects: objects.every((o, i) => o === snap.objects[i]) ? snap.objects : objects }
 }
 /** review K108: the selection an undo or a redo leaves — a thing or a camera it took away is no longer selected (nor posed); the viewport
  *  dropped it and the Inspector kept it. */
@@ -1264,6 +1266,14 @@ export const useStage = create<StageState>()((set, get) => ({
     set({ current: next, undo: [...get().undo.slice(-63), cur], redo: [] })
     schedule(get, set)
     void label
+  },
+  layoutLanes: (fn) => {
+    const cur = get().current
+    if (!cur) return
+    const next = fn(cur)
+    if (next === cur) return
+    set({ current: next })
+    schedule(get, set)
   },
   undoEdit: () => { const u = get().undo; const cur = get().current; if (!u.length || !cur) return; const doc = undoneTo(u[u.length - 1], cur); set({ current: doc, undo: u.slice(0, -1), redo: [...get().redo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   redoEdit: () => { const r = get().redo; const cur = get().current; if (!r.length || !cur) return; const doc = undoneTo(r[r.length - 1], cur); set({ current: doc, redo: r.slice(0, -1), undo: [...get().undo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },

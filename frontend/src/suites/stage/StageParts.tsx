@@ -10,7 +10,7 @@ import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
 import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
 import type { WordsTarget } from '../../frame/enhanceWords'
-import { Aperture, DiamondPlus, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
+import { Aperture, DiamondPlus, Rows3, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { CommandButton, CommandRow, MenuButton } from '../../frame/CommandButton'
@@ -46,7 +46,7 @@ import { NumField } from './NumField'
 import { applyTemplate, useTemplates, blockMenu, dragBlock, saveRangeAsAnimation } from './blockEdit'
 import { blocksReady, useBlocks, type MotionBlock } from './blocks'
 import { awayStretches, lineSpans } from './tracks'
-import { Timeline as TimelineView, TransportBar, type TLRow } from '../animate/Timeline'
+import { Timeline as TimelineView, TransportBar, type TLBar, type TLRow } from '../animate/Timeline'
 import { keyRuns, stageSpan } from '../animate/timelineMath'
 import { openInWorld, useClay } from '../../ui2/clay/clayStore'
 import { animaticPlan } from './animatic'
@@ -58,7 +58,8 @@ import { StageEngine } from './engine'
 import { CHAINS } from './ik'
 import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
-import { keyable, propKeysOf } from './propKeys'
+import { KEYABLE, keyable, propKeysOf } from './propKeys'
+import { laneRows, lanesOf, withAdded, withCollapsed, withHidden, withoutLane, type Lane, type LaneGroup } from './lanes'
 import { KeyProp, propMenu } from './KeyProp'
 import { CurvesView } from './CurvesView'
 import { canHold, descendsFrom, HAND_LABEL, holders } from './held'
@@ -1095,7 +1096,7 @@ function useLineShot(stageId: string, cameraId: string | null) {
 
 /** U5d: the timeline's read-only rows — the shot's lines (each as long as its voice) and each bound figure's stretches with its back to
  *  the active camera, saying when its character has no back view (right-click: make it in World). */
-function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: number, end: number): TLRow[] {
+function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: number, end: number): Lane[] {
   const shot = useLineShot(current.id, cam?.id ?? null)
   const node = useStory((s) => (shot?.owner_node ? s.flowNodes[shot.owner_node] : undefined))
   const secs = useStory((s) => s.audioSecs)
@@ -1105,7 +1106,7 @@ function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: numb
   useEffect(() => { const ids = (node?.lines ?? []).map((l) => l.audio_asset_id).filter((x): x is string => !!x); if (ids.length) void useStory.getState().loadAudioSecs(ids) }, [node])
   const away = useMemo(() => (cam ? current.objects.filter((o) => o.kind === 'mannequin' && o.visible).map((o) => ({ o, at: awayStretches(current, o.id, cam.id, start, end) })).filter((x) => x.at.length) : []),
     [current, cam, start, end, version])   // eslint-disable-line react-hooks/exhaustive-deps
-  const out: TLRow[] = []
+  const out: Lane[] = []
   const v = shot ? shot.versions.find((x) => x.id === shot.current) ?? shot.versions[0] : null
   const spans = node ? lineSpans(node.lines, secs, v?.range?.start ?? start, current.size.fps || 24) : []
   const who = (id: string | null) => (id ? profiles.find((p) => p.id === id)?.name ?? 'someone' : 'narrator')
@@ -1117,11 +1118,12 @@ function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: numb
   if (node) out.push({ id: 'lines', label: 'Lines', data: { kind: 'lin' }, selected: picked != null,
     title: spans.length ? `${shot?.name}'s lines, one after another from the shot's start, each as long as its voice — a click: its editor; right-click: add one` : 'no lines yet — right-click: add one',
     onSelect: (e) => { const i = lineAt(e); if (i != null) st().selectLine(i) },
-    onMenu: (e) => { e.preventDefault(); const i = lineAt(e)
-      showMenu(e, [...(i != null ? [{ label: `Edit line ${i + 1}`, run: () => st().selectLine(i) },
+    lane: 'lines', empty: !spans.length, main: true, readOnly: true,
+    menuItems: (e): MenuItem[] => { const i = lineAt(e)
+      return [...(i != null ? [{ label: `Edit line ${i + 1}`, run: () => st().selectLine(i) },
         { label: node.lines[i]?.audio_asset_id ? 'Voice it again' : 'Voice it', run: () => void import('../story/storyCommands').then((m) => m.runOnItem({ line: { node: node.id, index: i } }, 'story.flow.voiceLine')) },
         { label: 'Remove the line', danger: true, run: () => { void useStory.getState().patchNode(node.id, { lines: node.lines.filter((_, k) => k !== i) }); st().selectLine(null) } }, sep] : []),
-        { label: 'Add a line', run: addLine }]) },
+        { label: 'Add a line', run: addLine }] },
     bars: spans.map((l) => ({ id: `ln${l.index}`, from: l.from, to: l.to, className: `line${l.estimated ? ' estimated' : ''}${picked === l.index ? ' picked' : ''}`, label: `${who(l.speaker)}: ${l.text}`,
       data: { line: String(l.index) },
       title: `${who(l.speaker)}: “${l.text}” — ${l.seconds.toFixed(1)} s${l.estimated ? ' (not voiced yet: timed by its words)' : ''} — a click: its editor` })) })
@@ -1129,11 +1131,12 @@ function useReadOnlyRows(current: StageDoc, cam: StageCamera | null, start: numb
     const p = o.profile_id ? profiles.find((x) => x.id === o.profile_id) : undefined
     const pv = p ? p.versions.find((x) => x.id === (o.version ?? p.current)) ?? p.versions[0] : undefined
     const noBack = !!p && p.cls === 'character' && !pv?.anim_ref_back_asset_id
-    out.push({ id: `away:${o.id}`, label: `${o.name} · back to camera`, data: { kind: 'away' },
+    out.push({ id: `away:${o.id}`, label: 'back to camera', data: { kind: 'away' },
       bars: at.map(([a, b]) => ({ id: `aw${a}`, from: a, to: b, className: `away${noBack ? ' warn' : ''}`, label: noBack ? 'no back view' : 'back to camera',
         title: `${p?.name ?? o.name} faces away from ${cam!.name} here${noBack ? `, and has no back view — right-click: make it in World` : ''}` })),
-      onMenu: (e) => { e.preventDefault(); showMenu(e, [{ label: `Make ${p?.name ?? o.name}'s back view in World ▸`, disabled: !p || p.cls !== 'character',
-        run: () => { if (!p) return; useStory.getState().selectProfile(p.id, pv?.id ?? null); navigate({ suite: 'story', tab: 'cast' }) } }]) } })
+      lane: 'away', empty: false, readOnly: true,
+      menuItems: () => [{ label: `Make ${p?.name ?? o.name}'s back view in World ▸`, disabled: !p || p.cls !== 'character',
+        run: () => { if (!p) return; useStory.getState().selectProfile(p.id, pv?.id ?? null); navigate({ suite: 'story', tab: 'cast' }) } }] })
   }
   return out
 }
@@ -1166,61 +1169,118 @@ function Timeline() {
       bars: runs.map(([a, b]) => ({ id: `${a}`, from: a, to: b, label: `motion · ${b - a + 1}`, className: 'motion', title: `${b - a + 1} keys frame by frame (a motion clip), frames ${a}–${b}` })),
       keys: singles.map((f) => ({ frame: f, title: `key at frame ${f} — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) }
   }
-  const rows: TLRow[] = []
+  // D247: a group per thing, a lane per kind of key in it — folded, hidden, added and deleted from the lanes' menus; kept with the scene
   const extraRows = useReadOnlyRows(current, cam, start, end)
+  const lanes = lanesOf(current)
+  const added = new Set(lanes.added)
   const wayOf = (ks: { frame: number; ease: string }[] | undefined, f: number) => WAYS.find((x) => x.ease === ks?.find((y) => y.frame === f)?.ease)?.label.toLowerCase() ?? ''   // CV1: the key's way in, in its title
-  if (cam) { const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())   // U5e (04 §3.2): the camera's track, keyed or not
-    cr.keys = cr.keys?.map((kk) => ({ ...kk, title: `key at frame ${kk.frame} (${wayOf(k.camera[cam.id], kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it` }))
-    rows.push(cr) }
-  for (const o of objects) {
-    const r = row(`obj:${o.id}`, o.name, (k.objects[o.id] ?? []).map((x) => x.frame), selected === o.id, () => st().select(o.id), () => st().keyObject(o.id))
-    r.keys = r.keys?.map((kk) => { const ck = (k.objects[o.id] ?? []).find((x) => x.frame === kk.frame)                 // C2 (P8): a correction over a block is a hollow diamond
-      return ck?.correction ? { ...kk, className: 'correction', title: `correction at frame ${kk.frame}: ${correctionWords(ck)} — over the clip, eased in and out; drag: move it; right-click: remove it` }
-        : { ...kk, title: `key at frame ${kk.frame} (${wayOf(k.objects[o.id], kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it` } })
-    // U5 (G8): the figure's clip blocks — the clip and its loops, past the range's end when longer than the shot (the range never moves by itself)
-    r.onMenu = (e) => {                                                           // U5c: a block's own menu, else the track's
-      e.preventDefault()
-      const bid = (e.target as HTMLElement).closest('[data-block]')?.getAttribute('data-block')
-      const around = keysAround(k.objects[o.id], frame)                          // CV1 (D242): a key between two, at the playhead
-      showMenu(e, bid ? blockMenu(o.id, bid) : [{ label: `Save ${o.name}'s motion in the shot's range as an animation…`, run: () => void saveRangeAsAnimation(o.id) },
-        { label: `Key between at frame ${frame}`, items: [0.25, 0.5, 0.75].map((w) => ({ label: `${Math.round(w * 100)} % of the way`, disabled: !around, run: () => st().keyBetween(`obj:${o.id}`, w) })) }])
-    }
-    r.bars = [...(tracks[o.id] ?? []).map((b) => ({ id: `blk:${b.id}`, from: b.start, to: blockEnd(b), className: `block${blockErrors[b.id] ? ' failed' : ''}`, drag: true, data: { block: b.id },
-      label: `${b.source.clip || 'animation'}${b.loops > 1 ? ` ×${b.loops}` : b.loops === 0 ? ' · along its path' : ''}`,
-      title: blockErrors[b.id] ? `${b.source.clip}: ${blockErrors[b.id]}` : `${b.source.clip || 'an animation'}: frames ${b.start}–${blockEnd(b)}${blockEnd(b) > end ? " (past the shot's range)" : ''} — drag to move it, its edges to trim or loop it (Alt: slide the clip in it); right-click: speed, loops, blend, bake, save` })), ...(r.bars ?? [])]
-    const holder = o.parent_joint && o.parent ? current.objects.find((x) => x.id === o.parent) : undefined
-    if (holder) r.bars = [...(r.bars ?? []), { id: 'held', from: start, to: end, className: 'held', label: `in ${holder.name}'s ${o.parent_joint === 'r_hand' ? 'right' : 'left'} hand`,
-      title: `${o.name} is held by ${holder.name} — it moves with the hand (its right-click on the stage: put it down)` }]
-    rows.push(r)
+  const keyTitle = (ks: { frame: number; ease: string }[] | undefined) => (kk: { frame: number }) => `key at frame ${kk.frame} (${wayOf(ks, kk.frame)}) — click: go there; drag: move it; right-click: how it is reached, move it to the playhead or remove it`
+  const groups: LaneGroup[] = []
+  if (cam) {                                                                    // U5e (04 §3.2): the camera's track, keyed or not
+    const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())
+    cr.keys = cr.keys?.map((kk) => ({ ...kk, title: keyTitle(k.camera[cam.id])(kk) }))
+    groups.push({ id: 'g:cam', label: `camera · ${cam.name}`, lanes: [{ ...cr, lane: 'cam', empty: !camKeys.length, main: true }] })
   }
-  for (const o of skeletons) {                                                    // CS3: a skeleton key a diamond, its transition a bar after it
-    const ks = k.skeleton![o.id]
-    const what = (x: { body: unknown; transition: number }) => `${x.body ? 'the body held as it was keyed' : "World's skeleton"}${x.transition ? `, reached over ${x.transition} frames` : ', a cut'}`
-    rows.push({ id: `skl:${o.id}`, label: `${o.name} · skeleton`, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'skl' },
-      bars: ks.filter((x) => x.transition > 0).map((x) => ({ id: `t${x.frame}`, from: x.frame, to: x.frame + x.transition, label: x.body ? '→ held' : '→ World', className: 'transition', title: `frames ${x.frame}–${x.frame + x.transition}: ${what(x)}` })),
-      keys: ks.map((x) => ({ frame: x.frame, title: `skeleton key at frame ${x.frame}: ${what(x)} — right-click: its transition, held or World's, remove it` })) })
+  const skeletonOf = (id: string) => k.skeleton?.[id] ?? []
+  const propsOf = propKeysOf(current)
+  const awayOf = new Map(extraRows.filter((r) => r.id.startsWith('away:')).map((r) => [r.id.slice(5), r]))
+  const things = current.objects.filter((o) => objects.includes(o) || skeletonOf(o.id).length || Object.values(propsOf[o.id] ?? {}).some((ks) => ks.length) || awayOf.has(o.id)
+    || lanes.added.some((a) => a.slice(a.indexOf(':') + 1).split('|')[0] === o.id))
+  for (const o of things) {
+    const ls: Lane[] = []
+    const all = k.objects[o.id] ?? []
+    const poseKeys = all.filter((x) => !(x as { correction?: boolean }).correction), corrections = all.filter((x) => (x as { correction?: boolean }).correction)
+    const figure = o.kind === 'mannequin'
+    if (figure || poseKeys.length || added.has(`obj:${o.id}`) || !(tracks[o.id] ?? []).length && !corrections.length && !skeletonOf(o.id).length && !Object.keys(propsOf[o.id] ?? {}).length) {
+      const r = row(`obj:${o.id}`, figure ? 'pose & place' : 'place', poseKeys.map((x) => x.frame), selected === o.id, () => st().select(o.id), () => st().keyObject(o.id))
+      r.keys = r.keys?.map((kk) => ({ ...kk, title: keyTitle(k.objects[o.id])(kk) }))
+      ls.push({ ...r, lane: 'obj', empty: !poseKeys.length, main: true,
+        menuItems: () => { const around = keysAround(k.objects[o.id], frame)       // CV1 (D242): a key between two, at the playhead
+          return [{ label: `Key between at frame ${frame}`, items: [0.25, 0.5, 0.75].map((w) => ({ label: `${Math.round(w * 100)} % of the way`, disabled: !around, run: () => st().keyBetween(`obj:${o.id}`, w) })) }] } })
+    }
+    if (corrections.length) ls.push({ id: `cor:${o.id}`, label: 'corrections', lane: 'cor', empty: false, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'cor' },
+      keys: corrections.map((ck) => ({ frame: ck.frame, className: 'correction', title: `correction at frame ${ck.frame}: ${correctionWords(ck)} — over the clip, eased in and out; drag: move it; right-click: remove it` })) })
+    // U5 (G8): the figure's clip blocks — the clip and its loops, past the range's end when longer than the shot (the range never moves by itself)
+    const holder = o.parent_joint && o.parent ? current.objects.find((x) => x.id === o.parent) : undefined
+    if ((tracks[o.id] ?? []).length || holder || added.has(`clp:${o.id}`)) {
+      const bars: TLBar[] = (tracks[o.id] ?? []).map((b) => ({ id: `blk:${b.id}`, from: b.start, to: blockEnd(b), className: `block${blockErrors[b.id] ? ' failed' : ''}`, drag: true, data: { block: b.id },
+        label: `${b.source.clip || 'animation'}${b.loops > 1 ? ` ×${b.loops}` : b.loops === 0 ? ' · along its path' : ''}`,
+        title: blockErrors[b.id] ? `${b.source.clip}: ${blockErrors[b.id]}` : `${b.source.clip || 'an animation'}: frames ${b.start}–${blockEnd(b)}${blockEnd(b) > end ? " (past the shot's range)" : ''} — drag to move it, its edges to trim or loop it (Alt: slide the clip in it); right-click: speed, loops, blend, bake, save` }))
+      if (holder) bars.push({ id: 'held', from: start, to: end, className: 'held', label: `in ${holder.name}'s ${o.parent_joint === 'r_hand' ? 'right' : 'left'} hand`,
+        title: `${o.name} is held by ${holder.name} — it moves with the hand (its right-click on the stage: put it down)` })
+      ls.push({ id: `clp:${o.id}`, label: 'clips', lane: 'clp', empty: !(tracks[o.id] ?? []).length, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'clp' }, bars,
+        title: (tracks[o.id] ?? []).length ? undefined : 'no clips yet — drop one from the Library here',
+        menuItems: (e) => { const bid = (e.target as HTMLElement).closest('[data-block]')?.getAttribute('data-block')
+          return bid ? blockMenu(o.id, bid) : [{ label: `Save ${o.name}'s motion in the shot's range as an animation…`, run: () => void saveRangeAsAnimation(o.id) }] } })
+    }
+    const ks = skeletonOf(o.id)
+    if (ks.length || added.has(`skl:${o.id}`)) {                                  // CS3: a skeleton key a diamond, its transition a bar after it
+      const what = (x: { body: unknown; transition: number }) => `${x.body ? 'the body held as it was keyed' : "World's skeleton"}${x.transition ? `, reached over ${x.transition} frames` : ', a cut'}`
+      ls.push({ id: `skl:${o.id}`, label: 'skeleton', lane: 'skl', empty: !ks.length, selected: selected === o.id, onSelect: () => st().select(o.id), data: { kind: 'skl' },
+        onKey: () => st().setSkeletonKey(o.id, { frame, transition: 0, body: null }), keyTitle: `Key World's skeleton for ${o.name} at frame ${frame}`,
+        bars: ks.filter((x) => x.transition > 0).map((x) => ({ id: `t${x.frame}`, from: x.frame, to: x.frame + x.transition, label: x.body ? '→ held' : '→ World', className: 'transition', title: `frames ${x.frame}–${x.frame + x.transition}: ${what(x)}` })),
+        keys: ks.map((x) => ({ frame: x.frame, title: `skeleton key at frame ${x.frame}: ${what(x)} — right-click: its transition, held or World's, remove it` })) })
+    }
+    // K7c (proto03 17 §2.3): each keyed property's lane — its keys as diamonds (moved, removed and eased like any key)
+    const paths = [...new Set([...Object.entries(propsOf[o.id] ?? {}).filter(([, v]) => v.length).map(([p]) => p), ...lanes.added.filter((a) => a.startsWith(`prp:${o.id}|`)).map((a) => a.split('|')[1])])]
+    for (const path of paths) {
+      const kp = keyable(path), pk = propsOf[o.id]?.[path] ?? []
+      if (!kp) continue
+      ls.push({ id: `prp:${o.id}|${path}`, label: kp.label, lane: 'prp', empty: !pk.length, selected: selected === o.id, data: { kind: 'prp' }, onSelect: () => st().select(o.id),
+        onKey: () => st().keyProp(o.id, path), keyTitle: `Key ${o.name}'s ${kp.label} at frame ${frame}`, menuItems: () => propMenu(o.id, path),
+        keys: pk.map((x) => ({ frame: x.frame, title: `${o.name}'s ${kp.label} at frame ${x.frame}: ${String(x.value)} (${x.ease}) — click: go there; drag: move it; right-click: its ease, move it to the playhead or remove it` })) })
+    }
+    const aw = awayOf.get(o.id)                                                   // F42: a figure's back to the camera, marked
+    if (aw) ls.push(aw)
+    if (ls.length) groups.push({ id: `g:${o.id}`, label: o.name, lanes: ls, selected: selected === o.id, onSelect: () => st().select(o.id), onKey: () => st().keyObject(o.id), keyTitle: `Key ${o.name} at frame ${frame}` })
   }
   // K5c (proto03 15): each sketch layer's lane — its keys (each holds until the next), its own key button a copy of the drawing here
-  for (const l of sketchOf(current)) {
-    rows.push({ id: `skt:${l.id}`, label: `sketch · ${l.name}${l.shown ? '' : ' (hidden)'}`, selected: sketchLayer === l.id, data: { kind: 'skt' },
-      onSelect: () => st().setSketchLayer(l.id), onKey: () => st().keySketch(true, l.id), keyTitle: `Key the drawing of ${l.name} at frame ${frame}`,
-      onMenu: (e) => { e.preventDefault(); st().setSketchLayer(l.id); showMenu(e, [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }]) },
-      keys: l.keys.map((x) => ({ frame: x.frame, title: `${l.name}'s key at frame ${x.frame} (${x.strokes.length} stroke${x.strokes.length === 1 ? '' : 's'}; it holds until the next) — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) })
+  const sketches = sketchOf(current)
+  if (sketches.length) groups.push({ id: 'g:skt', label: sketches.length === 1 ? 'sketch' : 'sketches', lanes: sketches.map((l): Lane => ({ id: `skt:${l.id}`, label: `${l.name}${l.shown ? '' : ' (hidden)'}`,
+    lane: 'skt', empty: !l.keys.length, selected: sketchLayer === l.id, data: { kind: 'skt' },
+    onSelect: () => st().setSketchLayer(l.id), onKey: () => st().keySketch(true, l.id), keyTitle: `Key the drawing of ${l.name} at frame ${frame}`,
+    menuItems: () => { st().setSketchLayer(l.id); return [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }] },
+    keys: l.keys.map((x) => ({ frame: x.frame, title: `${l.name}'s key at frame ${x.frame} (${x.strokes.length} stroke${x.strokes.length === 1 ? '' : 's'}; it holds until the next) — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) })) })
+  // U5d (04 §3.2): the open shot's lines, read-only, at their place on the scene's timeline
+  const linesLane = extraRows.find((r) => r.id === 'lines')
+  if (linesLane) groups.push({ id: 'g:lines', label: 'Lines', lanes: [linesLane] })
+  const laneName = new Map<string, string>()
+  for (const g of groups) { laneName.set(g.id, g.label); for (const l of g.lanes) laneName.set(l.id, g.lanes.length === 1 && l.main ? g.label : `${g.label} · ${typeof l.label === 'string' ? l.label : l.lane}`) }
+  const deleteLane = async (l: Lane) => {
+    const name = laneName.get(l.id) ?? l.id
+    if (l.empty) { st().layoutLanes((d) => withAdded(d, l.id, false)); return }
+    if (!(await askConfirm({ title: `Delete ${name}?`, text: 'The lane goes with every key in it (an undo brings them back).', okLabel: 'Delete', danger: true }))) return
+    st().apply((d) => withoutLane(d, l.id), 'delete a lane')
   }
-  // K7c (proto03 17 §2.3): each keyed property's lane — its keys as diamonds (moved, removed and eased like any key)
-  for (const [oid, ps] of Object.entries(propKeysOf(current))) {
-    const o = current.objects.find((x) => x.id === oid)
-    for (const [path, ks] of Object.entries(ps)) {
-      const kp = keyable(path)
-      if (!o || !kp || !ks.length) continue
-      rows.push({ id: `prp:${oid}|${path}`, label: `${o.name} · ${kp.label}`, selected: selected === oid, data: { kind: 'prp' }, onSelect: () => st().select(oid),
-        onKey: () => st().keyProp(oid, path), keyTitle: `Key ${o.name}'s ${kp.label} at frame ${frame}`,
-        onMenu: (e) => { e.preventDefault(); showMenu(e, propMenu(oid, path)) },
-        keys: ks.map((x) => ({ frame: x.frame, title: `${o.name}'s ${kp.label} at frame ${x.frame}: ${String(x.value)} (${x.ease}) — click: go there; drag: move it; right-click: its ease, move it to the playhead or remove it` })) })
-    }
+  const laneMenu = (l: Lane) => (e: React.MouseEvent) => {
+    e.preventDefault()
+    const own = l.menuItems?.(e) ?? []
+    showMenu(e, [...own, ...(own.length ? [sep] : []), { label: 'Hide the lane', run: () => st().layoutLanes((d) => withHidden(d, l.id, true)) },
+      ...(l.readOnly ? [] : [{ label: l.empty ? 'Remove the lane' : 'Delete the lane and its keys…', danger: !l.empty, run: () => void deleteLane(l) }])])
   }
-  // U5d (04 §3.2): the open shot's lines, read-only, at their place on the scene's timeline; F42: a figure's back to the camera, marked
-  for (const r of extraRows) rows.push(r)
+  for (const g of groups) {
+    for (const l of g.lanes) l.onMenu = laneMenu(l)
+    const folded = lanes.collapsed.includes(g.id)
+    g.menu = (e) => { e.preventDefault()
+      showMenu(e, [{ label: folded ? 'Unfold the group' : 'Fold the group into one row', run: () => st().layoutLanes((d) => withCollapsed(d, g.id, !folded)) },
+        { label: 'Hide the group', run: () => st().layoutLanes((d) => withHidden(d, g.id, true)) }]) }
+  }
+  const rows = laneRows(groups, lanes, (g, folded) => <><button type="button" className="tl-fold" aria-label={`${folded ? 'unfold' : 'fold'} ${g.label}`} aria-expanded={!folded}
+    title={folded ? `Unfold ${g.label}'s lanes` : `Fold ${g.label}'s lanes into one row`} onPointerDown={(e) => e.stopPropagation()}
+    onClick={(e) => { e.stopPropagation(); st().layoutLanes((d) => withCollapsed(d, g.id, !folded)) }}>{folded ? '▸' : '▾'}</button><span className="tl-name">{g.label}</span></>)
+  // D247: the timeline's Lanes ▾ — fold or unfold every group, add a lane for the selection, show what is hidden
+  const sel = selected ? current.objects.find((o) => o.id === selected) : undefined
+  const shownIds = new Set(groups.flatMap((g) => g.lanes.map((l) => l.id)))
+  const addable: MenuItem[] = sel ? [
+    ...(!shownIds.has(`clp:${sel.id}`) && sel.kind === 'mannequin' ? [{ label: `${sel.name} · clips`, run: () => st().layoutLanes((d) => withAdded(d, `clp:${sel.id}`, true)) }] : []),
+    ...(!shownIds.has(`skl:${sel.id}`) && sel.kind === 'mannequin' ? [{ label: `${sel.name} · skeleton`, run: () => st().layoutLanes((d) => withAdded(d, `skl:${sel.id}`, true)) }] : []),
+    ...(!shownIds.has(`obj:${sel.id}`) ? [{ label: `${sel.name} · ${sel.kind === 'mannequin' ? 'pose & place' : 'place'}`, run: () => st().layoutLanes((d) => withAdded(d, `obj:${sel.id}`, true)) }] : []),
+    ...KEYABLE.filter((kp) => kp.of(sel) && !shownIds.has(`prp:${sel.id}|${kp.path}`)).map((kp) => ({ label: `${sel.name} · ${kp.label}`, run: () => st().layoutLanes((d) => withAdded(d, `prp:${sel.id}|${kp.path}`, true)) })),
+  ] : []
+  const hiddenIds = lanes.hidden.filter((h) => laneName.has(h))
+  const lanesMenu = (): MenuItem[] => [{ cmd: 'stage.lanes.collapseAll' }, { cmd: 'stage.lanes.expandAll' }, sep,
+    { label: sel ? `Add a lane for ${sel.name}` : 'Add a lane (select a thing first)', disabled: !addable.length, items: addable }, { cmd: 'stage.sketch.layer.add' },
+    ...(hiddenIds.length ? [sep, ...hiddenIds.map((h) => ({ label: `Show ${laneName.get(h)}`, run: () => st().layoutLanes((d) => withHidden(d, h, false)) })), { cmd: 'stage.lanes.showHidden' }] : [])]
   const keyMenu = (e: React.MouseEvent, r: string, f: number) => {
     const skl = r.startsWith('skl:') ? (k.skeleton?.[r.slice(4)] ?? []).find((x) => x.frame === f) : undefined
     const id = r.slice(4)
@@ -1252,16 +1312,20 @@ function Timeline() {
         <MenuButton label="How the key at the playhead is reached" icon={Spline} items={() => WAYS.map((x) => ({ cmd: `stage.anim.way.${x.ease}`, checked: keyRow()?.keys.find((y) => y.frame === frame)?.ease === x.ease }))} />{/* CV1 (D242) */}
         <MenuButton label="Key between the keys around the playhead" icon={DiamondPlus} items={() => [25, 50, 75].map((n) => ({ cmd: `stage.anim.between.${n}` }))} />
         <span className="sep" />
+        <MenuButton label={hiddenIds.length ? `Lanes · ${hiddenIds.length} hidden` : 'Lanes'} icon={Rows3} text items={lanesMenu} />{/* D247 */}
         <CommandButton id="stage.timeline.curves" text active={timelineView === 'curves'} />{/* K7c */}
       </TransportBar>
       {timelineView === 'curves' ? <CurvesView doc={current} span={span} frame={frame} focus={selected} /> : <TimelineView className="stage-tl" span={span} fps={current.size.fps} frame={frame} onSeek={(f) => { st().setPlaying(false); st().setFrame(f) }}
         work={{ from: start, to: end, title: "the clip's range", onChange: (a, b) => st().setRange(a, b) }} rows={rows}
-        onKeyDrag={(r, from, to) => st().moveKey(r, from, to)} onKeyMenu={keyMenu}
-        onBarDrag={(r, bar, mode, delta) => { if (r.startsWith('obj:') && bar.startsWith('blk:')) dragBlock(r.slice(4), bar.slice(4), mode, delta) }}
-        acceptDrop={(p, r) => r.startsWith('obj:') && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))} onDrop={dropOnTrack} />}
+        onKeyDrag={(r, from, to) => st().moveKey(keyRowOf(r), from, to)} onKeyMenu={(e, r, f) => keyMenu(e, keyRowOf(r), f)}
+        onBarDrag={(r, bar, mode, delta) => { if (r.startsWith('clp:') && bar.startsWith('blk:')) dragBlock(r.slice(4), bar.slice(4), mode, delta) }}
+        acceptDrop={(p, r) => (r.startsWith('obj:') || r.startsWith('clp:')) && p.items.some((i) => i.kind === 'preset' && !!clipDrop(i.id))} onDrop={dropOnTrack} />}
     </div>
   )
 }
+
+/** D247: a figure's corrections are its keys (a lane of their own): moved, eased and removed as the figure's keys. */
+const keyRowOf = (r: string): string => (r.startsWith('cor:') ? `obj:${r.slice(4)}` : r)
 
 /** C2 (P10): a clip or a template dropped on a figure's track lands where it was let go. */
 function dropOnTrack(row: string, frame: number, p: DragPayload): void {

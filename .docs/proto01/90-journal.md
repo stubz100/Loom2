@@ -20168,3 +20168,19 @@ fault**. `engine/spikes/e85_clay_keys.py`, out in `engine/spikes/out/e85/`.
 - Reading: KQ4 → LTX-2.3 beats; KQ7 → the clay's depth as a switch; KQ8 → first keys at the cuts; the keys' drawing is the weak link
   (a look-over and Edit before a clip; the close-up's drawing a spike of its own). The author's answers to KQ1–KQ9 owed.
 - Dev hooks for the spike's scene builder: `applyPose(id, preset)` and `keyObject(id)` on the stage's dev hook (StageParts).
+
+## 2026-12-16 18:16 — proto04_keys 06: between the keys (curves in Clay, words for each gap); D241; spike E86 started
+
+The author after E85: all of *From keys*' options with full settings — recorded as **D241** (LTX-2.3 beats or LTX-2.5 guides, the
+author's pick per take, each with its run form and rack; the clay's depth a switch of LTX-2.3's form); KQ4 and KQ7 answered. Then the
+akeytsu idea (curves joining the keys) and words between the keys → **06-curves-and-words.md**:
+
+- Clay today: every figure and camera key is made `ease` (smoothstep — the speed falls to zero at each key) and nothing in the UI changes
+  it; positions go in straight lines, turns are blended one Euler angle at a time, the Curves view (K7c) covers lights and visibility only.
+- Proposed CV1 (smooth and hold keys, quaternion turns under smooth, *Key between ▸*), CV2 (motion trails with key dots and frame
+  ticks, a dot dragged through the pose editor's reach), CV3 (figures in the Curves view with tangent handles); old keys move as before.
+- Words: W1 gap lines joined, W2 a clip per gap chained, W3 LTX-2.3 in the pinned engine's `LTXVContextWindows` with one text per
+  window (`split_conds_to_windows`; the engine's windows carry LTX's key guides). WG0 = spike E86, WG1 = gap words in *From keys*.
+  Questions KQ10–KQ13.
+- E86 (`engine/spikes/e86_gap_words.py`) started on the GPU: E85's two full-figure shots and keys, cases w1 on LTX-2.3 and LTX-2.5,
+  w2, w3, w3c (the windows with one text); E85's case a re-read as w0. Every graph dry-built first; one job at a time.

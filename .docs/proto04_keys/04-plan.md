@@ -11,4 +11,14 @@ Each wave ends usable; each closes with its tests, the full e2e alone, and the r
 | **KY4** | **Keys in the Draft graph**: the keys shown as the graph's nodes (*Frame* → *Redraw* → an edited picture → `key:`), so a key's change makes the take stale and *Render the stale* re-makes only what changed | no | KY3 |
 | **KY5** | **Multishot** (D200, Q33): *Make in one pass ▸* on a range of shots in Episode's cut, the keys placed on the pass's timeline, the screenplay in the run form, windows that meet at cuts, the pass cut back into one take per shot (marked) | yes (rig) | KY3, E85 d–e |
 
+Between the keys (06, the author 2026-12-16):
+
+| Wave | What | GPU | Needs |
+| --- | --- | --- | --- |
+| **CV1** | Smooth through a key (smooth, hold; quaternion turns under smooth), *Key between ▸* | no | — |
+| **CV2** | Motion trails with key dots and frame ticks, a dot dragged through the pose editor's reach | no | CV1 |
+| **CV3** | Curves for figures: place, turn and a joint's angles in the Curves view, tangent handles | no | CV1 |
+| **WG0** | Spike E86 (06 §3): the words of each gap three ways | yes, ≈ 45 min | the author's go (given) |
+| **WG1** | Gap words in *From keys* (W1 for both models; W2/W3 as a switch if E86 says so) | rig | KY2, KY3, E86 |
+
 Then, as the author asked: **D240** (fingers as joints in the pose editor) and **D239** (groups of a scene's things — its design first).

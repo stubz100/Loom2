@@ -280,4 +280,10 @@
 .curves .curves-line { stroke: var(--accent); stroke-width: 1.5; }
 .curves .curves-key { fill: var(--bg1); stroke: var(--accent); stroke-width: 2; cursor: grab; }
 .curves .curves-key.hold { fill: var(--accent); }
+/* CV3 (D244): a smooth key round and filled light; its tangent handles small squares on a thin line */
+.curves .curves-key.smooth { fill: color-mix(in srgb, var(--accent) 35%, var(--bg1)); }
+.curves .curves-tangent { stroke: var(--fg3); stroke-width: 1; pointer-events: none; }
+.curves .curves-tangent-handle { fill: var(--bg1); stroke: var(--fg2); stroke-width: 1.5; cursor: ns-resize; }
+.curves svg[data-testid="figure-curves"] { display: block; border-bottom: 1px solid var(--line); }
+.curves svg { user-select: none; -webkit-user-select: none; }                        /* a drag on the bands selects no label (it cancelled the pointer) */
 .curves .curves-playhead { stroke: var(--fg2); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }

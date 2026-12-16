@@ -20201,3 +20201,23 @@ the figure posed at each frame and restored; a tick every n frames, fading from 
 by the two-bone reach (the hips: the place; the camera: its place), clicked goes to its frame; the figure's right-click *Motion trail ▸*,
 the camera's menu, the Pose section; hidden in every pass. CV3's tangent weights are in the sampling (`tangents` on a key; no UI yet).
 Vitest 987 (12 new), lint clean, the two new e2e scenarios pass alone; full e2e owed with CV3.
+
+## 2026-12-16 19:31 — CV3 (D244) curves for figures and WG1 (D245) gap words built
+
+**CV3**: the Curves view shows the selected figure's (or object's) channels above the keyed properties — place x/y/z, turn, the picked
+joint's three angles — each band Clay's sampled motion (blocks included), each key a handle (sideways: in time; up/down: that channel at
+the key; one undo step). A smooth key gets an in and an out handle: the key's **tangent weights** (`tangents: {in, out}`, 0 flat … 3, 1
+the spline's own), shared by its channels (joints turn as whole rotations). The key's right-click: its way in, flat or reset tangents, go
+to, remove. Found on the way: a drag on the bands selected their labels and the browser's own drag of that selection cancelled the pointer
+(the release never came) — the bands take no selection now, and a drag ends on the window's release or cancel (`FigureCurves.tsx`,
+`figureChannels.ts`, `stage.css`).
+
+**WG1 (D245, KQ13 → W1 as recommended)**: *Picture to clip* gains **words for each gap** — a line for each gap between the start, each
+picture held at a frame and the clip's end, labelled by its frames in the Draft inspector, joined after the clip's words ("First, … Then,
+… Finally, …", `join_gap_words`, the page's `joinGapWords` the same) into the recipe's prompt, so the clip records what the model read;
+the joined words behind the section's ?. *From keys* (KY3) will make this node.
+
+Checks: offline 1180 under full (3 new), the graph tests under open (171); Vitest 994; lint clean; the four audits clean (382 fields, 0
+owed); API contract regenerated (no change of shape). The full e2e 138/138 alone (with CV1–CV3, before WG1); with WG1 the Draft scenarios
+14/15 twice — a different one each time (*the Library's groups*, *World's Look and Sketches*), each passing alone: flakes, noted; the new
+*gap words* scenario passes. No GPU job.

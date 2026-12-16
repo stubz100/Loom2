@@ -72,3 +72,10 @@
 /* K8b: a copy of a Library item, and its mark when the item moved on */
 .d-node .d-lib { white-space: nowrap; margin-left: 4px; padding: 0 4px; font-size: 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--fg3); }
 .d-node .d-lib.newer { border-color: var(--accent); color: var(--accent); }
+
+/* D245 (WG1): a line for each gap between the clip's pictures */
+.d-gaps { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.d-gap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.d-gap small { flex: 0 0 auto; color: var(--fg3); font-variant-numeric: tabular-nums; min-width: 56px; }
+.d-gap input { flex: 1 1 auto; min-width: 0; }
+.d-props label[data-prop-label="gap_words"], .d-props .d-gaps { grid-column: 1 / -1; }   /* the lines take the inspector's width */

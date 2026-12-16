@@ -18,6 +18,7 @@ import { matrixOf, transformOf } from './held'
 import { chainOf, clearArms, endsOf, mirrorPins, pinPose, poseContact, type End, type Pins } from './motion/contact'
 import { docFrames, mirrorContacts, portable, resolvePins, toContact, type Contact, type Contacts, type Gaze } from './motion/contacts'
 import { setShellPoints } from './proxy'
+import { withChannel } from './figureChannels'
 import { setShellVersion } from './shellRig'
 import type { Keypoint, WholeBody } from './passes'
 import { instancesOf } from './scatter'
@@ -220,6 +221,10 @@ interface StageState {
   /** CV2: a trail's key dot dragged — the key at `frame` re-posed by the reach (`joints`: the limb's turns) or moved (`pos`: the object's or
    *  the camera's place), one undo step. */
   reachAtKey: (row: string, frame: number, change: { joints?: Record<string, number[]>; pos?: number[] }) => void
+  /** CV3 (D244): a figure's key dragged on the Curves view — moved from `from` to `to` and one channel set to `value` (null: kept), one undo step. */
+  editKeyChannel: (id: string, from: number, to: number, channel: string, value: number | null) => void
+  /** CV3: a smooth key's tangent weight on one side (0 flat … 3; 1 the spline's own), or both reset (`weight` null). */
+  setKeyTangent: (id: string, frame: number, side: 'in' | 'out' | 'both', weight: number | null) => void
   /** A pose edit; AP1b: the pinned hands and feet stay (`moved`: the limb the author turned or dragged, whose pin goes with it; undefined =
    *  read from the joints that changed). */
   setJoints: (id: string, joints: Record<string, number[]>, moved?: Chain | null) => void
@@ -1063,6 +1068,23 @@ export const useStage = create<StageState>()((set, get) => ({
   selectFinger: (bone) => set(bone ? { selectedFinger: bone, selectedJoint: null, posing: true } : { selectedFinger: null }),   // D240
   setTrail: (trail) => set({ trail }),
   setTrailLook: (p) => set({ ...(p.span != null ? { trailSpan: Math.max(0, Math.round(p.span)) } : {}), ...(p.every != null ? { trailEvery: Math.max(1, Math.round(p.every)) } : {}) }),
+  editKeyChannel: (id, from, to, channel, value) => get().apply((d) => {
+    const k = keyframesOf(d), ks = k.objects[id] ?? [], key = ks.find((x) => x.frame === from)
+    if (!key || key.correction) return d
+    const next = { ...(value == null ? key : withChannel(key, channel, Math.round(value * 1000) / 1000)), frame: Math.max(0, Math.round(to)) }
+    return { ...d, keyframes: { ...k, objects: { ...k.objects, [id]: withKey(withoutKey(ks, from), next) } } }
+  }, from !== to ? 'move key' : 'key value'),
+  setKeyTangent: (id, frame, side, weight) => get().apply((d) => {
+    const k = keyframesOf(d)
+    const w = weight == null ? 1 : Math.min(3, Math.max(0, Math.round(weight * 100) / 100))
+    const objects = { ...k.objects, [id]: (k.objects[id] ?? []).map((x) => {
+      if (x.frame !== frame) return x
+      if (weight == null) { const { tangents: _t, ...rest } = x; return rest as ObjectKey }
+      const t = { in: x.tangents?.in ?? 1, out: x.tangents?.out ?? 1 }
+      return { ...x, tangents: side === 'both' ? { in: w, out: w } : { ...t, [side]: w } }
+    }) }
+    return { ...d, keyframes: { ...k, objects } }
+  }, weight == null ? 'reset tangents' : 'tangent'),
   reachAtKey: (row, frame, change) => {
     const at = row.indexOf(':'), kind = row.slice(0, at), id = row.slice(at + 1)
     get().apply((d) => {

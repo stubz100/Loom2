@@ -817,7 +817,29 @@ def _picture_to_clip_props() -> type[BaseModel]:
     fields = {k: (f.annotation, f) for k, f in I2V.model_fields.items() if k not in PICTURE_TO_CLIP_EXCLUDED}
     fields["key_strength"] = (float, Field(1.0, ge=0.0, le=1.0, description="How hard a picture held at its frame holds the clip.",
                                            json_schema_extra={"loom": {"label": "held pictures", "step": 0.05}}))
+    fields["gap_words"] = (list[str], Field(default_factory=list, max_length=GAP_WORDS_MAX,
+                                           description="What happens between each picture and the next, one line a gap (the start, each held picture, the "
+                                                       "clip's end): joined in order after the clip's words — the model reads \"First, … Then, … Finally, …\". "
+                                                       "Without words between them the model jumps from one picture to the next (E69).",
+                                           json_schema_extra={"loom": {"label": "words for each gap"}}))
     return create_model("PictureToClipProps", __config__=ConfigDict(extra="forbid"), **fields)
+
+
+GAP_WORDS_MAX = 24
+
+
+def join_gap_words(prompt: str, words: list[str]) -> str:
+    """D245 (WG1, E86's W1): the clip's words followed by each gap's line in order — "First, …", "Then, …", the last of three or more
+    "Finally, …"; an empty gap adds nothing, no line at all leaves the words as they were."""
+    lines = [w.strip().rstrip(".").strip() for w in words if w and w.strip()]
+    if not lines:
+        return prompt
+    said = []
+    for i, w in enumerate(lines):
+        lead = "First" if i == 0 else "Finally" if i == len(lines) - 1 and len(lines) > 2 else "Then"
+        said.append(f"{lead}, {w[0].lower()}{w[1:]}." if len(lines) > 1 else f"{w[0].upper()}{w[1:]}.")
+    base = (prompt or "").strip()
+    return f"{base} {' '.join(said)}".strip()
 
 
 PictureToClipProps = _picture_to_clip_props()
@@ -829,8 +851,9 @@ def _to_clip_prepare(ctx: Ctx, p: Any, inputs: dict[str, Value], here: Path) -> 
 
 
 def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
-    r = p.model_dump(exclude={"key_strength"})
+    r = p.model_dump(exclude={"key_strength", "gap_words"})
     r.update({"kind": "i2v", "start_asset": prepared["start"], "end_asset": prepared.get("end")})
+    r["prompt_text"] = join_gap_words(r.get("prompt_text") or "", p.gap_words)          # D245: the words of each gap, as the model reads them
     keys = [(f, a) for f, a in sorted((prepared.get("keys") or {}).items()) if 0 < f < p.frames]
     if keys:
         r["beats"] = [{"frame": f, "asset_id": a, "strength": p.key_strength} for f, a in keys]
@@ -1260,4 +1283,4 @@ def props_key(node: Node) -> str:
 
 
 __all__ = ["KINDS", "Backend", "Ctx", "NodeKind", "animate_figure_recipes", "at_frame", "keyable_props", "value_at", "with_keys", "clip_from_depth_recipe", "figure_recipe", "guided_size", "matte_recipe", "props_of", "props_key",
-           "redraw_recipe", "still_size", "picture_to_clip_recipe", "seq_len"]
+           "redraw_recipe", "still_size", "picture_to_clip_recipe", "seq_len", "join_gap_words"]

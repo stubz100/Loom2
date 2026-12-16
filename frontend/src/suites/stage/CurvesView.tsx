@@ -7,6 +7,8 @@ import { showMenu } from '../../frame/ContextMenu'
 import { sep } from '../../frame/commands'
 import { keyable, propKeysOf, valueAt, type PropEase, type PropKey } from './propKeys'
 import { st } from './stageStore'
+import { FigureCurves } from './FigureCurves'
+import { keyframesOf } from './anim'
 
 const LABEL_W = 150, BAND = 56, PAD = 8
 
@@ -51,10 +53,12 @@ export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: r
         checked: key.ease === ease, run: () => st().setPropEase(band.id, band.path, key.frame, ease) }))]),
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(`prp:${band.id}|${band.path}`, key.frame) }])
   }
-  if (!bands.length) return <div className="curves-empty w-empty" data-testid="curves">No property is keyed yet — a property's ◇ in the Inspector keys it here</div>
+  const figureKeyed = !!focus && (keyframesOf(doc).objects[focus] ?? []).some((k) => !k.correction)   // CV3 (D244): the selection's own channels first
+  if (!bands.length && !figureKeyed) return <div className="curves-empty w-empty" data-testid="curves" ref={host}>Nothing keyed to show — key the selection, or a property's ◇ in the Inspector</div>
   return (
     <div className="curves" ref={host} data-testid="curves" onPointerDown={(e) => e.stopPropagation()}>
-      <svg width={LABEL_W + w} height={bands.length * BAND} onPointerMove={(e) => {
+      {figureKeyed && <FigureCurves doc={doc} span={span} frame={frame} focus={focus} w={w} />}
+      {bands.length > 0 && <svg width={LABEL_W + w} height={bands.length * BAND} onPointerMove={(e) => {
         if (!drag) return
         const i = bands.findIndex((bb) => `${bb.id}|${bb.path}` === drag.band), band = bands[i]
         const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect()
@@ -89,7 +93,7 @@ export function CurvesView({ doc, span, frame, focus }: { doc: StageDoc; span: r
           )
         })}
         <line x1={x(frame)} x2={x(frame)} y1={0} y2={bands.length * BAND} className="curves-playhead" />
-      </svg>
+      </svg>}
     </div>
   )
 }

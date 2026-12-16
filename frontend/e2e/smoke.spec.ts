@@ -7277,3 +7277,77 @@ test('motion trails (CV2, D243): a figure keyed at two frames shows its right ha
   await page.mouse.click(d0[0], d0[1])
   await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hooks }).__loom2Stage.state().frame)).toBe(0)
 })
+
+test("curves for figures (CV3, D244): a keyed figure's place, turn and joint in the Curves view — a key dragged in value, made smooth from its right-click, its tangent handle dragged (Clay)", async ({ page }) => {
+  await clayShot(page, 'Curves test')
+  await addCharacter(page)
+  type Key = { frame: number; ease: string; transform: { pos: number[] }; tangents?: { in: number; out: number } }
+  type Doc = { name: string; objects: { id: string; kind: string; transform: { pos: number[]; rot: number[]; scale: number[] } }[]; keyframes: { objects: Record<string, Key[]> } }
+  const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === 'Curves test')!
+  type Hooks = { setFrame: (f: number) => void; keyObject: (id: string) => void; select: (id: string) => void; setTransform: (id: string, t: { pos: number[]; rot: number[]; scale: number[] }) => void }
+  await expect.poll(async () => (await doc()).objects.find((o) => o.kind === 'mannequin')?.id ?? null, { timeout: 10_000 }).not.toBeNull()
+  const fid = (await doc()).objects.find((o) => o.kind === 'mannequin')!.id
+  for (const [f, xx] of [[0, 0], [20, 1], [40, 3]] as const) {
+    await page.evaluate(([id, fr, px]) => { const h = (window as unknown as { __loom2Stage: Hooks }).__loom2Stage; h.select(id); h.setFrame(fr); h.setTransform(id, { pos: [px, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }); h.keyObject(id) }, [fid, f, xx] as const)
+  }
+  const keys = async () => (await doc()).keyframes?.objects?.[fid] ?? []
+  await expect.poll(async () => (await keys()).map((k) => `${k.frame}:${k.transform.pos[0]}`), { timeout: 10_000 }).toEqual(['0:0', '20:1', '40:3'])
+  const tl = page.locator('.stage-timeline')
+  await tl.locator('button', { hasText: /^Curves$/ }).click()
+  const fc = page.locator('[data-testid="figure-curves"]')
+  await expect(fc.locator('[data-band]')).toHaveCount(4)                                          // place x, y, z and the turn (no joint picked)
+  const band = fc.locator('[data-band="pos.0"]')
+  // the keys at 20 and 40 made smooth from their right-click
+  for (const f of [20, 40]) {
+    await band.locator(`circle[data-key="${f}"]`).click({ button: 'right' })
+    await page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' }).click()
+  }
+  await expect.poll(async () => (await keys()).map((k) => k.ease), { timeout: 10_000 }).toEqual(['ease', 'smooth', 'smooth'])
+  // the key at 20 dragged up in value
+  const k20 = (await band.locator('circle[data-key="20"]').boundingBox())!
+  await page.mouse.move(k20.x + k20.width / 2, k20.y + k20.height / 2); await page.mouse.down()
+  await page.mouse.move(k20.x + k20.width / 2, k20.y + k20.height / 2 - 12, { steps: 4 }); await page.mouse.up()
+  await expect.poll(async () => (await keys()).find((k) => k.frame === 20)?.transform.pos[0] ?? 1, { timeout: 10_000 }).toBeGreaterThan(1.05)
+  // its out handle dragged down: the motion leaves it less steeply (a weight under 1)
+  const h = band.locator('rect[data-tangent="20:out"]')
+  await expect(h).toBeVisible()
+  const hb = (await h.boundingBox())!
+  await page.screenshot({ path: 'node_modules/.e2e/cv3-curves.png' })
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await page.mouse.down()
+  await expect(fc).toHaveAttribute('data-drag', 'tan')
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + 6, { steps: 4 }); await page.mouse.up()
+  await expect(fc).toHaveAttribute('data-drag', '')
+  await expect.poll(async () => (await keys()).find((k) => k.frame === 20)?.tangents?.out ?? 1, { timeout: 10_000 }).toBeLessThan(0.95)
+})
+
+test("gap words (WG1, D245): a clip from pictures held at frames has a line for each gap — saved on the node, joined in order into what the model reads (Clay's Draft)", async ({ page }) => {
+  const tag = Date.now().toString(36)
+  const pic = await freePicture(tag)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Gaps ${tag}`, scene: 'new' })
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  await page.locator('[data-testid="draft-none"] button', { hasText: 'Empty' }).click()
+  await expect(page.locator('[data-testid="draft-empty-graph"]')).toBeVisible()
+  const shot = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
+  const gid = shot.versions[0].draft_graph_id!
+  const g = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  await api('PUT', `/graphs/${gid}`, { base: g.revision, graph: { ...g, nodes: [
+    { id: 'still', kind: 'picture_asset', props: { asset_id: pic } },
+    { id: 'mid', kind: 'picture_asset', props: { asset_id: pic } },
+    { id: 'clip', kind: 'picture_to_clip', props: { model_id: caps.defaults.i2v, frames: 97, prompt_text: `A woman ${tag}.` },
+      inputs: { start: { node: 'still', out: 'out' }, 'key:40': { node: 'mid', out: 'out' } } },
+  ] } })
+  await page.locator('[data-testid="draft-stack"] .d-item[data-id="clip"]').click()
+  const gaps = page.locator('[data-testid="draft-inspector"] [data-testid="gap-words"]')
+  await expect(gaps.locator('.d-gap')).toHaveCount(2)
+  await expect(gaps.locator('.d-gap small')).toHaveText(['0 → 40', '40 → 96'])
+  await gaps.locator('input[data-gap="0"]').fill('she rises slowly'); await gaps.locator('input[data-gap="0"]').blur()
+  await gaps.locator('input[data-gap="1"]').fill('she points at the door.'); await gaps.locator('input[data-gap="1"]').blur()
+  const props = async () => (await api<{ nodes: { id: string; props: Record<string, unknown> }[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'clip')?.props
+  await expect.poll(async () => (await props())?.gap_words, { timeout: 10_000 }).toEqual(['she rises slowly', 'she points at the door.'])
+  await page.screenshot({ path: 'node_modules/.e2e/wg1-gap-words.png' })
+  // the plan's recipe for the clip reads the joined words (what the model is sent)
+  const plan = await api<{ nodes: { id: string; recipe?: { prompt_text?: string } | null }[] }>('GET', `/graphs/${gid}/plan`)
+  const r = plan.nodes.find((n) => n.id === 'clip')?.recipe
+  if (r) expect(r.prompt_text).toBe(`A woman ${tag}. First, she rises slowly. Then, she points at the door.`)
+})

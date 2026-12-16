@@ -92,11 +92,11 @@ What it says:
 
 | Wave | What | GPU | Needs |
 | --- | --- | --- | --- |
-| **CV1** | Smooth through a key (smooth, hold; quaternion turns under smooth; the way in on the diamond, the Inspector and the toolbar), *Key between ▸* | no | — |
-| **CV2** | Motion trails: a joint's path with key dots and frame ticks, a dot dragged through the pose editor's reach; the trail's rack | no | CV1 (the sampling it draws) |
-| **CV3** | Curves for figures: a figure's place, turn and a joint's angles in the Curves view, tangent handles on smooth keys | no | CV1 |
+| **CV1** | Smooth through a key (smooth, hold; quaternion turns under smooth; the way in on the diamond, the Inspector and the toolbar), *Key between ▸* | no | **built** (D242) — the way in on the diamond and the toolbar |
+| **CV2** | Motion trails: a joint's path with key dots and frame ticks, a dot dragged through the pose editor's reach; the trail's rack | no | **built** (D243) — brightness and ticks as two selectors (display, not a calculation) |
+| **CV3** | Curves for figures: a figure's place, turn and a joint's angles in the Curves view, tangent handles on smooth keys | no | **built** (D244) — a key's tangent weights shared by its channels |
 | **WG0** | Spike E86 (§3): W1–W3 on E85's shots | yes, 50 min, one job at a time | **done 2026-12-16**: W1 only (§3 results) |
-| **WG1** | Gap words in *From keys*: each gap's line on the shot's keys, joined (W1) for both models; W2 and/or W3 offered as a switch of the run form if E86 says so | rig (KY3's) | KY2, KY3, E86 |
+| **WG1** | Gap words in *From keys*: each gap's line on the shot's keys, joined (W1) for both models; W2 and/or W3 offered as a switch of the run form if E86 says so | rig (KY3's) | **built 2026-12-16** (D245) on *Picture to clip* — W1 only; the keys' own record (KY2) will carry the lines |
 
 ## 5. Questions (added to 05)
 
@@ -105,4 +105,4 @@ What it says:
 | **KQ10** | **The way in for a new key.** | (a) smooth; (b) ease, as today; (c) the last way picked | (a): keys stop being stops; old keys keep theirs |
 | **KQ11** | **Which joints get a trail.** | (a) the picked joint only; (b) hands, feet and hips at once; (c) the author's pick per figure, kept | (a) by default, (c) from the Pose section |
 | **KQ12** | **Curves for figures before or after the trails.** | (a) CV2 then CV3; (b) CV3 first | (a): the trail is where a bad gap is seen; the curve is where it is fine-tuned |
-| **KQ13** | **The words' way** (after E86). | W1 only; W1 + W2; W1 + W3; all three | **W1 only** (E86: words don't smooth LTX-2.3; W2 drifts the action, W3's windows break frames) |
+| **KQ13** ✓ D245 | **The words' way** (after E86). — *taken as recommended with the author's go for WG1: W1 only* | W1 only; W1 + W2; W1 + W3; all three | **W1 only** (E86: words don't smooth LTX-2.3; W2 drifts the action, W3's windows break frames) |

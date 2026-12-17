@@ -40,7 +40,7 @@ def test_the_detail_graph_checks_against_the_engine(tmp_path: Path, object_info:
     from loom2.recipes import LayerPass
     from loom2.roster import ROSTER_BY_ID, Roster
     spec = registry.get("ltx25-distilled-bf16")
-    assert spec is not None and spec.recipes.detail == "ltx25-ic-lora-pixel" and spec not in registry.video_specs()   # not a panels' video model
+    assert spec is not None and spec.recipes.detail == "ltx25-ic-lora-pixel" and spec in registry.video_specs()   # D249 (KY3b): also an image-to-video model now (D206 had it out of the panels)
     root = tmp_path / "models"
     for rid in spec.weights():
         e = ROSTER_BY_ID[rid]

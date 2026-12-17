@@ -50,6 +50,7 @@ class Sampling(Strict):
     model_shift: float | None = None               # the model's constant shift (shown in Generate · Advanced)
     cfg_fixed: bool = False                        # CFG stays at `cfg` although the model is not distilled (dev is guidance-distilled)
     cfg_note: str | None = None                    # why, or how to use it — the panel's hint next to CFG
+    sigmas: str | None = None                      # D249: a distilled video model's fixed schedule (ManualSigmas) instead of LTXVScheduler (LTX-2.5)
     prompt_prefix: str | None = None               # D91: the system prompt the positive CLIPTextEncode text starts with (Lumina 2's "<Prompt Start>")
 
 

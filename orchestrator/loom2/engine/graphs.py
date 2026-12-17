@@ -160,6 +160,13 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
         steps = recipe.steps or p.steps
         out |= {"steps": steps, "turbo": p.turbo, "sound": bool(spec.video and spec.video.sound),
                 "label": f"{spec.label.split(' · ')[0]} · {steps} steps{', turbo' if p.turbo else ''}"}
+    elif spec.graph == "ltx25":                                       # D249: its own schedule — the steps are its sigmas', not the form's
+        steps = len([x for x in (spec.sampling.sigmas or "").split(",") if x.strip()]) - 1 or p.steps
+        if recipe.steps is not None and recipe.steps != steps:
+            raise FieldError("steps", recipe.steps, [steps], f"{spec.short or spec.label} runs its own {steps}-step schedule")
+        if recipe.shift is not None:
+            raise FieldError("shift", recipe.shift, [], f"{spec.short or spec.label} takes no shift (its schedule is fixed)")
+        out |= {"steps": steps, "shift": None, "label": f"{spec.label.split(' · ')[0]} · {steps} steps (its schedule)"}
     else:
         steps = recipe.steps or p.steps
         out |= {"steps": steps, "shift": recipe.shift, "label": f"{spec.label.split(' · ')[0]} · {steps} steps"}
@@ -356,14 +363,18 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         g["11"] = {"class_type": "VAEDecode", "inputs": {"samples": ["10", 0], "vae": ["3", 0]}}
         out_node = "12"
         g[out_node] = {"class_type": "SaveImage", "inputs": {"images": ["11", 0], "filename_prefix": out_prefix}}
-    else:
+    else:                                                              # LTX: LTX-2.3 (D9) — and LTX-2.5 on the same chain (D249, E68e/E69)
+        ltx25 = spec.graph == "ltx25"
         _, unet = roster.require(spec.id)
         _, te1 = roster.require(roles.te.default)
-        _, te2 = roster.require(roles.extra["projection"])
         _, vvae = roster.require(roles.vae)
         _, avae = roster.require(roles.extra["audio_vae"])
-        g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}}
-        g["2"] = {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": te1, "clip_name2": te2, "type": "ltxv"}}
+        g["1"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": spec.sampling.weight_dtype if ltx25 else "default"}}
+        if ltx25:                                                      # its one encoder carries its projection
+            g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te1, "type": "ltxv", "device": "default"}}
+        else:
+            _, te2 = roster.require(roles.extra["projection"])
+            g["2"] = {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": te1, "clip_name2": te2, "type": "ltxv"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vvae}}
         g["99"] = {"class_type": "VAELoader", "inputs": {"vae_name": avae}}      # core 0.38: the joint AV latent needs an audio VAE even for silent clips (E5)
         g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.prompt_text, "clip": ["2", 0]}}
@@ -413,8 +424,11 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         g["13"] = {"class_type": "LTXVConcatAVLatent", "inputs": {"video_latent": lat, "audio_latent": ["12", 0]}}
         g["14"] = {"class_type": "BasicGuider", "inputs": {"model": model_link, "conditioning": pos}}
         g["15"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
-        g["16"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}}
-        g["17"] = {"class_type": "LTXVScheduler", "inputs": {"steps": ep["steps"], "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "terminal": 0.1, "latent": ["13", 0]}}
+        g["16"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": spec.sampling.sampler if ltx25 else "euler"}}
+        if ltx25 and spec.sampling.sigmas:                             # D249: its distilled schedule (E68e)
+            g["17"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": spec.sampling.sigmas}}
+        else:
+            g["17"] = {"class_type": "LTXVScheduler", "inputs": {"steps": ep["steps"], "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "terminal": 0.1, "latent": ["13", 0]}}
         g["18"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["15", 0], "guider": ["14", 0], "sampler": ["16", 0], "sigmas": ["17", 0], "latent_image": ["13", 0]}}
         g["19"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["18", 0]}}
         g["20"] = {"class_type": "LTXVCropGuides", "inputs": {"positive": pos, "negative": neg, "latent": ["19", 0]}}

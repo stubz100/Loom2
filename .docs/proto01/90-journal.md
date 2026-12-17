@@ -20310,3 +20310,13 @@ owed); API contract regenerated (no change of shape). The full e2e 138/138 alone
 - `scene_sequence` (*Scene sequence*; `sequence` depth | pose): the shot's camera's sequence as last rendered (the graph's own shot); when a part of the blocking changed since, the node names it ("the blocking changed since the depth sequence was rendered (camera)") and refuses until it is rendered again; its salt is the sequence and the changed parts, so the clip after it turns stale with the blocking. A sequence from before the stamps runs, noted. Every animation lane (camera, figures, skeleton, properties, clips) reaches the model through it. *From keys, with the clay's depth* makes it (no copied sequence).
 - Page: Draft's *Render the stale* reads the plan fresh (a scene edit changes no graph), renders each scene sequence the blocking moved past in Clay first (the shot's scene loaded; else it says so), then runs.
 - Tests: `test_scene_sequence_ky4c.py` (the stamps kept, current → no word; the camera moved → named, the node's and the clip's fingerprints change; rendered again → current); the From keys starter test; offline 1196 (full) and 318 under open; Vitest 1003; lint and the four audits clean; full e2e 144/144 alone (the From keys scenario now moves the camera and *Render the stale* renders the depth again before it runs). No GPU job.
+
+## 2026-12-17 20:27 — D251: multishot's form (KY5) answered; spike E88 started
+
+The author accepted the recommendations for KY5 (proto04_keys 05) and asked for the weaker inner keys to be measured: **KQ8** only each
+shot's first key at its cut (E85 e), the inner keys at a lower strength measured first; **KQ6** up to 4 shots / 10 s a pass, windows meeting
+at a cut, the split shown before the run; **KQ9** the pass starts in Episode's cut on a selected range; Q33 (a) each piece starts from the
+shot's first key, (d) the screenplay joined from the shots' descriptions and gap words, editable. Recorded as D251 (Q33 answered).
+Spike E88 (`engine/spikes/e88_weak_inner_keys.py`) runs E85's three shots in one LTX-2.5 pass with the first keys at full strength and
+the inner keys at 0.3 (w3), 0.6 (w6), and the middle keys at 1.0 with no last key (m10); one job at a time.
+

@@ -33019,6 +33019,25 @@
             "title": "Passes",
             "type": "object"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "pictures": {
+            "items": {
+              "$ref": "#/components/schemas/ShotKeyPicture"
+            },
+            "maxItems": 32,
+            "title": "Pictures",
+            "type": "array"
+          },
           "size": {
             "anyOf": [
               {
@@ -33074,9 +33093,24 @@
           "stamp",
           "source",
           "sketch_layer",
-          "taken_at"
+          "taken_at",
+          "pictures",
+          "picture"
         ],
         "title": "ShotKey",
+        "type": "object"
+      },
+      "ShotKeyEditOpened": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "ShotKeyEditOpened",
         "type": "object"
       },
       "ShotKeyMove": {
@@ -33091,6 +33125,65 @@
           "frame"
         ],
         "title": "ShotKeyMove",
+        "type": "object"
+      },
+      "ShotKeyPicture": {
+        "description": "D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the\nkey's clay stamp it was made from (a key taken again since leaves it behind its clay).",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "drawn",
+            "enum": [
+              "drawn",
+              "edited"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "made_at": {
+            "title": "Made At",
+            "type": "string"
+          },
+          "stamp": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Stamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "kind",
+          "stamp",
+          "made_at"
+        ],
+        "title": "ShotKeyPicture",
+        "type": "object"
+      },
+      "ShotKeyPictureBody": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "pattern": "^ast_[A-Za-z0-9_]{1,40}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "edited": {
+            "default": false,
+            "title": "Edited",
+            "type": "boolean"
+          }
+        },
+        "title": "ShotKeyPictureBody",
         "type": "object"
       },
       "ShotKeyTake": {
@@ -56502,6 +56595,138 @@
           }
         },
         "summary": "Shot Key Move",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/edit": {
+      "post": {
+        "description": "D246 (KY2): the key opened in Edit — its picture in use (else its clay pass) as the document's layer; the document names the key\n(`meta.shot_key`), so Edit offers *Use as the key's picture and back to Clay*.",
+        "operationId": "shot_key_edit_story_shots__sid__versions__vid__keys__kid__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotKeyEditOpened"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Edit",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/picture": {
+      "post": {
+        "description": "D246 (KY2): the key's picture in use — one of its own versions again, back to its clay (none), or a picture saved from Edit added as\nits newest version (`edited`).",
+        "operationId": "shot_key_picture_story_shots__sid__versions__vid__keys__kid__picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeyPictureBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Picture",
         "tags": [
           "story"
         ]

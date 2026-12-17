@@ -18,6 +18,9 @@ const ed = () => useEditor.getState()
 const hasDoc = () => !!ed().doc
 /** FB3 (D222): the open document came from a Frames session — its session and frame. */
 export const framesOrigin = (): { session: string; frame: number } | null => (ed().doc as unknown as { meta?: { frames?: { session: string; frame: number } } } | null)?.meta?.frames ?? null
+/** D246 (KY2): a shot key opened in Edit — the document names its shot, version, key and frame. */
+export const keyOrigin = (): { shot: string; version: string; key: string; frame: number } | null =>
+  (ed().doc as unknown as { meta?: { shot_key?: { shot: string; version: string; key: string; frame: number } } } | null)?.meta?.shot_key ?? null
 const active = (): Node | null => findNode(ed().doc, ed().activeId)
 const textNode = (): Node | null => { const n = active(); return n && n.kind === 'raster' && n.text ? n : null }   // D154
 const activeRaster = () => { const n = active(); return !!n && n.kind === 'raster' }
@@ -71,6 +74,22 @@ async function putBack(): Promise<void> {
   } catch (e) { useSession.getState().toast(`Put back: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
 }
 
+/** KY2: the document saved as a new version, made the key's picture (its newest version), and the shot's Clay shown again. */
+async function keyBack(): Promise<void> {
+  const o = keyOrigin()
+  if (!o || !ed().doc) return
+  const id = await ed().saveVersion()
+  if (!id) return
+  try {
+    const next = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/keys/{kid}/picture', { params: { path: { sid: o.shot, vid: o.version, kid: o.key } }, body: { asset_id: id, edited: true } }))
+    const { useStory } = await import('../story/storyStore')
+    useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
+    useSession.getState().toast(`The key at frame ${o.frame} now shows this picture`, 'success')
+    const { useClay } = await import('../../ui2/clay/clayStore')
+    await useClay.getState().openShot(o.shot, 'scene')
+  } catch (e) { useSession.getState().toast(`The key's picture: ${(e as { detail?: string }).detail ?? String(e)}`, 'error') }
+}
+
 registerCommands([
   // D72: keys that lived only in useEditKeys. While AI candidates show, 1–4 keep one and Enter keeps the visible one (10 §10); otherwise
   // the digits set the brush opacity (0 = 100 %). Registered first so Enter keeps a candidate before it closes a polygon, as before.
@@ -85,6 +104,8 @@ registerCommands([
   { id: 'edit.undo', scope: 'edit', label: 'Undo', icon: Undo2, keys: 'Ctrl+Z', placement: ['strip', 'context'], when: () => ed().history.length > 0, run: () => ed().undo() },
   { id: 'edit.redo', scope: 'edit', label: 'Redo', icon: Redo2, keys: 'Ctrl+Shift+Z', alt: ['Ctrl+Y'], placement: ['strip', 'context'], when: () => ed().future.length > 0, run: () => ed().redo() },
   // D95 (IM1, UX0 #4): one Save — the document and a new Catalogue version with lineage (Save to Catalogue merged into it); #23 with a Shot
+  { id: 'edit.shotKey.back', scope: 'edit', label: "Use as the key's picture and back to Clay", hint: 'a new version of this picture becomes the shot key\'s picture (its earlier ones stay its versions)', icon: Undo2,
+    placement: ['panel'], when: () => hasDoc() && keyOrigin() !== null, run: () => void keyBack() },
   { id: 'edit.frames.putBack', scope: 'edit', label: 'Put back into Frames', hint: 'this picture, flattened (the reference frames left out), stands for its frame in the Frames session it came from', icon: Undo2,
     placement: ['panel'], when: () => hasDoc() && framesOrigin() !== null, run: () => void putBack() },
   { id: 'edit.save', scope: 'edit', label: 'Save', icon: Save, keys: 'Ctrl+S', placement: ['panel', 'context'], when: hasDoc, hint: 'the document and a new version in the Bin, with lineage; unchanged since the last version: no second one', run: () => void ed().saveVersion() },

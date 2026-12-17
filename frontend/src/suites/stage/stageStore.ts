@@ -271,9 +271,16 @@ interface StageState {
   renderPasses: () => Promise<boolean>
   /** D246 (KY1): a key of the open shot taken at the playhead (or `keyId` taken again at its own frame) — the scene's passes there through
    *  the shot's camera, kept on the shot's version with the clay's stamp. No GPU. */
-  takeShotKey: (keyId?: string) => Promise<boolean>
+  takeShotKey: (keyId?: string, opts?: { frame?: number; sketchLayer?: string }) => Promise<boolean>
   moveShotKey: (keyId: string, frame: number) => Promise<void>
   removeShotKeys: (keyIds: string[] | null) => Promise<void>
+  /** D246 (KY2): keys drawn into pictures by the Still's model and run form — one GPU job each on the queue (none named: every key still
+   *  clay). The picture lands on its key, not as the shot's still. */
+  drawShotKeys: (keyIds: string[] | null) => Promise<number>
+  /** KY2: a key opened in World's Edit (its picture, else its clay); Edit's *Use as the key's picture* brings the result back. */
+  editShotKey: (keyId: string) => Promise<boolean>
+  /** KY2: one of a key's pictures in use again (null: back to its clay). */
+  useShotKeyPicture: (keyId: string, assetId: string | null) => Promise<void>
   generateShot: () => Promise<Job[] | null>
   loadShots: () => Promise<void>
   onAssetCreated: (a: Asset) => void
@@ -1033,7 +1040,7 @@ export const useStage = create<StageState>()((set, get) => ({
       return true
     } catch (e) { s.toast(`Render passes failed: ${(e as ApiError).detail ?? e}`, 'error'); return false } finally { set({ rendering: false }) }
   },
-  takeShotKey: async (keyId) => {
+  takeShotKey: async (keyId, opts) => {
     const s = useSession.getState()
     const cur = get().current, base = get().activeCamera()
     const story = useStory.getState()
@@ -1043,6 +1050,8 @@ export const useStage = create<StageState>()((set, get) => ({
     const old = keyId ? v.keys.find((k) => k.id === keyId) : undefined
     if (keyId && !old) return false
     if (old && old.frame !== get().frame) { set({ playing: false }); get().setFrame(old.frame) }   // taken again at its own frame
+    if (opts?.frame != null && opts.frame !== get().frame) { set({ playing: false }); get().setFrame(opts.frame) }
+    const sketch = opts?.sketchLayer ?? (old?.source === 'sketch' ? old.sketch_layer ?? undefined : undefined)   // KQ5 (D246): a key drawn from a sketch
     if (!get().passRenderer) (await import('./headless')).ensureHeadless()
     const render = get().passRenderer
     if (!render) { s.toast('The scene is not ready to render', 'error'); return false }
@@ -1056,6 +1065,7 @@ export const useStage = create<StageState>()((set, get) => ({
       const cam = sampleDoc(doc, frame).cameras.find((c) => c.id === base.id) ?? base
       const [w, h] = get().shotSize()
       const out = await render(cam, w, h)
+      if (sketch && !out.blobs.sketch) { s.toast(`No sketch drawn at frame ${frame} to take a key from`, 'error'); return false }
       const passes: Record<string, string> = {}
       for (const [name, blob] of Object.entries(out.blobs)) {
         const sha = await sha256Hex(await blob.arrayBuffer())
@@ -1064,7 +1074,7 @@ export const useStage = create<StageState>()((set, get) => ({
       }
       const next = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/keys', { params: { path: { sid: shot.id, vid: v.id } },
         body: { frame, camera_id: base.id, revision: doc.revision, size: out.size, passes, keypoints: out.keypoints as never, legend: out.legend as never,
-          stamp: clayStamp(doc, frame, base.id), key_id: keyId ?? null, source: 'clay', sketch_layer: null } }))
+          stamp: clayStamp(doc, frame, base.id), key_id: keyId ?? null, source: sketch ? 'sketch' : 'clay', sketch_layer: sketch ?? null } }))
       useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
       s.toast(old ? `Shot key at frame ${frame} taken again` : `Shot key taken at frame ${frame}`, 'success')
       return true
@@ -1079,6 +1089,55 @@ export const useStage = create<StageState>()((set, get) => ({
       const next = await unwrap(http.PATCH('/story/shots/{sid}/versions/{vid}/keys/{kid}', { params: { path: { sid: shot.id, vid: v.id, kid: keyId } }, body: { frame: Math.max(0, Math.round(frame)) } }))
       useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
     } catch (e) { useSession.getState().toast(`Move the shot key: ${(e as ApiError).detail ?? e}`, 'error') }
+  },
+  drawShotKeys: async (keyIds) => {
+    const s = useSession.getState()
+    const cur = get().current, story = useStory.getState()
+    const shot = cur ? shotOfStage(story.shots, story.shotId, cur.id, get().activeCamera()?.id ?? null) : null
+    const v = versionOf(shot)
+    if (!cur || !shot || !v) { s.toast('Open a shot in Clay to draw its keys', 'error'); return 0 }
+    const keys = v.keys.filter((k) => (keyIds ? keyIds.includes(k.id) : !k.picture))
+    if (!keys.length) { s.toast(keyIds ? 'No such key' : 'Every key is drawn — a key\'s right-click draws it again', 'info'); return 0 }
+    const sh = get().shot
+    const [width, height] = get().shotSize()
+    let queued = 0
+    for (const k of keys) {                                                       // one job per key: the queue runs them one at a time (D97)
+      const passes = k.source === 'sketch' && k.passes.sketch ? { ...k.passes, clay: k.passes.sketch } : k.passes   // KQ5: drawn from the sketch, not the clay
+      const recipe = { kind: 'stage_shot', frame: k.frame, stage_id: cur.id, camera_id: k.camera_id ?? get().activeCamera()?.id, passes, method: sh.method, model_id: sh.model_id,
+        te_id: stillTe(sh, get().stillModel()), prompt_text: sh.prompt_text, refs: sh.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), mentions: get().figureMentions(), seeds: [0], width, height }
+      try {
+        await unwrap(http.POST('/jobs', { body: { recipe: recipe as never, stage: false, origin: { suite: 'stage', surface: 'shot_key', ref: cur.id, payload: { shot_id: shot.id, version: v.id, key_id: k.id } } } }))
+        queued++
+      } catch (e) { s.toast(`Draw the key at frame ${k.frame}: ${(e as ApiError).detail ?? e}`, 'error'); break }
+    }
+    if (queued) s.toast(`Queued ${queued} key${queued > 1 ? 's' : ''} to draw`, 'success')
+    return queued
+  },
+  editShotKey: async (keyId) => {
+    const cur = get().current, story = useStory.getState()
+    const shot = cur ? shotOfStage(story.shots, story.shotId, cur.id, get().activeCamera()?.id ?? null) : null
+    const v = versionOf(shot), k = v?.keys.find((x) => x.id === keyId)
+    if (!shot || !v || !k) return false
+    try {
+      const r = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/keys/{kid}/edit', { params: { path: { sid: shot.id, vid: v.id, kid: keyId } } }))
+      const [{ useEditor }, { navigate }, { useWorld }] = await Promise.all([import('../edit/editorStore'), import('../../frame/router'), import('../../ui2/world/worldStore')])
+      navigate({ suite: 'generate' })                                            // World's Edit, as a free edit (the Frames bench's way): the key is no entity's picture
+      useWorld.getState().setRail('sketches')
+      useWorld.setState({ mode: 'edit', free: { id: '', home: null, name: `${shot.name} · key at frame ${k.frame}` } })
+      navigate({ suite: 'edit' })
+      await useEditor.getState().openDocument(r.document_id)
+      return true
+    } catch (e) { useSession.getState().toast(`Edit the key: ${(e as ApiError).detail ?? e}`, 'error'); return false }
+  },
+  useShotKeyPicture: async (keyId, assetId) => {
+    const cur = get().current, story = useStory.getState()
+    const shot = cur ? shotOfStage(story.shots, story.shotId, cur.id, get().activeCamera()?.id ?? null) : null
+    const v = versionOf(shot)
+    if (!shot || !v) return
+    try {
+      const next = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/keys/{kid}/picture', { params: { path: { sid: shot.id, vid: v.id, kid: keyId } }, body: { asset_id: assetId, edited: false } }))
+      useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
+    } catch (e) { useSession.getState().toast(`The key's picture: ${(e as ApiError).detail ?? e}`, 'error') }
   },
   removeShotKeys: async (keyIds) => {
     const cur = get().current, story = useStory.getState()

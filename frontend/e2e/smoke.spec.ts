@@ -7442,3 +7442,47 @@ test('shot keys in Clay (KY1, D246): taken at the playhead on their own lane and
   await page.locator('.modal.ask button.danger', { hasText: 'Remove' }).click()
   await expect.poll(async () => (await keys()).map((k) => k.frame), { timeout: 10_000 }).toEqual([0])
 })
+
+test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\'s form draws each clay key by its own job (the picture on its key, not the shot\'s still), Edit the key opens it in World\'s Edit and Use as the key\'s picture brings it back as a new version, an earlier picture used again', async ({ page }) => {
+  const { shot } = await clayShot(page, 'Drawn keys test')
+  await addCharacter(page)
+  type Pic = { asset_id: string; kind: string }
+  type Key = { id: string; frame: number; picture: string | null; pictures: Pic[] }
+  const version = async () => (await api<{ versions: { frame_asset_id: string | null; keys: Key[] }[] }>('GET', `/story/shots/${shot}`)).versions[0]
+  const tl = page.locator('.stage-timeline')
+  await tl.locator('button', { hasText: /^Shot key$/ }).click()
+  await expect.poll(async () => (await version()).keys.length, { timeout: 20_000 }).toBe(1)
+  const strip = page.locator('[data-testid="shot-keys-strip"]')
+  await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · clay')
+  // Draw the keys ▶ at the Still's foot: one job, the fake engine answers, the picture lands on the key
+  await fromStageIn(page)
+  const draw = page.locator('[data-testid="draw-keys"]')
+  await expect(draw).toHaveText(/Draw the keys ×1/)
+  await expect(draw).toBeEnabled({ timeout: 15_000 })
+  await draw.click()
+  await expect.poll(async () => (await version()).keys[0].pictures.map((p) => p.kind), { timeout: 45_000 }).toEqual(['drawn'])
+  const v1 = await version()
+  expect(v1.keys[0].picture).toBe(v1.keys[0].pictures[0].asset_id)
+  expect(v1.frame_asset_id).toBeNull()                                                          // not the shot's still
+  const drawn = await api<{ lineage_kind: string; origin: { surface: string; payload: { key_id: string } } }>('GET', `/assets/${v1.keys[0].picture}`)
+  expect(drawn.lineage_kind).toBe('stage-shot'); expect(drawn.origin.surface).toBe('shot_key'); expect(drawn.origin.payload.key_id).toBe(v1.keys[0].id)
+  await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · drawn')
+  await expect(page.locator('[data-testid="draw-keys"]')).toHaveCount(0)                       // every key drawn
+  await page.screenshot({ path: 'node_modules/.e2e/ky2-drawn.png' })
+  // Edit the key: World's Edit, then Use as the key's picture and back to Clay
+  await strip.locator('.shot-key-card').first().click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Edit the key…' }).click()
+  const back = page.locator('[data-testid="world-edit"] button', { hasText: /Use as the key's picture \(frame 0\) and back to Clay/ })
+  await expect(back).toBeVisible({ timeout: 20_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/ky2-edit.png' })
+  await back.click()
+  await expect.poll(async () => (await version()).keys[0].pictures.map((p) => p.kind), { timeout: 20_000 }).toEqual(['drawn', 'edited'])
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible({ timeout: 20_000 })            // back in the shot's Clay
+  await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · edited')
+  // the drawn picture used again from Its pictures
+  await strip.locator('.shot-key-card').first().click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'Its pictures' }).hover()
+  await page.locator('.ctx-menu button.item', { hasText: '1 · drawn' }).click()
+  await expect.poll(async () => { const k = (await version()).keys[0]; return k.picture === k.pictures[0].asset_id }, { timeout: 10_000 }).toBe(true)
+  await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · drawn')
+})

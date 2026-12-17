@@ -62,3 +62,57 @@ def test_shot_keys(tmp_path: Path):
         assert [k["frame"] for k in left] == [0]
         assert cl.post(f"{base}/remove", json={"ids": None}, headers=H).json()["versions"][0]["keys"] == []
         assert cl.post(f"{base}/remove", json={"ids": ["key_none"]}, headers=H).status_code == 404
+
+
+def test_a_keys_pictures(tmp_path: Path):
+    """D246 (KY2): a drawn picture recorded on its key from the job's origin (not the shot's still), an edited one added as its newest
+    version, one of them used again or none (back to clay); taken again, the key keeps its pictures; opened in Edit, the document names it."""
+    from types import SimpleNamespace
+
+    from loom2.engine.finishers import _shot_key_result
+    from loom2.story import StoryStore
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    H = {"X-Loom-Token": app.state.services.app.token}
+    with TestClient(app) as cl:
+        cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "K", "size_cap_gb": 10}, headers=H)
+        sid = cl.post("/story/flow/shots", json={"title": "Keys", "scene": "new"}, headers=H).json()["shot_id"]
+        v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
+        vid, stage = v["id"], cl.get(f"/stages/{v['stage_id']}", headers=H).json()
+        cam = v["camera_id"] or stage["active_camera"]
+        clay, sha = _png()
+        cl.put(f"/blobs/{sha}", content=clay, headers=H)
+        base = f"/story/shots/{sid}/versions/{vid}/keys"
+        take = {"frame": 8, "camera_id": cam, "revision": stage["revision"], "size": {"w": 64, "h": 36}, "passes": {"clay": sha}, "stamp": "s8"}
+        k = cl.post(base, json=take, headers=H).json()["versions"][0]["keys"][0]
+        clay_id = k["passes"]["clay"]
+        assert (k["picture"], k["pictures"]) == (None, [])
+        # a drawn picture, as the finisher records it (the job's origin names the key)
+        ws = app.state.services.ws
+        hub = SimpleNamespace(broadcast=lambda *a, **kw: None)
+        _shot_key_result(SimpleNamespace(ws=ws, hub=hub), {"shot_id": sid, "version": vid, "key_id": k["id"]}, clay_id, 8)
+        k = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]["keys"][0]
+        assert k["picture"] == clay_id and [(p["kind"], p["stamp"]) for p in k["pictures"]] == [("drawn", "s8")]
+        assert StoryStore(ws).shot(sid).versions[0].frame_asset_id is None                     # not the shot's still
+        # opened in Edit: the document names the key
+        r = cl.post(f"{base}/{k['id']}/edit", headers=H)
+        assert r.status_code == 200, r.text
+        doc = app.state.services.require_documents().get(r.json()["document_id"]).doc
+        assert doc.meta["shot_key"] == {"shot": sid, "version": vid, "key": k["id"], "frame": 8}
+        # an edited picture (any image of the project) added, then the drawn one used again, then none
+        red, sha_r = _png((200, 40, 40))
+        cl.put(f"/blobs/{sha_r}", content=red, headers=H)
+        k9 = cl.post(base, json={**take, "frame": 9, "passes": {"clay": sha_r}}, headers=H).json()["versions"][0]["keys"][1]
+        edited = k9["passes"]["clay"]                                                          # any image of the project
+        k = cl.post(f"{base}/{k['id']}/picture", json={"asset_id": edited, "edited": True}, headers=H).json()["versions"][0]["keys"][0]
+        assert k["picture"] == edited and [p["kind"] for p in k["pictures"]] == ["drawn", "edited"]
+        k = cl.post(f"{base}/{k['id']}/picture", json={"asset_id": clay_id}, headers=H).json()["versions"][0]["keys"][0]
+        assert k["picture"] == clay_id
+        assert cl.post(f"{base}/{k['id']}/picture", json={"asset_id": "ast_nope"}, headers=H).status_code == 422
+        # taken again: its pictures stay
+        k = cl.post(base, json={**take, "stamp": "s8b", "key_id": k["id"]}, headers=H).json()["versions"][0]["keys"][0]
+        assert k["stamp"] == "s8b" and k["picture"] == clay_id and len(k["pictures"]) == 2
+        k = cl.post(f"{base}/{k['id']}/picture", json={"asset_id": None}, headers=H).json()["versions"][0]["keys"][0]
+        assert k["picture"] is None and len(k["pictures"]) == 2                                 # back to its clay, its versions kept

@@ -315,6 +315,8 @@
  "POST /story/shots/{sid}/versions/{vid}/finalize",
  "POST /story/shots/{sid}/versions/{vid}/keys",
  "POST /story/shots/{sid}/versions/{vid}/keys/remove",
+ "POST /story/shots/{sid}/versions/{vid}/keys/{kid}/edit",
+ "POST /story/shots/{sid}/versions/{vid}/keys/{kid}/picture",
  "POST /story/shots/{sid}/versions/{vid}/lipsync",
  "POST /story/shots/{sid}/versions/{vid}/own-stage",
  "POST /story/shots/{sid}/versions/{vid}/post",

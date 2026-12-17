@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Shot, ShotKey, StageDoc, StageObject } from '../../api/types'
 import type { CameraKey, ObjectKey } from './anim'
-import { clayStamp, keyState, shotOfStage, versionOf } from './shotKeys'
+import { clayStamp, keyPicture, keyState, shotOfStage, versionOf } from './shotKeys'
 
 const fig = { id: 'fig', kind: 'mannequin', name: 'Ana', preset: 'adult', transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
   visible: true, pose: { preset: 'stand', joints: {}, extra: {} } } as unknown as StageObject
@@ -12,7 +12,7 @@ const ckey = (frame: number, x: number): CameraKey => ({ frame, ease: 'ease', po
 const doc = (objKeys: ObjectKey[], camKeys: CameraKey[] = [ckey(0, 0)]): StageDoc => ({ id: 'stg_1', objects: [fig],
   cameras: [{ id: 'cam_1', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1',
   keyframes: { camera: { cam_1: camKeys }, objects: { fig: objKeys } }, tracks: {}, range: { start: 0, end: 40 } }) as unknown as StageDoc
-const key = (frame: number, stamp: string): ShotKey => ({ id: 'key_1', frame, camera_id: 'cam_1', size: null, passes: {}, stamp, source: 'clay', sketch_layer: null, taken_at: '' })
+const key = (frame: number, stamp: string): ShotKey => ({ id: 'key_1', frame, camera_id: 'cam_1', size: null, passes: {}, stamp, source: 'clay', sketch_layer: null, taken_at: '', pictures: [], picture: null })
 
 describe('shot keys (KY1)', () => {
   it('the stamp follows the clay at its frame only', () => {
@@ -40,5 +40,14 @@ describe('shot keys (KY1)', () => {
     expect(shotOfStage(shots, 'a', 'stg_1', 'cam_1')?.id).toBe('b')
     expect(shotOfStage(shots, null, 'stg_1', null)).toBeNull()
     expect(versionOf(shots[1])?.id).toBe('v1')
+  })
+
+  it("a key shows its picture in use, else its clay (or its sketch); a picture of the clay before is behind (KY2)", () => {
+    const k = { ...key(10, 's2'), passes: { clay: 'ast_clay', sketch: 'ast_sk' } }
+    expect(keyPicture(k)).toEqual({ asset: 'ast_clay', kind: 'clay', behind: false })
+    expect(keyPicture({ ...k, source: 'sketch' })).toEqual({ asset: 'ast_sk', kind: 'sketch', behind: false })
+    const drawn = { ...k, pictures: [{ asset_id: 'ast_d', kind: 'drawn' as const, stamp: 's1', made_at: '' }, { asset_id: 'ast_e', kind: 'edited' as const, stamp: 's2', made_at: '' }] }
+    expect(keyPicture({ ...drawn, picture: 'ast_d' })).toEqual({ asset: 'ast_d', kind: 'drawn', behind: true })
+    expect(keyPicture({ ...drawn, picture: 'ast_e' })).toEqual({ asset: 'ast_e', kind: 'edited', behind: false })
   })
 })

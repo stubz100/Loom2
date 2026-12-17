@@ -763,6 +763,8 @@ function PrimaryAction() {
   return (
     <div>
       {fromFrames && <div style={{ marginBottom: 6 }}><CommandButton id="edit.frames.putBack" text label={`Put back into Frames (frame ${fromFrames.frame}) ▶`} /></div>}
+      {(() => { const k = (doc as unknown as { meta?: { shot_key?: { frame: number } } }).meta?.shot_key   // D246 (KY2)
+        return k ? <div style={{ marginBottom: 6 }}><CommandButton id="edit.shotKey.back" text label={`Use as the key's picture (frame ${k.frame}) and back to Clay ▶`} /></div> : null })()}
       <button className="primary" disabled={saving} onClick={() => runCommand('edit.save')} title="Save (Ctrl+S)">{saving ? 'Saving…' : dirty ? 'Save •' : 'Save'}</button>
       <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
         {forShot && <CommandButton id="edit.saveForShot" text />}<CommandButton id="edit.exportPng" text /><CommandButton id="edit.exportPsd" text /><CommandButton id="edit.close" text />

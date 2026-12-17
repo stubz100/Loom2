@@ -34,7 +34,7 @@ from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, Fr
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
-from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE
+from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
 from .. import ideas, place_sets, place_things
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
@@ -116,7 +116,10 @@ class AssetFinisher:
                 await _plate_beat_still(q, job, str(job.origin.ref or ""), nxt)
             elif method == "generated":                                                         # CA3 (D130): generated along the path from it
                 await _plate_path_or_fail(q, job, str(job.origin.ref or ""), still_id or assets[0].id, str(pl.get("prompt") or ""))
-        if isinstance(recipe, StageShot) and assets and not plate:                              # 17 §3c: the frame of every shot pointing at this camera
+        key = job.origin is not None and job.origin.surface == SHOT_KEY_SURFACE
+        if key and assets:                                                                      # D246 (KY2): a shot key drawn — its picture, not the shot's still
+            await asyncio.to_thread(_shot_key_result, q, job.origin.payload or {}, assets[0].id, getattr(recipe, "frame", None))
+        if isinstance(recipe, StageShot) and assets and not plate and not key:                  # 17 §3c: the frame of every shot pointing at this camera
             mine = job.origin.payload.get("shot_id") if job.origin and job.origin.surface == FOR_SHOT and job.origin.payload else None
             await asyncio.to_thread(_stage_result, q, recipe.stage_id, recipe.camera_id, "image", assets[0].id, _run(job, recipe, q), mine)
         if assets and job.origin and job.origin.surface == preset_icons.SURFACE:              # D90 (02 §6.3): the swatch pack, in app state
@@ -719,6 +722,22 @@ def _panel_thumb(q: JobQueue, name: str, asset_id: str) -> None:
             q.hub.broadcast("story.changed", {"kind": "panels", "revision": 0})
     except Exception as e:  # noqa: BLE001
         q.hub.broadcast("story.changed", {"kind": "panels", "revision": 0, "error": str(e)})
+
+
+def _shot_key_result(q: JobQueue, payload: dict, asset_id: str, frame: int | None) -> None:
+    """D246 (KY2): a key drawn by the Still's model becomes the key's picture in use (its stamp the key's at the time). Never the job's
+    failure (the key removed or the version made final meanwhile: the picture stays in the Bin)."""
+    from ..story import ShotKeyPicture, StoryStore
+    try:
+        store = StoryStore(q.ws)
+        sid, vid, kid = str(payload.get("shot_id") or ""), str(payload.get("version") or ""), str(payload.get("key_id") or "")
+        s = store.shot(sid)
+        v = next((x for x in (s.versions if s else []) if x.id == vid), None)
+        k = next((x for x in (v.keys if v else []) if x.id == kid), None)
+        s = store.add_key_picture(sid, vid, kid, ShotKeyPicture(asset_id=asset_id, kind="drawn", stamp=k.stamp if k else ""))
+        q.hub.broadcast("story.changed", {"kind": "shot", "id": s.id, "revision": s.revision})
+    except Exception as e:                                                                      # never the job's failure
+        q.hub.broadcast("story.changed", {"kind": "shot", "id": None, "revision": 0, "error": f"the key's picture not recorded: {e}"})
 
 
 def _stage_result(q: JobQueue, stage_id: str, camera_id: str, kind: str, ref_id: str, run: dict[str, Any] | None = None, skip: str | None = None,

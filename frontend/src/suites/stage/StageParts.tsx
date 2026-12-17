@@ -59,7 +59,7 @@ import { CHAINS } from './ik'
 import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
 import { KEYABLE, keyable, propKeysOf } from './propKeys'
-import { KEY_STATE_WORDS, keyState, versionOf } from './shotKeys'
+import { KEY_STATE_WORDS, keyPicture, keyState, shotOfStage, versionOf } from './shotKeys'
 import { laneRows, lanesOf, withAdded, withCollapsed, withHidden, withoutLane, type Lane, type LaneGroup } from './lanes'
 import { KeyProp, propMenu } from './KeyProp'
 import { CurvesView } from './CurvesView'
@@ -78,6 +78,7 @@ const FOCALS = [24, 35, 50, 85]
 function devHook(): Record<string, unknown> {
   const w = window as unknown as { __loom2Stage?: Record<string, unknown> }
   w.__loom2Stage ??= { open: (id: string) => st().open(id), setShot: (p: Partial<ShotState>) => st().setShot(p), renderPasses: () => st().renderPasses(),
+    takeShotKey: () => st().takeShotKey(), drawShotKeys: (ids: string[] | null) => st().drawShotKeys(ids),   // KY2's rig
     generateShot: () => st().generateShot(), state: () => ({ current: st().current, shot: st().shot, passes: st().passesEntry(), guide: st().guideEntry(), frame: st().frame, selected: st().selected }), screenOf: () => null,
     // ST4: the clip path
     setFrame: (f: number) => st().setFrame(f), keyCamera: () => st().keyCamera(),
@@ -1030,7 +1031,10 @@ export function StageFoot() {
   const err = useStage((s) => s.shotPreviewError)
   const count = useStage((s) => s.shot.count)
   const cam = useStage((s) => s.activeCamera())
-  markUsed('stage.new')
+  const shots = useStory((s) => s.shots), openShot = useStory((s) => s.shotId)
+  const keyShot = current ? shotOfStage(shots, openShot, current.id, cam?.id ?? null) : null
+  const clayKeys = (versionOf(keyShot)?.keys ?? []).filter((k) => !k.picture).length               // D246 (KY2): the keys still clay
+  markUsed('stage.new'); markUsed('stage.shotKey.draw')
   if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New shot…</button></div>
   const missing = pv?.missing ?? []                                                                            // ST3: the verb and its estimate
   const reason = !cam ? 'no camera' : rendering ? 'rendering the passes…' : err ? err : !pv ? 'preparing…' : missing.length ? `weights missing: ${missing.map((m) => m.model_id).join(', ')}` : pv.estimate.vram_fit === 'over' ? 'VRAM estimate exceeds the budget' : null
@@ -1038,6 +1042,11 @@ export function StageFoot() {
     <div>
       <button className="primary" disabled={!!reason} onClick={() => runCommand('stage.shot.generate')} title="Render the passes if they are stale, then queue the frame (Ctrl+Enter)">Render frame{count > 1 ? ` ×${count}` : ''} ▶</button>
       <div className="estimate">{reason ? <span style={{ color: 'var(--fg3)' }}>{reason}</span> : <><span className={`dot ${pv?.estimate.vram_fit ?? 'ok'}`} />≈ {Math.round((pv?.estimate.seconds ?? 0) * count)} s · {String(pv?.params?.label ?? '')}</>}</div>
+      {clayKeys > 0 && <div className="shot-keys-draw">
+        <button className="primary" disabled={!!reason} onClick={() => runCommand('stage.shotKey.draw')} data-testid="draw-keys"
+          title="Each shot key still clay drawn with this form's model and settings — one job each on the queue, the picture on its key">Draw the keys ×{clayKeys} ▶</button>
+        {!reason && <div className="estimate">≈ {Math.round((pv?.estimate.seconds ?? 0) * clayKeys)} s · one job a key</div>}
+      </div>}
     </div>
   )
 }
@@ -1188,7 +1197,7 @@ function Timeline() {
     title: shotKeys.length ? `${lineShot.name}'s keys — the moments its clip is made from` : 'no shot keys yet — the ◆ takes one at the playhead',
     keys: shotKeys.map((sk, i) => ({ frame: sk.frame, className: `shot-key ${keyStates[i]}`,
       title: `shot key at frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; click: go there; drag: move it; right-click: take it again or remove it` })),
-    menuItems: () => [{ cmd: 'stage.shotKey.take' }, ...(shotKeys.length ? [{ label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
+    menuItems: () => [{ cmd: 'stage.shotKey.take' }, { cmd: 'stage.shotKey.draw' }, ...(shotKeys.length ? [sep, { label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
   if (cam) {                                                                    // U5e (04 §3.2): the camera's track, keyed or not
     const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())
     cr.keys = cr.keys?.map((kk) => ({ ...kk, title: keyTitle(k.camera[cam.id])(kk) }))
@@ -1304,7 +1313,11 @@ function Timeline() {
     showMenu(e, [{ label: `Go to frame ${f}`, run: () => { st().setPlaying(false); st().setFrame(f) } },
       { label: `Move this key to the playhead (frame ${frame})`, disabled: frame === f || shotKeys.some((x) => x.frame === frame), run: () => void st().moveShotKey(sk.id, frame) },
       { label: 'Take it again', run: () => void st().takeShotKey(sk.id) }, sep,
-      { label: 'Remove this shot key…', danger: true, run: () => void removeShotKeys([sk.id], `the shot key at frame ${f}`) }])
+      { label: sk.picture ? 'Draw it again ▶' : 'Draw it ▶', run: () => void st().drawShotKeys([sk.id]) },   // KY2: the Still's model and form
+      { label: 'Edit the key…', run: () => void st().editShotKey(sk.id) },
+      ...(sk.pictures.length ? [{ label: 'Its pictures', items: [{ label: 'Its clay', checked: !sk.picture, run: () => void st().useShotKeyPicture(sk.id, null) },
+        ...sk.pictures.map((pic, n) => ({ label: `${n + 1} · ${pic.kind}${pic.stamp !== sk.stamp ? ' (of the clay before)' : ''}`, checked: sk.picture === pic.asset_id, run: () => void st().useShotKeyPicture(sk.id, pic.asset_id) }))] }] : []),
+      sep, { label: 'Remove this shot key…', danger: true, run: () => void removeShotKeys([sk.id], `the shot key at frame ${f}`) }])
   }
   const keyMenu = (e: React.MouseEvent, r: string, f: number) => {
     const skl = r.startsWith('skl:') ? (k.skeleton?.[r.slice(4)] ?? []).find((x) => x.frame === f) : undefined
@@ -1320,6 +1333,7 @@ function Timeline() {
       ...(skl ? [sep, ...[0, 12, 24, 48].map((n) => ({ label: n ? `Reached over ${n} frames` : 'A cut', checked: skl.transition === n, run: () => st().setSkeletonKey(id, { ...skl, transition: n }) })), sep,
         { label: "World's skeleton from here", checked: !skl.body, run: () => st().setSkeletonKey(id, { ...skl, body: null }) },
         { label: 'Hold the body it has here', checked: !!skl.body, disabled: !!skl.body, run: () => { const b = sampleDoc(current, f).objects.find((o) => o.id === id)?.body; if (b) st().setSkeletonKey(id, { ...skl, body: JSON.parse(JSON.stringify(b)) }) } }] : []), ...ways, ...eases,
+      ...(r.startsWith('skt:') ? [sep, { label: 'Use as a shot key (drawn from this sketch)', run: () => void st().takeShotKey(undefined, { frame: f, sketchLayer: r.slice(4) }) }] : []),   // KQ5 (D246)
       sep, { label: 'Remove this key', danger: true, run: () => st().removeRowKey(r, f) }])
   }
   return (
@@ -1329,8 +1343,9 @@ function Timeline() {
           <button key={sk.id} type="button" className={`shot-key-card ${keyStates[i]}${sk.frame === frame ? ' here' : ''}`} data-frame={sk.frame}
             title={`frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; right-click: take it again, move or remove it`}
             onClick={() => { st().setPlaying(false); st().setFrame(sk.frame) }} onContextMenu={(e) => { e.preventDefault(); shotKeyMenu(e, sk.frame) }}>
-            {sk.passes.clay ? <img src={api.thumbUrl(sk.passes.clay)} alt={`the clay at frame ${sk.frame}`} loading="lazy" /> : <span className="none">no clay pass</span>}
-            <span className="cap">{sk.frame}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : ''}</span>
+            {(() => { const pic = keyPicture(sk)
+              return <>{pic.asset ? <img src={api.thumbUrl(pic.asset)} alt={`the key at frame ${sk.frame} (${pic.kind})`} loading="lazy" /> : <span className="none">no clay pass</span>}
+                <span className="cap" data-kind={pic.kind}>{sk.frame} · {pic.kind}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : pic.behind ? ' · draw again' : ''}</span></> })()}
           </button>
         ))}
       </div>}

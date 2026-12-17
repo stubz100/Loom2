@@ -794,6 +794,19 @@ class ShotSettings(BaseModel):
     i2v: I2VSettings | None = None
 
 
+class ShotKeyPicture(BaseModel):
+    """D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the
+    key's clay stamp it was made from (a key taken again since leaves it behind its clay)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    asset_id: str
+    kind: Literal["drawn", "edited"] = "drawn"
+    stamp: str = Field("", max_length=128)
+    made_at: str = Field(default_factory=utc_now)
+
+
+SHOT_KEY_SURFACE = "shot_key"                      # D246 (KY2): origin.surface of a key drawn by the Still's model — payload {shot_id, version, key_id}
+
+
 class ShotKey(BaseModel):
     """D246 (KY1, proto04_keys): a moment of the shot's blocking kept as a key of the version — its frame on the scene's timeline, the
     camera it was taken through, the scene's passes there (assets, as the Still's), and the clay's stamp at that frame as the page
@@ -809,6 +822,8 @@ class ShotKey(BaseModel):
     source: Literal["clay", "sketch"] = "clay"
     sketch_layer: str | None = Field(None, max_length=40)
     taken_at: str = Field(default_factory=utc_now)
+    pictures: list[ShotKeyPicture] = Field(default_factory=list, max_length=32)   # KY2: its pictures, oldest first — its versions
+    picture: str | None = None                     # KY2: the picture in use (an asset of `pictures`); None: the key is still clay
 
 
 SHOT_KEYS_MAX = 64
@@ -1879,7 +1894,11 @@ class _ShotMixin:
 
     def set_shot_key(self, sid: str, vid: str, key: ShotKey) -> Shot:
         """D246 (KY1): a key taken (a new one) or taken again (the same id: its frame, passes and stamp replaced)."""
-        return self._change_keys(sid, vid, lambda ks: [k for k in ks if k.id != key.id] + [key])
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            old = next((k for k in ks if k.id == key.id), None)            # KY2: taken again, its pictures stay (behind its new clay)
+            nk = key.model_copy(update={"pictures": old.pictures, "picture": old.picture}) if old is not None and not key.pictures else key
+            return [k for k in ks if k.id != key.id] + [nk]
+        return self._change_keys(sid, vid, fn)
 
     def move_shot_key(self, sid: str, vid: str, kid: str, frame: int) -> Shot:
         """D246: a key moved to another frame (its passes stay; the page shows it out of date when the clay there differs)."""
@@ -1887,6 +1906,29 @@ class _ShotMixin:
             if not any(k.id == kid for k in ks):
                 raise KeyError(f"no key {kid}")
             return [k.model_copy(update={"frame": max(0, int(frame))}) if k.id == kid else k for k in ks]
+        return self._change_keys(sid, vid, fn)
+
+    def add_key_picture(self, sid: str, vid: str, kid: str, pic: ShotKeyPicture, use: bool = True) -> Shot:
+        """D246 (KY2): a picture of a key — drawn or edited — kept among its versions (the oldest dropped past 32); `use` makes it the one
+        in use. An asset already among them is used again, not added twice."""
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            k = next((x for x in ks if x.id == kid), None)
+            if k is None:
+                raise KeyError(f"no key {kid}")
+            pics = [x for x in k.pictures if x.asset_id != pic.asset_id] + [pic]
+            nk = k.model_copy(update={"pictures": pics[-32:], "picture": pic.asset_id if use or k.picture is None else k.picture})
+            return [nk if x.id == kid else x for x in ks]
+        return self._change_keys(sid, vid, fn)
+
+    def use_key_picture(self, sid: str, vid: str, kid: str, asset_id: str | None) -> Shot:
+        """D246 (KY2): one of a key's pictures in use again (None: the key back to its clay)."""
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            k = next((x for x in ks if x.id == kid), None)
+            if k is None:
+                raise KeyError(f"no key {kid}")
+            if asset_id is not None and not any(x.asset_id == asset_id for x in k.pictures):
+                raise ValueError(f"{asset_id} is not a picture of that key")
+            return [k.model_copy(update={"picture": asset_id}) if x.id == kid else x for x in ks]
         return self._change_keys(sid, vid, fn)
 
     def remove_shot_keys(self, sid: str, vid: str, kids: list[str] | None) -> Shot:

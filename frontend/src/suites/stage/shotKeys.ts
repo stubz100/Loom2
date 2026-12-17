@@ -43,3 +43,12 @@ export const KEY_STATE_WORDS: Record<KeyState, string> = {
   stale: 'the clay at its frame changed since it was taken — take it again',
   outside: "outside the shot's range — not used",
 }
+
+/** KY2: what a key shows — its picture in use (drawn or edited), else its clay; `behind` when the key was taken again after that picture
+ *  was made (the picture is of the clay as it was). */
+export function keyPicture(k: ShotKey): { asset: string | null; kind: 'clay' | 'sketch' | 'drawn' | 'edited'; behind: boolean } {
+  const p = k.picture ? k.pictures.find((x) => x.asset_id === k.picture) : undefined
+  if (!p && k.source === 'sketch') return { asset: k.passes.sketch ?? k.passes.clay ?? null, kind: 'sketch', behind: false }   // KQ5: drawn from its sketch
+  if (!p) return { asset: k.passes.clay ?? null, kind: 'clay', behind: false }
+  return { asset: p.asset_id, kind: p.kind, behind: !!p.stamp && !!k.stamp && p.stamp !== k.stamp }
+}

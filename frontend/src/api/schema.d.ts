@@ -5508,6 +5508,48 @@ export interface paths {
         patch: operations["shot_key_move_story_shots__sid__versions__vid__keys__kid__patch"];
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Key Edit
+         * @description D246 (KY2): the key opened in Edit — its picture in use (else its clay pass) as the document's layer; the document names the key
+         *     (`meta.shot_key`), so Edit offers *Use as the key's picture and back to Clay*.
+         */
+        post: operations["shot_key_edit_story_shots__sid__versions__vid__keys__kid__edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Shot Key Picture
+         * @description D246 (KY2): the key's picture in use — one of its own versions again, back to its clay (none), or a picture saved from Edit added as
+         *     its newest version (`edited`).
+         */
+        post: operations["shot_key_picture_story_shots__sid__versions__vid__keys__kid__picture_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/level": {
         parameters: {
             query?: never;
@@ -19611,6 +19653,10 @@ export interface components {
             passes: {
                 [key: string]: string;
             };
+            /** Picture */
+            picture: string | null;
+            /** Pictures */
+            pictures: components["schemas"]["ShotKeyPicture"][];
             /** Size */
             size: {
                 [key: string]: number;
@@ -19631,10 +19677,47 @@ export interface components {
             /** Taken At */
             taken_at: string;
         };
+        /** ShotKeyEditOpened */
+        ShotKeyEditOpened: {
+            /** Document Id */
+            document_id: string;
+        };
         /** ShotKeyMove */
         ShotKeyMove: {
             /** Frame */
             frame: number;
+        };
+        /**
+         * ShotKeyPicture
+         * @description D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the
+         *     key's clay stamp it was made from (a key taken again since leaves it behind its clay).
+         */
+        ShotKeyPicture: {
+            /** Asset Id */
+            asset_id: string;
+            /**
+             * Kind
+             * @default drawn
+             * @enum {string}
+             */
+            kind: "drawn" | "edited";
+            /** Made At */
+            made_at: string;
+            /**
+             * Stamp
+             * @default
+             */
+            stamp: string;
+        };
+        /** ShotKeyPictureBody */
+        ShotKeyPictureBody: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Edited
+             * @default false
+             */
+            edited?: boolean;
         };
         /**
          * ShotKeyTake
@@ -33079,6 +33162,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ShotKeyMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_edit_story_shots__sid__versions__vid__keys__kid__edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotKeyEditOpened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_picture_story_shots__sid__versions__vid__keys__kid__picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeyPictureBody"];
             };
         };
         responses: {

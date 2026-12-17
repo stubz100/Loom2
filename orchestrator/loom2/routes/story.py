@@ -26,7 +26,7 @@ from ..shot_level import ShotLevel, shot_level
 from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
-from ..story import FOR_SHOT, ShotKey, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..story import FOR_SHOT, ShotKey, ShotKeyPicture, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -2051,6 +2051,62 @@ async def shot_keys_remove(svc: Svc, sid: str, vid: str, body: ShotKeysRemove):
         raise _key_error(e) from e
     _shot_changed(svc, s)
     return s.model_dump()
+
+
+class ShotKeyPictureBody(BaseModel):
+    asset_id: str | None = Field(None, pattern=r"^ast_[A-Za-z0-9_]{1,40}$")   # none: the key back to its clay
+    edited: bool = False                                            # a picture saved from Edit (added to the key's versions), else one of its own
+
+
+class ShotKeyEditOpened(BaseModel):
+    document_id: str
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/keys/{kid}/picture", response_model=Shot)
+async def shot_key_picture(svc: Svc, sid: str, vid: str, kid: str, body: ShotKeyPictureBody):
+    """D246 (KY2): the key's picture in use — one of its own versions again, back to its clay (none), or a picture saved from Edit added as
+    its newest version (`edited`)."""
+    ws, catalogue, _ = svc.require_project()
+    store = StoryStore(ws)
+    try:
+        if body.edited:
+            if not body.asset_id or catalogue.get(body.asset_id) is None:
+                raise ValueError("an edited picture names an image of the project")
+            s0 = await asyncio.to_thread(store.shot, sid)
+            v = next((x for x in (s0.versions if s0 else []) if x.id == vid), None)
+            k = next((x for x in (v.keys if v else []) if x.id == kid), None)
+            s = await asyncio.to_thread(store.add_key_picture, sid, vid, kid, ShotKeyPicture(asset_id=body.asset_id, kind="edited", stamp=k.stamp if k else ""))
+        else:
+            s = await asyncio.to_thread(store.use_key_picture, sid, vid, kid, body.asset_id)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
+@router.post("/story/shots/{sid}/versions/{vid}/keys/{kid}/edit", response_model=ShotKeyEditOpened)
+async def shot_key_edit(svc: Svc, sid: str, vid: str, kid: str):
+    """D246 (KY2): the key opened in Edit — its picture in use (else its clay pass) as the document's layer; the document names the key
+    (`meta.shot_key`), so Edit offers *Use as the key's picture and back to Clay*."""
+    import numpy as np
+    from PIL import Image
+    ws, catalogue, _ = svc.require_project()
+    s = await asyncio.to_thread(StoryStore(ws).shot, sid)
+    v = next((x for x in (s.versions if s else []) if x.id == vid), None)
+    k = next((x for x in (v.keys if v else []) if x.id == kid), None)
+    if s is None or v is None or k is None:
+        raise HTTPException(404, "no such key")
+    aid = k.picture or k.passes.get("clay")
+    rec = catalogue.get(aid) if aid else None
+    if rec is None:
+        raise HTTPException(422, "the key has no picture or clay pass to edit")
+    with Image.open(catalogue.abs_path(rec)) as im:
+        px = np.ascontiguousarray(np.asarray(im.convert("RGBA")))
+    docs = svc.require_documents()
+    od = await asyncio.to_thread(docs.create, f"{s.name} · key at frame {k.frame}", int(px.shape[1]), int(px.shape[0]), "transparent", rec.id, px)
+    od.doc.meta["shot_key"] = {"shot": sid, "version": vid, "key": kid, "frame": k.frame}
+    await asyncio.to_thread(od.save)
+    return {"document_id": od.doc.id}
 
 
 class DraftBody(BaseModel):

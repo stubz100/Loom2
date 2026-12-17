@@ -33188,6 +33188,25 @@
         "title": "ShotKeyPictureBody",
         "type": "object"
       },
+      "ShotKeySeed": {
+        "properties": {
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          }
+        },
+        "title": "ShotKeySeed",
+        "type": "object"
+      },
       "ShotKeyTake": {
         "description": "D246 (KY1): a key taken at a frame — the passes the page rendered there through the shot's camera (each a PNG put through\n`PUT /blobs/{sha}`, as the Still's), the clay's stamp at the frame; `key_id` takes an existing key again.",
         "properties": {
@@ -33798,6 +33817,19 @@
             "title": "Id",
             "type": "string"
           },
+          "key_seed": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Seed"
+          },
           "keys": {
             "items": {
               "$ref": "#/components/schemas/ShotKey"
@@ -33960,7 +33992,8 @@
           "settings",
           "draft_graph_id",
           "post_graph_id",
-          "keys"
+          "keys",
+          "key_seed"
         ],
         "title": "ShotVersion",
         "type": "object"
@@ -56526,6 +56559,68 @@
           }
         },
         "summary": "Shot Keys Remove",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/seed": {
+      "put": {
+        "description": "D248: the seed every key of the shot is drawn with — kept on the version, shown beside *Draw the keys*.",
+        "operationId": "shot_key_seed_story_shots__sid__versions__vid__keys_seed_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeySeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Seed",
         "tags": [
           "story"
         ]

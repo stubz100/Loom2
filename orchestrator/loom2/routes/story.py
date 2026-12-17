@@ -2053,6 +2053,22 @@ async def shot_keys_remove(svc: Svc, sid: str, vid: str, body: ShotKeysRemove):
     return s.model_dump()
 
 
+class ShotKeySeed(BaseModel):
+    seed: int | None = Field(None, ge=1, le=2**31 - 1)              # none: a new one on the next draw
+
+
+@router.put("/story/shots/{sid}/versions/{vid}/keys/seed", response_model=Shot)
+async def shot_key_seed(svc: Svc, sid: str, vid: str, body: ShotKeySeed):
+    """D248: the seed every key of the shot is drawn with — kept on the version, shown beside *Draw the keys*."""
+    ws, _, _ = svc.require_project()
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).set_key_seed, sid, vid, body.seed)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
 class ShotKeyPictureBody(BaseModel):
     asset_id: str | None = Field(None, pattern=r"^ast_[A-Za-z0-9_]{1,40}$")   # none: the key back to its clay
     edited: bool = False                                            # a picture saved from Edit (added to the key's versions), else one of its own

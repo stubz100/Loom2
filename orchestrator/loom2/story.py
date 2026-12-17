@@ -856,6 +856,7 @@ class ShotVersion(BaseModel):
     draft_graph_id: str | None = None             # K3b (D210, proto03 13): the version's draft — a node graph of the project's (`graphs/<id>.json`)
     post_graph_id: str | None = None              # K4b (D210, D204; proto03 14): the version's Post — a graph reading the draft's output (one way)
     keys: list[ShotKey] = Field(default_factory=list, max_length=SHOT_KEYS_MAX)   # D246 (KY1): the shot's keys, in frame order — one per frame
+    key_seed: int | None = Field(None, ge=1, le=2**31 - 1)   # D248: the seed every key of the shot is drawn with (None: none drawn yet)
 
 
 def version_stage_stale(v: ShotVersion, stage: Any) -> bool:
@@ -1930,6 +1931,18 @@ class _ShotMixin:
                 raise ValueError(f"{asset_id} is not a picture of that key")
             return [k.model_copy(update={"picture": asset_id}) if x.id == kid else x for x in ks]
         return self._change_keys(sid, vid, fn)
+
+    def set_key_seed(self, sid: str, vid: str, seed: int | None) -> Shot:
+        """D248: the seed a shot's keys are drawn with (None: a new one on the next draw). A final version keeps its own."""
+        def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
+            v = next((x for x in part.versions if x.id == vid), None)
+            if v is None:
+                raise KeyError(f"{sid} has no version {vid}")
+            if v.state != "open":
+                raise ValueError(f"version {vid} is final — its keys' seed is the one they were drawn with")
+            nv = v.model_copy(update={"key_seed": seed})
+            return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
+        return self._change_part(sid, apply)
 
     def remove_shot_keys(self, sid: str, vid: str, kids: list[str] | None) -> Shot:
         """D246: keys removed (None: every key of the version). Their pass assets stay in the Bin."""

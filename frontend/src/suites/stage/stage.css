@@ -296,3 +296,6 @@
 .shot-key-card.here { border-color: var(--accent); }
 .shot-key-card.stale { border-style: dashed; border-color: var(--warn, #d9a441); }
 .shot-key-card.outside { opacity: .45; }
+/* D248: the keys' one seed, beside Draw the keys */
+.shot-keys-seed { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--fg2); }
+.shot-keys-seed .muted { color: var(--fg3); }

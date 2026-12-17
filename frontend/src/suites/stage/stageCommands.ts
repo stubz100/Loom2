@@ -5,7 +5,7 @@ import { faceCamera, landing } from './placement'
 import { ChartSpline, ChevronsDownUp, ChevronsUpDown, Eraser, Layers3, PenLine, Sparkles, Spline, SquareDashed, SquarePen, Users } from 'lucide-react'
 import { propKeysOf } from './propKeys'
 import { viewLayersOf, withObjectIn, withViewLayer, withoutViewLayer, viewLayerPatched } from './viewLayers'
-import { Aperture, BookmarkPlus, Box, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
+import { Aperture, BookmarkPlus, Box, Dices, FlaskConical, Hand, MapPin, PersonStanding, Pin, PinOff, PictureInPicture2, Sun, UserRound, UserX, Camera, Clapperboard, Copy, Crosshair, Diamond, Eye, EyeOff, Focus, Frame, Grid3x3, ImagePlus, Layers, Pencil, Lock, LockOpen, Magnet, Move3d, MousePointer2, Play, Plus, Redo2, Rotate3d, Route, Scaling, Trash2, Undo2, User, Video, X } from 'lucide-react'
 import { registerCommands, sep, type Command, type MenuItem } from '../../frame/commands'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { MANNEQUIN_PRESETS } from './builders'
@@ -269,6 +269,8 @@ registerCommands([
   { id: 'stage.trail.hide', scope: 'stage', label: 'Hide the trail', icon: X, placement: ['context', 'panel'], when: () => !!st().trail, run: () => st().setTrail(null) },
   // D246 (KY1): a key of the open shot at the playhead — the scene's passes there through the shot's camera, on the Shot keys lane
   { id: 'stage.shotKey.take', scope: 'stage', label: 'Take a shot key here', icon: Frame, placement: ['strip', 'context'], when: hasStage, run: () => void st().takeShotKey() },
+  { id: 'stage.shotKey.newSeed', scope: 'stage', label: "A new seed for the keys", hint: 'every key is drawn with it next time (D248); nothing is redrawn by itself', icon: Dices, placement: ['panel', 'context'],
+    when: hasStage, run: () => void st().setKeySeed(1 + Math.floor(Math.random() * 2147483646)) },
   { id: 'stage.shotKey.draw', scope: 'stage', label: 'Draw the keys', hint: "every shot key still clay, with the Still's model and form — one job each", icon: Aperture, placement: ['panel', 'context'],
     when: () => hasStage() && !st().rendering, run: () => void st().drawShotKeys(null) },
   // D247: the timeline's lanes — every group folded into one row or unfolded, every hidden lane shown again (each lane's own right-click hides it)

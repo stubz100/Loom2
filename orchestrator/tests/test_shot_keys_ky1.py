@@ -116,3 +116,22 @@ def test_a_keys_pictures(tmp_path: Path):
         assert k["stamp"] == "s8b" and k["picture"] == clay_id and len(k["pictures"]) == 2
         k = cl.post(f"{base}/{k['id']}/picture", json={"asset_id": None}, headers=H).json()["versions"][0]["keys"][0]
         assert k["picture"] is None and len(k["pictures"]) == 2                                 # back to its clay, its versions kept
+
+
+def test_the_keys_seed(tmp_path: Path):
+    """D248: one seed for a shot's keys, kept on the version; none until set; refused out of range."""
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    H = {"X-Loom-Token": app.state.services.app.token}
+    with TestClient(app) as cl:
+        cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "K", "size_cap_gb": 10}, headers=H)
+        sid = cl.post("/story/flow/shots", json={"title": "Keys", "scene": "new"}, headers=H).json()["shot_id"]
+        v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
+        assert v["key_seed"] is None
+        url = f"/story/shots/{sid}/versions/{v['id']}/keys/seed"
+        assert cl.put(url, json={"seed": 20261217}, headers=H).json()["versions"][0]["key_seed"] == 20261217
+        assert cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]["key_seed"] == 20261217
+        assert cl.put(url, json={"seed": 0}, headers=H).status_code == 422
+        assert cl.put(url, json={"seed": None}, headers=H).json()["versions"][0]["key_seed"] is None

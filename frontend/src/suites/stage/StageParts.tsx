@@ -1034,7 +1034,8 @@ export function StageFoot() {
   const shots = useStory((s) => s.shots), openShot = useStory((s) => s.shotId)
   const keyShot = current ? shotOfStage(shots, openShot, current.id, cam?.id ?? null) : null
   const clayKeys = (versionOf(keyShot)?.keys ?? []).filter((k) => !k.picture).length               // D246 (KY2): the keys still clay
-  markUsed('stage.new'); markUsed('stage.shotKey.draw')
+  const keyCount = versionOf(keyShot)?.keys.length ?? 0, keySeed = versionOf(keyShot)?.key_seed ?? null   // D248: the keys' one seed
+  markUsed('stage.new'); markUsed('stage.shotKey.draw'); markUsed('stage.shotKey.newSeed')
   if (!current) return <div><button className="primary" onClick={() => runCommand('stage.new')}>New shot…</button></div>
   const missing = pv?.missing ?? []                                                                            // ST3: the verb and its estimate
   const reason = !cam ? 'no camera' : rendering ? 'rendering the passes…' : err ? err : !pv ? 'preparing…' : missing.length ? `weights missing: ${missing.map((m) => m.model_id).join(', ')}` : pv.estimate.vram_fit === 'over' ? 'VRAM estimate exceeds the budget' : null
@@ -1042,6 +1043,11 @@ export function StageFoot() {
     <div>
       <button className="primary" disabled={!!reason} onClick={() => runCommand('stage.shot.generate')} title="Render the passes if they are stale, then queue the frame (Ctrl+Enter)">Render frame{count > 1 ? ` ×${count}` : ''} ▶</button>
       <div className="estimate">{reason ? <span style={{ color: 'var(--fg3)' }}>{reason}</span> : <><span className={`dot ${pv?.estimate.vram_fit ?? 'ok'}`} />≈ {Math.round((pv?.estimate.seconds ?? 0) * count)} s · {String(pv?.params?.label ?? '')}</>}</div>
+      {keyCount > 0 && <div className="shot-keys-seed" data-testid="keys-seed">
+        <span title="every key of this shot is drawn with this seed, so the keys share one look (E87); a new seed redraws nothing by itself">keys' seed</span>
+        <NumField label="the keys' seed" min={1} step={1} digits={0} value={keySeed ?? 0} onCommit={(v) => void st().setKeySeed(v >= 1 ? Math.round(v) : null)} />
+        <CommandButton id="stage.shotKey.newSeed" />{keySeed == null && <span className="muted">a new one on the first draw</span>}
+      </div>}
       {clayKeys > 0 && <div className="shot-keys-draw">
         <button className="primary" disabled={!!reason} onClick={() => runCommand('stage.shotKey.draw')} data-testid="draw-keys"
           title="Each shot key still clay drawn with this form's model and settings — one job each on the queue, the picture on its key">Draw the keys ×{clayKeys} ▶</button>
@@ -1197,7 +1203,7 @@ function Timeline() {
     title: shotKeys.length ? `${lineShot.name}'s keys — the moments its clip is made from` : 'no shot keys yet — the ◆ takes one at the playhead',
     keys: shotKeys.map((sk, i) => ({ frame: sk.frame, className: `shot-key ${keyStates[i]}`,
       title: `shot key at frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; click: go there; drag: move it; right-click: take it again or remove it` })),
-    menuItems: () => [{ cmd: 'stage.shotKey.take' }, { cmd: 'stage.shotKey.draw' }, ...(shotKeys.length ? [sep, { cmd: 'clay.draft.new.fromKeys' }, { cmd: 'clay.draft.new.fromKeysDepth' },   // KY3
+    menuItems: () => [{ cmd: 'stage.shotKey.take' }, { cmd: 'stage.shotKey.draw' }, ...(shotKeys.length ? [{ cmd: 'stage.shotKey.newSeed' }, sep, { cmd: 'clay.draft.new.fromKeys' }, { cmd: 'clay.draft.new.fromKeysDepth' },   // KY3
       sep, { label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
   if (cam) {                                                                    // U5e (04 §3.2): the camera's track, keyed or not
     const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())

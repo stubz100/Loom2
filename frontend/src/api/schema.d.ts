@@ -5488,6 +5488,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/keys/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shot Key Seed
+         * @description D248: the seed every key of the shot is drawn with — kept on the version, shown beside *Draw the keys*.
+         */
+        put: operations["shot_key_seed_story_shots__sid__versions__vid__keys_seed_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/keys/{kid}": {
         parameters: {
             query?: never;
@@ -19719,6 +19739,11 @@ export interface components {
              */
             edited?: boolean;
         };
+        /** ShotKeySeed */
+        ShotKeySeed: {
+            /** Seed */
+            seed?: number | null;
+        };
         /**
          * ShotKeyTake
          * @description D246 (KY1): a key taken at a frame — the passes the page rendered there through the shot's camera (each a PNG put through
@@ -19962,6 +19987,8 @@ export interface components {
             frame_asset_id: string | null;
             /** Id */
             id: string;
+            /** Key Seed */
+            key_seed: number | null;
             /** Keys */
             keys: components["schemas"]["ShotKey"][];
             /** Method */
@@ -33125,6 +33152,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ShotKeysRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_seed_story_shots__sid__versions__vid__keys_seed_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeySeed"];
             };
         };
         responses: {

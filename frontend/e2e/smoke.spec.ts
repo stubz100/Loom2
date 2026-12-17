@@ -7448,7 +7448,7 @@ test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\
   await addCharacter(page)
   type Pic = { asset_id: string; kind: string }
   type Key = { id: string; frame: number; picture: string | null; pictures: Pic[] }
-  const version = async () => (await api<{ versions: { frame_asset_id: string | null; keys: Key[] }[] }>('GET', `/story/shots/${shot}`)).versions[0]
+  const version = async () => (await api<{ versions: { frame_asset_id: string | null; key_seed: number | null; keys: Key[] }[] }>('GET', `/story/shots/${shot}`)).versions[0]
   const tl = page.locator('.stage-timeline')
   await tl.locator('button', { hasText: /^Shot key$/ }).click()
   await expect.poll(async () => (await version()).keys.length, { timeout: 20_000 }).toBe(1)
@@ -7464,8 +7464,11 @@ test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\
   const v1 = await version()
   expect(v1.keys[0].picture).toBe(v1.keys[0].pictures[0].asset_id)
   expect(v1.frame_asset_id).toBeNull()                                                          // not the shot's still
-  const drawn = await api<{ lineage_kind: string; origin: { surface: string; payload: { key_id: string } } }>('GET', `/assets/${v1.keys[0].picture}`)
+  const drawn = await api<{ lineage_kind: string; origin: { surface: string; payload: { key_id: string } }; params: { recipe: { seeds: number[] } } }>('GET', `/assets/${v1.keys[0].picture}`)
   expect(drawn.lineage_kind).toBe('stage-shot'); expect(drawn.origin.surface).toBe('shot_key'); expect(drawn.origin.payload.key_id).toBe(v1.keys[0].id)
+  expect(v1.key_seed).toBeGreaterThan(0); expect(drawn.params.recipe.seeds).toEqual([v1.key_seed])     // D248: drawn with the shot's keys' seed, kept
+  await page.locator('[data-testid="keys-seed"] button[aria-label="A new seed for the keys"]').click()
+  await expect.poll(async () => (await version()).key_seed, { timeout: 10_000 }).not.toBe(v1.key_seed)
   await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · drawn')
   await expect(page.locator('[data-testid="draw-keys"]')).toHaveCount(0)                       // every key drawn
   await page.screenshot({ path: 'node_modules/.e2e/ky2-drawn.png' })

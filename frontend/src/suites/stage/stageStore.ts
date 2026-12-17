@@ -279,6 +279,8 @@ interface StageState {
   drawShotKeys: (keyIds: string[] | null) => Promise<number>
   /** KY2: a key opened in World's Edit (its picture, else its clay); Edit's *Use as the key's picture* brings the result back. */
   editShotKey: (keyId: string) => Promise<boolean>
+  /** D248: the seed every key of the open shot is drawn with (null: a new one on the next draw). */
+  setKeySeed: (seed: number | null) => Promise<number | null>
   /** KY2: one of a key's pictures in use again (null: back to its clay). */
   useShotKeyPicture: (keyId: string, assetId: string | null) => Promise<void>
   generateShot: () => Promise<Job[] | null>
@@ -1098,13 +1100,15 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!cur || !shot || !v) { s.toast('Open a shot in Clay to draw its keys', 'error'); return 0 }
     const keys = v.keys.filter((k) => (keyIds ? keyIds.includes(k.id) : !k.picture))
     if (!keys.length) { s.toast(keyIds ? 'No such key' : 'Every key is drawn — a key\'s right-click draws it again', 'info'); return 0 }
+    const seed = v.key_seed ?? (await get().setKeySeed(1 + Math.floor(Math.random() * 2147483646)))   // D248: one seed for every key of the shot
+    if (!seed) return 0
     const sh = get().shot
     const [width, height] = get().shotSize()
     let queued = 0
     for (const k of keys) {                                                       // one job per key: the queue runs them one at a time (D97)
       const passes = k.source === 'sketch' && k.passes.sketch ? { ...k.passes, clay: k.passes.sketch } : k.passes   // KQ5: drawn from the sketch, not the clay
       const recipe = { kind: 'stage_shot', frame: k.frame, stage_id: cur.id, camera_id: k.camera_id ?? get().activeCamera()?.id, passes, method: sh.method, model_id: sh.model_id,
-        te_id: stillTe(sh, get().stillModel()), prompt_text: sh.prompt_text, refs: sh.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), mentions: get().figureMentions(), seeds: [0], width, height }
+        te_id: stillTe(sh, get().stillModel()), prompt_text: sh.prompt_text, refs: sh.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), mentions: get().figureMentions(), seeds: [seed], width, height }
       try {
         await unwrap(http.POST('/jobs', { body: { recipe: recipe as never, stage: false, origin: { suite: 'stage', surface: 'shot_key', ref: cur.id, payload: { shot_id: shot.id, version: v.id, key_id: k.id } } } }))
         queued++
@@ -1128,6 +1132,17 @@ export const useStage = create<StageState>()((set, get) => ({
       await useEditor.getState().openDocument(r.document_id)
       return true
     } catch (e) { useSession.getState().toast(`Edit the key: ${(e as ApiError).detail ?? e}`, 'error'); return false }
+  },
+  setKeySeed: async (seed) => {
+    const cur = get().current, story = useStory.getState()
+    const shot = cur ? shotOfStage(story.shots, story.shotId, cur.id, get().activeCamera()?.id ?? null) : null
+    const v = versionOf(shot)
+    if (!shot || !v) return null
+    try {
+      const next = await unwrap(http.PUT('/story/shots/{sid}/versions/{vid}/keys/seed', { params: { path: { sid: shot.id, vid: v.id } }, body: { seed } }))
+      useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
+      return next.versions.find((x) => x.id === v.id)?.key_seed ?? null
+    } catch (e) { useSession.getState().toast(`The keys' seed: ${(e as ApiError).detail ?? e}`, 'error'); return null }
   },
   useShotKeyPicture: async (keyId, assetId) => {
     const cur = get().current, story = useStory.getState()

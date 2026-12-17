@@ -48,6 +48,7 @@ def test_from_keys_with_the_clays_depth(monkeypatch: pytest.MonkeyPatch):
     assert [n.id for n in nodes] == ["keys", "depth_sequence", "clip"]
     clip = by["clip"]
     assert clip.kind == "clip_from_depth" and clip.inputs["guide"].node == "depth_sequence" and clip.inputs["keys"].node == "keys" and "start" not in clip.inputs
+    assert by["depth_sequence"].kind == "scene_sequence"                                       # D250 (KY4c): read live
     assert clip.props["prompt"] == "she rises"
     assert KINDS["clip_from_depth"].props.model_validate({**clip.props, "gap_words": ["a", "b"]}).gap_words == ["a", "b"]
     monkeypatch.setattr(starters, "_stage_entry", lambda ws, v: {"camera_id": "cam_1"})

@@ -421,7 +421,7 @@ def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict
         guide = (((entry or {}).get("guides") or {}).get("depth") or {}).get("asset_id")
         if not guide:
             raise ValueError("the scene has no depth sequence for this camera — render it in Clay (Process › the depth) first")
-        out.append(Node(id="depth_sequence", kind="sequence_asset", label="the depth sequence", props={"asset_id": guide}, at=[260.0, 0.0]))
+        out.append(Node(id="depth_sequence", kind="scene_sequence", label="the scene's depth", props={}, at=[260.0, 0.0]))   # D250 (KY4c): read live
         props = {"prompt": kept.get("prompt_text") or words, "seed": 0}
         out.append(Node(id="clip", kind="clip_from_depth", label="the clip from the keys", props=_props("clip_from_depth", props),
                         inputs={**ins, "guide": Ref(node="depth_sequence")}, at=[520.0, 0.0]))

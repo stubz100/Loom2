@@ -7491,7 +7491,7 @@ test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\
 })
 
 test('a draft from the shot keys (KY3, D246, D241; KY4a, D250): From keys on the Shot keys lane makes a Draft reading the shot\'s keys live (one Shot keys node into Picture to clip, a line of words for each gap it holds); a key moved turns the clip stale; with the clay\'s depth (asked: the draft is replaced) Clip from depth on the scene\'s depth sequence', async ({ page }) => {
-  const { shot } = await clayShot(page, 'From keys test')
+  const { shot, stage } = await clayShot(page, 'From keys test')
   await addCharacter(page)
   type Node = { id: string; kind: string; inputs: Record<string, { node: string }>; props: Record<string, unknown> }
   const version = async () => (await api<{ versions: { draft_graph_id: string | null; keys: { frame: number }[] }[] }>('GET', `/story/shots/${shot}`)).versions[0]
@@ -7528,9 +7528,22 @@ test('a draft from the shot keys (KY3, D246, D241; KY4a, D250): From keys on the
   await lane.locator('.tl-label').click({ button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: "From keys, with the clay's depth" }).click()
   await page.locator('.modal.ask button.primary', { hasText: 'Make it' }).click()
-  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 60_000 }).toEqual(['clip_from_depth', 'sequence_asset', 'shot_keys'])
+  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 60_000 }).toEqual(['clip_from_depth', 'scene_sequence', 'shot_keys'])
   const guided = (await graph()).find((n) => n.kind === 'clip_from_depth')!
   expect(guided.inputs.guide.node).toBe('depth_sequence'); expect(guided.inputs.keys.node).toBe('keys')
+  // KY4c: the camera moved — the Scene sequence node says the blocking changed; Render the stale renders it in Clay first, then runs
+  const gid2 = (await version()).draft_graph_id!
+  type SeqNode = { id: string; why?: string | null }
+  const seqWhy = async () => ((await api<{ nodes: SeqNode[] }>('GET', `/graphs/${gid2}/plan`)).nodes.find((n) => n.id === 'depth_sequence')?.why ?? '')
+  await expect.poll(seqWhy, { timeout: 10_000 }).toBe('')
+  const sd = await api<{ cameras: { pos: number[] }[] } & Record<string, unknown>>('GET', `/stages/${stage}`)
+  sd.cameras[0].pos = [sd.cameras[0].pos[0] + 1, sd.cameras[0].pos[1], sd.cameras[0].pos[2]]
+  await api('PUT', `/stages/${stage}`, sd)
+  await page.evaluate((id) => (window as unknown as { __loom2Stage: { open: (i: string) => Promise<void> } }).__loom2Stage.open(id), stage)
+  await expect.poll(seqWhy, { timeout: 10_000 }).toContain('the blocking changed since the depth sequence was rendered (camera)')
+  await page.locator('button', { hasText: /^Draft$/ }).first().click()
+  await page.locator('[data-testid="draft-foot"] button', { hasText: /Render the stale/ }).first().click()
+  await expect.poll(seqWhy, { timeout: 60_000 }).toBe('')
 })
 
 test('sketch keys for the clip (KY4b, D250): a sketch layer\'s keys drawn for the clip from its lane, a Sketch keys node picks the layer in Draft and reads them; a stroke changed makes them owed again', async ({ page }) => {

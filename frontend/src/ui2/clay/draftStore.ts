@@ -122,7 +122,22 @@ function makeGraphStore(role: 'draft' | 'post') {
       const gid = get().gid
       if (!gid || starting) return
       starting = true
-      try { await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh() } catch (e) { toast(`${what}: ${msg(e)}`) } finally { starting = false }
+      try {
+        // D250 (KY4c): a scene sequence the blocking moved past is rendered again in Clay first (the page renders it; the run cannot) —
+        // the plan read now: a scene edit changes no graph, so the one in hand may be from before it
+        if ((get().graph?.nodes ?? []).some((n) => n.kind === 'scene_sequence')) await get().refresh()
+        const owed = (get().plan?.nodes ?? []).filter((n) => n.kind === 'scene_sequence' && n.why)
+        if (owed.length) {
+          const v = useStory.getState().shotVersion()
+          if (!v?.stage_id || !(await sceneLoaded(v.stage_id))) { toast("Render the stale: open the shot's scene in Clay first — its sequence is rendered from it"); return }
+          for (const n of owed) {
+            const kind = String((nodeAt(get().graph, n.id)?.props as Record<string, unknown> | undefined)?.sequence ?? 'depth') as 'depth' | 'pose'
+            await renderSequence(kind)
+          }
+          await get().refresh()
+        }
+        await unwrap(http.POST('/graphs/{gid}/run', { params: { path: { gid } } })); await get().refresh()
+      } catch (e) { toast(`${what}: ${msg(e)}`) } finally { starting = false }
     },
     stop: async () => {
       const gid = get().gid
@@ -330,6 +345,14 @@ async function renderScene(): Promise<void> {
 export async function sceneLoaded(stageId: string): Promise<boolean> {
   const { useStage } = await import('../../suites/stage/stageStore')
   return useStage.getState().current?.id === stageId
+}
+
+/** D250 (KY4c): the scene's depth or pose sequence rendered again for a Scene sequence node (the server saw the blocking change). */
+async function renderSequence(kind: 'depth' | 'pose'): Promise<void> {
+  const { useStage } = await import('../../suites/stage/stageStore')
+  if (!useStage.getState().current) return
+  if (useStage.getState().guideKind !== kind) useStage.getState().setGuideKind(kind)
+  await useStage.getState().renderGuide()
 }
 
 /** K5d: the scene's still passes (the sketch among them) rendered when missing or stale. */

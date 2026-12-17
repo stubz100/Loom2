@@ -646,7 +646,9 @@ async def stage_guide(svc: Svc, st_id: str, body: GuideUpload):
     rec = await asyncio.to_thread(catalogue.make_thumbs, rec, paths[0])
     svc.hub.broadcast("asset.created", rec.model_dump())
     await asyncio.to_thread(groups.move, [("asset", rec.id)], gid)
-    guide = {"asset_id": rec.id, "frames": len(paths), "fps": body.fps, "size": body.size, "range": body.range, "revision": body.revision, "rendered_at": utc_now()}
+    from ..shot_graph import stage_stamps
+    guide = {"asset_id": rec.id, "frames": len(paths), "fps": body.fps, "size": body.size, "range": body.range, "revision": body.revision, "rendered_at": utc_now(),
+             "stamps": stage_stamps(st, body.camera_id)}                       # D250 (KY4c): the blocking it was rendered from, part by part
     st2 = await asyncio.to_thread(store.set_guide, st_id, body.camera_id, body.kind, guide, gid)
     svc.hub.broadcast("stage.updated", {"id": st2.id, "revision": st2.revision})
     return st2.model_dump()

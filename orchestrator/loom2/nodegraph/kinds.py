@@ -479,6 +479,55 @@ def _sketch_keys_salt(ctx: Ctx, p: SketchKeysProps) -> str:
     return "sketch:" + hashlib.sha256(json.dumps([meta.get("range"), [[r["frame"], r["asset_id"]] for r in rows], owed]).encode("utf-8")).hexdigest()[:16]
 
 
+class SceneSequenceProps(_Props):
+    """D250 (KY4c): which of the scene's sequences it reads for the shot's camera."""
+    sequence: Literal["depth", "pose"] = Field("depth", description="The scene's depth or pose sequence through the shot's camera, as last rendered in Clay.",
+                                               json_schema_extra=decl("sequence", choices={"depth": ("depth", None), "pose": ("pose", None)}))
+
+
+def _scene_sequence_entry(ctx: Ctx, p: SceneSequenceProps, here: Path | None) -> tuple[dict[str, Any] | None, list[str], dict[str, Any]]:
+    """The shot's camera's sequence as last rendered, the parts of the blocking that changed since (the camera, the set, a figure or a
+    thing — `shot_graph.stage_stamps`; none known for a sequence rendered before the stamps were kept) and the scene's meta."""
+    from ..shot_graph import stage_stamps
+    from ..stages import StageStore
+    from ..workspace import Workspace
+    shot, v = _graph_shot(ctx, here)
+    st = StageStore(Workspace(ctx.root)).get(v.stage_id) if v.stage_id else None
+    if st is None or not v.camera_id:
+        raise ValueError("the shot has no scene and camera to read a sequence from")
+    entry = next((e for e in st.passes if e.get("camera_id") == v.camera_id), None) or {}
+    g = (entry.get("guides") or {}).get(p.sequence)
+    changed: list[str] = []
+    if g and g.get("stamps"):
+        now = stage_stamps(st, v.camera_id)
+        was = g["stamps"]
+        changed = sorted({k for k in set(now) | set(was) if now.get(k) != was.get(k)})
+    names = {f"object:{o.id}": o.name for o in st.objects}
+    return g, [names.get(c, c) for c in changed], {"stage_id": v.stage_id, "camera_id": v.camera_id, "shot_id": shot.id}
+
+
+def _scene_sequence(ctx: Ctx, p: SceneSequenceProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    g, changed, meta = _scene_sequence_entry(ctx, p, here)
+    if not g:
+        raise ValueError(f"the scene has no {p.sequence} sequence for the shot's camera — render it in Clay (Render the stale renders it first)")
+    if changed:
+        raise ValueError(f"the blocking changed since the {p.sequence} sequence was rendered ({', '.join(changed)}) — render it again in Clay "
+                         "(Render the stale renders it first)")
+    size = g.get("size") or {}
+    return {"out": Value(type="frames", asset_id=g["asset_id"], meta={**meta, "pass": f"{p.sequence}-sequence", "frames": int(g.get("frames") or 0),
+                                                                     "rate": int(g.get("fps") or 16), "size": [int(size.get("w") or 0), int(size.get("h") or 0)],
+                                                                     "notes": [] if g.get("stamps") else ["rendered before its blocking was kept with it — cannot tell whether it is current"]})}, {}
+
+
+def _scene_sequence_salt(ctx: Ctx, p: SceneSequenceProps) -> str:
+    """D250 (KY4c): the sequence as rendered and the blocking now — a camera, set, figure or thing changed makes the clip stale."""
+    try:
+        g, changed, _ = _scene_sequence_entry(ctx, p, None)
+    except (ValueError, OSError):
+        return "sequence:none"
+    return "sequence:" + hashlib.sha256(json.dumps([(g or {}).get("asset_id"), changed]).encode("utf-8")).hexdigest()[:16]
+
+
 def _shot_keys_salt(ctx: Ctx, p: ShotKeysProps) -> str:
     """D250: what the node's fingerprint sees — every key's frame, picture and source in the shot's range (a key drawn, edited, moved,
     added or removed makes the clip stale)."""
@@ -1395,6 +1444,8 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
              dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
     NodeKind("shot_keys", "Shot keys", {}, {"out": "keys"}, ShotKeysProps, salt=_shot_keys_salt, make=_shot_keys, dry=_cheap(_shot_keys)),   # D250 (KY4a)
     NodeKind("sketch_keys", "Sketch keys", {}, {"out": "keys"}, SketchKeysProps, salt=_sketch_keys_salt, make=_sketch_keys, dry=_cheap(_sketch_keys)),   # D250 (KY4b)
+    NodeKind("scene_sequence", "Scene sequence", {}, {"out": "frames"}, SceneSequenceProps, salt=_scene_sequence_salt, make=_scene_sequence,
+             dry=_cheap(_scene_sequence)),   # D250 (KY4c)
     NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass, dry=_cheap(_scene_pass)),
     NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame, dry=_cheap(_frame)),
     NodeKind("redraw", "Redraw", {"picture": "picture", **{k: "picture" for k in OTHER_PASSES}}, {"out": "picture"}, RedrawProps, gpu=True,

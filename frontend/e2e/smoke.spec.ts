@@ -7614,6 +7614,13 @@ test('make in one pass (KY5, D251): shots ticked on Episode\'s Finals, the sheet
   const strength = sheet.locator('[data-field="inner_strength"] input')
   await strength.fill('0'); await strength.press('Enter')
   await expect(sheet.locator('.ms-pass-head')).toContainText('1 held')                            // only the first keys
+  // D252: a key's own strength, set in the sheet — kept on the key, held even with the pass's inner keys off
+  const pick = sheet.locator('.ms-key select').first()
+  await pick.selectOption('0.2')
+  await expect(sheet.locator('.ms-pass-head')).toContainText('2 held')
+  type KeyLite = { frame: number; strength: number | null }
+  await expect.poll(async () => (await api<{ versions: { keys: KeyLite[] }[] }>('GET', `/story/shots/${shots[0]}`)).versions[0].keys.map((k) => k.strength)).toEqual([null, 0.2])
+  await expect(sheet.locator('.ms-key select').first()).toHaveValue('0.2')
   const words = sheet.locator('textarea.ms-words')
   await expect(words).toHaveValue(/Cut to shot 2:/)
   await words.fill('Two shots. Shot 1: she rises. Cut to shot 2: she turns.')

@@ -41,6 +41,8 @@ class Inner(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     frame: int                                     # in the piece, at the pass's rate
     asset_id: str
+    key_id: str | None = None
+    strength: float | None = None                  # D252: the key's own (None: the pass's inner keys' strength)
 
 
 class Piece(BaseModel):
@@ -106,7 +108,7 @@ def piece_of(ws: Any, story: Any, sid: str, fps: int) -> Piece:
             continue
         pic = key_picture(k)
         if pic:
-            p.inner.append(Inner(frame=round((k.frame - r0) / scene_fps * fps), asset_id=pic))
+            p.inner.append(Inner(frame=round((k.frame - r0) / scene_fps * fps), asset_id=pic, key_id=k.id, strength=k.strength))
     try:
         from .shot_prompt import shot_prompt
         sp = shot_prompt(ws, s.id, v.id, "performance")
@@ -168,18 +170,19 @@ def windows(ws: Any, story: Any, pieces: list[Piece], settings: MultishotSetting
 
 
 def beats_of(w: Window, settings: MultishotSettings) -> list[dict[str, Any]]:
-    """The pass's held pictures: every later piece's first frame at its cut (full strength), and the pieces' other keys at the inner keys'
-    strength, each kept `last_gap` frames before the next cut (D251, E88)."""
+    """The pass's held pictures: every later piece's first frame at its cut (full strength), and the pieces' other keys at their own
+    strength (D252) or else the inner keys' strength, each kept `last_gap` frames before the next cut (D251, E88); a key at no strength
+    (the pass's 0 and none of its own) is not held."""
     out: list[dict[str, Any]] = []
     for i, (p, at) in enumerate(zip(w.pieces, w.starts)):
         if i > 0 and p.start_asset:
             out.append({"frame": at, "asset_id": p.start_asset, "strength": 1.0})
-        if settings.inner_strength >= 0.1:
-            limit = p.frames - 1 - settings.last_gap
-            for k in p.inner:
-                f = min(k.frame, limit)
-                if 0 < f and not any(b["frame"] == at + f for b in out):
-                    out.append({"frame": at + f, "asset_id": k.asset_id, "strength": round(settings.inner_strength, 2)})
+        limit = p.frames - 1 - settings.last_gap
+        for k in p.inner:
+            s = k.strength if k.strength is not None else settings.inner_strength
+            f = min(k.frame, limit)
+            if s >= 0.1 and 0 < f and not any(b["frame"] == at + f for b in out):
+                out.append({"frame": at + f, "asset_id": k.asset_id, "strength": round(s, 2)})
     return sorted(out, key=lambda b: b["frame"])
 
 

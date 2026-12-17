@@ -381,6 +381,7 @@
  "PUT /story/profiles/{pid}/versions/{vid}/shell",
  "PUT /story/profiles/{pid}/versions/{vid}/shell-rig",
  "PUT /story/shots/{sid}/versions/{vid}/keys/seed",
+ "PUT /story/shots/{sid}/versions/{vid}/keys/{kid}/strength",
  "PUT /story/shots/{sid}/versions/{vid}/settings",
  "PUT /story/shots/{sid}/versions/{vid}/source",
  "PUT /story/shots/{sid}/versions/{vid}/template",

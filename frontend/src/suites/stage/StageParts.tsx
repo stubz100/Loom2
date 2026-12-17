@@ -5,6 +5,7 @@
 // which images are a figure's (the preview's `ref_list`) and how each figure is said in the prompt.
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
+import { strengthItems } from './keyStrength'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
@@ -1323,6 +1324,7 @@ function Timeline() {
       { label: 'Take it again', run: () => void st().takeShotKey(sk.id) }, sep,
       { label: sk.picture ? 'Draw it again ▶' : 'Draw it ▶', run: () => void st().drawShotKeys([sk.id]) },   // KY2: the Still's model and form
       { label: 'Edit the key…', run: () => void st().editShotKey(sk.id) },
+      ...(lineShot && keyVersion ? [sep, ...strengthItems(lineShot.id, keyVersion.id, sk, sk.frame === kr0, 'the clip\'s or the pass\'s')] : []),   // D252
       ...(sk.pictures.length ? [{ label: 'Its pictures', items: [{ label: 'Its clay', checked: !sk.picture, run: () => void st().useShotKeyPicture(sk.id, null) },
         ...sk.pictures.map((pic, n) => ({ label: `${n + 1} · ${pic.kind}${pic.stamp !== sk.stamp ? ' (of the clay before)' : ''}`, checked: sk.picture === pic.asset_id, run: () => void st().useShotKeyPicture(sk.id, pic.asset_id) }))] }] : []),
       sep, { label: 'Remove this shot key…', danger: true, run: () => void removeShotKeys([sk.id], `the shot key at frame ${f}`) }])
@@ -1349,11 +1351,11 @@ function Timeline() {
       {shotKeys.length > 0 && <div className="shot-keys-strip" data-testid="shot-keys-strip" aria-label="the shot's keys">{/* D246 (KY1): the keys as pictures, in order */}
         {shotKeys.map((sk, i) => (
           <button key={sk.id} type="button" className={`shot-key-card ${keyStates[i]}${sk.frame === frame ? ' here' : ''}`} data-frame={sk.frame}
-            title={`frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; right-click: take it again, move or remove it`}
+            title={`frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}${sk.frame === kr0 ? ' · held at 1 (the first key)' : sk.strength != null ? ` · strength ${sk.strength}` : ''}; right-click: take it again, move or remove it, its strength`}
             onClick={() => { st().setPlaying(false); st().setFrame(sk.frame) }} onContextMenu={(e) => { e.preventDefault(); shotKeyMenu(e, sk.frame) }}>
             {(() => { const pic = keyPicture(sk)
               return <>{pic.asset ? <img src={api.thumbUrl(pic.asset)} alt={`the key at frame ${sk.frame} (${pic.kind})`} loading="lazy" /> : <span className="none">no clay pass</span>}
-                <span className="cap" data-kind={pic.kind}>{sk.frame} · {pic.kind}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : pic.behind ? ' · draw again' : ''}</span></> })()}
+                <span className="cap" data-kind={pic.kind}>{sk.frame} · {pic.kind}{sk.strength != null && sk.frame !== kr0 ? ` · ${sk.strength}` : ''}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : pic.behind ? ' · draw again' : ''}</span></> })()}
           </button>
         ))}
       </div>}

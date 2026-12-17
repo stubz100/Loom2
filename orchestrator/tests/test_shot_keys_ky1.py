@@ -135,3 +135,28 @@ def test_the_keys_seed(tmp_path: Path):
         assert cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]["key_seed"] == 20261217
         assert cl.put(url, json={"seed": 0}, headers=H).status_code == 422
         assert cl.put(url, json={"seed": None}, headers=H).json()["versions"][0]["key_seed"] is None
+
+
+def test_a_keys_strength(tmp_path: Path):
+    """D252: a key's strength set and cleared through its route, kept across Take again; out of range refused."""
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    H = {"X-Loom-Token": app.state.services.app.token}
+    with TestClient(app) as cl:
+        cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "K", "size_cap_gb": 10}, headers=H)
+        sid = cl.post("/story/flow/shots", json={"title": "Strength", "scene": "new"}, headers=H).json()["shot_id"]
+        v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
+        stage = cl.get(f"/stages/{v['stage_id']}", headers=H).json()
+        clay, sha = _png()
+        cl.put(f"/blobs/{sha}", content=clay, headers=H)
+        base = f"/story/shots/{sid}/versions/{v['id']}/keys"
+        take = {"frame": 24, "camera_id": v["camera_id"] or stage["active_camera"], "revision": stage["revision"], "size": {"w": 64, "h": 36}, "passes": {"clay": sha}, "stamp": "s"}
+        kid = cl.post(base, json=take, headers=H).json()["versions"][0]["keys"][0]["id"]
+        assert cl.put(f"{base}/{kid}/strength", json={"strength": 0.4}, headers=H).json()["versions"][0]["keys"][0]["strength"] == 0.4
+        again = cl.post(base, json={**take, "key_id": kid, "stamp": "s2"}, headers=H).json()["versions"][0]["keys"][0]
+        assert again["stamp"] == "s2" and again["strength"] == 0.4                                    # kept across Take again
+        assert cl.put(f"{base}/{kid}/strength", json={"strength": 0.05}, headers=H).status_code == 422
+        assert cl.put(f"{base}/{kid}/strength", json={"strength": None}, headers=H).json()["versions"][0]["keys"][0]["strength"] is None
+        assert cl.put(f"{base}/key_none/strength", json={"strength": 0.5}, headers=H).status_code == 404

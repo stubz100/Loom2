@@ -5613,6 +5613,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/strength": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Shot Key Strength
+         * @description D252: how strongly a model holds this key — in a multishot pass and in a clip from the keys (none: the default there).
+         */
+        put: operations["shot_key_strength_story_shots__sid__versions__vid__keys__kid__strength_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/shots/{sid}/versions/{vid}/level": {
         parameters: {
             query?: never;
@@ -13523,6 +13543,10 @@ export interface components {
             asset_id: string;
             /** Frame */
             frame: number;
+            /** Key Id */
+            key_id: string | null;
+            /** Strength */
+            strength: number | null;
         };
         /**
          * Inpaint
@@ -19866,6 +19890,8 @@ export interface components {
              * @default
              */
             stamp: string;
+            /** Strength */
+            strength: number | null;
             /** Taken At */
             taken_at: string;
         };
@@ -19915,6 +19941,11 @@ export interface components {
         ShotKeySeed: {
             /** Seed */
             seed?: number | null;
+        };
+        /** ShotKeyStrength */
+        ShotKeyStrength: {
+            /** Strength */
+            strength?: number | null;
         };
         /**
          * ShotKeyTake
@@ -33572,6 +33603,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ShotKeyPictureBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shot_key_strength_story_shots__sid__versions__vid__keys__kid__strength_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+                vid: string;
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotKeyStrength"];
             };
         };
         responses: {

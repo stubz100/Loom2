@@ -366,6 +366,19 @@ def held_keys(inputs: dict[str, Value]) -> tuple[dict[int, str], list[str]]:
     return dict(sorted(out.items())), notes
 
 
+def held_strengths(inputs: dict[str, Value], held: dict[int, str]) -> dict[int, float]:
+    """D252: the strength each held key carries of its own (the merged winner's; a picture wired by hand has none)."""
+    out: dict[int, float] = {}
+    hand = {f for f, _ in _keys(inputs)}
+    for name in KEYS_INPUTS:
+        v = inputs.get(name)
+        for e in (v.meta.get("keys") or []) if v is not None else []:
+            f = int(e["frame"])
+            if f not in hand and held.get(f) == str(e["asset_id"]) and e.get("strength") is not None and f not in out:
+                out[f] = float(e["strength"])
+    return out
+
+
 def _start_of(ctx: Ctx | None, inputs: dict[str, Value], held: dict[int, str]) -> str:
     """The clip's first picture: the `start` input, else the key on frame 0."""
     if "start" in inputs:
@@ -408,7 +421,8 @@ def _shot_keys_entries(ctx: Ctx, here: Path | None) -> tuple[list[dict[str, Any]
         if not aid:
             continue
         what = next((p.kind for p in k.pictures if p.asset_id == k.picture), None) if k.picture else ("sketch" if k.source == "sketch" else "clay")
-        rows.append({"frame": k.frame - r0, "asset_id": aid, "source": "shot", "picture": what, "key_id": k.id, "scene_frame": k.frame})
+        rows.append({"frame": k.frame - r0, "asset_id": aid, "source": "shot", "picture": what, "key_id": k.id, "scene_frame": k.frame,
+                     "strength": k.strength})                         # D252: its own, else the clip's key strength
     meta = {"stage_id": v.stage_id, "camera_id": v.camera_id, "shot_id": shot.id, "range": [r0, r1]}
     return rows, meta
 
@@ -535,7 +549,8 @@ def _shot_keys_salt(ctx: Ctx, p: ShotKeysProps) -> str:
         rows, meta = _shot_keys_entries(ctx, None)
     except (ValueError, OSError):
         return "keys:none"
-    return "keys:" + hashlib.sha256(json.dumps([meta.get("range"), [[r["frame"], r["asset_id"]] for r in rows]]).encode("utf-8")).hexdigest()[:16]
+    return "keys:" + hashlib.sha256(json.dumps([meta.get("range"), [[r["frame"], r["asset_id"]] + ([r["strength"]] if r.get("strength") is not None else [])
+                                                                    for r in rows]]).encode("utf-8")).hexdigest()[:16]
 
 
 def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
@@ -551,7 +566,8 @@ def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], her
         gid = ctx.backend.import_file(out)["id"]
     held, _ = held_keys(inputs)
     hand = {f: _asset_of(ctx, v) for f, v in _keys(inputs)}
-    return {"start": _start_of(ctx, inputs, held), "guide": gid, "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}}
+    return {"start": _start_of(ctx, inputs, held), "guide": gid, "keys": {**{f: a for f, a in held.items() if f > 0}, **hand},
+            "strengths": {f: s for f, s in held_strengths(inputs, held).items() if f > 0}}
 
 
 def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -562,7 +578,8 @@ def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prep
     n = seq_len(inputs["guide"])
     keys = [(f, a) for f, a in sorted(prepared["keys"].items()) if 0 < f < n]
     if keys:
-        r["beats"] = [{"frame": min(frames - 1, f), "asset_id": a, "strength": p.key_strength} for f, a in keys]
+        own = prepared.get("strengths") or {}
+        r["beats"] = [{"frame": min(frames - 1, f), "asset_id": a, "strength": own.get(f, own.get(str(f), p.key_strength))} for f, a in keys]   # D252
     return r
 
 
@@ -1052,7 +1069,7 @@ def _to_clip_prepare(ctx: Ctx, p: Any, inputs: dict[str, Value], here: Path) -> 
     held, _ = held_keys(inputs)
     hand = {f: _asset_of(ctx, v) for f, v in _keys(inputs)}
     return {"start": _start_of(ctx, inputs, held), "end": _asset_of(ctx, inputs["end"]) if "end" in inputs else None,
-            "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}}
+            "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}, "strengths": {f: s for f, s in held_strengths(inputs, held).items() if f > 0}}
 
 
 def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -1061,7 +1078,8 @@ def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str,
     r["prompt_text"] = join_gap_words(r.get("prompt_text") or "", p.gap_words)          # D245: the words of each gap, as the model reads them
     keys = [(f, a) for f, a in sorted((prepared.get("keys") or {}).items()) if 0 < f < p.frames]
     if keys:
-        r["beats"] = [{"frame": f, "asset_id": a, "strength": p.key_strength} for f, a in keys]
+        own = prepared.get("strengths") or {}
+        r["beats"] = [{"frame": f, "asset_id": a, "strength": own.get(f, own.get(str(f), p.key_strength))} for f, a in keys]   # D252
     return r
 
 

@@ -2116,6 +2116,22 @@ async def multishot_plan(svc: Svc, body: MultishotPlanBody):
     return await asyncio.to_thread(plan)
 
 
+class ShotKeyStrength(BaseModel):
+    strength: float | None = Field(None, ge=0.1, le=1.0)          # none: the context's default
+
+
+@router.put("/story/shots/{sid}/versions/{vid}/keys/{kid}/strength", response_model=Shot)
+async def shot_key_strength(svc: Svc, sid: str, vid: str, kid: str, body: ShotKeyStrength):
+    """D252: how strongly a model holds this key — in a multishot pass and in a clip from the keys (none: the default there)."""
+    ws, _, _ = svc.require_project()
+    try:
+        s = await asyncio.to_thread(StoryStore(ws).set_key_strength, sid, vid, kid, body.strength)
+    except (KeyError, ValueError) as e:
+        raise _key_error(e) from e
+    _shot_changed(svc, s)
+    return s.model_dump()
+
+
 class ShotKeyPictureBody(BaseModel):
     asset_id: str | None = Field(None, pattern=r"^ast_[A-Za-z0-9_]{1,40}$")   # none: the key back to its clay
     edited: bool = False                                            # a picture saved from Edit (added to the key's versions), else one of its own

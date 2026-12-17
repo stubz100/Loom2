@@ -133,3 +133,33 @@ def test_the_plan_and_the_pass_cut_back(tmp_path: Path):
         for (sid, vid), cid in zip(made, ids):
             v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
             assert any(t["kind"] == "clip" and t["id"] == cid for t in v["takes"]) and v["clip_id"] != cid   # a take, not the one in use
+
+
+def test_a_keys_own_strength(monkeypatch):
+    """D252: a key's own strength over the pass's; a key with one is held even when the pass holds none; the first keys at 1."""
+    import loom2.multishot as m
+    monkeypatch.setattr(m, "screenplay", lambda ws, story, pieces: "")
+    a = _piece(1, 80, [(30, "ast_a30"), (60, "ast_a60")])
+    a.inner[0].strength = 1.0
+    b = _piece(2, 80, [(40, "ast_b40")])
+    b.inner[0].strength = 0.3
+    (w,) = windows(None, None, [a, b], MultishotSettings(), 24, 8)
+    assert [(x["frame"], x["strength"]) for x in beats_of(w, MultishotSettings())] == [(30, 1.0), (60, 0.6), (80, 1.0), (120, 0.3)]
+    assert [(x["frame"], x["strength"]) for x in beats_of(w, MultishotSettings(inner_strength=0.0))] == [(30, 1.0), (80, 1.0), (120, 0.3)]
+
+
+def test_the_clip_nodes_hold_each_keys_strength():
+    """D252: Picture to clip and Clip from depth hold a key at its own strength, else the node's key strength; a picture wired by hand has none."""
+    from loom2.nodegraph import KINDS, Value
+    from loom2.nodegraph.kinds import held_keys, held_strengths
+    shot = Value(type="keys", meta={"keys": [{"frame": 0, "asset_id": "ast_k0", "source": "shot", "strength": 0.5},
+                                             {"frame": 40, "asset_id": "ast_k40", "source": "shot", "strength": 0.4},
+                                             {"frame": 80, "asset_id": "ast_k80", "source": "shot", "strength": None}]})
+    ins = {"keys": shot, "key:90": Value(type="picture", asset_id="ast_hand")}
+    held, _ = held_keys(ins)
+    assert held_strengths(ins, held) == {0: 0.5, 40: 0.4}
+    k = KINDS["picture_to_clip"]
+    p = k.props.model_validate({"frames": 113})
+    prepared = {"start": "ast_k0", "end": None, "keys": {40: "ast_k40", 80: "ast_k80", 90: "ast_hand"}, "strengths": {40: 0.4}}
+    r = k.recipe(p, ins, prepared, "full")
+    assert [(b["frame"], b["strength"]) for b in r["beats"]] == [(40, 0.4), (80, p.key_strength), (90, p.key_strength)]

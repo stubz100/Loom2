@@ -14,3 +14,6 @@
 .e-finals .e-tick { margin: 0; }
 .e-finals .e-finals-head { display: flex; align-items: center; gap: 6px; }
 .e-finals .e-finals-head h4 { flex: 1; }
+.ms-sheet .ms-keys { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+.ms-sheet .ms-key { font-size: 11px; color: var(--fg2); display: inline-flex; align-items: center; gap: 3px; }
+.ms-sheet .ms-key select { font-size: 11px; padding: 0 2px; }

@@ -5,6 +5,9 @@ at a time, the first failed job stops the run. Checks that each shot gets its pi
 sheet of each piece's first / middle / last frames and the pass's mp4.
 
     orchestrator/.venv/Scripts/python.exe engine/spikes/ky5_rig.py [--inner 0.6]
+
+D252's rig: `--strengths A:56=1.0,A:112=0.3,B:56=0.4 --passes 1 --out ky5_d252` — each key's own strength set first (the others cleared
+to the pass's default), only the first pass run; the beats the pass sends are written beside the sheet.
 """
 from __future__ import annotations
 
@@ -47,18 +50,33 @@ def image(aid: str, frame: int | None = None) -> Image.Image:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inner", type=float, default=0.6)
+    ap.add_argument("--strengths", default="", help="SHOT:frame=strength,… — each key's own strength (D252); the rest cleared")
+    ap.add_argument("--passes", type=int, default=0, help="run only the first n passes (0: all)")
+    ap.add_argument("--out", default="ky5")
+    ap.add_argument("--words", default="", help="the first pass's words, as typed in the sheet (empty: the plan's screenplay)")
     a = ap.parse_args()
+    global OUT
+    OUT = REPO / "engine" / "spikes" / "out" / a.out
     OUT.mkdir(parents=True, exist_ok=True)
+    own = {}
+    for item in filter(None, a.strengths.split(",")):
+        where, val = item.split("=")
+        shot, fr = where.split(":")
+        own[(shot, int(fr))] = float(val)
     pics = alone()
     for name, sid in SHOTS.items():                                          # the keys' pictures: E87's one-seed drawings
         v = call("GET", f"/story/shots/{sid}")["versions"][0]
         for k, aid in zip(sorted(v["keys"], key=lambda k: k["frame"]), pics[name]):
             call("POST", f"/story/shots/{sid}/versions/{v['id']}/keys/{k['id']}/picture", {"asset_id": aid})
+            call("PUT", f"/story/shots/{sid}/versions/{v['id']}/keys/{k['id']}/strength", {"strength": own.get((name, k["frame"]))})
     plan = call("POST", "/story/multishot/plan", {"shot_ids": list(SHOTS.values()), "settings": {"inner_strength": a.inner, "seed": 20261217}})
     log("plan:", [[p["name"] for p in x["window"]["pieces"]] for x in plan["passes"]], "skipped", [p["name"] for p in plan["skipped"]])
     results = []
-    for i, p in enumerate(plan["passes"]):
+    (OUT / "beats.json").write_text(json.dumps([p["recipe"]["beats"] for p in plan["passes"]], indent=1), encoding="utf-8")
+    for i, p in enumerate(plan["passes"][: a.passes or None]):
         log(f"== pass {i + 1}: {p['window']['frames']} frames, {len(p['recipe']['beats'])} held")
+        if a.words and i == 0:
+            p["recipe"]["prompt_text"] = a.words
         job = call("POST", "/jobs", {"recipe": p["recipe"], "origin": {"suite": "story", "surface": "multishot", "ref": None, "payload": p["origin_payload"]}})["jobs"][0]
         t0 = time.time()
         while True:

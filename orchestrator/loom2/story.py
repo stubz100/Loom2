@@ -824,6 +824,7 @@ class ShotKey(BaseModel):
     taken_at: str = Field(default_factory=utc_now)
     pictures: list[ShotKeyPicture] = Field(default_factory=list, max_length=32)   # KY2: its pictures, oldest first — its versions
     picture: str | None = None                     # KY2: the picture in use (an asset of `pictures`); None: the key is still clay
+    strength: float | None = Field(None, ge=0.1, le=1.0)   # D252: how strongly a model holds it (None: its context's default; a shot's first key is held at 1)
 
 
 SHOT_KEYS_MAX = 64
@@ -1898,6 +1899,8 @@ class _ShotMixin:
         def fn(ks: list[ShotKey]) -> list[ShotKey]:
             old = next((k for k in ks if k.id == key.id), None)            # KY2: taken again, its pictures stay (behind its new clay)
             nk = key.model_copy(update={"pictures": old.pictures, "picture": old.picture}) if old is not None and not key.pictures else key
+            if old is not None and nk.strength is None:                 # D252: its strength kept across Take again
+                nk = nk.model_copy(update={"strength": old.strength})
             return [k for k in ks if k.id != key.id] + [nk]
         return self._change_keys(sid, vid, fn)
 
@@ -1907,6 +1910,14 @@ class _ShotMixin:
             if not any(k.id == kid for k in ks):
                 raise KeyError(f"no key {kid}")
             return [k.model_copy(update={"frame": max(0, int(frame))}) if k.id == kid else k for k in ks]
+        return self._change_keys(sid, vid, fn)
+
+    def set_key_strength(self, sid: str, vid: str, kid: str, strength: float | None) -> Shot:
+        """D252: how strongly a model holds the key (None: its context's default)."""
+        def fn(ks: list[ShotKey]) -> list[ShotKey]:
+            if not any(k.id == kid for k in ks):
+                raise KeyError(f"no key {kid}")
+            return [k.model_copy(update={"strength": None if strength is None else round(float(strength), 2)}) if k.id == kid else k for k in ks]
         return self._change_keys(sid, vid, fn)
 
     def add_key_picture(self, sid: str, vid: str, kid: str, pic: ShotKeyPicture, use: bool = True) -> Shot:

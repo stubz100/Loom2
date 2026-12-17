@@ -57,3 +57,12 @@ keys 0.6) in one engine session, no fault (20:52–21:03). `engine/spikes/out/e8
 **KQ14 answered by the evidence (05's recommendation c): the inner keys' strength defaults to 0.6.** On keys that agree (one seed, framed
 as the shot), 0.6 gives the cuts and the keys both; on keys that disagree it jumps between them (E88), which the sheet's help says. 0
 stays one click away.
+
+## KY5's rig and the words (2026-12-17)
+
+Through the product (D251, D252: `engine/spikes/ky5_rig.py`), shots A and B in one pass glided from one framing into the next instead of
+cutting (the change at the cut ×2 of the median) — with keys at 0.6 and with each key's own strength alike. The screenplay the plan wrote
+was thin: the scratch copy's shots have no description, so each shot's action fell back to its name ("Shot 1: E85 A · she rises. Cut to
+shot 2: E85 B · she walks and waves."). The same pass with the words typed as in the sheet, naming each shot's framing ("Shot 1, wide: … Cut
+to shot 2, from her left: …"), **cut hard at 119 (×53), the split landing on it**. The sheet's ? now says so; the screenplay naming each
+shot's framing by itself (from its camera) is a follow-up.

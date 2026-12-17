@@ -7,12 +7,15 @@ import { Help } from '../../frame/Help'
 import type { ModelCardItem } from '../../frame/modelCardItems'
 import { RunForm, type RunField } from '../../frame/RunForm'
 import { useSession } from '../../store/session'
+import { STRENGTHS, setKeyStrength } from '../../suites/stage/keyStrength'
 import { DEFAULTS, useMultishot, type MultishotSettings } from './multishot'
 import './multishot.css'
 
 const HELP = 'The shots ticked are made in one generation, so the same face, clothes and room carry across the cuts. Each shot starts from its '
   + 'first key (or its still); its later keys are held at the inner keys\' strength. A longer range is split into passes that meet at a cut. '
-  + 'Each shot gets its piece as a take beside its own — pick it in the shot\'s takes for the cut to use it.'
+  + 'Each shot gets its piece as a take beside its own — pick it in the shot\'s takes for the cut to use it. Name each shot\'s framing in the '
+  + 'words (wide · from her left · close on her face): with it the cuts land; without, the camera may glide from one shot into the next. '
+  + 'A key\'s own strength (its right-click in Clay, or here) overrides the inner keys\' strength; a shot\'s first key is held at 1.'
 
 const FIELDS: RunField[] = [
   { key: 'tier', label: 'size', kind: 'choice', options: [{ value: 'draft', label: 'Draft', hint: '1024 × 576' }, { value: 'hd', label: 'HD', hint: '1280 × 704' }] },
@@ -64,7 +67,12 @@ function Sheet() {
               <div className="ms-pass-head"><b>Pass {i + 1}</b> · {p.window.pieces.length} shots · {p.window.seconds} s · {(p.recipe.beats as unknown[] | undefined)?.length ?? 0} held</div>
               <ol className="ms-pieces">{p.window.pieces.map((x, k) => (
                 <li key={x.shot_id} data-id={x.shot_id} title={`starts at frame ${p.window.starts[k]} of the pass · ${x.inner.length} later key${x.inner.length === 1 ? '' : 's'}`}>
-                  {x.name} <span className="ms-from">{x.start_kind === 'key' ? 'from its first key' : 'from its still'} · {x.frames} f</span></li>))}</ol>
+                  {x.name} <span className="ms-from">{x.start_kind === 'key' ? 'from its first key (held at 1)' : 'from its still'} · {x.frames} f</span>
+                  {x.inner.length > 0 && <span className="ms-keys">{x.inner.map((key) => (
+                    <label key={key.key_id ?? key.frame} className="ms-key" title={`the key ${key.frame} frames in: how strongly the pass holds it (D252) — default: the inner keys' strength`}>
+                      {key.frame} f <select aria-label={`${x.name}: the key ${key.frame} frames in, its strength`} value={key.strength == null ? '' : String(key.strength)}
+                        onChange={(e) => { if (key.key_id) void setKeyStrength(x.shot_id, x.version, key.key_id, e.target.value ? Number(e.target.value) : null).then((ok) => { if (ok) void st.replan() }) }}>
+                        <option value="">default</option>{STRENGTHS.map((v) => <option key={v} value={String(v)}>{v}</option>)}</select></label>))}</span>}</li>))}</ol>
               <textarea className="ms-words" aria-label={`Pass ${i + 1}'s words`} rows={3} value={st.words[i] ?? p.window.screenplay}
                 onChange={(e) => st.setWords(i, e.target.value)} />
             </li>))}

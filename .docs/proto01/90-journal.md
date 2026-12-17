@@ -20355,3 +20355,19 @@ pictures on their keys — two passes as planned, A + B (241 f, 5 held) 291 s, C
 sheet `engine/spikes/out/ky5/ky5_rig.jpg`; no fault. Offline 1199 (full) + 1198 (open; the one contract failure regenerated and passing),
 Vitest 1006, build and the four audits clean.
 
+## 2026-12-17 22:26 — D252: a strength for each shot key; rig: the cut needs the shots' framing in the words
+
+D252 (the author: "can we define the key strength for each key individually"): `ShotKey.strength` (0.1–1.0, none: the context's default),
+`PUT /story/shots/{sid}/versions/{vid}/keys/{kid}/strength`, kept across *Take again*. A multishot pass holds an inner key at its own
+strength else the pass's (a key with its own is held even with the pass's at 0); *Picture to clip* and *Clip from depth* hold a key from the
+Shot keys node at its own strength else the node's key strength (`held_strengths`; a picture wired by hand has none); the Shot keys node's
+fingerprint takes the strengths (a change makes the clip stale). A shot's first key stays at 1 (its start, a pass's cut), said where it shows.
+Set from a shot key's right-click (*Strength ▸* 1 · 0.8 · 0.6 · 0.4 · 0.2 · default; the strip's caption shows it), per key in the *Make in
+one pass* sheet (a pick per later key; the plan asked again) and in Draft's *Shot keys* inspector (`keyStrength.ts`); the Draft's keys watch
+takes the strength. **Rig** (scratch copy, the orchestrator on 8799, the real engine): shots A + B in one pass with A's keys at 1.0 and 0.3,
+B's at 0.4, the rest 0.6 — the beats sent at exactly those strengths, 276 s, two takes, no fault. **Found on the way:** the pass glided from
+A's framing into B's (×2 at the cut) — so did KY5's first rig at 0.6 — because the plan's screenplay was thin (the scratch shots have no
+description: "Shot 1: E85 A · she rises. Cut to shot 2: …"). The same pass with words naming each shot's framing, typed as in the sheet, cut
+hard at 119 (×53), 281 s, no fault. The sheet's ? says to name the framing; the screenplay naming it from each shot's camera is a follow-up.
+Offline 1202 (full), Vitest 1006, lint, build and audits clean.
+

@@ -29,6 +29,7 @@ interface MultishotState {
   close: () => void
   set: (key: keyof MultishotSettings, value: number | string | null) => Promise<void>
   setWords: (i: number, text: string) => void
+  replan: () => Promise<void>
   run: () => Promise<number>
 }
 
@@ -53,6 +54,7 @@ export const useMultishot = create<MultishotState>((set, get) => ({
     await plan(set, get)
   },
   setWords: (i, text) => set((s) => ({ words: { ...s.words, [i]: text } })),
+  replan: async () => { await plan(set, get) },                          // D252: a key's strength changed in the sheet
   run: async () => {
     const { plan: p, words } = get()
     if (!p || !p.passes.length || get().busy) return 0

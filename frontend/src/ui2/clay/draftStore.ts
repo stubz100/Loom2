@@ -314,7 +314,7 @@ export const usePost = makeGraphStore('post')
 let keysSeen = ''
 useStory.subscribe((st) => {
   const v = st.shotVersion()
-  const now = v ? JSON.stringify((v.keys ?? []).map((k) => [k.id, k.frame, k.picture, k.passes?.clay])) : ''
+  const now = v ? JSON.stringify((v.keys ?? []).map((k) => [k.id, k.frame, k.picture, k.passes?.clay, k.strength])) : ''
   if (now === keysSeen) return
   const first = keysSeen === ''
   keysSeen = now

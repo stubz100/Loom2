@@ -17630,11 +17630,35 @@
           "frame": {
             "title": "Frame",
             "type": "integer"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
           }
         },
         "required": [
           "frame",
-          "asset_id"
+          "asset_id",
+          "key_id",
+          "strength"
         ],
         "title": "Inner",
         "type": "object"
@@ -33384,6 +33408,19 @@
             "title": "Stamp",
             "type": "string"
           },
+          "strength": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
           "taken_at": {
             "title": "Taken At",
             "type": "string"
@@ -33400,7 +33437,8 @@
           "sketch_layer",
           "taken_at",
           "pictures",
-          "picture"
+          "picture",
+          "strength"
         ],
         "title": "ShotKey",
         "type": "object"
@@ -33508,6 +33546,25 @@
           }
         },
         "title": "ShotKeySeed",
+        "type": "object"
+      },
+      "ShotKeyStrength": {
+        "properties": {
+          "strength": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          }
+        },
+        "title": "ShotKeyStrength",
         "type": "object"
       },
       "ShotKeyTake": {
@@ -57306,6 +57363,77 @@
           }
         },
         "summary": "Shot Key Picture",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/shots/{sid}/versions/{vid}/keys/{kid}/strength": {
+      "put": {
+        "description": "D252: how strongly a model holds this key — in a multishot pass and in a clip from the keys (none: the default there).",
+        "operationId": "shot_key_strength_story_shots__sid__versions__vid__keys__kid__strength_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "title": "Sid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotKeyStrength"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shot Key Strength",
         "tags": [
           "story"
         ]

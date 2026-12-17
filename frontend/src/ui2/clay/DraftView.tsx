@@ -6,6 +6,8 @@
 // (shift-click, a box) to pack into a group, opens a group (double-click, Open the group) and goes back (the path above it, ◂ Up); the
 // Inspector draws the picked node's settings from their declarations (K1: label, ? help, range, choices, default — nothing written here),
 // names it, lists what feeds it and its takes — a take picked is held (the node gives it, whatever changes above).
+import { STRENGTHS, setKeyStrength } from '../../suites/stage/keyStrength'
+import { useStory } from '../../suites/story/storyStore'
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type NodeChange, type NodeProps, type OnConnectEnd } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -357,7 +359,8 @@ export function DraftInspector() {
           onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />)}</div>}
       {(planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
         {(planned?.keys ?? []).map((x) => <div key={String(x.key_id ?? x.frame)} className="d-key-row" data-frame={String(x.scene_frame ?? x.frame)}>
-          frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start'}</small></div>)}
+          frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start (held at 1)'}</small>
+          {x.frame && x.key_id && x.source === 'shot' ? <KeyStrengthPick keyId={String(x.key_id)} value={x.strength == null ? null : Number(x.strength)} /> : null}</div>)}
         {(planned?.notes ?? []).map((n, i) => <div key={i} className="hint">{n}</div>)}</div> : null}
       {node.kind === 'sketch_keys' && <SketchLayerPick node={node} onSet={(v) => void setProp(selected, 'layer', v)} why={planned?.why ?? null} />}
       {Object.keys(node.inputs).length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Inputs</div>
@@ -374,4 +377,14 @@ export function DraftInspector() {
 export function DraftProperties({ place, tabs = [] }: { place: string; tabs?: PropTab[] }) {
   const selected = useG()((s) => s.selected)
   return <Properties place={place} pick={selected ? { tab: 'node', key: selected } : null} tabs={[{ id: 'node', body: <DraftInspector /> }, ...tabs]} />
+}
+
+/** D252: a shot key's own strength from the Shot keys node's inspector (default: the clip node's key strength). */
+function KeyStrengthPick({ keyId, value }: { keyId: string; value: number | null }) {
+  return <select className="d-key-strength" aria-label="how strongly the clip holds this key" title="How strongly the clip holds this key (D252); default: the clip node's key strength"
+    value={value == null ? '' : String(value)} onChange={(e) => {
+      const st = useStory.getState(), shot = st.shot(), v = st.shotVersion()
+      if (shot && v) void setKeyStrength(shot.id, v.id, keyId, e.target.value ? Number(e.target.value) : null)   // the plans refresh on the keys' change (KY4a)
+    }}>
+    <option value="">default</option>{STRENGTHS.map((n) => <option key={n} value={String(n)}>{n}</option>)}</select>
 }

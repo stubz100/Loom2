@@ -12,7 +12,7 @@ const ckey = (frame: number, x: number): CameraKey => ({ frame, ease: 'ease', po
 const doc = (objKeys: ObjectKey[], camKeys: CameraKey[] = [ckey(0, 0)]): StageDoc => ({ id: 'stg_1', objects: [fig],
   cameras: [{ id: 'cam_1', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1',
   keyframes: { camera: { cam_1: camKeys }, objects: { fig: objKeys } }, tracks: {}, range: { start: 0, end: 40 } }) as unknown as StageDoc
-const key = (frame: number, stamp: string): ShotKey => ({ id: 'key_1', frame, camera_id: 'cam_1', size: null, passes: {}, stamp, source: 'clay', sketch_layer: null, taken_at: '', pictures: [], picture: null })
+const key = (frame: number, stamp: string): ShotKey => ({ id: 'key_1', frame, camera_id: 'cam_1', size: null, passes: {}, stamp, source: 'clay', sketch_layer: null, taken_at: '', pictures: [], picture: null, strength: null })
 
 describe('shot keys (KY1)', () => {
   it('the stamp follows the clay at its frame only', () => {

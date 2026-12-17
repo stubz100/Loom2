@@ -282,6 +282,7 @@
  "POST /story/ideas/{iid}/variants",
  "POST /story/ideas/{iid}/variants/{vid}/clay",
  "POST /story/library/entries",
+ "POST /story/multishot/plan",
  "POST /story/profiles",
  "POST /story/profiles/{pid}/candidates",
  "POST /story/profiles/{pid}/expand",

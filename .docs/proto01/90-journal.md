@@ -20331,3 +20331,27 @@ cuts. Every first cut lands ≈ 2 frames early, so a shot's last key goes ≥ 4 
 updated; KQ14 (the inner keys' default) opened, recommended 0 now and 0.6 after a second run on good keys. Sheets and mp4s in
 `engine/spikes/out/e88/`.
 
+## 2026-12-17 21:26 — E89 (inner keys on good keys) → KQ14 0.6; KY5 built: multishot passes from Episode's Finals (D251)
+
+**E89** — E88's script on E87's one-seed keys of the same three shots (`--keys e87 --last 75 --out e89 --cases f0,w6`), one engine session,
+no fault (20:52–21:03): first keys only (f0) 274 s / 8.7 GB, soft cuts (79 ×2.8, 158 ×3.3 — the camera drifts into the next framing), the
+inner keys not followed; **inner keys at 0.6 (w6) 279 s / 9.9 GB, clear cuts (77 ×58, 158 ×78), every key followed (PCK 1.0·0.89·0.94 /
+1.0·0.94·0.89 / 1.0·0.80·1.0)**, one look, small hand jerks in the close-up around its keys. KQ14 answered as 05 recommended (c): the default
+is 0.6. proto04_keys 07 has both runs.
+
+**KY5** (D251): Episode's Finals take ticks (a box per row; a row's right-click: *Tick this shot*, *Tick from here (one pass)*, *Untick all*,
+*Make in one pass…*), the command `episode.multishot` in the Finals' header too. The sheet asks `POST /story/multishot/plan` (new; `multishot.py`):
+each shot's piece — its first key's picture (else its still; neither: left out with why), its range at the model's rate, its other keys — the
+windows (≤ 4 shots, ≤ 10 s, meeting at a cut), each window's screenplay (the first shot's look, place and cast, then "Shot 1: … Cut to shot
+2: …" from each shot's action and words) and its I2V recipe on the spec flagged `recipes.multishot` (LTX-2.5; `registry.multishot_specs()`):
+the later pieces' first keys held at their cuts at 1.0, the inner keys at the inner keys' strength (0.6), each `last_gap` (4) frames before
+the next cut. The sheet shows the form (RunForm: the model's card, size, strength, shots / seconds a pass, the last key's gap and the seed
+behind *more*), each pass's shots and held count, its words to edit, the shots left out; *Make ×n ▶* posts one job per pass (origin
+`story / multishot`, the pieces in its payload). The ClipFinisher cuts a finished pass back (`split_pass`): each asked cut moved to the
+largest picture change within 4 frames (`real_cuts` — the rig's first cut landed at 119 for 120), each piece a clip (`preset multishot`,
+lineage `multishot` — a take in the shot's home) and a take of its shot, never the one in use; Process › Takes marks it *a multishot piece*.
+**Rig** (`engine/spikes/ky5_rig.py`, the orchestrator on 8799 over the scratch copy, the real engine): E85's shots A, B, C with E87's one-seed
+pictures on their keys — two passes as planned, A + B (241 f, 5 held) 291 s, C alone (121 f, 2 held) 145 s; three takes, none in use;
+sheet `engine/spikes/out/ky5/ky5_rig.jpg`; no fault. Offline 1199 (full) + 1198 (open; the one contract failure regenerated and passing),
+Vitest 1006, build and the four audits clean.
+

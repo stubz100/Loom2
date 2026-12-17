@@ -78,6 +78,7 @@ class Recipes(Strict):
     flf: bool = False                              # first + last frame
     flf_holds: bool = False                        # D193 (E64): a large gap between the two frames does not morph mid-clip — the panel's morph hint is not shown
     beats: bool = False                            # keyframes in between
+    multishot: bool = False                        # D251 (KY5): several consecutive shots in one pass, each shot's first key at its cut
     reangle: str | None = None                     # P14 (D82): the angles method this model implements — angles_lora | klein_prompt
     instruct: bool = False                         # D151: an edit by instruction (Qwen-Image-Edit: the source and the instruction, the whole image back)
     reangle_moves: list[str] = []                  # the moves it is good for (E12 ≥ 7/10): auto picks the first model listing the move

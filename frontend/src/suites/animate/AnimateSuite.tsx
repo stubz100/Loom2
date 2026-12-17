@@ -693,7 +693,7 @@ function ShotTakes({ s, v }: { s: Shot; v: ShotVersion }) {
             <button className={`clip-row${on ? ' active' : ''}`} data-id={c.id} aria-expanded={on ? folded !== c.id : undefined} onContextMenu={(e) => showMenu(e, clipMenu(c.id))}
               onClick={() => { if (on) setFolded(folded === c.id ? null : c.id); else { setFolded(null); an().select(c.id) } }} title={`${c.prompt} — click: in the player, its details under it (again: folded); right-click: its verbs`}>
               {c.asset_id ? <img src={api.thumbUrl(c.asset_id, 256)} alt="" /> : <span />}
-              <span>{c.model_id === 'composition' ? 'rendered in Post' : c.prompt || '(no prompt)'}<small>{c.model_id === 'composition' ? 'the composition' : shortName(c.model_id, caps)} · {c.frames} f @ {c.fps}{c.model_id === 'composition' ? '' : ` · seed ${c.seed}`}{c.sound_path ? ' · ♪' : ''}</small></span>
+              <span>{c.model_id === 'composition' ? 'rendered in Post' : c.prompt || '(no prompt)'}<small>{c.model_id === 'composition' ? 'the composition' : shortName(c.model_id, caps)} · {c.frames} f @ {c.fps}{c.model_id === 'composition' ? '' : ` · seed ${c.seed}`}{c.sound_path ? ' · ♪' : ''}{c.preset === 'multishot' ? ' · a multishot piece' : ''}</small></span>
             </button>
             {used ? <span className="badge in-use" title="The shot's clip — the draft Post is built on, and what Episode lays">in use</span>
               : open ? <button type="button" className="quiet" data-use title="This take as the shot's clip — Post offers to bring it in as the draft" onClick={() => void useStory.getState().takeFor({ shot_id: s.id, version: v.id, name: s.name }, 'clip', c.id)}>Use</button> : null}

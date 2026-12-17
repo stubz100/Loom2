@@ -42,3 +42,18 @@ not the key being ignored.
 
 Recommended for KY5: the inner keys as a setting of the pass (*inner keys' strength*, 0 = only the first keys), the last key kept ≥ 4 frames
 before a cut; the default is the author's call (KQ14).
+
+## E89 — the second run, on good keys (2026-12-17)
+
+The same script (`--keys e87 --last 75 --out e89 --cases f0,w6`): E87's keys of the same three shots, each drawn with one seed (D248; shot
+3's close-up framed right), no edited key; a shot's last key at its frame 75 (the cut ≈ 2 frames early); f0 (first keys only) and w6 (inner
+keys 0.6) in one engine session, no fault (20:52–21:03). `engine/spikes/out/e89/` (`sheet_pass.jpg`, `compare.jpg`, an mp4 each).
+
+| Pass | Time | VRAM | Cuts (×median) | Pose at the keys (PCK, shots 1 / 2 / 3, all three keys) | By eye |
+| --- | --- | --- | --- | --- | --- |
+| f0 | 274 s | 8.7 GB | 79 ×2.8, 158 ×3.3 | 1.0·0.33·0.44 / 1.0·0.00·0.28 / 1.0·0.00·0.00 | soft cuts — the camera drifts into the next framing; the inner keys not followed |
+| **w6** | 279 s | 9.9 GB | **77 ×58, 158 ×78** | **1.0·0.89·0.94 / 1.0·0.94·0.89 / 1.0·0.80·1.0** | clear cuts, every key followed (the crouch, the rise, the wave, the close-up's point), one look; small hand jerks in shot 3 around its keys |
+
+**KQ14 answered by the evidence (05's recommendation c): the inner keys' strength defaults to 0.6.** On keys that agree (one seed, framed
+as the shot), 0.6 gives the cuts and the keys both; on keys that disagree it jumps between them (E88), which the sheet's help says. 0
+stays one click away.

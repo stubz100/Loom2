@@ -1,0 +1,16 @@
+/* KY5 (D251): the Make in one pass sheet and the Finals' ticks */
+.modal.ms-sheet { min-width: 520px; max-width: 680px; max-height: 86vh; overflow: auto; }
+.ms-sheet .ms-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.ms-sheet .ms-head h3 { margin: 0; }
+.ms-sheet .ms-error { color: var(--error); margin: 8px 0; }
+.ms-sheet .ms-passes { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ms-sheet .ms-passes > li { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
+.ms-sheet .ms-pass-head { font-size: 12px; color: var(--fg2); }
+.ms-sheet .ms-pieces { margin: 0; padding-left: 18px; font-size: 12px; }
+.ms-sheet .ms-from { color: var(--fg3); }
+.ms-sheet .ms-words { width: 100%; resize: vertical; font: inherit; font-size: 12px; box-sizing: border-box; }
+.ms-sheet .ms-skipped { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--warn); }
+.ms-sheet .ms-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.e-finals .e-tick { margin: 0; }
+.e-finals .e-finals-head { display: flex; align-items: center; gap: 6px; }
+.e-finals .e-finals-head h4 { flex: 1; }

@@ -19,9 +19,10 @@ LINEAGE_KINDS: tuple[str, ...] = (
     "set-crowd", "set-walkers",                                               # a place's life — D173 / D174, removed (D213): kept for what they made
     "voice-clone",                                                            # a character's cloned voice (CN2)
     "frames-bench",                                                           # FB6: a clip the Frames bench wrote back (a take in a shot's home)
+    "multishot",                                                              # D251 (KY5): a shot's piece of a multishot pass (a take in its home)
 )
 LineageKind = Literal["stage-pass", "clay-view", "plate-key", "frame-extract", "stage-shot", "reangle", "render", "final", "animatic", "shell", "animation-thumb", "image-to-mesh",
-                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench"]
+                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench", "multishot"]
 
 SHELF_OF_LINEAGE: dict[str, str] = {
     "stage-pass": "passes", "clay-view": "passes", "plate-key": "passes",
@@ -32,10 +33,11 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "set-crowd": "life", "set-walkers": "life",
     "voice-clone": "voice",
     "frames-bench": "clips",
+    "multishot": "clips",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
 # D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)
-_LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies", ("frames-bench", "shot"): "takes"}   # FB6: in a shot's home, a take
+_LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies", ("frames-bench", "shot"): "takes", ("multishot", "shot"): "takes"}   # FB6: in a shot's home, a take
 
 HomeClass = Literal["character", "prop", "place", "look", "sketches", "clay", "shot", "episode", "imports", "other"]
 

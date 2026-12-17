@@ -370,6 +370,13 @@ class ClipFinisher:
             await asyncio.to_thread(_final_plate_path, q, job, rec.id)
         if job.origin and job.origin.surface == "anim_test" and job.origin.ref:   # CA0: the reference's test animation → the version's
             await asyncio.to_thread(_anim_test_result, q, job.origin.ref, job.origin.payload or {}, rec.id)
+        if job.origin and job.origin.surface == "multishot":                 # D251 (KY5): the pass cut back into one take per shot
+            from ..multishot import split_pass
+            q.progress(job, "cutting the pass into its shots")
+            try:
+                job.result["pieces"] = await asyncio.to_thread(split_pass, q, job, rec.id, asset.id, job.origin.payload or {})
+            except Exception as e:                                        # noqa: BLE001 — the pass stays a clip in the Bin
+                job.log_tail.append(f"the pass was not cut into its shots: {e}")
         if job.origin and job.origin.surface == FOR_SHOT:                     # D90 (02 §5): Animate for a shot version → its takes
             await asyncio.to_thread(_shot_takes, q, job.origin.payload or {}, "clip", [rec.id], _use(job.origin.payload), _run(job, recipe, q))
             await _chain(q, job.origin.payload or {})

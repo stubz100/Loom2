@@ -7579,3 +7579,50 @@ test('sketch keys for the clip (KY4b, D250): a sketch layer\'s keys drawn for th
   await api('PUT', `/stages/${stage}`, d2)
   await expect.poll(async () => (await plan())?.why ?? '', { timeout: 10_000 }).toContain('Draw its keys for the clip')
 })
+
+test('make in one pass (KY5, D251): shots ticked on Episode\'s Finals, the sheet shows the split — each shot from its first key, a shot with neither key nor still left out and why — the inner keys at 0.6 by default (KQ14) or off, the words editable', async ({ page }) => {
+  test.setTimeout(90_000)
+  const tag = Date.now().toString(36)
+  const e = env()
+  const shots: string[] = []
+  for (const [n, title] of ['One', 'Two', 'Three'].entries()) {
+    const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `${title} ${tag}`, scene: 'new' })
+    shots.push(a.shot_id)
+    if (n === 2) continue                                                                          // no key, no still: left out
+    const v = (await api<{ versions: { id: string; stage_id: string; camera_id: string | null; range: { start: number } | null }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0]
+    const st = await api<{ revision: number; active_camera: string; range: { start: number } }>('GET', `/stages/${v.stage_id}`)
+    const r0 = v.range?.start ?? st.range.start
+    for (const f of n === 0 ? [r0, r0 + 30] : [r0]) {
+      const png = plainPng(320 + n * 2 + (f % 5), 180), sha = createHash('sha256').update(png).digest('hex')
+      const put = await fetch(`http://127.0.0.1:${e.port}/blobs/${sha}`, { method: 'PUT', headers: { 'X-Loom-Token': e.token, 'Content-Type': 'application/octet-stream' }, body: png })
+      expect(put.ok).toBe(true)
+      await api('POST', `/story/shots/${a.shot_id}/versions/${v.id}/keys`, { frame: f, camera_id: v.camera_id ?? st.active_camera, revision: st.revision,
+        size: { w: 320, h: 180 }, passes: { clay: sha }, stamp: `s${f}` })
+    }
+  }
+  await page.goto(`${appUrl()}#episode`)
+  const finals = page.locator('[data-testid="episode-finals"]')
+  for (const id of shots) await finals.locator(`li[data-id="${id}"] input.e-tick`).check()
+  await expect(finals.locator('.e-finals-head')).toContainText('3 ticked')
+  await finals.locator('button', { hasText: 'Make in one pass…' }).click()
+  const sheet = page.locator('[data-testid="multishot-sheet"]')
+  await expect(sheet.locator('[data-testid="multishot-passes"] > li')).toHaveCount(1)
+  await expect(sheet.locator('.ms-pieces li')).toHaveCount(2)
+  await expect(sheet.locator('.ms-pieces li').first()).toContainText('from its first key')
+  await expect(sheet.locator('[data-testid="multishot-skipped"]')).toContainText('left out: no key on its first frame and no still')
+  await expect(sheet.locator('.ms-pass-head')).toContainText('2 held')                            // shot 2's first key at its cut, shot 1's second at 0.6 (KQ14)
+  const strength = sheet.locator('[data-field="inner_strength"] input')
+  await strength.fill('0'); await strength.press('Enter')
+  await expect(sheet.locator('.ms-pass-head')).toContainText('1 held')                            // only the first keys
+  const words = sheet.locator('textarea.ms-words')
+  await expect(words).toHaveValue(/Cut to shot 2:/)
+  await words.fill('Two shots. Shot 1: she rises. Cut to shot 2: she turns.')
+  await expect(sheet.locator('[data-testid="multishot-run"]')).toHaveText('Make ×1 ▶')
+  await expect(sheet.locator('[data-testid="multishot-run"]')).toBeEnabled()
+  await page.screenshot({ path: 'node_modules/.e2e/ky5-multishot.png' })
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await finals.locator(`li[data-id="${shots[0]}"]`).click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Untick all' }).click()
+  await expect(finals.locator('.e-finals-head')).not.toContainText('ticked')
+})

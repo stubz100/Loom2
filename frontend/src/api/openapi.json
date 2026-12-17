@@ -17621,6 +17621,24 @@
         "title": "ImportRequest",
         "type": "object"
       },
+      "Inner": {
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame",
+          "asset_id"
+        ],
+        "title": "Inner",
+        "type": "object"
+      },
       "Inpaint": {
         "description": "Inpaint / outpaint (10 §4, D7): Fill (Klein + LanPaint), Fill-Match (Klein ICM), Fill Hero (dev + LanPaint),\nRemove (Klein ICM with the hole neutralised), Outpaint (LanPaint on an edge-padded canvas). The region comes\nfrom the document's selection (uploaded by the editor) unless the mode is outpaint.",
         "properties": {
@@ -22461,6 +22479,164 @@
         "title": "MouthPick",
         "type": "object"
       },
+      "MultishotPass": {
+        "properties": {
+          "origin_payload": {
+            "additionalProperties": true,
+            "title": "Origin Payload",
+            "type": "object"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "title": "Recipe",
+            "type": "object"
+          },
+          "window": {
+            "$ref": "#/components/schemas/Window"
+          }
+        },
+        "required": [
+          "window",
+          "recipe",
+          "origin_payload"
+        ],
+        "title": "MultishotPass",
+        "type": "object"
+      },
+      "MultishotPlan": {
+        "properties": {
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "passes": {
+            "items": {
+              "$ref": "#/components/schemas/MultishotPass"
+            },
+            "title": "Passes",
+            "type": "array"
+          },
+          "seconds_each": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Each"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/Piece"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_id",
+          "fps",
+          "passes",
+          "skipped",
+          "seconds_each"
+        ],
+        "title": "MultishotPlan",
+        "type": "object"
+      },
+      "MultishotPlanBody": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/MultishotSettings"
+          },
+          "shot_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Shot Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shot_ids"
+        ],
+        "title": "MultishotPlanBody",
+        "type": "object"
+      },
+      "MultishotSettings": {
+        "description": "The pass's own values (the I2V form shows the model's): kept on nothing — the sheet holds them for the session.",
+        "properties": {
+          "inner_strength": {
+            "default": 0.6,
+            "description": "How strongly each shot's keys after its first are held (KQ14, E89: 0.6 kept clear cuts and followed every key on one-seed keys). 0: only the first keys at the cuts (E85 e; on good keys the cuts went soft); full strength loses the cuts (E88).",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Inner Strength",
+            "type": "number"
+          },
+          "last_gap": {
+            "default": 4,
+            "description": "A shot's last key is kept this many frames before the next cut — the cut lands about 2 frames early (E88).",
+            "maximum": 24.0,
+            "minimum": 0.0,
+            "title": "Last Gap",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "default": 10.0,
+            "description": "The longest pass. 10 s measured (E68h, E85, E88: 3 shots at 9.4–9.7 GB); longer is the rig's to check.",
+            "maximum": 20.0,
+            "minimum": 2.0,
+            "title": "Max Seconds",
+            "type": "number"
+          },
+          "max_shots": {
+            "default": 4,
+            "description": "The most shots one pass makes; a longer range is split into windows that meet at a cut.",
+            "maximum": 6.0,
+            "minimum": 2.0,
+            "title": "Max Shots",
+            "type": "integer"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: a new seed each run.",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "tier": {
+            "default": "draft",
+            "enum": [
+              "draft",
+              "hd"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "title": "MultishotSettings",
+        "type": "object"
+      },
       "Node-Input": {
         "additionalProperties": false,
         "properties": {
@@ -24026,6 +24202,85 @@
           "window_margin"
         ],
         "title": "PerformSettings",
+        "type": "object"
+      },
+      "Piece": {
+        "description": "One shot's part of a pass.",
+        "properties": {
+          "action": {
+            "default": "",
+            "title": "Action",
+            "type": "string"
+          },
+          "frames": {
+            "default": 0,
+            "title": "Frames",
+            "type": "integer"
+          },
+          "inner": {
+            "items": {
+              "$ref": "#/components/schemas/Inner"
+            },
+            "title": "Inner",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "shot_id": {
+            "title": "Shot Id",
+            "type": "string"
+          },
+          "start_asset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Asset"
+          },
+          "start_kind": {
+            "default": "none",
+            "enum": [
+              "key",
+              "still",
+              "none"
+            ],
+            "title": "Start Kind",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shot_id",
+          "version",
+          "name",
+          "start_asset",
+          "start_kind",
+          "frames",
+          "inner",
+          "action",
+          "problem"
+        ],
+        "title": "Piece",
         "type": "object"
       },
       "PixelsPut": {
@@ -28169,6 +28424,11 @@
           "mesh": {
             "default": false,
             "title": "Mesh",
+            "type": "boolean"
+          },
+          "multishot": {
+            "default": false,
+            "title": "Multishot",
             "type": "boolean"
           },
           "reangle": {
@@ -39922,6 +40182,46 @@
           "error"
         ],
         "title": "VstPluginList",
+        "type": "object"
+      },
+      "Window": {
+        "description": "One pass: its pieces in order, where each starts in the pass, its length and its words.",
+        "properties": {
+          "frames": {
+            "title": "Frames",
+            "type": "integer"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/Piece"
+            },
+            "title": "Pieces",
+            "type": "array"
+          },
+          "screenplay": {
+            "title": "Screenplay",
+            "type": "string"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "starts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Starts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pieces",
+          "starts",
+          "frames",
+          "seconds",
+          "screenplay"
+        ],
+        "title": "Window",
         "type": "object"
       },
       "WordMove": {
@@ -53022,6 +53322,48 @@
           }
         },
         "summary": "Lora Get",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/multishot/plan": {
+      "post": {
+        "description": "KY5 (D251): a range of shots as multishot passes — each shot's piece (its first key or its still, its other keys, its length), the\nwindows of at most `max_shots` shots and `max_seconds` meeting at a cut, each window's screenplay and the I2V recipe that makes it.\nNothing is queued: the sheet shows the split and the words, then posts each recipe to /jobs (origin surface `multishot`).",
+        "operationId": "multishot_plan_story_multishot_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MultishotPlanBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MultishotPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Multishot Plan",
         "tags": [
           "story"
         ]

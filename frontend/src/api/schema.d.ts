@@ -4363,6 +4363,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/multishot/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Multishot Plan
+         * @description KY5 (D251): a range of shots as multishot passes — each shot's piece (its first key or its still, its other keys, its length), the
+         *     windows of at most `max_shots` shots and `max_seconds` meeting at a cut, each window's screenplay and the I2V recipe that makes it.
+         *     Nothing is queued: the sheet shows the split and the words, then posts each recipe to /jobs (origin surface `multishot`).
+         */
+        post: operations["multishot_plan_story_multishot_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles": {
         parameters: {
             query?: never;
@@ -13495,6 +13517,13 @@ export interface components {
             /** To */
             to?: string | null;
         };
+        /** Inner */
+        Inner: {
+            /** Asset Id */
+            asset_id: string;
+            /** Frame */
+            frame: number;
+        };
         /**
          * Inpaint
          * @description Inpaint / outpaint (10 §4, D7): Fill (Klein + LanPaint), Fill-Match (Klein ICM), Fill Hero (dev + LanPaint),
@@ -15494,6 +15523,81 @@ export interface components {
              */
             key: "closeup" | "rest" | "MBP" | "AI" | "E" | "O" | "UW" | "FV" | "LTh" | "CDG";
         };
+        /** MultishotPass */
+        MultishotPass: {
+            /** Origin Payload */
+            origin_payload: {
+                [key: string]: unknown;
+            };
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            window: components["schemas"]["Window"];
+        };
+        /** MultishotPlan */
+        MultishotPlan: {
+            /** Fps */
+            fps: number;
+            /** Model Id */
+            model_id: string;
+            /** Passes */
+            passes: components["schemas"]["MultishotPass"][];
+            /** Seconds Each */
+            seconds_each: number | null;
+            /** Skipped */
+            skipped: components["schemas"]["Piece"][];
+        };
+        /** MultishotPlanBody */
+        MultishotPlanBody: {
+            settings?: components["schemas"]["MultishotSettings"];
+            /** Shot Ids */
+            shot_ids: string[];
+        };
+        /**
+         * MultishotSettings
+         * @description The pass's own values (the I2V form shows the model's): kept on nothing — the sheet holds them for the session.
+         */
+        MultishotSettings: {
+            /**
+             * Inner Strength
+             * @description How strongly each shot's keys after its first are held (KQ14, E89: 0.6 kept clear cuts and followed every key on one-seed keys). 0: only the first keys at the cuts (E85 e; on good keys the cuts went soft); full strength loses the cuts (E88).
+             * @default 0.6
+             */
+            inner_strength?: number;
+            /**
+             * Last Gap
+             * @description A shot's last key is kept this many frames before the next cut — the cut lands about 2 frames early (E88).
+             * @default 4
+             */
+            last_gap?: number;
+            /**
+             * Max Seconds
+             * @description The longest pass. 10 s measured (E68h, E85, E88: 3 shots at 9.4–9.7 GB); longer is the rig's to check.
+             * @default 10
+             */
+            max_seconds?: number;
+            /**
+             * Max Shots
+             * @description The most shots one pass makes; a longer range is split into windows that meet at a cut.
+             * @default 4
+             */
+            max_shots?: number;
+            /** Model Id */
+            model_id?: string | null;
+            /**
+             * Seed
+             * @description 0: a new seed each run.
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Tier
+             * @default draft
+             * @enum {string}
+             */
+            tier?: "draft" | "hd";
+        };
         /** Node */
         "Node-Input": {
             /** At */
@@ -16098,6 +16202,40 @@ export interface components {
              * @default 0.1
              */
             window_top: number;
+        };
+        /**
+         * Piece
+         * @description One shot's part of a pass.
+         */
+        Piece: {
+            /**
+             * Action
+             * @default
+             */
+            action: string;
+            /**
+             * Frames
+             * @default 0
+             */
+            frames: number;
+            /** Inner */
+            inner: components["schemas"]["Inner"][];
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string | null;
+            /** Shot Id */
+            shot_id: string;
+            /** Start Asset */
+            start_asset: string | null;
+            /**
+             * Start Kind
+             * @default none
+             * @enum {string}
+             */
+            start_kind: "key" | "still" | "none";
+            /** Version */
+            version: string;
         };
         /** PixelsPut */
         PixelsPut: {
@@ -17663,6 +17801,11 @@ export interface components {
              * @default false
              */
             mesh?: boolean;
+            /**
+             * Multishot
+             * @default false
+             */
+            multishot?: boolean;
             /** Reangle */
             reangle?: string | null;
             /**
@@ -22491,6 +22634,22 @@ export interface components {
             failed: components["schemas"]["VstFailed"][];
             /** Plugins */
             plugins: components["schemas"]["VstPlugin"][];
+        };
+        /**
+         * Window
+         * @description One pass: its pieces in order, where each starts in the pass, its length and its words.
+         */
+        Window: {
+            /** Frames */
+            frames: number;
+            /** Pieces */
+            pieces: components["schemas"]["Piece"][];
+            /** Screenplay */
+            screenplay: string;
+            /** Seconds */
+            seconds: number;
+            /** Starts */
+            starts: number[];
         };
         /** WordMove */
         WordMove: {
@@ -30935,6 +31094,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["loom2__schemas__Deleted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    multishot_plan_story_multishot_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MultishotPlanBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultishotPlan"];
                 };
             };
             /** @description Validation Error */

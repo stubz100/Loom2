@@ -27,6 +27,7 @@ from ..shot_prompt import ShotPrompt, shot_prompt
 from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
 from ..story import FOR_SHOT, ShotKey, ShotKeyPicture, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
+from ..multishot import MultishotSettings, Piece, Window
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -2067,6 +2068,52 @@ async def shot_key_seed(svc: Svc, sid: str, vid: str, body: ShotKeySeed):
         raise _key_error(e) from e
     _shot_changed(svc, s)
     return s.model_dump()
+
+
+class MultishotPlanBody(BaseModel):
+    shot_ids: list[str] = Field(min_length=1, max_length=64)        # the range picked on Episode's route, in its order
+    settings: MultishotSettings = Field(default_factory=MultishotSettings)
+
+
+class MultishotPass(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    window: Window
+    recipe: dict[str, Any]                                          # an I2V recipe on the multishot model — POST /jobs with it
+    origin_payload: dict[str, Any]                                  # origin {suite: story, surface: multishot, payload: this}
+
+
+class MultishotPlan(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    model_id: str
+    fps: int
+    passes: list[MultishotPass]
+    skipped: list[Piece]                                            # the shots that cannot go into a pass, with why
+    seconds_each: float | None = None                               # the model's measured time for a pass (its preset)
+
+
+@router.post("/story/multishot/plan", response_model=MultishotPlan)
+async def multishot_plan(svc: Svc, body: MultishotPlanBody):
+    """KY5 (D251): a range of shots as multishot passes — each shot's piece (its first key or its still, its other keys, its length), the
+    windows of at most `max_shots` shots and `max_seconds` meeting at a cut, each window's screenplay and the I2V recipe that makes it.
+    Nothing is queued: the sheet shows the split and the words, then posts each recipe to /jobs (origin surface `multishot`)."""
+    from ..models import registry
+    from ..multishot import origin_payload, pass_geometry, piece_of, recipe_of, windows
+    ws, _, _ = svc.require_project()
+    specs = registry.multishot_specs()
+    spec = registry.get(body.settings.model_id) if body.settings.model_id else (specs[0] if specs else None)
+    if spec is None or not spec.recipes.multishot:
+        raise HTTPException(409, "no model in this build makes several shots in one pass")
+    fps, step = pass_geometry(spec)
+
+    def plan() -> dict[str, Any]:
+        story = StoryStore(ws)
+        pieces = [piece_of(ws, story, sid, fps) for sid in dict.fromkeys(body.shot_ids)]
+        ws_ = windows(ws, story, pieces, body.settings, fps, step)
+        preset = (spec.video.presets.get("draft") if spec.video else None)
+        return {"model_id": spec.id, "fps": fps, "skipped": [p.model_dump() for p in pieces if p.problem],
+                "passes": [{"window": w.model_dump(), "recipe": recipe_of(w, body.settings, spec), "origin_payload": origin_payload(w)} for w in ws_],
+                "seconds_each": getattr(preset, "seconds", None)}
+    return await asyncio.to_thread(plan)
 
 
 class ShotKeyPictureBody(BaseModel):

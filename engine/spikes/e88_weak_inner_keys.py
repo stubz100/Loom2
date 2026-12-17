@@ -12,6 +12,10 @@ Scored as E85 (the cuts and their strength; the pose at each key's frame against
 the largest jump); time and VRAM per job. One job at a time; the first fault stops the run and the engine.
 
     orchestrator/.venv/Scripts/python.exe engine/spikes/e88_weak_inner_keys.py [--cases w3,w6,m10]
+
+E89 (2026-12-17, the second run, on good keys): `--keys e87 --last 75 --out e89 --cases f0,w6` — E87's keys of the same three shots, each
+shot drawn with one seed (D248; the close-up framed right), no edited key; f0 the first keys only (E85 e) beside w6 in one engine session,
+a shot's last key at its frame 75 (the cuts land ≈ 2 frames early, E88).
 """
 from __future__ import annotations
 
@@ -38,11 +42,15 @@ from loom2.roster import Roster  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 KEYS = REPO / "engine" / "spikes" / "out" / "e85" / "keys"
+E87_ASSETS = Path("C:/Users/stubz/AppData/Local/Temp/claude/s/984971126484/scratchpad/rigui/proj/assets/2026-12")
+E87_KEYS = [["ast_1a466e00", "ast_2519438a", "ast_08e62791"], ["ast_4748949e", "ast_fcc60872", "ast_6e8f4a49"],
+            ["ast_5f9d541c", "ast_6cde938f", "ast_36006a51"]]   # E87's "alone": each key drawn with the one seed 20261217
 OUT = REPO / "engine" / "spikes" / "out" / "e88"
 RESULTS = OUT / "results.jsonl"
 MODELS = Path("F:/loom2-models")
 PASS_N, PASS_SHOT, FPS = 241, 80, 24
 CASES = {   # name: (strength of the middle key, strength of the last key; 0 = not placed)
+    "f0": (0.0, 0.0),
     "w3": (0.3, 0.3),
     "w6": (0.6, 0.6),
     "m10": (1.0, 0.0),
@@ -77,10 +85,19 @@ def with_guides(g: dict, guides: list[tuple[str, int, float]]) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", default="w3,w6,m10")
+    ap.add_argument("--keys", default="e85", choices=["e85", "e87"])
+    ap.add_argument("--last", type=int, default=PASS_SHOT - 1, help="a shot's last key at this frame of the shot")
+    ap.add_argument("--out", default="e88")
     a = ap.parse_args()
     cases = a.cases.split(",")
+    global OUT, RESULTS
+    OUT = REPO / "engine" / "spikes" / "out" / a.out
+    RESULTS = OUT / "results.jsonl"
     drawn: list[list[Image.Image]] = []
     for si in range(3):
+        if a.keys == "e87":
+            drawn.append([Image.open(E87_ASSETS / f"{aid}.png").convert("RGB") for aid in E87_KEYS[si]])
+            continue
         row = [Image.open(KEYS / f"s{si}_k{ki}.png").convert("RGB") for ki in range(3)]
         ei = EDITS[si][0]
         row[ei] = Image.open(KEYS / f"s{si}_k{ei}_edited.png").convert("RGB")
@@ -153,7 +170,7 @@ def main() -> int:
         for case in cases:
             mid_s, last_s = CASES[case]
             names = [[up(k, f"{case}s{si}k{i}") for i, k in enumerate(drawn[si])] for si in range(3)]
-            g, node = draft25(roster, SCREENPLAY, names[0][0], f"e88/{case}", n=PASS_N)
+            g, node = draft25(roster, SCREENPLAY, names[0][0], f"{a.out}/{case}", n=PASS_N)
             guides: list[tuple[str, int, float]] = []
             for si in range(3):
                 off = si * PASS_SHOT
@@ -162,16 +179,16 @@ def main() -> int:
                 if mid_s > 0:
                     guides.append((names[si][1], off + PASS_SHOT // 2, mid_s))
                 if last_s > 0:
-                    guides.append((names[si][2], off + PASS_SHOT - 1, last_s))
+                    guides.append((names[si][2], off + a.last, last_s))
             g = with_guides(g, guides)
             h, info = job(case, g)
             fr = [Image.open(p).convert("RGB") for p in download_frames(e, h, node, OUT / case)]
             write_video(fr, OUT / f"{case}.mp4", FPS)
             cuts = find_cuts(fr, 2)
-            write({"case": case, **info, "guides": len(guides), "mid_strength": mid_s, "last_strength": last_s, **cuts})
+            write({"case": case, **info, "guides": len(guides), "mid_strength": mid_s, "last_strength": last_s, "keys": a.keys, "last": a.last, **cuts})
             for si in range(3):
                 off = si * PASS_SHOT
-                score(f"{case}_s{si}", fr[off: off + PASS_SHOT], drawn[si], (0, PASS_SHOT // 2, PASS_SHOT - 1), info, {"shot": si, **cuts})
+                score(f"{case}_s{si}", fr[off: off + PASS_SHOT], drawn[si], (0, PASS_SHOT // 2, a.last), info, {"shot": si, **cuts})
             sheet(pass_rows, OUT / "sheet_pass.jpg", n=5)
     except GpuFault:
         if pass_rows:

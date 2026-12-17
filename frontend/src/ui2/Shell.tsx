@@ -24,6 +24,7 @@ import { useKeyboardMap } from '../frame/useKeyboardMap'
 import { FRAMES_AFTER, followNavigation, LAYERS, useLayer } from './layers'
 import type { Layer } from '../frame/router'
 import { EpisodeLayer } from './episode/EpisodeLayer'
+import { MultishotSheet } from './episode/MultishotSheet'
 import { BinLayer } from './bin/BinLayer'
 import { ShotsLayer } from './shots/ShotsLayer'
 import { ClayLayer } from './clay/ClayLayer'
@@ -94,6 +95,7 @@ export function Shell() {
       <ModelsSheet />
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
       <CopyShotsSheet />{/* RS7d (D225): Copy to other shots… */}
+      <MultishotSheet />{/* KY5 (D251): Make in one pass… from Episode's Finals */}
       <MeshSheet />{/* RS9 (A13): the Bin's Make a 3D prop… */}
       <SetImageSheet onMake={(a, b) => void import('../suites/stage/stageStore').then((m) => m.useStage.getState().makeImageSet(a, b))} />{/* RS9 (A18) */}
       <AskDialog />

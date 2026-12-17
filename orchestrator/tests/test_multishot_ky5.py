@@ -1,0 +1,135 @@
+"""KY5 (D251; proto04_keys 05, 07): a multishot pass — each shot's piece (its first key or its still, its other keys, its length at the
+pass's rate), windows of at most `max_shots` shots and `max_seconds` meeting at a cut, the pass's held pictures (later pieces' first keys at
+their cuts at full strength, the inner keys at the inner keys' strength kept `last_gap` before the next cut), the screenplay, and the
+finished pass cut back into one take per shot (not the one in use)."""
+from __future__ import annotations
+
+import hashlib
+import io
+from pathlib import Path
+from types import SimpleNamespace
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from loom2.api import create_app
+from loom2.config import AppState
+from loom2.models import registry
+from loom2.multishot import Inner, MultishotSettings, Piece, Window, beats_of, recipe_of, snap_frames, split_pass, windows
+
+
+def _piece(i: int, frames: int, inner: list[tuple[int, str]] = ()) -> Piece:
+    return Piece(shot_id=f"sht_{i}", version="v1", name=f"Shot {i}", start_asset=f"ast_first{i}", start_kind="key", frames=frames,
+                 inner=[Inner(frame=f, asset_id=a) for f, a in inner], action=f"she does thing {i}.")
+
+
+def test_the_windows_and_the_held_pictures(monkeypatch):
+    import loom2.multishot as m
+    monkeypatch.setattr(m, "screenplay", lambda ws, story, pieces: " ".join(p.action for p in pieces))
+    assert snap_frames(240, 8) == 241 and snap_frames(241, 8) == 241 and snap_frames(3, 8) == 9
+    pieces = [_piece(1, 80, [(40, "ast_a40"), (79, "ast_a79")]), _piece(2, 80, [(40, "ast_b40")]), _piece(3, 80), _piece(4, 96), _piece(5, 48)]
+    s = MultishotSettings(inner_strength=0.0)
+    assert MultishotSettings().inner_strength == 0.6                                           # KQ14 (E89)
+    ws = windows(None, None, pieces, s, 24, 8)
+    assert [[p.shot_id for p in w.pieces] for w in ws] == [["sht_1", "sht_2", "sht_3"], ["sht_4", "sht_5"]]   # 10 s = 240 frames a pass
+    assert ws[0].starts == [0, 80, 160] and ws[0].frames == 241 and ws[1].frames == 145
+    assert [(b["frame"], b["asset_id"], b["strength"]) for b in beats_of(ws[0], s)] == [(80, "ast_first2", 1.0), (160, "ast_first3", 1.0)]   # KQ8 (b)
+    w6 = MultishotSettings(inner_strength=0.6)
+    got = [(b["frame"], b["asset_id"], b["strength"]) for b in beats_of(ws[0], w6)]
+    assert got == [(40, "ast_a40", 0.6), (75, "ast_a79", 0.6), (80, "ast_first2", 1.0), (120, "ast_b40", 0.6), (160, "ast_first3", 1.0)]   # the last key 4 before the cut
+    two = windows(None, None, pieces, MultishotSettings(max_shots=2), 24, 8)
+    assert [len(w.pieces) for w in two] == [2, 2, 1]
+    long = windows(None, None, [_piece(1, 400, [(300, "ast_x")])], s, 24, 8)
+    assert long[0].pieces[0].frames == 240 and long[0].pieces[0].inner == []                    # one shot longer than a pass: cut to it
+    bad = windows(None, None, [_piece(1, 80), Piece(shot_id="sht_x", version="v1", name="x", problem="no key"), _piece(3, 80)], s, 24, 8)
+    assert [p.shot_id for p in bad[0].pieces] == ["sht_1", "sht_3"]                             # a shot that cannot go in is left out
+
+
+def test_the_recipe_is_an_i2v_on_the_multishot_model():
+    spec = registry.multishot_specs()[0]
+    assert spec.recipes.multishot and spec.recipes.i2v and spec.recipes.beats
+    w = Window(pieces=[_piece(1, 80), _piece(2, 80)], starts=[0, 80], frames=161, seconds=6.71, screenplay="2 shots. Shot 1: a. Cut to shot 2: b.")
+    r = recipe_of(w, MultishotSettings(seed=7, inner_strength=0.0), spec)
+    assert r["kind"] == "i2v" and r["model_id"] == spec.id and r["start_asset"] == "ast_first1" and r["frames"] == 161 and r["fps"] == 24
+    assert (r["width"], r["height"]) == tuple(spec.geometry.tiers["draft"]) and r["seeds"] == [7]
+    assert r["beats"] == [{"frame": 80, "asset_id": "ast_first2", "strength": 1.0}] and r["prompt_text"] == w.screenplay
+    from loom2.recipes import I2V
+    I2V.model_validate(r)                                                                       # the panels' recipe, as it is
+
+
+def _png(rgb=(40, 40, 48)) -> tuple[bytes, str]:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 36), rgb).save(buf, format="PNG")
+    data = buf.getvalue()
+    return data, hashlib.sha256(data).hexdigest()
+
+
+def test_the_plan_and_the_pass_cut_back(tmp_path: Path):
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    H = {"X-Loom-Token": app.state.services.app.token}
+    with TestClient(app) as cl:
+        cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "M", "size_cap_gb": 10}, headers=H)
+        made = []
+        for n, title in enumerate(("One", "Two", "Three")):
+            sid = cl.post("/story/flow/shots", json={"title": title, "scene": "new"}, headers=H).json()["shot_id"]
+            v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
+            stage = cl.get(f"/stages/{v['stage_id']}", headers=H).json()
+            cam = v["camera_id"] or stage["active_camera"]
+            r0 = (v.get("range") or {}).get("start", stage["range"]["start"])
+            if n < 2:                                                                            # the third shot has no key and no still
+                for f in (r0, r0 + 40):
+                    data, sha = _png((40 + n * 30 + f % 7, 40, 48))
+                    assert cl.put(f"/blobs/{sha}", content=data, headers=H).status_code == 200
+                    take = {"frame": f, "camera_id": cam, "revision": stage["revision"], "size": {"w": 64, "h": 36}, "passes": {"clay": sha}, "stamp": f"s{f}"}
+                    assert cl.post(f"/story/shots/{sid}/versions/{v['id']}/keys", json=take, headers=H).status_code == 200
+            made.append((sid, v["id"]))
+        r = cl.post("/story/multishot/plan", json={"shot_ids": [s for s, _ in made], "settings": {"inner_strength": 0.6}}, headers=H)
+        assert r.status_code == 200, r.text
+        plan = r.json()
+        assert plan["model_id"] == registry.multishot_specs()[0].id and plan["fps"] == 24
+        assert [p["shot_id"] for p in plan["skipped"]] == [made[2][0]] and "no key on its first frame" in plan["skipped"][0]["problem"]
+        (one,) = plan["passes"]
+        w = one["window"]
+        assert [p["shot_id"] for p in w["pieces"]] == [made[0][0], made[1][0]] and all(p["start_kind"] == "key" for p in w["pieces"])
+        assert w["screenplay"].startswith("2 shots.") and "Cut to shot 2:" in w["screenplay"]
+        n0 = w["pieces"][0]["frames"]
+        assert one["recipe"]["start_asset"] == w["pieces"][0]["start_asset"]
+        assert [(b["frame"], b["strength"]) for b in one["recipe"]["beats"]][:2] == [(w["pieces"][0]["inner"][0]["frame"], 0.6), (n0, 1.0)]
+        assert one["origin_payload"]["pieces"][1]["start"] == n0
+
+        # the finished pass cut back: one clip per piece, a take of its shot (not the one in use), the pass and its first key its parents
+        svc = app.state.services
+        q = svc.queue
+        from loom2.clips import ClipStore
+        tmp = tmp_path / "frames"
+        tmp.mkdir()
+        total = one["recipe"]["frames"]
+        paths = []
+        cut = n0 - 2                                                                             # the model cuts ≈ 2 frames early (E88)
+        for i in range(total):
+            p = tmp / f"{i:06d}.png"
+            Image.new("RGB", (64, 36), (i % 50, 0 if i < cut else 200, 0)).save(p)
+            paths.append(p)
+        clips = ClipStore(q.ws)
+        rec = clips.create(paths, model_id=one["recipe"]["model_id"], preset="draft", prompt="pass", seed=3, fps=24, start_asset_id=one["recipe"]["start_asset"])
+        rec = clips.encode_proxy(rec)
+        pass_asset = q.catalogue.ingest_file(q.ws.path / rec.proxy_path, kind="video", in_place=True, suite="story", model_id=rec.model_id,
+                                             params={"clip_id": rec.id}, frames=rec.frames, w=rec.w, h=rec.h)
+        rec.asset_id = pass_asset.id
+        clips.save(rec)
+        job = SimpleNamespace(id="job_ms", batch_id=None, log_tail=[])
+        ids = split_pass(q, job, rec.id, pass_asset.id, one["origin_payload"])
+        assert len(ids) == 2 and job.log_tail == []
+        first, second = clips.get(ids[0]), clips.get(ids[1])
+        assert first.frames == cut and second.params["multishot"] == rec.id and second.params["piece"] == 2   # split where the picture cuts
+        assert second.params["start"] == cut and second.params["asked_start"] == n0
+        with Image.open(clips.frame_path(second.id, 0)) as im:
+            assert im.getpixel((0, 0))[:2] == (cut % 50, 200)                                    # the piece starts at the real cut
+        a = cl.get(f"/assets/{second.asset_id}", headers=H).json()
+        assert a["lineage_kind"] == "multishot" and pass_asset.id in a["parents"]
+        for (sid, vid), cid in zip(made, ids):
+            v = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]
+            assert any(t["kind"] == "clip" and t["id"] == cid for t in v["takes"]) and v["clip_id"] != cid   # a take, not the one in use

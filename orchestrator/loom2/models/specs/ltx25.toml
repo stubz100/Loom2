@@ -13,7 +13,7 @@ graph = "ltx25"
 roles.te = { default = "gemma4-12b-ltx25" }
 roles.vae = "ltx25-video-vae"
 roles.extra = { audio_vae = "ltx25-audio-vae", upscaler = "ltx25-spatial-up-x2", detail_lora = "ltx25-ic-lora-pixel" }
-recipes = { i2v = true, beats = true, detail = "ltx25-ic-lora-pixel", detail_strength = 0.5, detail_px = 901120, detail_frames = 257, detail_seconds_per_frame = 0.9 }   # E70: 53–116 s for 73–121 f; rig 2026-11-19 (Followed shot 2, 161 f → 1216×704): warm 142 s, cold 238 s
+recipes = { i2v = true, beats = true, multishot = true, detail = "ltx25-ic-lora-pixel", detail_strength = 0.5, detail_px = 901120, detail_frames = 257, detail_seconds_per_frame = 0.9 }   # E70: 53–116 s for 73–121 f; rig 2026-11-19 (Followed shot 2, 161 f → 1216×704): warm 142 s, cold 238 s
 geometry = { size_mult = 64, frame_step = 8, fps = 24, frames = 121, size = [1280, 704], tiers = { draft = [1024, 576], hd = [1280, 704] } }
 estimates = { vram_gb = 10.0 }   # rig 2026-11-19: peak 9.35 GB cold, 6.96 GB warm
 sampling = { sampler = "euler_ancestral", weight_dtype = "fp8_e4m3fn", sigmas = "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0" }   # E68e: its distilled schedule; the bf16 transformer cast to fp8

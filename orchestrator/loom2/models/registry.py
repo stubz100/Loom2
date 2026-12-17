@@ -185,6 +185,11 @@ def video_specs() -> list[ModelSpec]:
     return [s for s in SPECS.values() if s.recipes.i2v]
 
 
+def multishot_specs() -> list[ModelSpec]:
+    """D251 (KY5): the models that make several consecutive shots in one pass (E68h, E85 e, E88), by `order`."""
+    return sorted((s for s in SPECS.values() if s.recipes.multishot), key=lambda s: s.order)
+
+
 def lipsync_specs() -> list[ModelSpec]:
     """D88 XL (experimental): the talking-clip models, by `order`."""
     return sorted((s for s in SPECS.values() if s.recipes.lipsync), key=lambda s: s.order)

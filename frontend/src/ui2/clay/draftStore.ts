@@ -19,7 +19,7 @@ import { dropKey, keysOf, putKey } from './nodeKeys'
 
 export type Pos = { x: number; y: number }
 /** K3d (proto03 13): a draft's starter — `own` is the version's method's (One pass, From a still), filled from what it ran. */
-export type Starter = 'empty' | 'one_pass' | 'from_still' | 'layered' | 'from_sketch' | 'own'   // K3e: layered — the version's final, its figures performed; K5d: from_sketch
+export type Starter = 'empty' | 'one_pass' | 'from_still' | 'layered' | 'from_sketch' | 'from_keys' | 'from_keys_depth' | 'own'   // KY3: from the shot's keys   // K3e: layered — the version's final, its figures performed; K5d: from_sketch
 /** The starter a version's method has (Layered comes with K3e, Speaking stays experimental). */
 export const starterOf = (method: string | null | undefined): 'one_pass' | 'from_still' | null => (method === 'one_pass' ? 'one_pass' : method === 'start_still' ? 'from_still' : null)
 /** The version ran something (its recipe has runs): a draft can be made from it without asking. */
@@ -144,7 +144,7 @@ function makeGraphStore(role: 'draft' | 'post') {
         // nothing ran: the scene's passes and depth sequence first (One pass); K5d: the sketch pass as the scene shows now (From a sketch).
         // JF2 (review J10, rule 10): a render is the author's — the quiet migration on open renders nothing (a One pass that never ran has
         // nothing to keep: New draft ▸ One pass makes it), and a render is of this shot's own scene, never whichever happens to be loaded
-        if ((kind === 'one_pass' && !hasRuns(v)) || kind === 'from_sketch') {
+        if ((kind === 'one_pass' && !hasRuns(v)) || kind === 'from_sketch' || kind === 'from_keys_depth') {   // KY3: the keys with the clay's depth — its sequence first
           if (quiet) return
           if (v.stage_id && !(await sceneLoaded(v.stage_id))) { toast("New draft: open the shot's scene in Clay first — its passes are rendered from it"); return }
           await (kind === 'from_sketch' ? renderStill() : renderScene())

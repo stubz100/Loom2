@@ -7308,6 +7308,8 @@
               "from_still",
               "layered",
               "from_sketch",
+              "from_keys",
+              "from_keys_depth",
               "own"
             ],
             "title": "Starter",

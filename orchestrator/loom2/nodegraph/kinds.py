@@ -300,6 +300,9 @@ class ClipFromDepthProps(_Props):
     strength: float = Field(1.0, ge=0.0, le=1.0, description="How hard the depth sequence holds the clip (1 as every guided clip).", json_schema_extra=decl("depth", step=0.05))
     key_strength: float = Field(1.0, ge=0.0, le=1.0, description="How hard a picture held at its frame holds the clip.", json_schema_extra=decl("held pictures", step=0.05))
     seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
+    gap_words: list[str] = Field(default_factory=list, max_length=24, description="What happens between each picture and the next, one line a gap — joined in "
+                                 "order after the clip's words (D245, as Picture to clip's).", json_schema_extra=decl("words for each gap"))
+    added_later: ClassVar[frozenset[str]] = frozenset({"gap_words"})      # KY3: a draft made before keeps its takes
 
 
 def guided_spec(model_id: str | None, variant: str):
@@ -353,7 +356,7 @@ def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], her
 
 def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     spec, w, h, frames, fps = _clip_geometry(p, inputs["guide"], variant)
-    r: dict[str, Any] = {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": p.prompt, "frames": frames,
+    r: dict[str, Any] = {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": join_gap_words(p.prompt, p.gap_words), "frames": frames,
                          "fps": fps, "width": w, "height": h, "preset": p.preset, "seeds": [p.seed],
                          "guide": {"asset_id": prepared["guide"], "kind": "depth", "strength": p.strength}}
     n = seq_len(inputs["guide"])

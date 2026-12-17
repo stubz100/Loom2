@@ -1,7 +1,7 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, RefreshCw, Unlink, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, RefreshCw, Unlink, X } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split } from './draftStore'
 import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
@@ -28,6 +28,17 @@ const keyNode = () => { const t = keyT(); return t ? nodeAt(d().graph, t.node) :
 const keyable = () => { const t = keyT(), n = keyNode(); return !!t && !!n && isKeyable(d().kinds, n.kind, t.prop) }
 const groupTarget = () => { const t = nodeTarget(); return t && nodeAt(d().graph, t)?.graph ? t : null }
 
+/** KY3: the open shot has shot keys (Clay › Scene, the Shot keys lane). */
+const hasKeys = (): boolean => (useStory.getState().shotVersion()?.keys.length ?? 0) > 0
+/** KY3: a draft made from the keys — asked first when the shot has a draft already (the new one replaces it as the shot's draft); Draft shown. */
+async function fromKeys(kind: 'from_keys' | 'from_keys_depth'): Promise<void> {
+  const v = useStory.getState().shotVersion(), s = useStory.getState().shot()
+  if (!v || !s) return
+  if (v.draft_graph_id && !(await askConfirm({ title: 'Make the draft from the keys?', text: "The shot's draft becomes a new one made from its keys — the one it has now stays among the project's graphs (Library).", okLabel: 'Make it' }))) return
+  await d().newDraft(kind)
+  await useClay.getState().openShot(s.id, 'draft')
+}
+
 registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
     hint: "the animation workshop: your animations, the project's and the downloaded clips — opened on the bench, edited, saved", run: () => c().setRail('library') },
@@ -49,6 +60,13 @@ registerCommands([
   // K5d (proto03 15, D212): the strokes drawn on the scene, read as a picture by Klein 9B, then a clip from it
   { id: 'clay.draft.new.fromSketch', scope: 'clay', label: 'From a sketch', icon: PenLine, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion()?.stage_id && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the scene's sketch pass (its strokes, black on white, through the shot's camera) → Redraw, which reads it as a sketch → Picture to clip; the passes rendered first when stale", run: () => void d().newDraft('from_sketch') },
+  // KY3 (D246, D241): a clip from the shot's keys — LTX-2.3 holding each key at its frame, or with the clay's depth as well
+  { id: 'clay.draft.new.fromKeys', scope: 'clay', label: 'From keys', icon: Frame, placement: ['panel', 'context'], when: () => open() && hasKeys(),
+    hint: "the shot's keys (their pictures, else their clay) → Picture to clip holding each at its frame (LTX-2.3); the first key on the shot's first frame starts it. A draft there already is replaced (it stays among the project's graphs)",
+    run: () => void fromKeys('from_keys') },
+  { id: 'clay.draft.new.fromKeysDepth', scope: 'clay', label: "From keys, with the clay's depth", icon: Frame, placement: ['panel', 'context'], when: () => open() && hasKeys(),
+    hint: "the shot's keys → Clip from depth: LTX-2.3 holding each key at its frame and following the scene's depth sequence between them (rendered first when missing) — keeps a close framing (E85)",
+    run: () => void fromKeys('from_keys_depth') },
   { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
   { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,

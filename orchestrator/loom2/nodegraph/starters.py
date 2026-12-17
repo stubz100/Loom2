@@ -20,7 +20,7 @@ from .compile import fingerprints
 from .kinds import KINDS, PICTURE_TO_CLIP_EXCLUDED, Ctx, OTHER_PASSES, rel
 from .model import Graph, Node, Ref, Take, Value
 
-Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch"]
+Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth"]
 STARTER_OF_METHOD: dict[str | None, Starter] = {"one_pass": "one_pass", "start_still": "from_still"}
 
 
@@ -113,7 +113,7 @@ def _props(kind: str, values: dict[str, Any]) -> dict[str, Any]:
 
 
 def _stage_entry(ws: Any, v: Any) -> dict[str, Any] | None:
-    if not (v.stage_id and v.camera_id):
+    if ws is None or not (v.stage_id and v.camera_id):
         return None
     from ..stages import StageStore
     st = StageStore(ws).get(v.stage_id)
@@ -300,6 +300,9 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             nodes.append(Node(id=own, kind="picture_asset", label="the picture it starts from", props={"asset_id": aid}))
         return own
 
+    if starter in ("from_keys", "from_keys_depth"):                              # KY3 (D246, D241): a clip made from the shot's keys
+        nodes.extend(_from_keys(ws, ctx, v, settings, words, entry, depth=starter == "from_keys_depth"))
+        return _fingerprinted(ctx, nodes, takes, held)
     if starter == "from_sketch":                                                 # K5d (proto03 15): the strokes read as a picture, then a clip
         aid = ((entry or {}).get("assets") or {}).get("sketch")
         if not aid:
@@ -373,6 +376,66 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
     for n in nodes:                                                              # the editor's places: inputs on the left, the clips on the right
         n.at = PLACES.get(n.id) or ([0.0, 70.0 * PASS_ORDER.index(n.id)] if n.id in PASS_ORDER else None)
     return _fingerprinted(ctx, nodes, takes, held)
+
+
+def keys_in_range(ws: Any, v: Any) -> tuple[list[Any], int, int]:
+    """KY3: the version's shot keys inside its range (the scene's frames it covers), in frame order, and that range."""
+    r0, r1 = (v.range or {}).get("start"), (v.range or {}).get("end")
+    if r0 is None or r1 is None:
+        from ..stages import StageStore
+        st = StageStore(ws).get(v.stage_id) if ws is not None and v.stage_id else None
+        r0 = st.range.start if st and r0 is None else (r0 or 0)
+        r1 = st.range.end if st and r1 is None else (r1 if r1 is not None else 0)
+    return [k for k in sorted(v.keys, key=lambda k: k.frame) if r0 <= k.frame <= r1], int(r0), int(r1)
+
+
+def key_picture(k: Any) -> str | None:
+    """KY2: what a key gives a clip — its picture in use, else its sketch (a key drawn from a sketch, KQ5), else its clay pass."""
+    return k.picture or (k.passes.get("sketch") if k.source == "sketch" else None) or k.passes.get("clay")
+
+
+def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict[str, Any] | None, depth: bool) -> list[Node]:
+    """KY3 (D246, D241): *From keys* — each shot key in the shot's range a picture node (its picture in use, else its clay); the first the
+    clip's start (it must sit on the range's first frame: the clip's frame 0), each later one held at its frame (`key:<frame>`, the frame
+    counted from the range's start). Without the clay's depth: *Picture to clip* on a model that holds pictures at frames (LTX-2.3's beats);
+    with it (D241: a switch of LTX-2.3's form): *Clip from depth* on the scene's depth sequence. The words of each gap stay the author's to
+    write on the node (D245)."""
+    from ..models import registry
+    keys, r0, r1 = keys_in_range(ws, v)
+    if not keys:
+        raise ValueError("the shot has no keys in its range — take them in Clay (Shot key, on the timeline)")
+    if keys[0].frame != r0:
+        raise ValueError(f"the first key is at frame {keys[0].frame}, the shot starts at {r0} — take a key on the shot's first frame (the clip starts on it)")
+    out: list[Node] = []
+    ins: dict[str, Ref] = {}
+    for i, k in enumerate(keys):
+        aid = key_picture(k)
+        if not aid:
+            raise ValueError(f"the key at frame {k.frame} has no picture and no clay pass — take it again")
+        nid = f"key_{k.frame}"
+        out.append(Node(id=nid, kind="picture_asset", label=f"key at frame {k.frame}", props={"asset_id": aid}, at=[0.0, 90.0 * i]))
+        ins["start" if i == 0 else f"key:{k.frame - r0}"] = Ref(node=nid)
+    n = r1 - r0 + 1
+    from ..stages import StageStore
+    st = StageStore(ws).get(v.stage_id) if ws is not None and v.stage_id else None
+    fps = int((st.size or {}).get("fps") or 24) if st else 24
+    kept = _kept_i2v(settings, words)
+    if depth:
+        guide = (((entry or {}).get("guides") or {}).get("depth") or {}).get("asset_id")
+        if not guide:
+            raise ValueError("the scene has no depth sequence for this camera — render it in Clay (Process › the depth) first")
+        out.append(Node(id="depth_sequence", kind="sequence_asset", label="the depth sequence", props={"asset_id": guide}, at=[260.0, 0.0]))
+        props = {"prompt": kept.get("prompt_text") or words, "seed": 0}
+        out.append(Node(id="clip", kind="clip_from_depth", label="the clip from the keys", props=_props("clip_from_depth", props),
+                        inputs={**ins, "guide": Ref(node="depth_sequence")}, at=[520.0, 0.0]))
+        return out
+    held = [s for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, ctx.variant)]
+    if not held:
+        raise ValueError("no video model in this build holds pictures at frames")
+    model = kept.get("model_id") if any(s.id == kept.get("model_id") for s in held) else held[0].id
+    props = {**{k: x for k, x in kept.items() if k not in PICTURE_TO_CLIP_EXCLUDED}, "model_id": model, "frames": min(257, n), "fps": fps}
+    out.append(Node(id="clip", kind="picture_to_clip", label="the clip from the keys", props=_props("picture_to_clip", props), inputs=ins, at=[520.0, 0.0]))
+    return out
 
 
 def _kept_i2v(settings: Any, words: str) -> dict[str, Any]:

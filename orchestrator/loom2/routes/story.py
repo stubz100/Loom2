@@ -2111,7 +2111,7 @@ async def shot_key_edit(svc: Svc, sid: str, vid: str, kid: str):
 
 class DraftBody(BaseModel):
     graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new one from `starter`
-    starter: Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "own"] = "empty"   # K3d: own — the version's method's, filled from what it ran; K3e: layered; K5d: from_sketch
+    starter: Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth", "own"] = "empty"   # KY3: from_keys(_depth); K3d: own — the version's method's, filled from what it ran; K3e: layered; K5d: from_sketch
 
 
 async def _starter_nodes(svc: Svc, ws: Any, s: Any, v: Any, starter: str) -> list[Any]:

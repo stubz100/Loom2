@@ -7486,3 +7486,30 @@ test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\
   await expect.poll(async () => { const k = (await version()).keys[0]; return k.picture === k.pictures[0].asset_id }, { timeout: 10_000 }).toBe(true)
   await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · drawn')
 })
+
+test('a draft from the shot keys (KY3, D246, D241): From keys on the Shot keys lane makes a Draft with each key as a picture node, the first starting Picture to clip and the next held at its frame; with the clay\'s depth (asked: the draft is replaced) Clip from depth on the scene\'s depth sequence', async ({ page }) => {
+  const { shot } = await clayShot(page, 'From keys test')
+  await addCharacter(page)
+  type Node = { id: string; kind: string; inputs: Record<string, { node: string }>; props: Record<string, unknown> }
+  const version = async () => (await api<{ versions: { draft_graph_id: string | null; keys: { frame: number }[] }[] }>('GET', `/story/shots/${shot}`)).versions[0]
+  const graph = async () => { const g = (await version()).draft_graph_id; return g ? (await api<{ nodes: Node[] }>('GET', `/graphs/${g}`)).nodes : [] }
+  const tl = page.locator('.stage-timeline')
+  const at = async (f: number) => { await tl.locator('.frame-field').fill(String(f)); await tl.locator('.frame-field').dispatchEvent('change') }
+  for (const f of [0, 30]) { await at(f); await tl.locator('button', { hasText: /^Shot key$/ }).click(); await expect.poll(async () => (await version()).keys.length, { timeout: 20_000 }).toBe(f ? 2 : 1) }
+  const lane = tl.locator(`.tl-row[data-row="shk:${shot}"]`)
+  await lane.locator('.tl-label').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: /^From keys$/ }).click()
+  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 20_000 }).toEqual(['picture_asset', 'picture_asset', 'picture_to_clip'])
+  const clip = (await graph()).find((n) => n.kind === 'picture_to_clip')!
+  expect(clip.inputs.start.node).toBe('key_0'); expect(clip.inputs['key:30'].node).toBe('key_30')
+  await expect(page.locator('[data-testid="clay-shot"]')).toBeVisible({ timeout: 10_000 })             // Clay's Draft shows it
+  await page.screenshot({ path: 'node_modules/.e2e/ky3-from-keys.png' })
+  // with the clay's depth: asked (the shot has a draft), the depth sequence rendered first
+  await page.locator('button', { hasText: /^Scene$/ }).first().click()
+  await lane.locator('.tl-label').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: "From keys, with the clay's depth" }).click()
+  await page.locator('.modal.ask button.primary', { hasText: 'Make it' }).click()
+  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 60_000 }).toEqual(['clip_from_depth', 'picture_asset', 'picture_asset', 'sequence_asset'])
+  const guided = (await graph()).find((n) => n.kind === 'clip_from_depth')!
+  expect(guided.inputs.guide.node).toBe('depth_sequence'); expect(guided.inputs['key:30'].node).toBe('key_30')
+})

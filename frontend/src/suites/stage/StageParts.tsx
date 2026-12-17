@@ -1197,7 +1197,8 @@ function Timeline() {
     title: shotKeys.length ? `${lineShot.name}'s keys — the moments its clip is made from` : 'no shot keys yet — the ◆ takes one at the playhead',
     keys: shotKeys.map((sk, i) => ({ frame: sk.frame, className: `shot-key ${keyStates[i]}`,
       title: `shot key at frame ${sk.frame} — ${KEY_STATE_WORDS[keyStates[i]]}; click: go there; drag: move it; right-click: take it again or remove it` })),
-    menuItems: () => [{ cmd: 'stage.shotKey.take' }, { cmd: 'stage.shotKey.draw' }, ...(shotKeys.length ? [sep, { label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
+    menuItems: () => [{ cmd: 'stage.shotKey.take' }, { cmd: 'stage.shotKey.draw' }, ...(shotKeys.length ? [sep, { cmd: 'clay.draft.new.fromKeys' }, { cmd: 'clay.draft.new.fromKeysDepth' },   // KY3
+      sep, { label: 'Remove every shot key…', danger: true, run: () => void removeShotKeys(null) }] : [])] }] })
   if (cam) {                                                                    // U5e (04 §3.2): the camera's track, keyed or not
     const cr = row(`cam:${cam.id}`, `camera · ${cam.name}`, camKeys, selectedCamera === cam.id, () => st().selectCamera(cam.id), () => st().keyCamera())
     cr.keys = cr.keys?.map((kk) => ({ ...kk, title: keyTitle(k.camera[cam.id])(kk) }))

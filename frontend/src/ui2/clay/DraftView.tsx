@@ -292,11 +292,17 @@ function GapWords({ d, node, frames0, onSet }: { d: ParamCaps; node: GraphNode; 
   const saved = (Array.isArray(props.gap_words) ? props.gap_words : []) as string[]
   const [draft, setDraft] = useState<Record<number, string>>({})
   const lineOf = (i: number) => draft[i] ?? saved[i] ?? ''
+  // KY3 (the WG1 flake, twice in full runs): a line typed stays until the node holds it — a second line written before the first one's
+  // save came back was sent with the first one as the node still had it (empty), and wrote it away
+  useEffect(() => {
+    const held = Object.entries(draft).filter(([i, w]) => (saved[Number(i)] ?? '') === w.trim())
+    if (held.length) setDraft((x) => { const y = { ...x }; for (const [i] of held) delete y[Number(i)]; return y })
+  }, [saved.join('\u0000')])   // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (i: number) => {
     if (!(i in draft)) return
-    const next = gaps.map((_, j) => (j === i ? draft[i] : saved[j] ?? '').trim())
+    const next = gaps.map((_, j) => lineOf(j).trim())                     // every line as typed, not only this one
     while (next.length && !next[next.length - 1]) next.pop()
-    setDraft((x) => { const y = { ...x }; delete y[i]; return y })
+    if (JSON.stringify(next) === JSON.stringify(saved.map((w) => w.trim()))) { setDraft((x) => { const y = { ...x }; delete y[i]; return y }); return }
     onSet(next.length ? next : null)
   }
   const reads = joinGapWords(String(props.prompt_text ?? ''), gaps.map((_, i) => lineOf(i)))

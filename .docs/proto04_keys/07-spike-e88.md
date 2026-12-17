@@ -1,0 +1,44 @@
+# 07 — Spike E88: weaker inner keys in a multishot pass
+
+2026-12-17, after D251 (the author: "accept the recommendations, run the spike for weaker inner keys"). Script
+`engine/spikes/e88_weak_inner_keys.py`; outputs in `engine/spikes/out/e88/` (`sheet_pass.jpg`, `jumps.jpg`, an mp4 per pass).
+
+## What ran
+
+E85's three shots and drawn keys (the edited key in its place) and its screenplay, one LTX-2.5 pass of 241 frames (1024×576), the cuts
+asked at 80 / 160, each shot's keys at its 0 / 40 / 79. The first keys always at full strength; the inner keys:
+
+| Pass | Middle key | Last key |
+| --- | --- | --- |
+| w3 | 0.3 | 0.3 |
+| w6 | 0.6 | 0.6 |
+| m10 | 1.0 | not placed (was the key one frame before a cut what lost E85 d's cuts?) |
+
+One job at a time in one engine session, no fault (20:27–20:48).
+
+## Results
+
+| Pass | Time | VRAM | Cuts (where the picture changes most) | Pose at the inner keys (PCK, shots 1 / 2 / 3) | By eye |
+| --- | --- | --- | --- | --- | --- |
+| E85 e (first keys only) | 400 s | 9.7 GB | 76, 163 | 0.39·0.22 / 0.00·0.78 / 0.00·0.00 | real cuts; the inner keys not followed |
+| E85 d (every key at 1.0) | 929 s | 9.5 GB | none (largest change ×2.5) | 1.00·0.17 / 0.78·1.00 / 0.31·0.42 | the shots blend |
+| **w3** | 550 s | 9.4 GB | 78, 158; a dissolve into a close-up at 183–184 | 0.33·0.22 / 0.00·0.72 / 0.00·0.00 | as e: the keys at 0.3 are ignored |
+| **w6** | 274 s | 9.6 GB | 78, 158; jumps inside shot 3 at 185 and 239 | 0.78·0.22 / 0.83·0.78 / 0.19·0.75 | real cuts, and the inner keys followed in shots 1 and 2; shot 3 snaps between its keys |
+| **m10** | 292 s | 9.6 GB | none (largest ×5.9) | 1.00·0.17 / 1.00·0.78 / 1.00·0.33 | the cuts lost again, two women at once (frames ≈ 60, 199), the umbrella in both hands |
+
+PCK at 0.1 (1.0 = the pose of the key). The cuts are the largest frame-to-frame changes (×median); every pass's first cut lands about two
+frames early (76–78), so a shot's last key, asked at its frame 79, already falls in the next shot — its low score in every pass is that,
+not the key being ignored.
+
+## What it says
+
+1. **0.3 does nothing; full strength loses the cuts.** m10 answers E85 d's question: it is the inner keys' strength, not a key next to the
+   cut, that turns the cuts into blends (and brings doubles).
+2. **0.6 keeps the cuts and follows the inner keys where the keys agree** (shots 1 and 2). Where they disagree (shot 3's keys, E85's
+   failed close-up: a wide key, a statue, a close one) the pass jumps between them — extra cuts inside the shot.
+3. **A shot's last key belongs a few frames before its cut** (the cut comes ≈ 2 frames early).
+4. One run per strength, one seed, keys from E85 (drawn before D248's one seed, shot 3's keys wrong); LTX varies between engine sessions
+   (all three passes here ran in one). A second run on good keys (one seed, a right close-up) would confirm 0.6 before it is a default.
+
+Recommended for KY5: the inner keys as a setting of the pass (*inner keys' strength*, 0 = only the first keys), the last key kept ≥ 4 frames
+before a cut; the default is the author's call (KQ14).

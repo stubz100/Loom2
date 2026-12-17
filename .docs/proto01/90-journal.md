@@ -20320,3 +20320,14 @@ shot's first key, (d) the screenplay joined from the shots' descriptions and gap
 Spike E88 (`engine/spikes/e88_weak_inner_keys.py`) runs E85's three shots in one LTX-2.5 pass with the first keys at full strength and
 the inner keys at 0.3 (w3), 0.6 (w6), and the middle keys at 1.0 with no last key (m10); one job at a time.
 
+## 2026-12-17 20:50 — E88: weaker inner keys in a multishot pass (D251)
+
+E85's three shots in one LTX-2.5 pass (241 frames, 1024×576), first keys at full strength, inner keys at 0.3 (w3), 0.6 (w6), and the middle
+keys at 1.0 without the last (m10); one job at a time in one engine session, no fault (20:27–20:48). w3 550 s / 9.4 GB: cuts at 78 and 158,
+the inner keys ignored (as E85 e), a dissolve into a close-up at 183. **w6 274 s / 9.6 GB: cuts at 78 and 158, the inner keys followed in
+shots 1 and 2 (PCK 0.78 / 0.83 / 0.78), jumps inside shot 3 (185, 239) where its keys disagree** (E85's failed close-up). m10 292 s: no cuts
+(largest ×5.9), two women at once and the umbrella in both hands — the inner keys' strength, not a key next to a cut, is what lost E85 d's
+cuts. Every first cut lands ≈ 2 frames early, so a shot's last key goes ≥ 4 frames before its cut. Written up in proto04_keys 07; D251's row
+updated; KQ14 (the inner keys' default) opened, recommended 0 now and 0.6 after a second run on good keys. Sheets and mp4s in
+`engine/spikes/out/e88/`.
+

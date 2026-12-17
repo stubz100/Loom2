@@ -101,5 +101,5 @@ def test_the_kinds_route(tmp_path: Path):
         kinds = {k["name"]: k for k in cl.get("/graphs/kinds").json()}
         assert set(kinds) == set(KINDS)
         ptc = kinds["picture_to_clip"]
-        assert ptc["inputs"] == {"start": "picture", "end": "picture"} and ptc["optional"] == ["end"] and ptc["keyed"] == "picture" and ptc["gpu"]
+        assert ptc["inputs"] == {"start": "picture", "end": "picture", "keys": "keys", "more_keys": "keys"} and ptc["optional"] == ["end", "keys", "more_keys", "start"] and ptc["keyed"] == "picture" and ptc["gpu"]   # D250: keys, the start then optional
         assert "D156" in next(p for p in ptc["props"] if p["key"] == "camera")["help"]

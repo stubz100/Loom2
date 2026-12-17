@@ -7490,7 +7490,7 @@ test('shot keys drawn and edited (KY2, D246): Draw the keys ▶ under the Still\
   await expect(strip.locator('.shot-key-card .cap')).toContainText('0 · drawn')
 })
 
-test('a draft from the shot keys (KY3, D246, D241): From keys on the Shot keys lane makes a Draft with each key as a picture node, the first starting Picture to clip and the next held at its frame; with the clay\'s depth (asked: the draft is replaced) Clip from depth on the scene\'s depth sequence', async ({ page }) => {
+test('a draft from the shot keys (KY3, D246, D241; KY4a, D250): From keys on the Shot keys lane makes a Draft reading the shot\'s keys live (one Shot keys node into Picture to clip, a line of words for each gap it holds); a key moved turns the clip stale; with the clay\'s depth (asked: the draft is replaced) Clip from depth on the scene\'s depth sequence', async ({ page }) => {
   const { shot } = await clayShot(page, 'From keys test')
   await addCharacter(page)
   type Node = { id: string; kind: string; inputs: Record<string, { node: string }>; props: Record<string, unknown> }
@@ -7502,17 +7502,33 @@ test('a draft from the shot keys (KY3, D246, D241): From keys on the Shot keys l
   const lane = tl.locator(`.tl-row[data-row="shk:${shot}"]`)
   await lane.locator('.tl-label').click({ button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: /^From keys$/ }).click()
-  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 20_000 }).toEqual(['picture_asset', 'picture_asset', 'picture_to_clip'])
+  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 20_000 }).toEqual(['picture_to_clip', 'shot_keys'])
   const clip = (await graph()).find((n) => n.kind === 'picture_to_clip')!
-  expect(clip.inputs.start.node).toBe('key_0'); expect(clip.inputs['key:30'].node).toBe('key_30')
+  expect(clip.inputs.keys.node).toBe('keys'); expect(clip.inputs.start).toBeUndefined()
   await expect(page.locator('[data-testid="clay-shot"]')).toBeVisible({ timeout: 10_000 })             // Clay's Draft shows it
-  await page.screenshot({ path: 'node_modules/.e2e/ky3-from-keys.png' })
+  type PlanNode = { id: string; held?: number[]; keys?: { frame: number }[]; fingerprint: string }
+  const gid = (await version()).draft_graph_id!
+  const plan = async () => (await api<{ nodes: PlanNode[] }>('GET', `/graphs/${gid}/plan`)).nodes
+  await expect.poll(async () => (await plan()).find((n) => n.id === 'clip')?.held, { timeout: 10_000 }).toEqual([30])
+  // the Shot keys node lists the keys it reads; the clip a line of words for each gap it holds
+  await page.locator('[data-testid="draft-stack"] .d-item[data-id="keys"]').click()
+  await expect(page.locator('[data-testid="draft-keys"] .d-key-row')).toHaveCount(2)
+  await page.screenshot({ path: 'node_modules/.e2e/ky4a-shot-keys.png' })
+  await page.locator('[data-testid="draft-stack"] .d-item[data-id="clip"]').click()
+  await expect(page.locator('[data-testid="gap-words"] input')).toHaveCount(2)
+  // a key moved on the timeline: the clip's fingerprint changes (its takes would turn stale)
+  const before = (await plan()).find((n) => n.id === 'clip')!.fingerprint
+  const v = await api<{ id: string; versions: { id: string; keys: { id: string; frame: number }[] }[] }>('GET', `/story/shots/${shot}`)
+  const k30 = v.versions[0].keys.find((k) => k.frame === 30)!
+  await api('PATCH', `/story/shots/${shot}/versions/${v.versions[0].id}/keys/${k30.id}`, { frame: 40 })
+  await expect.poll(async () => (await plan()).find((n) => n.id === 'clip')?.held, { timeout: 10_000 }).toEqual([40])
+  expect((await plan()).find((n) => n.id === 'clip')!.fingerprint).not.toBe(before)
   // with the clay's depth: asked (the shot has a draft), the depth sequence rendered first
   await page.locator('button', { hasText: /^Scene$/ }).first().click()
   await lane.locator('.tl-label').click({ button: 'right' })
   await page.locator('.ctx-menu button.item', { hasText: "From keys, with the clay's depth" }).click()
   await page.locator('.modal.ask button.primary', { hasText: 'Make it' }).click()
-  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 60_000 }).toEqual(['clip_from_depth', 'picture_asset', 'picture_asset', 'sequence_asset'])
+  await expect.poll(async () => (await graph()).map((n) => n.kind).sort(), { timeout: 60_000 }).toEqual(['clip_from_depth', 'sequence_asset', 'shot_keys'])
   const guided = (await graph()).find((n) => n.kind === 'clip_from_depth')!
-  expect(guided.inputs.guide.node).toBe('depth_sequence'); expect(guided.inputs['key:30'].node).toBe('key_30')
+  expect(guided.inputs.guide.node).toBe('depth_sequence'); expect(guided.inputs.keys.node).toBe('keys')
 })

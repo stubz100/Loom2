@@ -10,10 +10,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA_VERSION = 1
 
-Socket = Literal["frames", "picture", "clip", "mask"]
+Socket = Literal["frames", "picture", "clip", "mask", "keys"]   # D250 (KY4): keys — pictures held at frames, from the shot's keys or a sketch layer's
 # What an output of a type can feed: a clip is also a sequence of frames; nothing else converts by itself.
 FEEDS: dict[str, frozenset[str]] = {"frames": frozenset({"frames"}), "picture": frozenset({"picture"}),
-                                    "clip": frozenset({"clip", "frames"}), "mask": frozenset({"mask"})}
+                                    "clip": frozenset({"clip", "frames"}), "mask": frozenset({"mask"}), "keys": frozenset({"keys"})}
 
 
 class Ref(BaseModel):

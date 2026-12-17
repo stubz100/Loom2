@@ -11769,12 +11769,20 @@ export interface components {
             fingerprint: string;
             /** Gpu */
             gpu: boolean;
+            /** Held */
+            held?: number[] | null;
             /** Id */
             id: string;
+            /** Keys */
+            keys?: {
+                [key: string]: unknown;
+            }[] | null;
             /** Kind */
             kind: string;
             /** Label */
             label?: string | null;
+            /** Notes */
+            notes?: string[] | null;
             /** State */
             state: string;
             /** Takes */
@@ -21995,7 +22003,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "frames" | "picture" | "clip" | "mask";
+            type: "frames" | "picture" | "clip" | "mask" | "keys";
         };
         /**
          * Value
@@ -22017,7 +22025,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "frames" | "picture" | "clip" | "mask";
+            type: "frames" | "picture" | "clip" | "mask" | "keys";
         };
         /** Variant */
         Variant: {

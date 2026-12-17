@@ -293,6 +293,19 @@ function makeGraphStore(role: 'draft' | 'post') {
 
 export const useDraft = makeGraphStore('draft')
 export const usePost = makeGraphStore('post')
+
+// D250 (KY4a): the Draft reads the shot's keys live — a key taken, drawn, edited, moved or removed changes no graph, so its plan is read
+// again when the open shot's keys change (the clip then shows stale)
+let keysSeen = ''
+useStory.subscribe((st) => {
+  const v = st.shotVersion()
+  const now = v ? JSON.stringify((v.keys ?? []).map((k) => [k.id, k.frame, k.picture, k.passes?.clay])) : ''
+  if (now === keysSeen) return
+  const first = keysSeen === ''
+  keysSeen = now
+  if (first) return
+  for (const g of [useDraft, usePost]) if (g.getState().gid) void g.getState().refresh()
+})
 export type GraphStore = typeof useDraft
 /** K4b: the store a view shows (Draft's unless a Post view provides Post's). */
 export const GraphStoreCtx = createContext<GraphStore>(useDraft)

@@ -395,9 +395,9 @@ def key_picture(k: Any) -> str | None:
 
 
 def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict[str, Any] | None, depth: bool) -> list[Node]:
-    """KY3 (D246, D241): *From keys* — each shot key in the shot's range a picture node (its picture in use, else its clay); the first the
-    clip's start (it must sit on the range's first frame: the clip's frame 0), each later one held at its frame (`key:<frame>`, the frame
-    counted from the range's start). Without the clay's depth: *Picture to clip* on a model that holds pictures at frames (LTX-2.3's beats);
+    """KY3 (D246, D241): *From keys* — the shot's keys (D250: one live *Shot keys* node, read as they are when the graph runs) into the clip:
+    the first key its start (it must sit on the range's first frame: the clip's frame 0), each later one held at its frame counted from the
+    range's start. Without the clay's depth: *Picture to clip* on a model that holds pictures at frames (LTX-2.3's beats);
     with it (D241: a switch of LTX-2.3's form): *Clip from depth* on the scene's depth sequence. The words of each gap stay the author's to
     write on the node (D245)."""
     from ..models import registry
@@ -406,15 +406,12 @@ def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict
         raise ValueError("the shot has no keys in its range — take them in Clay (Shot key, on the timeline)")
     if keys[0].frame != r0:
         raise ValueError(f"the first key is at frame {keys[0].frame}, the shot starts at {r0} — take a key on the shot's first frame (the clip starts on it)")
-    out: list[Node] = []
-    ins: dict[str, Ref] = {}
-    for i, k in enumerate(keys):
-        aid = key_picture(k)
-        if not aid:
+    for k in keys:
+        if not key_picture(k):
             raise ValueError(f"the key at frame {k.frame} has no picture and no clay pass — take it again")
-        nid = f"key_{k.frame}"
-        out.append(Node(id=nid, kind="picture_asset", label=f"key at frame {k.frame}", props={"asset_id": aid}, at=[0.0, 90.0 * i]))
-        ins["start" if i == 0 else f"key:{k.frame - r0}"] = Ref(node=nid)
+    # D250 (KY4a): one live node reads the shot's keys as they are — a key drawn, edited, moved, added or removed makes the clip stale
+    out: list[Node] = [Node(id="keys", kind="shot_keys", label="the shot's keys", at=[0.0, 0.0])]
+    ins: dict[str, Ref] = {"keys": Ref(node="keys")}
     n = r1 - r0 + 1
     from ..stages import StageStore
     st = StageStore(ws).get(v.stage_id) if ws is not None and v.stage_id else None

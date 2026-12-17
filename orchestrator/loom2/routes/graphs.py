@@ -277,7 +277,7 @@ async def graphs_plan(svc: Svc, gid: str):
     planned = await asyncio.to_thread(plan, g, ctx, costs=True)
     for p in planned:
         out["nodes"].append({"id": p.node.id, "kind": p.node.kind, "label": p.node.label, "state": "running" if live and live.node == p.node.id else p.state,
-                             "gpu": p.gpu, "fingerprint": p.fingerprint, "takes": len(p.node.takes), "cost": p.cost, "why": p.why})
+                             "gpu": p.gpu, "fingerprint": p.fingerprint, "takes": len(p.node.takes), "cost": p.cost, "why": p.why, **p.extra})   # D250: held, notes, keys
         if p.cost:
             out["seconds"] += float(p.cost.get("seconds") or 0)
             out["vram_gb"] = max(out["vram_gb"], float(p.cost.get("vram_gb") or 0))

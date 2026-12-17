@@ -136,6 +136,8 @@ def _validate_flat(g: Graph) -> list[str]:
         out += _keys_faults(n, kind)
         for name in sorted(set(kind.inputs) - set(n.inputs) - kind.optional):
             out.append(f"{n.id}: its input {name!r} is not connected")
+        if "keys" in kind.inputs and not ({"start", "keys", "more_keys"} & set(n.inputs)):   # D250: the clip starts on a picture or on its keys
+            out.append(f"{n.id}: its input 'start' is not connected (or wire keys with one on the first frame)")
         for name, ref in n.inputs.items():
             want = _input_type(n, name)
             if want is None:
@@ -283,6 +285,13 @@ def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
                     values[n.id] = kind.dry(ctx, props, ins)
                 except Exception as e:  # noqa: BLE001 — a plan says why, it does not fail
                     p.why = str(e)
+            if known and "keys" in kind.inputs and any(x in ins for x in ("keys", "more_keys")):   # D250: what the clip will hold, for Draft's gap words
+                from .kinds import held_keys
+                holds, notes = held_keys(ins)
+                p.extra = {"held": [f for f in holds if f > 0], "notes": notes}
+            if n.id in values and (v := values[n.id].get("out")) is not None and v.type == "keys":
+                p.extra = {"notes": list(v.meta.get("notes") or []), "keys": [{k: e[k] for k in ("frame", "scene_frame", "picture", "key_id") if k in e}
+                                                                             for e in v.meta.get("keys") or []]}
             if take is None and kind.gpu:
                 if not known:
                     p.why = p.why or "after what feeds it is known"

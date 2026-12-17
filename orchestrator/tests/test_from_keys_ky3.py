@@ -28,11 +28,10 @@ def _v(**kw) -> ShotVersion:
 def test_from_keys_beats():
     nodes = starters.build(None, CTX, _v(), "from_keys", "she rises and points")
     by = {n.id: n for n in nodes}
-    assert [n.id for n in nodes] == ["key_10", "key_66", "key_121", "clip"] and starters.output_of(nodes) == "clip"
-    assert [by[f"key_{f}"].props["asset_id"] for f in (10, 66, 121)] == ["ast_c10", "ast_d66", "ast_s121"]   # clay · drawn · its sketch
+    assert [n.id for n in nodes] == ["keys", "clip"] and starters.output_of(nodes) == "clip"     # D250: one live node, no copies
+    assert by["keys"].kind == "shot_keys" and by["keys"].props == {}
     clip = by["clip"]
-    assert clip.kind == "picture_to_clip" and clip.inputs["start"].node == "key_10"
-    assert {k: r.node for k, r in clip.inputs.items() if k.startswith("key:")} == {"key:56": "key_66", "key:111": "key_121"}   # from the range's start
+    assert clip.kind == "picture_to_clip" and set(clip.inputs) == {"keys"} and clip.inputs["keys"].node == "keys"
     beats = [s.id for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, "full")]
     assert clip.props["model_id"] in beats and clip.props["frames"] == 121 and clip.props["fps"] == 24
     assert clip.props["prompt_text"] == "she rises and points"
@@ -46,10 +45,9 @@ def test_from_keys_with_the_clays_depth(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(starters, "_stage_entry", lambda ws, v: {"camera_id": "cam_1", "guides": {"depth": {"asset_id": "ast_depth"}}})
     nodes = starters.build(None, CTX, _v(), "from_keys_depth", "she rises")
     by = {n.id: n for n in nodes}
-    assert [n.id for n in nodes] == ["key_10", "key_66", "key_121", "depth_sequence", "clip"]
+    assert [n.id for n in nodes] == ["keys", "depth_sequence", "clip"]
     clip = by["clip"]
-    assert clip.kind == "clip_from_depth" and clip.inputs["guide"].node == "depth_sequence" and clip.inputs["start"].node == "key_10"
-    assert sorted(k for k in clip.inputs if k.startswith("key:")) == ["key:111", "key:56"]
+    assert clip.kind == "clip_from_depth" and clip.inputs["guide"].node == "depth_sequence" and clip.inputs["keys"].node == "keys" and "start" not in clip.inputs
     assert clip.props["prompt"] == "she rises"
     assert KINDS["clip_from_depth"].props.model_validate({**clip.props, "gap_words": ["a", "b"]}).gap_words == ["a", "b"]
     monkeypatch.setattr(starters, "_stage_entry", lambda ws, v: {"camera_id": "cam_1"})
@@ -64,3 +62,23 @@ def test_from_keys_needs_a_key_on_the_first_frame():
     v.keys[0].frame = 12
     with pytest.raises(ValueError, match="the first key is at frame 12"):
         starters.build(None, CTX, v, "from_keys")
+
+
+def test_the_keys_merge_and_a_clip_starts_on_them():
+    """D250: the keys sources merged (a shot key wins a frame a sketch key shares, said), a picture wired to a frame by hand over them; the
+    start the key on frame 0; the recipe holds the later ones."""
+    from loom2.nodegraph import Value
+    from loom2.nodegraph.kinds import held_keys
+    shot = Value(type="keys", meta={"keys": [{"frame": 0, "asset_id": "ast_k0", "source": "shot"}, {"frame": 56, "asset_id": "ast_k56", "source": "shot"}]})
+    sketch = Value(type="keys", meta={"keys": [{"frame": 56, "asset_id": "ast_s56", "source": "sketch"}, {"frame": 90, "asset_id": "ast_s90", "source": "sketch"}]})
+    hand = Value(type="picture", asset_id="ast_hand")
+    held, notes = held_keys({"more_keys": sketch, "keys": shot, "key:90": hand})
+    assert held == {0: "ast_k0", 56: "ast_k56", 90: "ast_hand"} and len(notes) == 1 and "frame 56: the shot key is held" in notes[0]
+    k = KINDS["picture_to_clip"]
+    p = k.props.model_validate({"frames": 113})
+    prepared = {"start": held[0], "end": None, "keys": {f: a for f, a in held.items() if f > 0}}
+    r = k.recipe(p, {}, prepared, "full")
+    assert r["start_asset"] == "ast_k0" and [b["frame"] for b in r["beats"]] == [56, 90]
+    from loom2.nodegraph.kinds import _start_of
+    with pytest.raises(ValueError, match="wire a start picture, or keys with one on the first frame"):
+        _start_of(None, {"keys": Value(type="keys", meta={"keys": [{"frame": 5, "asset_id": "a", "source": "shot"}]})}, {5: "a"})

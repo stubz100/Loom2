@@ -340,6 +340,100 @@ def _keys(inputs: dict[str, Value]) -> list[tuple[int, Value]]:
     return sorted((int(k.split(":", 1)[1]), v) for k, v in inputs.items() if k.startswith("key:"))
 
 
+KEYS_INPUTS = ("keys", "more_keys")                                 # D250 (KY4): the sources of held pictures a clip node takes
+KEY_RANK = {"shot": 0, "sketch": 1}                                 # a shot key wins a frame two sources share
+
+
+def held_keys(inputs: dict[str, Value]) -> tuple[dict[int, str], list[str]]:
+    """D250: every picture held at a frame — the `keys` sources merged (a shot key wins a frame two share, said in the notes), then a
+    picture wired to `key:<frame>` by hand over them. Frames counted from the clip's first; 0 is the start."""
+    got: dict[int, tuple[int, str, str]] = {}
+    notes: list[str] = []
+    for name in KEYS_INPUTS:
+        v = inputs.get(name)
+        for e in (v.meta.get("keys") or []) if v is not None else []:
+            f, aid, src = int(e["frame"]), str(e["asset_id"]), str(e.get("source") or "other")
+            rank = KEY_RANK.get(src, 9)
+            if f in got and got[f][2] != src:
+                keep = got[f] if got[f][0] <= rank else (rank, aid, src)
+                notes.append(f"frame {f}: the {keep[2]} key is held (a {src if keep[2] != src else got[f][2]} key shares the frame)")
+                got[f] = keep
+            elif f not in got or rank < got[f][0]:
+                got[f] = (rank, aid, src)
+    out = {f: aid for f, (_, aid, _) in got.items()}
+    for f, v in _keys(inputs):
+        out[f] = v.asset_id or out.get(f, "")
+    return dict(sorted(out.items())), notes
+
+
+def _start_of(ctx: Ctx | None, inputs: dict[str, Value], held: dict[int, str]) -> str:
+    """The clip's first picture: the `start` input, else the key on frame 0."""
+    if "start" in inputs:
+        return _asset_of(ctx, inputs["start"]) if ctx is not None else (inputs["start"].asset_id or "")
+    if 0 not in held:
+        raise ValueError("the clip starts on its first frame: wire a start picture, or keys with one on the first frame")
+    return held[0]
+
+
+def _source_meta(inputs: dict[str, Value]) -> dict[str, Any]:
+    """The scene a clip came from: its start's, else its keys'."""
+    src = inputs.get("start") or next((inputs[n] for n in KEYS_INPUTS if n in inputs), None)
+    return dict(src.meta) if src is not None else {}
+
+
+class ShotKeysProps(_Props):
+    """D250 (KY4a): no settings — the node reads the keys of the shot whose draft (or Post) this graph is."""
+
+
+def _graph_shot(ctx: Ctx, here: Path | None) -> tuple[Any, Any]:
+    from ..shot_lines import shot_of_graph
+    from ..workspace import Workspace
+    gid = _graph_of(ctx, here)
+    found = shot_of_graph(Workspace(ctx.root), gid) if gid else None
+    if found is None:
+        raise ValueError("Shot keys reads a shot's keys: this graph is no shot's draft")
+    return found
+
+
+def _shot_keys_entries(ctx: Ctx, here: Path | None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The shot's keys in its range — each at its frame counted from the range's start, its picture in use (else its sketch, else its clay)
+    and what that picture is; and the meta a clip reads (the scene, the camera)."""
+    from ..workspace import Workspace
+    from .starters import key_picture, keys_in_range
+    shot, v = _graph_shot(ctx, here)
+    keys, r0, r1 = keys_in_range(Workspace(ctx.root), v)
+    rows = []
+    for k in keys:
+        aid = key_picture(k)
+        if not aid:
+            continue
+        what = next((p.kind for p in k.pictures if p.asset_id == k.picture), None) if k.picture else ("sketch" if k.source == "sketch" else "clay")
+        rows.append({"frame": k.frame - r0, "asset_id": aid, "source": "shot", "picture": what, "key_id": k.id, "scene_frame": k.frame})
+    meta = {"stage_id": v.stage_id, "camera_id": v.camera_id, "shot_id": shot.id, "range": [r0, r1]}
+    return rows, meta
+
+
+def _shot_keys(ctx: Ctx, p: ShotKeysProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    rows, meta = _shot_keys_entries(ctx, here)
+    if not rows:
+        raise ValueError("the shot has no keys in its range — take them in Clay (Shot key, on the timeline)")
+    clay = [r["scene_frame"] for r in rows if r["picture"] == "clay"]
+    notes = [f"{len(rows)} key{'s' if len(rows) != 1 else ''}: " + ", ".join(f"{r['scene_frame']} ({r['picture']})" for r in rows)]
+    if clay:
+        notes.append(f"still clay at {', '.join(map(str, clay))} — drawn keys hold a picture closer to the shot (Draw the keys)")
+    return {"out": Value(type="keys", meta={**meta, "keys": rows, "notes": notes})}, {}
+
+
+def _shot_keys_salt(ctx: Ctx, p: ShotKeysProps) -> str:
+    """D250: what the node's fingerprint sees — every key's frame, picture and source in the shot's range (a key drawn, edited, moved,
+    added or removed makes the clip stale)."""
+    try:
+        rows, meta = _shot_keys_entries(ctx, None)
+    except (ValueError, OSError):
+        return "keys:none"
+    return "keys:" + hashlib.sha256(json.dumps([meta.get("range"), [[r["frame"], r["asset_id"]] for r in rows]]).encode("utf-8")).hexdigest()[:16]
+
+
 def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
     from ..finals import plate_path_guide
     guide = inputs["guide"]
@@ -351,7 +445,9 @@ def _clip_prepare(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], her
         out.parent.mkdir(parents=True, exist_ok=True)
         plate_path_guide(files(ctx, guide), w, h, frames, out, fps)
         gid = ctx.backend.import_file(out)["id"]
-    return {"start": _asset_of(ctx, inputs["start"]), "guide": gid, "keys": {f: _asset_of(ctx, v) for f, v in _keys(inputs)}}
+    held, _ = held_keys(inputs)
+    hand = {f: _asset_of(ctx, v) for f, v in _keys(inputs)}
+    return {"start": _start_of(ctx, inputs, held), "guide": gid, "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}}
 
 
 def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -380,8 +476,8 @@ def _clip_land_from(ctx: Ctx, p: Any, inputs: dict[str, Value], job: dict[str, A
     """A clip landed: its frames, its rate and size as the job ran, the scene it came from (the guide's, else the start picture's)."""
     cid = job["result"]["clip_id"]
     r = job["recipe"]
-    src = inputs.get("guide") or inputs["start"]
-    meta = {**{k: v for k, v in src.meta.items() if k in ("final_id", "stage_id", "camera_id")},
+    src_meta = inputs["guide"].meta if "guide" in inputs else _source_meta(inputs)
+    meta = {**{k: v for k, v in src_meta.items() if k in ("final_id", "stage_id", "camera_id")},
             "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
     aid = (job["result"].get("asset_ids") or [None])[0]                   # K3b: the clip's video asset — what Draft's viewer plays
     return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
@@ -849,8 +945,10 @@ PictureToClipProps = _picture_to_clip_props()
 
 
 def _to_clip_prepare(ctx: Ctx, p: Any, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
-    return {"start": _asset_of(ctx, inputs["start"]), "end": _asset_of(ctx, inputs["end"]) if "end" in inputs else None,
-            "keys": {f: _asset_of(ctx, v) for f, v in _keys(inputs)}}
+    held, _ = held_keys(inputs)
+    hand = {f: _asset_of(ctx, v) for f, v in _keys(inputs)}
+    return {"start": _start_of(ctx, inputs, held), "end": _asset_of(ctx, inputs["end"]) if "end" in inputs else None,
+            "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}}
 
 
 def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
@@ -879,7 +977,7 @@ def _dry_asset(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outpu
 
 
 def _dry_to_clip(ctx: Ctx, p: Any, inputs: dict[str, Value]) -> Outputs:
-    meta = {k: v for k, v in inputs["start"].meta.items() if k in ("final_id", "stage_id", "camera_id")}
+    meta = {k: v for k, v in _source_meta(inputs).items() if k in ("final_id", "stage_id", "camera_id")}
     return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * p.frames, meta={**meta, "rate": p.fps, "size": [p.width, p.height]})}
 
 
@@ -1237,17 +1335,18 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("sequence_asset", "Sequence from the Bin", {}, {"out": "frames"}, AssetProps, make=_sequence_asset, dry=_dry_asset(_sequence_asset)),
     NodeKind("frames_bench", "Frames bench", {"frames": "frames"}, {"out": "frames"}, FramesBenchProps, salt=_frames_bench_salt, make=_frames_bench,
              dry=lambda ctx, p, inputs: {"out": Value(type="frames", meta=dict(inputs["frames"].meta))}, offered=False),   # FB6
-    NodeKind("picture_to_clip", "Picture to clip", {"start": "picture", "end": "picture"}, {"out": "clip"}, PictureToClipProps, gpu=True,
-             optional=frozenset({"end"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
-             dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f, _ in _keys(i)}}),
+    NodeKind("picture_to_clip", "Picture to clip", {"start": "picture", "end": "picture", "keys": "keys", "more_keys": "keys"}, {"out": "clip"}, PictureToClipProps, gpu=True,
+             optional=frozenset({"start", "end", "keys", "more_keys"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
+             dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
+    NodeKind("shot_keys", "Shot keys", {}, {"out": "keys"}, ShotKeysProps, salt=_shot_keys_salt, make=_shot_keys, dry=_cheap(_shot_keys)),   # D250 (KY4a)
     NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass, dry=_cheap(_scene_pass)),
     NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame, dry=_cheap(_frame)),
     NodeKind("redraw", "Redraw", {"picture": "picture", **{k: "picture" for k in OTHER_PASSES}}, {"out": "picture"}, RedrawProps, gpu=True,
              optional=frozenset(OTHER_PASSES),
              prepare=_redraw_prepare, recipe=redraw_recipe, land=_redraw_land, dry=_dry_redraw, placeholders=lambda p, i: {"picture": PLAN_ASSET}),
-    NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
-             keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip,
-             placeholders=lambda p, i: {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f, _ in _keys(i)}}),
+    NodeKind("clip_from_depth", "Clip from depth", {"start": "picture", "guide": "frames", "keys": "keys", "more_keys": "keys"}, {"out": "clip"}, ClipFromDepthProps, gpu=True,
+             optional=frozenset({"start", "keys", "more_keys"}), keyed="picture", prepare=_clip_prepare, recipe=clip_from_depth_recipe, land=_clip_land, dry=_dry_clip,
+             placeholders=lambda p, i: {"start": PLAN_ASSET, "guide": PLAN_ASSET, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
     NodeKind("animate_figure", "Animate figure", {"reference": "picture", "guide": "frames"}, {"out": "frames", "window": "frames"}, AnimateFigureProps, gpu=True,
              prepare=_figure_prepare, recipe=animate_figure_recipes, perform=_figure_perform, dry=_dry_figure,
              placeholders=lambda p, i: {"reference": PLAN_ASSET, "guide": PLAN_ASSET}),

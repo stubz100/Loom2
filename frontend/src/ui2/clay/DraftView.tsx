@@ -285,10 +285,10 @@ function KeyFrameRow({ node, frames }: { node: GraphNode; frames: number }) {
 
 /** The picked node: its name, its settings (declared), what feeds it, its takes (one held, or the latest), Remove. */
 /** D245 (WG1): a line of words for each gap between the clip's pictures, labelled by its frames; the words the model reads behind the ?. */
-function GapWords({ d, node, frames0, onSet }: { d: ParamCaps; node: GraphNode; frames0: number; onSet: (v: V) => void }) {
+function GapWords({ d, node, frames0, held, onSet }: { d: ParamCaps; node: GraphNode; frames0: number; held?: number[] | null; onSet: (v: V) => void }) {
   const props = node.props as Record<string, unknown>
   const frames = Number(props.frames ?? 0) || frames0
-  const gaps = gapsOf(node, frames)
+  const gaps = gapsOf(node, frames, held)
   const saved = (Array.isArray(props.gap_words) ? props.gap_words : []) as string[]
   const [draft, setDraft] = useState<Record<number, string>>({})
   const lineOf = (i: number) => draft[i] ?? saved[i] ?? ''
@@ -317,8 +317,9 @@ function GapWords({ d, node, frames0, onSet }: { d: ParamCaps; node: GraphNode; 
 }
 
 export function DraftInspector() {
-  const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget } = useG()()
+  const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget, plan } = useG()()
   const node = nodeAt(graph, selected)
+  const planned = plan?.nodes.find((x) => x.id === selected)                    // D250 (KY4a): what the node reads of the keys, what the clip holds
   const [name, setName] = useState<string | null>(null)
   if (!graph || !selected || !node) return <Pane className="d-insp" testId="draft-inspector"><div className="w-empty">Pick a node</div></Pane>
   const k = kinds.find((x) => x.name === node.kind)
@@ -335,9 +336,13 @@ export function DraftInspector() {
         <CommandButton id="clay.draft.toLibrary" text />{node.source && <CommandButton id="clay.draft.copyAgain" text />}</div>}
       {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
         {k.props.some((d) => d.keyable) && <KeyFrameRow node={node} frames={framesOf(node, levelOf(graph, split(selected).path))} />}
-        {k.props.map((d) => d.key === 'gap_words' ? <GapWords key={`${selected}:${d.key}`} d={d} node={node} frames0={Number(k.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} /> : <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
+        {k.props.map((d) => d.key === 'gap_words' ? <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} frames0={Number(k.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} /> : <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
           extra={d.keyable ? <NodeKey flat={selected} node={node} d={d} /> : undefined}
           onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />)}</div>}
+      {(planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
+        {(planned?.keys ?? []).map((x) => <div key={String(x.key_id ?? x.frame)} className="d-key-row" data-frame={String(x.scene_frame ?? x.frame)}>
+          frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start'}</small></div>)}
+        {(planned?.notes ?? []).map((n, i) => <div key={i} className="hint">{n}</div>)}</div> : null}
       {Object.keys(node.inputs).length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Inputs</div>
         {Object.entries(node.inputs).map(([i, r]) => <div key={i} className="d-wire" data-input={i}><span>{i}</span> ← {r.node}{r.out !== 'out' ? `.${r.out}` : ''}</div>)}</div>}
       {node.takes.length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Takes</div>

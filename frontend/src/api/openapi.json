@@ -13510,9 +13510,38 @@
             "title": "Gpu",
             "type": "boolean"
           },
+          "held": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keys"
           },
           "kind": {
             "title": "Kind",
@@ -13528,6 +13557,20 @@
               }
             ],
             "title": "Label"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
           },
           "state": {
             "title": "State",
@@ -38752,7 +38795,8 @@
               "frames",
               "picture",
               "clip",
-              "mask"
+              "mask",
+              "keys"
             ],
             "title": "Type",
             "type": "string"
@@ -38807,7 +38851,8 @@
               "frames",
               "picture",
               "clip",
-              "mask"
+              "mask",
+              "keys"
             ],
             "title": "Type",
             "type": "string"

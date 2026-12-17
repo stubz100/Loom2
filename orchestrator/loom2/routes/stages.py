@@ -652,6 +652,45 @@ async def stage_guide(svc: Svc, st_id: str, body: GuideUpload):
     return st2.model_dump()
 
 
+class SketchKeysUpload(BaseModel):
+    """D250 (KY4b): a sketch layer's keys drawn by the page through a camera — each key's frame and its picture (a PNG put through
+    `PUT /blobs/{sha}`): the sketch pass with only this layer shown."""
+    camera_id: str
+    revision: int
+    size: dict[str, int]
+    layer: str = Field(pattern=r"^[A-Za-z0-9_]{1,40}$")
+    frames: dict[int, str] = Field(min_length=1)                   # the key's frame → blob sha256
+
+
+@router.post("/stages/{st_id}/sketch-keys", response_model=Stage)
+async def stage_sketch_keys(svc: Svc, st_id: str, body: SketchKeysUpload):
+    """D250 (KY4b): a sketch layer's keys as pictures through a camera — each becomes an asset (`stage-pass`, pass `sketch`, its layer and
+    frame in its params) on the stage's album page, kept with the hash of the strokes it shows; a *Sketch keys* node reads them."""
+    from ..stages import sketch_strokes
+    ws, catalogue, _ = svc.require_project()
+    groups = svc.require_groups()
+    store = StageStore(ws)
+    st = await asyncio.to_thread(store.get, st_id)
+    if st is None:
+        raise HTTPException(404, "stage not found")
+    if not any(c.id == body.camera_id for c in st.cameras):
+        raise HTTPException(422, f"camera {body.camera_id!r} is not in the stage")
+    if not any(x.id == body.layer for x in st.sketch):
+        raise HTTPException(422, f"no sketch layer {body.layer!r} in the scene")
+    renders: dict[int, dict[str, Any]] = {}
+    gid = None
+    for frame, sha in sorted(body.frames.items()):
+        strokes = sketch_strokes(st, body.layer, int(frame))
+        if strokes is None:
+            raise HTTPException(422, f"the layer has no key at frame {frame}")
+        up = PassesUpload(camera_id=body.camera_id, revision=body.revision, size=body.size, passes={"sketch": sha})
+        assets, gid = await ingest_passes(svc, ws, catalogue, groups, st, up, surface="sketch-keys", extra={"layer": body.layer, "key_frame": int(frame)})
+        renders[int(frame)] = {"asset_id": assets["sketch"], "strokes": strokes, "rendered_at": utc_now()}
+    st2 = await asyncio.to_thread(store.set_sketch_keys, st_id, body.camera_id, body.layer, renders, gid)
+    svc.hub.broadcast("stage.updated", {"id": st2.id, "revision": st2.revision})
+    return st2.model_dump()
+
+
 @router.delete("/stages/{st_id}", response_model=Deleted)
 async def stage_delete(svc: Svc, st_id: str):
     """A stage deleted. RS0b (proto02 PG20): refused while a shot looks at it (any of its versions, a final one too) — the shot would keep a

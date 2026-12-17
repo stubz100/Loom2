@@ -22,6 +22,7 @@ import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from
 import { draftWork, nodeAt, shownTake, split, useG } from './draftStore'
 import { framesOf, keysOf, nodeValueAt } from './nodeKeys'
 import { gapsOf, joinGapWords } from './gapWords'
+import { sketchOf, useStage } from '../../suites/stage/stageStore'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
 import './draft.css'
 
@@ -316,10 +317,25 @@ function GapWords({ d, node, frames0, held, onSet }: { d: ParamCaps; node: Graph
   </>
 }
 
+/** D250 (KY4b): a Sketch keys node's layer — picked from the open scene's sketch layers; what it still needs said under it. */
+function SketchLayerPick({ node, onSet, why }: { node: GraphNode; onSet: (v: V) => void; why: string | null }) {
+  const current = useStage((s) => s.current)
+  const layers = current ? sketchOf(current) : []
+  const layer = String((node.props as Record<string, unknown>).layer ?? '')
+  return <div className="d-insp-sec" data-testid="sketch-layer-pick"><div className="d-insp-h">Sketch layer</div>
+    <select aria-label="the sketch layer it reads" value={layer} onChange={(e) => onSet(e.target.value)}>
+      <option value="">— pick one —</option>
+      {layers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      {layer && !layers.some((l) => l.id === layer) && <option value={layer}>{layer} (not in the open scene)</option>}
+    </select>
+    {why && <div className="hint">{why}</div>}</div>
+}
+
 export function DraftInspector() {
   const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget, plan } = useG()()
   const node = nodeAt(graph, selected)
   const planned = plan?.nodes.find((x) => x.id === selected)                    // D250 (KY4a): what the node reads of the keys, what the clip holds
+  const shownProps = (kinds.find((x) => x.name === node?.kind)?.props ?? []).filter((d) => !(node?.kind === 'sketch_keys' && d.key === 'layer'))   // KY4b: its own picker
   const [name, setName] = useState<string | null>(null)
   if (!graph || !selected || !node) return <Pane className="d-insp" testId="draft-inspector"><div className="w-empty">Pick a node</div></Pane>
   const k = kinds.find((x) => x.name === node.kind)
@@ -334,15 +350,16 @@ export function DraftInspector() {
       </div>
       {node.graph && <div className="d-insp-sec"><span className="hint">{node.graph.nodes.length - 2} node{node.graph.nodes.length === 3 ? '' : 's'} inside</span> <CommandButton id="clay.draft.open" text />
         <CommandButton id="clay.draft.toLibrary" text />{node.source && <CommandButton id="clay.draft.copyAgain" text />}</div>}
-      {k && k.props.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
+      {k && shownProps.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
         {k.props.some((d) => d.keyable) && <KeyFrameRow node={node} frames={framesOf(node, levelOf(graph, split(selected).path))} />}
-        {k.props.map((d) => d.key === 'gap_words' ? <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} frames0={Number(k.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} /> : <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
+        {shownProps.map((d) => d.key === 'gap_words' ? <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} frames0={Number(k.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} /> : <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
           extra={d.keyable ? <NodeKey flat={selected} node={node} d={d} /> : undefined}
           onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />)}</div>}
       {(planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
         {(planned?.keys ?? []).map((x) => <div key={String(x.key_id ?? x.frame)} className="d-key-row" data-frame={String(x.scene_frame ?? x.frame)}>
           frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start'}</small></div>)}
         {(planned?.notes ?? []).map((n, i) => <div key={i} className="hint">{n}</div>)}</div> : null}
+      {node.kind === 'sketch_keys' && <SketchLayerPick node={node} onSet={(v) => void setProp(selected, 'layer', v)} why={planned?.why ?? null} />}
       {Object.keys(node.inputs).length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Inputs</div>
         {Object.entries(node.inputs).map(([i, r]) => <div key={i} className="d-wire" data-input={i}><span>{i}</span> ← {r.node}{r.out !== 'out' ? `.${r.out}` : ''}</div>)}</div>}
       {node.takes.length > 0 && <div className="d-insp-sec"><div className="d-insp-h">Takes</div>

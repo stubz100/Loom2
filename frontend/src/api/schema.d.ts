@@ -3781,6 +3781,27 @@ export interface paths {
         patch: operations["stage_thing_rename_stages__st_id__sets__set_id__things__thing_id__patch"];
         trace?: never;
     };
+    "/stages/{st_id}/sketch-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage Sketch Keys
+         * @description D250 (KY4b): a sketch layer's keys as pictures through a camera — each becomes an asset (`stage-pass`, pass `sketch`, its layer and
+         *     frame in its params) on the stage's album page, kept with the hash of the strokes it shows; a *Sketch keys* node reads them.
+         */
+        post: operations["stage_sketch_keys_stages__st_id__sketch_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/cast/uses": {
         parameters: {
             query?: never;
@@ -20052,6 +20073,27 @@ export interface components {
             strokes: components["schemas"]["SketchStroke"][];
         };
         /**
+         * SketchKeysUpload
+         * @description D250 (KY4b): a sketch layer's keys drawn by the page through a camera — each key's frame and its picture (a PNG put through
+         *     `PUT /blobs/{sha}`): the sketch pass with only this layer shown.
+         */
+        SketchKeysUpload: {
+            /** Camera Id */
+            camera_id: string;
+            /** Frames */
+            frames: {
+                [key: string]: string;
+            };
+            /** Layer */
+            layer: string;
+            /** Revision */
+            revision: number;
+            /** Size */
+            size: {
+                [key: string]: number;
+            };
+        };
+        /**
          * SketchLayer
          * @description K5b: a sketch layer of the scene — its name, colour and whether it shows; its keys in frame order.
          */
@@ -29765,6 +29807,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ThingPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stage_sketch_keys_stages__st_id__sketch_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                st_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SketchKeysUpload"];
             };
         };
         responses: {

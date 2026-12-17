@@ -7532,3 +7532,37 @@ test('a draft from the shot keys (KY3, D246, D241; KY4a, D250): From keys on the
   const guided = (await graph()).find((n) => n.kind === 'clip_from_depth')!
   expect(guided.inputs.guide.node).toBe('depth_sequence'); expect(guided.inputs.keys.node).toBe('keys')
 })
+
+test('sketch keys for the clip (KY4b, D250): a sketch layer\'s keys drawn for the clip from its lane, a Sketch keys node picks the layer in Draft and reads them; a stroke changed makes them owed again', async ({ page }) => {
+  const { shot, stage } = await clayShot(page, 'Sketch keys test')
+  const STROKE = { points: [[0, 1, 0], [0.6, 1.3, 0], [0.9, 1.0, 0]], width: 6, colour: '#e8a33d' }
+  const doc = await api<Record<string, unknown> & { revision: number }>('GET', `/stages/${stage}`)
+  await api('PUT', `/stages/${stage}`, { ...doc, sketch: [{ id: 'sk1', name: 'Moves', colour: '#e8a33d', shown: true, keys: [{ frame: 0, strokes: [STROKE] }, { frame: 30, strokes: [STROKE, STROKE] }] }] })
+  await page.evaluate((id) => (window as unknown as { __loom2Stage: { open: (i: string) => Promise<void> } }).__loom2Stage.open(id), stage)
+  const tl = page.locator('.stage-timeline')
+  const lane = tl.locator('.tl-row[data-row="skt:sk1"]')
+  await expect(lane).toBeVisible({ timeout: 10_000 })
+  type Entry = { camera_id: string; sketch_keys?: Record<string, Record<string, { asset_id: string }>> }
+  const drawn = async () => Object.keys(((await api<{ passes: Entry[] }>('GET', `/stages/${stage}`)).passes.find((e) => e.sketch_keys)?.sketch_keys ?? {}).sk1 ?? {}).sort()
+  await lane.locator('.tl-label').click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Draw its keys for the clip' }).click()
+  await expect.poll(drawn, { timeout: 30_000 }).toEqual(['0', '30'])
+  // a draft with a Sketch keys node: the layer picked in the inspector, its keys read
+  const v = (await api<{ versions: { id: string }[] }>('GET', `/story/shots/${shot}`)).versions[0]
+  const gid = (await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${shot}/versions/${v.id}/draft`, { starter: 'empty' })).versions[0].draft_graph_id
+  const g = await api<{ revision: number; nodes: unknown[] } & Record<string, unknown>>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { graph: { ...g, nodes: [{ id: 'sk', kind: 'sketch_keys', label: 'the moves', props: {} }] }, base: g.revision })
+  await page.locator('button', { hasText: /^Draft$/ }).first().click()
+  await page.locator('[data-testid="draft-stack"] .d-item[data-id="sk"]').click()
+  await page.locator('[data-testid="sketch-layer-pick"] select').selectOption('sk1')
+  type PlanNode = { id: string; keys?: { frame: number }[]; why?: string | null }
+  const plan = async () => (await api<{ nodes: PlanNode[] }>('GET', `/graphs/${gid}/plan`)).nodes.find((n) => n.id === 'sk')
+  await expect.poll(async () => (await plan())?.keys?.map((k) => k.frame), { timeout: 10_000 }).toEqual([0, 30])
+  await expect(page.locator('[data-testid="draft-keys"] .d-key-row')).toHaveCount(2)
+  await page.screenshot({ path: 'node_modules/.e2e/ky4b-sketch-keys.png' })
+  // a stroke changed: the key at 30 is owed again, the node says how
+  const d2 = await api<Record<string, unknown> & { sketch: { keys: { frame: number; strokes: unknown[] }[] }[] }>('GET', `/stages/${stage}`)
+  d2.sketch[0].keys[1].strokes = [STROKE]
+  await api('PUT', `/stages/${stage}`, d2)
+  await expect.poll(async () => (await plan())?.why ?? '', { timeout: 10_000 }).toContain('Draw its keys for the clip')
+})

@@ -967,6 +967,25 @@ class StageStore:
             self.save(st)
             return st
 
+    def set_sketch_keys(self, st_id: str, camera_id: str, layer: str, renders: dict[int, dict[str, Any]], group_id: str | None) -> Stage:
+        """D250 (KY4b): a sketch layer's keys as drawn through a camera — each frame's picture and the hash of the strokes it was drawn from
+        (`sketch_strokes`), kept under the camera's passes entry (`sketch_keys[layer][frame]`); a frame drawn again replaces its own."""
+        with self.lock(st_id):
+            cur = self.get(st_id)
+            if cur is None:
+                raise KeyError(st_id)
+            passes = [dict(p) for p in cur.passes]
+            entry = next((p for p in passes if p.get("camera_id") == camera_id), None)
+            if entry is None:
+                entry = {"camera_id": camera_id, "revision": cur.revision, "size": None, "assets": {}, "keypoints": [], "legend": {}}
+                passes.append(entry)
+            sk = {k: dict(v) for k, v in (entry.get("sketch_keys") or {}).items()}
+            sk[layer] = {**sk.get(layer, {}), **{str(f): r for f, r in renders.items()}}
+            entry["sketch_keys"] = sk
+            st = cur.model_copy(update={"passes": passes, "group_id": group_id or cur.group_id, "revision": cur.revision + 1, "updated_at": utc_now()})
+            self.save(st)
+            return st
+
     def delete(self, st_id: str) -> bool:
         p = self.path(st_id)
         with self.lock(st_id):
@@ -974,6 +993,17 @@ class StageStore:
                 return False
             unlink(p, missing_ok=True)
             return True
+
+
+def sketch_strokes(stage: Stage, layer: str, frame: int) -> str | None:
+    """D250 (KY4b): a sketch key's strokes as a hash (the drawing it shows; None: no key at that frame) — what a drawn picture of it was made from."""
+    import hashlib
+    import json
+    lay = next((x for x in stage.sketch if x.id == layer), None)
+    key = next((k for k in (lay.keys if lay else []) if k.frame == frame), None)
+    if key is None:
+        return None
+    return hashlib.sha256(json.dumps([s.model_dump() for s in key.strokes], sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
 def encode_guide(frames: list[Path], out: Path, fps: int) -> None:

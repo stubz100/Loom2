@@ -424,6 +424,61 @@ def _shot_keys(ctx: Ctx, p: ShotKeysProps, inputs: dict[str, Value], here: Path)
     return {"out": Value(type="keys", meta={**meta, "keys": rows, "notes": notes})}, {}
 
 
+class SketchKeysProps(_Props):
+    """D250 (KY4b): the sketch layer whose keys it reads (its id in the shot's scene)."""
+    layer: str = Field("", description="The sketch layer whose keys the clip holds — each key's drawing through the shot's camera, at its frame.",
+                       json_schema_extra=decl("sketch layer"))
+
+
+def _sketch_keys_entries(ctx: Ctx, p: SketchKeysProps, here: Path | None) -> tuple[list[dict[str, Any]], list[int], dict[str, Any]]:
+    """The layer's keys in the shot's range — each at its frame counted from the range's start, its drawing as the page rendered it through
+    the shot's camera — and the keys not drawn yet or redrawn since (their strokes changed)."""
+    from ..stages import StageStore, sketch_strokes
+    from ..workspace import Workspace
+    from .starters import keys_in_range
+    if not p.layer:
+        raise ValueError("pick the sketch layer this node reads")
+    shot, v = _graph_shot(ctx, here)
+    ws = Workspace(ctx.root)
+    st = StageStore(ws).get(v.stage_id) if v.stage_id else None
+    lay = next((x for x in (st.sketch if st else []) if x.id == p.layer), None)
+    if st is None or lay is None:
+        raise ValueError(f"the shot's scene has no sketch layer {p.layer!r}")
+    _, r0, r1 = keys_in_range(ws, v)
+    entry = next((e for e in st.passes if e.get("camera_id") == v.camera_id), None) or {}
+    drawn = ((entry.get("sketch_keys") or {}).get(p.layer) or {})
+    rows, owed = [], []
+    for k in lay.keys:
+        if not r0 <= k.frame <= r1 or not k.strokes:
+            continue
+        r = drawn.get(str(k.frame))
+        if r is None or r.get("strokes") != sketch_strokes(st, p.layer, k.frame):
+            owed.append(k.frame)
+            continue
+        rows.append({"frame": k.frame - r0, "asset_id": r["asset_id"], "source": "sketch", "picture": "sketch", "scene_frame": k.frame})
+    return rows, owed, {"stage_id": v.stage_id, "camera_id": v.camera_id, "shot_id": shot.id, "range": [r0, r1], "layer": lay.name}
+
+
+def _sketch_keys(ctx: Ctx, p: SketchKeysProps, inputs: dict[str, Value], here: Path) -> tuple[Outputs, Info]:
+    rows, owed, meta = _sketch_keys_entries(ctx, p, here)
+    if owed:
+        raise ValueError(f"{meta['layer']}'s keys at {', '.join(map(str, owed))} are not drawn through the shot's camera since they changed — "
+                         "draw them in Clay (the sketch lane's right-click › Draw its keys for the clip)")
+    if not rows:
+        raise ValueError(f"{meta['layer']} has no keys in the shot's range")
+    notes = [f"{meta['layer']}: {len(rows)} key{'s' if len(rows) != 1 else ''} at " + ", ".join(str(r["scene_frame"]) for r in rows)]
+    return {"out": Value(type="keys", meta={**meta, "keys": rows, "notes": notes})}, {}
+
+
+def _sketch_keys_salt(ctx: Ctx, p: SketchKeysProps) -> str:
+    """D250 (KY4b): the layer's keys as drawn — a key redrawn, added, removed or drawn again through the camera changes it."""
+    try:
+        rows, owed, meta = _sketch_keys_entries(ctx, p, None)
+    except (ValueError, OSError):
+        return "sketch:none"
+    return "sketch:" + hashlib.sha256(json.dumps([meta.get("range"), [[r["frame"], r["asset_id"]] for r in rows], owed]).encode("utf-8")).hexdigest()[:16]
+
+
 def _shot_keys_salt(ctx: Ctx, p: ShotKeysProps) -> str:
     """D250: what the node's fingerprint sees — every key's frame, picture and source in the shot's range (a key drawn, edited, moved,
     added or removed makes the clip stale)."""
@@ -1339,6 +1394,7 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
              optional=frozenset({"start", "end", "keys", "more_keys"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
              dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
     NodeKind("shot_keys", "Shot keys", {}, {"out": "keys"}, ShotKeysProps, salt=_shot_keys_salt, make=_shot_keys, dry=_cheap(_shot_keys)),   # D250 (KY4a)
+    NodeKind("sketch_keys", "Sketch keys", {}, {"out": "keys"}, SketchKeysProps, salt=_sketch_keys_salt, make=_sketch_keys, dry=_cheap(_sketch_keys)),   # D250 (KY4b)
     NodeKind("scene_pass", "Scene pass", {}, {"out": "frames"}, ScenePassProps, salt=_scene_pass_salt, make=_scene_pass, dry=_cheap(_scene_pass)),
     NodeKind("frame", "Frame", {"frames": "frames"}, {"out": "picture"}, FrameProps, make=_frame, dry=_cheap(_frame)),
     NodeKind("redraw", "Redraw", {"picture": "picture", **{k: "picture" for k in OTHER_PASSES}}, {"out": "picture"}, RedrawProps, gpu=True,

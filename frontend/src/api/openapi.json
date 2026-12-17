@@ -34079,6 +34079,48 @@
         "title": "SketchKey",
         "type": "object"
       },
+      "SketchKeysUpload": {
+        "description": "D250 (KY4b): a sketch layer's keys drawn by the page through a camera — each key's frame and its picture (a PNG put through\n`PUT /blobs/{sha}`): the sketch pass with only this layer shown.",
+        "properties": {
+          "camera_id": {
+            "title": "Camera Id",
+            "type": "string"
+          },
+          "frames": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "minProperties": 1,
+            "title": "Frames",
+            "type": "object"
+          },
+          "layer": {
+            "pattern": "^[A-Za-z0-9_]{1,40}$",
+            "title": "Layer",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "size": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Size",
+            "type": "object"
+          }
+        },
+        "required": [
+          "camera_id",
+          "revision",
+          "size",
+          "layer",
+          "frames"
+        ],
+        "title": "SketchKeysUpload",
+        "type": "object"
+      },
       "SketchLayer": {
         "description": "K5b: a sketch layer of the scene — its name, colour and whether it shows; its keys in frame order.",
         "properties": {
@@ -51424,6 +51466,59 @@
           }
         },
         "summary": "Stage Thing Rename",
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/stages/{st_id}/sketch-keys": {
+      "post": {
+        "description": "D250 (KY4b): a sketch layer's keys as pictures through a camera — each becomes an asset (`stage-pass`, pass `sketch`, its layer and\nframe in its params) on the stage's album page, kept with the hash of the strokes it shows; a *Sketch keys* node reads them.",
+        "operationId": "stage_sketch_keys_stages__st_id__sketch_keys_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "st_id",
+            "required": true,
+            "schema": {
+              "title": "St Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SketchKeysUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stage Sketch Keys",
         "tags": [
           "stages"
         ]

@@ -1268,7 +1268,8 @@ function Timeline() {
   if (sketches.length) groups.push({ id: 'g:skt', label: sketches.length === 1 ? 'sketch' : 'sketches', lanes: sketches.map((l): Lane => ({ id: `skt:${l.id}`, label: `${l.name}${l.shown ? '' : ' (hidden)'}`,
     lane: 'skt', empty: !l.keys.length, selected: sketchLayer === l.id, data: { kind: 'skt' },
     onSelect: () => st().setSketchLayer(l.id), onKey: () => st().keySketch(true, l.id), keyTitle: `Key the drawing of ${l.name} at frame ${frame}`,
-    menuItems: () => { st().setSketchLayer(l.id); return [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }] },
+    menuItems: () => { st().setSketchLayer(l.id); return [{ cmd: 'stage.sketch.key.here' }, { cmd: 'stage.sketch.key.blank' }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' },
+      sep, { label: 'Draw its keys for the clip', run: () => void st().drawSketchKeys(l.id) }] },   // D250 (KY4b): for a Sketch keys node
     keys: l.keys.map((x) => ({ frame: x.frame, title: `${l.name}'s key at frame ${x.frame} (${x.strokes.length} stroke${x.strokes.length === 1 ? '' : 's'}; it holds until the next) — click: go there; drag: move it; right-click: move it to the playhead or remove it` })) })) })
   // U5d (04 §3.2): the open shot's lines, read-only, at their place on the scene's timeline
   const linesLane = extraRows.find((r) => r.id === 'lines')

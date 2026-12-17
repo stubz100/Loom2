@@ -279,6 +279,8 @@ interface StageState {
   drawShotKeys: (keyIds: string[] | null) => Promise<number>
   /** KY2: a key opened in World's Edit (its picture, else its clay); Edit's *Use as the key's picture* brings the result back. */
   editShotKey: (keyId: string) => Promise<boolean>
+  /** D250 (KY4b): a sketch layer's keys drawn through the shot's camera (only this layer shown) for a *Sketch keys* node. No GPU. */
+  drawSketchKeys: (layerId: string) => Promise<number>
   /** D248: the seed every key of the open shot is drawn with (null: a new one on the next draw). */
   setKeySeed: (seed: number | null) => Promise<number | null>
   /** KY2: one of a key's pictures in use again (null: back to its clay). */
@@ -1132,6 +1134,45 @@ export const useStage = create<StageState>()((set, get) => ({
       await useEditor.getState().openDocument(r.document_id)
       return true
     } catch (e) { useSession.getState().toast(`Edit the key: ${(e as ApiError).detail ?? e}`, 'error'); return false }
+  },
+  drawSketchKeys: async (layerId) => {
+    const s = useSession.getState()
+    const cur = get().current, base = get().activeCamera()
+    const layer = cur ? sketchOf(cur).find((l) => l.id === layerId) : undefined
+    if (!cur || !base || !layer) return 0
+    const frames = layer.keys.filter((k) => k.strokes.length).map((k) => k.frame)
+    if (!frames.length) { s.toast(`${layer.name} has no drawn keys`, 'info'); return 0 }
+    if (!get().passRenderer) (await import('./headless')).ensureHeadless()
+    const render = get().passRenderer
+    if (!render) { s.toast('The scene is not ready to render', 'error'); return 0 }
+    set({ rendering: true, playing: false })
+    const back = get().frame
+    try {
+      await flushSave(get, set)
+      const doc = get().current
+      if (!doc) return 0
+      const [w, h] = get().shotSize()
+      const shas: Record<string, string> = {}
+      for (const f of frames) {
+        const only = { ...doc, sketch: sketchOf(doc).map((l) => ({ ...l, shown: l.id === layerId })) } as StageDoc
+        set({ current: only }); get().setFrame(f)                                     // this layer alone at the key's frame; the document as it was after
+        const cam = sampleDoc(only, f).cameras.find((c) => c.id === base.id) ?? base
+        let out: Awaited<ReturnType<typeof render>>
+        try { out = await render(cam, w, h) } finally { if (get().current === only) set({ current: doc }) }
+        const blob = out.blobs.sketch
+        if (!blob) continue
+        const sha = await sha256Hex(await blob.arrayBuffer())
+        await api.putBlob(sha, blob)
+        shas[String(f)] = sha
+      }
+      if (!Object.keys(shas).length) { s.toast(`Nothing of ${layer.name} showed through ${base.name}`, 'error'); return 0 }
+      const next = await unwrap(http.POST('/stages/{st_id}/sketch-keys', { params: { path: { st_id: doc.id } },
+        body: { camera_id: base.id, revision: doc.revision, size: { w, h }, layer: layerId, frames: shas as never } }))
+      takeRendered(next, doc, get, set)
+      s.toast(`${layer.name}: ${Object.keys(shas).length} key${Object.keys(shas).length === 1 ? '' : 's'} drawn for the clip`, 'success')
+      return Object.keys(shas).length
+    } catch (e) { s.toast(`Draw the sketch keys: ${(e as ApiError).detail ?? e}`, 'error'); return 0 }
+    finally { get().setFrame(back); set({ rendering: false }) }
   },
   setKeySeed: async (seed) => {
     const cur = get().current, story = useStory.getState()

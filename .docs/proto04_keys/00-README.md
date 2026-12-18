@@ -36,6 +36,7 @@ instruction, and a sketch over it to say what happens); the shot's take is made 
 | [04-plan.md](04-plan.md) | the waves KY0–KY5 |
 | [05-questions.md](05-questions.md) | the author's decisions (KQ1–KQ9), each with a recommendation |
 | [07-spike-e88.md](07-spike-e88.md) | spike E88: weaker inner keys in a multishot pass (D251) |
+| [08-try-it.md](08-try-it.md) | a short click-through for the author on char01 (keys, From keys, one pass) |
 | [06-curves-and-words.md](06-curves-and-words.md) | between the keys: curves in Clay (trails, smooth keys, curves for figures) and words for each gap; spike E86; waves CV1–CV3, WG0–WG1; KQ10–KQ13 |
 
 After this study, as the author asked: D240 (fingers as joints in the pose editor) and D239 (groups of a scene's things).

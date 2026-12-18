@@ -20460,3 +20460,13 @@ and none stalled. An LTX clip over 129 frames is now decoded in tiles (512 px, o
 their measured one-piece decode. The likeliest cause, not proven — the rig, on the author's go after a look at the machine, measures it.
 Offline 1206 (full) + 1206 (open), Vitest 1003, lint and build clean. The full e2e waits with the GPU (WebGL).
 
+## 2026-12-18 14:22 — D256 / D257 rig: the chain runs, the look carries, no stall
+
+The author restarted the machine ("let's try again, but only 1 GPU job at a time"). The queue unpaused by hand, then the chained rig on the
+scratch copy, one job at a time: **pass 1 (A + B, 241 frames) 251 s with the tiled decode (D257), no stall; the finisher queued pass 2 by
+itself (C, 129 frames, `extend_from` pass 1 with its 9-frame lead, its last frame the start) — 145 s**; three takes, none in use; C's hair
+stays the A + B pass's brown (E90's finding through the product). Two things the rig showed, neither the chain's: pass 1 went from A to B
+by an 8-frame swing (frames 112–120, ×14–23 each) rather than a hard cut, so A's piece ends on the swing; and two snaps inside the shots
+(45 ×53, 174 ×32) next to inner keys at 0.6 — E88's jump where a key and the motion disagree. Sheet `engine/spikes/out/ky5_d256/ky5_rig.jpg`.
+The orchestrator stopped, no engine left; the full e2e alone after it: 145/145.
+

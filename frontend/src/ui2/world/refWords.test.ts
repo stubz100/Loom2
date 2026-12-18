@@ -3,9 +3,8 @@
 // read state.
 import { afterEach, describe, expect, it } from 'vitest'
 import cases from '../../../../orchestrator/tests/fixtures/ref_words.json'
-import type { Job, Profile, ProfileVersion } from '../../api/types'
+import type { Profile, ProfileVersion } from '../../api/types'
 import { DEFAULT_PANEL, recipeFromPanel, type Panel } from '../../suites/generate/generateStore'
-import { partRead } from '../../suites/story/partRead'
 import { useStory } from '../../suites/story/storyStore'
 import { partOf, PART_PX, refFrame, refTree } from './make'
 import { partPrompt, partWords, sheetWords } from './refWords'
@@ -50,20 +49,5 @@ describe('RG1: the hand and feet framings in World\'s Make', () => {
     expect([r.prompt_mode, r.prompt_text, r.prompt_json, r.mentions, r.style_id]).toEqual(['text', `${HAND}: long thin grey fingers.`, undefined, [], null])
     const a = recipeFromPanel({ ...panel, ref_framing: 'apose_front' })                     // an A-pose still carries its subject
     expect([a.prompt_mode, a.mentions?.length]).toEqual(['tree', 1])
-  })
-})
-
-describe('RG1: the slot says what the read saw', () => {
-  const job = (status: string): Record<string, Job> => ({ j1: { id: 'j1', status, origin: { suite: 'story', surface: 'hand_fit', ref: 'prf_g', payload: { version: 'v1' } } } as unknown as Job })
-  it('reading, read (its count and middle finger), not read (the note), or not read yet', () => {
-    const shape = { right: { count: 4, palm_width: 0.6, claw: 0, fingers: { middle: { base: [0, 1], angle: 0, lengths: [0.4, 0.3, 0.2], width: 0.14, claw: null } } }, left: null }
-    const read = v({ hand_ref_asset_id: 'ast_h', hand_points: { from: 'ast_h' }, body: { hand_shape: shape } as never })
-    expect(partRead(read, 'hand', job('running'), 'prf_g').state).toBe('reading')
-    expect(partRead(read, 'hand', job('done'), 'prf_g')).toEqual({ state: 'read', text: '4 fingers · middle 0.90 palms' })
-    expect(partRead(v({ hand_ref_asset_id: 'ast_h', hand_note: 'no hand found in the picture' }), 'hand', {}, 'prf_g')).toEqual({ state: 'failed', text: 'not read', note: 'no hand found in the picture' })
-    expect(partRead(v({ hand_ref_asset_id: 'ast_2', hand_points: { from: 'ast_h' } }), 'hand', {}, 'prf_g').state).toBe('unread')   // a newer picture
-    expect(partRead(v({ anim_ref_side_asset_id: 'ast_s', feet_points: { from: 'ast_s' } }), 'feet', {}, 'prf_g').state).toBe('unread')   // D190: the side view is not the feet picture by itself
-    const feet = v({ anim_ref_side_asset_id: 'ast_s', feet_ref_asset_id: 'ast_s', feet_points: { from: 'ast_s' }, body: { foot_shape: { right: { pitch: 6.4 }, left: null } } as never })
-    expect(partRead(feet, 'feet', {}, 'prf_g')).toEqual({ state: 'read', text: 'read from the side view · pitch 6°' })
   })
 })

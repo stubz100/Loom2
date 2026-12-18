@@ -1,6 +1,6 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, Check, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, Link, ListChecks, ListPlus, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, Link, ListChecks, ListPlus, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice, spineTodo } from './episodeVerbs'
@@ -174,7 +174,6 @@ export const onStoryItem = (item: Partial<typeof storyItem>): OnItem => (f) => {
   Object.assign(storyItem, item)
   try { return f() } finally { for (const k of Object.keys(item) as (keyof typeof storyItem)[]) delete storyItem[k] }
 }
-const takeUsable = () => { const t = storyItem.take; const v = shotVersion(); return !!t && !!v && v.state === 'open' && (t.kind === 'clip' ? v.clip_id !== t.id : v.frame_asset_id !== t.id) }
 const lineVoicable = () => { const l = storyItem.line; const n = l ? sy().flowNodes[l.node] : undefined; const j = l ? ttsJobFor(useSession.getState().jobs, l.node, l.index) : undefined
   return !!n && !!n.lines[l!.index]?.text.trim() && !!useSession.getState().capabilities?.voice?.available && !['staged', 'queued', 'running'].includes(j?.status ?? '') }
 const playing = () => sy().play
@@ -510,8 +509,6 @@ const cmds: Command[] = [
     run: () => { const s = shot(); const v = shotVersion(); if (!s || !v) return
       void askConfirm({ title: `Mark ${s.name} ${v.id} final?`, okLabel: 'Mark final', text: 'The clip becomes the one the Flow and the Episode bind; the frame and clip are fixed. A retake is a new version.' }).then((ok) => { if (ok) void sy().finalizeShot() }) } },
   // D90 (01 §11.2): a take becomes the version's frame or clip (the take card's ✓ use and its right-click)
-  { id: 'story.shot.useTake', scope: 'story', label: 'Use this take', icon: Check, placement: ['toolbar', 'context'], hint: 'a frame take becomes the version\'s frame, a clip take its clip', when: takeUsable,
-    run: () => { const t = storyItem.take; storyItem.take = undefined; if (t) void sy().useTake(t.kind, t.id) } },
   { id: 'story.shot.openStage', scope: 'story', label: 'Open the stage (Clay)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.stage_id,
     run: () => { if (shotTarget()?.stage_id) { openStageRoute('clay'); return } const v = shotVersion(); if (v?.stage_id) openStageAt(v.stage_id, v.camera_id) } },   // D125: in context while open
   // D125 (S11): an existing shot pointed at a stage camera (no second shot); a new stage made for it; its final shot opened in context

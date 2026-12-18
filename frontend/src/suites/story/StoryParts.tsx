@@ -5,7 +5,7 @@
 // version selector; Stage: the readiness row (D125), the version page (hero, the character sheet — D93 B4, the coverage grid, the candidates and Add to the reference set);
 // Inspector: the profile and the version. Mouse-first (D32): every verb is a button or a menu entry.
 import { Pane, Properties, showTab } from '../../frame/Properties'
-import { CopyPlus, Film, ImagePlus, Lock, Mic, Pencil, Trash2 } from 'lucide-react'
+import { CopyPlus, Film, ImagePlus, Mic, Pencil, Trash2 } from 'lucide-react'
 import { Help } from '../../frame/Help'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { api, http, unwrap } from '../../api/client'
@@ -15,23 +15,19 @@ import { openPressMenu, showMenu } from '../../frame/ContextMenu'
 import { DEV_HOOKS } from '../../devHooks'
 import { useSuiteRail } from '../../frame/router'
 import { useSession } from '../../store/session'
-import type { Shot, ShotVersion, StoryBeat, StoryVariable, WorldStyle } from '../../api/types'
-import { spineTodo } from './episodeVerbs'
+import type { Shot, ShotVersion, StoryVariable, WorldStyle } from '../../api/types'
 import { ROUTE_LABEL, bareNode, lineVoiceStale } from './board'
 import { LipsyncBlock } from './LipsyncBlock'
 import { RecipeSteps } from './RecipeSteps'
-import { StyleEditor, StyleGrid } from './StyleWorld'
-import { EntryEditor, LibraryGrid, PanelEditor, PanelGrid } from './LibraryWorld'
+import { StyleEditor } from './StyleWorld'
+import { EntryEditor, PanelEditor } from './LibraryWorld'
 import { useLibrary } from './libraryStore'
 import { useGenerate } from '../generate/generateStore'
 import { versionName } from '../generate/sheet'
-import { castNext, ITEM_NEXT, itemCommand, makeClipItems, makeFrameItems, NEXT_LABEL, onStoryItem, rowMenu, runOnItem, selectedNext, stageUsers } from './storyCommands'
-import { BoardPanel, LinkStageSheet, ShotsBoard, VoiceAllButton } from './ShotsBoard'
+import { makeClipItems, makeFrameItems, rowMenu, runOnItem, stageUsers } from './storyCommands'
 import { flatGroups, useAlbum } from '../../store/album'
 import { findNode } from './styleSamples'
-import { storyKey } from './storyKeys'
-import { SECTIONS, enumValues, sy, ttsJobFor, useStory, variableName, voiceLabel, type ProfileClass, type Section } from './storyStore'
-import { FlowCanvas } from './flow/FlowCanvas'
+import { enumValues, sy, ttsJobFor, useStory, variableName, voiceLabel, type ProfileClass } from './storyStore'
 import { SequenceInspector, SequenceOutput, SequencePanel } from './episode/SequencePanel'
 import { SequenceStage } from './episode/SequenceStage'
 import { laneChecklist } from './episode/sequenceCommands'
@@ -41,7 +37,6 @@ import { optionsAvailable } from './flow/play'
 import type { BinNode, FlowNode, FlowOption, StageObject } from '../../api/types'
 import { boardPages } from './boardPages'
 import { speakersOf, speakerVersion } from './makeFor'
-import { CommandRow } from '../../frame/CommandButton'
 import './story.css'
 import { navigate } from '../../frame/router'
 import { localTime } from '../../frame/time'
@@ -80,31 +75,6 @@ if (DEV_HOOKS) devHook()
 const menu = (kind: 'beat' | 'variable', id: string): MenuItem[] => rowMenu(kind, id).map((m) => (m === 'sep' ? sep : m))
 
 // ------------------------------------------------------------------ Panel · World
-function WorldTab() {
-  const world = useStory((s) => s.world)
-  const section = useStory((s) => s.section)
-  const entries = useLibrary((l) => l.library?.entries.length ?? 0)
-  const panels = useGenerate((g) => g.presets.length)
-  const templates = useStory((s) => s.shotTemplates.length)                                   // RC2e
-  const counts: Record<Section, number | null> = {
-    logline: null, synopsis: null, styles: world?.styles.length ?? 0, library: entries, panels, templates, spine: world?.spine.length ?? 0, variables: world?.variables.length ?? 0,
-  }
-  return (
-    <div className="story-panel">
-      <div className="story-list" role="list">
-        {SECTIONS.map((s, i) => [
-          s.presets && !SECTIONS[i - 1]?.presets ? <h4 key="presets" className="presets-head">Presets<Help text={"Image's prompt-field presets and saved panels — tools of the making, kept here after the bible."} /></h4> : null,
-          <button key={s.id} className={`story-row${section === s.id ? ' active' : ''}`} role="listitem" onClick={() => sy().setSection(s.id)} title={`Show the ${s.label} section`}>
-            <span>{s.label}</span>{counts[s.id] !== null && <span className="n">{counts[s.id]}</span>}
-          </button>,
-        ])}
-      </div>
-      <h4>Add</h4>
-      <div className="verbs"><CommandButton id="story.world.addStyle" text /><CommandButton id="story.world.addEntry" text /><CommandButton id="story.world.addBeat" text /><CommandButton id="story.world.addVariable" text /></div>
-      <Help text={"The styles reach Generate's Style picker and the library its preset tiles; a beat becomes a Flow node by hand; the variables drive the Flow's conditions."} />
-    </div>
-  )
-}
 
 // ------------------------------------------------------------------ Panel · Cast
 
@@ -112,74 +82,21 @@ function WorldTab() {
 /** D90 (01 §11.6): a Flow node as the user knows it — its title, else its first line or its type; never the raw id. */
 const nodeName = (nodes: Record<string, FlowNode>, id: string): string => { const n = nodes[id]; return n ? n.title || (n.type === 'shot' ? n.lines[0]?.text?.slice(0, 30) : '') || `${NODE_LABEL[n.type]} node` : 'a Flow node' }
 // ------------------------------------------------------------------ Panel · Flow
-function FlowTab() {
-  const flowNodes = useStory((s) => s.flowNodes)
-  const nodeId = useStory((s) => s.nodeId)
-  const world = useStory((s) => s.world)
-  const play = useStory((s) => s.play)
-  const [q, setQ] = useState('')
-  const list = Object.values(flowNodes).filter((n) => !q.trim() || (n.title || NODE_LABEL[n.type]).toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => a.created_at.localeCompare(b.created_at))
-  const types = [...new Set(list.map((n) => n.type))]
-  return (
-    <div className="story-panel flow-panel">
-      <input type="search" value={q} aria-label="search nodes" placeholder="search nodes" onChange={(e) => setQ(e.target.value)} />
-      <div className="story-list" role="list">
-        {types.map((t) => (
-          <div key={t} className="shot-group">
-            <h4>{NODE_LABEL[t]}<span className="n"> · {list.filter((n) => n.type === t).length}</span></h4>
-            {list.filter((n) => n.type === t).map((n) => (
-              <button key={n.id} className={`story-row node-row${nodeId === n.id ? ' active' : ''}${play?.node === n.id ? ' playing' : ''}`} role="listitem" data-id={n.id} onClick={() => sy().selectNode(n.id)}>
-                <span className="pname">{n.title || (n.type === 'shot' ? n.lines[0]?.text?.slice(0, 30) : NODE_LABEL[n.type]) || NODE_LABEL[n.type]}</span>
-                {n.type === 'shot' && <span className="n">{n.shot_id ? 'shot' : '—'}</span>}
-              </button>
-            ))}
-          </div>
-        ))}
-        {!list.length && <div className="empty hint">No nodes yet — the Strip's ✚ buttons add them; right-click the canvas to add one where you point.</div>}
-      </div>
-      <h4>Variables<span className="n"> · {world?.variables.length ?? 0}</span></h4>
-      <div className="vars">
-        {(world?.variables ?? []).map((v) => <div key={v.name} className="kv"><span>{v.name}</span><span>{play ? String(play.vars[v.name]) : `${v.type} · ${String(v.default)}`}</span></div>)}
-        {!world?.variables.length && <span className="hint">none <Help text={"Declare them in the Flow's left column (Story › Flow, Variables)."} /></span>}
-      </div>
-    </div>
-  )
-}
 
 export function Panel({ tab }: { tab: string }) {
   const project = useSession((s) => s.project)
   useEffect(() => { if (project?.open) { void sy().load(); void sy().loadProfiles(); void sy().loadShots(); void sy().loadFlow(); void sy().loadTemplates(); void useLibrary.getState().load(); void useGenerate.getState().loadPresets() } }, [project?.path]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
-  if (tab === 'shots') return <BoardPanel />                                      // D125 (SP3): the board's filters and legend; the shots are the board
-  if (tab === 'flow') return <FlowTab />
-  if (tab === 'episode') return <SequencePanel />
-  return <WorldTab />
+  void tab                                                                        // D255: mounted for Episode only (the other layers have their own)
+  return <SequencePanel />
 }
 
 export function PrimaryAction() {
-  const saving = useStory((s) => s.saving)
-  const world = useStory((s) => s.world)
-  const profileId = useStory((s) => s.profileId)
-  const profiles = useStory((s) => s.profiles)
-  const versionId = useStory((s) => s.versionId)
-  const expanding = useStory((s) => s.expanding)
-  const caps = useSession((s) => s.capabilities?.story)
-  const shots = useStory((s) => s.shots)
-  const shotId = useStory((s) => s.shotId)
-  const shotVersionId = useStory((s) => s.shotVersionId)
-  const clipsById = useStory((s) => s.clipsById)
-  const boardFinals = useStory((s) => s.boardFinals)                               // D125 (SP3): the next step reads the board's records
-  const boardCuts = useStory((s) => s.boardCuts)
-  const castUses = useStory((s) => s.castUses)                                     // D125 (SP5): the Cast foot's next owed step reads them
-  const picked = useStory((s) => s.picked)
   const { active: tab } = useSuiteRail()
-  const play = useStory((s) => s.play)
-  const flowGraph = useStory((s) => s.flowGraph)
-  const flowNodes = useStory((s) => s.flowNodes)
   const seqLane = useSequence((s) => s.lane)
   const seqCurrent = useSequence((s) => s.current)
   const flowStart = useStory((s) => !!s.flowGraph?.start)
-  markUsed('story.cast.expand'); markUsed('story.shot.new'); markUsed('story.flow.play'); markUsed('story.flow.stop'); markUsed('story.episode.exportResolve'); markUsed('story.episode.assemble')
+  markUsed('story.episode.exportResolve'); markUsed('story.episode.assemble')
   if (tab === 'episode') {
     const issues = seqLane ? laneChecklist().length : 0                           // W61: a stale or over-long shot too, not only one not final
     const n = seqLane?.clips.length ?? 0
@@ -191,155 +108,15 @@ export function PrimaryAction() {
       </div>
     )
   }
-  if (tab === 'flow') {
-    const n = Object.keys(flowNodes).length
-    return (
-      <div>
-        {play ? <button className="primary" onClick={() => runCommand('story.flow.stop')}>Stop</button>
-          : <button className="primary" disabled={!flowGraph?.start} onClick={() => runCommand('story.flow.play')} title="Walk the graph from the Start: authored clips and lines, never a model (P)">Play ▶</button>}
-        <div className="estimate">{play ? (play.ended ? 'the end' : `at ${flowNodes[play.node ?? '']?.title || play.node}`) : flowGraph?.start ? `${n} node${n === 1 ? '' : 's'} · from the Start` : <span style={{ color: 'var(--fg3)' }}>no Start node yet</span>}</div>
-      </div>
-    )
-  }
-  if (tab === 'shots') {
-    const s = shots.find((x) => x.id === shotId); const v = s?.versions.find((x) => x.id === (shotVersionId ?? s.current))
-    void clipsById; void boardFinals; void boardCuts
-    const why = v ? sy().finalizeWhy(v) : null
-    const next = s && v ? selectedNext() : null                                      // D125 (SP3): the foot is the shot's next step
-    return (
-      <div>
-        <button className="primary" disabled={!next} onClick={() => runCommand('story.shot.next')} title="The first step the shot still owes (the board's first owed cell) — Ctrl+Enter">{next ? `${NEXT_LABEL[next]} ▶` : s ? 'Nothing owed ▶' : 'Pick a shot'}</button>
-        <div className="estimate">{!s || !v ? <span style={{ color: 'var(--fg3)' }}>pick a shot</span> : v.state === 'final' ? <><span className="dot ok" />{v.id} final</> : why ? <span style={{ color: 'var(--fg3)' }}>{why}</span> : <><span className="dot ok" />{v.id} ready to mark final</>}</div>
-      </div>
-    )
-  }
-  if (tab === 'cast') {
-    const p = profiles.find((x) => x.id === profileId); const v = p?.versions.find((x) => x.id === (versionId ?? p.current))
-    const reason = !p ? 'pick a profile' : !v ? 'no version' : v.state !== 'open' ? `${v.id} is final — expand a new version` : !v.hero_asset_id ? 'no hero image yet' : !caps?.model_id ? 'no model in this build' : expanding ? 'queuing…' : caps.missing.length ? `weights missing: ${caps.missing.join(', ')}` : ''
-    const secs = (caps?.seconds ?? 0) * (caps?.presets.full?.cells ?? 0)
-    void castUses; void picked
-    const next = castNext()                                                           // D125 (S5): the version's next owed step, with the shots that need it
-    if (next) return (
-      <div>
-        <button className="primary" disabled={!itemCommand(next.item)} onClick={() => runCommand('story.cast.next')} title="The first item of the readiness row a shot of this profile still needs">{ITEM_NEXT[next.item]} ▶</button>
-        <div className="estimate"><span className="dot tight" />for {next.shots.join(', ')}</div>
-      </div>
-    )
-    return (
-      <div>
-        <button className="primary" disabled={!!reason} onClick={() => runCommand('story.cast.expand')} title="Image opens with this version as the subject and the coverage grid as its poses; its Expand ▶ lands the images as candidates — Ctrl+Enter">Expand in Image ▶</button>
-        <div className="estimate">{reason ? <span style={{ color: 'var(--fg3)' }}>{reason}</span> : <><span className="dot ok" />{caps?.presets.full?.cells ?? '?'} cells · ≈ {Math.max(1, Math.round(secs / 60))} min warm · {caps?.short}</>}</div>
-      </div>
-    )
-  }
-  if (!world) return null
-  const todo = tab === 'world' ? spineTodo(world.spine, Object.values(flowNodes)).length : 0          // D125 (S4): the World's foot makes the Flow
-  return (
-    <div>
-      {todo > 0 && <button className="primary" onClick={() => runCommand('story.world.flowFromSpine')} title="A Start, then one Shot node per beat not yet made, in a row, connected in the spine's order">Make the Flow from the spine ▶</button>}
-      <div className="estimate"><span className={`dot ${saving ? 'tight' : 'ok'}`} />{saving ? 'saving…' : `saved · revision ${world.revision}`}{todo > 0 ? ` · ${todo} beat${todo === 1 ? '' : 's'} without a node` : ''}</div>
-    </div>
-  )
+  return null                                                                     // D255: the foot is Episode's only
 }
-
-// ------------------------------------------------------------------ Strip
 
 /** D90 (02 §5): "Make frame ▸" and "Make clip ▸" — press menus of the registry's commands (the Strip, the board, the Inspector). */
 function MakeMenus() {
   return <span className="make-menus"><MenuButton label="Make frame" icon={ImagePlus} items={makeFrameItems} text size={14} /><MenuButton label="Make clip" icon={Film} items={makeClipItems} text size={14} /></span>
 }
 
-export function Strip() {
-  const world = useStory((s) => s.world)
-  const project = useSession((s) => s.project)
-  const profiles = useStory((s) => s.profiles)
-  const profileId = useStory((s) => s.profileId)
-  const versionId = useStory((s) => s.versionId)
-  const shots = useStory((s) => s.shots)
-  const shotId = useStory((s) => s.shotId)
-  const shotVersionId = useStory((s) => s.shotVersionId)
-  const stagesLite = useStory((s) => s.stagesLite)
-  const { active: tab } = useSuiteRail()
-  const play = useStory((s) => s.play)
-  const problems = useStory((s) => s.problems)
-  for (const id of ['story.shot.makeFrame', 'story.shot.makeFrameStage', 'story.shot.makeClip', 'story.shot.makeClipStage']) markUsed(id)   // in the Make ▸ menus
-  markUsed('story.cast.lock'); markUsed('story.cast.newVersion'); markUsed('story.shot.finalize'); markUsed('story.shot.openStage'); markUsed('story.shot.openAnimate')
-  if (tab === 'episode') {
-    return <div className="story-strip"><span>Episode</span><span className="spacer" /><Help text={"The hand-built render list: shots from the Shots bin, clips from the Clips bin; every join a cut or a dissolve."} /></div>
-  }
-  if (tab === 'flow') {
-    return (
-      <div className="story-strip flow-strip">
-        <CommandRow ids={['story.flow.add.start', 'story.flow.add.hub', 'story.flow.add.dialogue', 'story.flow.add.choice', 'story.flow.add.condition', 'story.flow.add.action', 'story.flow.add.shot', 'story.flow.add.jump', 'story.flow.add.comment']} />
-        <span className="spacer" />
-        {problems && <span className={`hint${problems.length ? ' warn' : ''}`}>{problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'valid'}</span>}
-        <VoiceAllButton />
-        <CommandButton id="story.flow.validate" />
-        {play ? <CommandButton id="story.flow.stop" /> : <CommandButton id="story.flow.play" />}
-        <CommandButton id="story.flow.fit" />
-      </div>
-    )
-  }
-  if (tab === 'shots') {
-    const s = shots.find((x) => x.id === shotId)
-    if (!s) return <div className="story-strip"><span>Shots</span><span className="spacer" /><span className="hint">no shot picked</span><Help text={"Pick a shot, or make one from a Stage camera or an Animate clip."} /></div>
-    const v = s.versions.find((x) => x.id === (shotVersionId ?? s.current))
-    const stale = v ? sy().shotStale(v) : false
-    const stageName = v?.stage_id ? (stagesLite.find((x) => x.id === v.stage_id)?.name ?? v.stage_id) : null
-    return (
-      <div className="story-strip">
-        <b>{s.name}</b>
-        <select aria-label="shot version" value={v?.id ?? s.current} onChange={(e) => sy().selectShot(s.id, e.target.value)} title="The version shown (the Flow pins one; the current one by default)">
-          {s.versions.map((x) => <option key={x.id} value={x.id}>{x.id}{x.id === s.current ? ' · current' : ''}{x.state === 'final' ? ' · final' : ''}</option>)}
-        </select>
-        {v?.state === 'final' ? <span className="lock-badge" title={`marked final ${v.finalized_at ?? ''}`}><Lock size={12} /> final</span> : <CommandButton id="story.shot.finalize" />}
-        {stale && <span className="stale-badge" title="The stage moved after this version's frame / clip was taken — still usable (advisory)">stale</span>}
-        <span className="spacer" />
-        {stageName && <span className="hint">{stageName}</span>}
-        <MakeMenus />
-        <CommandButton id="story.shot.openStage" /><CommandButton id="story.shot.openAnimate" />
-      </div>
-    )
-  }
-  if (tab === 'cast') {
-    const p = profiles.find((x) => x.id === profileId)
-    if (!p) return <div className="story-strip"><span>Cast</span><span className="spacer" /><span className="hint">no profile picked</span><Help text={'Pick a character, a place or a prop, or make one — from a picture in the Bin, or New character / place / prop.'} /></div>
-    const v = p.versions.find((x) => x.id === (versionId ?? p.current))
-    return (
-      <div className="story-strip">
-        <b>{p.name}</b>
-        <select aria-label="version" value={v?.id ?? p.current} onChange={(e) => sy().selectProfile(p.id, e.target.value)} title="The version shown (mentions use the current one unless pinned)">
-          {p.versions.map((x) => <option key={x.id} value={x.id}>{versionName(x)}{x.id === p.current ? ' · current' : ''}{x.state === 'final' ? ' · final' : ''}</option>)}
-        </select>
-        <CommandButton id="story.cast.newVersion" />
-        {v?.state === 'final' ? <span className="lock-badge" title={`marked final ${v.locked_at ?? ''}`}><Lock size={12} /> final</span> : <CommandButton id="story.cast.lock" />}
-      </div>
-    )
-  }
-  return (
-    <div className="story-strip">
-      <span>World</span>
-      <span className="spacer" />
-      {world && project?.open && project.format && <span className="hint">{project.name} · {project.format.width}×{project.format.height} · {project.format.fps} fps</span>}
-    </div>
-  )
-}
-
 // ------------------------------------------------------------------ Stage: the World editor
-function BeatRow({ b, i, active }: { b: StoryBeat; i: number; active: boolean }) {
-  return (
-    <div className={`row-item beat-row${active ? ' active' : ''}`} data-id={b.id} onClick={() => sy().select({ kind: 'beat', id: b.id })} onContextMenu={(e) => showMenu(e, menu('beat', b.id))}>
-      <span className="k">{i + 1}</span>
-      <input type="text" value={b.title} aria-label="beat title" placeholder="title" onChange={(e) => sy().setBeat(b.id, { title: e.target.value })} />
-      <input type="text" value={b.line} aria-label="beat line" placeholder="one line: what happens" onChange={(e) => sy().setBeat(b.id, { line: e.target.value })} />
-      <span className="tools">
-        <button className="quiet" title="Move earlier" aria-label={`move beat ${i + 1} earlier`} disabled={i === 0} onClick={(e) => { e.stopPropagation(); sy().moveBeat(b.id, -1) }}>▲</button>
-        <button className="quiet" title="Move later" aria-label={`move beat ${i + 1} later`} onClick={(e) => { e.stopPropagation(); sy().moveBeat(b.id, 1) }}>▼</button>
-        <button className="quiet" title="Remove this beat" aria-label={`remove beat ${i + 1}`} onClick={(e) => { e.stopPropagation(); sy().removeBeat(b.id) }}>✕</button>
-      </span>
-    </div>
-  )
-}
 
 /** K79, K80: a field typed as raw text and committed on blur or Enter (Esc puts it back) — a variable's name renamed per keystroke lost the
  *  focus at every character, and the enum values re-joined per keystroke ate a typed comma. */
@@ -424,64 +201,6 @@ function FlowTemplates() {
   )
 }
 
-function WorldEditor() {
-  const world = useStory((s) => s.world)
-  const loading = useStory((s) => s.loading)
-  const section = useStory((s) => s.section)
-  const selected = useStory((s) => s.selected)
-  const host = useRef<HTMLDivElement>(null)
-  useEffect(() => { host.current?.querySelector<HTMLElement>(`#story-sec-${section}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [section])
-  if (!world) return <div className="story-empty"><div>{loading ? 'Loading the world…' : 'The world could not be read.'}</div></div>
-  return (
-    <div ref={host} className="world-editor" tabIndex={0} onKeyDown={(e) => { storyKey('world', e.nativeEvent) }}>
-      <section id="story-sec-logline">
-        <h3>Logline<Help text={"One sentence."} /></h3>
-        <textarea rows={2} value={world.logline} aria-label="logline" placeholder="Who wants what, and what stands in the way." onChange={(e) => sy().edit({ logline: e.target.value })} />
-      </section>
-      <section id="story-sec-synopsis">
-        <h3>Synopsis</h3>
-        <textarea rows={8} value={world.synopsis} aria-label="synopsis" placeholder="The story in a page." onChange={(e) => sy().edit({ synopsis: e.target.value })} />
-      </section>
-      <section id="story-sec-spine">
-        <h3>Spine<Help text={"The beats in order. Make the Flow from the spine makes a Start and one Shot node per beat not yet made, each with its shot, connected in this order; a single beat's node comes from its right-click."} /><span className="spacer" /><CommandButton id="story.world.flowFromSpine" /></h3>
-        <div className="rows">
-          {world.spine.map((b, i) => <BeatRow key={b.id} b={b} i={i} active={selected?.kind === 'beat' && selected.id === b.id} />)}
-          {!world.spine.length && <div className="empty">No beats yet.</div>}
-        </div>
-        <div className="adder"><CommandButton id="story.world.addBeat" text /></div>
-      </section>
-      <section id="story-sec-styles">
-        <h3>Styles<Help text={"One per generation; click a style to edit it, drop a picture from the Bin on it to make its sample; ★ marks the default Generate preselects."} /></h3>
-        <StyleGrid />
-        <div className="adder"><CommandButton id="story.world.addStyle" text /></div>
-        <div className="kv sample-scene"><span>sample scene<Help text={"U2 (D157): the scene every style's sample is rendered on — this project's own (a harbour story's looks judged on a harbour), so the samples compare. Empty: the scene in Settings › Samples. A changed scene does not remake the samples already made."} /></span>
-          <textarea rows={2} value={world.sample_scene} aria-label="sample scene" placeholder="e.g. a fishing harbour at dusk, a ferry at the pier" onChange={(e) => sy().edit({ sample_scene: e.target.value })} /></div>
-      </section>
-      <section id="story-sec-variables">
-        <h3>Variables<Help text={"Bool or enum flags the Flow's conditions read."} /></h3>
-        <div className="rows">
-          {world.variables.map((v, i) => <VarRow key={i} v={v} active={selected?.kind === 'variable' && selected.id === v.name} />)}{/* K79: keyed by place, not by the name being typed */}
-          {!world.variables.length && <div className="empty">No variables yet.</div>}
-        </div>
-        <div className="adder"><CommandButton id="story.world.addVariable" text /></div>
-      </section>
-      <h2 className="presets-head">Presets<Help text={"Image's tools, kept after the bible (D125): the prompt fields' presets and the whole-panel templates."} /></h2>
-      <section id="story-sec-library">
-        <h3>Library<Help text={"Every preset of Generate's prompt fields — words and a picture; click one to edit it in the Inspector, + Add puts new words in a field."} /></h3>
-        <LibraryGrid />
-      </section>
-      <section id="story-sec-panels">
-        <h3>Saved panels<Help text={"Generate's whole-panel templates, each shown by its latest result; click one for Apply, Rename and Delete."} /></h3>
-        <PanelGrid />
-      </section>
-      <section id="story-sec-templates">
-        <h3>Shot templates<Help text={"Shots kept to start others from (RC2e): a node's kind, its lines, its route and its camera. Save as a template… on a Shot in the Flow keeps one; New Shot from a template ▸ (the Flow's right-click) places one — beside a node, in its scene with its camera on that node's stage."} /></h3>
-        <TemplateRows />
-      </section>
-    </div>
-  )
-}
-
 /** RC2e: the picked Shot template in the World Inspector — what it keeps, and its verbs. */
 function TemplateEditor({ id }: { id: string }) {
   const t = useStory((s) => s.shotTemplates.find((x) => x.id === id))
@@ -500,92 +219,9 @@ function TemplateEditor({ id }: { id: string }) {
   )
 }
 
-/** RC2e: the World's Shot templates — a row each (its kind, route and camera); a click picks it for the Inspector's verbs, a right-click
- *  shows them. */
-function TemplateRows() {
-  const ts = useStory((s) => s.shotTemplates)
-  const selected = useStory((s) => s.selected)
-  useEffect(() => { void sy().loadTemplates() }, [])
-  if (!ts.length) return <div className="empty">None yet — Save as a template… on a Shot in the Flow.</div>
-  return (
-    <div className="rows template-rows">
-      {ts.map((t) => (
-        <button key={t.id} className={`story-row${selected?.kind === 'template' && selected.id === t.id ? ' active' : ''}`} data-template={t.id} onClick={() => sy().select({ kind: 'template', id: t.id })}
-          onContextMenu={(e) => { sy().select({ kind: 'template', id: t.id }); showMenu(e, [{ cmd: 'story.template.use' }, sep, { cmd: 'story.template.rename' }, { cmd: 'story.template.delete' }]) }}>
-          <span>{t.name}</span><span className="muted">{NODE_LABEL[t.node_type]} · {t.lines.length ? `${t.lines.length} line${t.lines.length === 1 ? '' : 's'} · ` : ''}{t.route ? ROUTE_LABEL[t.route] ?? t.route : ''}{t.camera ? ` · ${Math.round(t.camera.focal_mm)} mm` : ''}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
 // ------------------------------------------------------------------ Stage: the Cast version page
 
 // ------------------------------------------------------------------ Stage: the shot board
-function Take({ kind, id, current, clipsById }: { kind: 'image' | 'clip'; id: string; current: boolean; clipsById: Record<string, { asset_id: string | null; frames: number; w: number; h: number }> }) {
-  const c = kind === 'clip' ? clipsById[id] : undefined
-  const thumb = kind === 'image' ? id : c?.asset_id ?? null
-  markUsed('story.shot.useTake')
-  return (
-    <div className={`take-card${current ? ' current' : ''}`} data-kind={kind} data-id={id} title={kind === 'clip' ? (c ? `${c.frames} f · ${c.w}×${c.h}` : id) : id}
-      onContextMenu={(e) => showMenu(e, [{ cmd: 'story.shot.useTake', on: onStoryItem({ take: { kind, id } }) }])}>
-      {thumb ? <img src={api.thumbUrl(thumb, 256)} alt="" /> : <span className="empty">{kind}</span>}
-      <span className="cell">{kind === 'clip' ? <><Film size={10} /> {c ? `${c.frames} f · ${c.w}×${c.h}` : 'clip'}</> : 'frame'}{current ? ' · in use' : ''}</span>
-      {!current && <span className="tools"><button className="quiet" title={kind === 'clip' ? 'Use as the clip' : 'Use as the frame'} aria-label={`use ${kind}`} onClick={() => runOnItem({ take: { kind, id } }, 'story.shot.useTake')}>✓ use</button></span>}
-    </div>
-  )
-}
-
-function ShotBoard() {
-  const shots = useStory((s) => s.shots)
-  const shotId = useStory((s) => s.shotId)
-  const shotVersionId = useStory((s) => s.shotVersionId)
-  const clipsById = useStory((s) => s.clipsById)
-  markUsed('story.shot.release'); markUsed('story.shot.delete')
-  const s = shots.find((x) => x.id === shotId)
-  if (!s) return <div className="story-empty"><div>Pick a shot on the left — every Shot node in Flow has one.<div className="quick-cards"><CommandButton id="story.shot.new" text /></div></div></div>
-  const v = s.versions.find((x) => x.id === (shotVersionId ?? s.current))
-  if (!v) return null
-  const clip = v.clip_id ? clipsById[v.clip_id] : undefined
-  const why = sy().finalizeWhy(v)
-  return (
-    <div className="cast-page shot-board" tabIndex={0} onKeyDown={(e) => { storyKey('shots', e.nativeEvent) }}>
-      <section>
-        <h3>Versions <Help text={"Each owns one clip; the Flow pins one, the Episode takes the final one."} /></h3>
-        <div className="version-cards">
-          {s.versions.map((x) => {
-            const c = x.clip_id ? clipsById[x.clip_id] : undefined
-            const thumb = x.frame_asset_id ?? c?.asset_id ?? null
-            return (
-              <div key={x.id} className={`version-card${x.id === v.id ? ' active' : ''}`} data-id={x.id} onClick={() => sy().selectShot(s.id, x.id)}>
-                {thumb ? <img src={api.thumbUrl(thumb, 256)} alt="" /> : <span className="empty">no frame</span>}
-                <span className="cell">{x.id} · {x.state}{sy().shotStale(x) ? ' · stale' : ''}{c ? ` · ${c.frames} f ${c.w}×${c.h}` : x.clip_id ? ' · clip' : ' · no clip'}</span>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-      <section>
-        <h3>{s.name} <span className="muted">— {v.id} ({v.state})</span></h3>
-        <div className="shot-player">
-          {clip ? <video controls src={api.fileUrl(`/clips/${clip.id}/proxy.mp4`)} aria-label="the version's clip" />
-            : v.frame_asset_id ? <img src={api.thumbUrl(v.frame_asset_id, 1024)} alt="" aria-label="the version's frame" />
-            : <span className="hint">No frame or clip yet. <Help text={"Make frame ▸ / Make clip ▸ below (Generate, Animate or the stage camera), or use a take."} /></span>}
-        </div>
-        <div className="counts">{why ? <span className="hint">{why}</span> : v.state === 'final' ? <span>final · the clip the Flow and the Episode bind</span> : <span>ready to mark final</span>}</div>
-        <div className="make-row"><MakeMenus /><Help text={v.state === 'open' ? 'Generate or Animate open for this version; what they make comes back here as takes.' : 'Final: make a new version for more takes.'} /></div>
-      </section>
-      <div className="verbs"><CommandButton id="story.level.openShot" text /></div>{/* K6c: the shot's level, where RC1's recipe was */}
-      <section>
-        <h3>Takes <Help text={"Everything tried for this version · ✓ use makes one the frame or the clip."} /></h3>
-        {!v.takes.length && <div className="empty">No takes yet.</div>}
-        <div className="story-cands" role="list">
-          {[...v.takes].reverse().map((t) => <Take key={`${t.kind}:${t.id}`} kind={t.kind} id={t.id} current={(t.kind === 'image' ? v.frame_asset_id : v.clip_id) === t.id} clipsById={clipsById} />)}
-        </div>
-      </section>
-    </div>
-  )
-}
 
 // ------------------------------------------------------------------ Stage: play mode (no model is ever invoked — loom R143)
 export function PlayView() {
@@ -624,12 +260,11 @@ export function Stage() {
   const project = useSession((s) => s.project)
   const { active: tab } = useSuiteRail()
   const play = useStory((s) => s.play)
-  markUsed('story.world.addStyle'); markUsed('story.world.addBeat'); markUsed('story.world.addVariable'); markUsed('story.world.remove')
+  markUsed('story.world.addVariable'); markUsed('story.world.remove')
   if (!project?.open) return <div className="story-empty"><div>Open or create a project to begin.</div></div>
-  if (tab === 'shots') return <div className="shots-stage"><ShotsBoard /><ShotBoard /><LinkStageSheet /></div>   // D125 (SP3): the board, the selected shot's page under it
-  if (tab === 'flow') return play ? <PlayView /> : <><FlowCanvas /><LinkStageSheet /></>
-  if (tab === 'episode') return <SequenceStage />
-  return <WorldEditor />
+   // D125 (SP3): the board, the selected shot's page under it
+  void tab; void play                                                             // D255: mounted for Episode only
+  return <SequenceStage />
 }
 
 // ------------------------------------------------------------------ Inspector
@@ -984,7 +619,7 @@ function NodeInspector() {
   const shots = useStory((s) => s.shots)
   const problems = useStory((s) => s.problems)
   markUsed('story.flow.openBoard'); markUsed('story.flow.clearBoard')
-  markUsed('story.flow.delete'); markUsed('story.flow.duplicate'); markUsed('story.flow.newShot'); markUsed('story.flow.openShot'); markUsed('story.flow.validate'); markUsed('story.flow.fit'); markUsed('story.flow.voiceAll')
+  markUsed('story.flow.delete'); markUsed('story.flow.duplicate'); markUsed('story.flow.newShot'); markUsed('story.flow.openShot'); markUsed('story.flow.voiceAll')
   markUsed('story.flow.placeForward')
   for (const t of ['start', 'hub', 'choice', 'condition', 'action', 'shot', 'jump', 'comment']) markUsed(`story.flow.add.${t}`)
   const n = nodeId ? flowNodes[nodeId] : undefined

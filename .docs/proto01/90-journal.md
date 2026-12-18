@@ -20423,3 +20423,12 @@ entity header**, so its verbs keep a right-click home. Server untouched (World's
 unused, with its tests). No project of the author's holds an idea. Vitest 1004 (the ideas tests gone), lint and build clean, the command
 audit clean, full e2e 145/145 alone. No GPU job.
 
+## 2026-12-18 12:05 — D255 (cleanup, second step): Story's panel, stage and foot keep only Episode
+
+Story's `Panel`, `Stage` and `PrimaryAction` are mounted by Episode only (the other layers draw their own), so their Shots, Flow, World and
+Cast branches went, with what only they used: WorldTab, FlowTab, WorldEditor, the shot board and its takes, the unused `Strip`, the
+templates' rows, ≈ 380 more lines of `StoryParts.tsx` (now 753). Orphaned modules swept: `partRead.ts` (the hand / feet slots' read state,
+unused since D230) and its test case. Commands with no mouse home left: *Use this take* (Process › Takes has *Use*) removed; stale
+`markUsed` for *Add style* (World's Look has it), *Add beat* (already unreachable), the flow's *validate* / *fit* (drawn by the Shots layer).
+Vitest 1003, lint, build and the command audit clean; full e2e 145/145 alone. No GPU job.
+

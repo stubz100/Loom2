@@ -20402,3 +20402,9 @@ picked joint or a chosen end, for the session); KQ12 settled by the build. Vites
 build clean; the full e2e alone 143/145 — the two that failed expected new keys eased (CV1's smooth-and-held, CV3's curves), updated (CV1
 now eases a key from its right-click) and passing alone 2/2. No GPU job.
 
+## 2026-12-18 10:15 — D249 accepted: LTX-2.5 stays in every video model list
+
+The author: "keep LTX-2.5 in every video model list". D249's open part settled as built: LTX-2.5 is offered wherever a video model is
+picked (Image to video included, D206's rule lifted), LTX-2.3 stays the default. No code change. The keys study (proto04_keys) has no open
+question left.
+

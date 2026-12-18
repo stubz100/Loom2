@@ -20470,3 +20470,13 @@ by an 8-frame swing (frames 112–120, ×14–23 each) rather than a hard cut, s
 (45 ×53, 174 ×32) next to inner keys at 0.6 — E88's jump where a key and the motion disagree. Sheet `engine/spikes/out/ky5_d256/ky5_rig.jpg`.
 The orchestrator stopped, no engine left; the full e2e alone after it: 145/145.
 
+## 2026-12-18 15:23 — The author's report: an empty shot's side column showed the project's facts
+
+The author: "if the shot is empty, there is something on the … rail: stubz001, format 1920×1080 · 24 fps · draft first, new scenes 5 s,
+size cap …, folder". Reproduced on the scratch copy (an empty shot's Post in Story): Properties always ends with the Project tab, and where
+the place has no tab of its own (an empty shot's Post or Draft, Clay with no shot, World with no entity) it showed that tab's facts with no
+tab strip — unlabelled, as if they were the shot's. Now such a column says *Nothing selected.* with the Project tab in its strip, the facts
+shown when that tab is picked (`frame/Properties.tsx`). Vitest 1004 (+1), lint and typecheck clean, the Properties scenario alone passes.
+The author also asked how shot keys are made: Clay › Scene, the timeline's *Shot key* button (or the ◆ on the *Shot keys* lane) at the
+playhead — the click-through in proto04_keys 08 has it.
+

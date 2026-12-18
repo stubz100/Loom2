@@ -57,3 +57,16 @@ describe('K9a: Properties', () => {
     expect(host!.querySelector('[data-testid="n"]')!.className).toBe('props-pane')
   })
 })
+
+describe('Properties with nothing of its own (the author, 2026-12-18)', () => {
+  it('says nothing is selected — the project\'s facts only on its tab, picked by hand', () => {
+    useSession.setState({ project: { open: true, name: 'Followed', path: 'F:/p', format: { width: 1920, height: 1080, fps: 24, default_tier: 'draft' }, size_cap_gb: 100, free_space_gb: 50, scene_seconds: 5 } } as never)
+    mount(<Properties place="t-bare" tabs={[]} />)
+    expect(host!.querySelector('[data-testid="props-nothing"]')?.textContent).toBe('Nothing selected.')
+    expect(host!.querySelector('[data-testid="project-props"]')).toBeNull()
+    const tab = host!.querySelector<HTMLButtonElement>('.props-tabs button[data-tab="project"]')!
+    expect(tab.getAttribute('aria-selected')).toBe('false')
+    act(() => tab.click())
+    expect(host!.querySelector('[data-testid="project-props"]')).not.toBeNull()
+  })
+})

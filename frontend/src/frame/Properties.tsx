@@ -60,20 +60,23 @@ export function Properties({ place, tabs, pick = null, className }: { place: str
   const open = useSession((s) => !!s.project?.open)
   const chosen = useChosen((s) => s.at[place])
   const all: PropTab[] = open ? [...tabs, { id: 'project', body: <ProjectTab /> }] : tabs
-  const id = activeTab(all.map((t) => t.id), pick, chosen)
+  // the author's report (2026-12-18): with nothing of its own (an empty shot's Post, no entity picked) the column showed the project's facts
+  // unlabelled, as if they were the shot's — now it says nothing is selected and keeps the Project tab one click away
+  const bare = open && tabs.length === 0 && !(chosen?.tab === 'project')
+  const id = bare ? null : activeTab(all.map((t) => t.id), pick, chosen)
   const tab = all.find((t) => t.id === id)
   const choose = (t: TabId) => useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab: t, pick: pick?.key ?? '' } } }))
   const key = pick?.key ?? ''
   useEffect(() => { if (chosen && chosen.pick === null) useChosen.setState((s) => ({ at: { ...s.at, [place]: { tab: chosen.tab, pick: key } } })) }, [chosen, place, key])   // showTab's: held from this pick on
   return (
     <aside className={`w-insp props${className ? ` ${className}` : ''}`} data-testid="properties" data-place={place} data-tab={id ?? undefined}>
-      {all.length > 1 && <div className="props-tabs" role="tablist" aria-label="Properties">
+      {(all.length > 1 || (open && tabs.length === 0)) && <div className="props-tabs" role="tablist" aria-label="Properties">
         {all.map((t) => { const Icon = ICON[t.id]; return (
           <button key={t.id} type="button" role="tab" aria-selected={t.id === id} data-tab={t.id} className={t.id === id ? 'active' : ''} title={HINT[t.id]} onClick={() => choose(t.id)}>
             <Icon size={13} /><span>{t.label ?? LABEL[t.id]}</span>
           </button>) })}
       </div>}
-      <InProps.Provider value={true}>{tab?.body}</InProps.Provider>
+      <InProps.Provider value={true}>{bare ? <div className="props-pane"><span className="hint" data-testid="props-nothing">Nothing selected.</span></div> : tab?.body}</InProps.Provider>
       {open && <AdjustLastFoot />}
     </aside>
   )

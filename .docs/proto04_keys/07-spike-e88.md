@@ -66,3 +66,6 @@ was thin: the scratch copy's shots have no description, so each shot's action fe
 shot 2: E85 B · she walks and waves."). The same pass with the words typed as in the sheet, naming each shot's framing ("Shot 1, wide: … Cut
 to shot 2, from her left: …"), **cut hard at 119 (×53), the split landing on it**. The sheet's ? now says so; the screenplay naming each
 shot's framing by itself (from its camera) is a follow-up.
+
+**D253 (2026-12-18):** the plan's screenplay now names each shot's framing from its camera ("Shot 1, wide shot, from the front: … Cut to shot 2,
+full shot, three-quarter on char01's right: …"); the same pass with those automatic words, nothing typed, **cut hard at 119 (×50)**, 326 s.

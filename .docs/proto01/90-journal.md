@@ -20386,3 +20386,10 @@ the machine's restart: the text encoder and LTX-2.5 cold (the first step 37 s, t
 "GPU hang?"). Last night the same decode ran three times in 276–291 s. Per the one-GPU-job rule (stop on the first GPU fault) nothing else
 ran on the GPU after it — no rig retry, no e2e (WebGL); the orchestrator stopped, no engine left. The author's look at the machine first.
 
+## 2026-12-18 09:30 — D253's rig: the automatic framing words cut hard
+
+The author restarted the machine and said the GPU is fine (after 09:11's stall). The queue unpaused by hand (it stayed halted across the
+restart, as it should), then the same pass again (A + B, keys at 1.0 / 0.3 / 0.4 / 0.6, the plan's words untouched): cold start included
+326 s, no stall, **the cut at 119 ×50** (the glide's ×2 with last night's thin words), the split on it — A's piece 119 frames, B's 121, both
+takes, none in use. Sheet `engine/spikes/out/ky5_d253/ky5_rig.jpg`. The orchestrator stopped, no engine left; the full e2e next, alone.
+

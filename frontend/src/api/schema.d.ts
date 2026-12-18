@@ -22673,6 +22673,11 @@ export interface components {
         Window: {
             /** Frames */
             frames: number;
+            /**
+             * Lead
+             * @default 0
+             */
+            lead: number;
             /** Pieces */
             pieces: components["schemas"]["Piece"][];
             /** Screenplay */

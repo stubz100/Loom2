@@ -54,6 +54,7 @@ def main() -> int:
     ap.add_argument("--passes", type=int, default=0, help="run only the first n passes (0: all)")
     ap.add_argument("--out", default="ky5")
     ap.add_argument("--words", default="", help="the first pass's words, as typed in the sheet (empty: the plan's screenplay)")
+    ap.add_argument("--chain", action="store_true", help="D256: queue the first pass with the rest riding on it, as the sheet does, and follow the chain")
     a = ap.parse_args()
     global OUT
     OUT = REPO / "engine" / "spikes" / "out" / a.out
@@ -73,11 +74,19 @@ def main() -> int:
     log("plan:", [[p["name"] for p in x["window"]["pieces"]] for x in plan["passes"]], "skipped", [p["name"] for p in plan["skipped"]])
     results = []
     (OUT / "beats.json").write_text(json.dumps([p["recipe"]["beats"] for p in plan["passes"]], indent=1), encoding="utf-8")
-    for i, p in enumerate(plan["passes"][: a.passes or None]):
-        log(f"== pass {i + 1}: {p['window']['frames']} frames, {len(p['recipe']['beats'])} held")
+    passes = plan["passes"][: a.passes or None]
+    chained: str | None = None
+    for i, p in enumerate(passes):
+        log(f"== pass {i + 1}: {p['window']['frames']} frames, {len(p['recipe']['beats'])} held, lead {p['window'].get('lead', 0)}")
         if a.words and i == 0:
             p["recipe"]["prompt_text"] = a.words
-        job = call("POST", "/jobs", {"recipe": p["recipe"], "origin": {"suite": "story", "surface": "multishot", "ref": None, "payload": p["origin_payload"]}})["jobs"][0]
+        if a.chain and i > 0:
+            if not chained:
+                log("   the chain queued no next pass"); return 3
+            job = {"id": chained}
+        else:
+            payload = {**p["origin_payload"], **({"next": [{"recipe": x["recipe"], "origin_payload": x["origin_payload"]} for x in passes[1:]]} if a.chain else {})}
+            job = call("POST", "/jobs", {"recipe": p["recipe"], "origin": {"suite": "story", "surface": "multishot", "ref": None, "payload": payload}})["jobs"][0]
         t0 = time.time()
         while True:
             j = call("GET", f"/jobs/{job['id']}")
@@ -89,6 +98,9 @@ def main() -> int:
             (OUT / "failed.json").write_text(json.dumps(j, indent=1), encoding="utf-8")
             return 3
         results.append((p, j))
+        chained = (j.get("result") or {}).get("next_pass")
+        if a.chain:
+            log(f"   start {j['recipe'].get('start_asset')}, extend_from {j['recipe'].get('extend_from')}; next {chained}")
     rows: list[tuple[str, list[Image.Image]]] = []
     for p, j in results:
         for x, cid in zip(p["window"]["pieces"], j["result"].get("pieces") or []):

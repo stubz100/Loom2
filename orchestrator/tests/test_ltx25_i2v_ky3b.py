@@ -55,3 +55,17 @@ def test_ltx23_unchanged_and_both_hold_pictures(tmp_path: Path):
     assert c.graph["1"]["inputs"]["weight_dtype"] == "default"
     held = [s.id for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats]
     assert LTX23.id in held and LTX25.id in held and held.index(LTX23.id) < held.index(LTX25.id)   # From keys keeps LTX-2.3 first
+
+
+def test_a_long_ltx_clip_is_decoded_in_tiles(tmp_path: Path):
+    """D257: past 129 frames an LTX clip is decoded in tiles (Comfy-Org's LTX-2.5 template's: 512 px, overlap 64, 64 frames, overlap 8);
+    shorter ones keep the one-piece decode they were measured with — both LTX models."""
+    roster = _pin_review().full_roster(tmp_path)
+    for spec in (LTX23, LTX25):
+        for n, want in ((121, "VAEDecode"), (graphs.LTX_TILED_DECODE_FRAMES + 8, "VAEDecodeTiled"), (241, "VAEDecodeTiled")):
+            r = I2V(model_id=spec.id, start_asset="s", prompt_text="x", frames=n, fps=24, width=1024, height=576, seeds=[1])
+            g = graphs.build_i2v(r, roster, 1, "t", "s.png").graph
+            dec = [v for v in g.values() if v["class_type"] in ("VAEDecode", "VAEDecodeTiled")]
+            assert [d["class_type"] for d in dec] == [want], (spec.id, n)
+            if want == "VAEDecodeTiled":
+                assert dec[0]["inputs"]["tile_size"] == 512 and dec[0]["inputs"]["temporal_size"] == 64

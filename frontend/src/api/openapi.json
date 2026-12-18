@@ -40248,6 +40248,11 @@
             "title": "Frames",
             "type": "integer"
           },
+          "lead": {
+            "default": 0,
+            "title": "Lead",
+            "type": "integer"
+          },
           "pieces": {
             "items": {
               "$ref": "#/components/schemas/Piece"
@@ -40276,7 +40281,8 @@
           "starts",
           "frames",
           "seconds",
-          "screenplay"
+          "screenplay",
+          "lead"
         ],
         "title": "Window",
         "type": "object"

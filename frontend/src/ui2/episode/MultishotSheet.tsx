@@ -15,7 +15,8 @@ const HELP = 'The shots ticked are made in one generation, so the same face, clo
   + 'first key (or its still); its later keys are held at the inner keys\' strength. A longer range is split into passes that meet at a cut. '
   + 'Each shot gets its piece as a take beside its own — pick it in the shot\'s takes for the cut to use it. Name each shot\'s framing in the '
   + 'words (wide · from her left · close on her face): with it the cuts land; without, the camera may glide from one shot into the next. '
-  + 'A key\'s own strength (its right-click in Clay, or here) overrides the inner keys\' strength; a shot\'s first key is held at 1.'
+  + 'A key\'s own strength (its right-click in Clay, or here) overrides the inner keys\' strength; a shot\'s first key is held at 1. '
+  + 'Several passes run one after another: each starts from the last frames of the one before, so the look carries across.'
 
 const FIELDS: RunField[] = [
   { key: 'tier', label: 'size', kind: 'choice', options: [{ value: 'draft', label: 'Draft', hint: '1024 × 576' }, { value: 'hd', label: 'HD', hint: '1280 × 704' }] },
@@ -51,7 +52,7 @@ function Sheet() {
   const values = { ...DEFAULTS, ...st.settings } as Record<string, number | string | boolean>
   const n = plan?.passes.length ?? 0
   const each = plan?.seconds_each ?? null
-  const cost = n && each ? `≈ ${Math.round((n * each) / 60)} min for ${n} pass${n === 1 ? '' : 'es'}, one at a time` : undefined
+  const cost = n && each ? `≈ ${Math.round((n * each) / 60)} min for ${n} pass${n === 1 ? '' : 'es'}${n > 1 ? ', one after another (each led in by the one before)' : ''}` : undefined
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) st.close() }}>
       <div className="modal ms-sheet" role="dialog" aria-label="Make in one pass" tabIndex={-1} ref={box} data-testid="multishot-sheet">
@@ -64,7 +65,7 @@ function Sheet() {
         {plan && <ol className="ms-passes" data-testid="multishot-passes">
           {plan.passes.map((p, i) => (
             <li key={i} data-pass={i}>
-              <div className="ms-pass-head"><b>Pass {i + 1}</b> · {p.window.pieces.length} shots · {p.window.seconds} s · {(p.recipe.beats as unknown[] | undefined)?.length ?? 0} held</div>
+              <div className="ms-pass-head"><b>Pass {i + 1}</b> · {p.window.pieces.length} shots · {p.window.seconds} s · {(p.recipe.beats as unknown[] | undefined)?.length ?? 0} held{p.window.lead ? ` · led in by pass ${i}` : ''}</div>
               <ol className="ms-pieces">{p.window.pieces.map((x, k) => (
                 <li key={x.shot_id} data-id={x.shot_id} title={`starts at frame ${p.window.starts[k]} of the pass · ${x.inner.length} later key${x.inner.length === 1 ? '' : 's'}`}>
                   {x.name} <span className="ms-from">{x.start_kind === 'key' ? 'from its first key (held at 1)' : 'from its still'} · {x.frames} f</span>

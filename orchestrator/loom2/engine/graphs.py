@@ -175,6 +175,9 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
     return out
 
 
+LTX_TILED_DECODE_FRAMES = 129                       # D257: past this an LTX clip is decoded in tiles (Comfy-Org's LTX-2.5 template's)
+
+
 def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_name: str, end_name: str | None = None,
               beat_names: dict[str, str] | None = None, guide_name: str | None = None, lead_name: str | None = None,
               audio_name: str | None = None, carry_names: list[str] | None = None) -> Compiled:
@@ -432,7 +435,11 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         g["18"] = {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["15", 0], "guider": ["14", 0], "sampler": ["16", 0], "sigmas": ["17", 0], "latent_image": ["13", 0]}}
         g["19"] = {"class_type": "LTXVSeparateAVLatent", "inputs": {"av_latent": ["18", 0]}}
         g["20"] = {"class_type": "LTXVCropGuides", "inputs": {"positive": pos, "negative": neg, "latent": ["19", 0]}}
-        g["21"] = {"class_type": "VAEDecode", "inputs": {"samples": ["20", 2], "vae": ["3", 0]}}
+        if frames > LTX_TILED_DECODE_FRAMES:                               # D257: a long clip decoded in tiles (two stalls in one-piece decodes of 241 frames)
+            g["21"] = {"class_type": "VAEDecodeTiled", "inputs": {"samples": ["20", 2], "vae": ["3", 0], "tile_size": 512, "overlap": 64,
+                                                                  "temporal_size": 64, "temporal_overlap": 8}}
+        else:
+            g["21"] = {"class_type": "VAEDecode", "inputs": {"samples": ["20", 2], "vae": ["3", 0]}}
         out_node = "22"
         g[out_node] = {"class_type": "SaveImage", "inputs": {"images": ["21", 0], "filename_prefix": out_prefix}}
     summary = {"model_id": recipe.model_id, **{k: v for k, v in ep.items() if k != "label"}, "label": ep["label"],

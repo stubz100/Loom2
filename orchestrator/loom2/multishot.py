@@ -67,6 +67,7 @@ class Window(BaseModel):
     frames: int                                    # the pass's length, on the model's frame rule
     seconds: float
     screenplay: str
+    lead: int = 0                                  # D256: frames of the pass before it pinned at frame 0 (a pass after the first)
 
 
 def pass_geometry(spec: Any) -> tuple[int, int]:
@@ -231,13 +232,22 @@ def windows(ws: Any, story: Any, pieces: list[Piece], settings: MultishotSetting
     return res
 
 
+def led(ws: Any, story: Any, w: Window, before: Window, lead: int, step: int, fps: int) -> Window:
+    """D256 (E90): a pass after the first, led in by the one before — its pieces after `lead` frames (the previous pass's last ones,
+    pinned at frame 0 when it runs), its first piece's first key held at its cut, the words naming the previous pass's last shot first."""
+    starts = [lead + at for at in w.starts]
+    n = snap_frames(lead + sum(p.frames for p in w.pieces), step)
+    words = screenplay(ws, story, [before.pieces[-1], *w.pieces])
+    return w.model_copy(update={"starts": starts, "frames": n, "seconds": round(n / fps, 2), "screenplay": words, "lead": lead})
+
+
 def beats_of(w: Window, settings: MultishotSettings) -> list[dict[str, Any]]:
     """The pass's held pictures: every later piece's first frame at its cut (full strength), and the pieces' other keys at their own
     strength (D252) or else the inner keys' strength, each kept `last_gap` frames before the next cut (D251, E88); a key at no strength
     (the pass's 0 and none of its own) is not held."""
     out: list[dict[str, Any]] = []
     for i, (p, at) in enumerate(zip(w.pieces, w.starts)):
-        if i > 0 and p.start_asset:
+        if (i > 0 or w.lead) and p.start_asset:                             # D256: a led pass's first shot cuts in after the lead
             out.append({"frame": at, "asset_id": p.start_asset, "strength": 1.0})
         limit = p.frames - 1 - settings.last_gap
         for k in p.inner:
@@ -259,8 +269,8 @@ def recipe_of(w: Window, settings: MultishotSettings, spec: Any, words: str | No
 
 
 def origin_payload(w: Window) -> dict[str, Any]:
-    """What the finisher needs to cut the pass back: each piece's shot, version, first frame and length."""
-    return {"pieces": [{"shot_id": p.shot_id, "version": p.version, "name": p.name, "start": at, "frames": p.frames, "start_asset": p.start_asset}
+    """What the finisher needs to cut the pass back: each piece's shot, version, first frame and length (and the lead to trim, D256)."""
+    return {"lead": w.lead, "pieces": [{"shot_id": p.shot_id, "version": p.version, "name": p.name, "start": at, "frames": p.frames, "start_asset": p.start_asset}
                        for p, at in zip(w.pieces, w.starts)]}
 
 
@@ -306,8 +316,9 @@ def split_pass(q: Any, job: Any, pass_clip_id: str, pass_asset_id: str, payload:
     made: list[str] = []
     pieces = [x for x in payload.get("pieces") or [] if isinstance(x, dict)]
     asked = [int(p.get("start", 0)) for p in pieces]
-    cuts = real_cuts(lambda n: clips.frame_path(rec.id, n), rec.frames, asked[1:])
-    bounds = [0] + cuts + [min(rec.frames, asked[-1] + int(pieces[-1].get("frames", 0)))] if pieces else []
+    lead = int(payload.get("lead") or 0)                                  # D256: the lead-in trimmed at its real cut
+    cuts = real_cuts(lambda n: clips.frame_path(rec.id, n), rec.frames, asked if lead else asked[1:])
+    bounds = ([] if lead else [0]) + cuts + [min(rec.frames, asked[-1] + int(pieces[-1].get("frames", 0)))] if pieces else []
     for i, p in enumerate(pieces):
         start, end = bounds[i], bounds[i + 1]
         n = max(1, min(end - start, rec.frames - start))
@@ -349,3 +360,37 @@ def split_pass(q: Any, job: Any, pass_clip_id: str, pass_asset_id: str, payload:
             job.log_tail.append(f"piece {i + 1} ({p.get('name') or sid}): not a take — {e}")
         made.append(piece.id)
     return made
+
+
+def queue_next(q: Any, job: Any, pass_clip_id: str, payload: dict[str, Any]) -> str | None:
+    """D256: the chain's next pass, as an extension of the one that landed — its last frame the start picture (a frame-extract asset), its
+    last frames the lead-in — with the rest of the chain in its origin. Returns the queued job's id, or None at the chain's end."""
+    from .clips import ClipStore
+    from .models import registry
+    from .origin import JobOrigin
+    rest = [x for x in payload.get("next") or [] if isinstance(x, dict)]
+    if not rest:
+        return None
+    nxt, after = rest[0], rest[1:]
+    clips = ClipStore(q.ws)
+    rec = clips.get(pass_clip_id)
+    if rec is None:
+        raise ValueError(f"the pass {pass_clip_id} is not in the project")
+    spec = registry.get(rec.model_id)
+    lead = int(spec.recipes.extend_lead or 0) if spec is not None else 0
+    if not lead:
+        raise ValueError(f"{rec.model_id} takes no lead-in — the next pass was not queued")
+    n = rec.frames - 1
+    tmp = q.ws.temp_dir / "extract" / f"{rec.id}_{n:06d}.png"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_bytes(clips.frame_path(rec.id, n).read_bytes())
+    a = q.catalogue.ingest_file(tmp, kind="image", move=True, suite="story", lineage_kind="frame-extract", job_id=job.id, batch_id=job.batch_id,
+                                model_id=rec.model_id, seed=rec.seed, prompt_text=rec.prompt, parents=[rec.asset_id] if rec.asset_id else [],
+                                params={"clip_id": rec.id, "frame_index": n, "fps": rec.fps, "multishot_lead": True})
+    a = q.catalogue.make_thumbs(a)
+    q.hub.broadcast("asset.created", a.model_dump())
+    recipe = {**nxt["recipe"], "start_asset": a.id, "extend_from": {"clip_id": rec.id, "lead": lead}}
+    origin = JobOrigin(suite="story", surface=MULTISHOT_SURFACE, ref=None, payload={**nxt["origin_payload"], "next": after})
+    jobs = q.submit(recipe, origin=origin)
+    return jobs[0].id if jobs else None
+

@@ -20441,3 +20441,22 @@ trimmed there, the hair stays brown, the A + B look, all through**. FaceSim agai
 so both below the "same person" band). No fault; the engine stopped. The script's last log call failed after the sheet was written (fixed).
 Written up in proto04_keys 07; building it (a chain of passes, `extend_lead` on LTX-2.5) is the author's call.
 
+## 2026-12-18 13:10 — D256 (multishot passes in a chain, each led in by the one before) built; the rig stalled again → D257 (long LTX clips decoded in tiles)
+
+**D256.** The plan leads every pass after the first in by the one before (`led`: its pieces after 9 frames, its first shot's first key
+held at 1 at frame 9, the words naming the previous pass's last shot first; `Window.lead`); *Make ×n ▶* queues the first pass with the rest
+in its origin (`next`); when a pass lands, the finisher splits it (a led pass trimmed at the real cut near its lead) and `queue_next` queues
+the next as an extension of it — the pass's last frame a frame-extract asset as the start, `extend_from {clip, 9}` — with the rest of the
+chain riding on; a failed or cancelled pass ends the chain. LTX-2.5's spec `extend_lead = 9` (so *Extend* works on its clips too). The sheet
+says "one after another (each led in by the one before)" and marks a led pass. Tests: a led window, the trimmed split, the chain queued as an
+extension (start, lead, the rest riding on, its end); the capabilities' extend list takes LTX-2.5.
+
+**The rig stalled.** The chained rig (scratch copy, 8799; A + B, then C led in): the first pass, 241 frames, finished its 8 steps and then
+made no progress in the VAE decode for 420 s — the watchdog stopped the engine and paused the queue (12:42–12:53), the second stall of the day
+in the same place (09:11). Nothing else ran on the GPU after it; the orchestrator stopped, no engine left.
+
+**D257.** The product decodes an LTX clip in one piece (`VAEDecode`); every spike pass of 241 frames (seven) used Comfy-Org's tiled decode
+and none stalled. An LTX clip over 129 frames is now decoded in tiles (512 px, overlap 64, 64 frames, overlap 8); 121-frame clips keep
+their measured one-piece decode. The likeliest cause, not proven — the rig, on the author's go after a look at the machine, measures it.
+Offline 1206 (full) + 1206 (open), Vitest 1003, lint and build clean. The full e2e waits with the GPU (WebGL).
+

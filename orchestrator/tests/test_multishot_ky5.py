@@ -188,3 +188,59 @@ def test_the_framing_words(monkeypatch):
         v = SimpleNamespace(stage_id="stg_1", camera_id="c")
         story = SimpleNamespace(shot=lambda sid: SimpleNamespace(version=lambda vid: v), profile=lambda pid: SimpleNamespace(name="Nora"))
         assert framing_of(object(), story, "sht_1", "v1") == want, (cam, want)
+
+
+def test_a_later_pass_is_led_in(monkeypatch):
+    """D256 (E90): a pass after the first starts `lead` frames in — its first shot's first key held at its cut, the words naming the
+    previous pass's last shot first — and its payload asks the split to trim the lead."""
+    import loom2.multishot as m
+    from loom2.multishot import led, origin_payload
+    monkeypatch.setattr(m, "screenplay", lambda ws, story, pieces: " | ".join(p.name for p in pieces))
+    ws_ = windows(None, None, [_piece(1, 120), _piece(2, 120), _piece(3, 120, [(56, "ast_c56")])], MultishotSettings(), 24, 8)
+    assert [len(w.pieces) for w in ws_] == [2, 1] and ws_[1].starts == [0]
+    w = led(None, None, ws_[1], ws_[0], 9, 8, 24)
+    assert w.lead == 9 and w.starts == [9] and w.frames == 129 and w.screenplay == "Shot 2 | Shot 3"
+    assert [(b["frame"], b["asset_id"], b["strength"]) for b in beats_of(w, MultishotSettings())] == [(9, "ast_first3", 1.0), (65, "ast_c56", 0.6)]
+    assert origin_payload(w)["lead"] == 9 and origin_payload(w)["pieces"][0]["start"] == 9
+
+
+def test_the_chain_queues_the_next_pass(tmp_path: Path):
+    """D256: a led pass trimmed at its real cut; when a pass lands with more to come, the next is queued as an extension of it."""
+    from loom2.clips import ClipStore
+    from loom2.multishot import queue_next
+    state = tmp_path / "state"
+    AppState(state).update_settings({"engine": {"python": str(tmp_path / "missing.exe"), "health_timeout_s": 1}, "models_root": str(tmp_path / "models"),
+                                     "mounted_model_trees": [], "variant": "full"})
+    app = create_app(state)
+    H = {"X-Loom-Token": app.state.services.app.token}
+    with TestClient(app) as cl:
+        cl.post("/project", json={"path": str(tmp_path / "proj"), "name": "C", "size_cap_gb": 10}, headers=H)
+        sid = cl.post("/story/flow/shots", json={"title": "C", "scene": "new"}, headers=H).json()["shot_id"]
+        vid = cl.get(f"/story/shots/{sid}", headers=H).json()["versions"][0]["id"]
+        q = app.state.services.queue
+        spec = registry.multishot_specs()[0]
+        tmp = tmp_path / "f"; tmp.mkdir()
+        paths = []
+        for i in range(30):
+            p = tmp / f"{i:06d}.png"
+            Image.new("RGB", (64, 36), (0, 0 if i < 10 else 200, i)).save(p)       # the lead's frames, the cut at 10
+            paths.append(p)
+        clips = ClipStore(q.ws)
+        rec = clips.encode_proxy(clips.create(paths, model_id=spec.id, preset="draft", prompt="pass", seed=1, fps=24, start_asset_id=""))
+        a = q.catalogue.ingest_file(q.ws.path / rec.proxy_path, kind="video", in_place=True, suite="story", model_id=rec.model_id,
+                                    params={"clip_id": rec.id}, frames=rec.frames, w=rec.w, h=rec.h)
+        rec.asset_id = a.id; clips.save(rec)
+        job = SimpleNamespace(id="job_c", batch_id=None, log_tail=[])
+        payload = {"lead": 9, "pieces": [{"shot_id": sid, "version": vid, "name": "C", "start": 9, "frames": 20, "start_asset": None}]}
+        (pid,) = split_pass(q, job, rec.id, a.id, payload)
+        piece = clips.get(pid)
+        assert piece.params["start"] == 10 and piece.frames == 19                     # the lead trimmed at its real cut
+        nxt = {"recipe": {"kind": "i2v", "model_id": spec.id, "start_asset": "ast_placeholder", "prompt_text": "next", "frames": 41, "fps": 24,
+                          "width": 1024, "height": 576, "preset": "draft", "beats": [], "seeds": [3]},
+               "origin_payload": {"lead": 9, "pieces": []}}
+        jid = queue_next(q, job, rec.id, {**payload, "next": [nxt, {"recipe": {}, "origin_payload": {}}]})
+        j = cl.get(f"/jobs/{jid}", headers=H).json()
+        assert j["recipe"]["extend_from"] == {"clip_id": rec.id, "lead": 9} and j["recipe"]["start_asset"] != "ast_placeholder"
+        assert j["origin"]["surface"] == "multishot" and len(j["origin"]["payload"]["next"]) == 1     # the rest of the chain rides on
+        assert cl.get(f"/assets/{j['recipe']['start_asset']}", headers=H).json()["params"]["frame_index"] == 29   # the pass's last frame
+        assert queue_next(q, job, rec.id, payload) is None                           # the chain's end

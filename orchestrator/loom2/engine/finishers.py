@@ -377,6 +377,15 @@ class ClipFinisher:
                 job.result["pieces"] = await asyncio.to_thread(split_pass, q, job, rec.id, asset.id, job.origin.payload or {})
             except Exception as e:                                        # noqa: BLE001 — the pass stays a clip in the Bin
                 job.log_tail.append(f"the pass was not cut into its shots: {e}")
+            if (job.origin.payload or {}).get("next"):                      # D256: the chain's next pass, led in by this one
+                from ..multishot import queue_next
+                try:
+                    nid = await asyncio.to_thread(queue_next, q, job, rec.id, job.origin.payload or {})
+                    job.result["next_pass"] = nid
+                    job.log_tail.append(f"the next pass queued, led in by this one: {nid}")
+                    await q.flush()
+                except Exception as e:                                    # noqa: BLE001 — the chain stops here, said
+                    job.log_tail.append(f"the next pass was not queued: {e}")
         if job.origin and job.origin.surface == FOR_SHOT:                     # D90 (02 §5): Animate for a shot version → its takes
             await asyncio.to_thread(_shot_takes, q, job.origin.payload or {}, "clip", [rec.id], _use(job.origin.payload), _run(job, recipe, q))
             await _chain(q, job.origin.payload or {})

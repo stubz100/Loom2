@@ -2097,7 +2097,7 @@ async def multishot_plan(svc: Svc, body: MultishotPlanBody):
     windows of at most `max_shots` shots and `max_seconds` meeting at a cut, each window's screenplay and the I2V recipe that makes it.
     Nothing is queued: the sheet shows the split and the words, then posts each recipe to /jobs (origin surface `multishot`)."""
     from ..models import registry
-    from ..multishot import origin_payload, pass_geometry, piece_of, recipe_of, windows
+    from ..multishot import led, origin_payload, pass_geometry, piece_of, recipe_of, windows
     ws, _, _ = svc.require_project()
     specs = registry.multishot_specs()
     spec = registry.get(body.settings.model_id) if body.settings.model_id else (specs[0] if specs else None)
@@ -2109,6 +2109,9 @@ async def multishot_plan(svc: Svc, body: MultishotPlanBody):
         story = StoryStore(ws)
         pieces = [piece_of(ws, story, sid, fps) for sid in dict.fromkeys(body.shot_ids)]
         ws_ = windows(ws, story, pieces, body.settings, fps, step)
+        lead = int(spec.recipes.extend_lead or 0)                       # D256: each pass after the first led in by the one before
+        if lead:
+            ws_ = [w if i == 0 else led(ws, story, w, ws_[i - 1], lead, step, fps) for i, w in enumerate(ws_)]
         preset = (spec.video.presets.get("draft") if spec.video else None)
         return {"model_id": spec.id, "fps": fps, "skipped": [p.model_dump() for p in pieces if p.problem],
                 "passes": [{"window": w.model_dump(), "recipe": recipe_of(w, body.settings, spec), "origin_payload": origin_payload(w)} for w in ws_],

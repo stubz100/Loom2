@@ -60,13 +60,13 @@ export const useMultishot = create<MultishotState>((set, get) => ({
     if (!p || !p.passes.length || get().busy) return 0
     set({ busy: true, error: null })
     try {
-      let n = 0
-      for (const [i, pass] of p.passes.entries()) {
-        const recipe = { ...pass.recipe, prompt_text: words[i] ?? pass.recipe.prompt_text }
-        const jobs = await useSession.getState().submitJob(recipe, { suite: 'story', surface: 'multishot', ref: null, payload: pass.origin_payload })
-        n += jobs.length
-      }
-      useSession.getState().toast(`${n} pass${n === 1 ? '' : 'es'} queued — each shot gets its piece as a take`, 'info')
+      // D256: the first pass queued; each later one rides in its origin and is queued, led in by the one before, when that one lands
+      const all = p.passes.map((pass, i) => ({ recipe: { ...pass.recipe, prompt_text: words[i] ?? pass.recipe.prompt_text }, origin_payload: pass.origin_payload }))
+      const [first, ...rest] = all
+      const jobs = await useSession.getState().submitJob(first.recipe, { suite: 'story', surface: 'multishot', ref: null, payload: { ...first.origin_payload, next: rest } })
+      const n = jobs.length ? all.length : 0
+      if (n) useSession.getState().toast(n === 1 ? 'The pass is queued — each shot gets its piece as a take'
+        : `${n} passes, one after another — each led in by the one before; each shot gets its piece as a take`, 'info')
       set({ open: false, plan: null, words: {} })
       return n
     } catch (e) {

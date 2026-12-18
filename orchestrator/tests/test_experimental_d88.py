@@ -160,7 +160,8 @@ def test_routes_and_capabilities(tmp_path: Path):
     with TestClient(app, headers={"X-Loom-Token": app.state.services.app.token}) as cl:
         assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
         ex = cl.get("/capabilities").json()["experimental"]
-        assert ex["extend"]["models"] == {LTX: 9, WAN: 1} and "experimental" in ex["extend"]["caveat"]
+        ltx25 = next(s.id for s in registry.video_specs() if s.graph == "ltx25")          # D256: LTX-2.5 extends too (a multishot pass's lead-in)
+        assert ex["extend"]["models"] == {LTX: 9, ltx25: 9, WAN: 1} and "experimental" in ex["extend"]["caveat"]
         lp = ex["lipsync"]
         assert lp["available"] and lp["model_id"] == S2V and lp["languages"] == ["English"] and lp["frames_max"] == 77 and lp["seconds_max"] == 4.81
         assert set(lp["presets"]) == {"draft", "fast"} and lp["presets"]["fast"]["steps"] == 10 and "English" in lp["caveat"]

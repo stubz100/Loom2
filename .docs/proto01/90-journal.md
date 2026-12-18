@@ -20432,3 +20432,12 @@ unused since D230) and its test case. Commands with no mouse home left: *Use thi
 `markUsed` for *Add style* (World's Look has it), *Add beat* (already unreachable), the flow's *validate* / *fit* (drawn by the Shots layer).
 Vitest 1003, lint, build and the command audit clean; full e2e 145/145 alone. No GPU job.
 
+## 2026-12-18 12:35 — E90: a later multishot pass led in by the previous pass's last frames carries the look
+
+The author: "run spike E90 on the GPU". Shot C's pass (the scratch copy; D253's rig had made A + B in one pass and C alone) made twice on
+LTX-2.5 through `build_i2v`, one engine session, the same seed: as planned (141 s, 9.3 GB) — the hair turns white mid-shot from C's own
+keys; **with a lead of the A + B pass's last 9 frames pinned at frame 0 and the cut to C at 9 (154 s, 10.0 GB) — the cut found at 10 and
+trimmed there, the hair stays brown, the A + B look, all through**. FaceSim against B's face 0.079 → 0.151 (B's face is small in a full shot,
+so both below the "same person" band). No fault; the engine stopped. The script's last log call failed after the sheet was written (fixed).
+Written up in proto04_keys 07; building it (a chain of passes, `extend_lead` on LTX-2.5) is the author's call.
+

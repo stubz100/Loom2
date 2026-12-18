@@ -69,3 +69,20 @@ shot's framing by itself (from its camera) is a follow-up.
 
 **D253 (2026-12-18):** the plan's screenplay now names each shot's framing from its camera ("Shot 1, wide shot, from the front: … Cut to shot 2,
 full shot, three-quarter on char01's right: …"); the same pass with those automatic words, nothing typed, **cut hard at 119 (×50)**, 326 s.
+
+## E90 — a later pass led in by the previous pass's last frames (2026-12-18)
+
+`engine/spikes/e90_pass_lead.py`, outputs in `engine/spikes/out/e90/` (`e90.jpg`, an mp4 each). Shot C's pass made twice on LTX-2.5 through
+the product's graph (`build_i2v`; the lead allowed on LTX-2.5 in the spike's process only), one engine session, the same seed, no fault:
+
+| Pass | Time | VRAM | Cut | Face against the A + B pass's B piece | By eye |
+| --- | --- | --- | --- | --- | --- |
+| none (C alone, as planned) | 141 s | 9.3 GB | — | 0.079 | the hair turns white mid-shot, as C's own keys have it (E87) |
+| **lead** (the A + B pass's last 9 frames pinned at frame 0, the cut to C at 9) | 154 s | 10.0 GB | **10** (trimmed there) | 0.151 | **the hair stays the A + B pass's brown through the whole shot**; the keys' moves kept (the point at the end) |
+
+FaceSim's reference is small (B is a full shot, the face ≈ 60 px), so both scores sit below its "same person" band; the lead about
+doubles it, and the hair — the clearest difference between the passes — follows the lead. A lead costs ≈ 13 s and 0.7 GB.
+
+What it says: a later pass led in by the previous pass's last frames carries the look across the window's edge. To build it, a pass
+waits for the one before it (its lead is that pass's frames): the windows run in a chain rather than side by side in the queue, LTX-2.5
+needs the lead in its spec (`extend_lead = 9`, as LTX-2.3 has), and the lead is trimmed at the real cut when the pass is split.

@@ -43,7 +43,7 @@ export interface DraftState {
   select: (id: string | null) => void
   run: () => Promise<void>
   stop: () => Promise<void>
-  newDraft: (starter?: Starter, quiet?: boolean) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran)
+  newDraft: (starter?: Starter, quiet?: boolean, add?: boolean) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran); D260: `add` — beside the draft's nodes
   onGraphUpdated: (d: { id?: string; event?: string }) => void
   // K3c: the edits (true when the server took them)
   edit: (f: (nodes: GraphNode[], g: Graph) => void, path?: string[]) => Promise<boolean>   // at the editor's level, or `path`'s
@@ -80,7 +80,7 @@ export interface DraftState {
 export interface LibraryItem { id: string; name: string; revision: number; nodes: number; inputs: Record<string, string>; outputs: string[]; updated_at: string }
 
 const msg = (e: unknown) => String((e as { detail?: string })?.detail ?? (e as Error)?.message ?? e)
-const toast = (t: string) => useSession.getState().toast(t, 'error')
+const toast = (t: string, kind: 'error' | 'success' = 'error') => useSession.getState().toast(t, kind)
 export const flatOf = (path: readonly string[], id: string) => [...path, id].join('/')
 
 /** The graphs a record's From another graph nodes read, inside its groups too. */
@@ -143,7 +143,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       const gid = get().gid
       if (gid) { await unwrap(http.POST('/graphs/{gid}/stop', { params: { path: { gid } } })).catch(() => undefined); await get().refresh() }
     },
-    newDraft: async (starter = 'empty', quiet = false) => {
+    newDraft: async (starter = 'empty', quiet = false, add = false) => {
       const st = useStory.getState(), s = st.shot(), v = st.shotVersion()
       if (!s || !v) return
       if (role === 'post') {                                                          // K4b: the Post graph — the draft's output at its bottom
@@ -164,11 +164,12 @@ function makeGraphStore(role: 'draft' | 'post') {
           if (v.stage_id && !(await sceneLoaded(v.stage_id))) { toast("New draft: open the shot's scene in Clay first — its passes are rendered from it"); return }
           await (kind === 'from_sketch' ? renderStill() : renderScene())
         }
-        const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: { starter } }))
+        const shot = await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/draft', { params: { path: { sid: s.id, vid: v.id } }, body: { starter, add } }))
         await st.loadShots()
         const gid = shot.versions.find((x) => x.id === v.id)?.draft_graph_id ?? null
         await get().load(gid)
-      } catch (e) { if (!quiet) toast(`New draft: ${msg(e)}`) }   // K3e: the migration on open says nothing when there is nothing to make it from
+        if (add) toast("A way added under the draft's nodes — Use as the graph's output on its last node to make it the one Post reads", 'success')
+      } catch (e) { if (!quiet) toast(`${add ? 'Add a way' : 'New draft'}: ${msg(e)}`) }   // K3e: the migration on open says nothing when there is nothing to make it from
     },
     onGraphUpdated: (d) => {
       if (d.event === 'library') { void get().loadLibrary(); return }                 // K8b: an item saved or taken out

@@ -7,6 +7,7 @@ import { CommandButton } from '../../frame/CommandButton'
 import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from '../clay/DraftView'
+import { StarterTiles } from '../clay/StarterTiles'
 import { Properties } from '../../frame/Properties'
 import { GraphStoreCtx, setActiveGraph, useDraft, useDraftOfShot, usePost, usePostOfShot, type GraphStore } from '../clay/draftStore'
 import { ShotHeader } from '../shots/ShotHeader'
@@ -34,7 +35,7 @@ function Bench({ part, gid, store }: { part: Inside; gid: string | null; store: 
     <GraphStoreCtx.Provider value={store}>
       <section className="w-left" data-testid="story-inside" data-part={part}><ShotHeader />
         <div className="w-panel">{gid ? <DraftStack />
-          : part === 'draft' ? <div className="w-empty" data-testid="story-draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.fromSketch" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>
+          : part === 'draft' ? <StarterTiles testId="story-draft-none" />
           : <div className="w-empty" data-testid="story-post-none">No Post graph yet <CommandButton id="post.graph.new" text /></div>}</div>
         {gid && <DraftFoot />}</section>
       <section className="w-centre">{gid ? <DraftCentre /> : <div className="lv-level">{bar}<div className="w-empty">No {label.toLowerCase()} yet</div></div>}</section>

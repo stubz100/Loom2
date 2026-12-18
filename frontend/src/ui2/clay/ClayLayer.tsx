@@ -7,6 +7,7 @@ import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from './DraftView'
+import { StarterTiles } from './StarterTiles'
 import { Pane, Properties, showTab } from '../../frame/Properties'
 import { setActiveGraph, useDraft, useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
@@ -268,8 +269,7 @@ function ShotBench() {
   </>
   if (!shot) return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
-    <section className="w-centre"><div className="w-empty">No shot open</div></section>
-    <Properties place="clay" tabs={[]} />
+    <section className="w-centre"><NoShotOpen /></section>{/* proto04_UI WF16: no Properties here — the layer is three columns without a shot */}
   </>
   if (m === 'process') {
     return <>
@@ -296,15 +296,30 @@ function ShotBench() {
   </>
 }
 
+/** proto04_UI WF16: Clay with no shot open lists the project's shots to open (in the route's order) and the ways to start one — it said
+ *  *No shot open* while the project had shots. */
+function NoShotOpen() {
+  const rows = useRouteRows()
+  return (
+    <div className="c-noshot" data-testid="clay-no-shot">
+      {rows.length ? <><div className="hint">Open a shot</div>
+        <div className="c-noshot-list">{rows.map((r) => (
+          <button key={r.shot.id} type="button" className="quiet" data-shot={r.shot.id} onClick={() => void useClay.getState().openShot(r.shot.id)}>{r.n} · {r.label}</button>))}</div></>
+        : <div className="hint">No shot yet</div>}
+      <div className="c-noshot-new"><CommandButton id="clay.shot.new" text label="New shot…" /><CommandButton id="global.start.animate" text /></div>
+    </div>
+  )
+}
+
 /** K3b (D210, proto03 13): Draft — the stack and its foot in the left column, the viewer over the node editor in the centre. */
 function DraftBench() {
   const gid = useDraftOfShot()
   useEffect(() => setActiveGraph(useDraft), [])                                  // K4b: the commands act on Draft's graph here
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-      <div className="w-panel">{gid ? <DraftStack /> : <div className="w-empty" data-testid="draft-none">No draft yet — make one: <CommandButton id="clay.draft.new.onePass" text /><CommandButton id="clay.draft.new.fromStill" text /><CommandButton id="clay.draft.new.fromSketch" text /><CommandButton id="clay.draft.new.fromKeys" text /><CommandButton id="clay.draft.new.fromKeysDepth" text /><CommandButton id="clay.draft.new.layered" text /><CommandButton id="clay.draft.new" text /></div>}</div>
+      <div className="w-panel">{gid ? <DraftStack /> : <StarterTiles testId="draft-none" />}</div>
       {gid && <DraftFoot />}</section>
-    <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet</div>}</section>
+    <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet — start it from a tile on the left</div>}</section>
     {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }

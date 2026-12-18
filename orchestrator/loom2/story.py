@@ -692,6 +692,7 @@ class ShotTake(BaseModel):
     kind: Literal["image", "clip"]
     id: str
     at: str = Field(default_factory=utc_now)
+    source: Literal["made", "bin"] = "made"       # D259 (proto04_UI UQ2): "bin" — a picture or clip brought from the Bin, not made for the shot (not of its clay)
 
 
 class Animatic(BaseModel):
@@ -795,11 +796,12 @@ class ShotSettings(BaseModel):
 
 
 class ShotKeyPicture(BaseModel):
-    """D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the
-    key's clay stamp it was made from (a key taken again since leaves it behind its clay)."""
+    """D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); D259: a
+    picture of the Bin given to it (`bin`, not of its clay); `stamp` the key's clay stamp it was made from (a key taken again since leaves it
+    behind its clay)."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     asset_id: str
-    kind: Literal["drawn", "edited"] = "drawn"
+    kind: Literal["drawn", "edited", "bin"] = "drawn"
     stamp: str = Field("", max_length=128)
     made_at: str = Field(default_factory=utc_now)
 
@@ -1746,15 +1748,15 @@ class _ShotMixin:
             return r.as_shot()
 
     def create_shot(self, name: str, *, stage_id: str | None = None, camera_id: str | None = None, stage_revision: int | None = None,
-                    clip_id: str | None = None, frame_asset_id: str | None = None) -> Shot:
+                    clip_id: str | None = None, frame_asset_id: str | None = None, source: str = "made") -> Shot:
         """A shot made elsewhere (*New shot from this camera…*, *Make a shot from this clip…*): version 1 pointing at a stage camera and / or
         holding a clip or a frame (each given one is also its first take). RC2a: it is a Shot node outside the routes, beside the graph."""
         name = name.strip()
         if not name:
             raise ValueError("a shot needs a name")
-        takes = [ShotTake(kind="image", id=frame_asset_id)] if frame_asset_id else []
+        takes = [ShotTake(kind="image", id=frame_asset_id, source=source)] if frame_asset_id else []   # type: ignore[arg-type]
         if clip_id:
-            takes.append(ShotTake(kind="clip", id=clip_id))
+            takes.append(ShotTake(kind="clip", id=clip_id, source=source))                            # type: ignore[arg-type]
         if stage_id and (other := self.scene_owner(stage_id, but=None)) is not None:   # RS3 (D197 Q2): a scene is one shot's, strictly
             raise ValueError(f"that stage is the scene of {other} — a shot's scene is its own: another angle copies it")
         if stage_id and camera_id:
@@ -1999,16 +2001,20 @@ class _ShotMixin:
             return part.model_copy(update={"versions": [*part.versions, v], "current": v.id})
         return self._change_part(sid, apply)
 
-    def add_take(self, sid: str, vid: str, kind: str, ref_id: str, *, use: bool | None = None, stage_revision: int | None = None) -> Shot:
-        """Record a take on an open version; `use` makes it the frame or the clip (None: only when that slot is still empty)."""
+    def add_take(self, sid: str, vid: str, kind: str, ref_id: str, *, use: bool | None = None, stage_revision: int | None = None,
+                 source: str = "made") -> Shot:
+        """Record a take on an open version; `use` makes it the frame or the clip (None: only when that slot is still empty). D259: `source`
+        "bin" — brought from the Bin, not made for the shot (the shot says its still or clip is not of its clay)."""
         if kind not in ("image", "clip"):
             raise ValueError("a take is an image or a clip")
+        if source not in ("made", "bin"):
+            raise ValueError("a take is made for the shot or brought from the Bin")
 
         def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
             v = part.version(vid)
             if v.state != "open":
                 raise ValueError(f"version {vid} is final")
-            takes = [t for t in v.takes if not (t.kind == kind and t.id == ref_id)] + [ShotTake(kind=kind, id=ref_id)]   # type: ignore[arg-type]
+            takes = [t for t in v.takes if not (t.kind == kind and t.id == ref_id)] + [ShotTake(kind=kind, id=ref_id, source=source)]   # type: ignore[arg-type]
             upd: dict[str, Any] = {"takes": takes}
             slot = "frame_asset_id" if kind == "image" else "clip_id"
             if use or (use is None and getattr(v, slot) is None):

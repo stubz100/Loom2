@@ -95,9 +95,9 @@ registerCommands([
       const home = useSketches.getState().home
       if (home) await useGenerate.getState().generate(false, { suite: 'generate', surface: 'sketch', ref: null, payload: { group_id: home } }, { text: ' — they land in Sketches' })
     })() },
-  { id: 'world.sketch.character', scope: 'world', label: 'Prototype a character', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('character') },
-  { id: 'world.sketch.prop', scope: 'world', label: 'Prototype a prop', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('prop') },
-  { id: 'world.sketch.place', scope: 'world', label: 'Prototype a place', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('place') },
+  { id: 'world.sketch.character', scope: 'world', label: 'Make a character from it…', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('character') },
+  { id: 'world.sketch.prop', scope: 'world', label: 'Make a prop from it…', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('prop') },
+  { id: 'world.sketch.place', scope: 'world', label: 'Make a place from it…', placement: ['inspector', 'context'], when: () => !!sel(), run: () => void prototype('place') },
   { id: 'world.ideas.fold', scope: 'world', label: 'Bring the ideas in', placement: ['panel'], when: () => useSketches.getState().ideas > 0,
     hint: "each idea of the old ideas board becomes a draft entity of its class — its picture in focus the hero, the others its candidates",
     run: () => void (async () => {

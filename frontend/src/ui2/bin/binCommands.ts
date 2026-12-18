@@ -206,7 +206,7 @@ registerCommands([
     hint: 'Edit with AI Select · Subject (it selects; Inpaint or a mask does the rest)', run: () => editWith({ suite: 'edit', aiOp: 'select', selMode: 'subject' }) },
   { id: 'bin.item.upscale', scope: 'bin', label: 'Upscale in Edit…', icon: ImageUpscale, placement: ['inspector', 'context'], when: () => !!picture(),
     run: () => editWith({ suite: 'edit', aiOp: 'upscale' }) },
-  { id: 'bin.item.angle', scope: 'bin', label: 'New angle…', icon: Orbit, placement: ['inspector', 'context'], when: () => !!picture(), hint: 'a new viewpoint of the picture (P14)',
+  { id: 'bin.item.angle', scope: 'bin', label: 'The picture from another angle…', icon: Orbit, placement: ['inspector', 'context'], when: () => !!picture(), hint: 'a new viewpoint of the picture (P14)',
     run: () => { const it = picture(); if (it) void import('../../frame/openWith').then((m) => m.openWith(it.asset.id, { suite: 'generate', slot: 'angle' })) } },
   { id: 'bin.item.mesh', scope: 'bin', label: 'Make a 3D prop…', icon: Box, placement: ['inspector', 'context'], when: () => !!picture() && !!useSession.getState().capabilities?.mesh?.model_id,
     run: makeMesh },

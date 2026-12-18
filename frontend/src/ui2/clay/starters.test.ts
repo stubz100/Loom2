@@ -1,0 +1,30 @@
+// proto04_UI WF12 / D260: the Draft's starter tiles — what each needs, and the command that gets a missing need.
+import { describe, expect, it } from 'vitest'
+import { ready, starterTiles } from './starters'
+
+const key = { id: 'key_1', frame: 0 } as never
+
+describe('starter tiles (WF12)', () => {
+  it('lists the seven starters, each with a new and an add command', () => {
+    const t = starterTiles({ stage_id: 'stg', frame_asset_id: null, keys: [] })
+    expect(t.map((x) => x.kind)).toEqual(['one_pass', 'from_still', 'from_sketch', 'from_keys', 'from_keys_depth', 'layered', 'empty'])
+    expect(t.every((x) => x.newCmd.startsWith('clay.draft.new') && x.addCmd === `clay.draft.add.${x.kind}`)).toBe(true)
+    expect(t.find((x) => x.kind === 'empty')!.gpu).toBe(false)
+  })
+
+  it('says what is missing and offers the way to get it', () => {
+    const t = starterTiles({ stage_id: null, frame_asset_id: null, keys: [] })
+    const by = Object.fromEntries(t.map((x) => [x.kind, x]))
+    expect(ready(by.one_pass)).toBe(false)
+    expect(by.one_pass.needs[0]).toMatchObject({ label: 'a scene', ok: false, fix: { cmd: 'shots.scene.new' } })
+    expect(by.from_still.needs[0]).toMatchObject({ label: 'a still', ok: false, fix: { cmd: 'clay.still.fromBin' } })
+    expect(by.from_keys.needs[0]).toMatchObject({ label: 'shot keys', ok: false, fix: { cmd: 'clay.mode.scene' } })
+    expect(ready(by.empty)).toBe(true)                                                       // nothing needed
+  })
+
+  it('is ready once the shot has what a starter reads', () => {
+    const t = starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [key] })
+    expect(t.every(ready)).toBe(true)
+    expect(t.flatMap((x) => x.needs).every((n) => n.ok && !n.fix)).toBe(true)
+  })
+})

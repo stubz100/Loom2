@@ -44,7 +44,7 @@ describe('Animate', () => {
   })
   it('a clip is not a frame: the slot refuses it, the tab plays it', () => {
     expect(startDrop(pay(clip('v'))).verdict).toEqual({ ok: false, reason: "A clip can't be the start frame" })
-    expect(startDrop(pay(clip('v')), { tab: true })).toEqual({ play: 'v', verdict: { ok: true, label: 'Play this clip (Performance)' } })
+    expect(startDrop(pay(clip('v')), { tab: true })).toEqual({ play: 'v', verdict: { ok: true, label: 'Play this clip (Process)' } })
     expect(endDrop(pay(clip('v'))).verdict).toEqual({ ok: false, reason: "A clip can't be the end frame" })
     expect(endDrop(pay(img('b')))).toEqual({ end: 'b', verdict: { ok: true, label: 'Set the end frame' } })
   })

@@ -9,7 +9,7 @@ import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, ty
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
 import { useAlbum } from '../../store/album'
 import { CLASS_LABEL, setBusyFor, latestModelJob, modelSource, nodesAfterWithoutPlace, revealClass, sy, ttsJobFor, useStory, type ProfileClass, shellBlocked, fitBlocked } from './storyStore'
-import { forShot, makeClipFor, makeFrameFor, makeTarget, speakersOf } from './makeFor'
+import { forShot, landOn, makeFrameFor, makeTarget, speakersOf } from './makeFor'
 import { runStale, staleOf } from './runStale'
 import type { FlowNode, Profile, SceneOut, Shot, ShotVersion } from '../../api/types'
 import { findNode, pickSampleModel, sampleJob, sampleRecipe, sampleScene, styleGroupName } from './styleSamples'
@@ -89,6 +89,11 @@ const shotSpeakers = (s: Shot | undefined): (Profile & { version?: string | null
 }
 /** D125 (A2): a shot's stage route in context — the For chip set for Animate (its clips and finals come back to the shot), the stage at the
  *  shot's camera, the card asked for. */
+/** proto04_UI WF2: the shot's Draft in Clay (where its clip is made now — Process is hidden unless Settings shows it). */
+function openDraft(sid: string, vid: string): void {
+  void import('../../ui2/clay/clayStore').then((c) => c.useClay.getState().openShot(sid, 'draft', { version: vid }))
+}
+const processShown = (): boolean => !!useSession.getState().settings?.show_process
 function openStageRoute(card: 'clay' | 'clip' | 'final'): void {
   const s = shot(); const v = shotTarget()
   if (!s || !v?.stage_id) return
@@ -290,8 +295,8 @@ const cmds: Command[] = [
     run: () => openWorld(entry() ? 'library' : 'panels') },
   { id: 'story.world.entryEarlier', scope: 'story', label: 'Move earlier', icon: ChevronLeft, placement: ['inspector', 'context'], when: () => entryAt(-1), run: () => { const e = entry(); if (e) void useLibrary.getState().move(e.id, -1) } },
   { id: 'story.world.entryLater', scope: 'story', label: 'Move later', icon: ChevronRight, placement: ['inspector', 'context'], when: () => entryAt(1), run: () => { const e = entry(); if (e) void useLibrary.getState().move(e.id, 1) } },
-  { id: 'story.world.applyPanel', scope: 'story', label: 'Apply in Image', icon: Wand2, placement: ['inspector', 'context'], when: () => !!panelName(),
-    run: () => void panelPreset().then((x) => { if (!x?.p) return; x.g.applyPreset(x.p.name); navigate({ suite: 'generate' }) }) },
+  { id: 'story.world.applyPanel', scope: 'story', label: 'Apply in World › Sketches', icon: Wand2, placement: ['inspector', 'context'], when: () => !!panelName(),
+    run: () => void panelPreset().then((x) => { if (!x?.p) return; x.g.applyPreset(x.p.name); landOn('generate', 'prompt') }) },   // proto04_UI WF6: Image is World › Sketches' column
   { id: 'story.world.renamePanel', scope: 'story', label: 'Rename…', icon: Pencil, placement: ['inspector', 'context'], when: () => !!panelName(),
     run: () => void panelPreset().then(async (x) => { if (!x?.p) return; const from = x.p.name
       const to = await askText({ title: 'Rename the saved panel', initial: from, placeholder: 'name' })
@@ -308,7 +313,7 @@ const cmds: Command[] = [
   { id: 'story.cast.lineup', scope: 'story', label: 'Line-up ▶', icon: Users, placement: ['panel', 'context'], hint: 'the characters and props shown, side by side at their sizes in Clay (twelve at most)',
     when: () => castLineup().length > 0, run: () => { const items = castLineup().map((p) => ({ profile_id: p.id })); void import('../stage/stageStore').then((m) => m.st().openLineup(items, backToBoard())) } },
   // D115: Expand lives in Image — the character as the subject, Full coverage pre-picked in the Poses section, Expand ▶ runs it
-  { id: 'story.cast.expand', scope: 'story', label: 'Expand in Image…', icon: Sparkles, keys: 'Ctrl+Enter', placement: ['panel', 'inspector', 'context'],
+  { id: 'story.cast.expand', scope: 'story', label: 'Expand: more pictures of it…', icon: Sparkles, keys: 'Ctrl+Enter', placement: ['panel', 'inspector', 'context'],
     when: () => openVersion() && !!version()?.hero_asset_id && !!useSession.getState().capabilities?.story?.model_id && !sy().expanding,
     run: () => { const p = profile(); const v = version(); if (!p || !v) return
       void import('../generate/generateStore').then((g) => {
@@ -322,7 +327,7 @@ const cmds: Command[] = [
   // D125 (SP5): the readiness row's Sheet item, and the foot's next owed step
   { id: 'story.cast.editSheet', scope: 'story', label: 'Write the sheet', icon: Pencil, hint: "the version's look in words — Make frame and Expand compose it into every image of it", placement: ['strip'],
     when: () => !!version(), run: () => { const el = document.getElementById('cast-appearance') as HTMLTextAreaElement | null; el?.scrollIntoView({ block: 'center' }); el?.focus() } },
-  { id: 'story.cast.next', scope: 'story', label: 'Do the next owed step', icon: ChevronRight, hint: "the first item of the readiness row a shot of this profile still needs", placement: ['panel'],
+  { id: 'story.cast.next', scope: 'story', label: 'Do the next owed step', icon: ChevronRight, hint: "the first item of the readiness row a shot of this entity still needs", placement: ['panel'],
     when: () => { const n = castNext(); return !!n && !!itemCommand(n.item) }, run: () => { const n = castNext(); const id = n ? itemCommand(n.item) : null; if (id) runCommand(id) } },
   // CA0 (01 step 2, §10): the animation reference — characters (front, back) and props (front, a three-quarter view); a final version takes one too
   // RS2 (D197 G2, PG22): these four turn Make's reference framing on — the settings, the model and the run are Make's; they queue nothing
@@ -477,7 +482,7 @@ const cmds: Command[] = [
   { id: 'story.cast.testAnimRef', scope: 'story', label: 'Test it: a turn on the spot…', icon: Play, hint: 'the reference performs a turn through the pose-driven model (the cost is asked first)',
     placement: ['panel', 'inspector', 'context'], when: () => profile()?.cls === 'character' && !!version()?.anim_ref_asset_id && !!useSession.getState().capabilities?.stage?.animate,
     run: () => void import('./animTest').then((m) => m.testAnimRef()) },
-  { id: 'story.cast.playAnimTest', scope: 'story', label: 'Play the test in Animate', icon: Film, placement: ['inspector', 'context'], when: () => !!version()?.anim_test_clip_id,
+  { id: 'story.cast.playAnimTest', scope: 'story', label: 'Play the motion test', icon: Film, placement: ['inspector', 'context'], when: () => !!version()?.anim_test_clip_id,
     run: () => void import('./animTest').then((m) => m.playAnimTest()) },
   { id: 'story.cast.lock', scope: 'story', label: 'Mark final', icon: Lock, hint: 'the version\'s reference set becomes read-only; a retake is a new version', placement: ['strip', 'inspector', 'context'], when: () => openVersion() && !!version()?.hero_asset_id && !sy().busy,
     run: () => { const p = profile(); const v = version(); if (!p || !v) return
@@ -485,9 +490,10 @@ const cmds: Command[] = [
   { id: 'story.cast.newVersion', scope: 'story', label: 'New version (copy)', icon: Copy, placement: ['strip', 'inspector', 'context'], when: () => !!version() && !sy().busy,
     run: () => { const p = profile(); const v = version(); if (!p || !v) return
       void askConfirm({ title: `Copy ${p.name} ${v.id} into a new version?`, okLabel: 'Copy', text: 'The reference set is duplicated (its images copied — an image lives on one page), the sheet and hero copied; the copy becomes the current version, open — a new costume, age or look: give it a label.' }).then((ok) => { if (ok) void sy().newVersion() }) } },
-  { id: 'story.cast.useLora', scope: 'story', label: 'Use in Image', icon: Wand2, placement: ['inspector', 'context'], when: () => !!version()?.lora,
+  // proto04_UI WF20: D157 took LoRA training out — a version trained before keeps these two, named for what they do
+  { id: 'story.cast.useLora', scope: 'story', label: 'Use its LoRA in World › Sketches', icon: Wand2, placement: ['inspector', 'context'], when: () => !!version()?.lora,
     run: () => void sy().useLora(version()!.lora!) },
-  { id: 'story.cast.deleteLora', scope: 'story', label: 'Delete the LoRA', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!version()?.lora,
+  { id: 'story.cast.deleteLora', scope: 'story', label: 'Delete its trained LoRA', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!version()?.lora,
     run: async () => { const v = version(); if (!v?.lora) return; if (await askConfirm({ title: 'Delete the LoRA?', okLabel: 'Delete', text: 'The file, its record and the engine\'s cached copy go; the version keeps its trigger for a retrain.' })) await sy().deleteLora(v.lora) } },
   { id: 'story.cast.openGroup', scope: 'story', label: 'Open the reference set in the Bin', icon: FolderOpen, placement: ['inspector', 'context'], when: () => !!version(),
     run: () => { const v = version(); if (v) openGroupPage(v.group_id) } },
@@ -524,20 +530,23 @@ const cmds: Command[] = [
             const st = await unwrap(http.POST('/stages', { body: { name: s.name } }))
             if (await sy().linkStage(s.id, v.id, st.id, st.cameras[0]?.id ?? null)) openStageRoute('clay')
           } catch (e) { useSession.getState().toast(`Stage: ${(e as { detail?: string }).detail ?? String(e)}`) } }) } },
-  { id: 'story.shot.makeFinal', scope: 'story', label: 'The final shot (Animate)', icon: Film, hint: 'Performance › Final shot on the stage camera of this shot, for it — its finished render comes back as a take', placement: ['inspector', 'context'],
-    when: () => !!shotTarget()?.stage_id, run: () => openStageRoute('final') },
+  { id: 'story.shot.makeFinal', scope: 'story', label: 'The layered shot (Clay › Process)', icon: Film, hint: "Process › Final shot on this shot's camera — its finished render comes back as a take (Draft's Layered starter does it as nodes)", placement: ['inspector', 'context'],
+    when: () => !!shotTarget()?.stage_id && processShown(), run: () => openStageRoute('final') },   // proto04_UI WF2: only while Settings shows Process
   { id: 'story.shot.next', scope: 'story', label: 'Do the next step', icon: Play, keys: 'Ctrl+Enter', hint: 'the first step the shot still owes, from the board', placement: ['panel'],
     when: () => !!shot() && !!selectedNext(), run: () => { const n = selectedNext(); if (n) runStep(n) } },
   // D90 (02 §5): Make frame ▸ / Make clip ▸ — the maker opens with the For chip and its results come back as this version's takes; the
   // Stage routes open the version's camera (its results already become takes of the shots pointing at it)
-  { id: 'story.shot.makeFrame', scope: 'story', label: 'Make frame in Image', icon: ImagePlus, placement: ['strip', 'inspector', 'context'], when: () => projectOpen() && !!shotTarget(),
+  { id: 'story.shot.makeFrame', scope: 'story', label: 'Make the still from words', icon: ImagePlus, placement: ['strip', 'inspector', 'context'], when: () => projectOpen() && !!shotTarget(),
+    hint: "World › Sketches' make column for this shot: its words and speakers filled in, the pictures come back as its takes",
     run: () => { const s = shot(); const v = shotTarget(); if (s && v) void makeFrameFor(s, v) } },
   { id: 'story.shot.makeFrameStage', scope: 'story', label: 'Make the still in Clay', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotTarget()?.stage_id,
     run: () => { const s = shot(); const v = shotTarget(); if (!s || !v?.stage_id) return
       openStageAt(v.stage_id, v.camera_id, shotSpeakers(s), 'image') } },   // D186: Clay's Still on the shot's scene and camera (its stills come back by the camera)
-  { id: 'story.shot.makeClip', scope: 'story', label: 'Make clip in Animate', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => projectOpen() && !!shotTarget(),
-    run: () => { const s = shot(); const v = shotTarget(); if (s && v) void makeClipFor(s, v) } },
-  { id: 'story.shot.makeClipStage', scope: 'story', label: 'Make clip on the stage (Animate)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotTarget()?.stage_id,
+  // proto04_UI WF2: the clip is made in Clay › Draft (a starter, or a way added beside the draft's) — Process's routes only while it is shown
+  { id: 'story.shot.makeClip', scope: 'story', label: 'Make the clip in Clay › Draft', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => projectOpen() && !!shotTarget(),
+    hint: "the shot's Draft: a starter (One pass, From a still, From keys …) or another way beside the one there",
+    run: () => { const s = shot(); const v = shotTarget(); if (s && v) openDraft(s.id, v.id) } },
+  { id: 'story.shot.makeClipStage', scope: 'story', label: 'Make the stage clip (Clay › Process)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotTarget()?.stage_id && processShown(),
     run: () => openStageRoute('clip') },   // D95 (AN1, UX0 #21): the speakers bound; D125 (A2): Performance's Stage clip card, the For chip, the shot's frame as the start
   // the For chip's verbs in the makers' Panels (D32: a command each)
   { id: 'gen.for.back', scope: 'generate', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], hint: 'and stop making for it (D125)', when: () => !!useMakeFor.getState().generate, run: () => goBack('generate') },
@@ -551,7 +560,7 @@ const cmds: Command[] = [
   { id: 'anim.for.back', scope: 'animate', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], hint: 'and stop making for it (D125)', when: () => !!useMakeFor.getState().animate, run: () => goBack('animate') },
   { id: 'anim.for.clear', scope: 'animate', label: 'Stop making for the shot (clips stay in the Bin only)', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().animate,
     run: () => useMakeFor.getState().set('animate', null) },
-  { id: 'story.shot.openAnimate', scope: 'story', label: 'Open in Performance', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.clip_id,
+  { id: 'story.shot.openAnimate', scope: 'story', label: 'Open its clip in Clay › Process', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.clip_id && processShown(),
     run: () => { const v = shotVersion(); if (!v?.clip_id) return; const cid = v.clip_id
       navigate({ suite: 'animate' })
       void import('../animate/animateStore').then((m) => { const an = m.useAnimate.getState(); void an.loadClips().then(() => an.select(cid)) }) } },
@@ -637,10 +646,10 @@ const cmds: Command[] = [
   { id: 'story.flow.openShot', scope: 'story', label: 'Open the shot', icon: Link, placement: ['inspector', 'context'], when: () => !!node()?.shot_id,
     run: () => { const n = node(); if (!n?.shot_id) return; const sid = n.shot_id, v = n.shot_version; setRailTab('story', 'shots'); sy().selectShot(sid, v) } },
   // D90 (02 §4.2, §5): a node's board (an album group) and Make ▸ for its shot (the board's images as Generate's references)
-  { id: 'story.flow.makeFrame', scope: 'story', label: 'Make frame in Image', icon: ImagePlus, placement: ['inspector', 'context'], when: () => projectOpen() && !!nodeTarget() && !sy().play,
+  { id: 'story.flow.makeFrame', scope: 'story', label: 'Make the still from words', icon: ImagePlus, placement: ['inspector', 'context'], when: () => projectOpen() && !!nodeTarget() && !sy().play,
     run: () => { const s = nodeShot(); const v = nodeTarget(); const n = node(); if (s && v && n) void makeFrameFor(s, v, n.id) } },
-  { id: 'story.flow.makeClip', scope: 'story', label: 'Make clip in Animate', icon: Film, placement: ['inspector', 'context'], when: () => projectOpen() && !!nodeTarget() && !sy().play,
-    run: () => { const s = nodeShot(); const v = nodeTarget(); const n = node(); if (s && v && n) void makeClipFor(s, v, n.id) } },
+  { id: 'story.flow.makeClip', scope: 'story', label: 'Make the clip in Clay › Draft', icon: Film, placement: ['inspector', 'context'], when: () => projectOpen() && !!nodeTarget() && !sy().play,
+    run: () => { const s = nodeShot(); const v = nodeTarget(); if (s && v) openDraft(s.id, v.id) } },
   { id: 'story.flow.openBoard', scope: 'story', label: 'Open the board in the Bin', icon: FolderOpen, placement: ['inspector', 'context'], when: () => !!board(),
     run: () => { const g = node()?.board_group_id; if (g) openGroupPage(g) } },
   { id: 'story.flow.clearBoard', scope: 'story', label: 'Remove the board (the group stays)', icon: ImageOff, placement: ['inspector', 'context'], when: () => !!node()?.board_group_id && !sy().play,
@@ -684,16 +693,17 @@ const cmds: Command[] = [
   { id: 'story.world.beatToNode', scope: 'story', label: 'Make a Flow node from this beat', icon: GitBranch, placement: ['inspector', 'context'], when: selBeat,
     run: () => { const s = selected(); if (s?.kind === 'beat') void sy().nodeFromBeat(s.id) } },
   // D92: subjects are Cast characters — Generate's Tree prompt with a subject card linked to the profile (its reference set and LoRA follow)
-  { id: 'story.cast.useAsSubject', scope: 'story', label: 'Use as a subject in Image', icon: UserRoundPlus, placement: ['inspector', 'context'], when: () => !!profile() && profile()!.cls !== 'place',
+  { id: 'story.cast.useAsSubject', scope: 'story', label: 'Use as a subject in a new picture', icon: UserRoundPlus, placement: ['inspector', 'context'], when: () => !!profile() && profile()!.cls !== 'place',
+    hint: "World › Sketches' make column, with it as a linked subject",
     run: () => { const p = profile(); if (!p) return
       void import('../generate/generateStore').then((g) => {
-        g.useGenerate.getState().useAsSubject(p); navigate({ suite: 'generate', tab: 'prompt' })
+        g.useGenerate.getState().useAsSubject(p); landOn('generate', 'prompt')
         useSession.getState().toast(`${p.name} is a subject in Image's Tree prompt — its reference set${version()?.lora ? ' and LoRA' : ''} follow`, 'info') }) } },
   { id: 'story.cast.openInStory', scope: 'story', label: 'Open in World', icon: Users, placement: ['context'], when: () => !!profile(),
     run: () => { const p = profile(); if (p) revealClass(p.cls); navigate({ suite: 'story', tab: 'cast' }) } },
-  { id: 'story.cast.delete', scope: 'story', label: 'Delete profile', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!profile(),
+  { id: 'story.cast.delete', scope: 'story', label: 'Delete the entity…', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!profile(),
     run: () => { const p = profile(); if (!p) return
-      void askConfirm({ title: `Delete ${p.name}?`, okLabel: 'Delete', danger: true, text: 'The profile record goes; its reference sets and images stay in the album (no longer final). @mentions of it stop resolving.' }).then((ok) => { if (ok) void sy().deleteProfile() }) } },
+      void askConfirm({ title: `Delete ${p.name}?`, okLabel: 'Delete', danger: true, text: 'Its record goes; its pictures stay in the Bin (no longer final). @mentions of it stop resolving.' }).then((ok) => { if (ok) void sy().deleteProfile() }) } },
 ]
 /** RS2 (D197 G2, PG22): the entity shown in World's Make with the reference framing of `side` on — nothing queued, the run is Make's. */
 function frameRef(side: 'front' | 'back' | 'side'): void {
@@ -752,8 +762,8 @@ export function sceneMenu(): MenuItem[] {
 }
 
 /** D90 (02 §5): the entries of "Make frame ▸" and "Make clip ▸" (the shot board, the Strip, the Inspector, the shot row's menu). */
-export const makeFrameItems = (): MenuItem[] => [{ cmd: 'story.shot.makeFrame', label: 'in Image' }, { cmd: 'story.shot.makeFrameStage', label: 'from the stage (the camera, Image)' }]
-export const makeClipItems = (): MenuItem[] => [{ cmd: 'story.shot.makeClip', label: 'in Animate' }, { cmd: 'story.shot.makeClipStage', label: 'on the stage (the camera, Animate)' }, { cmd: 'story.shot.makeFinal', label: 'the final shot (the camera, Animate)' }, sep, { cmd: 'story.shot.lipsync' }, sep, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }]
+export const makeFrameItems = (): MenuItem[] => [{ cmd: 'story.shot.makeFrame', label: 'from words (World › Sketches)' }, { cmd: 'story.shot.makeFrameStage', label: 'from the clay (Clay › Still)' }]
+export const makeClipItems = (): MenuItem[] => [{ cmd: 'story.shot.makeClip', label: 'in Clay › Draft' }, { cmd: 'story.shot.makeClipStage', label: 'the stage clip (Clay › Process)' }, { cmd: 'story.shot.makeFinal', label: 'the layered shot (Clay › Process)' }, sep, { cmd: 'story.shot.lipsync' }, sep, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }]
 /** The right-click menu of a shot row (the shot is selected first). */
 export function shotMenu(): MenuItem[] {
   return [{ label: 'Make frame', icon: ImagePlus, items: makeFrameItems() }, { label: 'Make clip', icon: Film, items: makeClipItems() }, sep,

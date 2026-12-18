@@ -69,7 +69,7 @@ function Storyboard() {
           onClick={() => useShots.getState().open(r.shot.id)} onContextMenu={(e) => { useShots.getState().open(r.shot.id); showMenu(e, [...NEW_SHOT, { sep: true }, { cmd: 'shots.copy', on: forShot(r.shot.id) }]) }}>
           <span className="s-thumb">{r.thumb ? <img src={api.thumbUrl(r.thumb, 256)} alt="" draggable={false} /> : null}</span>
           <span className="s-name"><b>{r.n}</b> {r.label}</span>
-          <span className="s-dots" title="Clay · Performance · Final">{DOT[r.dots.clay]}{DOT[r.dots.performance]}{DOT[r.dots.final]}</span>
+          <span className="s-dots" title="Scene · Draft · Post">{DOT[r.dots.clay]}{DOT[r.dots.performance]}{DOT[r.dots.final]}</span>
         </button>
       ))}
       <div className="s-new"><MenuButton label="＋ New shot" items={() => NEW_SHOT} text /><CommandButton id="shots.board.play" text label="Play" /></div>

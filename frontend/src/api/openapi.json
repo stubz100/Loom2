@@ -7288,6 +7288,11 @@
       },
       "DraftBody": {
         "properties": {
+          "add": {
+            "default": false,
+            "title": "Add",
+            "type": "boolean"
+          },
           "graph_id": {
             "anyOf": [
               {
@@ -20947,6 +20952,28 @@
         "title": "MatchShots",
         "type": "object"
       },
+      "MaterialItem": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "clip"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "MaterialItem",
+        "type": "object"
+      },
       "MatteBody": {
         "properties": {
           "stray_cover": {
@@ -33236,6 +33263,15 @@
             "title": "Name",
             "type": "string"
           },
+          "source": {
+            "default": "made",
+            "enum": [
+              "made",
+              "bin"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "stage_id": {
             "anyOf": [
               {
@@ -33471,7 +33507,7 @@
         "type": "object"
       },
       "ShotKeyPicture": {
-        "description": "D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the\nkey's clay stamp it was made from (a key taken again since leaves it behind its clay).",
+        "description": "D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); D259: a\npicture of the Bin given to it (`bin`, not of its clay); `stamp` the key's clay stamp it was made from (a key taken again since leaves it\nbehind its clay).",
         "properties": {
           "asset_id": {
             "title": "Asset Id",
@@ -33481,7 +33517,8 @@
             "default": "drawn",
             "enum": [
               "drawn",
-              "edited"
+              "edited",
+              "bin"
             ],
             "title": "Kind",
             "type": "string"
@@ -33523,6 +33560,11 @@
           "edited": {
             "default": false,
             "title": "Edited",
+            "type": "boolean"
+          },
+          "from_bin": {
+            "default": false,
+            "title": "From Bin",
             "type": "boolean"
           }
         },
@@ -33978,12 +34020,22 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "source": {
+            "default": "made",
+            "enum": [
+              "made",
+              "bin"
+            ],
+            "title": "Source",
+            "type": "string"
           }
         },
         "required": [
           "kind",
           "id",
-          "at"
+          "at",
+          "source"
         ],
         "title": "ShotTake",
         "type": "object"
@@ -34356,6 +34408,53 @@
           "key_seed"
         ],
         "title": "ShotVersion",
+        "type": "object"
+      },
+      "ShotsFromBody": {
+        "description": "D259 (proto04_UI UQ2, 04 §2.3): *Shots from these, in order* — one new shot per picture or clip, each in a scene of its own (as\n*New shot*), the picture its still or the clip its clip, marked as brought from the Bin.",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the node the first one follows (each next one follows the one before); none: a chain of their own",
+            "title": "After"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialItem"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ShotsFromBody",
+        "type": "object"
+      },
+      "ShotsFromOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FlowNode"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ShotsFromOut",
         "type": "object"
       },
       "ShuttingDown": {
@@ -37364,6 +37463,15 @@
               "clip"
             ],
             "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "default": "made",
+            "enum": [
+              "made",
+              "bin"
+            ],
+            "title": "Source",
             "type": "string"
           },
           "use": {
@@ -52519,6 +52627,48 @@
           }
         },
         "summary": "Flow Shot Create",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/flow/shots/from": {
+      "post": {
+        "description": "D259: *A new shot from it* (one item) and *Shots from these, in order* (several): the storyboard then plays them.",
+        "operationId": "flow_shots_from_story_flow_shots_from_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShotsFromBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShotsFromOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Flow Shots From",
         "tags": [
           "story"
         ]

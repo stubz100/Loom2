@@ -79,3 +79,16 @@
 .d-gap small { flex: 0 0 auto; color: var(--fg3); font-variant-numeric: tabular-nums; min-width: 56px; }
 .d-gap input { flex: 1 1 auto; min-width: 0; }
 .d-props label[data-prop-label="gap_words"], .d-props .d-gaps { grid-column: 1 / -1; }   /* the lines take the inspector's width */
+
+/* proto04_UI WF12: the Draft's starters as tiles — what each makes and needs (D260: the same starters under ＋ Add a way ▾) */
+.d-starters { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.d-starters-head { color: var(--fg2); font-size: 12px; }
+.d-starter { border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 8px; background: var(--bg2); }
+.d-starter.blocked { opacity: 0.85; }
+.d-starter-top { display: flex; align-items: center; gap: 6px; }
+.d-starter-top b { flex: 1; font-weight: 600; }
+.d-starter-go { min-width: 28px; }
+.d-starter-makes { color: var(--fg2); font-size: 12px; margin-top: 2px; }
+.d-starter-needs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; }
+.d-need.ok { color: var(--keep); }
+.d-need.no { color: var(--warn); }

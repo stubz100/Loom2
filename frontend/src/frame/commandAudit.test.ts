@@ -85,6 +85,14 @@ beforeAll(async () => {
 })
 
 describe('D32 command audit', () => {
+  // proto04_UI WF6: a door says the room's name — a label or a hint naming a place that is gone (Image and Animate became World › Sketches
+  // and Clay › Draft, Performance became Process then Draft, the Catalogue the Bin, profiles World's entities) sends the author nowhere
+  it('names no retired place in a label or a hint (proto04_UI WF6)', () => {
+    const RETIRED = /\b(?:in|to|from|on) (?:Image|Animate|Performance|the Catalogue)\b|\((?:Image|Animate|Performance)\)|\bPerformance\b|\b(?:a|this|the) profile\b|\bthe Catalogue\b/   // "in profile" is a side view
+    const bad = all.flatMap((c) => [['label', c.label], ['hint', c.hint ?? '']].filter(([, t]) => RETIRED.test(t)).map(([w, t]) => `${c.id} ${w}: ${t}`))
+    expect(bad).toEqual([])
+  })
+
   it('finds the registering modules', () => {
     for (const p of ['./globalCommands.ts', '../ui2/bin/binCommands.ts', '../suites/generate/generateCommands.ts', '../suites/edit/editCommands.ts', '../suites/animate/animateCommands.ts'])
       expect(REGISTERING).toContain(p)

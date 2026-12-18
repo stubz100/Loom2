@@ -950,7 +950,7 @@ export const useStage = create<StageState>()((set, get) => ({
       const next = await unwrap(http.POST('/stages/{st_id}/guide', { params: { path: { st_id: doc.id } },
         body: { camera_id: cam.id, revision: doc.revision, kind, fps: doc.size.fps, size: { w, h }, range: { start, end: start + n - 1 }, frames: shas, keypoints: out.keypoints as never } }))
       takeRendered(next, doc, get, set)                                                   // V84: an edit made during the render stays
-      s.toast(`${kind === 'depth' ? 'Depth' : 'Pose'} sequence rendered: ${n} frames at ${w}×${h}, ${doc.size.fps} fps`, 'success')
+      s.toast(`${kind === 'depth' ? 'Depth' : 'Pose'} sequence rendered: ${n} frames at the draft size, ${w}×${h}, ${doc.size.fps} fps`, 'success')
       return true
     } catch (e) { s.toast(`Render sequence failed: ${(e as ApiError).detail ?? e}`, 'error'); return false } finally { set({ rendering: false, rendered: null }) }
   },
@@ -1041,7 +1041,7 @@ export const useStage = create<StageState>()((set, get) => ({
       const next = await unwrap(http.POST('/stages/{st_id}/passes', { params: { path: { st_id: doc.id } },
         body: { camera_id: cam.id, revision: doc.revision, size: out.size, passes, keypoints: out.keypoints as never, legend: out.legend as never } }))
       takeRendered(next, doc, get, set)                                                   // V84: an edit made during the render stays
-      s.toast(`Passes rendered for ${cam.name} at ${w}×${h}`, 'success')
+      s.toast(`Passes rendered for ${cam.name} at the draft size, ${w}×${h}`, 'success')   // proto04_UI WF25: the Draft tier (D18), not the shot's size
       void get().refreshShotPreview()
       return true
     } catch (e) { s.toast(`Render passes failed: ${(e as ApiError).detail ?? e}`, 'error'); return false } finally { set({ rendering: false }) }

@@ -51,6 +51,9 @@ registerCommands([
   { id: 'global.project.open', scope: 'global', label: 'Open a project…', icon: FolderOpen, placement: ['topbar', 'toolbar'], run: () => s().setProjectDialog('open') },
   { id: 'global.start.newDocument', scope: 'global', label: 'New document', icon: FilePlus, placement: ['toolbar', 'topbar'], when: () => !!s().project?.open,   // D95 (UX0 #3): also in ☰
     run: () => void openWith(null, { suite: 'edit' }).then(() => import('../suites/edit/editorStore')).then((m) => m.useEditor.getState().newDocument(1920, 1080)) },
-  { id: 'global.start.animate', scope: 'global', label: 'Animate from an image', icon: Clapperboard, placement: ['toolbar'], when: () => !!s().project?.open,
-    run: () => { openLayer('bin'); s().toast('Pick a still, then Set as the start frame in its right-click menu', 'info') } },
+  // D259 (proto04_UI WF2): was *Animate from an image* — it opened the Bin with a verb its menu lacked; now a pick in the Dock's Bin whose
+  // picture becomes a new shot's still, the shot opened in Clay › Draft (*From a still* makes the clip)
+  { id: 'global.start.animate', scope: 'global', label: 'A shot from a picture…', icon: Clapperboard, placement: ['toolbar'], when: () => !!s().project?.open,
+    hint: 'pick a picture or a clip in the Bin: a new shot starts from it, opened in Clay › Draft',
+    run: () => { s().setUi({ dockTab: 'bin', dockOpen: true, pick: { verb: 'shot.new', cmd: 'global.start.animate', label: 'A new shot from it' } }); s().toast('Pick a picture or a clip in the Bin below (its corner button, or double-click)', 'info') } },
 ])

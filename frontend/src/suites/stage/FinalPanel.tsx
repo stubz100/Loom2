@@ -290,7 +290,7 @@ function FinalRow({ f }: { f: Final }) {
   return (
     <div className="final-row" data-id={f.id} onContextMenu={(e) => { e.preventDefault(); showMenu(e, [
       { label: 'Assemble the shot', run: () => void useFinals.getState().assemble(f.id), disabled: !ready || busy },
-      { label: 'Play the shot in Animate', run: () => useFinals.getState().play(f.id), disabled: !f.clip_id }, { sep: true },
+      { label: 'Play the shot', run: () => useFinals.getState().play(f.id), disabled: !f.clip_id }, { sep: true },
       { label: comp ? 'Make the composition again' : 'Make the composition', run: () => void useFinals.getState().compose(f.id), disabled: !f.assembled_at || busy },
       { label: 'Open in Post', run: () => useFinals.getState().openFinal(f.id), disabled: !comp },
       { label: comp?.clip_id ? 'Render the finished shot again' : 'Render the finished shot', run: () => void useFinals.getState().render(f.id), disabled: !comp || rendersNow }, { sep: true },
@@ -308,7 +308,7 @@ function FinalRow({ f }: { f: Final }) {
         <button className={ready && !f.clip_id ? 'primary' : 'quiet'} disabled={!ready || busy} onClick={() => void useFinals.getState().assemble(f.id)}
           title={ready ? 'Composite the layers into the shot: the plate under the shadows, the props and characters in depth order, each character on her shadow' : 'Make every layer first: the plate, and each character performed and matted'}>
           {busy ? 'Assembling…' : f.clip_id ? 'Assemble again' : 'Assemble the shot'}</button>
-        {f.clip_id && <button className="quiet" data-play onClick={() => useFinals.getState().play(f.id)} title="Play the assembled shot in Animate">Play ▶</button>}
+        {f.clip_id && <button className="quiet" data-play onClick={() => useFinals.getState().play(f.id)} title="Play the assembled shot">Play ▶</button>}
         {f.assembled_at && <button className={comp ? 'quiet' : 'primary'} data-compose disabled={busy} onClick={() => void useFinals.getState().compose(f.id)}
           title={comp ? 'Write the composition afresh from the layers and the assembly (the edits are dropped)' : 'An EffectCraft composition beside the final: the plate, the shadows, each prop, each character over her matte at her contact offset — the shot to finish by hand'}>
           {comp ? 'Make the composition again' : 'Make the composition'}</button>}

@@ -31,7 +31,7 @@ describe('the board\'s order (D125 SP3)', () => {
     expect(bareNode(node('x', 'shot', { lines: [{ speaker: null, text: 'Hi.', audio_asset_id: null, audio_text: null, speed: null, audio_speed: null }] }), graph)).toBe(false)   // U2: a Shot with lines (a Dialogue) is in the story
     expect(bareNode(node('y', 'shot', { place_id: 'prf_quay' }), graph)).toBe(false)        // a place of its own
     expect(hasWork(shot('a', null))).toBe(false)
-    expect(hasWork(shot('b', null, { takes: [{ kind: 'image', id: 'ast_1', at: '' }] }))).toBe(true)
+    expect(hasWork(shot('b', null, { takes: [{ kind: 'image', id: 'ast_1', at: '', source: 'made' }] }))).toBe(true)
     expect(hasWork(shot('c', null, { stage_id: 'stg', camera_id: 'cam' }))).toBe(true)
     expect(hasWork({ versions: [ver(), ver({ id: 'v2' })] })).toBe(true)
   })

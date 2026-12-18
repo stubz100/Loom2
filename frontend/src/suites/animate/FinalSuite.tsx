@@ -64,7 +64,7 @@ function DraftLine() {
       {rebuilt && <div className="kv final-draft-newer"><span>Clay</span><span>the layers were made again
         <button type="button" className="primary" data-redraft disabled={busy} title="The rebuilt layers into this Post — in place: each layer's footage replaced (its edits kept), a new figure added over her matte, a layer gone taken out; the steps made on the old frames marked stale"
           onClick={() => void useComposition.getState().redraft()}>Bring the new build in ▶</button></span></div>}
-      {!!owing && <div className="kv"><span>Clay</span><span className="hint" data-owing>the layers are being made again — Assemble in Clay › Process</span></div>}
+      {!!owing && <div className="kv"><span>Clay</span><span className="hint" data-owing>the layers are being made again — assemble them in Clay</span></div>}
       {stale > 0 && <div className="kv"><span>stale</span><span className="stale" data-stale-steps={stale}>{stale} step{stale === 1 ? '' : 's'} made on an earlier draft</span></div>}
       {convertible && <div className="kv"><span>graph</span><span>made before the graphs <CommandButton id="post.makeGraph" text />
         <Help text="Offered, never forced: this Post opens as it is. Made a graph, its steps become nodes of the shot's Post graph (nothing run again) and the composition stays the same file." /></span></div>}
@@ -127,7 +127,7 @@ function FinalPicker() {
   }
   return (
     <div className="final-picker">
-      {current && !post && !older.length && <span className="hint">No draft here yet <Help text="Clay › Process makes the shot's draft: a take (then Compose the take ▶ below), or the Layered final — the scene split into layers, performed, matted and assembled; Make the composition, then Open it here." /></span>}
+      {current && !post && !older.length && <span className="hint">No draft made yet <Help text="Clay › Draft makes the shot's draft: pick a starter there (One pass, From a still, From keys, Layered …) and Render the stale ▶; its output comes here." /></span>}
       {post && row(post, false)}
       {older.length > 0 && <details className="final-older" data-testid="post-older" open={older.some((f) => f.id === open) || undefined}>
         <summary>older finals ({older.length}) <Help text="Finals the shot collected before it had one Post (PO1), or made for a version no longer in use. Open one to look or copy from it; Remove takes it away. The Post above is the shot's." /></summary>
@@ -301,7 +301,7 @@ export function FinalFoot() {
   markUsed('anim.final.render')
   const busy = fid ? rendering(fid) : false
   const c = polled ?? comp
-  const reason = !fid ? 'no draft yet — Clay › Process makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
+  const reason = !fid ? 'no draft made yet — Clay › Draft makes it' : !comp ? 'no composition yet' : busy ? 'rendering…' : null
   useStory((s) => s.shotVersion()?.clip_id)                                             // RS6a: a take landing offers its composition
   const take = command('anim.final.fromTake')
   if (!fid && take && isEnabled(take)) return (

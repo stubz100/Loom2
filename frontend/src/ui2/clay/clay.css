@@ -72,3 +72,8 @@
 .line-pace input { width: 64px; }
 .line-voice-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .line-editor .danger { align-self: flex-start; }
+/* proto04_UI WF16: Clay with no shot open — the shots to open and the ways to start one */
+.c-noshot { display: flex; flex-direction: column; gap: 8px; padding: 24px; max-width: 520px; margin: 0 auto; width: 100%; }
+.c-noshot-list { display: flex; flex-direction: column; gap: 2px; }
+.c-noshot-list button { text-align: left; }
+.c-noshot-new { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

@@ -1464,12 +1464,14 @@ class ShotCreate(BaseModel):
     camera_id: str | None = None
     clip_id: str | None = None                    # a clip to start from (Animate's "Make a shot from this clip")
     frame_asset_id: str | None = None
+    source: Literal["made", "bin"] = "made"       # D259: the frame / clip brought from the Bin (not of the shot's clay)
 
 
 class TakeBody(BaseModel):
     kind: Literal["image", "clip"]
     id: str
     use: bool | None = None                       # make it the frame / clip; None: only when the slot is empty
+    source: Literal["made", "bin"] = "made"       # D259 (proto04_UI UQ2): "bin" — a picture or clip of the Bin given to the shot, not made for it
 
 
 def _shot_changed(svc, s: Shot) -> None:
@@ -1620,7 +1622,7 @@ async def shot_create(svc: Svc, body: ShotCreate):
     rev = await asyncio.to_thread(_check_source, ws, cat, body)
     try:
         s = await asyncio.to_thread(StoryStore(ws).create_shot, body.name, stage_id=body.stage_id, camera_id=body.camera_id, stage_revision=rev,
-                                    clip_id=body.clip_id, frame_asset_id=body.frame_asset_id)
+                                    clip_id=body.clip_id, frame_asset_id=body.frame_asset_id, source=body.source)
     except ValueError as e:
         raise HTTPException(422, str(e))
     _shot_changed(svc, s)
@@ -1764,7 +1766,8 @@ async def shot_take(svc: Svc, sid: str, vid: str, body: TakeBody):
         if v.stage_id:
             st = await asyncio.to_thread(StageStore(ws).get, v.stage_id)
             rev = st.revision if st else None
-        s = await asyncio.to_thread(store.add_take, sid, vid, body.kind, body.id, use=body.use, stage_revision=rev)
+        s = await asyncio.to_thread(store.add_take, sid, vid, body.kind, body.id, use=body.use, stage_revision=None if body.source == "bin" else rev,
+                                    source=body.source)
     except KeyError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:
@@ -2138,6 +2141,7 @@ async def shot_key_strength(svc: Svc, sid: str, vid: str, kid: str, body: ShotKe
 class ShotKeyPictureBody(BaseModel):
     asset_id: str | None = Field(None, pattern=r"^ast_[A-Za-z0-9_]{1,40}$")   # none: the key back to its clay
     edited: bool = False                                            # a picture saved from Edit (added to the key's versions), else one of its own
+    from_bin: bool = False                                          # D259: a picture of the Bin given to the key (added to its versions, marked "bin")
 
 
 class ShotKeyEditOpened(BaseModel):
@@ -2151,13 +2155,15 @@ async def shot_key_picture(svc: Svc, sid: str, vid: str, kid: str, body: ShotKey
     ws, catalogue, _ = svc.require_project()
     store = StoryStore(ws)
     try:
-        if body.edited:
-            if not body.asset_id or catalogue.get(body.asset_id) is None:
-                raise ValueError("an edited picture names an image of the project")
+        if body.edited or body.from_bin:
+            rec = catalogue.get(body.asset_id) if body.asset_id else None
+            if rec is None or rec.kind != "image" or rec.trashed_at is not None:
+                raise ValueError("an edited picture names an image of the project" if body.edited else "the key's picture must be a picture of the project")
             s0 = await asyncio.to_thread(store.shot, sid)
             v = next((x for x in (s0.versions if s0 else []) if x.id == vid), None)
             k = next((x for x in (v.keys if v else []) if x.id == kid), None)
-            s = await asyncio.to_thread(store.add_key_picture, sid, vid, kid, ShotKeyPicture(asset_id=body.asset_id, kind="edited", stamp=k.stamp if k else ""))
+            s = await asyncio.to_thread(store.add_key_picture, sid, vid, kid, ShotKeyPicture(asset_id=body.asset_id, kind="bin" if body.from_bin else "edited",
+                                                                                                         stamp=k.stamp if k else ""))
         else:
             s = await asyncio.to_thread(store.use_key_picture, sid, vid, kid, body.asset_id)
     except (KeyError, ValueError) as e:
@@ -2194,6 +2200,15 @@ async def shot_key_edit(svc: Svc, sid: str, vid: str, kid: str):
 class DraftBody(BaseModel):
     graph_id: str | None = Field(None, pattern=r"^grf_[A-Za-z0-9_]{1,40}$")   # a graph of the project's to name; none: a new one from `starter`
     starter: Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth", "own"] = "empty"   # KY3: from_keys(_depth); K3d: own — the version's method's, filled from what it ran; K3e: layered; K5d: from_sketch
+    add: bool = False                             # D260: the draft has nodes — the starter's go beside them as a way of their own (none: a new draft)
+
+
+def _draft_of(s: Any, vid: str, gs: Any) -> Any:
+    """D260: the version's draft graph when it has one on disk (None: none named, or its file gone)."""
+    v = next((x for x in s.versions if x.id == vid), None)
+    if v is None:
+        raise HTTPException(404, f"{s.id} has no version {vid}")
+    return gs.get(v.draft_graph_id) if v.draft_graph_id else None
 
 
 async def _starter_nodes(svc: Svc, ws: Any, s: Any, v: Any, starter: str) -> list[Any]:
@@ -2228,6 +2243,24 @@ async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
         if await asyncio.to_thread(gs.get, body.graph_id) is None:
             raise HTTPException(404, f"no graph {body.graph_id}")
         gid = body.graph_id
+    elif body.add and (cur := _draft_of(s, vid, gs)) is not None:          # D260: a starter adds a way beside the draft's branches
+        from ..nodegraph.edit import add_beside
+        from .graphs import _running
+        v = s.version(vid)
+        if v.state != "open":
+            raise HTTPException(422, f"version {vid} is final — its draft is the one it was made with")
+        if _running(ws, cur.id):
+            raise HTTPException(409, "the draft is running — stop it or wait for it before adding a way")
+        try:
+            nodes = await _starter_nodes(svc, ws, s, v, body.starter)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        if not nodes:
+            raise HTTPException(422, "that starter has no nodes to add — add them in the node editor")
+        g, _added = add_beside(cur, nodes, body.starter)
+        g = await asyncio.to_thread(gs.put, g, cur.revision)
+        svc.hub.broadcast("graph.updated", {"id": g.id, "event": "edited", "revision": g.revision})
+        return s.model_dump()
     else:
         try:
             v = s.version(vid)
@@ -2743,6 +2776,80 @@ async def flow_shot_create(svc: Svc, body: ShotNodeCreate):
         svc.hub.broadcast("story.changed", {"kind": "shot", "id": n.shot_id, "revision": 0})
     svc.hub.broadcast("story.changed", {"kind": "flow", "id": n.id, "revision": 0})
     return n.model_dump()
+
+
+class MaterialItem(BaseModel):
+    kind: Literal["image", "clip"]
+    id: str
+
+
+class ShotsFromBody(BaseModel):
+    """D259 (proto04_UI UQ2, 04 §2.3): *Shots from these, in order* — one new shot per picture or clip, each in a scene of its own (as
+    *New shot*), the picture its still or the clip its clip, marked as brought from the Bin."""
+    items: list[MaterialItem] = Field(min_length=1, max_length=64)
+    after: str | None = Field(None, description="the node the first one follows (each next one follows the one before); none: a chain of their own")
+
+
+class ShotsFromOut(BaseModel):
+    items: list[FlowNode]
+
+
+def _check_material(ws: Any, cat: Any, items: list[MaterialItem]) -> None:
+    for it in items:
+        if it.kind == "clip":
+            if ClipStore(ws).get(it.id) is None:
+                raise HTTPException(422, f"no clip {it.id}")
+        else:
+            rec = cat.get(it.id)
+            if rec is None or rec.trashed_at is not None or rec.kind != "image":
+                raise HTTPException(422, f"{it.id} is not a picture of the project")
+
+
+def route_end(store: Any) -> str | None:
+    """D259: the last node of the route from the Flow's Start (each node's first way out, as the storyboard walks it), None without a Start."""
+    g = store.flow_graph()
+    at, seen = g.start, set()
+    if not at:
+        return None
+    while at and at not in seen:
+        seen.add(at)
+        nxt = next((e.to for e in g.edges if e.from_ == at), None)
+        if nxt is None:
+            return at
+        at = nxt
+    return at
+
+
+def shots_from(ws: Any, items: list[MaterialItem], after: str | None) -> list[Any]:
+    """D259: each item a new shot after the one before (`make_shot`), its still or clip the item, used, marked "bin". With no `after` they
+    join the end of the route, so the storyboard shows and plays them."""
+    store = StoryStore(ws)
+    out, prev = [], after if after is not None else route_end(store)
+    for it in items:
+        n = store.make_shot("", after=prev)
+        if n.shot_id:
+            store.add_take(n.shot_id, "v1", it.kind, it.id, use=True, source="bin")
+        out.append(store.flow_node(n.id) or n)                              # the node as it is now (its shot holds the take)
+        prev = n.id
+    return out
+
+
+@router.post("/story/flow/shots/from", response_model=ShotsFromOut)
+async def flow_shots_from(svc: Svc, body: ShotsFromBody):
+    """D259: *A new shot from it* (one item) and *Shots from these, in order* (several): the storyboard then plays them."""
+    ws, cat, _ = svc.require_project()
+    await asyncio.to_thread(_check_material, ws, cat, body.items)
+    try:
+        nodes = await asyncio.to_thread(shots_from, ws, body.items, body.after)
+    except KeyError as e:
+        raise HTTPException(404, f"node {e.args[0]} not found")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    for n in nodes:
+        if n.shot_id:
+            svc.hub.broadcast("story.changed", {"kind": "shot", "id": n.shot_id, "revision": 0})
+        svc.hub.broadcast("story.changed", {"kind": "flow", "id": n.id, "revision": 0})
+    return {"items": [n.model_dump() for n in nodes]}
 
 
 @router.post("/story/flow/nodes", response_model=FlowNode)

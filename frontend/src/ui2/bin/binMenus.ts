@@ -8,6 +8,7 @@ import { belongs, importInto, moveTargets } from './binCommands'
 import { selectedThings, shownItems, TRASH, useBin } from './binStore'
 import { useSession } from '../../store/session'
 import { worldItems } from './verbs'
+import { forShotMenu } from '../forShot'
 
 /** The Bin's own verbs on the selection, as a menu (the drawer puts the verbs of where you are before them). */
 /** C6 (D181, 04 §4.7): a kind's own verb — it opens or queues where the thing belongs (05 §2.3: the Bin makes nothing of its own): a pass →
@@ -51,10 +52,12 @@ export function binMenu(it: BinThing): MenuItem[] {
     ...(useSession.getState().capabilities?.mesh?.model_id ? [{ cmd: 'bin.item.mesh' }] : [])] : []
   const kind = many ? null : kindVerb(it)
   const frames: MenuItem[] = !many && it.asset.kind === 'video' ? [{ cmd: 'bin.item.frames' }] : []   // FB6
+  const shot = forShotMenu(many ? selectedThings().map((t) => t.asset) : [it.asset])                  // D259: a picture or clip into a shot, several into several
   return [{ cmd: 'bin.item.open' }, ...(kind ? [kind] : []), { cmd: 'bin.item.view' }, ...frames, { label: 'Move to', items: moveTargets(s.homes, it.home_id ?? null) }, { cmd: 'bin.item.tag' },
     { cmd: 'bin.item.duplicate' }, { cmd: 'bin.item.pin', label: s.pins.some((a) => a.id === it.asset.id) ? 'Unpin' : undefined },
     ...(s.pins.length >= 2 ? [{ cmd: 'bin.compare' }] : []),
     ...starts,
+    ...(shot ? [sep, shot] : []),
     ...(world.length ? [sep, ...world] : []),
     ...(made && !many ? [sep, { cmd: 'bin.item.rerun' }, { cmd: 'bin.item.variations' }] : []),
     sep, { cmd: 'bin.item.reveal' }, { cmd: 'bin.selectAll' }, sep, { cmd: 'bin.item.trash' }]

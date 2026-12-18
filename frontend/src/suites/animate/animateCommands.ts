@@ -53,9 +53,9 @@ const hasSel = () => !!selLayer()
 
 registerCommands([
   // render
-  { id: 'anim.animate', scope: 'animate', label: 'Animate', icon: Clapperboard, placement: ['panel'], when: hasStart, run: () => void an().animate(false) },
+  { id: 'anim.animate', scope: 'animate', label: 'Make the clip ▶', icon: Clapperboard, placement: ['panel'], when: hasStart, run: () => void an().animate(false) },
   // D121: Ctrl+Enter is the Performance card's verb — Animate ▶ (image to video), Render clip ▶ (the stage clip), the final shot's next step
-  { id: 'anim.run', scope: 'animate', label: "Run the card's verb", hint: "Animate ▶, Render clip ▶ or the final shot's next step — the Performance card decides", icon: Clapperboard, keys: 'Ctrl+Enter', placement: ['panel'],
+  { id: 'anim.run', scope: 'animate', label: "Run the card's verb", hint: "Animate ▶, Render clip ▶ or the final shot's next step — the Process card decides", icon: Clapperboard, keys: 'Ctrl+Enter', placement: ['panel'],
     when: () => useSession.getState().ui.suite === 'animate' && cardOn(), run: () => { runCommand(cardCmd()) } },
   // review K95: Queue is the Image to video card's — on the Stage clip or the Final shot card Ctrl+Shift+Enter queued an image-to-video clip
   { id: 'anim.stage', scope: 'animate', label: 'Queue', hint: 'add to the queue and run it later — Run now in the Dock', icon: Layers, keys: 'Ctrl+Shift+Enter', placement: ['panel'],
@@ -72,8 +72,8 @@ registerCommands([
   // RC1 (D96, proto01_animate 28): the Graph — the For chip's shot's recipe over the viewer, in whichever mode is on
   // D121 (AW3): the Shot stepper's steps — each opens the level and card where the step's verb is (the foot); the frame's is stage.frame.make
   { id: 'anim.step.passes', scope: 'animate', label: 'The passes (Clay)', icon: Layers, placement: ['panel'], run: () => navigate({ suite: 'stage' }) },
-  { id: 'anim.step.clip', scope: 'animate', label: "The stage's clip (Performance · Stage clip)", icon: Clapperboard, placement: ['panel'], run: () => { useAnimRoute.getState().set('clip'); navigate({ suite: 'animate' }) } },
-  { id: 'anim.step.final', scope: 'animate', label: 'The final shot (Performance · Final shot)', icon: Layers, placement: ['panel'], run: () => { useAnimRoute.getState().set('final'); navigate({ suite: 'animate' }) } },
+  { id: 'anim.step.clip', scope: 'animate', label: "The stage's clip (Process · Stage clip)", icon: Clapperboard, placement: ['panel'], run: () => { useAnimRoute.getState().set('clip'); navigate({ suite: 'animate' }) } },
+  { id: 'anim.step.final', scope: 'animate', label: 'The final shot (Process · Final shot)', icon: Layers, placement: ['panel'], run: () => { useAnimRoute.getState().set('final'); navigate({ suite: 'animate' }) } },
   { id: 'anim.step.final.open', scope: 'animate', label: "The final's composition (Post)", icon: Film, placement: ['panel'],
     run: () => void Promise.all([import('../stage/finalShot'), import('../stage/stageStore')]).then(([m, s]) => {     // the stage's newest final with a composition, else the Final level as it is
       const id = s.useStage.getState().current?.id

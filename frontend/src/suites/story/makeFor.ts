@@ -90,9 +90,11 @@ export function boardDrop(p: DragPayload, node: string): { group: string | null;
 
 const toast = (text: string, kind: 'info' | 'error' = 'info') => useSession.getState().toast(text, kind)
 
-/** D125 (I1): Image › Make opened on a section of its column (the rail's tab, and the column scrolled there once it renders). */
-function landOn(suite: 'generate', section: string): void {
-  navigate({ suite, tab: section })
+/** D125 (I1): Image › Make opened on a section of its column (the rail's tab, and the column scrolled there once it renders). proto04_UI WF3:
+ *  World shows that column in Sketches — it had opened on whatever World showed last (an entity's Clay bench), the column out of sight. */
+export function landOn(suite: 'generate', section: string): void {
+  navigate({ suite, tab: section, layer: 'world' })
+  void import('../../ui2/world/worldStore').then((w) => { if (w.useWorld.getState().rail !== 'sketches' || w.useWorld.getState().mode !== 'make') w.useWorld.getState().setRail('sketches') })
   const go = (n: number) => { const el = document.getElementById(`gen-sec-${section}`); if (el) el.scrollIntoView({ block: 'start' }); else if (n) requestAnimationFrame(() => go(n - 1)) }
   requestAnimationFrame(() => go(20))
 }
@@ -126,7 +128,7 @@ export async function makeFrameFor(s: Shot, v: ShotVersion, nodeId?: string | nu
   // D186: Make is the prompt's alone (the stage still is Clay's); the chip in the column's head
   landOn('generate', 'prompt')
   const who = pre.subjects.length ? `; ${pre.subjects.length} subject${pre.subjects.length === 1 ? '' : 's'} from the speakers` : ''
-  toast(`Generate for ${forLabel(f)} — the results come back as its takes${who}${over.length ? ` (${over.join('; ')})` : ''}${pre.place ? '; the scene is its place' : ''}${refs ? `; ${refs} reference${refs === 1 ? '' : 's'} from the board` : ''}`)
+  toast(`Making the still of ${forLabel(f)} in World › Sketches — the pictures come back as its takes${who}${over.length ? ` (${over.join('; ')})` : ''}${pre.place ? '; the scene is its place' : ''}${refs ? `; ${refs} reference${refs === 1 ? '' : 's'} from the board` : ''}`)
 }
 
 /** Make clip ▸ Animate: the For chip set, the version's frame as the start, a Shot node's line as the motion. U0 (F29, FE#1): the shot's

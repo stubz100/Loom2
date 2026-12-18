@@ -7,10 +7,11 @@ import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
 import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
-import { registerCommands } from '../../frame/commands'
+import { registerCommands, type Command } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { processShown, useClay } from './clayStore'
 import { useLevel } from '../levels/levelStore'
+import { ready, starterTiles, type StarterKind } from './starters'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
@@ -34,10 +35,16 @@ const hasKeys = (): boolean => (useStory.getState().shotVersion()?.keys.length ?
 async function fromKeys(kind: 'from_keys' | 'from_keys_depth'): Promise<void> {
   const v = useStory.getState().shotVersion(), s = useStory.getState().shot()
   if (!v || !s) return
-  if (v.draft_graph_id && !(await askConfirm({ title: 'Make the draft from the keys?', text: "The shot's draft becomes a new one made from its keys — the one it has now stays among the project's graphs (Library).", okLabel: 'Make it' }))) return
-  await d().newDraft(kind)
   await useClay.getState().openShot(s.id, 'draft')
+  await d().newDraft(kind, false, !!v.draft_graph_id)                              // D260: beside the draft's ways when it has one, never in its place
 }
+
+/** D260 (proto04_UI UQ3): the open shot has a draft — a starter adds a way beside it. */
+const hasDraft = (): boolean => open() && !!useStory.getState().shotVersion()?.draft_graph_id && useStory.getState().shotVersion()?.state === 'open'
+const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v).find((t) => t.kind === kind) : undefined }
+const addWay = (kind: StarterKind, label: string, icon: typeof Network): Command => ({ id: `clay.draft.add.${kind}`, scope: 'clay', label, icon, placement: ['panel'],
+  when: () => hasDraft() && !!tileOf(kind) && ready(tileOf(kind)!), hint: `${tileOf(kind)?.makes ?? ''} — beside the draft's nodes; Use as the graph's output picks the one Post reads`,
+  run: () => void (kind === 'from_keys' || kind === 'from_keys_depth' ? fromKeys(kind) : d().newDraft(kind, false, true)) })
 
 registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
@@ -69,6 +76,14 @@ registerCommands([
     run: () => void fromKeys('from_keys_depth') },
   { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
+  // D260: *＋ Add a way ▾* — each starter beside a draft that has nodes (Empty has nothing to add)
+  addWay('one_pass', 'One pass', Network), addWay('from_still', 'From a still', Film), addWay('from_sketch', 'From a sketch', PenLine),
+  addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('layered', 'Layered', Layers),
+  // D259: the still a starter needs, picked from the Bin (the Dock's drawer: a tile's corner button or a double-click)
+  { id: 'clay.still.fromBin', scope: 'clay', label: 'A still from the Bin…', icon: FolderOpen, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion(),
+    hint: "pick a picture of the Bin: it becomes the shot's still (marked as not of its clay)",
+    run: () => { useSession.getState().setUi({ dockTab: 'bin', dockOpen: true, pick: { verb: 'shot.still', cmd: 'clay.still.fromBin', label: `The still of ${useStory.getState().shot()?.name ?? 'the shot'}` } })
+      useSession.getState().toast('Pick a picture in the Bin below (its corner button, or double-click)', 'info') } },
   { id: 'clay.draft.new', scope: 'clay', label: 'Empty', icon: SquarePlus, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "a draft with no nodes — add them in the node editor", run: () => void d().newDraft('empty') },
   { id: 'clay.draft.run', scope: 'clay', label: 'Render the stale', icon: Play, placement: ['panel'], when: () => drafting(),

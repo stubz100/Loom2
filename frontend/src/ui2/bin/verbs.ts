@@ -10,6 +10,8 @@ import { askText, useSession } from '../../store/session'
 import { addToCastMenu, madeFor } from '../../suites/story/addToCast'
 import { castPropMenu } from '../../suites/story/castProp'
 import { profilesForMentions } from '../../suites/story/storyStore'
+import { processShown, useClay } from '../clay/clayStore'
+import { clipOf, giveToShot, keyPicture, material, openShot, shotsFrom } from '../forShot'
 
 /** A verb of where you are: a menu entry that is also the double-click; a pick names one by `id` (session.ui.pick). */
 export interface Verb { id: string; label: string; run: () => void }
@@ -38,16 +40,36 @@ function onStage(kind: 'plane' | 'set' | 'mesh', id: string): void {
  *  verbs are the Bin's (Restore, Delete permanently…). */
 export function verbsHere(a: Asset, suite: string): Verb[] {
   if (a.trashed_at) return []
-  if (a.kind === 'video') return [{ id: 'play', label: 'Play in Clay › Process', run: () => playClip(a) }]
+  const process = processShown()                                                             // K3d: Process only while Settings shows it
+  const open = openShot(), name = open?.shot.name ?? ''
+  if (a.kind === 'video') {
+    const clip = clipOf(a)
+    return [...(open && clip ? [{ id: 'shot.clip', label: `The clip of ${name}`, run: () => void giveToShot(open.shot.id, open.version.id, 'clip', clip, name) }] : []),   // D259
+      ...(process ? [{ id: 'play', label: 'Play in Clay › Process', run: () => playClip(a) }] : [])]
+  }
   if (a.kind === 'mesh') return suite === 'stage' ? [{ id: 'stage.mesh', label: 'Add to the stage (a 3D model)', run: () => onStage('mesh', a.id) }] : []
   if (a.kind !== 'image') return []
   const layer: Verb[] = suite === 'edit' && editPresence.hasDoc ? [{ id: 'edit.layer', label: 'Add as a layer', run: () => addLayer(a.id) }] : []
   const stage: Verb[] = suite === 'stage' ? [{ id: 'stage.plane', label: 'Add to the stage (image plane)', run: () => onStage('plane', a.id) },
     { id: 'stage.set', label: 'Add to the stage (a set from this image)', run: () => onStage('set', a.id) }] : []
+  // D259 (proto04_UI WF2): the shot's still in place of Process's start frame (hidden by default); Process's two kept while it is shown
+  const still: Verb[] = open ? [{ id: 'shot.still', label: `The still of ${name}`, run: () => void giveToShot(open.shot.id, open.version.id, 'image', a.id, name) }] : []
   const rest: Verb[] = [{ id: 'reference', label: 'Use as a reference (Make)', run: () => asReference(a.id) }, { id: 'edit.open', label: 'Open in Edit', run: () => openInEdit(a.id) },
-    { id: 'start', label: 'Set as the start frame (Clay › Process)', run: () => asStart(a.id) }, { id: 'end', label: 'Use as the end frame (Clay › Process)', run: () => asEnd(a.id) }]
-  const first = suite === 'animate' || suite === 'stage' ? rest[2] : suite === 'generate' ? rest[0] : null
+    ...still, ...(process ? [{ id: 'start', label: 'Set as the start frame (Clay › Process)', run: () => asStart(a.id) }, { id: 'end', label: 'Use as the end frame (Clay › Process)', run: () => asEnd(a.id) }] : [])]
+  const inProcess = process && useClay.getState().mode === 'process'                       // Process open: its start frame, as before
+  const first = suite === 'animate' || suite === 'stage' ? rest.find((v) => v.id === (inProcess ? 'start' : 'shot.still')) ?? null : suite === 'generate' ? rest[0] : null
   return [...layer, ...stage, ...(first ? [first] : []), ...rest.filter((x) => x !== first)]
+}
+
+/** D259: verbs a pick may ask for that no place puts first (a picture or a clip of the project → a new shot from it; *A shot from a
+ *  picture…*). Not in the drawer's menu: *For a shot ▸* holds them there. */
+export function pickVerbs(a: Asset): Verb[] {
+  const m = material([a])[0]
+  if (!m) return []
+  const open = openShot()
+  const keys: Verb[] = open && m.kind === 'image' ? (open.version.keys ?? []).map((k) => ({ id: `shot.key:${k.id}`, label: `The picture of the key at frame ${k.frame}`,
+    run: () => void keyPicture(open.shot.id, open.version.id, k.id, k.frame, a.id) })) : []          // a key's *A picture from the Bin…*
+  return [{ id: 'shot.new', label: 'A new shot from it', run: () => void shotsFrom([m], open?.shot.owner_node ?? null) }, ...keys]
 }
 
 /** A picture becomes the hero of a new World entity, which World then opens (D157: World holds Characters · Props · Places). */

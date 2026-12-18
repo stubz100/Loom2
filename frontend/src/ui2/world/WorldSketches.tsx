@@ -15,6 +15,7 @@ import { GenerateColumn } from '../../suites/generate/GenerateColumn'
 import { BinGrid } from '../bin/BinGrid'
 import { useSketches } from './sketches'
 import type { Asset } from '../../api/types'
+import { forShotMenu } from '../forShot'
 import '../../suites/generate/generate.css'
 import '../bin/bin.css'
 
@@ -22,6 +23,9 @@ const SketchMotion = lazy(() => import('../../suites/animate/AnimateSuite').then
 const SketchMotionFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.SketchMotionFoot })))
 
 const MENU: MenuItem[] = [{ cmd: 'world.sketch.character' }, { cmd: 'world.sketch.prop' }, { cmd: 'world.sketch.place' }, { sep: true }, { cmd: 'world.sketch.trash' }]
+/** D259: a sketch into a shot too (*For a shot ▸*), and into Edit (WF4: the Bin's picture verbs were missing here). */
+const sketchMenu = (a: Asset): MenuItem[] => { const shot = forShotMenu([a])
+  return [{ label: 'Open in Edit', run: () => void import('./editAnywhere').then((m) => m.editAnywhere(a.id)) }, ...(shot ? [shot] : []), { sep: true }, ...MENU] }
 
 // B2a's *From a stage* foot is gone (D186): a still of a stage is made in Clay's *Still* section, beside the scene it renders
 /** RG1 (D187 Q1, D188): the framings a hand or the feet are sketched with — a chip fills the framing words with the reference's sentence and
@@ -58,7 +62,7 @@ export function SketchColumn() {
         <button type="button" className={what === 'pictures' ? 'active' : ''} aria-pressed={what === 'pictures'} onClick={() => setWhat('pictures')}>Pictures</button>
         <button type="button" className={what === 'motion' ? 'active' : ''} aria-pressed={what === 'motion'} onClick={() => setWhat('motion')}
           title="Image to video from any picture — a mood test, no shot's (a shot's clips start from its clay, in Clay's Process)">Motion test</button>
-        <Help text="A motion test makes a clip from any picture — a sketch, a reference — to try a mood; it lands here, in the Sketches, and is no shot's take. Inside a shot every clip starts from the shot's clay (Clay › Process)." />
+        <Help text="A motion test makes a clip from any picture — a sketch, a reference — to try a mood; it lands here, in the Sketches, and is no shot's take until you give it to one (right-click ▸ For a shot)." />
       </div>
       {what === 'pictures' ? <>
         <SketchFramings />
@@ -85,7 +89,7 @@ export function SketchCentre() {
       <div className="w-bin-head"><span className="w-path">bin/world/sketches</span><span className="spacer" /><CommandButton id="world.ideas.fold" text /></div>
       {items.length ? <BinGrid items={items} keyOf={keyOf} onEnd={more} render={(a) => (   /* B4: windowed, a page at a time — every free thing lives here */
         <button className={`w-tile${selected === a.id ? ' selected' : ''}`} data-id={a.id} title={a.prompt_text ?? ''} onClick={() => useSketches.getState().select(a.id)}
-          onContextMenu={(e) => { useSketches.getState().select(a.id); showMenu(e, MENU) }}>
+          onContextMenu={(e) => { useSketches.getState().select(a.id); showMenu(e, sketchMenu(a)) }}>
           <img src={api.thumbUrl(a.id, 256)} alt="" draggable={false} />
         </button>)} />
         : <div className="w-empty">{loading ? 'Reading the sketches…' : 'No sketches yet'}</div>}

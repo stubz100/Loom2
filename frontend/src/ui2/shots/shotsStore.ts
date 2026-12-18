@@ -15,7 +15,7 @@ import { levelHash, useLevel } from '../levels/levelStore'
 export type ShotLevel = 'flow' | 'clay' | 'performance' | 'final'
 /** U4d (G13): the picture the header's words are shown for. */
 export type WordsFor = 'still' | 'plate' | 'performance'
-export const LEVELS: { id: ShotLevel; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'clay', label: 'Clay' }, { id: 'performance', label: 'Performance' }, { id: 'final', label: 'Final' }]
+export const LEVELS: { id: ShotLevel; label: string }[] = [{ id: 'flow', label: 'Flow' }, { id: 'clay', label: 'Clay' }, { id: 'performance', label: 'Draft' }, { id: 'final', label: 'Post' }]
 
 /** The hash's Shots place: #shots/<shot>/<level> (its parts optional). */
 export function placeOfHash(hash: string): { shot: string | null; level: ShotLevel; inside?: boolean; part?: 'draft' | 'post'; groups?: string[] } | null {
@@ -213,7 +213,7 @@ export const useShots = create<ShotsState>()((set, get) => ({
   setLevel: (level) => {
     opens++                                                             // e2e 2026-11-08: a level picked counts as a place chosen, as an open does
     if (level === 'final') { const sid = useStory.getState().shotId; if (sid) void import('../post/postStore').then((m) => m.openPost(sid)); return }   // PO0 (D204): the shot's Post
-    if (level !== 'flow') { void openInClay(level === 'performance' ? 'process' : 'scene'); return }   // RS4: Clay's bench, in its mode
+    if (level !== 'flow') { void openInClay(level === 'performance' ? 'draft' : 'scene'); return }   // RS4: Clay's bench, in its mode; proto04_UI WF2: the old Performance level is Draft
     set({ level })
     navigate(suiteOf(level))
     writeHash(useStory.getState().shotId, level)

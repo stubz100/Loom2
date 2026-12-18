@@ -223,7 +223,7 @@ registerCommands([
   { id: 'stage.lineup.send', scope: 'stage', label: 'Send to a new stage…', icon: Plus, placement: ['panel'], hint: "the line-up's figures and props, where they stand, in a stage of their own",
     when: () => st().current?.purpose === 'lineup', run: () => void st().sendLineup(null) },
   { id: 'stage.lineup.pose', scope: 'stage', label: 'Stand them all', icon: PersonStanding, placement: ['panel'], when: () => st().current?.purpose === 'lineup', run: () => st().poseAll('stand') },
-  { id: 'stage.object.prototype', scope: 'stage', label: 'Prototype ▸ a draft entity', icon: FlaskConical, placement: ['inspector', 'context'],
+  { id: 'stage.object.prototype', scope: 'stage', label: 'Make an entity from it…', icon: FlaskConical, placement: ['inspector', 'context'],
     hint: "a draft character (its body and shell) or prop (its model and height) in World, with Clay's view of it as its hero",
     when: () => { const o = sel(); return !!o && !o.profile_id && (o.kind === 'mannequin' || (o.kind === 'mesh' && !!o.asset_id)) && !!viewport.snapshot },
     run: () => void st().prototypeObject(st().selected!) },
@@ -235,7 +235,7 @@ registerCommands([
   { id: 'stage.object.freeCopy', scope: 'stage', label: 'Make a free copy', icon: Copy, placement: ['inspector', 'context'], hint: "beside it, free of World: its body and shell (or its model and height, or a set's faces) as they are now, to experiment with",
     when: () => !!sel()?.profile_id && (sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' || (sel()?.kind === 'set' && sel()?.preset === 'built')), run: () => st().freeCopy(st().selected!) },
   // CW7 (02 §9): a picture set becomes a Cast place — the picture its set picture, its set built from it
-  { id: 'stage.set.toPlace', scope: 'stage', label: 'Make it a World place…', icon: MapPin, placement: ['inspector', 'context'],
+  { id: 'stage.set.toPlace', scope: 'stage', label: 'Make a place from it…', icon: MapPin, placement: ['inspector', 'context'],
     hint: "a World place with this set's picture as its set picture, and Build the set ▶ on it: a room, a corridor or a street fitted to the picture",
     when: () => sel()?.kind === 'set' && sel()?.preset === 'image' && !!sel()?.plate_asset_id, run: () => void st().setToPlace(st().selected!) },
   { id: 'stage.figure.openInCast', scope: 'stage', label: 'Edit in World', icon: UserRound, placement: ['inspector', 'context'], when: () => !!sel()?.profile_id,

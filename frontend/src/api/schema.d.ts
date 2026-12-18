@@ -4055,6 +4055,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/flow/shots/from": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flow Shots From
+         * @description D259: *A new shot from it* (one item) and *Shots from these, in order* (several): the storyboard then plays them.
+         */
+        post: operations["flow_shots_from_story_flow_shots_from_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/flow/validate": {
         parameters: {
             query?: never;
@@ -9353,6 +9373,11 @@ export interface components {
         };
         /** DraftBody */
         DraftBody: {
+            /**
+             * Add
+             * @default false
+             */
+            add?: boolean;
             /** Graph Id */
             graph_id?: string | null;
             /**
@@ -14901,6 +14926,16 @@ export interface components {
             /** Items */
             items: components["schemas"]["MatchShot"][];
         };
+        /** MaterialItem */
+        MaterialItem: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "clip";
+        };
         /** MatteBody */
         MatteBody: {
             /** Stray Cover */
@@ -19820,6 +19855,12 @@ export interface components {
             frame_asset_id?: string | null;
             /** Name */
             name: string;
+            /**
+             * Source
+             * @default made
+             * @enum {string}
+             */
+            source?: "made" | "bin";
             /** Stage Id */
             stage_id?: string | null;
         };
@@ -19907,8 +19948,9 @@ export interface components {
         };
         /**
          * ShotKeyPicture
-         * @description D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); `stamp` the
-         *     key's clay stamp it was made from (a key taken again since leaves it behind its clay).
+         * @description D246 (KY2): a picture of a shot key — drawn from its passes by the Still's model (`drawn`) or saved from Edit (`edited`); D259: a
+         *     picture of the Bin given to it (`bin`, not of its clay); `stamp` the key's clay stamp it was made from (a key taken again since leaves it
+         *     behind its clay).
          */
         ShotKeyPicture: {
             /** Asset Id */
@@ -19918,7 +19960,7 @@ export interface components {
              * @default drawn
              * @enum {string}
              */
-            kind: "drawn" | "edited";
+            kind: "drawn" | "edited" | "bin";
             /** Made At */
             made_at: string;
             /**
@@ -19936,6 +19978,11 @@ export interface components {
              * @default false
              */
             edited?: boolean;
+            /**
+             * From Bin
+             * @default false
+             */
+            from_bin?: boolean;
         };
         /** ShotKeySeed */
         ShotKeySeed: {
@@ -20123,6 +20170,12 @@ export interface components {
              * @enum {string}
              */
             kind: "image" | "clip";
+            /**
+             * Source
+             * @default made
+             * @enum {string}
+             */
+            source: "made" | "bin";
         };
         /**
          * ShotTemplate
@@ -20227,6 +20280,25 @@ export interface components {
              * @default
              */
             words: string;
+        };
+        /**
+         * ShotsFromBody
+         * @description D259 (proto04_UI UQ2, 04 §2.3): *Shots from these, in order* — one new shot per picture or clip, each in a scene of its own (as
+         *     *New shot*), the picture its still or the clip its clip, marked as brought from the Bin.
+         */
+        ShotsFromBody: {
+            /**
+             * After
+             * @description the node the first one follows (each next one follows the one before); none: a chain of their own
+             */
+            after?: string | null;
+            /** Items */
+            items: components["schemas"]["MaterialItem"][];
+        };
+        /** ShotsFromOut */
+        ShotsFromOut: {
+            /** Items */
+            items: components["schemas"]["FlowNode"][];
         };
         /** ShuttingDown */
         ShuttingDown: {
@@ -21411,6 +21483,12 @@ export interface components {
              * @enum {string}
              */
             kind: "image" | "clip";
+            /**
+             * Source
+             * @default made
+             * @enum {string}
+             */
+            source?: "made" | "bin";
             /** Use */
             use?: boolean | null;
         };
@@ -30496,6 +30574,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlowNode"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    flow_shots_from_story_flow_shots_from_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShotsFromBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShotsFromOut"];
                 };
             };
             /** @description Validation Error */

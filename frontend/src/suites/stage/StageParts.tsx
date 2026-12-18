@@ -1324,9 +1324,11 @@ function Timeline() {
       { label: 'Take it again', run: () => void st().takeShotKey(sk.id) }, sep,
       { label: sk.picture ? 'Draw it again ▶' : 'Draw it ▶', run: () => void st().drawShotKeys([sk.id]) },   // KY2: the Still's model and form
       { label: 'Edit the key…', run: () => void st().editShotKey(sk.id) },
+      { label: 'A picture from the Bin…', run: () => { useSession.getState().setUi({ dockTab: 'bin', dockOpen: true, pick: { verb: `shot.key:${sk.id}`, cmd: 'clay.still.fromBin', label: `The picture of the key at frame ${f}` } })   // D259
+        useSession.getState().toast('Pick a picture in the Bin below (its corner button, or double-click)', 'info') } },
       ...(lineShot && keyVersion ? [sep, ...strengthItems(lineShot.id, keyVersion.id, sk, sk.frame === kr0, 'the clip\'s or the pass\'s')] : []),   // D252
       ...(sk.pictures.length ? [{ label: 'Its pictures', items: [{ label: 'Its clay', checked: !sk.picture, run: () => void st().useShotKeyPicture(sk.id, null) },
-        ...sk.pictures.map((pic, n) => ({ label: `${n + 1} · ${pic.kind}${pic.stamp !== sk.stamp ? ' (of the clay before)' : ''}`, checked: sk.picture === pic.asset_id, run: () => void st().useShotKeyPicture(sk.id, pic.asset_id) }))] }] : []),
+        ...sk.pictures.map((pic, n) => ({ label: `${n + 1} · ${pic.kind === 'bin' ? 'from the Bin' : pic.kind}${pic.stamp !== sk.stamp ? ' (of the clay before)' : ''}`, checked: sk.picture === pic.asset_id, run: () => void st().useShotKeyPicture(sk.id, pic.asset_id) }))] }] : []),
       sep, { label: 'Remove this shot key…', danger: true, run: () => void removeShotKeys([sk.id], `the shot key at frame ${f}`) }])
   }
   const keyMenu = (e: React.MouseEvent, r: string, f: number) => {
@@ -1355,7 +1357,7 @@ function Timeline() {
             onClick={() => { st().setPlaying(false); st().setFrame(sk.frame) }} onContextMenu={(e) => { e.preventDefault(); shotKeyMenu(e, sk.frame) }}>
             {(() => { const pic = keyPicture(sk)
               return <>{pic.asset ? <img src={api.thumbUrl(pic.asset)} alt={`the key at frame ${sk.frame} (${pic.kind})`} loading="lazy" /> : <span className="none">no clay pass</span>}
-                <span className="cap" data-kind={pic.kind}>{sk.frame} · {pic.kind}{sk.strength != null && sk.frame !== kr0 ? ` · ${sk.strength}` : ''}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : pic.behind ? ' · draw again' : ''}</span></> })()}
+                <span className="cap" data-kind={pic.kind}>{sk.frame} · {pic.kind === 'bin' ? 'from the Bin' : pic.kind}{sk.strength != null && sk.frame !== kr0 ? ` · ${sk.strength}` : ''}{keyStates[i] === 'stale' ? ' · out of date' : keyStates[i] === 'outside' ? ' · outside' : pic.behind ? ' · draw again' : ''}</span></> })()}
           </button>
         ))}
       </div>}

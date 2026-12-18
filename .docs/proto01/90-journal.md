@@ -20490,3 +20490,43 @@ disk): D256's pass — the swing 113–119 dropped, A ends on 112, B starts on 1
 cut — a two-frame dissolve 117–118 (ghosts of both shots, ×24 and ×40) dropped, A ends on 116, B starts on 119. Tests: a hard cut, a swing,
 a long move. No GPU job.
 
+## 2026-12-18 16:59 — proto04_UI: a workflow review — WF1–WF26, the proposal WD0–WD6, UQ1–UQ8
+
+The author: "the UI is still not coherent … focus on workflow — how would someone use the application … the more ways someone can create an
+end result the better". Written up in `.docs/proto04_UI` 00–05, nothing built or decided. Method: the code of the shell, every layer, the
+menus and the routes between places; two throwaway Playwright specs on the e2e build (fake engine), deleted after — an empty project through
+the seven places, then a seeded one (Mara, Joe, The quay, Lantern, three shots) through every workspace, every kind of thing's right-click,
+Story's routes out, the Dock and the search, and a dump of the 829 registered commands; 54 screenshots in `proto04_UI/img`. Found: the
+diversity is in the code and hidden in the UI — *Make frame in Image* lands on whatever World last showed (WF3), the routes into Process
+land on Draft when it is hidden and *Animate from an image* points at a menu entry the Bin does not have (WF2), a picture has 16 verbs in the
+Bin, 11 in an entity's bin, 4 in Sketches and 22 in the Dock (WF4), a picture cannot start a shot (WF5, D197 §4), 20 commands name Image,
+Animate or Performance (WF6), the tabs run World · Clay · Post · Frames · Story · Episode · Bin on keys 1 2 3 7 4 5 6 (WF7), the beats
+commands have no place since D255 (WF21). Proposed: one menu per kind of thing, starter tiles with their needs, pictures and clips into
+shots, a Start sheet, the search across places, a route test per way in. Questions UQ1–UQ8 (UQ2 revisits D197 §4, UQ3 touches D205).
+No GPU job.
+
+
+
+## 2026-12-18 21:51 — proto04_UI: D259 + D260 and WD0's doors — a picture starts a shot, starters add, the Process routes re-pointed
+
+The author answered UQ2 ("Yes, but I don't think it's in yet") → **D259**: a shot may start from a picture or clip that is not of its clay; and
+UQ3, once reworded (a shot's Draft is one graph that already holds branches, takes and an output — the gap was the door) → **D260**: a starter
+adds beside the draft's nodes, never replaces it. Built:
+- **Server:** a take and a key picture carry where they came from (`ShotTake.source` "made" | "bin", `ShotKeyPicture.kind` "bin");
+  `POST /story/flow/shots/from` makes one shot per picture or clip in order (each in a scene of its own, after `after`, else at the route's
+  end), the item its still or clip; `POST …/draft` with `add` puts a starter's nodes under the draft's (`nodegraph/edit.add_beside`: taken ids
+  renamed, wires followed, the output kept).
+- **For a shot ▸** (`ui2/forShot.ts`) on a picture or clip in the Bin, an entity's bin, Sketches and the Dock: the still of the open shot, a
+  picture of one of its keys, its clip, a new shot from it; several → *N shots from these, in order*. A key's *A picture from the Bin…*; Clay's
+  *A still from the Bin…*; *Animate from an image* is *A shot from a picture…* (a pick). Story's ledger has a *still* row (*from the Bin — not
+  of its clay*). Imported footage has no clip record, so the clip verbs show only on clips loom2 made (open).
+- **Draft:** the starters as tiles with their needs (✓ / ✗ and the button that gets one); **＋ Add a way ▾** at the foot; *From keys* adds.
+- **WD0:** the Dock's Process verbs only while Settings shows Process; *Make frame in Image* → *Make the still from words* (World › Sketches);
+  *Make clip in Animate* → Clay › Draft; Story's Draft / Post levels; the 20 stale labels; Episode's, Post's, Sketches' texts; one name for an
+  entity from a picture; *A shot from another camera*, *The picture from another angle…*; Clay with no shot lists the shots (the stray
+  Properties strip gone); toasts say *at the draft size*. The command audit fails on a retired place name in a label or hint.
+
+Offline 1211 passed (4 new: `test_material_shots_wd2.py`); Vitest 1012 (starters, forShot, the audit's check); lint and build clean;
+agents_check and exposure_audit clean; e2e 146/146 — one new scenario (a picture starts a shot), five updated for the re-pointed routes (the
+first full run had them fail on the old Process landings and *From keys*' replace dialog; rerun alone, all pass). Screenshots
+`.docs/proto04_UI/img/90–95`. Open: WF1, WF4 (rest), WF7–WF10, WF15, WF17–WF19, WF21–WF24, WF26; UQ1, UQ4–UQ8. No GPU job; nothing committed.

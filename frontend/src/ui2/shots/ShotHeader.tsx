@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import type { MenuItem } from '../../frame/commands'
+import { stillFromBin } from '../forShot'
 import { Help } from '../../frame/Help'
 import { navigate } from '../../frame/router'
 import { useStory } from '../../suites/story/storyStore'
@@ -61,7 +62,7 @@ function PerformanceRow({ v }: { v: ShotVersion }) {
   return (
     <span className="s-ledger" data-testid="shots-row-performance" data-method={method}>
       <span className="w-val">{METHOD_LABEL[method]} · {take}{owed?.queued ? ` · ${owed.queued} owed` : ''}</span>
-      <button className="link" onClick={() => useShots.getState().setLevel('performance')} title="Clay's Process: the method, the takes, the clips">takes ▸</button>
+      <button className="link" onClick={() => useShots.getState().setLevel('performance')} title="The shot's Draft in Clay: its starter, its ways, the takes">open in Draft ▸</button>
     </span>
   )
 }
@@ -78,7 +79,7 @@ function FinalRow({ s, v }: { s: Shot; v: ShotVersion }) {
   return (
     <span className="s-ledger" data-testid="shots-row-final" data-state={marked ? 'marked' : rendered ? 'rendered' : f ? 'made' : 'none'}>
       <span className="w-val">{fact} · {marked ? 'marked final ✓' : 'not marked'}</span>
-      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "The shot's Post: the composition's layers, blends and mattes; Render the finished shot ▶, Mark final" : "Post — Clay's Process makes the shot's draft first"}>{f ? 'open in Post ▸' : 'Post ▸'}</button>
+      <button className="link" onClick={() => useShots.getState().setLevel('final')} title={f ? "The shot's Post: the composition's layers, blends and mattes; Render the finished shot ▶, Mark final" : "Post — Clay › Draft makes the shot's draft first"}>{f ? 'open in Post ▸' : 'Post ▸'}</button>
     </span>
   )
 }
@@ -126,9 +127,11 @@ export function ShotHeader() {
           </button>)) : <span className="w-val">nobody yet</span>}
         </span>
       </div>}
-      {v.stage_id && <div className="w-field"><span>performance <Help text="How the moving picture is made — the method, the take in use and what the final still owes. Clay's Process sets and makes them." /></span>
+      <div className="w-field"><span>still <Help text="The shot's one picture a clip can start from (Draft's From a still). Made from its clay in Clay › Still, from words, or any picture of the Bin given to it (right-click ▸ For a shot)." /></span>
+        <span className="w-val" data-testid="shots-still" data-from={stillFromBin(v) ? 'bin' : v.frame_asset_id ? 'made' : 'none'}>{!v.frame_asset_id ? 'none yet' : stillFromBin(v) ? 'from the Bin — not of its clay' : 'made for it'}</span></div>
+      {v.stage_id && <div className="w-field"><span>draft <Help text="How the moving picture is made — the method, the take in use and what the final still owes. Clay › Draft makes it." /></span>
         <PerformanceRow v={v} /></div>}
-      {v.stage_id && <div className="w-field"><span>final <Help text="The shot's Post — its layers, its assembly, its render — and whether the shot is marked final (the Flow and the Episode bind its clip). Post marks it." /></span>
+      {v.stage_id && <div className="w-field"><span>post <Help text="The shot's Post — its layers, its assembly, its render — and whether the shot is marked final (the Flow and the Episode bind its clip). Post marks it." /></span>
         <FinalRow s={s} v={v} /></div>}
       {v.stage_id && <div className="w-field"><span>animatic <Help text="The scene's lit clay through the shot's camera, recorded in Clay's Record mode. Stale: the scene changed since it was recorded." /></span>
         <AnimaticRow a={v.animatic ?? null} stage={stage ? { id: stage.id, revision: stage.revision } : null} open={v.state === 'open'} /></div>}

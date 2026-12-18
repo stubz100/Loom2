@@ -26,6 +26,7 @@ import { framesOf, keysOf, nodeValueAt } from './nodeKeys'
 import { gapsOf, joinGapWords } from './gapWords'
 import { sketchOf, useStage } from '../../suites/stage/stageStore'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
+import { AddWayButton } from './StarterTiles'
 import './draft.css'
 
 const minutes = (s: number) => `≈ ${Math.max(1, Math.round(s / 60))} min`
@@ -70,9 +71,11 @@ export function DraftStack() {
 /** The foot: Render the stale ▶ with what the plan says it costs, Stop while it runs. */
 export function DraftFoot() {
   const plan = useG()((x) => x.plan)
+  const role = useG()((x) => x.role)
   const w = draftWork(plan)
   return (
     <div className="s-foot d-foot" data-testid="draft-foot">
+      {role === 'draft' && !w.running && <AddWayButton />}
       {w.running ? <><span className="hint" data-testid="draft-running">making {plan?.node ?? '…'}</span><CommandButton id="clay.draft.stop" text /></>
         : <CommandButton id="clay.draft.run" text label={w.owed ? `Render the stale ▶ · ${w.owed} node${w.owed === 1 ? '' : 's'}${plan?.seconds ? ` · ${minutes(plan.seconds)} on the GPU` : ''}` : 'Render the stale ▶'} />}
     </div>

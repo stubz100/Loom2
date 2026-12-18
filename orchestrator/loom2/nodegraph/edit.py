@@ -101,3 +101,32 @@ def pack(g: Graph, path: list[str], ids: list[str], name: str) -> tuple[Graph, s
     rest = [n for n in here.nodes if n.id not in chosen]
     here.nodes = [*rest[:first], group, *rest[first:]]
     return Graph.model_validate(g.model_dump()), gid
+
+
+ROW_GAP = 320.0                                   # D260: the space between the draft's lowest node and a way added under it
+
+
+def add_beside(g: Graph, nodes: list[Node], prefix: str) -> tuple[Graph, list[str]]:
+    """D260 (proto04_UI UQ3): a starter's nodes added to a draft that has nodes, as a branch of their own under the ones there — each id
+    the draft already uses renamed (`<prefix>_<id>`, its wires followed), each node moved below the lowest one (a node laid out by depth
+    keeps no place: it lands at the new row's left). The existing nodes and the graph's output are left as they are; an empty draft's
+    output becomes the added way's. Returns the graph and the added nodes' ids, in order."""
+    taken = {n.id for n in g.nodes}
+    names: dict[str, str] = {}
+    for n in nodes:
+        names[n.id] = _free(taken, f"{prefix}_{n.id}") if n.id in taken else _free(taken, n.id)
+    ys = [n.at[1] for n in g.nodes if n.at]
+    top = (max(ys) + ROW_GAP) if ys else (ROW_GAP if g.nodes else 0.0)
+    their = [n.at[1] for n in nodes if n.at]
+    shift = top - (min(their) if their else 0.0)
+    added: list[Node] = []
+    for n in nodes:
+        ins = {k: Ref(node=names.get(r.node, r.node), out=r.out) for k, r in n.inputs.items()}
+        at = [n.at[0], n.at[1] + shift] if n.at else [0.0, top]
+        added.append(n.model_copy(update={"id": names[n.id], "inputs": ins, "at": at}))
+    out = g.output
+    if out is None and not g.nodes:
+        from .starters import output_of
+        out = output_of(added)
+    ng = g.model_copy(update={"nodes": [*g.nodes, *added], "output": out})
+    return Graph.model_validate(ng.model_dump()), [n.id for n in added]

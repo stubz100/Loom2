@@ -14,7 +14,7 @@ import { BinTree } from './BinLayer'
 import { binMenu, gridKeys, useFileDrop } from './binMenus'
 import { BinTile } from './BinTile'
 import { FILTERS, shownItems, startBin, TILE, TRASH, useBin } from './binStore'
-import { verbsHere, type Verb } from './verbs'
+import { pickVerbs, verbsHere, type Verb } from './verbs'
 import './bin.css'
 
 const keyOf = (it: BinThing) => it.asset.id
@@ -52,7 +52,7 @@ export default function BinDrawer() {
   }, [pick])
   if (!project?.open) return <span className="meta">No project open.</span>
   const shown = shownItems({ items, query, filter })
-  const picked = (a: Asset): Verb | undefined => (pick ? verbsHere(a, suite).find((v) => v.id === pick.verb) : undefined)
+  const picked = (a: Asset): Verb | undefined => (pick ? [...verbsHere(a, suite), ...pickVerbs(a)].find((v) => v.id === pick.verb) : undefined)
   const PickIcon = pick ? command(pick.cmd)?.icon : undefined
   const double = (it: BinThing) => {
     if (it.asset.trashed_at) { useBin.getState().select(it.asset.id); runCommand('bin.item.restore'); return }   // D95: in the Trash, a double-click restores
@@ -72,7 +72,7 @@ export default function BinDrawer() {
           <span className="spacer" />
           {pick ? <span className="meta picking">picking for: {pick.label} <button type="button" className="quiet" aria-label="stop picking" title="Stop picking (the tiles' corner buttons go)" onClick={endPick}>✕</button></span>
             : inTrash ? <CommandButton id="bin.trash.empty" text className="quiet danger" />
-            : <><CommandButton id="bin.import" /><Help text={`Drag a tile to where it is used. Double-click: ${suite === 'stage' ? 'an image plane, a 3D model, or play' : suite === 'animate' ? 'the start frame, or play' : suite === 'edit' ? 'a layer' : 'a reference'}. Right-click: every verb.`} /></>}
+            : <><CommandButton id="bin.import" /><Help text={`Drag a tile to where it is used. Double-click: ${suite === 'stage' ? 'an image plane or a 3D model' : suite === 'animate' ? "the open shot's still" : suite === 'edit' ? 'a layer' : 'a reference'}. Right-click: every verb.`} /></>}
         </div>
         <div className="bin-grid-host" tabIndex={0} onKeyDown={(e) => gridKeys(e, cols)} onContextMenu={(e) => { if (pick && !(e.target as HTMLElement).closest('.w-tile')) { e.preventDefault(); endPick() } }}>
           {shown.length ? <BinGrid items={shown} keyOf={keyOf} min={TILE.drawer} gap={6} className="bin-grid" focus={focus} onCols={setCols} gridRef={(x) => { el.current = x }}

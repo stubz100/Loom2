@@ -110,7 +110,7 @@ registerCommands([
     placement: ['panel'], when: () => hasDoc() && framesOrigin() !== null, run: () => void putBack() },
   { id: 'edit.save', scope: 'edit', label: 'Save', icon: Save, keys: 'Ctrl+S', placement: ['panel', 'context'], when: hasDoc, hint: 'the document and a new version in the Bin, with lineage; unchanged since the last version: no second one', run: () => void ed().saveVersion() },
   // D95 (IM1, UX0 #8): a new camera angle of what is in Edit — Save makes (or keeps) its Catalogue version, the New angle sheet opens on it
-  { id: 'edit.ai.angle', scope: 'edit', label: 'New angle…', icon: Orbit, placement: ['panel'], when: hasDoc, hint: 'save, then the New angle sheet with this image as its source',
+  { id: 'edit.ai.angle', scope: 'edit', label: 'The picture from another angle…', icon: Orbit, placement: ['panel'], when: hasDoc, hint: 'save, then the New angle sheet with this image as its source',
     run: () => void ed().saveVersion().then((id) => { if (id) void import('../../frame/openWith').then((m) => m.openWith(id, { suite: 'generate', slot: 'angle' })) }) },
   { id: 'edit.saveForShot', scope: 'edit', label: 'Save and use as the Shot\'s frame', icon: Clapperboard, keys: 'Ctrl+Shift+S', placement: ['panel', 'context'], when: () => hasDoc() && !!useMakeFor.getState().generate,
     hint: 'Image is making for a Shot (the For chip): save, and the new version becomes that Shot version\'s frame', run: () => { const f = useMakeFor.getState().generate; if (f) void ed().saveVersion({ forShot: f }) } },

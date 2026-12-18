@@ -13,7 +13,7 @@ import { command, isEnabled, runCommand, type MenuItem } from '../../frame/comma
 import { showMenu } from '../../frame/ContextMenu'
 import { profileMenu } from '../../suites/story/storyCommands'
 import { useSession } from '../../store/session'
-import type { Profile } from '../../api/types'
+import type { Asset, Profile } from '../../api/types'
 import { navigate } from '../../frame/router'
 import { useStory, type ProfileClass } from '../../suites/story/storyStore'
 import { Part } from '../Part'
@@ -26,6 +26,10 @@ import { MOUTH } from './mouth'
 import './worldCommands'
 import './world.css'
 import { NoProject } from '../NoProject'
+import { forShotMenu } from '../forShot'
+
+/** D259: *For a shot ▸* on a picture of the entity's bin (a sep before it), none when it cannot go to a shot. */
+const forShotItems = (a: Asset): MenuItem[] => { const m = forShotMenu([a]); return m ? [{ sep: true }, m] : [] }
 
 // U3c: the editor loads on the first Edit (its Pixi code stays out of World until then); the voices block with its use.
 const Voices = lazy(() => import('../../suites/story/VoicesBlock').then((m) => ({ default: m.VoicesBlock })))
@@ -145,7 +149,7 @@ const OwnTile = memo(function OwnTile({ it }: { it: BinItem }) {
 const Tile = memo(function Tile({ it }: { it: BinItem }) {
   const sel = useWorld((s) => s.selected === it.asset.id)
   const badge = it.roles.map((r) => BADGE[r]).find(Boolean)
-  const menu = (): MenuItem[] => [{ cmd: 'world.mode.edit' }, { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
+  const menu = (): MenuItem[] => [{ cmd: 'world.mode.edit' }, ...forShotItems(it.asset), { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
     { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { cmd: 'world.creation.handPicture' }, { cmd: 'world.creation.feetPicture' }, { cmd: 'world.creation.setPicture' }, MOUTH_MENU, { sep: true }, { cmd: 'world.creation.trash' }, { cmd: 'world.creation.back' }]
   return (
     <button className={`w-tile${sel ? ' selected' : ''}`} data-id={it.asset.id} title={it.asset.prompt_text ?? ''} onClick={() => useWorld.getState().select(sel ? null : it.asset.id)}

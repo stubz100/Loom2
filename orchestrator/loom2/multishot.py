@@ -124,6 +124,64 @@ def piece_of(ws: Any, story: Any, sid: str, fps: int) -> Piece:
     return p
 
 
+FIGURE_M = 1.75                                   # a figure's height at scale 1 (the mannequin)
+SIZES = ((0.7, "wide shot"), (1.2, "full shot"), (2.0, "medium shot"), (3.5, "close shot"), (math.inf, "close-up"))   # the frame's height / the figure's
+
+
+def _size_word(fill: float) -> str:
+    """How much of the frame's height the figure fills → the shot size's word (D253)."""
+    ratio = fill
+    return next(w for limit, w in SIZES if ratio < limit)
+
+
+def framing_of(ws: Any, story: Any, sid: str, vid: str) -> str:
+    """D253: the shot's framing as its camera sees its main figure (the one nearest the frame's centre, named): the size from how much of the
+    frame it fills, the side from the camera against its facing (a figure faces +Z at yaw 0), a high or low angle past 20°. The scene as laid
+    out, not its animation. '' when the shot has no scene or camera."""
+    from .shot_prompt import _basis, screen_x
+    from .stages import StageStore
+    s = story.shot(sid)
+    v = s.version(vid) if s else None
+    stage = StageStore(ws).get(v.stage_id) if v is not None and v.stage_id else None
+    cam = next((c for c in stage.cameras if c.id == v.camera_id), None) if stage is not None else None
+    if cam is None:
+        return ""
+    aspect = stage.size.get("w", 16) / max(1, stage.size.get("h", 9))
+    tan_v = (cam.sensor_mm / aspect / 2) / max(1e-3, cam.focal_mm)
+    best: tuple[float, Any] | None = None
+    for o in stage.objects:
+        if not o.visible or o.kind != "mannequin":
+            continue
+        h = FIGURE_M * float(o.transform.scale[1] if len(o.transform.scale) > 1 else 1.0)
+        x = screen_x([o.transform.pos[0], o.transform.pos[1] + h * 0.55, o.transform.pos[2]], cam, aspect)
+        if x is not None and (best is None or abs(x) < best[0]):
+            best = (abs(x), o)
+    f, _, _ = _basis(cam)
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, f[1]))))
+    angle = " from above" if pitch < -20 else " from below" if pitch > 20 else ""
+    if best is None:                                                      # no figure in frame: the lens says it
+        return ("wide shot" if cam.focal_mm < 35 else "medium shot" if cam.focal_mm < 70 else "close shot") + angle
+    o = best[1]
+    h = FIGURE_M * float(o.transform.scale[1] if len(o.transform.scale) > 1 else 1.0)
+    centre = [o.transform.pos[0], o.transform.pos[1] + h * 0.55, o.transform.pos[2]]
+    d = math.dist(centre, list(cam.pos))
+    size = _size_word(h / max(1e-3, 2 * d * tan_v) if d > 0 else 1.0)
+    p = story.profile(o.profile_id) if o.profile_id else None
+    name = (p.name if p is not None else o.name) or "the figure"
+    yaw = math.radians(float(o.transform.rot[0]))
+    fx, fz = math.sin(yaw), math.cos(yaw)                                 # its facing
+    cx, cz = cam.pos[0] - o.transform.pos[0], cam.pos[2] - o.transform.pos[2]
+    n = math.hypot(cx, cz)
+    if n < 1e-6:
+        return size + angle
+    cx, cz = cx / n, cz / n
+    a = math.degrees(math.acos(max(-1.0, min(1.0, fx * cx + fz * cz))))   # 0: in front of it
+    side = "right" if (fz * cx - fx * cz) < 0 else "left"                 # its right is −X when it faces +Z
+    where = ("from the front" if a < 30 else f"three-quarter on {name}'s {side}" if a < 70 else f"from {name}'s {side} side" if a < 110
+             else f"three-quarter from behind {name}" if a < 150 else f"from behind {name}")
+    return f"{size}, {where}{angle}"
+
+
 def screenplay(ws: Any, story: Any, pieces: list[Piece]) -> str:
     """Q33 (d): the first shot's look and place once, then each shot's action — "Shot 1: … Cut to shot 2: …"."""
     head = ""
@@ -137,7 +195,11 @@ def screenplay(ws: Any, story: Any, pieces: list[Piece]) -> str:
     n = len(pieces)
     lines = [f"{n} shot{'s' if n != 1 else ''}." + (f" {head}" if head else "")]
     for i, p in enumerate(pieces):
-        lines.append(f"{'Shot 1' if i == 0 else f'Cut to shot {i + 1}'}: {p.action}")
+        try:
+            frame = framing_of(ws, story, p.shot_id, p.version) if ws is not None else ""
+        except Exception:                                                 # noqa: BLE001 — the words stay the author's to edit
+            frame = ""
+        lines.append(f"{'Shot 1' if i == 0 else f'Cut to shot {i + 1}'}{', ' + frame if frame else ''}: {p.action}")
     return " ".join(lines)
 
 

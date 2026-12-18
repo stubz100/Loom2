@@ -94,7 +94,7 @@ def test_the_plan_and_the_pass_cut_back(tmp_path: Path):
         (one,) = plan["passes"]
         w = one["window"]
         assert [p["shot_id"] for p in w["pieces"]] == [made[0][0], made[1][0]] and all(p["start_kind"] == "key" for p in w["pieces"])
-        assert w["screenplay"].startswith("2 shots.") and "Cut to shot 2:" in w["screenplay"]
+        assert w["screenplay"].startswith("2 shots.") and "Cut to shot 2, medium shot:" in w["screenplay"]   # D253: its framing (a new scene: no figure, the lens)
         n0 = w["pieces"][0]["frames"]
         assert one["recipe"]["start_asset"] == w["pieces"][0]["start_asset"]
         assert [(b["frame"], b["strength"]) for b in one["recipe"]["beats"]][:2] == [(w["pieces"][0]["inner"][0]["frame"], 0.6), (n0, 1.0)]
@@ -163,3 +163,28 @@ def test_the_clip_nodes_hold_each_keys_strength():
     prepared = {"start": "ast_k0", "end": None, "keys": {40: "ast_k40", 80: "ast_k80", 90: "ast_hand"}, "strengths": {40: 0.4}}
     r = k.recipe(p, ins, prepared, "full")
     assert [(b["frame"], b["strength"]) for b in r["beats"]] == [(40, 0.4), (80, p.key_strength), (90, p.key_strength)]
+
+
+def test_the_framing_words(monkeypatch):
+    """D253: each shot's framing as its camera sees its main figure — the size from the frame's height it fills, the side against its
+    facing (+Z at yaw 0, its right −X), a high angle; the figure named, no pronoun; no figure: the lens."""
+    import loom2.stages as stages
+    from loom2.multishot import framing_of
+    from loom2.stages import StageCamera, StageObject, Transform
+
+    def stage(cam, objs):
+        return SimpleNamespace(cameras=[cam], objects=objs, size={"w": 1920, "h": 1080})
+    fig = lambda yaw=0.0: StageObject(id="o1", kind="mannequin", name="Fig", profile_id="prf_1", transform=Transform(rot=[yaw, 0, 0]))
+    cases = [
+        (StageCamera(id="c", pos=[0, 1.4, 5.2], target=[0, 0.95, 0], focal_mm=35), [fig()], "wide shot, from the front"),
+        (StageCamera(id="c", pos=[-2.6, 1.5, 3.2], target=[0, 1.05, 0], focal_mm=45), [fig()], "full shot, three-quarter on Nora's right"),
+        (StageCamera(id="c", pos=[3.0, 1.4, 0.0], target=[0, 1.2, 0], focal_mm=85), [fig()], "close shot, from Nora's left side"),
+        (StageCamera(id="c", pos=[0, 1.4, -3.0], target=[0, 1.0, 0], focal_mm=50), [fig()], "medium shot, from behind Nora"),
+        (StageCamera(id="c", pos=[0, 6.0, 2.0], target=[0, 0.5, 0], focal_mm=24), [fig()], "wide shot, from the front from above"),
+        (StageCamera(id="c", pos=[0, 1.4, 5.2], target=[0, 0.95, 0], focal_mm=85), [], "close shot"),
+    ]
+    for cam, objs, want in cases:
+        monkeypatch.setattr(stages, "StageStore", lambda ws, _s=stage(cam, objs): SimpleNamespace(get=lambda sid: _s))
+        v = SimpleNamespace(stage_id="stg_1", camera_id="c")
+        story = SimpleNamespace(shot=lambda sid: SimpleNamespace(version=lambda vid: v), profile=lambda pid: SimpleNamespace(name="Nora"))
+        assert framing_of(object(), story, "sht_1", "v1") == want, (cam, want)

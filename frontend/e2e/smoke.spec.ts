@@ -7622,7 +7622,7 @@ test('make in one pass (KY5, D251): shots ticked on Episode\'s Finals, the sheet
   await expect.poll(async () => (await api<{ versions: { keys: KeyLite[] }[] }>('GET', `/story/shots/${shots[0]}`)).versions[0].keys.map((k) => k.strength)).toEqual([null, 0.2])
   await expect(sheet.locator('.ms-key select').first()).toHaveValue('0.2')
   const words = sheet.locator('textarea.ms-words')
-  await expect(words).toHaveValue(/Cut to shot 2:/)
+  await expect(words).toHaveValue(/Cut to shot 2, [a-z -]+shot/)                                         // D253: its framing named
   await words.fill('Two shots. Shot 1: she rises. Cut to shot 2: she turns.')
   await expect(sheet.locator('[data-testid="multishot-run"]')).toHaveText('Make ×1 ▶')
   await expect(sheet.locator('[data-testid="multishot-run"]')).toBeEnabled()

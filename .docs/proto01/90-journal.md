@@ -20371,3 +20371,18 @@ description: "Shot 1: E85 A · she rises. Cut to shot 2: …"). The same pass wi
 hard at 119 (×53), 281 s, no fault. The sheet's ? says to name the framing; the screenplay naming it from each shot's camera is a follow-up.
 Offline 1202 (full), Vitest 1006, lint, build and audits clean.
 
+## 2026-12-18 09:18 — D253: the multishot screenplay names each shot's framing; the rig's pass stalled the engine (stopped)
+
+D253: `framing_of` says each shot's framing as its camera sees its main figure (the nearest the frame's centre, by name): the size from the
+share of the frame's height it fills (wide < 0.7 · full < 1.2 · medium < 2 · close < 3.5 · close-up), the side from the camera against its
+facing (a figure faces +Z at yaw 0, its right −X: from the front · three-quarter on X's right / left · from X's right / left side ·
+three-quarter from behind X · from behind X), from above / below past 20°; no figure in frame: the lens. The screenplay reads "Shot 1, wide
+shot, from the front: … Cut to shot 2, full shot, three-quarter on char01's right: …" (E85's shots, the scratch copy). Offline 1203 (full),
+Vitest 1006, lint and typecheck clean; the multishot tests take six framings.
+
+**The rig stalled.** Pass 1 (A + B, the same key strengths as last night's glide, the automatic words) on the first engine of the day after
+the machine's restart: the text encoder and LTX-2.5 cold (the first step 37 s, then 17 s), the 8 steps done in 138 s, then **the VAE decode of
+241 frames made no progress for 420 s** — the queue's watchdog stopped the engine and paused the queue (job_aa17f320, 09:00:19–09:11:02;
+"GPU hang?"). Last night the same decode ran three times in 276–291 s. Per the one-GPU-job rule (stop on the first GPU fault) nothing else
+ran on the GPU after it — no rig retry, no e2e (WebGL); the orchestrator stopped, no engine left. The author's look at the machine first.
+

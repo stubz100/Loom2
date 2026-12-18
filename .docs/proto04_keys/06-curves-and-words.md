@@ -102,7 +102,7 @@ What it says:
 
 | # | Question | Options | Recommended |
 | --- | --- | --- | --- |
-| **KQ10** | **The way in for a new key.** | (a) smooth; (b) ease, as today; (c) the last way picked | (a): keys stop being stops; old keys keep theirs |
-| **KQ11** | **Which joints get a trail.** | (a) the picked joint only; (b) hands, feet and hips at once; (c) the author's pick per figure, kept | (a) by default, (c) from the Pose section |
-| **KQ12** | **Curves for figures before or after the trails.** | (a) CV2 then CV3; (b) CV3 first | (a): the trail is where a bad gap is seen; the curve is where it is fine-tuned |
+| **KQ10** ✓ D254 | **The way in for a new key.** — *answered: (a) smooth* | (a) smooth; (b) ease, as today; (c) the last way picked | (a): keys stop being stops; old keys keep theirs |
+| **KQ11** ✓ D254 | **Which joints get a trail.** — *answered: as built (one trail, the picked joint or a chosen end, for the session)* | (a) the picked joint only; (b) hands, feet and hips at once; (c) the author's pick per figure, kept | (a) by default, (c) from the Pose section |
+| **KQ12** ✓ D254 | **Curves for figures before or after the trails.** — *settled by the build: CV2, then CV3* | (a) CV2 then CV3; (b) CV3 first | (a): the trail is where a bad gap is seen; the curve is where it is fine-tuned |
 | **KQ13** ✓ D245 | **The words' way** (after E86). — *taken as recommended with the author's go for WG1: W1 only* | W1 only; W1 + W2; W1 + W3; all three | **W1 only** (E86: words don't smooth LTX-2.3; W2 drifts the action, W3's windows break frames) |

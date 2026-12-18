@@ -147,6 +147,8 @@ export type SequenceRenderer = (frames: { cam: StageCamera; doc: StageDoc; frame
 export type DepthRanger = (frames: { cam: StageCamera; doc: StageDoc }[], restoreDoc: StageDoc) => Promise<{ near: number; far: number }>
 /** A result of this stage: a shot carries `stage_id` in its params, a clip (ST4) only its job's origin. */
 const ofStage = (a: Asset, stageId: string): boolean => (a.params as { stage_id?: string }).stage_id === stageId || (a.origin?.suite === 'stage' && a.origin?.ref === stageId)
+/** D254 (KQ10): a key the author makes passes through smoothly, not eased to a stop; a pause is ease or hold from its right-click. */
+export const NEW_KEY_WAY: Ease = 'smooth'
 /** CV1 (D242): a key written again at its frame keeps the way it is reached (a smooth or held key stays so when its pose is edited). */
 const keepWay = <T extends { frame: number; ease: Ease }>(ks: T[] | undefined, key: T): T => { const old = ks?.find((x) => x.frame === key.frame); return old ? { ...key, ease: old.ease } : key }
 const withCameraKey = (d: StageDoc, camId: string, key: CameraKey): StageDoc => { const k = keyframesOf(d); return { ...d, keyframes: { ...k, camera: { ...k.camera, [camId]: withKey(k.camera[camId], keepWay(k.camera[camId], key)) } } } }
@@ -614,7 +616,7 @@ function editPose(get: () => StageState, id: string, fn: (p: StageObject['pose']
       get().apply((d) => withObjectKey(d, id, correctionKey(frame, base, joints, extra, (layer ?? []).find((k) => k.frame === frame), { pins: pose.pins, contacts: pose.contacts, gaze: pose.gaze })), `${label} · a correction`)
       return
     }
-    get().apply((d) => withObjectKey(d, id, { frame, ease: 'ease', transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose }), label)
+    get().apply((d) => withObjectKey(d, id, { frame, ease: NEW_KEY_WAY, transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose }), label)
     return
   }
   get().apply((d) => ({ ...d, objects: d.objects.map((x) => (x.id === id ? { ...x, pose: fn(x.pose) } : x)) }), label)
@@ -727,7 +729,7 @@ export const useStage = create<StageState>()((set, get) => ({
   keyCamera: () => {
     const sd = get().sampledDoc(); const cam = sd?.cameras.find((c) => c.id === sd.active_camera)
     if (!sd || !cam) return
-    get().apply((d) => withCameraKey(d, cam.id, { frame: get().frame, ease: 'ease', pos: [...cam.pos], target: [...cam.target], focal_mm: cam.focal_mm }), 'key camera')
+    get().apply((d) => withCameraKey(d, cam.id, { frame: get().frame, ease: NEW_KEY_WAY, pos: [...cam.pos], target: [...cam.target], focal_mm: cam.focal_mm }), 'key camera')
   },
   keyObject: (id) => {
     const cur = get().current, frame = get().frame, layer = cur ? keyframesOf(cur).objects[id] : undefined, runs = cur ? blockRuns(cur, id, layer) : []
@@ -741,7 +743,7 @@ export const useStage = create<StageState>()((set, get) => ({
     }
     const o = get().sampledDoc()?.objects.find((x) => x.id === id)
     if (!o) return
-    get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: 'ease', transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose: keyedPose(o.pose) }), 'key object')   // review K56
+    get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: NEW_KEY_WAY, transform: { pos: [...o.transform.pos], rot: [...o.transform.rot], scale: [...o.transform.scale] }, pose: keyedPose(o.pose) }), 'key object')   // review K56
   },
   addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
     const q = [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
@@ -1602,7 +1604,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const cur = get().current
     if (cur && animated(cur, id)) {                   // ST4: a keyed object takes the edit as a key at this frame
       const o = get().sampledDoc()?.objects.find((x) => x.id === id)
-      get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: 'ease', transform: t, pose: keyedPose(o?.pose) }), 'key object')   // review K56: its holds and gaze kept
+      get().apply((d) => withObjectKey(d, id, { frame: get().frame, ease: NEW_KEY_WAY, transform: t, pose: keyedPose(o?.pose) }), 'key object')   // review K56: its holds and gaze kept
       return
     }
     get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? { ...o, transform: t } : o)) }), 'transform')
@@ -1635,7 +1637,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const keyed = 'pos' in patch || 'target' in patch || 'focal_mm' in patch
     if (cur && keyed && keyframesOf(cur).camera[id]?.length) {           // ST4: a keyed camera takes a move as a key at this frame
       const cam = get().sampledDoc()?.cameras.find((c) => c.id === id)
-      if (cam) { get().apply((d) => withCameraKey(d, id, { frame: get().frame, ease: 'ease', pos: [...(patch.pos ?? cam.pos)], target: [...(patch.target ?? cam.target)], focal_mm: patch.focal_mm ?? cam.focal_mm }), 'key camera'); return }
+      if (cam) { get().apply((d) => withCameraKey(d, id, { frame: get().frame, ease: NEW_KEY_WAY, pos: [...(patch.pos ?? cam.pos)], target: [...(patch.target ?? cam.target)], focal_mm: patch.focal_mm ?? cam.focal_mm }), 'key camera'); return }
     }
     get().apply((d) => ({ ...d, cameras: d.cameras.map((c) => (c.id === id ? { ...c, ...patch } : c)) }), 'camera')
   },

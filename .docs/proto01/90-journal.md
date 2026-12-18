@@ -20393,3 +20393,12 @@ restart, as it should), then the same pass again (A + B, keys at 1.0 / 0.3 / 0.4
 326 s, no stall, **the cut at 119 ×50** (the glide's ×2 with last night's thin words), the split on it — A's piece 119 frames, B's 121, both
 takes, none in use. Sheet `engine/spikes/out/ky5_d253/ky5_rig.jpg`. The orchestrator stopped, no engine left; the full e2e next, alone.
 
+## 2026-12-18 10:14 — D254: new keys smooth; the trails as built (KQ10–KQ12 closed)
+
+The author: "make new keys smooth by default, keep the trails as built". `NEW_KEY_WAY = 'smooth'` for every figure and camera key the author
+makes (Key the selection, Key camera, a move or a pose at a keyed frame — five places in `stageStore.ts`); a key written again keeps its way
+(CV1's `keepWay`), so nothing blocked before changes; corrections, clip runs and the bench's stand keep theirs. KQ11 as built (one trail, the
+picked joint or a chosen end, for the session); KQ12 settled by the build. Vitest 1007 (a D254 case in `keysStoreCv.test.ts`), lint and
+build clean; the full e2e alone 143/145 — the two that failed expected new keys eased (CV1's smooth-and-held, CV3's curves), updated (CV1
+now eases a key from its right-click) and passing alone 2/2. No GPU job.
+

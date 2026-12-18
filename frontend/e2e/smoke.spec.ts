@@ -7208,7 +7208,7 @@ test("PO4b (D224): Widen — room beyond the frame: the frame shrinks while the 
   await page.screenshot({ path: 'node_modules/.e2e/po4b-widen-step.png' })
 })
 
-test('smooth and held keys (CV1, D242): a key reached smooth or held from its right-click and the toolbar, Key between at the playhead, a key keyed again keeps its way', async ({ page }) => {
+test('smooth and held keys (CV1, D242; D254): new keys smooth, a key eased or held from its right-click and the toolbar, Key between at the playhead, a key keyed again keeps its way', async ({ page }) => {
   await clayShot(page, 'Smooth keys test')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
   type Doc = { name: string; keyframes: { camera: Record<string, { frame: number; ease: string }[]> } }
@@ -7218,30 +7218,30 @@ test('smooth and held keys (CV1, D242): a key reached smooth or held from its ri
   const camRow = tl.locator('.tl-row[data-row^="cam:"]')
   const at = async (f: number) => { await tl.locator('.frame-field').fill(String(f)); await tl.locator('.frame-field').dispatchEvent('change') }
   for (const f of [0, 20, 40]) { await at(f); await tl.locator('button', { hasText: /^Key camera$/ }).click() }
-  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '20:ease', '40:ease'])
-  // the key at 20 reached smooth, from its diamond's right-click
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:smooth', '20:smooth', '40:smooth'])                // D254: new keys pass through smoothly
+  // the key at 20 eased to a stop, from its diamond's right-click
   await camRow.locator('.tl-key').nth(1).click({ button: 'right' })
-  await page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' }).click()
-  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '20:smooth', '40:ease'])
-  // Key between at frame 10, from the toolbar: reached the way its gap's end is (smooth)
+  await page.locator('.ctx-menu button.item', { hasText: 'Ease into this key' }).click()
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:smooth', '20:ease', '40:smooth'])
+  // Key between at frame 10, from the toolbar: reached the way its gap's end is (eased)
   await at(10)
   await tl.locator('button[aria-label="Key between the keys around the playhead"]').click()
   await page.locator('.ctx-menu button.item', { hasText: 'Key between · 50 %' }).click()
-  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:ease'])
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:smooth', '10:ease', '20:ease', '40:smooth'])
   // the key at 40 held, from the toolbar's way menu
   await at(40)
   await tl.locator('button[aria-label="How the key at the playhead is reached"]').click()
   await page.locator('.ctx-menu button.item', { hasText: 'Hold until this key' }).click()
-  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:hold'])
-  // keyed again at 20: still smooth
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:smooth', '10:ease', '20:ease', '40:hold'])
+  // keyed again at 20: still eased
   await at(20); await tl.locator('button', { hasText: /^Key camera$/ }).click()
   await expect(async () => {
     await camRow.locator('.tl-key').nth(2).click({ button: 'right' })
-    await expect(page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' })).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('.ctx-menu button.item', { hasText: 'Ease into this key' })).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 10_000 })
   await page.screenshot({ path: 'node_modules/.e2e/cv1-ways.png' })
   await page.keyboard.press('Escape')
-  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:ease', '10:smooth', '20:smooth', '40:hold'])
+  await expect.poll(camKeys, { timeout: 10_000 }).toEqual(['0:smooth', '10:ease', '20:ease', '40:hold'])
 })
 
 test('motion trails (CV2, D243): a figure keyed at two frames shows its right hand\'s trail from the Pose section; a key dot dragged re-poses that key by the reach, a click goes to its frame (Clay)', async ({ page }) => {
@@ -7302,7 +7302,7 @@ test("curves for figures (CV3, D244): a keyed figure's place, turn and joint in 
     await band.locator(`circle[data-key="${f}"]`).click({ button: 'right' })
     await page.locator('.ctx-menu button.item', { hasText: 'Smooth through this key' }).click()
   }
-  await expect.poll(async () => (await keys()).map((k) => k.ease), { timeout: 10_000 }).toEqual(['ease', 'smooth', 'smooth'])
+  await expect.poll(async () => (await keys()).map((k) => k.ease), { timeout: 10_000 }).toEqual(['smooth', 'smooth', 'smooth'])   // D254: new keys smooth
   // the key at 20 dragged up in value
   const k20 = (await band.locator('circle[data-key="20"]').boundingBox())!
   await page.mouse.move(k20.x + k20.width / 2, k20.y + k20.height / 2); await page.mouse.down()

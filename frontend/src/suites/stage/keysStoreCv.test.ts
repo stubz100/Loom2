@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackend } from '../../api/client'
 import type { StageDoc, StageObject } from '../../api/types'
 import { keyframesOf, type CameraKey, type ObjectKey } from './anim'
-import { endOfJoint, useStage } from './stageStore'
+import { endOfJoint, NEW_KEY_WAY, useStage } from './stageStore'
 
 const fig = { id: 'fig', kind: 'mannequin', name: 'Ana', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
   locked: false, visible: true, colour_id: 1, pose: { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {} }, billboard: false, profile_id: null, version: null, body: null, detail: null,
@@ -35,6 +35,15 @@ describe('keys in the store (CV1, CV2)', () => {
     expect(keys().objects.fig.find((k) => k.frame === 20)?.ease).toBe('smooth')
     useStage.getState().setKeyEase('cam:cam_1', 20, 'hold')
     expect(keys().camera.cam_1.map((k) => k.ease)).toEqual(['ease', 'hold'])
+  })
+  it('D254: a new key passes through smoothly; a frame keyed again keeps its own way', () => {
+    useStage.setState({ frame: 10 }); useStage.getState().keyObject('fig')
+    expect(keys().objects.fig.find((k) => k.frame === 10)?.ease).toBe(NEW_KEY_WAY)
+    expect(NEW_KEY_WAY).toBe('smooth')
+    useStage.getState().keyCamera()
+    expect(keys().camera.cam_1.find((k) => k.frame === 10)?.ease).toBe('smooth')
+    useStage.setState({ frame: 20 }); useStage.getState().keyObject('fig')
+    expect(keys().objects.fig.find((k) => k.frame === 20)?.ease).toBe('ease')                 // an existing key keeps its way
   })
   it("Key between places a key at the playhead at the share of its neighbours, reached as the gap's end is", () => {
     useStage.getState().setKeyEase('obj:fig', 20, 'smooth')

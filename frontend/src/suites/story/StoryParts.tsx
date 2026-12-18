@@ -6,10 +6,8 @@
 // Inspector: the profile and the version. Mouse-first (D32): every verb is a button or a menu entry.
 import { Pane, Properties, showTab } from '../../frame/Properties'
 import { CopyPlus, Film, ImagePlus, Lock, Mic, Pencil, Trash2 } from 'lucide-react'
-import { IdeaBench, IdeaInspector, IdeasList } from './Ideas'
-import { useIdeas } from './ideasStore'
 import { Help } from '../../frame/Help'
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { api, http, unwrap } from '../../api/client'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { command, markUsed, runCommand, sep, type MenuItem } from '../../frame/commands'
@@ -17,12 +15,9 @@ import { openPressMenu, showMenu } from '../../frame/ContextMenu'
 import { DEV_HOOKS } from '../../devHooks'
 import { useSuiteRail } from '../../frame/router'
 import { useSession } from '../../store/session'
-import type { Asset, Shot, ShotVersion, StoryBeat, StoryVariable, WorldStyle } from '../../api/types'
-import { cellOf, coverageGrid } from './coverage'
-import { ITEM_LABEL, readinessOf, rowSummary, shotNeeds } from './castReady'
+import type { Shot, ShotVersion, StoryBeat, StoryVariable, WorldStyle } from '../../api/types'
 import { spineTodo } from './episodeVerbs'
 import { ROUTE_LABEL, bareNode, lineVoiceStale } from './board'
-import { VoicesBlock } from './VoicesBlock'
 import { LipsyncBlock } from './LipsyncBlock'
 import { RecipeSteps } from './RecipeSteps'
 import { StyleEditor, StyleGrid } from './StyleWorld'
@@ -30,15 +25,12 @@ import { EntryEditor, LibraryGrid, PanelEditor, PanelGrid } from './LibraryWorld
 import { useLibrary } from './libraryStore'
 import { useGenerate } from '../generate/generateStore'
 import { versionName } from '../generate/sheet'
-import { CastSheet } from './CastSheet'
-import { CastBody } from './CastBody'
-import { AnimRef, PropModel } from './CastParts'
-import { askExpand, castCells, castNext, ITEM_NEXT, itemCommand, makeClipItems, makeFrameItems, NEXT_LABEL, onStoryItem, profileMenu, rowMenu, runOnItem, selectedNext, stageUsers } from './storyCommands'
+import { castNext, ITEM_NEXT, itemCommand, makeClipItems, makeFrameItems, NEXT_LABEL, onStoryItem, rowMenu, runOnItem, selectedNext, stageUsers } from './storyCommands'
 import { BoardPanel, LinkStageSheet, ShotsBoard, VoiceAllButton } from './ShotsBoard'
 import { flatGroups, useAlbum } from '../../store/album'
 import { findNode } from './styleSamples'
 import { storyKey } from './storyKeys'
-import { CLASS_LABEL, SECTIONS, enumValues, revealClass, sy, ttsJobFor, useStory, variableName, voiceLabel, type ProfileClass, type Section } from './storyStore'
+import { SECTIONS, enumValues, sy, ttsJobFor, useStory, variableName, voiceLabel, type ProfileClass, type Section } from './storyStore'
 import { FlowCanvas } from './flow/FlowCanvas'
 import { SequenceInspector, SequenceOutput, SequencePanel } from './episode/SequencePanel'
 import { SequenceStage } from './episode/SequenceStage'
@@ -51,13 +43,11 @@ import { boardPages } from './boardPages'
 import { speakersOf, speakerVersion } from './makeFor'
 import { CommandRow } from '../../frame/CommandButton'
 import './story.css'
-import { navigate, setRailTab } from '../../frame/router'
+import { navigate } from '../../frame/router'
 import { localTime } from '../../frame/time'
 
 /** Dev hook (`window.__loom2Story`, DEV_HOOKS only): the smoke test and scripts/sy_acceptance.py drive the suite through the store. */
 // CS2: the skeleton bench loads with the stage's code (three.js), only when opened
-const SkeletonBench = lazy(() => import('../stage/SkeletonBench'))
-const SkeletonParts = lazy(() => import('../stage/SkeletonBench').then((m) => ({ default: m.SkeletonParts })))
 
 function devHook(): Record<string, unknown> {
   const w = window as unknown as { __loom2Story?: Record<string, unknown> }
@@ -117,51 +107,6 @@ function WorldTab() {
 }
 
 // ------------------------------------------------------------------ Panel · Cast
-/** SY1: the profiles of the tab. D125 (#2): one class switch — all · characters · places · props (D110's Props tab folded back into Cast). */
-function CastTab() {
-  const profiles = useStory((s) => s.profiles)
-  const profileId = useStory((s) => s.profileId)
-  const filter = useStory((s) => s.castFilter)
-  const search = useStory((s) => s.castSearch)
-  const q = search.trim().toLowerCase()
-  const shown = profiles.filter((p) => (filter === 'all' || p.cls === filter) && (!q || p.name.toLowerCase().includes(q)))
-  const uses = useStory((s) => s.castUses)
-  const shots = useStory((s) => s.shots)
-  const flowNodes = useStory((s) => s.flowNodes)
-  const board = useIdeas((s) => s.board)
-  useEffect(() => { void sy().loadCastUses() }, [profiles, shots, flowNodes])          // D125 (S5): each row says what it owes for its shots
-  return (
-    <div className="story-panel cast-panel">
-      <div className="segmented board-switch" role="group" aria-label="board">{/* proto01_UIcast CW1 (06 §2.1): the kept profiles, or the ideas before them */}
-        {(['cast', 'ideas'] as const).map((b) => <button key={b} type="button" className={board === b ? 'active' : ''} aria-pressed={board === b} onClick={() => useIdeas.getState().setBoard(b)}>{b === 'cast' ? 'Cast' : 'Ideas'}</button>)}
-        <Help text={"Ideas come before World: loose pictures gathered as variants, with their clay, nothing in production yet. Keep ▶ makes one a World entity (or a new version of one)."} />
-      </div>
-      <div className="segmented" aria-label="class">
-        {(['all', 'character', 'place', 'prop'] as const).map((c) => <button key={c} className={filter === c ? 'active' : ''} onClick={() => sy().setCastFilter(c)}>{c === 'all' ? 'all' : `${CLASS_LABEL[c]}s`}</button>)}
-      </div>
-      <input type="search" value={search} aria-label={board === 'ideas' ? 'search ideas' : 'search profiles'} placeholder="search" onChange={(e) => sy().setCastSearch(e.target.value)} />
-      {board === 'ideas' ? <IdeasList filter={filter} q={q} /> : <>
-      <div className="story-list" role="list">
-        {shown.map((p) => {
-          const v = p.versions.find((x) => x.id === p.current)
-          return (
-            <button key={p.id} className={`story-row profile-row${profileId === p.id ? ' active' : ''}`} role="listitem" data-id={p.id} onClick={() => sy().selectProfile(p.id)}
-              onContextMenu={(e) => { sy().selectProfile(p.id); showMenu(e, profileMenu()) }}>
-              {v?.hero_asset_id ? <img className="pthumb" src={api.thumbUrl(v.hero_asset_id, 256)} alt="" /> : <span className="pthumb empty" />}
-              <span className="pname">{p.name}<span className="muted"> · {CLASS_LABEL[p.cls]}</span>
-                {v && uses[p.id] && <span className="owes">{rowSummary(readinessOf(p, v, uses[p.id].uses, uses[p.id].refs[v.id]), uses[p.id].uses)}</span>}</span>
-              <span className="n">{p.current} <i className={`dot ${v?.state === 'final' ? 'tight' : 'ok'}`} title={v?.state === 'final' ? 'final' : 'open'} /></span>
-            </button>
-          )
-        })}
-        {!shown.length && <div className="empty hint">{profiles.length ? (filter === 'prop' ? 'No props yet — New prop…' : 'No profile matches.')
-          : 'No profiles yet — New character…, or "Make a character…" on a picture in the Bin'}</div>}
-      </div>
-      <div className="verbs"><CommandButton id="story.cast.new" text /><CommandButton id="story.cast.newPlace" text /><CommandButton id="story.cast.newProp" text /><CommandButton id="story.cast.lineup" text /></div>
-      </>}
-    </div>
-  )
-}
 
 // ------------------------------------------------------------------ Panel · Shots
 /** D90 (01 §11.6): a Flow node as the user knows it — its title, else its first line or its type; never the raw id. */
@@ -205,7 +150,6 @@ export function Panel({ tab }: { tab: string }) {
   const project = useSession((s) => s.project)
   useEffect(() => { if (project?.open) { void sy().load(); void sy().loadProfiles(); void sy().loadShots(); void sy().loadFlow(); void sy().loadTemplates(); void useLibrary.getState().load(); void useGenerate.getState().loadPresets() } }, [project?.path]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!project?.open) return <span className="hint">Open or create a project to begin.</span>
-  if (tab === 'cast') return <CastTab />
   if (tab === 'shots') return <BoardPanel />                                      // D125 (SP3): the board's filters and legend; the shots are the board
   if (tab === 'flow') return <FlowTab />
   if (tab === 'episode') return <SequencePanel />
@@ -299,29 +243,6 @@ export function PrimaryAction() {
 }
 
 // ------------------------------------------------------------------ Strip
-/** D125 (S5, SP5): the version's readiness for the shots it is in, under the strip — each item is its verb (castReady.ts; the bootstrap
- *  strip it replaces had Expand and Curate, now the References item). Done ✓ · owed ○ (a shot needs it) · open – (none does yet). */
-const READY_GLYPH = { done: '✓', owed: '○', open: '–' } as const
-function ReadinessRow() {
-  useStory((s) => s.castUses); useStory((s) => s.profiles); useStory((s) => s.versionId); useStory((s) => s.picked); useStory((s) => s.candPage); useStory((s) => s.refPage)
-  useEffect(() => { void sy().loadCastUses() }, [])
-  const cells = castCells()
-  if (!cells) return null
-  return (
-    <div className="cast-ready" aria-label="readiness">
-      {cells.map((c) => {
-        const id = itemCommand(c.item)
-        const why = c.state === 'done' ? 'done' : c.shots.length ? `${c.shots.join(', ')} need${c.shots.length === 1 ? 's' : ''} it` : 'no shot needs it yet'
-        return (
-          <button key={c.item} type="button" className={`ready-item ${c.state}`} data-item={c.item} disabled={!id} onClick={() => { if (id) runCommand(id) }}
-            title={`${ITEM_LABEL[c.item]}: ${why}${id ? ` — ${command(id)?.label ?? ''}` : ''}`} aria-label={`${ITEM_LABEL[c.item]}: ${c.state}`}>
-            <span className="g">{READY_GLYPH[c.state]}</span>{ITEM_LABEL[c.item]}{c.text ? <span className="t">{c.text}</span> : null}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 /** D90 (02 §5): "Make frame ▸" and "Make clip ▸" — press menus of the registry's commands (the Strip, the board, the Inspector). */
 function MakeMenus() {
@@ -599,115 +520,6 @@ function TemplateRows() {
 }
 
 // ------------------------------------------------------------------ Stage: the Cast version page
-function candidateMenu(id: string): MenuItem[] {
-  const s = sy()
-  if (!s.picked.includes(id)) s.pick(id)
-  return [{ cmd: 'story.cast.addRef' }, { cmd: 'story.cast.setHero' }, sep, { cmd: 'story.cast.useAsAnimRef' }, { cmd: 'story.cast.useAsAnimRefBack' }, { cmd: 'story.cast.useAsAnimRefSide' }, { cmd: 'story.cast.useAsHandRef' }, { cmd: 'story.cast.useAsFeetRef' }, { cmd: 'cast.place.usePicture' }, sep, { cmd: 'story.cast.openCandidates' }]
-}
-
-function Candidate({ a, picked }: { a: Asset; picked: boolean }) {
-  const cell = (a.params as { coverage_cell?: { shot?: string; angle?: string; expression?: string } } | null)?.coverage_cell
-  const title = cell ? `${cell.shot ?? ''} · ${cell.angle ?? ''} · ${cell.expression ?? ''}` : a.prompt_text ?? ''
-  return (
-    <div className={`cand-card${picked ? ' picked' : ''}`} data-id={a.id} title={title}
-      onClick={(e: ReactMouseEvent) => sy().pick(a.id, e.ctrlKey || e.shiftKey)} onContextMenu={(e) => showMenu(e, candidateMenu(a.id))}>
-      <img src={api.thumbUrl(a.id, 256)} alt="" />
-      {cell && <span className="cell">{cell.shot} · {cell.angle}</span>}
-      <span className="tools">
-        <button className="quiet" title="Add to the reference set" aria-label="add to the reference set" onClick={(e) => { e.stopPropagation(); void sy().addRefs([a.id]) }}>✓</button>
-      </span>
-    </div>
-  )
-}
-
-/** CA0 (01 step 2, §10): the version's animation reference — what Wan Animate is given for the character: full body, a neutral A-pose,
- *  16:9 with the figure centred and padded (a portrait one loses its head and feet to the node's crop), a plain ground. A prop's is the
- *  object alone in a three-quarter view. Made from the sheet and references; any candidate can be picked (its right-click). */
-const PlaceSetSection = lazy(() => import('./CastSet').then((m) => ({ default: m.PlaceSetSection })))   // CW6: three.js only when a place is open
-
-/** D125 (S5): a use of *In N shots* opens its shot on the Shots board. */
-const openShotRow = (id: string) => { sy().selectShot(id); setRailTab('story', 'shots') }
-
-function CastPage() {
-  const profiles = useStory((s) => s.profiles)
-  const profileId = useStory((s) => s.profileId)
-  const versionId = useStory((s) => s.versionId)
-  const refPage = useStory((s) => s.refPage)
-  const candPage = useStory((s) => s.candPage)
-  const picked = useStory((s) => s.picked)
-  const caps = useSession((s) => s.capabilities?.story)
-  const filterIsProp = useStory((s) => s.castFilter === 'prop')
-  const castUses = useStory((s) => s.castUses)
-  markUsed('story.cast.addRef'); markUsed('story.cast.setHero'); markUsed('story.cast.openCandidates'); markUsed('story.cast.openGroup'); markUsed('story.cast.delete')
-  markUsed('story.cast.useAsAnimRef'); markUsed('story.cast.useAsAnimRefBack'); markUsed('story.cast.useAsAnimRefSide'); markUsed('story.cast.useAsHandRef'); markUsed('story.cast.useAsFeetRef')   // the candidates' menus (the animation reference's section is in CastParts)
-  const p = profiles.find((x) => x.id === profileId)
-  if (!p) return filterIsProp
-    ? <div className="story-empty"><div>Pick a prop on the left, or make one. A prop is made like a character: its look and reference images first, then its 3D model, which Animate places in the scene. <b>Make a prop…</b> on a picture in the Bin puts the image in as the hero.<div className="quick-cards"><CommandButton id="story.cast.newProp" text /></div></div></div>
-    : <div className="story-empty"><div>Pick a profile on the left, or make one: <b>Make a character…</b> on a picture in the Bin puts the image in as the hero.<div className="quick-cards"><CommandButton id="story.cast.new" text /></div></div></div>
-  const v = p.versions.find((x) => x.id === (versionId ?? p.current))
-  if (!v) return null
-  const refs = Object.values(refPage?.assets ?? {})
-  const grid = coverageGrid(refs, caps?.coverage.shots ?? [], caps?.coverage.angles ?? [])
-  const cands = Object.values(candPage?.assets ?? {}).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-  const open = v.state === 'open'
-  const uses = castUses[p.id]?.uses ?? []
-  const cells = castCells() ?? []
-  return (
-    <div className="cast-page" tabIndex={0} onKeyDown={(e) => { storyKey('cast', e.nativeEvent) }}>
-      <ReadinessRow />
-      <div className="cast-head">
-        <div className="hero-card">{v.hero_asset_id ? <img src={api.thumbUrl(v.hero_asset_id, 512)} alt="" /> : <span className="hint">no hero yet</span>}</div>
-        <div className="cast-fields">
-          <h2>{p.name} <span className="muted">— {CLASS_LABEL[p.cls]} — {versionName(v)} ({open ? 'open' : 'final'})</span></h2>
-          <CastSheet p={p} v={v} />{/* D93 (B4): the character sheet (was the one prompt stub) */}
-          <CastBody p={p} v={v} />{/* CA0: the body shapes the Stage dummy (D161: no longer inside the sheet) */}
-          <div className="counts"><span>reference set · <b>{refs.length}</b></span><span>candidates · <b>{cands.length}</b></span>{v.candidates_group_id === null && <span className="hint">(none expanded yet)</span>}</div>
-        </div>
-      </div>
-      <section className="in-shots">
-        <h3>In {uses.length} shot{uses.length === 1 ? '' : 's'} <Help text={"The shots that use this profile — a line's speaker, a node's place, a stage figure or a prop's mesh bound to it — with each shot's route and what it still needs from this version. A click opens the shot."} /></h3>
-        {uses.length ? <div className="use-list">{uses.map((u) => { const need = shotNeeds(u, cells, p.cls)
-          return (
-            <button key={u.shot_id} type="button" className="use-row" data-id={u.shot_id} onClick={() => openShotRow(u.shot_id)} title="Open the shot in Story">
-              <b>{u.name}</b><span className="route">{ROUTE_LABEL[u.route] ?? u.route} · {u.how.join(', ')}</span><span className={need.length ? 'needs' : 'ok'}>{need.length ? `needs ${need.join(', ')}` : 'ready'}</span>
-            </button>
-          ) })}</div> : <span className="hint">in no shot yet</span>}
-      </section>
-      <section className="ref-set">{/* proto01_UIcast CF6: the kept pictures themselves, not only their count */}
-        <h3>Reference set <Help text={"The version's kept references, the hero first, each under its coverage cell. A click opens the set in the Bin (its page), where they are sorted, tagged or taken out."} /></h3>
-        {refs.length ? <div className="story-refs" role="list" aria-label="the reference set">
-          {[...refs].sort((a, b) => (a.id === v.hero_asset_id ? -1 : b.id === v.hero_asset_id ? 1 : a.created_at < b.created_at ? -1 : 1)).slice(0, REF_SHOWN).map((a) => { const c = cellOf(a)
-            return <button key={a.id} type="button" role="listitem" className={`ref-card${a.id === v.hero_asset_id ? ' hero' : ''}`} data-id={a.id} onClick={() => runCommand('story.cast.openGroup')}
-              onContextMenu={(e) => showMenu(e, [{ cmd: 'story.cast.openGroup' }])} title="Open the reference set in the Bin">
-              <img src={api.thumbUrl(a.id, 256)} alt="" /><span className="cell">{a.id === v.hero_asset_id ? 'hero' : c ? `${c.shot} · ${c.angle}` : 'no cell'}</span></button> })}
-          {refs.length > REF_SHOWN && <button type="button" className="link" onClick={() => runCommand('story.cast.openGroup')}>+{refs.length - REF_SHOWN} more</button>}
-        </div> : <span className="hint">none yet — ✓ on a candidate keeps it here</span>}
-      </section>
-      {p.cls === 'place' && <Suspense fallback={<section className="place-set" />}><PlaceSetSection p={p} v={v} /></Suspense>}{/* CW6 (D143): the set builder, a place's own tool */}
-      <section>
-        <h3>Coverage <Help text={"Kept references per shot size × angle; thin cells are tinted (advisory)."} /></h3>
-        <table className="cov-grid" aria-label="coverage">
-          <thead><tr><th />{grid.angles.map((a) => <th key={a}>{a}</th>)}</tr></thead>
-          <tbody>
-            {grid.shots.map((s) => <tr key={s}><th>{s}</th>{grid.angles.map((a) => { const n = grid.counts[s]?.[a] ?? 0; return <td key={a} className={n ? (n >= 2 ? 'full' : 'one') : 'thin'}>{n || '–'}</td> })}</tr>)}
-          </tbody>
-        </table>
-        {grid.uncelled > 0 && <span className="hint">{grid.uncelled} reference{grid.uncelled === 1 ? '' : 's'} without a cell (the hero, imports).</span>}
-      </section>
-      {(p.cls === 'character' || p.cls === 'prop') && <AnimRef p={p} v={v} />}
-      {p.cls === 'prop' && <PropModel p={p} v={v} />}
-      <section>
-        <h3>Candidates <Help text={"Newest first · ✓ adds to the reference set · click to select, Ctrl-click for several."} /></h3>
-        {!cands.length && <div className="empty">{open ? <>No candidates yet — <button className="link" onClick={() => void askExpand('full', 1, 'draft')} disabled={!v.hero_asset_id} title="Queues one draft image per coverage cell here, the cost said first">Queue the coverage ▶</button> makes one image per coverage cell.</> : 'This version is final.'}</div>}
-        <div className="story-cands" role="list">
-          {cands.map((a) => <Candidate key={a.id} a={a} picked={picked.includes(a.id)} />)}
-        </div>
-      </section>
-    </div>
-  )
-}
-
-const REF_SHOWN = 24                                                               // proto01_UIcast CF6: the rest one click away, in the Catalogue
 
 // ------------------------------------------------------------------ Stage: the shot board
 function Take({ kind, id, current, clipsById }: { kind: 'image' | 'clip'; id: string; current: boolean; clipsById: Record<string, { asset_id: string | null; frames: number; w: number; h: number }> }) {
@@ -812,12 +624,8 @@ export function Stage() {
   const project = useSession((s) => s.project)
   const { active: tab } = useSuiteRail()
   const play = useStory((s) => s.play)
-  const skeleton = useStory((s) => s.skeleton)                                      // CS2: the skeleton bench in place of the page
-  const board = useIdeas((s) => s.board)                                            // CW1: the Ideas board's bench
-  markUsed('story.world.addStyle'); markUsed('story.world.addBeat'); markUsed('story.world.addVariable'); markUsed('story.world.remove'); markUsed('story.cast.new'); markUsed('story.cast.newPlace'); markUsed('story.cast.newProp')
+  markUsed('story.world.addStyle'); markUsed('story.world.addBeat'); markUsed('story.world.addVariable'); markUsed('story.world.remove')
   if (!project?.open) return <div className="story-empty"><div>Open or create a project to begin.</div></div>
-  if (tab === 'cast' && board === 'ideas') return <IdeaBench />                                                                       // proto01_UIcast CW1
-  if (tab === 'cast') return skeleton ? <Suspense fallback={<span className="hint">loading the bench…</span>}><SkeletonBench /></Suspense> : <CastPage />   // CS2
   if (tab === 'shots') return <div className="shots-stage"><ShotsBoard /><ShotBoard /><LinkStageSheet /></div>   // D125 (SP3): the board, the selected shot's page under it
   if (tab === 'flow') return play ? <PlayView /> : <><FlowCanvas /><LinkStageSheet /></>
   if (tab === 'episode') return <SequenceStage />
@@ -825,54 +633,6 @@ export function Stage() {
 }
 
 // ------------------------------------------------------------------ Inspector
-function CastInspector() {
-  const skeleton = useStory((s) => s.skeleton)
-  const board = useIdeas((s) => s.board)
-  if (board === 'ideas') return <IdeaInspector />                                              // proto01_UIcast CW1
-  if (skeleton) return <Suspense fallback={null}><SkeletonParts /></Suspense>                // CS2: the bench's parts
-  return <CastSheetInspector />
-}
-
-function CastSheetInspector() {
-  const profiles = useStory((s) => s.profiles)
-  const profileId = useStory((s) => s.profileId)
-  const versionId = useStory((s) => s.versionId)
-  const picked = useStory((s) => s.picked)
-  const p = profiles.find((x) => x.id === profileId)
-  if (!p) return <span className="hint">Nothing selected.</span>
-  const v = p.versions.find((x) => x.id === (versionId ?? p.current))
-  return (
-    <div className="story-insp">
-      <h4>{p.name}</h4>
-      <div className="kv">
-        <span>name</span><input type="text" value={p.name} aria-label="profile name" onChange={(e) => sy().renameProfile(e.target.value)} />
-        <span>class</span>
-        <select value={p.cls} aria-label="profile class" onChange={(e) => { const cls = e.target.value as ProfileClass   // D110: a prop moves to Props, a character or place to Cast
-          void sy().patchProfile({ cls }).then(() => revealClass(cls)) }}>{(Object.keys(CLASS_LABEL) as ProfileClass[]).map((c) => <option key={c} value={c}>{CLASS_LABEL[c]}</option>)}</select>
-        <span>current</span>
-        <select value={p.current} aria-label="current version" onChange={(e) => void sy().patchProfile({ current: e.target.value })}>{p.versions.map((x) => <option key={x.id} value={x.id}>{versionName(x)}</option>)}</select>
-        <span>versions</span><span>{p.versions.length}</span>
-        <span>mention</span><span className="mono">@{p.name}</span>
-      </div>
-      {v && <>
-        <h4>Version {versionName(v)} · {v.state}</h4>
-        <div className="kv">
-          <span>hero</span><span>{v.hero_asset_id ? <img className="insp-thumb small" src={api.thumbUrl(v.hero_asset_id, 256)} alt="" /> : '—'}</span>
-          <span>reference set</span><span className="mono">{v.group_id}</span>
-          <span>candidates</span><span className="mono">{v.candidates_group_id ?? '—'}</span>
-          <span>from</span><span>{v.derived_from ?? '—'}</span>
-          <span>created</span><span>{localTime(v.created_at)}</span>
-        </div>
-        <div className="verbs"><CommandButton id="story.cast.useAsSubject" text /></div>
-        <div className="verbs"><CommandButton id="story.cast.expand" text /><CommandButton id="story.cast.lock" text /><CommandButton id="story.cast.newVersion" text /></div>
-        <div className="verbs"><CommandButton id="story.cast.openGroup" text /><CommandButton id="story.cast.openCandidates" text /></div>
-        {p.cls === 'character' && <VoicesBlock p={p} />}
-        {picked.length > 0 && <><h4>{picked.length} candidate{picked.length === 1 ? '' : 's'} selected</h4><div className="verbs"><CommandButton id="story.cast.addRef" text /><CommandButton id="story.cast.setHero" text /></div></>}
-      </>}
-      <div className="verbs"><CommandButton id="story.cast.delete" text /></div>
-    </div>
-  )
-}
 
 /** D125 (#4, S10): Shots' Inspector — the shot's node first (when a Flow node owns it), then the shot: the same panel as the Flow's. */
 function ShotInspector() {
@@ -1312,7 +1072,6 @@ export function Inspector() {
   const project = useSession((s) => s.project)
   const { active: tab } = useSuiteRail()
   if (!project?.open) return <span className="hint">Nothing selected.</span>
-  if (tab === 'cast') return <CastInspector />
   if (tab === 'shots') return <ShotInspector />
   if (tab === 'flow') return <NodeInspector />
   if (tab === 'episode') return <SequenceInspector />

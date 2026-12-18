@@ -11,6 +11,7 @@ import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
+import { profileMenu } from '../../suites/story/storyCommands'
 import { useSession } from '../../store/session'
 import type { Profile } from '../../api/types'
 import { navigate } from '../../frame/router'
@@ -87,7 +88,7 @@ function Header() {
   const r = entityReadiness(p, v, refs, { hero: prompt('hero'), a_pose_front: prompt('a_pose_front') })   // M3: what the pictures were made with; RS1: the pictures, then the 3D
   return (
     <div className="w-head" data-testid="world-header">
-      <div className="w-head-row">
+      <div className="w-head-row" onContextMenu={(e) => { e.preventDefault(); showMenu(e, profileMenu()) }}>{/* D255: the entity's verbs (Story's Cast list's, moved here) */}
         <MenuButton label={p.name} items={entities} text />
         <MenuButton label={`${v.id}${v.label && v.label !== v.id ? ` · ${v.label}` : ''}${v.state === 'final' ? ' · final' : ''}`} items={versions} text />
         <span className="spacer" /><CommandButton id="world.entity.new" />

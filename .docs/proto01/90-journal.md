@@ -20408,3 +20408,18 @@ The author: "keep LTX-2.5 in every video model list". D249's open part settled a
 picked (Image to video included, D206's rule lifted), LTX-2.3 stays the default. No code change. The keys study (proto04_keys) has no open
 question left.
 
+## 2026-12-18 11:45 — D255 (cleanup): the old Ideas board and Story's Cast tab removed
+
+The author asked for a cleanup pass. Reachability first: Story's 'cast' tab lands on World (`layerOf`), Story's panel / stage / foot are
+mounted for Episode only, the Shots layer's inspector is on 'flow' / 'shots' (K9 `settleOn`) — so the Cast panel, the Ideas board and bench,
+the Cast page and inspector could not be shown. But the Bin's picture right-click still offered *Prototype ▸ New … idea / Add to an idea*,
+whose *Open* pointed at that board: a dead end. Removed (page only): `Ideas.tsx`, `ideaVerbs.ts`, `prototype.ts`, `ideasStore.ts`
+(+ `ideas.test.ts`), the `story.idea.*` commands, Image's idea chip (`gen.idea.*`, `useMakeFor.idea`, `withIdea`, `goToIdea`), the Bin's
+*Prototype ▸*, Story's CastTab / CastPage / CastInspector / CastSheetInspector and what only they used (≈ 240 lines of StoryParts), the
+candidate verbs only the Cast page could pick for (setHero, addRef, useAsHand / Feet / AnimRef / Back / Side, place.usePicture — World has
+its own), Story's New character / place / prop (World's *New entity…*), the ideas styles. A Clay figure's *Prototype* still makes a draft
+World entity and now says plainly when the fold fails. The entity menu (Use as a subject … Delete) became the right-click of **World's
+entity header**, so its verbs keep a right-click home. Server untouched (World's *Bring the ideas in* uses it; the variant clay chain stays,
+unused, with its tests). No project of the author's holds an idea. Vitest 1004 (the ideas tests gone), lint and build clean, the command
+audit clean, full e2e 145/145 alone. No GPU job.
+

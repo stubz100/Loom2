@@ -1741,8 +1741,7 @@ export const useStage = create<StageState>()((set, get) => ({
           return
         }
       }
-      void import('../story/ideasStore').then((m) => { if (m.useIdeas.getState().loaded) void m.useIdeas.getState().load() })
-      s.toast(`New ${fig ? 'character' : 'prop'} idea “${idea.name}” on the old ideas board`, 'success', { label: 'Open', run: () => void import('../../store/origin').then((m) => m.goToIdea(idea.id)) })
+      s.toast(`Prototype: “${idea.name}” was kept but not made a World entity — World › Sketches › Bring the ideas in makes it one`, 'error')   // D255: no ideas board
     } catch (e) { s.toast(`Prototype: ${(e as ApiError).detail ?? e}`, 'error') }
   },
   setHeight: (id, h) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mesh' && !o.profile_id ? { ...o, height_m: h } : o)) }), 'height'),

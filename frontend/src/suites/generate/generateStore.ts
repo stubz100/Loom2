@@ -10,7 +10,7 @@ import { defaultModel, resolveModel } from '../../store/modelCaps'
 import type { DragPayload } from '../../frame/drag'
 import { runCommand, type OnItem } from '../../frame/commands'
 import { refDrop } from '../../frame/dropRules'
-import { FOR_SHOT, forLabel, originFor, useMakeFor, withIdea } from '../../store/origin'
+import { FOR_SHOT, forLabel, originFor, useMakeFor } from '../../store/origin'
 import { askConfirm, useSession } from '../../store/session'
 import { profilesForMentions as profilesNow, styleFor } from '../story/storyStore'
 import type { Profile } from '../../api/types'
@@ -604,7 +604,7 @@ export const useGenerate = create<GenerateState>()(
         const { useStory } = await import('../story/storyStore')
         const gid = await useStory.getState().ensureCandidates(prof.id, v.id)
         if (!gid) return null
-        return get().generate(false, withIdea(castOrigin(prof.id, v.id, gid)), {                 // V76: a look made under the idea chip is the idea's too
+        return get().generate(false, castOrigin(prof.id, v.id, gid), {                 // V76: a look made under the idea chip is the idea's too
           text: ` — they land as ${prof.name}'s candidates (add ✓ the good ones to the reference set, make one the hero)`,
           action: { label: `Open ${prof.name} in World`, run: () => void import('../../store/origin').then((m) => m.goToStory({ tab: 'cast', id: prof.id, version: v.id })) } })
       },
@@ -640,7 +640,7 @@ export const useGenerate = create<GenerateState>()(
           const { useStory } = await import('../story/storyStore')
           const gid = await useStory.getState().ensureCandidates(prof.id, v.id)
           if (!gid) return null
-          origin = withIdea(castOrigin(prof.id, v.id, gid))                                  // CW2: the idea chip's stamp stays
+          origin = castOrigin(prof.id, v.id, gid)                                  // CW2: the idea chip's stamp stays
         }
         const { useStory: story } = await import('../story/storyStore')
         await story.getState().settleProfiles()                                                // M3: a linked card's sheet as it was last edited

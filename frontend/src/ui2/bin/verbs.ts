@@ -9,7 +9,6 @@ import { navigate } from '../../frame/router'
 import { askText, useSession } from '../../store/session'
 import { addToCastMenu, madeFor } from '../../suites/story/addToCast'
 import { castPropMenu } from '../../suites/story/castProp'
-import { madeForIdea, prototypeMenu } from '../../suites/story/prototype'
 import { profilesForMentions } from '../../suites/story/storyStore'
 
 /** A verb of where you are: a menu entry that is also the double-click; a pick names one by `id` (session.ui.pick). */
@@ -64,11 +63,11 @@ export function makeEntity(cls: 'character' | 'place' | 'prop', assetId: string)
     })
 }
 
-/** A picture's World verbs (CW1's Prototype ▸, A2's Add to ‹entity› ▸, a new entity from it), a 3D model's prop verb. */
+/** A picture's World verbs (A2's Add to ‹entity› ▸, a new entity from it; D255: Prototype ▸ gone with the Ideas board), a 3D model's prop verb. */
 export function worldItems(a: Asset): MenuItem[] {
   if (a.trashed_at) return []
   if (a.kind === 'mesh') return [castPropMenu(a)]
   if (a.kind !== 'image') return []
-  return [prototypeMenu([a.id], madeForIdea(a)), addToCastMenu(profilesForMentions(), madeFor(a), [a.id], 'bin'),
+  return [addToCastMenu(profilesForMentions(), madeFor(a), [a.id], 'bin'),
     { label: 'Make an entity from it', items: (['character', 'place', 'prop'] as const).map((cls): MenuItem => ({ label: `Make a ${cls}…`, run: () => makeEntity(cls, a.id) })) }]
 }

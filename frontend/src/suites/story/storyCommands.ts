@@ -1,10 +1,10 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Lightbulb, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, Check, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, ImageUp, Link, ListChecks, ListPlus, Lock, MapPinPlus, Maximize, Mic, PackagePlus, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, UserPlus, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, Check, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, Link, ListChecks, ListPlus, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice, spineTodo } from './episodeVerbs'
-import { goBack, goBackToIdea, useMakeFor } from '../../store/origin'
+import { goBack, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
 import { useAlbum } from '../../store/album'
@@ -45,7 +45,6 @@ const isPlace = () => profile()?.cls === 'place'
 const setBusy = () => { const p = profile(), v = version(); return !!p && !!v && setBusyFor(p.id, v.id) }   // JF4: one check, the foot's redo's too
 const fillable = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && (f.bad ?? 0) >= 0.002).map((f) => f.id)
 const toFill = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && !f.filled && (f.bad ?? 0) >= 0.002).map((f) => f.id)
-const picked = () => sy().picked
 const modelJob = () => { const p = profile(); const v = version(); return p && v ? latestModelJob(useSession.getState().jobs, p.id, v.id) : undefined }
 const modelBusy = () => { const j = modelJob(); return !!j && !['done', 'failed', 'cancelled'].includes(j.status) }
 const mins = (s: number | null | undefined) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '?')
@@ -99,11 +98,11 @@ function openStageRoute(card: 'clay' | 'clip' | 'final'): void {
 
 // ---- D125 (SP5): Cast's readiness — each item's verb (the readiness row is its mouse home; the foot runs the next owed one) ----
 const ITEM_CMDS: Record<ReadyItem, string[]> = {
-  hero: ['story.cast.setHero', 'story.cast.useAsSubject'], sheet: ['story.cast.editSheet'], refs: ['story.cast.addRef', 'story.cast.expand', 'story.cast.openCandidates'],
-  animref: ['story.cast.useAsAnimRef', 'story.cast.makeAnimRef'], body: ['story.cast.fitBody'], model: ['story.cast.makeModel', 'story.cast.importModel'], voice: ['story.cast.newVoice'],
+  hero: ['story.cast.useAsSubject'], sheet: ['story.cast.editSheet'], refs: ['story.cast.expand', 'story.cast.openCandidates'],
+  animref: ['story.cast.makeAnimRef'], body: ['story.cast.fitBody'], model: ['story.cast.makeModel', 'story.cast.importModel'], voice: ['story.cast.newVoice'],
   final: ['story.cast.lock'],
 }
-/** The item's verb that can run now (a picked candidate first: it becomes the hero, a reference, the animation reference), or null. */
+/** The item's verb that can run now, or null. */
 export const itemCommand = (item: ReadyItem): string | null => ITEM_CMDS[item].find((id) => { const c = command(id); return !!c && isEnabled(c) }) ?? null
 export const ITEM_NEXT: Record<ReadyItem, string> = { hero: 'Pick its hero', sheet: 'Write its sheet', refs: 'Make its references', animref: 'Make an animation reference',
   body: 'Fit the body', model: 'Make the 3D model', voice: 'Give it a voice', final: 'Mark final' }
@@ -256,36 +255,14 @@ export async function newProfile(cls: ProfileClass = 'character', hero: string |
   if (p) { revealClass(cls); setRailTab('story', 'cast') }   // D125: Cast shows its class
 }
 
-// proto01_UIcast CW1: the ideas store, loaded with the board (the commands' `when` reads it synchronously once it is there)
-let ideasMod: typeof import('./ideasStore') | null = null
-void import('./ideasStore').then((m) => { ideasMod = m })
-const ideaStore = () => ideasMod?.useIdeas.getState() ?? null
-const idea = () => ideaStore()?.idea()
-const focused = () => ideasMod?.focusOf(idea())
 /** CW5: the Cast board's line-up — the class shown (characters and props), searched, twelve at most. */
 function castLineup() {
   const s = sy(), q = s.castSearch.trim().toLowerCase()
   return s.profiles.filter((p) => (s.castFilter === 'all' ? p.cls !== 'place' : p.cls === s.castFilter) && p.cls !== 'place' && (!q || p.name.toLowerCase().includes(q))
     && (p.cls === 'character' || !!p.versions.find((v) => v.id === p.current)?.model_asset_id)).slice(0, 12)
 }
-/** CW5: the Ideas board's line-up — the ideas picked, else the class shown that have clay. */
-function ideaLineup() {
-  const st = ideaStore(), s = sy(), q = s.castSearch.trim().toLowerCase()
-  if (!st) return []
-  if (st.picked.length) return st.ideas.filter((i) => st.picked.includes(i.id)).slice(0, 12)
-  return st.ideas.filter((i) => (s.castFilter === 'all' || i.cls === s.castFilter) && (!q || i.name.toLowerCase().includes(q)) && i.variants.some((v) => v.clay?.body)).slice(0, 12)
-}
-/** Back from the line-up: Cast's board it was opened from. */
-const backToBoard = (board: 'cast' | 'ideas') => () => void import('./ideasStore').then((m) => {
-  navigate({ suite: 'story', tab: 'cast' }); m.useIdeas.setState({ board }) })
-/** CW2: Image for the idea — the chip, its picture in focus as reference 1, its prompt (a text prompt). */
-async function exploreIdea(i: NonNullable<ReturnType<typeof idea>>): Promise<void> {
-  const v = ideasMod?.focusOf(i)
-  useMakeFor.getState().setIdea({ idea_id: i.id, name: i.name })
-  const g = (await import('../generate/generateStore')).useGenerate.getState()
-  g.set({ ...(v ? { refs: [{ asset_id: v.asset_id }] } : {}), prompt_mode: 'text', text: v?.made_from.prompt || i.name })   // 02 §5: the picture as reference 1, its prompt (the name without one)
-  navigate({ suite: 'generate' })
-}
+/** Back from the line-up: the entity's place in World (D255: Story's Cast board is gone). */
+const backToBoard = () => () => navigate({ suite: 'story', tab: 'cast' })
 
 const cmds: Command[] = [
   { id: 'story.world.addStyle', scope: 'story', label: 'Add style', icon: Palette, placement: ['panel', 'context'], when: hasWorld, run: () => { sy().addStyle() } },
@@ -324,32 +301,13 @@ const cmds: Command[] = [
   { id: 'story.world.beatDown', scope: 'story', label: 'Move the beat later', icon: ArrowDown, keys: 'Ctrl+ArrowDown', placement: ['inspector', 'context'], when: selBeat, run: () => { const s = selected(); if (s) sy().moveBeat(s.id, 1) } },
   { id: 'story.world.remove', scope: 'story', label: 'Remove', icon: Trash2, keys: 'Delete', placement: ['inspector', 'context'], when: () => !!selected(), danger: true, run: () => sy().removeSelected() },
   // SY1 · Cast
-  { id: 'story.cast.new', scope: 'story', label: 'New character…', icon: UserPlus, placement: ['panel', 'context'], when: () => !!useSession.getState().project?.open, run: () => void newProfile('character') },
-  { id: 'story.cast.newPlace', scope: 'story', label: 'New place…', icon: MapPinPlus, placement: ['panel', 'context'], when: () => !!useSession.getState().project?.open, run: () => void newProfile('place') },
-  { id: 'story.cast.newProp', scope: 'story', label: 'New prop…', icon: PackagePlus, placement: ['panel', 'context'], when: () => !!useSession.getState().project?.open, run: () => void newProfile('prop') },
-  // proto01_UIcast CW1–CW2 (06 §2.1–2.2): the Ideas board's verbs, on the idea open on the bench (its variant in focus)
   // D142: Clay opened for the version (its bench); CW5: the line-up of what the board shows (or the ideas picked)
   { id: 'story.cast.bench', scope: 'story', label: 'Bench ▶', icon: Hammer, placement: ['panel', 'inspector', 'context'],
     hint: "Clay opened for this version: its figure (a prop: its model at its height beside a 1.75 m figure; a place: its set from the picture's camera) on a scene of its own, with all of Clay's tools",
     when: () => { const p = sy().profile(); const v = sy().version(); return !!p && !!v && (p.cls === 'character' || (p.cls === 'prop' && !!v.model_asset_id) || (p.cls === 'place' && !!v.place_set)) },
     run: () => { const p = sy().profile(); if (p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, sy().versionId ?? p.current, 'bench')) } },   // RS1 (D197): the bench is World's Clay
   { id: 'story.cast.lineup', scope: 'story', label: 'Line-up ▶', icon: Users, placement: ['panel', 'context'], hint: 'the characters and props shown, side by side at their sizes in Clay (twelve at most)',
-    when: () => castLineup().length > 0, run: () => { const items = castLineup().map((p) => ({ profile_id: p.id })); void import('../stage/stageStore').then((m) => m.st().openLineup(items, backToBoard('cast'))) } },
-  { id: 'story.idea.lineup', scope: 'story', label: 'Line-up ▶', icon: Users, placement: ['panel', 'context'], hint: 'the ideas picked (Ctrl-click), else those shown, in their clay side by side in Clay',
-    when: () => ideaLineup().length > 0, run: () => { const items = ideaLineup().map((i) => ({ idea_id: i.id })); void import('../stage/stageStore').then((m) => m.st().openLineup(items, backToBoard('ideas'))) } },
-  { id: 'story.idea.new', scope: 'story', label: 'New idea…', icon: Lightbulb, placement: ['panel', 'context'], hint: "of the class shown; Prototype ▸ on a picture starts one with it",
-    when: () => !!useSession.getState().project?.open,
-    run: () => { const f = sy().castFilter; const cls = f === 'all' ? 'character' : f
-      void askText({ title: `New ${cls} idea`, text: 'Its pictures come later: Prototype ▸ on any picture, a drop on its row, or Explore in Image.', placeholder: `${cls} idea` })
-        .then(async (n) => { if (n === null) return; const m = await import('./ideasStore'); const i = await m.useIdeas.getState().create(cls, null, n.trim() || null); if (i) m.useIdeas.getState().select(i.id) }) } },
-  { id: 'story.idea.keep', scope: 'story', label: 'Keep ▶', icon: Check, placement: ['panel', 'context'], hint: 'a new World entity from the variant in focus: the hero, a sheet drafted from its prompt, its clay',
-    when: () => !!focused(), run: () => { const i = idea(); const v = focused(); if (i && v) void ideaStore()?.keep(i.id, v.id) } },
-  { id: 'story.idea.explore', scope: 'story', label: 'Explore in Image', icon: Wand2, placement: ['panel', 'context'], hint: "Image with the For chip on the idea, its picture as reference 1 and its prompt — what it makes is listed on the idea",
-    when: () => !!idea(), run: () => { const i = idea(); if (i) void exploreIdea(i) } },
-  { id: 'story.idea.rename', scope: 'story', label: 'Rename the idea…', icon: Pencil, placement: ['inspector', 'context'], when: () => !!idea(),
-    run: () => { const i = idea(); if (i) void askText({ title: 'Rename the idea', initial: i.name }).then((n) => { if (n?.trim()) void ideaStore()?.patch(i.id, { name: n.trim() }) }) } },
-  { id: 'story.idea.delete', scope: 'story', label: 'Delete the idea…', icon: Trash2, placement: ['inspector', 'context'], danger: true, when: () => !!idea(),
-    run: () => { const i = idea(); if (i) void import('./ideaVerbs').then((m) => m.confirmDelete(i)).then((ok) => { if (ok) void ideaStore()?.remove(i.id) }) } },
+    when: () => castLineup().length > 0, run: () => { const items = castLineup().map((p) => ({ profile_id: p.id })); void import('../stage/stageStore').then((m) => m.st().openLineup(items, backToBoard())) } },
   // D115: Expand lives in Image — the character as the subject, Full coverage pre-picked in the Poses section, Expand ▶ runs it
   { id: 'story.cast.expand', scope: 'story', label: 'Expand in Image…', icon: Sparkles, keys: 'Ctrl+Enter', placement: ['panel', 'inspector', 'context'],
     when: () => openVersion() && !!version()?.hero_asset_id && !!useSession.getState().capabilities?.story?.model_id && !sy().expanding,
@@ -367,10 +325,6 @@ const cmds: Command[] = [
     when: () => !!version(), run: () => { const el = document.getElementById('cast-appearance') as HTMLTextAreaElement | null; el?.scrollIntoView({ block: 'center' }); el?.focus() } },
   { id: 'story.cast.next', scope: 'story', label: 'Do the next owed step', icon: ChevronRight, hint: "the first item of the readiness row a shot of this profile still needs", placement: ['panel'],
     when: () => { const n = castNext(); return !!n && !!itemCommand(n.item) }, run: () => { const n = castNext(); const id = n ? itemCommand(n.item) : null; if (id) runCommand(id) } },
-  { id: 'story.cast.addRef', scope: 'story', label: 'Add to the reference set', icon: Check, keys: 'K', placement: ['context', 'inspector', 'toolbar'], when: () => openVersion() && picked().length > 0,
-    run: () => void sy().addRefs(picked()) },
-  { id: 'story.cast.setHero', scope: 'story', label: 'Make it the hero', icon: ImageUp, placement: ['context', 'inspector'], when: () => openVersion() && picked().length === 1,
-    run: () => void sy().setHero(picked()[0]) },
   // CA0 (01 step 2, §10): the animation reference — characters (front, back) and props (front, a three-quarter view); a final version takes one too
   // RS2 (D197 G2, PG22): these four turn Make's reference framing on — the settings, the model and the run are Make's; they queue nothing
   { id: 'story.cast.makeAnimRef', scope: 'story', label: 'Frame the reference in Make ▸', icon: PersonStanding, hint: "Make's framing set to the reference (a character: the A-pose front, a 2:3 portrait; a prop: its three-quarter view) — its settings are Make's, Give … a look ▶ makes the candidates to pick from (D161)",
@@ -457,16 +411,6 @@ const cmds: Command[] = [
     placement: ['panel', 'inspector', 'context'], when: () => profile()?.cls === 'character', run: () => frameRef('side') },
   // RG1 (D187, D188; proto01_rig 00 §8–10): the hand and feet pictures — made from words of their own (no sheet, no references, on Klein),
   // picked by hand, read at once (SDPose on the picture shrunk into its canvas, the matte beside); the shape lands on the body
-  { id: 'story.cast.useAsHandRef', scope: 'story', label: 'Use as the hand picture', icon: Hand, placement: ['context', 'inspector'], when: () => profile()?.cls === 'character' && picked().length === 1,
-    run: () => void sy().setAnimRef('hand', picked()[0]) },
-  { id: 'story.cast.useAsFeetRef', scope: 'story', label: 'Use as the feet picture', icon: Footprints, placement: ['context', 'inspector'], when: () => profile()?.cls === 'character' && picked().length === 1,
-    run: () => void sy().setAnimRef('feet', picked()[0]) },
-  { id: 'story.cast.useAsAnimRef', scope: 'story', label: 'Use as the animation reference', icon: PersonStanding, placement: ['context', 'inspector'], when: () => animRefable() && picked().length === 1,
-    run: () => void sy().setAnimRef('front', picked()[0]) },
-  { id: 'story.cast.useAsAnimRefBack', scope: 'story', label: 'Use as the back view', icon: PersonStanding, placement: ['context', 'inspector'], when: () => profile()?.cls === 'character' && picked().length === 1,
-    run: () => void sy().setAnimRef('back', picked()[0]) },
-  { id: 'story.cast.useAsAnimRefSide', scope: 'story', label: 'Use as the side view', icon: PersonStanding, placement: ['context', 'inspector'], when: () => profile()?.cls === 'character' && picked().length === 1,
-    run: () => void sy().setAnimRef('side', picked()[0]) },
   { id: 'story.cast.clearAnimRefSide', scope: 'story', label: 'Clear the side view', icon: X, placement: ['inspector', 'context'], when: () => !!version()?.anim_ref_side_asset_id,
     run: () => void sy().setAnimRef('side', null) },
   { id: 'story.cast.clearAnimRef', scope: 'story', label: 'Clear the animation reference', icon: X, placement: ['inspector', 'context'], when: () => !!version()?.anim_ref_asset_id,
@@ -491,8 +435,6 @@ const cmds: Command[] = [
   // CW6 (proto01_UIcast 04 §3–6; D143): a place's set — its picture (the place empty), the fit, the bake, the Fill
   { id: 'cast.place.picture', scope: 'story', label: 'Frame the set picture in Make ▸', icon: ImagePlus, hint: "Make's framing set to the set picture — the place empty, from eye level, its floor and walls in view; Give … a look ▶ makes the candidates",
     placement: ['panel', 'inspector', 'context'], when: () => isPlace(), run: () => frameRef('front') },
-  { id: 'cast.place.usePicture', scope: 'story', label: 'Use as the set picture', icon: ImagePlus, placement: ['context', 'inspector'], when: () => isPlace() && picked().length === 1,
-    run: () => void sy().setAnimRef('front', picked()[0]) },
   { id: 'cast.place.build', scope: 'story', label: 'Build the set ▶', icon: Box, hint: "MoGe reads the set picture's depth: a room, a corridor, a street or open ground fitted to it, scaled by the camera's height, then the picture baked onto its faces",
     placement: ['panel', 'inspector', 'context'], when: () => isPlace() && !!version() && !!(version()!.anim_ref_asset_id ?? version()!.hero_asset_id) && !setBusy(),
     run: () => { const v = version(); const h = v?.place_set?.sources[0]?.camera.pos[1]; void import('./setBuilder').then((m) => m.buildSet(h ?? m.EYE_HEIGHT_M)) } },
@@ -604,9 +546,6 @@ const cmds: Command[] = [
   { id: 'gen.for.back', scope: 'generate', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], hint: 'and stop making for it (D125)', when: () => !!useMakeFor.getState().generate, run: () => goBack('generate') },
   { id: 'gen.for.clear', scope: 'generate', label: 'Stop making for the shot (results stay in the Bin only)', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().generate,
     run: () => useMakeFor.getState().set('generate', null) },
-  // proto01_UIcast CW2: the idea chip's verbs
-  { id: 'gen.idea.back', scope: 'generate', label: 'Back to the idea', icon: ArrowLeft, placement: ['panel'], hint: 'its bench in World, and stop making for it', when: () => !!useMakeFor.getState().idea, run: () => goBackToIdea() },
-  { id: 'gen.idea.clear', scope: 'generate', label: 'Stop making for the idea', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().idea, run: () => useMakeFor.getState().setIdea(null) },
   // RC0 (D96): Run stale — the shown version in Story, the For chip's version in Animate (the recipe list under it shows the button)
   { id: 'story.shot.runStale', scope: 'story', label: 'Run stale steps…', icon: RotateCcw, hint: 'the plan and its cost first; the results become the frame and clip', placement: ['inspector', 'context'],
     when: () => { const s = shot(); const v = shotVersion(); return !!s && v?.state === 'open' && staleOf(s.id, v.id) > 0 }, run: () => { const s = shot(); const v = shotVersion(); if (s && v) void runStale(s.id, v.id) } },
@@ -776,8 +715,9 @@ registerCommands(cmds)
 
 /** The right-click menu of a row in the World editor: the row is selected first, so the Inspector shows it too. */
 /** The right-click menu of a Cast profile row (the profile is selected first). D90 (01 §11.3): the training and new-profile verbs too. */
+/** An entity's verbs — D255: the right-click of World's entity header (Story's Cast list is gone). */
 export const profileMenu = (): MenuItem[] => [{ cmd: 'story.cast.useAsSubject' }, sep, { cmd: 'story.cast.bench' }, { cmd: 'cast.skeleton.open' }, { cmd: 'cast.shell.make' }, { cmd: 'story.cast.lineup' }, sep, { cmd: 'story.cast.expand' }, { cmd: 'story.cast.newVersion' }, { cmd: 'story.cast.lock' }, sep, { cmd: 'story.cast.openGroup' }, { cmd: 'story.cast.openCandidates' }, sep,
-  { cmd: 'story.cast.useLora' }, { cmd: 'story.cast.deleteLora' }, sep, { cmd: 'story.cast.new' }, { cmd: 'story.cast.newPlace' }, { cmd: 'story.cast.newProp' }, sep, { cmd: 'story.cast.delete' }]
+  { cmd: 'story.cast.useLora' }, { cmd: 'story.cast.deleteLora' }, sep, { cmd: 'world.entity.new' }, sep, { cmd: 'story.cast.delete' }]
 export function rowMenu(kind: NonNullable<ReturnType<typeof selected>>['kind'], id: string) {
   useStory.getState().select({ kind, id })
   const items: ({ cmd: string; label?: string } | 'sep')[] = []

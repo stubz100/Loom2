@@ -20480,3 +20480,13 @@ shown when that tab is picked (`frame/Properties.tsx`). Vitest 1004 (+1), lint a
 The author also asked how shot keys are made: Clay › Scene, the timeline's *Shot key* button (or the ◆ on the *Shot keys* lane) at the
 playhead — the click-through in proto04_keys 08 has it.
 
+## 2026-12-18 15:29 — D258: a swing (or a dissolve) at a multishot cut is dropped from both pieces
+
+The author: "yes, build the swing trimming". `cut_spans` reads the change around each cut against the pass's median: the frames past 5×
+it next to the cut are one move — one frame a hard cut (split there), a run of up to 16 a swing or dissolve dropped from both pieces (the
+earlier ends on its last steady frame, the later starts on its first), a longer run left in the shots (the cut at its largest change). The
+frames dropped stay in the piece's record (`swing`); a led pass's lead is trimmed the same way. On the rig's passes (CPU, the frames on
+disk): D256's pass — the swing 113–119 dropped, A ends on 112, B starts on 120 (before: A carried the whole swing); D253's pass, the "hard"
+cut — a two-frame dissolve 117–118 (ghosts of both shots, ×24 and ×40) dropped, A ends on 116, B starts on 119. Tests: a hard cut, a swing,
+a long move. No GPU job.
+

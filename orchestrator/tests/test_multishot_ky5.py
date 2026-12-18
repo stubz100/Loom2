@@ -244,3 +244,26 @@ def test_the_chain_queues_the_next_pass(tmp_path: Path):
         assert j["origin"]["surface"] == "multishot" and len(j["origin"]["payload"]["next"]) == 1     # the rest of the chain rides on
         assert cl.get(f"/assets/{j['recipe']['start_asset']}", headers=H).json()["params"]["frame_index"] == 29   # the pass's last frame
         assert queue_next(q, job, rec.id, payload) is None                           # the chain's end
+
+
+def test_a_swing_at_a_cut_is_dropped(tmp_path: Path):
+    """D258: frames changing far past the pass's usual next to a cut are one move — one frame a hard cut, a short run a swing dropped
+    from both pieces, a run too long to be a swing left where it is (the cut at its largest change)."""
+    from loom2.multishot import cut_spans
+
+    def clip(name: str, colour) -> list[Path]:
+        d = tmp_path / name; d.mkdir()
+        out = []
+        for i in range(60):
+            p = d / f"{i:06d}.png"
+            Image.new("RGB", (32, 18), colour(i)).save(p)
+            out.append(p)
+        return out
+    grain = lambda i: i % 3                                                     # the pass's usual small change
+    hard = clip("hard", lambda i: (grain(i), 0 if i < 30 else 200, 0))
+    swing = clip("swing", lambda i: (grain(i), 0 if i < 27 else 200 if i >= 33 else 40 * (i - 26), 0))   # 27 … 32 move
+    long = clip("long", lambda i: (grain(i), 0 if i < 10 else 200 if i >= 50 else 5 * (i - 9), 0))       # a 40-frame move
+    assert cut_spans(lambda n: hard[n], 60, [30]) == [(30, 30)]
+    assert cut_spans(lambda n: swing[n], 60, [30]) == [(27, 33)]                  # the earlier piece ends at 26, the later starts at 33
+    (span,) = cut_spans(lambda n: long[n], 60, [30])
+    assert span[0] == span[1]                                                     # not a swing: a plain cut

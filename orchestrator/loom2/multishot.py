@@ -300,6 +300,48 @@ def real_cuts(frame: Any, total: int, asked: list[int], reach: int = SNAP) -> li
     return out
 
 
+SWING_RATIO, SWING_MAX = 5.0, 16                 # D258: a frame changing past 5× the pass's median is part of a move; a run of up to 16 is a swing
+
+
+def cut_spans(frame: Any, total: int, asked: list[int], reach: int = SNAP) -> list[tuple[int, int]]:
+    """D258: each asked cut as (the earlier piece's end, the later piece's start). The largest change within `reach` of the asked frame is
+    the cut (`real_cuts`); the frames around it changing past `SWING_RATIO` × the pass's median change are one move — a single one is a
+    hard cut (end == start), a run of up to `SWING_MAX` a swing dropped from both pieces (the earlier ends on its last steady frame, the
+    later starts on its first); a longer run is not a swing — the cut stays at the largest change."""
+    import numpy as np
+    from PIL import Image
+
+    cache: dict[int, Any] = {}
+
+    def grey(n: int) -> Any:
+        if n not in cache:
+            with Image.open(frame(n)) as im:
+                cache[n] = np.asarray(im.convert("L").resize((96, 54)), dtype=np.float32)
+        return cache[n]
+
+    def change(n: int) -> float:                                          # the picture's change from frame n − 1 to n
+        return float(np.abs(grey(n) - grey(n - 1)).mean())
+    step = max(1, total // 120)
+    sample = [change(n) for n in range(1, total, step)]
+    med = float(np.median(sample)) if sample else 0.0
+    out: list[tuple[int, int]] = []
+    for c in real_cuts(frame, total, asked, reach):
+        thr = SWING_RATIO * med
+        if med <= 0 or change(c) <= thr:
+            out.append((c, c))
+            continue
+        lo, hi = c, c
+        while lo - 1 >= 1 and change(lo - 1) > thr and hi - lo < SWING_MAX:
+            lo -= 1
+        while hi + 1 < total and change(hi + 1) > thr and hi - lo < SWING_MAX:
+            hi += 1
+        if hi - lo + 1 >= SWING_MAX:                                       # not a swing: a long move stays in the shots
+            out.append((c, c))
+        else:
+            out.append((lo, hi))                                          # frames lo … hi − 1 dropped; the earlier ends before lo, the later starts at hi
+    return out
+
+
 def split_pass(q: Any, job: Any, pass_clip_id: str, pass_asset_id: str, payload: dict[str, Any]) -> list[str]:
     """The finished pass cut back into one clip per piece: its frames copied, a clip (master, proxy, asset with the pass and the piece's
     first picture as parents, landed at the shot's home) and a take of its shot, not the one in use (D251). Returns the pieces' clip ids.
@@ -317,10 +359,12 @@ def split_pass(q: Any, job: Any, pass_clip_id: str, pass_asset_id: str, payload:
     pieces = [x for x in payload.get("pieces") or [] if isinstance(x, dict)]
     asked = [int(p.get("start", 0)) for p in pieces]
     lead = int(payload.get("lead") or 0)                                  # D256: the lead-in trimmed at its real cut
-    cuts = real_cuts(lambda n: clips.frame_path(rec.id, n), rec.frames, asked if lead else asked[1:])
-    bounds = ([] if lead else [0]) + cuts + [min(rec.frames, asked[-1] + int(pieces[-1].get("frames", 0)))] if pieces else []
+    spans = cut_spans(lambda n: clips.frame_path(rec.id, n), rec.frames, asked if lead else asked[1:])   # D258: a swing dropped from both
+    starts = ([0] if not lead else []) + [b for _, b in spans]
+    ends = [a for a, _ in spans][(1 if lead else 0):] + [min(rec.frames, asked[-1] + int(pieces[-1].get("frames", 0)))] if pieces else []
     for i, p in enumerate(pieces):
-        start, end = bounds[i], bounds[i + 1]
+        start, end = starts[i], ends[i]
+        swing = [spans[i - (0 if lead else 1)][0], spans[i - (0 if lead else 1)][1]] if (i > 0 or lead) else None
         n = max(1, min(end - start, rec.frames - start))
         if start >= rec.frames:
             break
@@ -335,7 +379,8 @@ def split_pass(q: Any, job: Any, pass_clip_id: str, pass_asset_id: str, payload:
         sid, vid = str(p.get("shot_id") or ""), str(p.get("version") or "")
         piece = clips.create(copies, job_id=job.id, batch_id=job.batch_id, model_id=rec.model_id, preset="multishot", prompt=rec.prompt, seed=rec.seed,
                              fps=rec.fps, start_asset_id=str(p.get("start_asset") or ""), beats=[],
-                             params={"multishot": rec.id, "piece": i + 1, "of": len(pieces), "start": start, "asked_start": asked[i], "shot_id": sid})
+                             params={"multishot": rec.id, "piece": i + 1, "of": len(pieces), "start": start, "asked_start": asked[i], "shot_id": sid,
+                                     **({"swing": swing} if swing and swing[0] != swing[1] else {})})
         shutil.rmtree(tmp, ignore_errors=True)
         piece = clips.encode_proxy(piece)
         origin = JobOrigin(suite="story", surface="for_shot", ref=sid, payload={"shot_id": sid, "version": vid, "multishot": rec.id})

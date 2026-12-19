@@ -20624,3 +20624,41 @@ a store selector re-rendered without end) — caught by the screenshot, fixed. N
 Answered: Process is Clay's shot mode beside Scene and Draft, shown only with ☰ › Settings… › Clay › *Show Process beside Draft*; a draft
 graph is its shot's (Clay › the shot › Draft, Story's shot level, Post › Graph for the Post graph; groups in the Library; files in
 `graphs/`) — no screen lists every graph (a gap, offered).
+
+
+## 2026-12-19 09:26 — D267 F3 rig: the bars, set before the run (a Layered shot made in Draft on the GPU)
+
+The author: "journal, commit and push, then run the F3 rig". `scripts/d267_rig.py` starts the rigs' orchestrator on the scratch copy of
+stubz001 (port 8799, alone on the GPU, stopped on the first fault) and drives the app in Edge (`frontend/e2e/rigs/d267.rig.ts`, its own
+Playwright config — never part of `test:e2e`): *E85 B — she walks and waves* (char01), its scene cut to 2 s (frames 0–47: one Wan Animate
+batch at F16), Clay › Draft › the Layered tile: *make them* (the scene's layers, rendered in the browser), *make it* (the plate), ▶ (the
+starter prepares the figure), *Render the stale ▶*.
+- **Layers:** a final for the shot with the plate and char01's layer and their passes.
+- **Plate:** done, every frame.
+- **Starter:** an *Animate figure* node for char01, its placed reference and pose video named, no take before the run.
+- **Run:** ends with no error; the performance has the final's frame count; the matte is made; the composition (*Over*) has the final's
+  frame count.
+
+## 2026-12-19 15:52 — D267 F3: the rig of a Layered shot made in Draft, 7/7
+
+`scripts/d267_rig.py` on the scratch copy (rigui), its own orchestrator on 8799, Edge driving the app through
+`frontend/e2e/rigs/d267.rig.ts`; shot `sht_a4234517` (E85 B · she walks and waves, char01), frames 0–47 → the final `fin_3c435d3f`,
+32 frames at F16, 848×480, the plate *Projected*.
+
+- **Two runs that did not reach the GPU first.** The session's end cut the first one off; the second (12:38) stopped at its first click:
+  D199's Licences prompt (the MiniMax H3 confirm, never answered in the scratch copy's settings) covered the page and the click retried
+  for the test's three hours. The rig now answers *Later* as a person would, and each click gives up after 2 min.
+- **The run (15:46, 203 s in all), 7/7:**
+  - layers: the final with the plate and char01's layer, 8 s after the confirm;
+  - plate: Projected, 32/32 at 77 s;
+  - starter: one *Animate figure* node for char01 with its placed reference and pose video, no take before the run;
+  - *Render the stale ▶*: no error, 12 nodes made in 121 s;
+  - char01's performance 32 frames (the final's 32), its matte made, the composition (*Over*) 32 frames.
+- **Looked at** (`engine/spikes/out/d267/sheet.jpg`): the plate holds still; the figure walks and turns as blocked; the composition puts
+  her on the plate in its shadows. A small light speck beside her head in the first frames of the composition, outside the figure —
+  a matte edge or the plate's shadow pass, owed a look on the frames.
+- **Seen in Draft** (`draft.png`): the output node's viewer says *frames: 32 files* instead of playing the frames — Draft's viewer
+  does not play a frame sequence (Post and Frames do). Owed.
+
+F3 done: Draft makes a Layered final shot end to end on the GPU. What is left of D263/D267 is retiring Process (the mode, its
+setting and the 27 e2e scenarios through it) — the author's go.

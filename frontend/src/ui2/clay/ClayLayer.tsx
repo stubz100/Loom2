@@ -20,11 +20,9 @@ import { Part } from '../Part'
 import { SHOT_MODES, startClay, useClay, useOpenScene } from './clayStore'
 import { clampLength, fpsOf, SCENE_SECONDS_MAX, sceneLength, sceneSeconds } from '../../suites/stage/sceneLength'
 import { askConfirm } from '../../store/session'
-import { OnShotBench } from '../../suites/stage/shotBench'
 import { extendRange, liteOf, rescene, useRouteRows } from '../shots/scene'
 import { ShotWords } from '../shots/ShotWords'
 import { lineSpans, linesOutlast } from '../../suites/stage/tracks'
-import { owedTitle, useShots } from '../shots/shotsStore'
 import { ShotRail } from './ShotRail'
 import '../shots/shots.css'
 import { Help } from '../../frame/Help'
@@ -38,12 +36,8 @@ const ClayStrip = lazy(() => import('../../suites/stage/StageParts').then((m) =>
 const ClayStage = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Stage })))
 const SceneRender = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SceneRender })))   // K9b: the passes and the still, Properties' Render tab
 const SceneProperties = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SceneProperties })))   // C1: one selected thing, one editor; K9a: Properties' Object tab
+const ShotTakes = lazy(() => import('./ShotTakes').then((m) => ({ default: m.ShotTakes })))   // D263: the shot's takes (was Process › Takes)
 const AnimationsGrid = lazy(() => import('./AnimationsGrid').then((m) => ({ default: m.AnimationsGrid })))   // D182 (C2b): the author's animations as tiles
-// RS4 (D197 Q9): the shot's Process — Performance's parts, mounted as they were in Shots (U6b); PO0 (D204): Final is the Post layer
-const PerfColumn = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessColumn })))   // RS6b: Source → Still → Generate → Takes
-const PerfStrip = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Strip })))
-const PerfStage = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.AnimateSuite.Stage })))
-const PerfFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.ProcessFoot })))
 
 const RAIL = [{ id: 'shot', cmd: 'clay.rail.shot', Icon: Clapperboard }, { id: 'library', cmd: 'clay.rail.library', Icon: Film }] as const   // RS4 (Q5): Shot · Animations
 
@@ -115,14 +109,13 @@ function Library() {
 }
 
 /** RS4 (D197, proto02 01 §5): the shot header — the shot (▾ the route's shots; PO1c, D205: no versions — the one in use is the shot; Mark
- *  final is Post's), *final* when it is marked, and the modes Scene · Process · Draft (PO0: then Post ▸). K9b (D217): its length, size and
+ *  final is Post's), *final* when it is marked, and the modes Scene · Draft (PO0: then Post ▸; D263: Process retired). K9b (D217): its length, size and
  *  rate, its description are Properties' Shot and Render tabs. */
 function ShotBenchHeader() {
   const s = useStory((st) => st.shot())
   const v = useStory((st) => st.shotVersion())
   const node = useStory((st) => { const sh = st.shot(); return sh?.owner_node ? st.flowNodes[sh.owner_node] : undefined })
   const mode = useClay((x) => x.mode)
-  const showProcess = useSession((x) => !!x.settings?.show_process)                  // K3d: Process only when Settings › Clay says so
   const route = useRouteRows()
   const profiles = useStory((x) => x.profiles)
   if (!s || !v) return <div className="w-head" data-testid="clay-shot-header"><span className="w-empty">Pick a shot on the rail, or make one <CommandButton id="clay.shot.new" text label="New shot…" /></span></div>
@@ -146,7 +139,7 @@ function ShotBenchHeader() {
         {!v.stage_id && <span className="w-val">no scene yet</span>}
       </div>
       <div className="w-head-row c-shot-modes-row"><div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
-        {SHOT_MODES.filter((m) => m.id !== 'process' || showProcess).map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
+        {SHOT_MODES.map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
           <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
       </div><CommandButton id="clay.toPost" text label="Post ▸" /></div>{/* PO0 (D204): the shot's post-processing, in its own layer */}
     </div>
@@ -192,13 +185,11 @@ function ShotProps() {
   )
 }
 
-/** K9b (D217): Properties' Render tab — in Scene the size and rate of the shot's scene, its passes and its still; in Process, Process's
- *  forms (Source, Still, Generate, Takes — moved from its left column). */
-function RenderProps({ process }: { process: boolean }) {
+/** K9b (D217): Properties' Render tab — the size and rate of the shot's scene, its passes and its still. */
+function RenderProps() {
   const v = useStory((st) => st.shotVersion())
   const scene = useOpenScene()
   const project = useSession((x) => x.project)
-  if (process) return <Pane className="c-render-props" testId="render-props"><OnShotBench.Provider value={true}><Suspense fallback={null}><PerfColumn /></Suspense></OnShotBench.Provider></Pane>
   const mine = scene && v && v.stage_id === scene.id ? scene : null
   const open = v?.state === 'open'
   const fmt = (project as { format?: { width: number; height: number; fps: number } } | null)?.format
@@ -239,21 +230,8 @@ async function setSceneRate(fps: number, scene: { size: { fps?: number }; length
   useStage.getState().setSize({ fps })
 }
 
-/** The Process mode's foot: the level's verb and what the draft still owes. JF6 (review J28, RQ2): the way on to Post is the header's
- *  Post ▸ only — one place per action. */
-function ProcessFoot() {
-  const owed = useShots((x) => x.owed)
-  return (
-    <div className="s-foot"><Suspense fallback={null}><PerfFoot /></Suspense>
-      {owed && <span className="s-owed-work" data-owed={owed.queued} title={owedTitle(owed)}>
-        {!!owed.queued && <CommandButton id="shots.performOwed" text label={`Perform the owed layers ▶ · ≈ ${owed.minutes} min on the GPU${owed.extra ? ` with ${owed.extra}` : ''}`} />}
-        {owed.items.length > owed.queued && <span className="hint" data-owed-listed={owed.items.length - owed.queued}>{owed.items.length - owed.queued} not queued</span>}</span>}
-    </div>
-  )
-}
-
-/** RS4: the open shot on the bench — Scene (Clay's editor on its scene) or Process (Performance's parts), under the shot header; Process
- *  mounted as it was in Shots, without the Shot section's stage picker and template select (OnShotBench). PO0 (D204): Final is Post's. */
+/** RS4: the open shot on the bench — Scene (Clay's editor on its scene) or Draft (its graph), under the shot header. PO0 (D204): Final is
+ *  Post's; D263: Process retired. */
 function ShotBench() {
   const tab = useRailState((r) => r.active.stage) ?? 'scene'
   const mode = useClay((x) => x.mode)
@@ -273,19 +251,6 @@ function ShotBench() {
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
     <section className="w-centre"><NoShotOpen /></section>{/* proto04_UI WF16: no Properties here — the layer is three columns without a shot */}
   </>
-  if (m === 'process') {
-    return <>
-      <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
-        <div className="w-panel" />{/* K9b (D217): Process's forms are Properties' Render tab, the words its Shot tab */}
-        <ProcessFoot /></section>
-      <section className="w-centre">
-        <Suspense fallback={<div className="w-empty">Loading Process…</div>}>
-          <div className="strip s-clay-strip" data-testid="clay-process-strip"><PerfStrip /></div><div className="s-clay" data-testid="clay-process"><PerfStage /></div>
-        </Suspense>
-      </section>
-      <Properties place="clay.process" tabs={[{ id: 'render', body: <RenderProps process /> }, { id: 'shot', body: <ShotProps /> }]} />
-    </>
-  }
   return <>
     <section className="w-left" data-testid="clay-scenes">
       <ShotBenchHeader />
@@ -294,7 +259,7 @@ function ShotBench() {
     <section className="w-centre">
       <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="clay-scene"><ClayStage /></div></Suspense>
     </section>
-    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.scene" tabs={[{ id: 'shot', body: <ShotProps /> }, { id: 'render', body: <RenderProps process={false} /> }]} /></Part>{/* C1 (26 §2 rule 3); K9a–b: Properties */}
+    <Part label="The selection" quiet="hide" fallback={<aside className="w-insp" />}><SceneProperties place="clay.scene" tabs={[{ id: 'shot', body: <ShotProps /> }, { id: 'render', body: <RenderProps /> }]} /></Part>{/* C1 (26 §2 rule 3); K9a–b: Properties */}
   </>
 }
 
@@ -342,15 +307,16 @@ function DraftBench() {
   const gid = useDraftOfShot()
   const staged = useStory((st) => !!st.shotVersion()?.stage_id)
   // D267 (proto04_UI 06, F2): the shot's final shot in Draft — the plate's method and settings, each figure's performance settings, the
-  // re-takes, the assembly and the composition: Process's Final shot section, as it is
+  // re-takes, the assembly and the composition: the Final shot section (once Process's), as it is
   const finalTab = staged ? [{ id: 'final' as const, body: <Suspense fallback={null}><FinalSection /></Suspense> }] : []
+  const takesTab = { id: 'takes' as const, body: <Suspense fallback={null}><ShotTakes /></Suspense> }   // D263: Process's Takes, Draft's now
   useEffect(() => setActiveGraph(useDraft), [])                                  // K4b: the commands act on Draft's graph here
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
       <div className="w-panel">{gid ? <DraftStack /> : <StarterTiles testId="draft-none" />}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet — start it from a tile on the left</div>}</section>
-    {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }, ...finalTab]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }, ...finalTab]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
+    {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }, takesTab, ...finalTab]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }, takesTab, ...finalTab]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }
 
@@ -361,7 +327,7 @@ export function ClayLayer() {
   const project = useSession((s) => s.project)
   useEffect(() => startClay(), [])
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>
-  const wide = rail === 'shot' && mode !== 'draft' && !staged                     // a shot with no scene has no Properties; K3c: Draft has; K9b: Process has
+  const wide = rail === 'shot' && mode !== 'draft' && !staged                     // a shot with no scene has no Properties; K3c: Draft has
   return (
     <div className="s-layer c-bench" data-testid="clay-layer" data-rail={rail} data-mode={rail === 'shot' ? (staged || mode === 'draft' ? mode : 'scene') : undefined}>
       <ShotRail />

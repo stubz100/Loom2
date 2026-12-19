@@ -111,3 +111,6 @@ shape to agree). D266 needs nothing built.
 **2026-12-19 07:57:** D265 built (the Edit tab after the Bin, Ctrl+8). D263's first part built and rigged 9/9 — *Speaking* and *Extend*
 as Draft nodes (journal 07:57); Process stays until Draft can make a Layered final shot itself (the layer split, the plate, the figures'
 references and performances — a design question for the author).
+
+**2026-12-19 18:43:** D267 (the final shot in Draft, `06-final-shot-in-draft.md`) built F1–F4, its rig 7/7 (journal 15:52); then D263's
+last step — Process retired (journal 18:43): Clay is Scene · Draft, Process's Takes is Draft's Takes tab. D259–D267 all done.

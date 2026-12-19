@@ -20662,3 +20662,28 @@ starter prepares the figure), *Render the stale ▶*.
 
 F3 done: Draft makes a Layered final shot end to end on the GPU. What is left of D263/D267 is retiring Process (the mode, its
 setting and the 27 e2e scenarios through it) — the author's go.
+
+## 2026-12-19 18:43 — D263/D267: Process retired — Draft makes every shot's clip
+
+The last step of D263 and D267 (the author: "continue as per your recommendation"), after F3's rig (15:52).
+
+- **Gone:** Clay's Process mode (Scene · Draft now), Settings › Clay's *Show Process beside Draft* (`Settings.show_process`; an old settings
+  file with it loads), Process's column, strip, stage, cards, foot and stepper (`AnimateSuite`'s Process parts, `StageClipCard`,
+  `ClipFoot`, `FinalShotFoot`, `ShotHead`/`ShotStepper`, `steps.ts`, `processKind.ts`, `routeStore.ts`, `Player.tsx`, `shotBench.ts`),
+  Story's *The layered shot (Clay › Process)*, *Make the stage clip (Clay › Process)* and *Open its clip in Clay › Process*, the Bin's
+  *Set as the start / end frame (Clay › Process)* and *Play in Clay › Process*, 31 animate commands nothing showed any more (the clip
+  player's and the Clips list's verbs — their keys were live in Draft, which shares the animate suite: E sent a frame to Edit, Ctrl+R
+  re-ran a clip, Ctrl+Enter ran the Process card's verb), the old *Make clip ▸ Animate* path. An old `#clay/shot/…/process` link opens Draft.
+- **Kept, moved:** the image-to-video form stays as World › Sketches' motion test (its Queue loses Ctrl+Shift+Enter — the animate scope's
+  keys are Draft's); *Perform the owed layers ▶* moved to Draft's foot; Process › Takes became Draft's **Takes** tab in Properties (the
+  shot's own clips, the one in use, *Use*, right-click *Open in Frames*).
+- **Found while rewriting the tests (fixed):** One pass on a shot whose still was made in Clay first built its clip without the depth
+  sequence (the guide unconnected) — One pass asked for now renders what is missing; opening Draft on a shot with only a still made a
+  draft by itself (the K3d migration) — now only a shot with a clip; a whole-frame pose guide (a Scene sequence into *Animate figure*,
+  Process's Animate method as nodes) ran at the scene's 1024×576 — it runs at Wan Animate's measured 848×480 now, a window's guide as
+  before; a draft's starter now records the shot's method (Process's cards set it; Story's ledger and `own` read it).
+- **Tests:** 21 e2e scenarios rewritten for Draft (the Layered tile's *make them* in place of *Make the final shot…*, the Final shot and
+  Takes tabs, One pass, the pose route as nodes, Draft's *Extend this clip* — its first e2e), one retired (the drawer filling Process's
+  start and end slots); offline 1223 (+3: `test_process_retired_d263.py`), Vitest 1009, lint and build clean, the four audits clean;
+  e2e 148/149 in the full run — the one a locator matching a random tag (*Up* in `mxup0ygz`), fixed and passing; the K6a level test
+  failed once alone and passed again. No GPU job.

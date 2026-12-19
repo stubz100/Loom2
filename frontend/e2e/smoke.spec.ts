@@ -147,28 +147,7 @@ test('Edit opens from a Bin tile on WebGL2 (B2a): a mouse stroke dirties the doc
   await expect(page.locator('.w-edit-foot').getByRole('button', { name: /Export PNG/ })).toBeVisible()  // Edit's own foot
 })
 
-test('Performance: the drawer\'s right-click fills the start and the end slots of Image to video (B2a)', async ({ page }) => {
-  const tag = Date.now().toString(36)
-  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Slots ${tag}`, scene: 'new' })
-  await openShell(page, `clay/shot/${a.shot_id}/process`)                                                 // RS4 (D197): Performance is Clay's Process
-  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
-  await expect(page.locator('.perf-cards button.active')).toHaveText('From the still')
-  await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
-  await drawerHome(page, 'world/sketches')
-  await page.locator('.dock .bin-bar .segmented button', { hasText: 'pictures' }).click()
-  const grid = page.locator('.dock .bin-grid')
-  const [ta, tb] = [grid.locator('.w-tile').nth(2), grid.locator('.w-tile').nth(3)]
-  const [idA, idB] = [await ta.getAttribute('data-id'), await tb.getAttribute('data-id')]
-  await contextChoose(page, ta, 'Set as the start frame (Clay › Process)')
-  const slots = page.locator('.slots .slot')
-  await expect(slots.nth(0).locator('img')).toBeVisible()
-  await contextChoose(page, grid.locator(`.w-tile[data-id="${idB}"]`), 'Use as the end frame (Clay › Process)')
-  await expect(slots.nth(1).locator('img')).toBeVisible()
-  for (const [k, id] of [[0, idA], [1, idB]] as const) {
-    await expect.poll(() => slots.nth(k).locator('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
-    expect(await slots.nth(k).locator('img').getAttribute('src')).toContain(`/thumbs/${id}/`)
-  }
-})
+// D263: Performance's start and end slots filled from the drawer went with Process — a picture is given to a shot by For a shot ▸ (D259)
 
 /** B4 (D159): the newest pictures in World › Sketches, where the free ones live (the newest Unprocessed ones before), newest first. */
 async function sketchPics(n: number): Promise<AssetLite[]> {
@@ -254,10 +233,10 @@ async function propsTab(page: import('@playwright/test').Page, tab: string): Pro
   await expect(page.locator('[data-testid="properties"]')).toHaveAttribute('data-tab', tab)
 }
 /** B2a: the open shot's level, from the rail. C0 (D181): Clay is a layer of its own — the rail's Clay opens the shot's scene there. */
-/** RS4 (D197): the open shot on Clay's bench, in a mode — Scene (the old Clay level), Process (Performance) or Final; reached from Shots' rail
- *  (its level buttons open the bench) or, already in Clay, from the header's modes. */
-async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'performance' | 'final'): Promise<void> {
-  const mode = level === 'clay' ? 'scene' : level === 'performance' ? 'process' : 'final'
+/** RS4 (D197): the open shot on Clay's bench, in a mode — Scene or Draft (D263: Process retired); reached from Shots' rail (its level
+ *  buttons open the bench) or, already in Clay, from the header's modes. */
+async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'draft'): Promise<void> {
+  const mode = level === 'clay' ? 'scene' : 'draft'
   const clay = page.locator('[data-testid="clay-layer"]')
   if (!(await clay.isVisible())) {                                                                     // RS5: from Shots, the ledger's Open in Clay ▸
     if (!(await page.locator('[data-testid="shots-layer"]').isVisible())) await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
@@ -269,12 +248,16 @@ async function toLevel(page: import('@playwright/test').Page, level: 'clay' | 'p
   await expect(clay).toHaveAttribute('data-mode', mode)
   if (mode === 'scene') await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
 }
-/** B2a: a card of the open shot's Performance — Image to video, Stage clip or Final shot (the foot follows the card). */
-async function perfCardOf(page: import('@playwright/test').Page, card: 'From the still' | 'One pass' | 'Layered'): Promise<void> {
-  await toLevel(page, 'performance')
-  await page.locator('.proc-step[data-step="generate"]').evaluate((el) => el.scrollIntoView({ block: 'start' }))   // RS6b: Process's Generate step
-  await page.locator('.perf-cards button', { hasText: card }).click()
-  await expect(page.locator('.perf-cards button.active')).toHaveText(card)
+/** D267 (was Process › Layered's *Make the final shot…*): the Layered final started from Draft — the Layered tile's *make them* asks the
+ *  same question (the layers, the frames, the plate's choice); the final's rows are then Properties' Final shot tab (`finalRows`). */
+async function makeFinalShot(page: import('@playwright/test').Page): Promise<void> {
+  await toLevel(page, 'draft')
+  await page.locator('[data-testid="draft-none"] [data-starter="layered"] .d-need.no button', { hasText: 'make them' }).click()
+}
+/** D267 F2: the final's rows — the plate, each figure's performance, the matte, the assembly — in Draft's Properties › Final shot. */
+async function finalRows(page: import('@playwright/test').Page): Promise<void> {
+  await propsTab(page, 'final')
+  await expect(page.locator('.final-section')).toBeVisible({ timeout: 60_000 })
 }
 
 /** B2a → C0 → RS1 (D197): an entity version's 3D in World's Clay mode — its builder (the body, the model or the set) in the left column, its bench in the centre. */
@@ -407,9 +390,15 @@ test('the detachable loupe (D155, B2a): Detach ↗ in the Bin\'s large view open
   await popup.close()
 })
 
-test('the camera move (D156): the camera model shows a camera control under the preset; the plain model shows none (Shots, B2a)', async ({ page }) => {
-  await clayShot(page, `Camera ${Date.now().toString(36)}`)
-  await perfCardOf(page, 'From the still')                                                               // the model cards sit in the Performance section
+test("the camera move (D156): the camera model shows a camera control under the preset; the plain model shows none (World › Sketches' motion test, D263)", async ({ page }) => {
+  const pic = await freePicture(`cam${Date.now().toString(36)}`)                                          // D263: the image-to-video form is the motion test's (Process retired)
+  const home = await api<{ id: string }>('POST', '/bin/homes', { path: 'world/sketches' })
+  await api('POST', '/groups/move', { items: [{ kind: 'asset', id: pic }], to: home.id })
+  await openShell(page, 'world/sketches')
+  const col = page.locator('[data-testid="world-sketches"]')
+  await page.locator(`.w-tile[data-id="${pic}"]`).click()
+  await col.locator('.w-sketch-what button', { hasText: 'Motion test' }).click()
+  await expect(col.locator('[data-testid="sketch-motion"]')).toBeVisible()
   const cam = page.locator('.model-card').filter({ has: page.locator('b', { hasText: /^Camera/ }) })
   await expect(cam).toBeVisible()
   await cam.click()
@@ -1079,7 +1068,7 @@ test('a shot (P13 / ST3, D81): the Shot tab renders the five passes as stage-pas
   await page.screenshot({ path: 'node_modules/.e2e/stage-shot.png' })
 })
 
-test('a clip (P13 / ST4, D81): the camera is keyed on the timeline, the depth sequence renders as a video asset, and the fake engine animates the shot through the IC-LoRA with lineage to both (Shots, B2a)', async ({ page }) => {
+test('a clip (P13 / ST4, D81): the camera is keyed on the timeline, the depth sequence renders as a video asset, and the fake engine animates the shot through the IC-LoRA on it (Draft\'s One pass, D263)', async ({ page }) => {
   await clayShot(page, 'Dolly')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
   await addCharacter(page)                                                                       // D183: a character's figure
@@ -1111,41 +1100,27 @@ test('a clip (P13 / ST4, D81): the camera is keyed on the timeline, the depth se
   await expect.poll(async () => { const d = await doc(); const ks = Object.values(d.keyframes.camera)[0] ?? []; return ks.map((k) => k.frame).join(',') + '|' + d.range.end }, { timeout: 10_000 }).toBe('0,8|8')
   expect((Object.values((await doc()).keyframes.camera)[0])[1].pos[2]).toBe(2)
   expect(tl.locator('.key-mark')).toHaveCount(2)
-  // the sequence: nine depth frames become one video asset on the album page, recorded under the camera's passes entry (D121: the Stage clip card)
-  await perfCardOf(page, 'One pass')
-  await expect(page.locator('.stage-clip .shot-thumb.start')).toHaveCount(1)                                // the start picked in Image
-  await page.locator('.stage-clip button', { hasText: /^Render sequence$/ }).click()
+  // the sequence and the clip — D263: Draft's One pass (was Process › Stage clip): the depth sequence through the keyed camera, nine frames as
+  // one video asset under the camera's passes entry; the clip through the IC-LoRA on it, with lineage to the guide
+  if (env().variant === 'open') return                                                                       // D26: LTX-2.3 is full-only
+  await toLevel(page, 'draft')
+  await page.locator('[data-testid="draft-none"] [data-starter="one_pass"] .d-starter-go').click()
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 90_000 })
   await expect.poll(async () => (await doc()).passes[0]?.guides?.depth?.frames ?? 0, { timeout: 60_000 }).toBe(9)
   const guide = (await doc()).passes[0].guides!.depth
   const gasset = await api<AssetLite & { kind: string; lineage_kind: string | null; frames: number | null; fps: number | null; params: { pass: string; keypoints: unknown[] } }>('GET', `/assets/${guide.asset_id}`)
   expect(gasset.kind).toBe('video'); expect(gasset.lineage_kind).toBe('stage-pass'); expect(gasset.frames).toBe(9); expect(gasset.params.pass).toBe('depth-sequence'); expect(gasset.params.keypoints).toHaveLength(9)
-  await expect(page.locator('.stage-clip .guide-state')).toContainText('9 frames')
-  // Render clip ▶ (the foot): the I2V job with the guide; the fake engine decodes nine frames; the clip carries lineage to the shot and the guide
-  const animate = page.locator('.s-foot button.primary', { hasText: /^Render clip/ })
-  if (JSON.parse(process.env.LOOM2_E2E ?? '{}').variant === 'open') {                                       // D26: LTX-2.3 is full-only — the section says so
-    await expect(page.locator('.stage-clip .clip-section')).toContainText('No clip model in this build')
-    await expect(animate).toBeDisabled()
-    return
-  }
-  // RS6g (A38): the clip's run — the guide's strength and the seed set in its form reach the job
-  const clipRun = page.locator('.stage-clip [data-clip-run]')
-  await clipRun.locator('input[aria-label="clip guide strength"]').fill('0.8'); await clipRun.locator('input[aria-label="clip guide strength"]').press('Enter')
-  await clipRun.locator('input[aria-label="clip seed"]').fill('3'); await clipRun.locator('input[aria-label="clip seed"]').press('Enter')
   const beforeClip = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
-  await expect(animate).toBeEnabled()
-  await animate.click()
-  await expect.poll(async () => { const j = (await api<{ items: { id: string; recipe: { kind: string; seeds?: number[]; guide?: { strength: number } } }[] }>('GET', '/jobs')).items.find((x) => !beforeClip.has(x.id) && x.recipe.kind === 'i2v'); return j ? `${j.recipe.guide?.strength} ${j.recipe.seeds?.join(',')}` : null }, { timeout: 10_000 }).toBe('0.8 3')
-  await expect(page.locator('.stage-clip .clip-thumb')).toHaveCount(1, { timeout: 120_000 })
-  const startId = await page.locator('.stage-clip .shot-thumb.start').getAttribute('src')
-  const clips = (await api<{ items: (AssetLite & { kind: string; parents: string[]; lineage_kind: string | null; frames: number | null; origin: { suite: string; surface: string } | null; params: { recipe: { guide: { kind: string } } } })[] }>('GET', '/assets?suite=stage&sort=created_desc&limit=20')).items.filter((a) => a.kind === 'video' && a.lineage_kind === 'stage-shot')
-  expect(clips).toHaveLength(1)
-  expect(clips[0].frames).toBe(9); expect(clips[0].origin).toMatchObject({ suite: 'stage', surface: 'clip' }); expect(clips[0].params.recipe.guide.kind).toBe('depth')
-  expect(clips[0].parents).toContain(guide.asset_id); expect(clips[0].parents.length).toBe(2)
-  expect(startId).toContain(clips[0].parents[0])                                                              // the start shot is the first parent
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 120_000 })
+  type ClipJob = { id: string; recipe: { kind: string; frames: number; guide?: { kind: string; asset_id?: string } | null } }
+  const job = (await api<{ items: ClipJob[] }>('GET', '/jobs')).items.find((x) => !beforeClip.has(x.id) && x.recipe.kind === 'i2v')!
+  expect(job.recipe.guide?.kind).toBe('depth'); expect(job.recipe.frames).toBe(9)
   await page.screenshot({ path: 'node_modules/.e2e/stage-clip.png' })
 })
 
-test("a pose-driven shot (19 / CN4, D87): the Render tab's Animate method takes the pose sequence on Wan's grid, and the fake engine performs it with the picked result as the character — lineage to both, in both variants (Shots, B2a)", async ({ page }) => {
+test("a pose-driven shot (19 / CN4, D87 → D263): Draft's nodes take the scene's pose sequence on Wan's grid — a Scene sequence (pose) and the picked still into Animate figure — and the fake engine performs it, the sequence rendered by Render the stale (was Process › Stage clip's Animate method)", async ({ page }) => {
   const name = `Perform ${Date.now().toString(36)}`
   await clayShot(page, name)
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
@@ -1155,29 +1130,36 @@ test("a pose-driven shot (19 / CN4, D87): the Render tab's Animate method takes 
   await expect(go).toBeEnabled({ timeout: 15_000 })
   await go.click()
   await expect(page.locator('.shot-tab .shot-thumb')).toHaveCount(1, { timeout: 45_000 })
-  await page.locator('.shot-tab .shot-thumb').first().click()                                               // the character: the picked result
+  const still = /\/thumbs\/([^/]+)\//.exec((await page.locator('.shot-tab .shot-thumb').first().getAttribute('src'))!)![1]   // the character: the still
   await toLevel(page, 'clay')
   const rangeEnd = page.locator('.stage-timeline .range-field input').nth(1)
   await rangeEnd.fill('8'); await rangeEnd.dispatchEvent('change')                                          // 9 frames: 4n + 1 on Wan's grid
-  // the method: Animate — the guide is the pose sequence (Depth is disabled), at the model's grid (D121: the Stage clip card)
-  await perfCardOf(page, 'One pass')
-  await page.locator('.stage-clip button[aria-label="clip method animate"]').click()
-  await expect(page.locator('.stage-clip button[aria-label="clip method animate"]')).toHaveClass(/active/)
-  await expect(page.locator('.stage-clip .segmented button', { hasText: /^Depth$/ })).toBeDisabled()
-  await expect(page.locator('.stage-clip .clip-section .hint').last()).toContainText('for 77 frames')                 // the E19 note sits in its ? (D116)
-  type Doc = { id: string; name: string; passes: { guides?: Record<string, { asset_id: string; frames: number; size: { w: number; h: number } }> }[] }
+  type Doc = { id: string; name: string; range: { end: number }; passes: { guides?: Record<string, { asset_id: string; frames: number; size: { w: number; h: number } }> }[] }
   const doc = async () => (await api<{ items: Doc[] }>('GET', '/stages')).items.find((s) => s.name === name)!
-  await page.locator('.stage-clip button', { hasText: /^Render sequence$/ }).click()
+  await expect.poll(async () => (await doc()).range.end, { timeout: 10_000 }).toBe(8)
+  // Draft: an empty draft, then the three nodes (the node editor's Add ▾ makes the same)
+  await toLevel(page, 'draft')
+  await page.locator('[data-testid="draft-none"] [data-starter="empty"] .d-starter-go').click()
+  await expect(page.locator('[data-testid="draft-empty-graph"]')).toBeVisible()
+  const stageId = (await doc()).id
+  const shotOf = async () => (await api<{ items: { id: string; name: string; versions: { stage_id: string | null; draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.versions[0]?.stage_id === stageId)!
+  const gid = (await shotOf()).versions[0].draft_graph_id!
+  const g = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g.revision, graph: { ...g, nodes: [
+    { id: 'still', kind: 'picture_asset', props: { asset_id: still } },
+    { id: 'pose', kind: 'scene_sequence', props: { sequence: 'pose' } },
+    { id: 'perform', kind: 'animate_figure', props: { prompt: 'she walks' }, inputs: { reference: { node: 'still', out: 'out' }, guide: { node: 'pose', out: 'out' } } },
+  ] } })
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item')).toHaveCount(3)
+  const before = new Set((await api<{ items: { id: string }[] }>('GET', '/jobs')).items.map((j) => j.id))
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()            // the pose sequence is rendered in Clay's scene first
   await expect.poll(async () => (await doc()).passes[0]?.guides?.pose?.frames ?? 0, { timeout: 60_000 }).toBe(9)
-  const guide = (await doc()).passes[0].guides!.pose
-  expect(guide.size.w % 16).toBe(0); expect(guide.size.h).toBe(480)                                        // Wan's 480p, on the 16 grid
-  await page.locator('.s-foot button.primary', { hasText: /^Render clip/ }).click()
-  await expect(page.locator('.stage-clip .clip-thumb')).toHaveCount(1, { timeout: 120_000 })
-  type Clip = AssetLite & { kind: string; parents: string[]; model_id: string | null; frames: number | null; params: { recipe: { guide: { kind: string } } } }
-  const caps = await api<{ stage: { animate: { model_id: string } } }>('GET', '/capabilities')
-  const clips = (await api<{ items: Clip[] }>('GET', '/assets?kind=video&suite=stage&sort=created_desc&limit=20')).items.filter((a) => a.model_id === caps.stage.animate.model_id)
-  expect(clips.length).toBeGreaterThanOrEqual(1)
-  expect(clips[0].frames).toBe(9); expect(clips[0].params.recipe.guide.kind).toBe('pose'); expect(clips[0].parents).toContain(guide.asset_id)
+  await expect(stack.locator('.d-item[data-id="perform"]')).toHaveAttribute('data-state', 'done', { timeout: 120_000 })
+  type Job = { id: string; recipe: { kind: string; frames?: number; width: number; height: number; guide?: { kind: string } | null } }
+  const job = (await api<{ items: Job[] }>('GET', '/jobs')).items.find((j) => !before.has(j.id) && j.recipe.guide?.kind === 'pose')!
+  expect(job).toBeTruthy(); expect(job.recipe.frames).toBe(9)
+  expect(job.recipe.width % 16).toBe(0); expect(job.recipe.height).toBe(480)                                // Wan's 480p, on the 16 grid (the sequence is at the scene's size)
 })
 
 test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fake engine answers with a GLB, the mesh asset lands with lineage and a thumbnail, and the Stage library places it (the Bin and Shots, B2a)', async ({ page }) => {
@@ -1311,14 +1293,13 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   await expect(page.locator('.sel-editor [data-held]')).toBeVisible()
   await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // half a second: 9 frames at F16
-  await perfCardOf(page, 'Layered')                                                                        // D121: the layered route is Performance's
-  await expect(page.locator('.s-foot button.primary')).toHaveText(/^Make the final shot/)              // the foot: the final shot's next step
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog).toContainText(/4 layers/)
   await expect(dialog).toContainText(/9 frames/)
   await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText('projected · chosen: the camera moves little')   // CA3: the camera's travel advises — RS6e: preset, the author's to change
   await page.screenshot({ path: 'node_modules/.e2e/ca3-make-confirm.png' })
   await dialog.locator('button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   type Fin = { id: string; frames: number; rate: number; stage_id: string; layers: { id: string; kind: string; method: string; passes: Record<string, number>; keypoints: boolean; status: string }[] }
   const stages = await api<{ items: { id: string; name: string }[] }>('GET', '/stages')
@@ -1398,7 +1379,6 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   // D125 (A1, WB1/WB2): a Story shot on the final's camera — the final was made without the For chip, so its clips follow the camera
   const linked = { id: made.shot }                                                                          // Shots makes the final for the shot itself (no link by camera, D157)
   // PS5e: the assembly — the layers composited into a clip on the final
-  await expect(page.locator('.s-foot button.primary')).toHaveText(/^Assemble/)                          // D121: the next step, in the foot too
   await page.locator('.final-section .final-foot button', { hasText: 'Assemble the shot' }).click()
   type Done = { clip_id: string | null; assembly: { frames: number; conform?: string } | null }
   await expect.poll(async () => (await api<Done>('GET', `/finals/${fin.id}`)).clip_id, { timeout: 60_000 }).toBeTruthy()
@@ -1635,7 +1615,8 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   // assembled again, Post brings the new build in, the composition's edits kept — the same final all along
   const before = (await api<Comp>('GET', `/finals/${fin.id}/composition`)).revision
   await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')         // D263: Clay's way back is Draft
+  await finalRows(page)
   await page.locator('.final-section summary button', { hasText: 'Make the layers again…' }).click()
   await dialog.locator('button.primary', { hasText: 'Make them again in place' }).click()
   await expect.poll(async () => (await api<{ draft_rev: number }>('GET', `/finals/${fin.id}`)).draft_rev, { timeout: 60_000 }).toBe(1)
@@ -1643,8 +1624,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   expect(rebuilt.assembled_at).toBeNull()
   expect(rebuilt.layers.filter((l) => l.kind === 'figure' || l.kind === 'plate').map((l) => l.status)).not.toContain('passes')   // kept as made
   expect((await api<{ items: { id: string; shot_id: string | null }[] }>('GET', '/finals')).items.filter((x) => x.shot_id === linked.id)).toHaveLength(1)
-  await expect(page.locator('.s-foot button.primary')).toHaveText(/^Assemble/)                          // the next step: the assembly is owed
-  await page.locator('.s-foot button.primary', { hasText: /^Assemble/ }).click()
+  await page.locator('.final-section .final-foot button', { hasText: /^Assemble (the shot|again)$/ }).click()   // an assembled final's is *Assemble again*
   await expect.poll(async () => (await api<{ assembled_at: string | null }>('GET', `/finals/${fin.id}`)).assembled_at, { timeout: 60_000 }).toBeTruthy()
   await page.locator('.final-section [data-open-final]').click()
   await expect(page.locator('[data-testid="post-draft"]')).toHaveAttribute('data-newer', 'true', { timeout: 15_000 })
@@ -1915,11 +1895,11 @@ test("a plate projected and filled (D135 · PF1): a moving camera's final shot m
     const cam = h.state().current.cameras[0]
     h.setFrame(12); h.updateCamera(cam.id, { pos: [cam.pos[0] + 3, cam.pos[1], cam.pos[2] - 1] }); h.keyCamera()
   })
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog.locator('[data-choice="plate"] button.active')).toHaveText(/^projected and filled · chosen: the camera turns \d+°$/)   // D135: the camera's travel advises it — RS6e: the choice preset
   await page.screenshot({ path: 'node_modules/.e2e/pf1-make-confirm.png' })
   await dialog.locator('button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   const stage = (await api<{ items: { id: string; name: string }[] }>('GET', '/stages')).items.find((s) => s.name === 'Filled plate')!
   const fin = (await api<{ items: { id: string; layers: { id: string; method: string }[] }[] }>('GET', `/finals?stage_id=${stage.id}`)).items[0]
@@ -2074,31 +2054,34 @@ test('a voice (19 / CN2, D87): a draft voice from the Cast Inspector\'s form spe
   expect(audio.items.map((a) => a.id)).toContain(audioId)
 })
 
-test("experimental extension and lip-sync (D88): Animate's Extend ▶ continues a clip from its own end with the caveat shown; a shot version's Lip-sync ▶ stages a talking take from a voiced line, which lands on the version (Shots, B2a)", async ({ page }) => {
+test("experimental extension and lip-sync (D88 → D263): Draft's Extend this clip continues a clip from its own end; a shot version's Lip-sync ▶ stages a talking take from a voiced line, which lands on the version (Shots, B2a)", async ({ page }) => {
   test.setTimeout(150_000)
   type JobLite = { id: string; status: string; error: string | null; result: { clip_id?: string } | null }
   type ClipLite = { id: string; chained_from: string | null; overlap: number; audio_asset_id: string | null; model_id: string }
   const jobDone = async (id: string) => expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === id)?.status, { timeout: 60_000 }).toBe('done')
   const caps = await api<{ defaults: { i2v: string }; experimental: { extend: { models: Record<string, number>; caveat: string }; lipsync: { available: boolean } } }>('GET', '/capabilities')
   const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
-  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 17, fps: 16, prompt_text: 'she walks' } })).jobs[0]
-  await jobDone(job.id)
-  const parent = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result!.clip_id!
-  // Extend ▶ in the Animate Inspector: the dialog says experimental and the caveat; the continuation records its parent and overlap
+  // Extend — D263: Draft's *Extend this clip (experimental)* on a clip node (was Process's Inspector fold): an Extend node after it; the
+  // continuation records its parent and the model's overlap
   const ext = await clayShot(page, `Extend ${Date.now().toString(36)}`)
-  await api('POST', `/story/shots/${ext.shot}/versions/v1/take`, { kind: 'clip', id: parent, use: true })   // PO1c (D205): Process › Takes lists the shot's own takes
-  await toLevel(page, 'performance')                                                                     // Performance: Animate's clips and their Selection
-  type AnimateHook = { getState: () => { loadClips: () => Promise<void>; select: (id: string) => void } }
-  await page.evaluate(async (id) => { const an = (window as unknown as { __loom2Animate: AnimateHook }).__loom2Animate.getState(); await an.loadClips(); an.select(id) }, parent)
-  await expect(page.locator('[data-testid="render-props"] .badge.experimental').first()).toBeVisible()                        // D95 (AN1): Selection's Clip fold
-  await page.locator('[data-testid="render-props"] .anim-exp > summary').click()                                                // D90 (02 §9): Extend sits under the Experimental fold
-  await page.locator('[data-testid="render-props"] button[aria-label^="Extend"]').click()
-  const dialog = page.locator('.modal.ask')
-  await expect(dialog).toContainText('experimental')
-  await expect(dialog).toContainText(caps.experimental.extend.caveat.slice(0, 30))
-  await dialog.locator('input, textarea').first().fill('she keeps walking')
-  await dialog.locator('button.primary').click()
-  await expect.poll(async () => (await api<{ items: ClipLite[] }>('GET', '/clips')).items.find((c) => c.chained_from === parent)?.overlap ?? -1, { timeout: 60_000 })
+  await toLevel(page, 'draft')
+  await page.locator('[data-testid="draft-none"] [data-starter="empty"] .d-starter-go').click()
+  await expect(page.locator('[data-testid="draft-empty-graph"]')).toBeVisible()
+  const gid = (await api<{ versions: { draft_graph_id: string | null }[] }>('GET', `/story/shots/${ext.shot}`)).versions[0].draft_graph_id!
+  const g = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+  await api('PUT', `/graphs/${gid}`, { base: g.revision, graph: { ...g, nodes: [
+    { id: 'still', kind: 'picture_asset', props: { asset_id: img } },
+    { id: 'clip', kind: 'picture_to_clip', props: { model_id: caps.defaults.i2v, width: 832, height: 480, frames: 17, fps: 16, prompt_text: 'she walks' }, inputs: { start: { node: 'still', out: 'out' } } },
+  ] } })
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item')).toHaveCount(2)
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+  const clipsBefore = new Set((await api<{ items: ClipLite[] }>('GET', '/clips')).items.map((c) => c.id))
+  await contextChoose(page, page.locator('[data-testid="draft-editor"] .d-node[data-id="clip"]'), 'Extend this clip (experimental)')   // the node's right-click in the editor
+  await expect(stack.locator('.d-item')).toHaveCount(3)
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect.poll(async () => (await api<{ items: ClipLite[] }>('GET', '/clips')).items.find((c) => !clipsBefore.has(c.id) && !!c.chained_from)?.overlap ?? -1, { timeout: 60_000 })
     .toBe(caps.experimental.extend.models[caps.defaults.i2v])
   // lip-sync: a shot whose version has a frame, bound to a node with a voiced line (the fake runner); the verb stages the job; released, the take lands
   const name = `Lip ${Date.now().toString(36)}`
@@ -2118,6 +2101,7 @@ test("experimental extension and lip-sync (D88): Animate's Extend ▶ continues 
   await expect(block.locator('select[aria-label="lip-sync line"] option')).toContainText([`${name} node`])
   await block.locator('select[aria-label="lip-sync preset"]').selectOption('fast')
   await page.locator('.s-insp button[aria-label^="Lip-sync"]').click()
+  const dialog = page.locator('.modal.ask')
   await expect(dialog).toContainText('experimental')
   await dialog.locator('button.primary').click()
   type Lip = JobLite & { kind: string; recipe: { audio?: { asset_id: string }; preset: string }; origin: { surface: string; ref: string } | null }
@@ -2457,22 +2441,24 @@ test('Flatten image (D90 · UI6): the canvas menu\'s Layer ▸ folds a group, a 
   await page.keyboard.press('Escape')
 })
 
-test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Shots\' Performance — a double-click adds a reference in Make and sets the start frame in Performance; a tile dragged onto a reference slot takes it', async ({ page }) => {
+test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Clay — a double-click adds a reference in Make and makes a picture the shot\'s still in Clay (D259); a tile dragged onto a reference slot takes it', async ({ page }) => {
   const tag = Date.now().toString(36)
   const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Drawer ${tag}`, scene: 'new' })
+  const id = await freePicture(`drawer${tag}`)                                                              // a plain picture of its own (the newest may be another scenario's frame)
+  const home = await api<{ id: string }>('POST', '/bin/homes', { path: 'world/sketches' })
+  await api('POST', '/groups/move', { items: [{ kind: 'asset', id }], to: home.id })
   await openShell(page, 'world/sketches')
   await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
   const grid = page.locator('.dock .bin-grid')
   await drawerHome(page, 'world/sketches')
   await page.locator('.dock .bin-bar .segmented button', { hasText: 'pictures' }).click()
-  const tile = grid.locator('.w-tile').first()
+  const tile = grid.locator(`.w-tile[data-id="${id}"]`)
   await expect(tile).toBeVisible()
-  const id = (await tile.getAttribute('data-id'))!
   await page.locator('[data-testid="world-sketches"] #gen-sec-refs').scrollIntoViewIfNeeded()
   await tile.dblclick()                                                                                      // Make: a reference
   await expect(page.locator(`.ref-slots .ref-slot img[src*="${id}"]`)).toHaveCount(1)                     // in a slot (an earlier scenario may have left one)
   // a tile dragged onto an empty reference slot takes it (frame/drag.ts)
-  const second = grid.locator('.w-tile').nth(1)
+  const second = grid.locator(`.w-tile:not([data-id="${id}"])`).nth(1)
   const id2 = (await second.getAttribute('data-id'))!
   const slot = page.locator('.ref-slots .ref-slot:not(:has(img))').first()
   const from = await centre(second), to = await centre(slot)
@@ -2481,12 +2467,13 @@ test('the drawer (D95 · AN1, B2a): the Dock\'s Bin in World\'s Sketches and Sho
   await page.mouse.move(to.x, to.y, { steps: 12 })
   await page.mouse.up()
   await expect(page.locator(`.ref-slots .ref-slot img[src*="${id2}"]`)).toHaveCount(1)
-  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
-  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
-  await expect(page.locator('.perf-cards button.active')).toHaveText('From the still')
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
   await expect(page.locator('.dock .bin')).toBeVisible()                                                    // the drawer stays open across the layers
-  await page.locator('.dock .bin-grid .w-tile').nth(1).dblclick()                                           // Performance: the start frame
-  await expect(page.locator('.slots .slot').first().locator('img')).toBeVisible()
+  const third = page.locator('.dock .bin-grid .w-tile').nth(1)
+  const id3 = (await third.getAttribute('data-id'))!
+  await third.dblclick()                                                                                   // Clay: the shot's still (D259; was Performance's start frame, D263)
+  await expect.poll(async () => (await api<{ versions: { frame_asset_id: string | null }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0].frame_asset_id, { timeout: 10_000 }).toBe(id3)
   await page.locator('nav.tabs button.tab', { hasText: 'Bin' }).click()
   await expect(page.locator('.dock .dock-tabs button', { hasText: 'Bin' })).toHaveCount(0)                  // the Bin layer is the Bin itself
 })
@@ -2813,8 +2800,7 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 3))
   const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
   const before = await shotJobs()
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog).toContainText(/the plate from the built set/)
   await dialog.locator('button.primary').click()
   type FinP = { id: string; frames: number; layers: { id: string; method: string; status: string; frames_done: number; still_asset_id: string | null }[] }
@@ -3244,9 +3230,9 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // 9 frames at F16: one batch
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await dialog.locator('button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   type Lay = { id: string; kind: string; object_id: string | null; status: string; frames_done: number; body: Record<string, unknown> | null; body_hashes: string[]; batches: { job_id: string }[]; job_ids: string[]; guide_asset_id: string | null }
   const stage = (await api<{ items: { id: string; name: string }[] }>('GET', '/stages')).items.find((x) => x.name === stageName)!
@@ -3547,8 +3533,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
   const shotsBefore = await shotJobs()
   await api('PUT', `/story/shots/${made.shot}/versions/v1/source`, { stage_id: made.stage, camera_id: set2.plate_camera_id })   // Shots makes a final through the shot's camera: the picture's
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog).toContainText(/the plate from the picture set's picture/)
   await dialog.locator('button.primary').click()
   type FinP = { id: string; frames: number; layers: { id: string; method: string; status: string; frames_done: number; still_asset_id: string | null }[] }
@@ -3570,9 +3555,9 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
     return [await mean(`/finals/${fid}/layers/plate/frames/0`), await mean(`/assets/${pic}/file`)]
   }, [env().port, env().token, fin.id, set2.plate_asset_id] as const)
   expect(Math.max(...means[0].map((v, k) => Math.abs(v - means[1][k])))).toBeLessThan(24)
+  await finalRows(page)
   await expect(page.locator('.final-section li[data-kind="plate"] .status')).toHaveText(/done · 3 frames/)
   await expect(page.locator('.final-section li[data-kind="plate"] img.still')).toBeVisible()
-  await expect(page.locator('.s-foot button.primary')).not.toHaveText(/plate/)                                       // the next step is past the plate
 })
 
 test('the things of a picture set (D123, SC3c): picked on the picture, kept by name, renamed; Make cleans the plate, rebuilds the relief and models each thing (Shots, B2a)', async ({ page }) => {
@@ -3944,10 +3929,11 @@ test("the shot's level in place of the recipe graph (K6c, was RC1b): the server'
   const state = Object.fromEntries(g.nodes.map((x) => [x.id, x.state]))
   expect([state[`character:${mara.id}`], state[`motion:${fig}`], state['step:clip'], state.take]).toEqual(['done', 'done', 'done', 'done'])
   // Clay's rail: no Graph
-  await openShell(page, `clay/shot/${n.shot_id}/process`)
-  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'process')
+  await openShell(page, `clay/shot/${n.shot_id}/draft`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
   await expect(page.locator('.w-rail-btn[data-level="graph"]')).toHaveCount(0)
   await expect(page.locator('[data-testid="animate-graph"]')).toHaveCount(0)
+  await expect(page.locator('[data-testid="draft-stack"]')).toBeVisible({ timeout: 30_000 })                // a shot with a clip gets its draft from what it made (K3d) — settled before moving on
   // the shot's level: the figure on its stage, the clip as its output (played), the Scene into Clay
   await openShell(page, `shots/${n.shot_id}/level`)
   const level = page.locator('[data-testid="shot-level"]')
@@ -3985,7 +3971,7 @@ test("the ways into a shot's level (K6c, was RC1c): the Flow Inspector's and the
   const level = page.locator('[data-testid="shot-level"]')
   await expect(level).toHaveAttribute('data-shot', n.shot_id)
   await expect(level.locator('.lv-node[data-part="output"]')).toHaveAttribute('data-state', 'done')
-  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()
+  await page.locator('[data-testid="level-bar"] button[aria-label="◂ Up"]').click()
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
   await expect(page.locator('[data-testid="shots-flow-strip"] [data-crumb="0"]')).toBeVisible()                  // the episode's bar: its crumb, the views, Add
   await page.screenshot({ path: 'node_modules/.e2e/k6c-episode.png' })
@@ -4266,11 +4252,10 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(page.locator('[data-testid="shots-range"] input')).toHaveCount(0)                            // RS3 (Q2b): the scene's frames, said
   await expect(page.locator('[data-testid="shots-range"]')).toContainText('frames 0–')
-  // U4d (G13, 04 §6) → RS5: this shot's own words, kept with its version, are a part of what its pictures are told — in Clay's Process, where the models read them
-  await toLevel(page, 'performance')
-  await expect(page.locator('[data-testid="properties"][data-place="clay.process"]')).toHaveAttribute('data-tab', 'render')   // K9b (D217): Process's forms are its Render tab
-  await expect(page.locator('[data-testid="render-props"] [data-testid="process-column"]')).toBeVisible()
-  await page.screenshot({ path: 'node_modules/.e2e/k9b-process.png' })
+  // U4d (G13, 04 §6) → RS5: this shot's own words, kept with its version, are a part of what its pictures are told — in Clay's Draft (D263:
+  // Process retired), where the models read them
+  await toLevel(page, 'draft')
+  await expect(page.locator('[data-testid="properties"][data-place="clay.draft"]')).toBeVisible()
   await propsTab(page, 'shot')                                                                               // K9b (D217): the words are Properties' Shot tab
   await page.locator('[data-testid="shots-words"] button', { hasText: 'Show the words' }).click()
   const mine = page.locator(`textarea[aria-label="this shot's words"]`)
@@ -4389,35 +4374,31 @@ test('World\'s owed parts (U3f, D157 · proto01_UI2 03 §2, §5, §8): a charact
   await expect(page.locator('[data-testid="world-make"]')).toBeVisible()
 })
 
-test('Process and Final on Clay\'s shot bench (U6b–c → RS4, D197 · proto02 01 §5): the open shot\'s modes under its header — no stage picker, no For chip, the Layered method by default and kept on the shot\'s record, Final ▸', async ({ page }) => {
+test('Draft and Post from Clay\'s shot bench (U6b–c → RS4, D197 · proto02 01 §5 → D263): the open shot\'s modes under its header — Scene · Draft (Process retired), no stage picker, no For chip; Post ▸ and back to the Draft; an old link to Clay\'s Final lands in Post', async ({ page }) => {
   test.setTimeout(90_000)
   const tag = Date.now().toString(36)
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Lantern ${tag}`, scene: 'new' })
-  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
   const clay = page.locator('[data-testid="clay-layer"]')
-  await expect(clay).toHaveAttribute('data-mode', 'process')
+  await expect(clay).toHaveAttribute('data-mode', 'draft')
   await expect(page.locator('[data-testid="clay-shot-header"]')).toContainText(`Lantern ${tag}`)                 // the header names the shot
   await expect(page.locator('[data-testid="clay-shot-header"] .w-head-row').first().locator('button')).toHaveCount(1)   // PO1c (D205): the shot ▾, no version picker
   await expect(page.locator('[data-testid="clay-shot"] .stage-picker')).toHaveCount(0)                           // PG17: no stage picker under the header
   await expect(page.locator('[data-testid="clay-shot"] .for-chip')).toHaveCount(0)
-  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('Layered')                 // Layered, the default
-  await page.locator('.perf-cards button', { hasText: 'From the still' }).click()
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                         // D263: Scene · Draft — Final is Post
   await page.locator('[data-testid="clay-shot-modes"] button[data-mode="scene"]').click()                       // the scene, and back
   await expect(clay).toHaveAttribute('data-mode', 'scene')
   await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
-  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()
-  await expect(page.locator('.perf-cards button[aria-pressed="true"]')).toHaveText('From the still')             // the shot's method, kept
-  await expect.poll(async () => (await api<{ items: { id: string; versions: { method: string | null }[] }[] }>('GET', '/story/shots')).items.find((s) => s.id === a.shot_id)!.versions[0].method,
-    { timeout: 10_000 }).toBe('start_still')                                                                        // U6c: on the shot version's record
-  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)                         // PO0 (D204): Scene · Process (K3b: · Draft) — Final is Post
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="draft"]').click()
+  await expect(clay).toHaveAttribute('data-mode', 'draft')
   await page.locator('[data-testid="clay-shot"] button', { hasText: 'Post ▸' }).click()   // JF6 (J28, RQ2): the header's, the one way on
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect(page.locator('nav.tabs button.tab.active')).toHaveAttribute('data-layer', 'post')
   await expect(page.locator('[data-testid="post-header"]')).toContainText(`Lantern ${tag}`)
   await expect(page.locator('[data-testid="post-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
   await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
-  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()                     // and back to the shot's Process
-  await expect(clay).toHaveAttribute('data-mode', 'process')
+  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()                     // and back to the shot's Draft
+  await expect(clay).toHaveAttribute('data-mode', 'draft')
   await openShell(page, `clay/shot/${a.shot_id}/final`)                                                        // an old link to Clay's Final lands in Post
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
@@ -4558,49 +4539,40 @@ test("Draft, editing (K3c, D210/D211 · proto03 13): a node added from the Add m
   await expect(editor).toHaveAttribute('data-path', '')
 })
 
-test("Draft from a starter (K3d, D210 · proto03 13): Process hidden unless Settings › Clay shows it (an old link lands in Draft); One pass from the empty state renders the scene's passes and depth sequence, wires the passes → Redraw → Clip from depth and runs; Settings shows Process again", async ({ page }) => {
+test("Draft from a starter (K3d, D210 · proto03 13): an old link to Process lands in Draft (D263: Process retired, no Settings switch); One pass from the empty state renders the scene's passes and depth sequence, wires the passes → Redraw → Clip from depth and runs; Settings shows Process again", async ({ page }) => {
   test.setTimeout(240_000)
-  await api('PUT', '/settings', { show_process: false })
-  try {
-    const tag = Date.now().toString(36)
-    const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Start ${tag}`, scene: 'new' })
-    const shot = (await api<{ items: { id: string; versions: { stage_id: string | null; draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
-    const st = await api<Record<string, unknown> & { id: string }>('GET', `/stages/${shot.versions[0].stage_id}`)
-    await api('PUT', `/stages/${st.id}`, { ...st, range: { start: 0, end: 8 } })                              // nine frames: a short depth sequence
-    await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)                                            // an old link to Process
-    const clay = page.locator('[data-testid="clay-layer"]')
-    await expect(clay).toHaveAttribute('data-mode', 'draft')
-    await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
-    const layered = page.locator('[data-testid="draft-none"] [data-starter="layered"]')                            // D267: no final shot yet — its tile says what to make
-    await expect(layered.locator('.d-starter-go')).toBeDisabled()
-    await expect(layered.locator('.d-need.no').first()).toContainText("the scene's layers")
-    await expect(layered.locator('.d-need.no button', { hasText: 'make them' })).toBeVisible()
-    await expect(page.locator('[data-testid="draft-none"]')).toBeVisible()
-    await page.locator('[data-testid="draft-none"] [data-starter="one_pass"] .d-starter-go').click()
-    const stack = page.locator('[data-testid="draft-stack"]')
-    await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 90_000 })
-    for (const id of ['clay_pass', 'depth_pass', 'still', 'depth_sequence']) await expect(stack.locator(`.d-item[data-id="${id}"]`)).toHaveCount(1)
-    await expect(page.locator('[data-testid="draft-problems"]')).toHaveCount(0)
-    const gid = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!.versions[0].draft_graph_id!
-    const g = await api<{ nodes: { id: string; kind: string; inputs: Record<string, { node: string }> }[] }>('GET', `/graphs/${gid}`)
-    const by = Object.fromEntries(g.nodes.map((n) => [n.id, n]))
-    expect([by.still.kind, by.still.inputs.picture.node, by.clip.kind, by.clip.inputs.start.node, by.clip.inputs.guide.node])
-      .toEqual(['redraw', 'clay_pass', 'clip_from_depth', 'still', 'depth_sequence'])
-    await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
-    await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 90_000 })
-    await expect(stack.locator('.d-item[data-id="still"]')).toHaveAttribute('data-state', 'done')
-    await page.screenshot({ path: 'node_modules/.e2e/k3d-one-pass.png' })
-    // Settings › Clay: Process shown again beside Draft
-    await page.locator('button[aria-label="app menu"]').click()
-    await page.locator('.menu button', { hasText: /^Settings…/ }).click()
-    const tick = page.getByLabel('show Process')
-    await tick.scrollIntoViewIfNeeded()
-    await expect(tick).not.toBeChecked()
-    await tick.check()
-    await page.locator('.modal .foot button.primary', { hasText: 'Save' }).click()
-    await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)
-    expect((await api<{ show_process: boolean }>('GET', '/settings')).show_process).toBe(true)
-  } finally { await api('PUT', '/settings', { show_process: true }) }
+  const tag = Date.now().toString(36)
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Start ${tag}`, scene: 'new' })
+  const shot = (await api<{ items: { id: string; versions: { stage_id: string | null; draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!
+  const st = await api<Record<string, unknown> & { id: string }>('GET', `/stages/${shot.versions[0].stage_id}`)
+  await api('PUT', `/stages/${st.id}`, { ...st, range: { start: 0, end: 8 } })                              // nine frames: a short depth sequence
+  await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)                                            // an old link to Process
+  const clay = page.locator('[data-testid="clay-layer"]')
+  await expect(clay).toHaveAttribute('data-mode', 'draft')
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
+  await page.locator('button[aria-label="app menu"]').click()                                               // D263: no Settings switch for Process
+  await page.locator('.menu button', { hasText: /^Settings…/ }).click()
+  await expect(page.getByLabel('show Process')).toHaveCount(0)
+  await page.locator('.modal-backdrop').click({ position: { x: 4, y: 4 } })
+  const layered = page.locator('[data-testid="draft-none"] [data-starter="layered"]')                            // D267: no final shot yet — its tile says what to make
+  await expect(layered.locator('.d-starter-go')).toBeDisabled()
+  await expect(layered.locator('.d-need.no').first()).toContainText("the scene's layers")
+  await expect(layered.locator('.d-need.no button', { hasText: 'make them' })).toBeVisible()
+  await expect(page.locator('[data-testid="draft-none"]')).toBeVisible()
+  await page.locator('[data-testid="draft-none"] [data-starter="one_pass"] .d-starter-go').click()
+  const stack = page.locator('[data-testid="draft-stack"]')
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'owed', { timeout: 90_000 })
+  for (const id of ['clay_pass', 'depth_pass', 'still', 'depth_sequence']) await expect(stack.locator(`.d-item[data-id="${id}"]`)).toHaveCount(1)
+  await expect(page.locator('[data-testid="draft-problems"]')).toHaveCount(0)
+  const gid = (await api<{ items: { id: string; versions: { draft_graph_id: string | null }[] }[] }>('GET', '/story/shots')).items.find((x) => x.id === a.shot_id)!.versions[0].draft_graph_id!
+  const g = await api<{ nodes: { id: string; kind: string; inputs: Record<string, { node: string }> }[] }>('GET', `/graphs/${gid}`)
+  const by = Object.fromEntries(g.nodes.map((n) => [n.id, n]))
+  expect([by.still.kind, by.still.inputs.picture.node, by.clip.kind, by.clip.inputs.start.node, by.clip.inputs.guide.node])
+    .toEqual(['redraw', 'clay_pass', 'clip_from_depth', 'still', 'depth_sequence'])
+  await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+  await expect(stack.locator('.d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 90_000 })
+  await expect(stack.locator('.d-item[data-id="still"]')).toHaveAttribute('data-state', 'done')
+  await page.screenshot({ path: 'node_modules/.e2e/k3d-one-pass.png' })
 })
 
 test("Post's graph (K4b, D210/D204 · proto03 14): made from Post's Graph view on the shot's draft — its bottom reads the draft's output (the draft's file, nothing copied), rendered; a change in the draft shows Post stale at once", async ({ page }) => {
@@ -4868,7 +4840,7 @@ test("the shot's level (K6a, D211 · proto03 16): a shot node's double-click ope
   await page.locator('.react-flow__node[data-id="' + a.id + '"]').click({ button: 'right' })                  // the node's right-click: the same way in
   await page.locator('.ctx-menu button', { hasText: "Open the shot's level" }).click()
   await expect(page.locator('[data-testid="shot-level"]')).toHaveAttribute('data-shot', a.shot_id)
-  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()                            // ◂ Up
+  await page.locator('[data-testid="level-bar"] button[aria-label="◂ Up"]').click()                            // ◂ Up
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
 })
 
@@ -4911,7 +4883,7 @@ test("Draft and Post inside the shot's level (K6b, D211 · proto03 16): the Draf
   await page.locator('[data-testid="shot-level"] .lv-node[data-part="post"]').dblclick()                       // Post: none yet, offered
   await expect(page.locator('[data-testid="story-inside"]')).toHaveAttribute('data-part', 'post')
   await expect(page.locator('[data-testid="story-post-none"] button', { hasText: 'Make the Post graph' })).toBeVisible()
-  await page.locator('[data-testid="level-bar"] button', { hasText: 'Up' }).click()                            // ◂ Up: the shot's level
+  await page.locator('[data-testid="level-bar"] button[aria-label="◂ Up"]').click()                            // ◂ Up: the shot's level
   await expect(page.locator('[data-testid="shot-level"]')).toBeVisible()
   await page.locator('[data-testid="level-bar"] [data-crumb="0"]').click()                                     // the episode
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
@@ -4951,10 +4923,10 @@ test("view layers (K7a, proto03 17): a crate put in a new view layer from its In
   await row.locator('button[title^="Show in the viewport"]').click()
   // the final: Main without the crate, the crate's view layer alone
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(page.locator('.modal.ask')).toContainText(/4 layers/)
   await page.locator('.modal.ask button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   type Fin = { id: string; frames: number; layers: { id: string; kind: string; method: string; passes: Record<string, number> }[] }
   const stage = (await api<{ items: { id: string; name: string }[] }>('GET', '/stages')).items.find((s) => s.name === `Layers ${tag}`)!
@@ -5009,10 +4981,10 @@ test("a Scatter (K7b, proto03 17): added from the Outliner, it draws its figures
   await page.locator('[data-testid="object-view-layer"]').selectOption('+')
   await page.locator('.modal.ask input').fill('Crowd'); await page.locator('.modal.ask button.primary').click()
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(page.locator('.modal.ask')).toContainText(/4 layers/)                                            // the plate, the character, the Crowd, the shadows
   await page.locator('.modal.ask button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   type Fin = { layers: { id: string; kind: string; passes: Record<string, number> }[] }
   const fin = (await api<{ items: Fin[] }>('GET', `/finals?stage_id=${stage.id}`)).items[0]
@@ -5259,9 +5231,10 @@ test("a take's composition (RS6a, D197 PG12): a shot made by image to video reac
   await expect.poll(async () => (await api<FJ>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'face' && j.recipe.step?.stage === 'read')?.status, { timeout: 90_000 }).toBe('done')
   await expect.poll(async () => (await api<FJ>('GET', '/jobs')).items.find((j) => j.kind === 'layer_pass' && j.recipe.preset === 'face' && j.recipe.step?.stage === 'head')?.status, { timeout: 90_000 }).toBe('done')
   await expect(page.locator('[data-testid="post-viewer"] .tl-row.lane[data-processing="true"] .lane-name').first()).toContainText('Face', { timeout: 15_000 })
-  // PO1c (D205): Process › Takes lists the shot's own takes (the two made for it and the render), the one in use marked; Use on the first
-  // makes it the shot's clip, and Post offers it as the draft; the header has no version picker
-  await openShell(page, `clay/shot/${a.shot_id}/process`)
+  // PO1c (D205) → D263: Draft's Takes (was Process › Takes) lists the shot's own takes (the two made for it and the render), the one in use
+  // marked; Use on the first makes it the shot's clip, and Post offers it as the draft; the header has no version picker
+  await openShell(page, `clay/shot/${a.shot_id}/draft`)
+  await propsTab(page, 'takes')
   const takes = page.locator('[data-testid="shot-takes"]')
   await expect(takes.locator('.clip-item')).toHaveCount(3, { timeout: 15_000 })
   await expect(takes.locator('.clip-item[data-in-use="true"]')).toHaveAttribute('data-take', take2)
@@ -5794,7 +5767,7 @@ test("the mouth lane and its three ways (FB5-3, FB5-4, D223): the words placed, 
   expect(laneJobs.some((j) => j.recipe.step?.stage === 'head') && !laneJobs.some((j) => j.recipe.step?.stage === 'face_video')).toBe(true)   // no talking head
 })
 
-test("the Frames bench from the Bin and Clay (FB6, D222): a shot's take opened from Clay › Process › Takes; the same clip right-clicked in its Bin home › Open in Frames opens as that shot's take; a frame held, Write back — a new take of the shot beside the one in use, in the shot's Bin", async ({ page }) => {
+test("the Frames bench from the Bin and Clay (FB6, D222): a shot's take opened from Clay › Draft › Takes; the same clip right-clicked in its Bin home › Open in Frames opens as that shot's take; a frame held, Write back — a new take of the shot beside the one in use, in the shot's Bin", async ({ page }) => {
   test.setTimeout(150_000)
   const tag = Date.now().toString(36)
   type JobLite = { id: string; status: string; result: { asset_ids?: string[] } }
@@ -5807,8 +5780,9 @@ test("the Frames bench from the Bin and Clay (FB6, D222): a shot's take opened f
   type V = { versions: { clip_id: string | null; takes: { kind: string; id: string }[] }[] }
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 30_000 }).toBeTruthy()
   const inUse = (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id
-  // from Clay › Process › Takes: the take's right-click opens it on the bench as the shot's take
-  await openShell(page, `clay/shot/${a.shot_id}/process`)
+  // from Clay › Draft › Takes (D263, was Process › Takes): the take's right-click opens it on the bench as the shot's take
+  await openShell(page, `clay/shot/${a.shot_id}/draft`)
+  await propsTab(page, 'takes')
   const row = page.locator(`[data-testid="shot-takes"] .clip-item[data-take="${inUse}"] .clip-row`)
   await expect(row).toBeVisible({ timeout: 15_000 })
   await contextChoose(page, row, 'Open in Frames')
@@ -6419,11 +6393,11 @@ test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate
   // six seconds at F16: 97 frames — anchors at 5 s and the last frame
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setLength: (n: number) => void } }).__loom2Stage.setLength(192))   // C3 (Q4, F37): the scene lengthened first (8 s), then the range
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 144))
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   const dialog = page.locator('.modal.ask')
   await expect(dialog).toContainText(/3 layers — the plate with 1 figure on it, 1 exact figure/)
   await dialog.locator('button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 120_000 })
   type Lay = { id: string; kind: string; method: string; status: string; still_asset_id: string | null; clip_id: string | null; extras: { object_id: string; profile_id: string | null }[]; beats: { frame: number; asset_id: string | null; job_id: string | null }[] }
   type Fin = { id: string; frames: number; stage_id: string; layers: Lay[] }
@@ -6449,10 +6423,7 @@ test('the hybrid final (D184, C5): a figure unticked as exact rides on the plate
   const clip = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.recipe.kind === 'i2v' && j.recipe.beats?.length === 2)!
   expect(clip.recipe.beats!.map((b) => `${b.frame}:${b.asset_id}`)).toEqual(plate.beats.map((b) => `${b.frame}:${b.asset_id}`))
   expect(clip.recipe.prompt_text).toContain('only the people the clay shows')                                    // the extra rides the plate
-  // the Stage clip card: a still made at another frame of the range is an anchor
-  await perfCardOf(page, 'One pass')
-  await expect(page.locator('[data-testid="clip-anchors"]')).toContainText('none')
-  await page.screenshot({ path: 'node_modules/.e2e/c5-hybrid.png' })
+  await page.screenshot({ path: 'node_modules/.e2e/c5-hybrid.png' })                                      // D263: the Stage clip card's anchors went with Process (Draft's keys hold pictures at frames)
 })
 
 test('Record (D181, C3): a scene has a length and the shot\'s range lies inside it — a range past it is refused until the scene is lengthened in Clay\'s Inspector; Record ▶ in Record mode writes the animatic as a clip under the shot, the header\'s row plays it and says current, then stale once the scene changed; Record again ▸ opens Clay in Record mode (Clay · Shots)', async ({ page }) => {
@@ -6537,9 +6508,8 @@ test('the shot page\'s ledger and the storyboard\'s play (D181, C4): a shot is n
   await expect(perf.locator('button', { hasText: 'Layered' })).toHaveCount(0)
   await perf.locator('button', { hasText: 'open in Draft ▸' }).click()                                     // proto04_UI WF2: the row opens Clay › Draft
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
-  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="process"]').click()                // Process (shown in the e2e's settings): the card is the method
-  await page.locator('.perf-cards button', { hasText: 'One pass' }).click()
-  await expect.poll(async () => (await api<{ versions: { method: string | null }[] }>('GET', `/story/shots/${mine.id}`)).versions[0].method, { timeout: 10_000 }).toBe('one_pass')
+  await page.locator('[data-testid="draft-none"] [data-starter="one_pass"] .d-starter-go').click()         // D263: the starter picked is the method (was Process's card)
+  await expect.poll(async () => (await api<{ versions: { method: string | null }[] }>('GET', `/story/shots/${mine.id}`)).versions[0].method, { timeout: 90_000 }).toBe('one_pass')
   await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(perf).toHaveAttribute('data-method', 'one_pass')
   const fin = page.locator('[data-testid="shots-row-final"]')
@@ -6662,9 +6632,9 @@ test("the model card everywhere (D186): Clay's Still lists the clay method's mod
   expect(job.result?.compiled).toMatchObject({ model_id: dev, turbo: true, guidance: 4, steps: 8 })         // and the graph ran it at its edit settings
   // the Final shot's plate shares the Still's pick
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 8))
-  await perfCardOf(page, 'Layered')
-  await page.locator('.s-foot button.primary', { hasText: /^Make the final shot/ }).click()   // JF6 (J28, RQ2): the first make is the foot's
+  await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await page.locator('.modal.ask button.primary').click()
+  await finalRows(page)
   await expect(page.locator('.final-section .final-row')).toBeVisible({ timeout: 60_000 })
   await expect(page.locator('[data-testid="final-plate-model"] .model-card.active')).toHaveAttribute('data-model', dev)
   // Edit's AI tab: Inpaint's cards, the hero picked halves the candidates; Outpaint and Refine have theirs

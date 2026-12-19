@@ -159,7 +159,9 @@ function makeGraphStore(role: 'draft' | 'post') {
         // nothing ran: the scene's passes and depth sequence first (One pass); K5d: the sketch pass as the scene shows now (From a sketch).
         // JF2 (review J10, rule 10): a render is the author's — the quiet migration on open renders nothing (a One pass that never ran has
         // nothing to keep: New draft ▸ One pass makes it), and a render is of this shot's own scene, never whichever happens to be loaded
-        if ((kind === 'one_pass' && !hasRuns(v)) || kind === 'from_sketch' || kind === 'from_keys_depth') {   // KY3: the keys with the clay's depth — its sequence first
+        // D263: One pass asked for renders what is missing or stale even when something ran (a still made in Clay first had left its clip
+        // without the depth sequence); the quiet migration still builds from what ran
+        if ((kind === 'one_pass' && (!hasRuns(v) || !quiet)) || kind === 'from_sketch' || kind === 'from_keys_depth') {   // KY3: the keys with the clay's depth — its sequence first
           if (quiet) return
           if (v.stage_id && !(await sceneLoaded(v.stage_id))) { toast("New draft: open the shot's scene in Clay first — its passes are rendered from it"); return }
           await (kind === 'from_sketch' ? renderStill() : renderScene())
@@ -428,7 +430,9 @@ export function useDraftOfShot(): string | null {
   useEffect(() => {
     void useDraft.getState().load(gid)
     const v = useStory.getState().shotVersion()
-    if (!gid && key && v && v.method !== 'speaking' && !migrated.has(key)) {   // K3d/K3e: a shot made before Draft — its draft from what it made (the server picks the starter; nothing made: nothing)
+    // K3d/K3e: a shot made before Draft — its draft from what it made (the server picks the starter). D263: only a shot with a clip — a
+    // still made in Clay is no draft yet (its own draft would hold the still and no guide); the starter tiles show
+    if (!gid && key && v && v.clip_id && v.method !== 'speaking' && !migrated.has(key)) {
       migrated.add(key)
       void useDraft.getState().newDraft('own', true)
     }

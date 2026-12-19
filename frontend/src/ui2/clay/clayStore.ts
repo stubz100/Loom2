@@ -18,14 +18,12 @@ import { useStory } from '../../suites/story/storyStore'
 import type { AnimRef } from '../../suites/stage/animationBench'
 
 export type ClayRail = 'library' | 'shot'
-/** RS4 (Q9): the open shot's modes. PO0 (D204): Scene and Process — the compositor (once the third mode, Final) is the Post layer.
- *  K3b (D210, proto03 13): Draft — the version's draft graph (the stack, the viewer, the node editor); Process stays until K3d hides it. */
-export type ShotMode = 'scene' | 'process' | 'draft'
-export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'process', label: 'Process' }, { id: 'draft', label: 'Draft' }]
-const isMode = (x: string | undefined): x is ShotMode => x === 'scene' || x === 'process' || x === 'draft'
-/** K3d (proto03 13): Process is shown only when Settings › Clay says so (one wave as a fallback); otherwise its place is Draft's. */
-export const processShown = (): boolean => !!useSession.getState().settings?.show_process
-export const shownMode = (m: ShotMode): ShotMode => (m === 'process' && !processShown() ? 'draft' : m)
+/** RS4 (Q9): the open shot's modes. PO0 (D204): the compositor is the Post layer. K3b (D210): Draft — the version's draft graph (the stack,
+ *  the viewer, the node editor). D263/D267: Process retired — Draft makes every clip, the Layered final shot included. */
+export type ShotMode = 'scene' | 'draft'
+export const SHOT_MODES: { id: ShotMode; label: string }[] = [{ id: 'scene', label: 'Scene' }, { id: 'draft', label: 'Draft' }]
+/** A mode from a link: an old link to Process opens Draft (D263). */
+const modeOf = (x: string | undefined): ShotMode | null => (x === 'scene' || x === 'draft' ? x : x === 'process' ? 'draft' : null)
 /** RS1: the class of an old Library kind (a link from before the move). */
 const OLD_KIND: Record<string, 'build'> = { figure: 'build', prop: 'build', set: 'build' }
 
@@ -40,7 +38,7 @@ export function placeOfHash(hash: string): ClayPlace | null {
   const [layer, rail, a, b, c, d] = hash.replace(/^#/, '').split('/')
   if (layer !== 'clay') return null
   if (rail === 'scene') return { rail: 'shot', stage: a || null, anim: null }                 // RS4: an old scene link — the shot that owns it
-  if (rail === 'shot') return { rail: 'shot', stage: null, anim: null, shot: a || null, mode: isMode(b) ? b : 'scene', ...(b === 'final' ? { post: true } : {}) }
+  if (rail === 'shot') return { rail: 'shot', stage: null, anim: null, shot: a || null, mode: modeOf(b) ?? 'scene', ...(b === 'final' ? { post: true } : {}) }
   if (a === 'animation') {                                                          // D182 (C2b): #clay/library/animation/anm/<id> · /clip/<file>/<clip>
     const anim: AnimRef | null = b === 'anm' && c ? { kind: 'template', id: c } : b === 'clip' && c && d ? { kind: 'clip', file: c, clip: decodeURIComponent(d) } : null
     return { rail: 'library', stage: null, anim }
@@ -137,7 +135,7 @@ export const useClay = create<ClayState>()((set, get) => ({
     writeHash(`#clay/scene/${stageId}`)
   },
   openShot: async (shotId, mode, opts = {}) => {
-    const m = shownMode(mode ?? get().mode)
+    const m = mode ?? get().mode
     if (!useStory.getState().shots.some((x) => x.id === shotId)) await useStory.getState().loadShots()
     if (useStory.getState().shotId !== shotId || (opts.version && useStory.getState().shotVersionId !== opts.version)) useStory.getState().selectShot(shotId, opts.version)
     const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
@@ -259,9 +257,9 @@ export function startClay(): () => void {
   window.addEventListener('hashchange', onHash)
   const offNav = onNavigate((p) => {                                       // the editor, Performance or Final opened from anywhere shows under Shot
     const c = useClay.getState()
-    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? (c.mode === 'draft' ? 'draft' : 'process') : null   // PO0: the final suite is Post's; K3b: Draft sits on the animate suite too
+    const mode: ShotMode | null = p.suite === 'stage' ? 'scene' : p.suite === 'animate' ? 'draft' : null   // PO0: the final suite is Post's; K3b: Draft sits on the animate suite (D263: Process retired)
     if (!mode || (p.layer && p.layer !== 'clay') || c.view === 'animation') return       // RS1: the stage suite on another layer (World's bench) is not Clay's
-    if (c.rail !== 'shot' || c.mode !== shownMode(mode)) useClay.setState({ rail: 'shot', mode: shownMode(mode), view: 'page' })
+    if (c.rail !== 'shot' || c.mode !== mode) useClay.setState({ rail: 'shot', mode, view: 'page' })
   })
   let offForms: (() => void) | null = null, gone = false
   void import('./shotSettings').then((m) => { if (!gone) offForms = m.startShotSettings() })   // RS4c: a form changed on the bench is the shot's

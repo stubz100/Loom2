@@ -14,8 +14,8 @@ const shotOpen = () => !!useSession.getState().project?.open && !!useStory.getSt
 
 registerCommands([
   { id: 'post.toClay', scope: 'global', label: 'Clay', icon: Shapes, placement: ['panel'], when: () => !!useSession.getState().project?.open && !!useStory.getState().shot(),
-    hint: "the shot's scene and its process in Clay — where its draft is made",
-    run: () => { const sid = useStory.getState().shotId; if (sid) void import('../clay/clayStore').then((m) => m.useClay.getState().openShot(sid, 'process')) } },
+    hint: "the shot's scene and its draft in Clay — where its clip is made",
+    run: () => { const sid = useStory.getState().shotId; if (sid) void import('../clay/clayStore').then((m) => m.useClay.getState().openShot(sid, 'draft')) } },
   // K4b (proto03 14): Post's two views — the compositor, and the shot's Post graph reading the draft's output (one way, D204)
   { id: 'post.view.composition', scope: 'global', label: 'Composition', icon: Layers, placement: ['panel'], when: shotOpen,
     hint: "the shot's composition: its layers, masks, effects and the steps over everything below", run: () => usePostView.getState().setView('composition') },

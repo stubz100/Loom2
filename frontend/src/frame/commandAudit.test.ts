@@ -169,15 +169,16 @@ describe('D32 command audit', () => {
   it("lists at each Animate mode what its keys reach, and no two scopes a mode joins share a chord (D121)", async () => {
     const { TRANSPORT_IDS } = await import('../suites/animate/transport')
     const at = (suite: Suite) => commands.commandsAt(suite).map((c) => c.id)
-    const shared = (id: string) => TRANSPORT_IDS.has(id) || /^anim\.(level|step|for)\./.test(id)
-    // Final: its own commands, the mode keys, the Shot head's and the one transport, nothing of Performance's
-    expect(at('final')).toEqual(expect.arrayContaining(['anim.final.render', 'anim.play', 'anim.prevKey', 'anim.level.clay', 'anim.step.passes', 'anim.for.back']))
+    const shared = (id: string) => TRANSPORT_IDS.has(id) || /^anim\.for\./.test(id)
+    // Final: its own commands, the For chip's and the one transport (D263: Process's level keys and stepper are gone)
+    expect(at('final')).toEqual(expect.arrayContaining(['anim.final.render', 'anim.play', 'anim.prevKey', 'anim.for.back']))
     expect(at('final').filter((id) => !id.startsWith('anim.final.') && !shared(id))).toEqual([])
     // Clay: the stage's own, then the shared ones of the animate scope
-    expect(at('stage')).toEqual(expect.arrayContaining(['stage.shot.passes', 'anim.play', 'anim.setIn', 'anim.nextKey', 'anim.level.performance', 'anim.level.final']))
+    expect(at('stage')).toEqual(expect.arrayContaining(['stage.shot.passes', 'anim.play', 'anim.setIn', 'anim.nextKey']))
     expect(at('stage').filter((id) => !id.startsWith('stage.') && !shared(id))).toEqual([])
-    // Performance: the animate scope but Final's
-    expect(at('animate')).toEqual(expect.arrayContaining(['anim.run', 'anim.play', 'anim.variations', 'anim.level.final']))
+    // Draft (the animate suite since D263): the animate scope but Final's — the Windows view's and the transport, no clip player's verbs
+    expect(at('animate')).toEqual(expect.arrayContaining(['anim.play', 'anim.windows.key']))
+    expect(at('animate').filter((id) => ['anim.run', 'anim.variations', 'anim.sendToEdit', 'anim.rerun'].includes(id))).toEqual([])
     expect(at('animate').filter((id) => id.startsWith('anim.final.'))).toEqual([])
     expect(at('generate')).toEqual(commands.commandsFor('generate').map((c) => c.id))   // a suite without a reach: its own scope
     // a reach joins scopes, and its key hook answers with the first match: a chord two of them shared would hide the second

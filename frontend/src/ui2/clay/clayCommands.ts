@@ -9,7 +9,7 @@ import { useStory } from '../../suites/story/storyStore'
 import { askConfirm, askText } from '../../store/session'
 import { registerCommands, type Command } from '../../frame/commands'
 import { useSession } from '../../store/session'
-import { processShown, useClay } from './clayStore'
+import { useClay } from './clayStore'
 import { useLevel } from '../levels/levelStore'
 import { hasVoicedLine, ready, starterTiles, type LayeredState, type StarterKind } from './starters'
 import { newestFinal, useFinals } from '../../suites/stage/finalShot'
@@ -57,12 +57,10 @@ registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
     hint: "the animation workshop: your animations, the project's and the downloaded clips — opened on the bench, edited, saved", run: () => c().setRail('library') },
   { id: 'clay.rail.shot', scope: 'clay', label: 'Shot', icon: Clapperboard, placement: ['rail'], when: open,
-    hint: 'the open shot on the bench — its scene, its process, its final (RS4: the shot rail above picks it)', run: () => c().setRail('shot') },
+    hint: 'the open shot on the bench — its scene and its draft (RS4: the shot rail above picks it)', run: () => c().setRail('shot') },
   // RS4 (D197 Q9, proto02 01 §5.4–5.6): the shot's modes — its scene, the footage made from it, the composition
   { id: 'clay.mode.scene', scope: 'clay', label: 'Scene', icon: Box, placement: ['panel'], when: () => open() && !!useStory.getState().shot(),
     hint: "the shot's scene through its camera: Build arranges it, Record writes the animatic, a still and the passes", run: () => c().setMode('scene') },
-  { id: 'clay.mode.process', scope: 'clay', label: 'Process', icon: Clapperboard, placement: ['panel'], when: () => open() && processShown() && !!useStory.getState().shotVersion()?.stage_id,
-    hint: "the shot's footage, made from its clay — layered, one pass or from a still; the takes", run: () => c().setMode('process') },
   // K3b (D210, proto03 13): the version's draft graph — the stack beside the viewer, the node editor below (Q6)
   { id: 'clay.mode.draft', scope: 'clay', label: 'Draft', icon: Network, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion(),
     hint: "the shot's draft as nodes: the stack beside the viewer, the node editor below — a node picked in one is picked in the other", run: () => c().setMode('draft') },

@@ -1965,16 +1965,17 @@ class _ShotMixin:
             return [] if kids is None else [k for k in ks if k.id not in kids]
         return self._change_keys(sid, vid, fn)
 
-    def set_shot_draft(self, sid: str, vid: str, graph_id: str | None) -> Shot:
+    def set_shot_draft(self, sid: str, vid: str, graph_id: str | None, method: str | None = None) -> Shot:
         """K3b: the version's draft graph named (None: none). A final version keeps the draft it was made with — K3d: it gets its first one
-        (the migration: a draft built from what it ran), never another."""
+        (the migration: a draft built from what it ran), never another. D263: `method` — the starter the draft was made from is the open
+        version's method (Process's cards set it before they were retired)."""
         def apply(part: ShotPart, _r: NodeRecord) -> ShotPart:
             v = next((x for x in part.versions if x.id == vid), None)
             if v is None:
                 raise KeyError(f"{sid} has no version {vid}")
             if v.state != "open" and v.draft_graph_id is not None:
                 raise ValueError(f"version {vid} is final — its draft is the one it was made with")
-            nv = v.model_copy(update={"draft_graph_id": graph_id})
+            nv = v.model_copy(update={"draft_graph_id": graph_id, **({"method": method} if method and v.state == "open" else {})})
             return part.model_copy(update={"versions": [nv if x.id == vid else x for x in part.versions]})
         return self._change_part(sid, apply)
 

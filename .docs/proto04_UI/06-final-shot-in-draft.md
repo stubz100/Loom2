@@ -28,3 +28,8 @@ retired, and a shot's old Process records stay readable.
 
 **2026-12-19 08:53:** F1, F2 and F4 built (journal 2026-12-19 08:53); F3's rig owed — it needs the app driven in Edge (the split is the browser's) against the rig's
 orchestrator with the real engine.
+
+**2026-12-19 15:52:** F3's rig 7/7 (journal 15:52): a Layered shot made in Draft end to end on the GPU.
+
+**2026-12-19 18:43:** Process retired (journal 2026-12-19 18:43) — Clay is Scene · Draft; Process's Takes is Draft's Takes tab, its owed layers Draft's foot; an
+old link to Process opens Draft. D263 and D267 done.

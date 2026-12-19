@@ -371,7 +371,7 @@ function ShotVersionFields({ v, clip, stage }: { v: ShotVersion; clip?: { frames
       </div>
       <div className="verbs"><CommandButton id="story.shot.finalize" text /></div>
       <div className="verbs"><MakeMenus /></div>
-      <div className="verbs"><CommandButton id="story.shot.openStage" text /><CommandButton id="story.shot.openAnimate" text /></div>
+      <div className="verbs"><CommandButton id="story.shot.openStage" text /></div>
     </>
   )
 }

@@ -2203,6 +2203,10 @@ class DraftBody(BaseModel):
     add: bool = False                             # D260: the draft has nodes — the starter's go beside them as a way of their own (none: a new draft)
 
 
+# D263: the method a new draft's starter stands for (the shot's method — the Story ledger's, `own`'s); the rest name none
+METHOD_OF_STARTER: dict[str, str] = {"one_pass": "one_pass", "from_still": "start_still", "layered": "layered", "speaking": "speaking"}
+
+
 def _draft_of(s: Any, vid: str, gs: Any) -> Any:
     """D260: the version's draft graph when it has one on disk (None: none named, or its file gone)."""
     v = next((x for x in s.versions if x.id == vid), None)
@@ -2307,8 +2311,9 @@ async def shot_draft(svc: Svc, sid: str, vid: str, body: DraftBody):
         g = await asyncio.to_thread(gs.create, Graph(id=new_id("grf"), name=f"{s.name} · draft", nodes=nodes, output=output_of(nodes)), name=f"{s.name} · draft")
         gid = g.id
         svc.hub.broadcast("graph.updated", {"id": gid, "event": "created", "revision": g.revision})
+    method = None if body.graph_id else METHOD_OF_STARTER.get(body.starter)   # D263: a new draft's starter is the version's method
     try:
-        s = await asyncio.to_thread(store.set_shot_draft, sid, vid, gid)
+        s = await asyncio.to_thread(store.set_shot_draft, sid, vid, gid, method)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:

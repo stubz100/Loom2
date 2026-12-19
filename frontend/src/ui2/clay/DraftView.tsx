@@ -28,6 +28,7 @@ import { sketchOf, useStage } from '../../suites/stage/stageStore'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
 import { AddWayButton } from './StarterTiles'
 import './draft.css'
+import { owedTitle, useShots } from '../shots/shotsStore'
 
 const minutes = (s: number) => `≈ ${Math.max(1, Math.round(s / 60))} min`
 function costOf(n: GraphPlanNode): string | null {
@@ -78,7 +79,20 @@ export function DraftFoot() {
       {role === 'draft' && !w.running && <AddWayButton />}
       {w.running ? <><span className="hint" data-testid="draft-running">making {plan?.node ?? '…'}</span><CommandButton id="clay.draft.stop" text /></>
         : <CommandButton id="clay.draft.run" text label={w.owed ? `Render the stale ▶ · ${w.owed} node${w.owed === 1 ? '' : 's'}${plan?.seconds ? ` · ${minutes(plan.seconds)} on the GPU` : ''}` : 'Render the stale ▶'} />}
+      {role === 'draft' && <OwedLayers />}
     </div>
+  )
+}
+
+/** CS3 (D136 U19): the final's layers a changed skeleton or model left owed — performed again from here (once Process's foot, D263). */
+function OwedLayers() {
+  const owed = useShots((x) => x.owed)
+  if (!owed) return null
+  return (
+    <span className="s-owed-work" data-owed={owed.queued} title={owedTitle(owed)}>
+      {!!owed.queued && <CommandButton id="shots.performOwed" text label={`Perform the owed layers ▶ · ≈ ${owed.minutes} min on the GPU${owed.extra ? ` with ${owed.extra}` : ''}`} />}
+      {owed.items.length > owed.queued && <span className="hint" data-owed-listed={owed.items.length - owed.queued}>{owed.items.length - owed.queued} not queued</span>}
+    </span>
   )
 }
 

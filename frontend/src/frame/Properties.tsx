@@ -12,18 +12,19 @@ import { CommandButton } from './CommandButton'
 import { Help } from './Help'
 import './properties.css'
 
-export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'session' | 'project' | 'final'   // FB0: the Frames bench's session; D267: the shot's final shot
+export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'session' | 'project' | 'final' | 'takes'   // FB0: the Frames bench's session; D267: the shot's final shot; D263: its takes
 
 const ICON: Record<TabId, LucideIcon> = { object: Box, node: Network, layer: SlidersHorizontal, shot: Clapperboard, story: Waypoints, render: Camera,
-  output: Film, strip: Film, entity: User, asset: Image, session: Film, project: FolderCog, final: Layers }
+  output: Film, strip: Film, entity: User, asset: Image, session: Film, project: FolderCog, final: Layers, takes: Clapperboard }
 const LABEL: Record<TabId, string> = { object: 'Object', node: 'Node', layer: 'Layer', shot: 'Shot', story: 'Story', render: 'Render', output: 'Output',
-  strip: 'Strip', entity: 'Entity', asset: 'Asset', session: 'Session', project: 'Project', final: 'Final shot' }
+  strip: 'Strip', entity: 'Entity', asset: 'Asset', session: 'Session', project: 'Project', final: 'Final shot', takes: 'Takes' }
 const HINT: Record<TabId, string> = {
   object: 'The picked object, camera or line in the scene', node: 'The picked node: its model, every setting, its takes', layer: 'The picked layer of the composition',
   shot: "The shot's settings", story: 'The picked part of the story', render: 'How the shot is rendered', output: 'What the shot or the episode is delivered as',
   strip: 'The picked strip on the episode bench', entity: 'The entity: its pictures, words and model', asset: 'The picked thing in the Bin', session: 'The open Frames session: where it came from, its edits, writing it back',
   project: "The project's settings",
   final: "The shot's final shot (D267): its layers — the plate's method and settings, each figure's performance settings — assembled and composed",
+  takes: "The shot's own clips, newest first — the one in use is the shot's clip (what Post is built on and Episode lays); Use makes another it",
 }
 
 export interface PropTab { id: TabId; body: ReactNode; label?: string }

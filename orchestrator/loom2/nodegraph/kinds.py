@@ -668,11 +668,17 @@ def pose_start(paths: list[Path]) -> int:
 
 
 def figure_recipe(p: AnimateFigureProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str, batch: dict[str, int], clip_id: str | None) -> dict[str, Any]:
-    """One batch, as finals.character_recipe makes it (the guide's size: the window's, or the frame's)."""
+    """One batch, as finals.character_recipe makes it (the guide's size: the window's, or the frame's). D263: a whole frame's pose guide
+    larger than the model's measured size (a Scene sequence at the scene's 1024×576 — Process's Animate method rendered it at Wan's
+    480p) runs at the model's short side on its grid, as the stage clip did; a window's guide is already the figure's."""
     from ..finals import CARRY
     guide = inputs["guide"]
+    spec = animate_spec(p.model_id, variant)
     gw, gh = guide.meta.get("size") or [848, 480]
-    return {"kind": "i2v", "model_id": animate_spec(p.model_id, variant).id, "start_asset": prepared["reference"], "prompt_text": p.prompt,
+    msize = list(spec.geometry.size or [])
+    if not p.window and len(msize) == 2 and min(gw, gh) > min(msize):
+        gw, gh = guided_size(int(gw), int(gh), int(min(msize)), int(spec.geometry.size_mult or 16))
+    return {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["reference"], "prompt_text": p.prompt,
             "frames": batch["frames"], "fps": int(guide.meta.get("rate") or 16), "width": int(gw), "height": int(gh), "preset": p.preset, "seeds": [p.seed],
             "guide": {"asset_id": prepared["guide"], "kind": "pose", "strength": p.pose_strength},
             "chain": {"clip_id": clip_id, "carry": CARRY, "offset": batch["offset"]}}

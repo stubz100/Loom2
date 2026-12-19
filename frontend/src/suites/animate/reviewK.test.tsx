@@ -14,7 +14,6 @@ import './animateCommands'
 import { chainXf, deltaToLayer, layerXf, parentChain, toLayerPx, useComposition, xfAttr } from './compositionStore'
 import { ColorField } from './Effects'
 import { FinalLanes } from './FinalViewer'
-import { useAnimRoute } from './routeStore'
 import { Timeline } from './Timeline'
 import { useWindows } from './windowsStore'
 
@@ -102,15 +101,12 @@ describe('the panel (K85, K71, K95, K68)', () => {
     expect(calls.filter((c) => c.method === 'PUT')).toEqual([])
     expect(useAnimate.getState().presets).toEqual([])
   })
-  it('K95: Queue (Ctrl+Shift+Enter) is the Image to video card’s only', () => {
+  it('K95 → D263: Queue is the image-to-video form’s, with a start and no key (the animate scope’s keys are Draft’s)', () => {
+    useAnimate.setState({ panel: { ...useAnimate.getState().panel, start: null } })
+    expect(isEnabled(command('anim.stage')!)).toBe(false)
     useAnimate.setState({ panel: { ...useAnimate.getState().panel, start: 'ast_s' } })
-    useAnimRoute.getState().set('i2v')
     expect(isEnabled(command('anim.stage')!)).toBe(true)
-    useAnimRoute.getState().set('clip')
-    expect(isEnabled(command('anim.stage')!)).toBe(false)
-    useAnimRoute.getState().set('final')
-    expect(isEnabled(command('anim.stage')!)).toBe(false)
-    useAnimRoute.getState().set('i2v')
+    expect(command('anim.stage')!.keys).toBeUndefined()
   })
   it('K116: a clip landing as the current one is selected — its stills and pins read, the player at its first frame', async () => {
     vi.useRealTimers()

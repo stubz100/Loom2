@@ -8,10 +8,9 @@ import { Help } from '../../frame/Help'
 import { api, http, unwrap } from '../../api/client'
 import type { Clip, Final, FinalLayer } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
-import { markUsed, runCommand } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { showMenu } from '../../frame/ContextMenu'
-import { assembling, batchCount, matteWarning, nextFinalStep, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings, type PlateRunSettings } from './finalShot'
+import { assembling, batchCount, matteWarning, ofShot, PLATE_PATH_MAX, readyToAssemble, rendering, skeletonChange, useFinals, useFinalsPoll, type PerformSettings, type PlateRunSettings } from './finalShot'
 import { paramDefaults, paramFields, paramOf } from '../../frame/params'
 import { RunForm, type RunField } from '../../frame/RunForm'
 import { askConfirm } from '../../store/session'
@@ -362,20 +361,6 @@ export function FinalSection() {
   )
 }
 
-/** D121 (proto01_animate 26 §5.3): Performance › Final shot's foot — the stage's newest final's next step (`stage.final.next`), or why it waits. */
-export function FinalShotFoot() {
-  const current = useStage((s) => s.current)
-  useFinals((s) => s.finals); useFinals((s) => s.making); useFinals((s) => s.compositions)    // re-render as the final moves on
-  useSession((s) => s.jobs)
-  markUsed('stage.final.next')
-  const step = nextFinalStep(current?.id ?? null)
-  return (
-    <div>
-      <button className="primary" disabled={!step.run} onClick={() => runCommand('stage.final.next')} title="The final shot's next step: make it, the plate, each character, the assembly, the composition, then the Final level (Ctrl+Enter)">{step.label}</button>
-      <div className="estimate">{step.why ? <span style={{ color: 'var(--fg3)' }}>{step.why}</span> : <span>{current ? `${current.name} · the next step` : ''}</span>}</div>
-    </div>
-  )
-}
 
 /** D238: some keys of a kept record (absent ones left to the defaults). */
 function pick(o: Record<string, unknown> | null | undefined, keys: string[]): Record<string, number> {

@@ -67,14 +67,13 @@ const board = () => { const g = node()?.board_group_id; return g ? findNode(useA
 const placeTargets = (): string[] => { const n = node(); const g = sy().flowGraph; return n && g ? nodesAfterWithoutPlace(n.id, g.edges, sy().flowNodes) : [] }
 /** Open a stage at a camera (Shots' "Open in Stage" and the Stage routes of Make ▸). D93 (C8): `speakers` — Make frame ▸ in Stage binds the
  *  shot's speakers to the stage's figures in screen order when the counts match, else says how to bind them. */
-function openStageAt(stageId: string, cam: string | null, speakers?: (Profile & { version?: string | null })[], where: 'image' | 'animate' = 'animate', card: 'clay' | 'clip' | 'final' = 'clay', start: string | null = null): void {
-  // D186: a still from the stage is made in Clay's Still section (D95's Image › From a stage is gone); the stage itself in Clay, its clips in Performance's Stage clip card (D121).
-  // D125 (A2): a card asked for opens on Performance (the stage clip with the shot's frame as its start, or the final shot), not on Clay
+function openStageAt(stageId: string, cam: string | null, speakers?: (Profile & { version?: string | null })[], where: 'image' | 'stage' = 'stage'): void {
+  // D186: a still from the stage is made in Clay's Still section (D95's Image › From a stage is gone); the stage itself in Clay (D263: its
+  // clips and the layered shot are Draft's — Process's cards are gone)
   if (where === 'image') { const s = shot(), v = shotTarget(); void import('../../ui2/clay/clayStore').then((c) => c.useClay.getState().openScene(stageId, s && v ? { shot: s.id, version: v.id, camera: cam } : null, 'still')) }
-  else { void import('../animate/routeStore').then((r) => r.useAnimRoute.getState().set(card === 'final' ? 'final' : 'clip')); navigate({ suite: card === 'clay' ? 'stage' : 'animate' }) }
+  else navigate({ suite: 'stage' })
   void import('../stage/stageStore').then((m) => { const st = m.useStage.getState(); const go = st.current?.id === stageId ? Promise.resolve() : st.open(stageId); void go.then(() => {
     if (cam) m.useStage.getState().setActiveCamera(cam)
-    if (start && card === 'clip') m.useStage.getState().setShotStart(start)
     if (!speakers?.length) return
     const n = m.useStage.getState().prebindSpeakers(speakers)
     const figs = (m.useStage.getState().current?.objects ?? []).filter((o) => o.kind === 'mannequin' && o.visible).length
@@ -86,18 +85,16 @@ const shotSpeakers = (s: Shot | undefined): (Profile & { version?: string | null
   const n = s?.owner_node ? sy().flowNodes[s.owner_node] : undefined
   return speakersOf(n, sy().profiles).map((p) => { const pin = n?.speaker_versions?.[p.id]; return pin && p.versions.some((v) => v.id === pin) ? { ...p, version: pin } : p })
 }
-/** D125 (A2): a shot's stage route in context — the For chip set for Animate (its clips and finals come back to the shot), the stage at the
- *  shot's camera, the card asked for. */
-/** proto04_UI WF2: the shot's Draft in Clay (where its clip is made now — Process is hidden unless Settings shows it). */
+/** proto04_UI WF2: the shot's Draft in Clay (where its clip is made — D263: Process retired). */
 function openDraft(sid: string, vid: string): void {
   void import('../../ui2/clay/clayStore').then((c) => c.useClay.getState().openShot(sid, 'draft', { version: vid }))
 }
-const processShown = (): boolean => !!useSession.getState().settings?.show_process
-function openStageRoute(card: 'clay' | 'clip' | 'final'): void {
+/** D125 (A2): the shot's scene in Clay at its camera, in context — the For chip set (its clips and finals come back to the shot). */
+function openStageRoute(): void {
   const s = shot(); const v = shotTarget()
   if (!s || !v?.stage_id) return
   useMakeFor.getState().set('animate', forShot(s, v))
-  openStageAt(v.stage_id, v.camera_id, shotSpeakers(s), 'animate', card, v.frame_asset_id ?? null)
+  openStageAt(v.stage_id, v.camera_id, shotSpeakers(s))
 }
 
 // ---- D125 (SP5): Cast's readiness — each item's verb (the readiness row is its mouse home; the foot runs the next owed one) ----
@@ -142,9 +139,9 @@ export function runStep(step: Step): void {
     case 'voice': runCommand('story.flow.voiceAll'); return
     case 'frame': runCommand(v.stage_id ? 'story.shot.makeFrameStage' : 'story.shot.makeFrame'); return
     case 'stage': runCommand(v.stage_id ? 'story.shot.openStage' : 'story.shot.linkStage'); return
-    case 'clip': runCommand(v.stage_id ? 'story.shot.makeClipStage' : 'story.shot.makeClip'); return
-    case 'final': runCommand(v.stage_id ? 'story.shot.makeFinal' : 'story.shot.linkStage'); return
-    case 'lipsync': runCommand(routeOf(v).startsWith('clay') ? 'story.shot.makeFinal' : 'story.shot.lipsync'); return
+    case 'clip': runCommand('story.shot.makeClip'); return                              // D263: every clip is Draft's
+    case 'final': runCommand(v.stage_id ? 'story.shot.makeClip' : 'story.shot.linkStage'); return   // D267: the layered shot is Draft's Layered starter
+    case 'lipsync': runCommand('story.shot.lipsync'); return
     case 'approved': runCommand('story.shot.finalize'); return
     case 'cut': openStory('episode'); return
   }
@@ -512,7 +509,7 @@ const cmds: Command[] = [
       void askConfirm({ title: `Mark ${s.name} ${v.id} final?`, okLabel: 'Mark final', text: 'The clip becomes the one the Flow and the Episode bind; the frame and clip are fixed. A retake is a new version.' }).then((ok) => { if (ok) void sy().finalizeShot() }) } },
   // D90 (01 §11.2): a take becomes the version's frame or clip (the take card's ✓ use and its right-click)
   { id: 'story.shot.openStage', scope: 'story', label: 'Open the stage (Clay)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.stage_id,
-    run: () => { if (shotTarget()?.stage_id) { openStageRoute('clay'); return } const v = shotVersion(); if (v?.stage_id) openStageAt(v.stage_id, v.camera_id) } },   // D125: in context while open
+    run: () => { if (shotTarget()?.stage_id) { openStageRoute(); return } const v = shotVersion(); if (v?.stage_id) openStageAt(v.stage_id, v.camera_id) } },   // D125: in context while open
   // D125 (S11): an existing shot pointed at a stage camera (no second shot); a new stage made for it; its final shot opened in context
   { id: 'story.shot.linkStage', scope: 'story', label: 'Link a stage camera…', icon: Link, hint: 'this version takes a stage camera as its source — its stills and clips come back by the camera', placement: ['inspector', 'context'],
     when: () => projectOpen() && !!shotTarget(), run: () => { const s = shot(); const v = shotTarget(); if (s && v) sy().setLinkFor({ shotId: s.id, version: v.id }) } },
@@ -524,10 +521,8 @@ const cmds: Command[] = [
           try {
             const { http, unwrap } = await import('../../api/client')
             const st = await unwrap(http.POST('/stages', { body: { name: s.name } }))
-            if (await sy().linkStage(s.id, v.id, st.id, st.cameras[0]?.id ?? null)) openStageRoute('clay')
+            if (await sy().linkStage(s.id, v.id, st.id, st.cameras[0]?.id ?? null)) openStageRoute()
           } catch (e) { useSession.getState().toast(`Stage: ${(e as { detail?: string }).detail ?? String(e)}`) } }) } },
-  { id: 'story.shot.makeFinal', scope: 'story', label: 'The layered shot (Clay › Process)', icon: Film, hint: "Process › Final shot on this shot's camera — its finished render comes back as a take (Draft's Layered starter does it as nodes)", placement: ['inspector', 'context'],
-    when: () => !!shotTarget()?.stage_id && processShown(), run: () => openStageRoute('final') },   // proto04_UI WF2: only while Settings shows Process
   { id: 'story.shot.next', scope: 'story', label: 'Do the next step', icon: Play, keys: 'Ctrl+Enter', hint: 'the first step the shot still owes, from the board', placement: ['panel'],
     when: () => !!shot() && !!selectedNext(), run: () => { const n = selectedNext(); if (n) runStep(n) } },
   // D90 (02 §5): Make frame ▸ / Make clip ▸ — the maker opens with the For chip and its results come back as this version's takes; the
@@ -538,12 +533,10 @@ const cmds: Command[] = [
   { id: 'story.shot.makeFrameStage', scope: 'story', label: 'Make the still in Clay', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotTarget()?.stage_id,
     run: () => { const s = shot(); const v = shotTarget(); if (!s || !v?.stage_id) return
       openStageAt(v.stage_id, v.camera_id, shotSpeakers(s), 'image') } },   // D186: Clay's Still on the shot's scene and camera (its stills come back by the camera)
-  // proto04_UI WF2: the clip is made in Clay › Draft (a starter, or a way added beside the draft's) — Process's routes only while it is shown
+  // proto04_UI WF2: the clip is made in Clay › Draft (a starter, or a way added beside the draft's); D263: Process retired
   { id: 'story.shot.makeClip', scope: 'story', label: 'Make the clip in Clay › Draft', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => projectOpen() && !!shotTarget(),
     hint: "the shot's Draft: a starter (One pass, From a still, From keys …) or another way beside the one there",
     run: () => { const s = shot(); const v = shotTarget(); if (s && v) openDraft(s.id, v.id) } },
-  { id: 'story.shot.makeClipStage', scope: 'story', label: 'Make the stage clip (Clay › Process)', icon: Shapes, placement: ['strip', 'inspector', 'context'], when: () => !!shotTarget()?.stage_id && processShown(),
-    run: () => openStageRoute('clip') },   // D95 (AN1, UX0 #21): the speakers bound; D125 (A2): Performance's Stage clip card, the For chip, the shot's frame as the start
   // the For chip's verbs in the makers' Panels (D32: a command each)
   { id: 'gen.for.back', scope: 'generate', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], hint: 'and stop making for it (D125)', when: () => !!useMakeFor.getState().generate, run: () => goBack('generate') },
   { id: 'gen.for.clear', scope: 'generate', label: 'Stop making for the shot (results stay in the Bin only)', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().generate,
@@ -556,10 +549,6 @@ const cmds: Command[] = [
   { id: 'anim.for.back', scope: 'animate', label: 'Back to the shot', icon: ArrowLeft, placement: ['panel'], hint: 'and stop making for it (D125)', when: () => !!useMakeFor.getState().animate, run: () => goBack('animate') },
   { id: 'anim.for.clear', scope: 'animate', label: 'Stop making for the shot (clips stay in the Bin only)', icon: X, placement: ['panel'], when: () => !!useMakeFor.getState().animate,
     run: () => useMakeFor.getState().set('animate', null) },
-  { id: 'story.shot.openAnimate', scope: 'story', label: 'Open its clip in Clay › Process', icon: Film, placement: ['strip', 'inspector', 'context'], when: () => !!shotVersion()?.clip_id && processShown(),
-    run: () => { const v = shotVersion(); if (!v?.clip_id) return; const cid = v.clip_id
-      navigate({ suite: 'animate' })
-      void import('../animate/animateStore').then((m) => { const an = m.useAnimate.getState(); void an.loadClips().then(() => an.select(cid)) }) } },
   // RC2a (proto01_animate 31 §3b): a shot is in its node — releasing it moves it to a Shot node of its own beside it; the node gets a fresh shot
   { id: 'story.shot.release', scope: 'story', label: 'Move to a node of its own', icon: Unlink, placement: ['inspector', 'context'],
     hint: 'the shot leaves its node for a Shot node beside it (outside the routes); the node keeps its lines and gets a fresh shot',
@@ -744,10 +733,10 @@ export function sceneMenu(): MenuItem[] {
 
 /** D90 (02 §5): the entries of "Make frame ▸" and "Make clip ▸" (the shot board, the Strip, the Inspector, the shot row's menu). */
 export const makeFrameItems = (): MenuItem[] => [{ cmd: 'story.shot.makeFrame', label: 'from words (World › Sketches)' }, { cmd: 'story.shot.makeFrameStage', label: 'from the clay (Clay › Still)' }]
-export const makeClipItems = (): MenuItem[] => [{ cmd: 'story.shot.makeClip', label: 'in Clay › Draft' }, { cmd: 'story.shot.makeClipStage', label: 'the stage clip (Clay › Process)' }, { cmd: 'story.shot.makeFinal', label: 'the layered shot (Clay › Process)' }, sep, { cmd: 'story.shot.lipsync' }, sep, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }]
+export const makeClipItems = (): MenuItem[] => [{ cmd: 'story.shot.makeClip', label: 'in Clay › Draft' }, sep, { cmd: 'story.shot.lipsync' }, sep, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }]
 /** The right-click menu of a shot row (the shot is selected first). */
 export function shotMenu(): MenuItem[] {
   return [{ label: 'Make frame', icon: ImagePlus, items: makeFrameItems() }, { label: 'Make clip', icon: Film, items: makeClipItems() }, sep,
-    { cmd: 'story.shot.runStale' }, { cmd: 'story.level.openShot' }, { cmd: 'story.shot.finalize' }, sep, { cmd: 'story.shot.openStage' }, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }, { cmd: 'story.shot.ownStage' }, { cmd: 'story.shot.openAnimate' }, sep, { cmd: 'story.shot.release' }, { cmd: 'story.shot.delete' }, sep, { cmd: 'story.shot.new' }]
+    { cmd: 'story.shot.runStale' }, { cmd: 'story.level.openShot' }, { cmd: 'story.shot.finalize' }, sep, { cmd: 'story.shot.openStage' }, { cmd: 'story.shot.linkStage' }, { cmd: 'story.shot.blockOnStage' }, { cmd: 'story.shot.ownStage' }, sep, { cmd: 'story.shot.release' }, { cmd: 'story.shot.delete' }, sep, { cmd: 'story.shot.new' }]
 }
 const sepItem = { sep: true } as const

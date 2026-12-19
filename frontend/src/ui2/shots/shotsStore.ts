@@ -43,7 +43,6 @@ export function suiteOf(level: ShotLevel): { suite: 'story' | 'stage' | 'animate
 export function levelOf(p: Place): ShotLevel | null {
   return p.suite === 'story' && p.tab === 'flow' && (!p.layer || p.layer === 'shots') ? 'flow' : null
 }
-const clayMode = (): string | null => { const c = useClay.getState(); return c.rail === 'shot' ? c.mode : null }
 
 interface ShotsState {
   level: ShotLevel
@@ -66,12 +65,8 @@ interface ShotsState {
   setPlaying: (on: boolean) => void
 }
 
-/** U6b–c (04 §4): a shot's method is its version's (`ShotVersion.method`), shown as Performance's card — Layered the Final shot card (the
- *  default), One pass the Stage clip, From the start still Image to video. */
-type Card = 'final' | 'clip' | 'i2v'
+/** U6b–c (04 §4): a shot's method is its version's (`ShotVersion.method`) — Layered (the default), One pass, From the start still, Speaking. */
 type Method = 'layered' | 'one_pass' | 'start_still' | 'speaking'
-const CARD: Record<Method, Card> = { layered: 'final', one_pass: 'clip', start_still: 'i2v', speaking: 'i2v' }
-const METHOD: Record<Card, Method> = { final: 'layered', clip: 'one_pass', i2v: 'start_still' }
 
 /** U6c → D164: the shot's final's owed work as the server counts it (GET /finals/{fid}/owed): what *Perform the owed layers ▶* queues,
  *  with the GPU minutes, and what it only lists (why). */
@@ -116,8 +111,6 @@ async function followOwed(): Promise<void> {
   unOwed = useFinals.subscribe(calc)
 }
 
-/** The card picked becomes the open version's method (a final version keeps its own). */
-const keepMethod = (card: Card): Promise<void> => setShotMethod(METHOD[card])
 
 export const METHOD_LABEL: Record<Method, string> = { layered: 'Layered', one_pass: 'One pass', start_still: 'From the start still', speaking: 'Speaking' }
 export const METHODS: Method[] = ['layered', 'one_pass', 'start_still']
@@ -131,28 +124,18 @@ export async function setShotMethod(method: Method): Promise<void> {
   try {
     const next = await unwrap(http.PATCH('/story/shots/{sid}', { params: { path: { sid: s.id } }, body: { revision: s.revision, versions: [{ id: v.id, method }] } as never }))
     useStory.setState({ shots: useStory.getState().shots.map((x) => (x.id === next.id ? next : x)) })
-    if (clayMode() === 'process' && method !== 'speaking') { const { useAnimRoute } = await import('../../suites/animate/routeStore'); useAnimRoute.getState().set(CARD[method] ?? 'final') }   // RS6b: Speaking is its own kind (the route stays)
   } catch (e) { useSession.getState().toast(`Method: ${(e as { detail?: string }).detail ?? e}`, 'error'); void useStory.getState().loadShots() }
 }
 
-/** U6b: Performance and Final act on this shot (F41) — Animate's For chip is the open shot version, its method's card is open, and the
- *  card picked is kept as the shot's method. */
+/** U6b (F41) → D263: the shot's Draft acts on this shot — the For chip is the open shot version (its finals and clips come back to it), and
+ *  its final's owed layers are counted for Draft's foot. */
 export async function enterPerformance(): Promise<void> {
   const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
   if (!s || !v) return
-  const [{ useMakeFor }, { forShot }, { useAnimRoute }] = await Promise.all([import('../../store/origin'), import('../../suites/story/makeFor'), import('../../suites/animate/routeStore')])
+  const [{ useMakeFor }, { forShot }] = await Promise.all([import('../../store/origin'), import('../../suites/story/makeFor')])
   useMakeFor.getState().set('animate', forShot(s, v))
-  useAnimRoute.getState().set(CARD[(v.method ?? 'layered') as Method] ?? 'final')
-  unfollow?.()
-  unfollow = useAnimRoute.subscribe((r, prev) => { if (r.route !== prev.route && clayMode() === 'process' && useStory.getState().shotVersion()?.method !== 'speaking') void keepMethod(r.route as Card) })   // RS4: Clay's Process; RS6b: Speaking kept
   void followOwed()
-  if (v.clip_id) {                                                       // W50: the Clips card opens on this shot's clip, not the oldest final's or another shot's
-    const { useAnimate } = await import('../../suites/animate/animateStore')
-    if (!useAnimate.getState().clips.some((c) => c.id === v.clip_id)) await useAnimate.getState().loadClips()
-    if (useAnimate.getState().clips.some((c) => c.id === v.clip_id) && useAnimate.getState().current !== v.clip_id) useAnimate.getState().select(v.clip_id)
-  }
 }
-let unfollow: (() => void) | null = null
 
 /** U6b (04 §5): Final opens on this shot's final — the newest final made for the shot version that has its composition — not a final of
  *  whatever stage was open last (F41). None yet: Final says so, and Performance makes one. */

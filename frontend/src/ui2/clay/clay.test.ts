@@ -35,7 +35,8 @@ describe('C0: the Library and the scenes', () => {
     expect(placeOfHash('#clay/library/animation/anm/anm_1')).toMatchObject({ rail: 'library', anim: { kind: 'template', id: 'anm_1' } })
     expect(placeOfHash('#clay/scene/stg_1')).toMatchObject({ rail: 'shot', stage: 'stg_1' })            // RS4: the scene's shot opens
     expect(placeOfHash('#clay/shot/sht_1')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'scene' })
-    expect(placeOfHash('#clay/shot/sht_1/process')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'process' })
+    expect(placeOfHash('#clay/shot/sht_1/draft')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'draft' })
+    expect(placeOfHash('#clay/shot/sht_1/process')).toMatchObject({ rail: 'shot', shot: 'sht_1', mode: 'draft' })   // D263: an old Process link
     expect(placeOfHash('#clay/shot/sht_1/nonsense')).toMatchObject({ mode: 'scene' })
     expect(placeOfHash('#clay/library/set/prf_1/v2')?.entity).toEqual({ profile: 'prf_1', version: 'v2', tab: 'build' })
     expect(placeOfHash('#clay/library/figure/prf_1/v1/bench')?.entity).toEqual({ profile: 'prf_1', version: 'v1', tab: 'bench' })

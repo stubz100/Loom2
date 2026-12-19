@@ -285,7 +285,6 @@ class Settings(BaseModel):
     thumbnail_sizes: list[int] = Field(default_factory=lambda: [256, 512, 1024])
     log_level: str = "INFO"
     reopen_last_project: bool = True
-    show_process: bool = False              # K3d (D210, proto03 13): Clay's old Process mode beside Draft — kept one wave as a fallback, shown only when ticked
     licences_answered: list[str] = Field(default_factory=list)   # D199: the confirmations answered at startup (ticked or not) — not asked again
     edit_calc: EditCalc = Field(default_factory=EditCalc)   # D237: Edit's retouch calculation (its rack)
     h3_licence_confirmed: bool = False      # D17 / D192: the author confirms MiniMax's answer (an individual without income needs no authorization); D193: H3 is offered and run only then (the roster's `confirm`)

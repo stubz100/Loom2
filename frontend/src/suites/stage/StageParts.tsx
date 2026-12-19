@@ -9,8 +9,6 @@ import { strengthItems } from './keyStrength'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { DeclLabel } from '../../frame/DeclLabel'
 import { Help } from '../../frame/Help'
-import { EnhanceWordsButtons } from '../../frame/EnhanceButtons'
-import type { WordsTarget } from '../../frame/enhanceWords'
 import { Aperture, DiamondPlus, Rows3, Spline, Bookmark, Box, Camera, Clapperboard, Eye, EyeOff, Frame, Layers3, LayoutTemplate, Lock, LockOpen, MapPin, PersonStanding, User, UserRound, Video } from 'lucide-react'
 import { PresetPanel } from '../../frame/PresetPanel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
@@ -904,115 +902,6 @@ export function ShotTab() {
           </div></div>
         <div className="still-foot" data-testid="still-foot"><StageFoot /></div>{/* D186: the still's own verb and estimate, in its section (Clay's foot stays the passes') */}
       </Step>
-    </div>
-  )
-}
-
-// ST4 (16 §8): the clip — the pass sequence over the range (depth by default, pose as the weaker second, D76) rendered by the viewport,
-// the start frame picked among the shots, Animate ▶ through LTX-2.3's IC-LoRA; the stage's clips land in the card and in Animate.
-/** RS6g (D197 G2, A38): the stage clip's run — the model's preset, how hard the guide holds it, the seed (kept on the shot, RS4c). */
-function ClipRunFields({ model }: { model: string }) {
-  const preset = useStage((s) => s.clipPreset)
-  const strength = useStage((s) => s.clipStrength)
-  const seed = useStage((s) => s.clipSeed)
-  const spec = useSession((s) => (s.capabilities?.i2v?.models?.[model] as { presets?: Record<string, unknown> } | undefined)?.presets)   // the stable object: a fresh array per read loops (React #185)
-  const presets = Object.keys(spec ?? {})
-  const list = presets.length ? presets : ['draft']
-  return (
-    <div className="clip-run" data-clip-run>
-      <div className="kv"><span>preset <Help text="The model's preset — Draft is what every stage clip ran with (the guide's measured one)." /></span><span className="segmented" role="group" aria-label="clip preset">
-        {list.map((p) => <button key={p} type="button" className={preset === p ? 'active' : ''} aria-pressed={preset === p} onClick={() => st().setClipRun({ clipPreset: p })}>{p}</button>)}</span></div>
-      <div className="kv"><span>guide <Help text="How hard the depth or pose sequence holds the clip — 1 follows it as every clip so far; lower lets the model move on its own." /></span>
-        <NumField label="clip guide strength" min={0.2} max={2} step={0.05} digits={2} value={strength} onCommit={(v) => st().setClipRun({ clipStrength: Math.min(2, Math.max(0.2, v)) })} /></div>
-      <div className="kv"><span>seed</span><NumField label="clip seed" min={0} step={1} digits={0} value={seed} onCommit={(v) => st().setClipRun({ clipSeed: Math.max(0, Math.round(v)) })} /></div>
-    </div>
-  )
-}
-
-function ClipSection() {
-  const kind = useStage((s) => s.guideKind)
-  const g = useStage((s) => s.guideEntry())
-  const rendering = useStage((s) => s.rendering)
-  const rendered = useStage((s) => s.rendered)
-  const shotStart = useStage((s) => s.shotStart)
-  const method = useStage((s) => s.clipMethod)
-  const caps = useSession((s) => s.capabilities?.stage)
-  const clipCap = method === 'animate' ? caps?.animate : caps?.clip
-  const [gw, gh] = st().guideSize()
-  const n = st().guideFrames()
-  const stale = useStage((s) => s.guideStale())
-  markUsed('stage.clip.guide')
-  return (
-    <div className="clip-section">
-      <div className="kv"><span>method</span><span className="segmented">
-        <button className={method === 'guided' ? 'active' : ''} aria-label="clip method guided" disabled={!caps?.clip} onClick={() => st().setClipMethod('guided')} title={caps?.clip ? `${caps.clip.label}: the IC-LoRA follows the depth or pose sequence from the picked frame (ST4)` : 'not in this build (LTX-2.3 with its IC-LoRA is full-variant)'}>IC-LoRA</button>
-        <button className={method === 'animate' ? 'active' : ''} aria-label="clip method animate" disabled={!caps?.animate} onClick={() => st().setClipMethod('animate')} title={caps?.animate ? `${caps.animate.label}: the picked character performs the pose sequence — one figure, up to ${caps.animate.frames_max ?? 77} frames (E19)` : 'not in this build'}>Wan Animate</button>
-      </span></div>
-      {!clipCap && <span className="hint">{method === 'animate' ? 'No pose-driven clip model in this build.' : 'No clip model in this build (LTX-2.3 with its IC-LoRA is full-variant).'}</span>}
-      <div className="kv"><span>guide</span><span className="segmented"><button className={kind === 'depth' ? 'active' : ''} disabled={method === 'animate'} onClick={() => st().setGuideKind('depth')} title={method === 'animate' ? 'Animate performs the pose sequence' : 'the depth sequence (E11: the pose followed 4/5)'}>Depth</button><button className={kind === 'pose' ? 'active' : ''} onClick={() => st().setGuideKind('pose')} title="the pose sequence (E11: 3/5)">Pose</button></span></div>
-      <div className="guide-state">
-        {rendering && rendered ? `rendering ${rendered.done} / ${rendered.total || n}…` : g ? `${kind} sequence · ${g.frames} frames · ${g.size.w}×${g.size.h} · ${g.fps} fps${stale ? ' · from an earlier range or revision — render again' : ' · current'}` : `no ${kind} sequence yet · ${n} frames at ${gw}×${gh} (8n + 1 for the clip model)`}
-      </div>
-      <div className="verbs"><CommandButton id="stage.clip.guide" text label={rendering ? 'Rendering…' : 'Render sequence'} /></div>
-      {!shotStart && <p className="disabled-why">Pick the start above.</p>}
-      {method === 'guided' && <AnchorsLine />}
-      {clipCap && <ClipRunFields model={clipCap.model_id} />}
-      {clipCap && <p className="hint">{clipCap.label} · ≈ {clipCap.seconds != null ? Math.round(clipCap.seconds) : '?'} s for {method === 'animate' ? '77 frames' : '121 frames'}{clipCap.health === 'missing' ? ' · weights missing — Models › Fetch' : ''}<Help text={method === 'animate' ? 'Wan Animate (E19): one figure in the camera; the picked result is the character.' : 'LTX-2.3 with its IC-LoRA (E11): the depth or pose sequence from the picked frame.'} /></p>}
-    </div>
-  )
-}
-
-/** D184 (C5): the stills of the range besides the start — the clip's anchors (LTX keyframe beats), so the people stay who they are. */
-function AnchorsLine() {
-  const n = useStage((s) => s.clipAnchors().length)                       // re-read on every store change; the count is what re-renders
-  return <div className="kv"><span>anchors</span><span className="hint" data-testid="clip-anchors">{n ? `${n} still${n === 1 ? '' : 's'} of the range hold the clip at their frames` : 'none — a still made at another frame of the range (Make a frame ▸ at that playhead) anchors the clip there'}
-    <Help text="E59: the depth sequence alone forgets who is who over ten seconds — a Klein still at 5 s and 10 s, the characters' references riding along, held the hero for the whole clip. The range's stills besides the start are sent as LTX keyframe beats at their frames." /></span></div>
-}
-
-/** D121 (26 §5.3): Performance's Stage clip card — the stage's start frame (picked among its stills, made in Image › From a stage), what the
- *  scene is (the prompt the clip shares with the frame), the clip's method and guide, and the stage's clips. Render clip ▶ is the foot's. */
-/** D201: the stage clip's prompt as the enhancer's field — offered when the clip's method runs a model with an enhancer (the guided LTX clip). */
-const CLIP_WORDS: WordsTarget = { key: 'stage.clip.prompt', suite: 'stage', words: () => st().shot.prompt_text, set: (text) => st().setShot({ prompt_text: text }),
-  start: () => st().shotStart, modelId: () => st().clipCaps()?.model_id }
-
-export function StageClipCard() {
-  const current = useStage((s) => s.current)
-  const shots = useStage((s) => s.shots)
-  const shotStart = useStage((s) => s.shotStart)
-  const prompt = useStage((s) => s.shot.prompt_text)
-  if (!current) return <span className="hint">Open a stage in Clay first.</span>
-  const stills = shots.filter((a) => a.kind !== 'video')
-  const clips = shots.filter((a) => a.kind === 'video')
-  return (
-    <div className="stage-panel stage-clip" data-card="clip">
-      <div className="kv tall"><span>start <Help text="The clip starts from one of the stage's stills — made in Clay's Still section (D186), by the model on its card. With Wan Animate the picked frame is the character who performs." /></span>
-        <div>
-          <div className="shot-results start-stills">{stills.slice(0, 12).map((a) => <img key={a.id} className={`shot-thumb${shotStart === a.id ? ' start' : ''}`} src={api.thumbUrl(a.id, 256)} alt="" title={`${a.model_id ?? ''} · seed ${a.seed ?? ''} — click: the clip starts from this frame`} onClick={() => st().setShotStart(shotStart === a.id ? null : a.id)} />)}</div>
-          {!stills.length && <span className="hint">No still of this stage yet.</span>}
-          <div className="verbs"><CommandButton id="stage.frame.make" text label="Make a still ▸" /></div>
-        </div></div>
-      <div className="kv tall"><span>prompt <EnhanceWordsButtons target={CLIP_WORDS} /></span><textarea className="shot-prompt" rows={2} value={prompt} placeholder="what the scene is (the frame's prompt)" onChange={(e) => st().setShot({ prompt_text: e.target.value })} /></div>
-      <ClipSection />
-      {clips.length > 0 && <><h4>Clips · {clips.length}</h4>
-        <div className="clip-results">{clips.slice(0, 9).map((a) => <span key={a.id} className="clip-thumb"><img className="shot-thumb" src={api.thumbUrl(a.id, 256)} alt="" title={`${a.frames ?? '?'} frames · ${a.model_id ?? ''}`} /><span className="n">{a.frames ?? '?'} f</span></span>)}</div></>}
-    </div>
-  )
-}
-
-/** D121: the Stage clip card's foot — Render clip ▶ (the sequence rendered first when it is missing or stale), with the model's estimate. */
-export function ClipFoot() {
-  const current = useStage((s) => s.current)
-  const shotStart = useStage((s) => s.shotStart)
-  const rendering = useStage((s) => s.rendering)
-  const method = useStage((s) => s.clipMethod)
-  const caps = useSession((s) => s.capabilities?.stage)
-  markUsed('stage.clip.animate')
-  const cap = method === 'animate' ? caps?.animate : caps?.clip
-  const reason = !current ? 'open a stage in Clay' : !cap ? 'no clip model in this build' : !shotStart ? 'pick the start' : rendering ? 'rendering the sequence…' : null
-  return (
-    <div>
-      <button className="primary" disabled={!!reason} onClick={() => runCommand('stage.clip.animate')} title="The stage's sequence animated from the start frame — the sequence is rendered first when it is missing or stale (Ctrl+Enter)">Render clip ▶</button>
-      <div className="estimate">{reason ? <span style={{ color: 'var(--fg3)' }}>{reason}</span> : <span>{cap!.label} · ≈ {cap!.seconds != null ? Math.round(cap!.seconds) : '?'} s</span>}</div>
     </div>
   )
 }

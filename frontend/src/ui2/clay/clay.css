@@ -77,3 +77,6 @@
 .c-noshot-list { display: flex; flex-direction: column; gap: 2px; }
 .c-noshot-list button { text-align: left; }
 .c-noshot-new { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* D263: Draft's Takes tab — the rows packed at the top of the pane (Process's list sat in a column) */
+.shot-takes { align-content: start; }

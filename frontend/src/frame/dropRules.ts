@@ -26,12 +26,12 @@ export function refDrop(current: string[], p: DragPayload | DragItem[], max: num
   return { take, verdict: { ok: true, label: notes.length ? `${label} · ${notes.join(' · ')}` : label } }
 }
 
-/** Animate's start slot and tab: the first image starts, a second image ends. A clip is not a frame: the tab plays it (as the tile
- *  menu's Animate does), the slot refuses it. */
-export function startDrop(p: DragPayload | DragItem[], opts: { tab?: boolean } = {}): { start?: string; end?: string; play?: string; verdict: DropVerdict } {
+/** The image-to-video form's start slot (World › Sketches' motion test): the first image starts, a second image ends. A clip is not a
+ *  frame: the slot refuses it (Process's tab, which played it, is gone — D263). */
+export function startDrop(p: DragPayload | DragItem[]): { start?: string; end?: string; verdict: DropVerdict } {
   const items = assets(p)
   if (!items.length) return { verdict: { ok: false } }
-  if (items[0].media === 'video') return opts.tab ? { play: items[0].id, verdict: { ok: true, label: 'Play this clip (Process)' } } : { verdict: { ok: false, reason: "A clip can't be the start frame" } }
+  if (items[0].media === 'video') return { verdict: { ok: false, reason: "A clip can't be the start frame" } }
   const end = items[1] && items[1].media !== 'video' ? items[1].id : undefined
   return { start: items[0].id, end, verdict: { ok: true, label: end ? 'Set the start and the end frame' : 'Set the start frame' } }
 }

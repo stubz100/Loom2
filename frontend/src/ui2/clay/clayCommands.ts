@@ -80,7 +80,7 @@ registerCommands([
     hint: "the shot's keys → Clip from depth: LTX-2.3 holding each key at its frame and following the scene's depth sequence between them (rendered first when missing) — keeps a close framing (E85)",
     run: () => void fromKeys('from_keys_depth') },
   { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
-    hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the figures performed in Process first", run: () => void d().newDraft('layered') },
+    hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the scene's layers and the plate first, as its tile says (D267)", run: () => void d().newDraft('layered') },
   // D260: *＋ Add a way ▾* — each starter beside a draft that has nodes (Empty has nothing to add)
   addWay('one_pass', 'One pass', Network), addWay('from_still', 'From a still', Film), addWay('from_sketch', 'From a sketch', PenLine),
   addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('layered', 'Layered', Layers),

@@ -114,3 +114,7 @@ references and performances — a design question for the author).
 
 **2026-12-19 18:43:** D267 (the final shot in Draft, `06-final-shot-in-draft.md`) built F1–F4, its rig 7/7 (journal 15:52); then D263's
 last step — Process retired (journal 18:43): Clay is Scene · Draft, Process's Takes is Draft's Takes tab. D259–D267 all done.
+
+**2026-12-19 19:33:** WD4 built (WF10 Frames' *Open a clip…*, WF15 the search's *in other places*, WF26 the queue rows), WF17, Draft's stack rows
+right-clickable (journal 2026-12-19 19:33). Open: WD1 (one menu per kind, one shot header, Sketches on Properties), WF9 (one word sheet), WF18 (one set
+of status marks), WF19 (the shot's place on its empty stage), and the author's click-through (WD5).

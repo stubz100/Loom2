@@ -5767,6 +5767,41 @@ test("the mouth lane and its three ways (FB5-3, FB5-4, D223): the words placed, 
   expect(laneJobs.some((j) => j.recipe.step?.stage === 'head') && !laneJobs.some((j) => j.recipe.step?.stage === 'face_video')).toBe(true)   // no talking head
 })
 
+test("reach (proto04_UI WD4: WF10, WF15, WF26): the command search lists what other places do and goes there; Frames opens a clip itself — a pick in the Dock's Bin; a queue row says what it makes and for which shot", async ({ page }) => {
+  test.setTimeout(120_000)
+  const tag = Date.now().toString(36)
+  const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Reach ${tag}`, scene: 'new' })
+  const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
+  type JobLite = { id: string; status: string; result: { asset_ids?: string[] } }
+  const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `reach ${tag}` }, stage: false,
+    origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
+  await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
+  const clipAsset = (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)!.result.asset_ids![0]
+  const home = await api<{ id: string }>('POST', '/bin/homes', { path: 'world/sketches' })
+  await api('POST', '/groups/move', { items: [{ kind: 'asset', id: clipAsset }], to: home.id })
+  // WF26: the queue row — the shot it was made for, what it made, the model; the result's thumbnail
+  await openShell(page, 'world/sketches')
+  await page.locator('.dock .dock-tabs button', { hasText: 'Queue' }).click()
+  const row = page.locator(`.job[data-job="${job.id}"]`)
+  await expect(row.locator('.job-what')).toContainText(`Reach ${tag} · a clip`)
+  await expect(row.locator('img.job-thumb')).toHaveCount(1)
+  // WF15: what World does not reach comes second, and a pick goes there
+  await page.locator('input[aria-label="search commands"]').fill('new shot')
+  await expect(page.locator('[data-testid="search-elsewhere"]')).toBeVisible()
+  const far = page.locator('.cmd-search-list button[data-elsewhere]').first()
+  await expect(far).toContainText('→')
+  await page.screenshot({ path: 'node_modules/.e2e/wd4-search-elsewhere.png' })
+  await page.locator('input[aria-label="search commands"]').press('Escape')
+  // WF10: Frames' Open a clip… — the Dock's Bin opens on a pick; the clip's double-click opens its session
+  await page.locator('nav.tabs button.tab', { hasText: 'Frames' }).click()
+  await page.locator('[data-testid="frames-sessions"] button[aria-label="Open a clip…"]').first().click()   // the header's (the empty state's when no session yet)
+  await drawerHome(page, 'world/sketches')
+  await page.locator('.dock .bin-bar .segmented button', { hasText: 'clips' }).click()
+  await page.locator(`.dock .bin-grid .w-tile[data-id="${clipAsset}"]`).dblclick()
+  await expect(page.locator('[data-testid="frames-view"]')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-testid="frames-session"]')).toContainText(/a take of the shot|a clip of the Bin/)
+})
+
 test("the Frames bench from the Bin and Clay (FB6, D222): a shot's take opened from Clay › Draft › Takes; the same clip right-clicked in its Bin home › Open in Frames opens as that shot's take; a frame held, Write back — a new take of the shot beside the one in use, in the shot's Bin", async ({ page }) => {
   test.setTimeout(150_000)
   const tag = Date.now().toString(36)

@@ -12,8 +12,8 @@ import { forShotMenu } from '../forShot'
 
 /** The Bin's own verbs on the selection, as a menu (the drawer puts the verbs of where you are before them). */
 /** C6 (D181, 04 §4.7): a kind's own verb — it opens or queues where the thing belongs (05 §2.3: the Bin makes nothing of its own): a pass →
- *  Render the passes again (the shot's Clay › Scene), a take or a still → Re-take (Clay › Process), a Post render → its Post (D204), Clay's
- *  assembly → Assemble again (Clay › Process), an animatic → Record again (Clay's Record mode), a set thing → the set builder, a body thing →
+ *  Render the passes again (the shot's Clay › Scene), a take or a still → Re-take (Clay › Draft), a Post render → its Post (D204), Clay's
+ *  assembly → Assemble again (Clay › Draft's Final shot tab), an animatic → Record again (Clay's Record mode), a set thing → the set builder, a body thing →
  *  the body, a model → the model (the Library on the version), a voice → the version in World. Null for a kind with no home of making. */
 export function kindVerb(it: BinThing): { label: string; run: () => void } | null {
   const [top, a, c, d] = it.path.split('/')

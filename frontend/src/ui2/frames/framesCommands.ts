@@ -1,8 +1,8 @@
 // FB0 (D221, D222): the Frames bench's verbs — the transport, the range, the onion skin, writing back, the session dropped. Each has a
 // button (D32); the keys are accelerators shown in the tooltips. The way in is Post's layer menu (Open in Frames · …, animateCommands).
-import { ArrowRightLeft, AudioLines, ChevronsLeft, ChevronsRight, Smile, WandSparkles, BoxSelect, Brush, Sparkles, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
+import { ArrowRightLeft, Film, AudioLines, ChevronsLeft, ChevronsRight, Smile, WandSparkles, BoxSelect, Brush, Sparkles, ImageUp, ChevronFirst, CopyX, Pause as HoldIcon, Replace, ChevronLast, ChevronLeft, ChevronRight, Crosshair, Eraser, Layers, MousePointer2, Pause, Play, SquareX, Stamp, Trash2, Upload } from 'lucide-react'
 import { registerCommands, type Command } from '../../frame/commands'
-import { askConfirm } from '../../store/session'
+import { askConfirm, useSession } from '../../store/session'
 import { regionAt, slipFrom, useFrames } from './framesStore'
 import { SHAPES } from '../world/mouth'
 
@@ -10,6 +10,12 @@ const fr = () => useFrames.getState()
 const ready = () => fr().current?.state === 'ready'
 
 registerCommands([
+  // proto04_UI WF10 (WD4): Frames starts a session itself — a pick in the Dock's Bin: a clip's corner button opens it here (a shot's take as
+  // that take, as the Bin's *Open in Frames*); Post's layers and Draft's nodes keep their own *Open in Frames*
+  { id: 'frames.open.clip', scope: 'frames', label: 'Open a clip…', icon: Film, placement: ['panel'], when: () => !!useSession.getState().project?.open,
+    hint: "pick a clip in the Bin below — a shot's take opens as that take, written back as a new take of the shot; any other clip beside it",
+    run: () => { useSession.getState().setUi({ dockTab: 'bin', dockOpen: true, pick: { verb: 'frames.open', cmd: 'frames.open.clip', label: 'Open in Frames' } })
+      useSession.getState().toast('Pick a clip in the Bin below (its corner button, or double-click)', 'info') } },
   { id: 'frames.first', scope: 'frames', label: 'First frame', icon: ChevronFirst, keys: 'Home', placement: ['toolbar'], when: ready, run: () => fr().setFrame(fr().range?.[0] ?? 0) },
   { id: 'frames.prev', scope: 'frames', label: 'Previous frame', icon: ChevronLeft, keys: 'ArrowLeft', placement: ['toolbar'], when: ready, run: () => { fr().setPlaying(false); fr().step(-1) } },
   { id: 'frames.play', scope: 'frames', label: 'Play / pause', hint: 'loops the range picked on the strip (else the whole sequence), with the shot\'s lines', icon: Play, keys: 'Space', placement: ['toolbar'], when: ready,

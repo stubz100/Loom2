@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerCommands, type Command } from './commands'
-import { CommandSearch, searchCommands, usePalette, whereOf } from './CommandSearch'
+import { CommandSearch, layerOfCommand, searchCommands, searchElsewhere, usePalette, whereOf } from './CommandSearch'
 
 const run = vi.fn()
 const cmds: Command[] = [
@@ -22,6 +22,21 @@ describe('K9e: searching commands', () => {
     expect(searchCommands(cmds, 'f1').map((c) => c.id)).toEqual(['global.k9e.help'])
     expect(searchCommands(cmds, 'k9e').map((c) => c.id)).toEqual(['clay.k9e.fill', 'global.k9e.help', 'clay.k9e.bake'])   // Bake cannot run: last
     expect(searchCommands(cmds, 'nothing like it')).toEqual([])
+  })
+  it('WF15 (WD4): finds what other places do — runnable now, not only a right-click, none for an empty query — and names their tab', () => {
+    const others: Command[] = [
+      { id: 'story.wf15.newshot', scope: 'story', label: 'New shot', placement: ['panel'], run },
+      { id: 'world.wf15.newentity', scope: 'world', label: 'New entity', placement: ['rail', 'context'], run },
+      { id: 'bin.wf15.pick', scope: 'bin', label: 'New page from the picked', placement: ['context'], run },          // a right-click's only
+      { id: 'world.wf15.later', scope: 'world', label: 'New look', placement: ['panel'], when: () => false, run },  // cannot run now
+      { id: 'models.wf15.fetch', scope: 'models', label: 'New download', placement: ['panel'], run },               // no tab of its own
+      { id: 'clay.wf15.newshot', scope: 'clay', label: 'New shot…', placement: ['panel'], run },                    // the same verb in another place: once
+    ]
+    const here = [cmds[0], cmds[2]]
+    expect(searchElsewhere([...cmds, ...others], here, 'new').map((c) => c.id)).toEqual(['story.wf15.newshot', 'world.wf15.newentity'])
+    expect(searchElsewhere([...cmds, ...others], here, 'fill')).toEqual([])                                       // this place's, not repeated
+    expect(searchElsewhere([...cmds, ...others], here, '  ')).toEqual([])
+    expect([layerOfCommand(others[0]), layerOfCommand({ scope: 'animate' }), layerOfCommand({ scope: 'models' })]).toEqual(['shots', 'clay', null])
   })
   it('says where a command lives with the mouse', () => {
     expect(whereOf(cmds[0])).toBe('Clay · right-click, Properties')

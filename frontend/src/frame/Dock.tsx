@@ -1,19 +1,50 @@
 import { ChevronUp, ClipboardCopy, LocateFixed, Pause, Play, X } from 'lucide-react'
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import type { Job } from '../api/types'
-import { canGoToOrigin, goToOrigin, originLabel } from '../store/origin'
+import { api } from '../api/client'
+import { canGoToOrigin, FOR_SHOT, goToOrigin, originLabel } from '../store/origin'
+import { shortName } from '../store/modelCaps'
 import { useSession } from '../store/session'
+import { useStory } from '../suites/story/storyStore'
 import { sep, type MenuItem } from './commands'
 import { showMenu } from './ContextMenu'
 import { useLayer } from '../ui2/layers'
 
+let shotsAskedFor: string | null = null                                   // WF26: the project whose shots were read for the queue's names
 const BinDrawer = lazy(() => import('../ui2/bin/BinDrawer'))               // U8 (D157, 05 §2.3): the Bin's drawer, its homes' tree
+
+/** proto04_UI WF26 (WD4): what a job makes, in a word (its kind as the queue said it before, for the rest). */
+const KIND_WORD: Record<string, string> = { t2i: 'pictures', i2i: 'a picture', inpaint: 'a fill', instruct: 'an edit', upscale: 'an upscale', reangle: 'a new angle',
+  i2v: 'a clip', stage_shot: 'a still', render: 'a render', comp_render: 'the finished shot', assemble_final: 'the assembly', matte_sequence: 'a matte',
+  layer_pass: 'a pass', tts: 'a voice', train_lora: 'a LoRA', image_to_mesh: 'a 3D model', image_to_set: 'a set', segment: 'a mask', keypoints: 'a pose',
+  enhance_words: 'words', frames_words: 'words', frames_open: 'frames' }
+
+/** WF26: what the job is for — the shot it is made for, else where it came from (Story · Flow, Bin …). */
+function forWhom(j: Job, shotName: (id: string) => string | undefined): string {
+  const o = j.origin
+  if (!o) return ''
+  if (o.surface === FOR_SHOT) { const sid = String(o.payload?.shot_id ?? ''); return shotName(sid) ?? sid }
+  return originLabel(o)
+}
+
+/** WF26: the job's first result as a picture (its asset, or a clip's), when it has one. */
+function resultAsset(j: Job): string | null {
+  const r = (j.result ?? {}) as { asset_ids?: string[]; asset_id?: string | null; clip_asset_id?: string | null }
+  return r.asset_ids?.[0] ?? r.asset_id ?? r.clip_asset_id ?? null
+}
 
 function JobRow({ j }: { j: Job }) {
   const cancelJob = useSession((s) => s.cancelJob)
   const deleteJob = useSession((s) => s.deleteJob)
   const releaseJob = useSession((s) => s.releaseJob)
-  const label = `${j.kind} · ${String((j.recipe as { model_id?: string }).model_id ?? '')} · seed ${j.seed}`
+  const caps = useSession((s) => s.capabilities)
+  const shots = useStory((s) => s.shots)                                   // the list itself: a selector making a function each time would re-render forever
+  const shotName = (id: string) => shots.find((x) => x.id === id)?.name
+  const model = (j.recipe as { model_id?: string }).model_id
+  const who = forWhom(j, shotName)
+  // WF26: "Quay at dusk · a clip · Wan" — what it is for, what it makes, the model; the kind, the model id and the seed on hover
+  const label = [who, KIND_WORD[j.kind] ?? j.kind, model ? shortName(model, caps) : ''].filter(Boolean).join(' · ')
+  const thumb = j.status === 'done' ? resultAsset(j) : null
   const live = j.status === 'running' || j.status === 'queued'
   const hasOrigin = canGoToOrigin(j)                          // D66: switch to the suite the job came from and show its batch, clip, document or group
   const originTitle = hasOrigin ? `Go to origin: ${originLabel(j.origin)}` : `Go to origin: ${j.origin ? 'submitted through the API' : originLabel(null)}`
@@ -28,8 +59,8 @@ function JobRow({ j }: { j: Job }) {
     { label: 'Copy recipe JSON', icon: ClipboardCopy, run: () => void navigator.clipboard?.writeText(JSON.stringify(j.recipe, null, 2)) },
   ]
   return (
-    <div className={`job ${j.status}`} tabIndex={0} onContextMenu={(e) => showMenu(e, menu())}>
-      <span>{label}</span>
+    <div className={`job ${j.status}`} tabIndex={0} onContextMenu={(e) => showMenu(e, menu())} data-job={j.id}>
+      <span className="job-what" title={`${j.kind} · ${model ?? ''} · seed ${j.seed}`}>{thumb && <img className="job-thumb" src={api.thumbUrl(thumb, 256)} alt="" />}{label}</span>
       <span className="meta">{j.status === 'running' ? j.progress_text : j.status}{j.wall_s ? ` · ${j.wall_s}s` : ''}</span>
       {(j.status === 'running' || j.status === 'queued') && <div className="bar"><i style={{ width: `${Math.round((j.progress ?? 0) * 100)}%` }} /></div>}
       {j.error && <div className="err">{j.error}</div>}
@@ -62,6 +93,9 @@ export function Dock() {
   }, [jobs])
   const active = running[0]
   const preview = active ? previews[active.id] : undefined
+  // WF26: a job made for a shot names it — the shots read once when the queue names one the session has not loaded (Story not opened yet)
+  const unknownShot = useStory((s) => Object.values(jobs).some((j) => j.origin?.surface === FOR_SHOT && !s.shots.some((x) => x.id === String(j.origin?.payload?.shot_id ?? ''))))
+  useEffect(() => { if (open && unknownShot && project?.open && shotsAskedFor !== project.path) { shotsAskedFor = project.path ?? null; void useStory.getState().loadShots() } }, [open, unknownShot, project?.open, project?.path])
   return (
     <footer className={`dock${open ? ' open' : ''}`}>
       <div className="line" onClick={() => setUi({ dockOpen: !open })}>

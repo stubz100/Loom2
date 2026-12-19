@@ -61,7 +61,7 @@ export function SketchColumn() {
       <div className="segmented w-sketch-what" role="group" aria-label="what to make">{/* RS6c (D197 Q8): a motion test from any picture, here only */}
         <button type="button" className={what === 'pictures' ? 'active' : ''} aria-pressed={what === 'pictures'} onClick={() => setWhat('pictures')}>Pictures</button>
         <button type="button" className={what === 'motion' ? 'active' : ''} aria-pressed={what === 'motion'} onClick={() => setWhat('motion')}
-          title="Image to video from any picture — a mood test, no shot's (a shot's clips start from its clay, in Clay's Process)">Motion test</button>
+          title="Image to video from any picture — a mood test, no shot's (a shot's clips are made in Clay › Draft)">Motion test</button>
         <Help text="A motion test makes a clip from any picture — a sketch, a reference — to try a mood; it lands here, in the Sketches, and is no shot's take until you give it to one (right-click ▸ For a shot)." />
       </div>
       {what === 'pictures' ? <>

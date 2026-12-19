@@ -20687,3 +20687,26 @@ The last step of D263 and D267 (the author: "continue as per your recommendation
   start and end slots); offline 1223 (+3: `test_process_retired_d263.py`), Vitest 1009, lint and build clean, the four audits clean;
   e2e 148/149 in the full run — the one a locator matching a random tag (*Up* in `mxup0ygz`), fixed and passing; the K6a level test
   failed once alone and passed again. No GPU job.
+
+## 2026-12-19 19:33 — proto04_UI WD4 (reach) and leftovers after Process
+
+The author: "commit and push this round, then continue" (ec103d7b pushed).
+
+- **WF15, the search reaches other places:** the command search lists, second and under *in other places*, the commands of another
+  place's that can run now (none only a right-click's — those act on a thing picked there), one row per verb (*New shot* is offered by
+  four places); a pick opens that tab and runs it there. Every place's command module is loaded at the first opening of the list (a place's
+  commands registered only once the place had been opened).
+- **WF10, Frames starts a session:** *Open a clip…* in Frames' header and its empty state — a pick in the Dock's Bin; a clip's corner
+  button or double-click opens it on the bench (a shot's take as that take, as the Bin's *Open in Frames*).
+- **WF26, the queue says what it makes:** a row reads "‹the shot it is for› · a clip · Wan" (else its place) with the result's thumbnail;
+  the kind, the model id and the seed on hover; the shots read once when a job names one the session has not loaded.
+- **Mouse-first gap found while rewriting the Extend test:** Draft's stack rows had no right-click (the node menu — *Extend this clip*,
+  *Open in Frames*, *Use as the graph's output*… — only on the editor's nodes); they have it now.
+- **WF17:** Story's shot Properties says its state on a row (no second "Shot" heading) and its source by name, the camera and the scene's
+  revision on hover (no raw ids).
+- **Process's last names:** Post's empty states (*Clay › Draft's Layered starter makes it*), the origin label of a Draft job (*Clay ·
+  Draft*), the help overlay, the Sketches motion test's tooltip, the Layered starter's hint; the start slot's clip-plays-on-the-tab rule
+  gone with its tab; the retired-name check now refuses *Process* in a label or a hint.
+- **Tests:** Vitest 1010, lint and build clean; a new e2e (*reach*: the search's other places, Frames' *Open a clip…*, the queue row);
+  full e2e 148/150 — *Shots in the new shell* (the known intermittent re-selection under load) and the new *reach* scenario (its button
+  located by text where Frames already held sessions, fixed by its label) both pass alone. No GPU job.

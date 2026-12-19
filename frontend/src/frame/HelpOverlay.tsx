@@ -30,7 +30,7 @@ const FIXED_ROWS: [string, string][] = [['move the selection / step frames / nud
   ['hold to pan in Edit · play / pause in Story', 'Space'], ['focus mode · swap in Compare', 'Tab']]
 
 /** D121: Animate's modes by their names (their suites' ids are stage · animate · final). */
-const SECTION: Record<string, string> = { stage: 'Clay', animate: 'Clay · Process', final: 'Post', catalogue: 'Bin', generate: 'World · Make', edit: 'World · Edit' }   // B2 (D159): the layers' names
+const SECTION: Record<string, string> = { stage: 'Clay', animate: 'Clay · Draft', final: 'Post', catalogue: 'Bin', generate: 'World · Make', edit: 'World · Edit' }   // B2 (D159): the layers' names
 
 export function HelpOverlay() {
   const setHelp = useSession((s) => s.setHelp)

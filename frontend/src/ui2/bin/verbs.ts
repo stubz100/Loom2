@@ -57,7 +57,9 @@ export function pickVerbs(a: Asset): Verb[] {
   const open = openShot()
   const keys: Verb[] = open && m.kind === 'image' ? (open.version.keys ?? []).map((k) => ({ id: `shot.key:${k.id}`, label: `The picture of the key at frame ${k.frame}`,
     run: () => void keyPicture(open.shot.id, open.version.id, k.id, k.frame, a.id) })) : []          // a key's *A picture from the Bin…*
-  return [{ id: 'shot.new', label: 'A new shot from it', run: () => void shotsFrom([m], open?.shot.owner_node ?? null) }, ...keys]
+  const frames: Verb[] = a.kind === 'video' ? [{ id: 'frames.open', label: 'Open in Frames', run: () => void import('../frames/framesStore').then(async ({ useFrames }) => {   // WF10: Frames' *Open a clip…*
+    if (await useFrames.getState().openOther({ source: 'bin_clip', asset_id: a.id })) navigate({ suite: 'frames' }) }) }] : []
+  return [{ id: 'shot.new', label: 'A new shot from it', run: () => void shotsFrom([m], open?.shot.owner_node ?? null) }, ...keys, ...frames]
 }
 
 /** A picture becomes the hero of a new World entity, which World then opens (D157: World holds Characters · Props · Places). */

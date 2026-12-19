@@ -138,6 +138,8 @@ a { color: var(--accent); }
 .bin-bar input[type=search] { width: 160px; }
 .bin-grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, 128px); grid-auto-rows: 86px; gap: 6px; padding: 8px; align-content: start; }
 .dock .col h4 { margin: 0 0 6px; color: var(--fg3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.job-what { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }                     /* WF26: what the job makes, its result's thumbnail */
+.job-thumb { width: 40px; height: 24px; object-fit: cover; border-radius: 3px; background: var(--media-bg); flex: none; }
 .job { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 8px; border-radius: var(--radius); background: var(--bg2); margin-bottom: 6px; font-size: 12px; }
 .job .meta { color: var(--fg3); }
 .job .bar { grid-column: 1 / -1; height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; }

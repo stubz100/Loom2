@@ -38,7 +38,7 @@ function Sessions() {
   const current = useFrames((s) => s.current)
   return (
     <section className="w-left fr-left" data-testid="frames-sessions">
-      <div className="w-head"><div className="w-head-row"><strong>Sessions</strong><span className="spacer" />
+      <div className="w-head"><div className="w-head-row"><strong>Sessions</strong><span className="spacer" /><CommandButton id="frames.open.clip" />
         <Help text="A session is a sequence opened from Post (right-click a layer › Open in Frames: everything from it down, or the layer only), from a node of a Post graph (its right-click) or from a clip in the Bin (its right-click; a shot's take opens as that take). What you change here is written back where it came from: a step of the Post, a Frames bench node after the node, a new take of the shot, a clip beside the one opened." /></div></div>
       <div className="w-panel">
         {sessions.length ? <ul className="fr-sessions">{sessions.map((s) => (
@@ -46,7 +46,7 @@ function Sessions() {
             <span className="name">{s.name}</span>
             <span className="hint">{s.state === 'ready' ? `${s.frames} f @ ${s.rate}` : STATE[s.state]}{s.written_to ? ' · written' : ''}</span>
           </button></li>))}</ul>
-          : <div className="w-empty">No session yet</div>}
+          : <div className="w-empty">No session yet <CommandButton id="frames.open.clip" text /></div>}
       </div>
     </section>
   )

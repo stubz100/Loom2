@@ -359,9 +359,11 @@ function StageShared({ v }: { v: ShotVersion }) {
 function ShotVersionFields({ v, clip, stage }: { v: ShotVersion; clip?: { frames: number; fps: number; w: number; h: number }; stage?: { name: string; revision: number } }) {
   return (
     <>
-      <h4>The shot · {v.state === 'final' ? 'marked final' : 'open'}{sy().shotStale(v) ? ' · stale' : ''}</h4>{/* PO1c (D205): no versions — the one in use is the shot */}
+      {/* PO1c (D205): no versions — the one in use is the shot; proto04_UI WF17: its state a row, not a second "Shot" heading; the scene by name,
+          its camera and revision on hover (no raw ids) */}
       <div className="kv">
-        <span>source</span><span>{v.stage_id ? `${stage?.name ?? v.stage_id} · camera ${v.camera_id}${v.stage_revision !== null && v.stage_revision !== undefined ? ` · rev ${v.stage_revision}` : ''}` : 'none (a clip or takes)'}</span>
+        <span>state</span><span>{v.state === 'final' ? 'marked final' : 'open'}{sy().shotStale(v) ? ' · stale' : ''}</span>
+        <span>source</span><span title={v.stage_id ? `camera ${v.camera_id ?? '—'}${v.stage_revision != null ? ` · scene revision ${v.stage_revision}` : ''}` : undefined}>{v.stage_id ? `${stage?.name ?? 'its scene'} · through its camera` : 'none (a clip or takes)'}</span>
         {v.stage_id && <StageShared v={v} />}
         <span>frame</span><span>{v.frame_asset_id ? <img className="insp-thumb small" src={api.thumbUrl(v.frame_asset_id, 256)} alt="" /> : '—'}</span>
         <span>clip</span><span>{clip ? `${clip.frames} f @ ${clip.fps} · ${clip.w}×${clip.h}` : v.clip_id ?? '—'}</span>

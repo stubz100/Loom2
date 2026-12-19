@@ -56,7 +56,8 @@ export function DraftStack() {
         return [
           head && <div key={`g:${g}`} className="d-group" data-group={g}>{head}</div>,
           <button key={n.id} type="button" role="option" aria-selected={selected === n.id} className={`d-item ${n.state}${selected === n.id ? ' picked' : ''}${g ? ' inner' : ''}`}
-            data-id={n.id} data-state={n.state} title={n.why ?? undefined} onClick={() => select(n.id)}>
+            data-id={n.id} data-state={n.state} title={n.why ?? undefined} onClick={() => select(n.id)}
+            onContextMenu={(e) => { e.preventDefault(); select(n.id); nodeMenu(e, n.id, !!nodeAt(graph, n.id)?.graph) }}>{/* the node's menu here too (D32: the stack is a mouse home) */}
             <span className="d-name">{n.label ?? kindLabel(kinds, n.kind)}{graph.output === n.id && <small className="d-out" title="the graph's output — what another graph reads of it"> · output</small>}</span>
             <span className="d-kind">{n.gpu ? 'GPU' : ''}</span>
             <span className={`badge ${n.state}`}>{STATE_LABEL[n.state] ?? n.state}</span>

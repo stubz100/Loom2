@@ -7653,7 +7653,7 @@ test('a picture starts a shot (D259, D260; proto04_UI WD2): a Bin picture\'s For
   await expect.poll(async () => { made = (await api<{ items: { id: string; versions: V[] }[] }>('GET', '/story/shots')).items.find((s) => !before.has(s.id)); return made?.versions[0].frame_asset_id }).toBe(pic)
   expect(made!.versions[0].takes.at(-1)).toMatchObject({ kind: 'image', id: pic, source: 'bin' })             // marked as brought from the Bin
   const tiles = page.locator('[data-testid="draft-none"]')
-  await expect(tiles.locator('[data-starter]')).toHaveCount(7)
+  await expect(tiles.locator('[data-starter]')).toHaveCount(8)                                            // D263: Speaking too
   await expect(tiles.locator('[data-starter="from_still"] .d-need.ok')).toContainText('a still')                 // its need met
   await expect(tiles.locator('[data-starter="from_keys"] .d-need.no')).toContainText('shot keys')              // not yet: says what it lacks
   await tiles.locator('[data-starter="from_still"] .d-starter-go').click()

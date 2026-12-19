@@ -20584,3 +20584,11 @@ the draft is run again.
 
 Offline: new `test_speaking_extend_d263.py` (5), `test_clay_start_rs6c.py` extended; Vitest 1013; lint, build, model literals clean; the full
 e2e before D263's frontend 145/148, the 3 (the tab list with Edit, Select subject in the Edit tab, the clay rule's sentence) updated and passed.
+
+
+## 2026-12-19 08:10 — the full e2e with D263's frontend: 145/148, then 148/148; one intermittent left
+
+The full run after 15de84d7: 145 passed. *A picture starts a shot* counted 7 starter tiles (D263 added Speaking: 8) — fixed. *The drawer*
+and *Shots in the new shell* failed in the run and pass alone. *Shots in the new shell* has now failed in 2 of the last 4 full runs, the same
+way: after a shot is picked on Clay's rail, Story's header shows the shot before (the Story layer re-selects it) — a timing fault in Story's
+selection under load, not yet traced; owed.

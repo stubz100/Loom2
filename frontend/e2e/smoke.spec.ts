@@ -4571,8 +4571,10 @@ test("Draft from a starter (K3d, D210 · proto03 13): Process hidden unless Sett
     const clay = page.locator('[data-testid="clay-layer"]')
     await expect(clay).toHaveAttribute('data-mode', 'draft')
     await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
-    await page.locator('[data-testid="draft-none"] [data-starter="layered"] .d-starter-go').click()                  // K3e: offered; no final performed yet — said, no draft made
-    await expect(page.locator('.toast')).toContainText('no final with a figure performed')
+    const layered = page.locator('[data-testid="draft-none"] [data-starter="layered"]')                            // D267: no final shot yet — its tile says what to make
+    await expect(layered.locator('.d-starter-go')).toBeDisabled()
+    await expect(layered.locator('.d-need.no').first()).toContainText("the scene's layers")
+    await expect(layered.locator('.d-need.no button', { hasText: 'make them' })).toBeVisible()
     await expect(page.locator('[data-testid="draft-none"]')).toBeVisible()
     await page.locator('[data-testid="draft-none"] [data-starter="one_pass"] .d-starter-go').click()
     const stack = page.locator('[data-testid="draft-stack"]')
@@ -7701,4 +7703,58 @@ test('the Edit tab (D265; proto04_UI UQ7): a Bin picture\'s Open in Edit opens i
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
   await page.locator('nav.tabs button.tab', { hasText: 'World' }).click()
   await expect(page.locator('[data-testid="world-edit"]')).toHaveCount(0)                                       // World is not in its Edit mode
+})
+
+test("the Layered final shot in Draft (D267, proto04_UI 06 F1): the Layered tile asks for the scene's layers, then the plate, each a click from the tile; the starter prepares the figure and gives it an Animate figure node still to make", async ({ page }) => {
+  test.setTimeout(240_000)
+  const made = await clayShot(page, 'Layered in Draft')
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Lay ${Date.now().toString(36)}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
+  await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
+  await libAdd(page, 'figures', who.name)
+  await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="draft"]').click()
+  const tile = page.locator('[data-testid="draft-none"] [data-starter="layered"]')
+  await expect(tile.locator('.d-starter-go')).toBeDisabled()
+  await tile.locator('.d-need.no button', { hasText: 'make them' }).click()                               // the scene's layers: Clay renders them
+  await page.locator('.modal.ask button.primary').click()
+  await expect(tile.locator('.d-need.no button', { hasText: 'make it' })).toBeVisible({ timeout: 60_000 })   // then the plate
+  await tile.locator('.d-need.no button', { hasText: 'make it' }).click()
+  await expect(tile.locator('.d-starter-go')).toBeEnabled({ timeout: 60_000 })
+  await tile.locator('.d-starter-go').click()
+  await expect(page.locator('[data-testid="draft-stack"]')).toBeVisible({ timeout: 30_000 })
+  const shot = await api<{ versions: { draft_graph_id: string | null }[] }>('GET', `/story/shots/${made.shot}`)
+  type N = { id: string; kind: string; takes: unknown[]; props: Record<string, unknown> }
+  const g = await api<{ nodes: N[] }>('GET', `/graphs/${shot.versions[0].draft_graph_id}`)
+  const fig = g.nodes.find((n) => n.kind === 'animate_figure')!
+  expect(fig.takes).toHaveLength(0)                                                                         // prepared, not performed: Render the stale performs it
+  expect(String(fig.props.prompt)).toContain(who.name)                                                      // the run's words
+  expect(g.nodes.some((n) => n.kind === 'over')).toBe(true)
+  await expect(page.locator(`[data-testid="draft-stack"] .d-item[data-id="${fig.id}"]`)).toHaveAttribute('data-state', 'owed')
+  // F2: the shot's final shot in Draft's Properties — the plate's method and settings, the figure's performance settings
+  await page.locator('[data-testid="properties"] .props-tabs button[data-tab="final"]').click()
+  const sec = page.locator('[data-testid="properties"] .final-section')
+  await expect(sec.locator('li[data-kind="plate"] .plate-method')).toBeVisible()
+  await expect(sec.locator('li[data-kind="plate"] [data-plate-settings]')).toBeVisible()
+  await expect(sec.locator('li[data-kind="figure"] .perform-settings')).toBeVisible()
+  // F4: the figure's window and head box by hand — the Windows view in place of Draft's viewer, from the node's right-click
+  await page.locator(`.react-flow__node[data-id="${fig.id}"]`).click({ button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: /^Windows and head boxes$/ }).click()
+  await expect(page.locator('[data-testid="draft-windows"]')).toBeVisible()
+  await expect(page.locator('[data-testid="draft-windows"]')).not.toContainText('reading the final', { timeout: 30_000 })   // the final's boxes read
+  await expect(page.locator('[data-testid="draft-windows"]')).not.toContainText('make the shot')
+})
+
+test('a shot with no scene in Clay (proto04_UI): the bench keeps its columns — the header on the left, the ways to a scene in the centre (a stray text node once pushed them into the corner)', async ({ page }) => {
+  const s = await api<{ id: string }>('POST', '/story/shots', { name: `Sceneless ${Date.now().toString(36)}` })
+  await openShell(page, 'clay')
+  await page.goto(`${appUrl()}#clay/shot/${s.id}`)
+  const ways = page.locator('[data-testid="clay-no-scene-ways"]')
+  await expect(ways).toBeVisible()
+  await expect(ways.locator('button', { hasText: 'An empty scene' })).toBeVisible()
+  const left = await page.locator('[data-testid="clay-shot-header"]').boundingBox(), mid = await ways.boundingBox()
+  expect(left!.y).toBeLessThan(200); expect(mid!.y).toBeLessThan(250)                                   // both at the top …
+  expect(mid!.x).toBeGreaterThan(left!.x + left!.width - 1)                                             // … the ways to the right of the header
+  await expect(page.locator('[data-testid="clay-no-scene"]')).not.toContainText('//')
 })

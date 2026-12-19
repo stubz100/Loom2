@@ -2,7 +2,7 @@
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
 import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Layers, Library, Mic, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
-import { activeGraph, flatOf, nodeAt, split } from './draftStore'
+import { activeGraph, flatOf, nodeAt, split, useDraftWindows } from './draftStore'
 import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
 import { useStory } from '../../suites/story/storyStore'
@@ -11,7 +11,8 @@ import { registerCommands, type Command } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { processShown, useClay } from './clayStore'
 import { useLevel } from '../levels/levelStore'
-import { hasVoicedLine, ready, starterTiles, type StarterKind } from './starters'
+import { hasVoicedLine, ready, starterTiles, type LayeredState, type StarterKind } from './starters'
+import { newestFinal, useFinals } from '../../suites/stage/finalShot'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
@@ -42,7 +43,12 @@ async function fromKeys(kind: 'from_keys' | 'from_keys_depth'): Promise<void> {
 /** D260 (proto04_UI UQ3): the open shot has a draft — a starter adds a way beside it. */
 const hasDraft = (): boolean => open() && !!useStory.getState().shotVersion()?.draft_graph_id && useStory.getState().shotVersion()?.state === 'open'
 const shotLines = () => { const st = useStory.getState(), s = st.shot(); return s?.owner_node ? st.flowNodes[s.owner_node]?.lines : undefined }
-const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v, hasVoicedLine(shotLines())).find((t) => t.kind === kind) : undefined }
+/** D267: the open shot's newest final shot (made for this shot and version on its scene) and how far it is. */
+const shotFinal = () => { const s = useStory.getState().shot(), v = useStory.getState().shotVersion()
+  return v?.stage_id ? newestFinal(useFinals.getState().finals, v.stage_id, s?.id) : undefined }
+export const layeredState = (): LayeredState => { const f = shotFinal()
+  return { layers: !!f, plate: !!f?.layers.some((l) => l.kind === 'plate' && l.status === 'done') } }
+const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v, hasVoicedLine(shotLines()), layeredState()).find((t) => t.kind === kind) : undefined }
 const addWay = (kind: StarterKind, label: string, icon: typeof Network): Command => ({ id: `clay.draft.add.${kind}`, scope: 'clay', label, icon, placement: ['panel'],
   when: () => hasDraft() && !!tileOf(kind) && ready(tileOf(kind)!), hint: `${tileOf(kind)?.makes ?? ''} — beside the draft's nodes; Use as the graph's output picks the one Post reads`,
   run: () => void (kind === 'from_keys' || kind === 'from_keys_depth' ? fromKeys(kind) : d().newDraft(kind, false, true)) })
@@ -81,6 +87,16 @@ registerCommands([
   addWay('one_pass', 'One pass', Network), addWay('from_still', 'From a still', Film), addWay('from_sketch', 'From a sketch', PenLine),
   addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('layered', 'Layered', Layers),
   addWay('speaking', 'Speaking (experimental)', Mic),
+  // D267 (proto04_UI 06, F1): Draft makes the Layered final shot — the scene's layers (Clay renders them, in place when the shot has a final
+  // shot already), then its plate; the starter prepares each figure and its Animate figure nodes perform them
+  { id: 'clay.layered.layers', scope: 'clay', label: "Make the scene's layers", icon: Layers, placement: ['panel'],
+    when: () => open() && !!useStory.getState().shotVersion()?.stage_id && !useFinals.getState().making,
+    hint: "the scene through the shot's camera, split into layers: the plate, each character, each prop, the shadows (rendered here, then kept as the shot's final shot)",
+    run: () => void useFinals.getState().make(16) },
+  { id: 'clay.layered.plate', scope: 'clay', label: 'Make the plate', icon: Layers, placement: ['panel'],
+    when: () => { const f = shotFinal(); return !!f && f.layers.some((l) => l.kind === 'plate' && (l.status === 'passes' || l.status === 'failed')) },
+    hint: "the background without the characters, by the method the layers chose (the set's picture, the built set, projected or generated along the path)",
+    run: () => { const f = shotFinal(); if (f) void useFinals.getState().plate(f.id) } },
   // D263: Process's Speaking as a starter — the shot's still speaking its first voiced line (Wan 2.2 S2V)
   { id: 'clay.draft.new.speaking', scope: 'clay', label: 'Speaking (experimental)', icon: Mic, placement: ['panel'],
     when: () => open() && !!useStory.getState().shotVersion()?.frame_asset_id && hasVoicedLine(shotLines()) && !useStory.getState().shotVersion()?.draft_graph_id,
@@ -129,6 +145,11 @@ registerCommands([
     run: () => void d().pack(groupable()) },
   { id: 'clay.draft.open', scope: 'clay', label: 'Open the group', icon: FolderOpen, placement: ['context', 'inspector'], when: () => drafting() && !!groupTarget(),
     hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); activeGraph().setState({ path }); d().openGroup(id) } } },
+  // D267 (proto04_UI 06, F4): a character's window and head box keyed by hand (D165) — the Windows view in place of Draft's viewer
+  { id: 'clay.draft.windows', scope: 'clay', label: 'Windows and head boxes', icon: Frame, placement: ['context', 'inspector'],
+    hint: "each character's window and head box at a frame — moved, resized, keyed or given back to the automatic rule before its performance spends the GPU time",
+    when: () => drafting() && d().role === 'draft' && (useDraftWindows.getState().on || (() => { const n = nodeTarget(); return !!n && d().graph?.nodes.find((x) => x.id === n)?.kind === 'animate_figure' })()),
+    run: () => useDraftWindows.getState().set(!useDraftWindows.getState().on) },
   // D263 (proto04_UI UQ5): Process's Extend ▶ as a node — a clip node's next one, continuing it on its own model (experimental)
   { id: 'clay.draft.extend', scope: 'clay', label: 'Extend this clip (experimental)', icon: Film, placement: ['context', 'inspector'],
     hint: "an Extend node after it: the clip continued past its end on its own model, rate and size — its frames read no clay",

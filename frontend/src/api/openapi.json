@@ -25939,6 +25939,46 @@
         "title": "PostBody",
         "type": "object"
       },
+      "PrepareOut": {
+        "description": "D267: a figure made ready for Draft's *Animate figure* — its placed reference, its pose video, where it starts and its window.",
+        "properties": {
+          "guide_asset_id": {
+            "title": "Guide Asset Id",
+            "type": "string"
+          },
+          "placed": {
+            "title": "Placed",
+            "type": "boolean"
+          },
+          "reference_asset_id": {
+            "title": "Reference Asset Id",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          }
+        },
+        "required": [
+          "reference_asset_id",
+          "guide_asset_id",
+          "placed",
+          "start"
+        ],
+        "title": "PrepareOut",
+        "type": "object"
+      },
       "PresetIcon": {
         "properties": {
           "asset_id": {
@@ -46082,6 +46122,58 @@
           }
         },
         "summary": "Final Layer Passes",
+        "tags": [
+          "finals"
+        ]
+      }
+    },
+    "/finals/{fid}/layers/{lid}/prepare": {
+      "post": {
+        "description": "D267 (proto04_UI 06, F1): a character layer prepared as the run prepares it — its reference chosen and placed, its window, its pose\nvideo — kept on the layer, no job queued: Draft's Layered starter reads them into an *Animate figure* node, which performs it.",
+        "operationId": "final_layer_prepare_finals__fid__layers__lid__prepare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fid",
+            "required": true,
+            "schema": {
+              "title": "Fid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lid",
+            "required": true,
+            "schema": {
+              "title": "Lid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Final Layer Prepare",
         "tags": [
           "finals"
         ]

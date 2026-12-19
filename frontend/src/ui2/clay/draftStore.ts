@@ -442,3 +442,7 @@ export function usePostOfShot(): string | null {
   useEffect(() => { void usePost.getState().load(gid) }, [gid])
   return gid
 }
+
+/** D267 (proto04_UI 06, F4): Draft's centre shows the Windows view (D165) in place of the viewer — each character's window and head box,
+ *  keyed by hand before its Animate figure node performs it; `clay.draft.windows` turns it on and off. */
+export const useDraftWindows = create<{ on: boolean; set: (on: boolean) => void }>()((set) => ({ on: false, set: (on) => set({ on }) }))

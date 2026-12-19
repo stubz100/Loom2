@@ -29,6 +29,20 @@ def performed(f: Any) -> list[Any]:
     return [x for x in (f.layers if f else []) if x.kind == "figure" and x.status == "done" and x.reference_asset_id and x.guide_asset_id and x.batches]
 
 
+def ready_figures(f: Any) -> list[Any]:
+    """D267: a final's figures ready for an *Animate figure* node — their placed reference and pose video made (performed or not)."""
+    return [x for x in (f.layers if f else []) if x.kind == "figure" and x.reference_asset_id and x.guide_asset_id]
+
+
+def layered_final(ws: Any, shot_id: str | None, v: Any) -> Any:
+    """D267: the version's newest final (performed or not) — what Draft's Layered starter builds from and makes the rest of."""
+    if not shot_id:
+        return None
+    from ..finals import FinalStore
+    fs = [f for f in FinalStore(ws).list() if f.shot_id == shot_id and (f.shot_version or v.id) == v.id]
+    return max(fs, key=lambda f: f.updated_at) if fs else None
+
+
 def final_of(ws: Any, shot_id: str | None, v: Any) -> Any:
     """K3e: the version's Layered final — the latest made for this shot and version (a final from before D125 names no version: the
     current one's) with a figure performed."""
@@ -120,7 +134,7 @@ def _stage_entry(ws: Any, v: Any) -> dict[str, Any] | None:
     return next((p for p in (st.passes if st else []) if p.get("camera_id") == v.camera_id), None)
 
 
-def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[tuple[Take, str, bool]]]]:
+def _layered(ws: Any, ctx: Ctx, final: Any, words: dict[str, str] | None = None) -> tuple[list[Node], dict[str, list[tuple[Take, str, bool]]]]:
     """K3e: a Layered final as nodes — its plate's frames, and each figure performed: its placed reference and pose sequence into Animate
     figure (the settings its batches ran with), the final's stitched frames kept as the take (made from the node as built). K3e-2: composed
     as the assembly composes it — the plate shaded by the shadows' ratio (left as it is where the actors are), each figure matted (its matte
@@ -142,10 +156,12 @@ def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[
             nodes.append(sp("shadow", shadows.id, "clay", "the lit clay", [520.0, -240.0]))
     job = getattr(ctx.backend, "job_record", None)
     w, h = final.size["w"], final.size["h"]
-    ids = figure_node_ids(performed(final))
-    for i, lay in enumerate(performed(final)):
-        first = job(lay.batches[0]["job_id"]) if job else None
+    ids = figure_node_ids(ready_figures(final))                                 # D267: performed or only prepared — a node not made yet performs it
+    for i, lay in enumerate(ready_figures(final)):
+        first = job(lay.batches[0]["job_id"]) if job and lay.batches else None
         r0 = (first or {}).get("recipe") or {}
+        if not r0.get("prompt_text") and words and words.get(lay.id):            # D267: not performed yet — the run's words for it
+            r0 = {**r0, "prompt_text": words[lay.id]}
         s = lay.perform or PerformSettings()
         y = 220.0 * i
         nid = ids[lay.id]
@@ -155,7 +171,7 @@ def _layered(ws: Any, ctx: Ctx, final: Any) -> tuple[list[Node], dict[str, list[
                           props=_props("animate_figure", {"prompt": r0.get("prompt_text") or "", "preset": s.preset, "pose_strength": s.pose_strength, "seed": lay.seed,
                                                           "window": lay.window or None, "frame_size": [w, h] if lay.window else None,
                                                           "start": getattr(lay, "start", 0) or None})))   # JF3 (J9, D216): a late entrant's start; its guide is a video
-        out = sorted(store.frames_dir(final.id, lay.id).glob("*.png"))
+        out = sorted(store.frames_dir(final.id, lay.id).glob("*.png")) if lay.status == "done" and lay.batches else []   # D267: a take only once performed
         win = sorted(store.pass_dir(final.id, lay.id, "window/frames").glob("*.png")) if lay.window else out
         if out:
             meta = {"final_id": final.id, "stage_id": final.stage_id, "camera_id": final.camera_id, "layer": lay.id, "rate": final.rate,
@@ -197,7 +213,7 @@ def _compose(store: Any, ctx: Ctx, final: Any, nodes: list[Node], takes: dict[st
     have = {n.id for n in nodes}
     if not {"plate", "plate_depth"} <= have:
         return
-    figs = [lay for lay in performed(final) if ids.get(lay.id) in have and lay.passes.get("depth")]
+    figs = [lay for lay in ready_figures(final) if ids.get(lay.id) in have and lay.passes.get("depth")]
     sil: dict[str, str] = {}
     for i, lay in enumerate(figs):
         y = 220.0 * i
@@ -260,14 +276,19 @@ def output_of(nodes: list[Node]) -> str | None:
     return made[-1] if made else None
 
 
-def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: Any = None) -> list[Node]:
-    """The starter's nodes for version `v`, filled as the module says; takes carry their fingerprints and the version's own take is held."""
+def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: Any = None, figure_words: dict[str, str] | None = None) -> list[Node]:
+    """The starter's nodes for version `v`, filled as the module says; takes carry their fingerprints and the version's own take is held.
+    D267: Layered builds from the version's final with its plate made and its figures prepared (`figure_words`: an unperformed figure's)."""
     if starter == "empty":
         return []
     if starter == "layered":
         if final is None:
-            raise ValueError("no final with a figure performed for this version — perform it first")
-        nodes, takes = _layered(ws, ctx, final)
+            raise ValueError("no final shot's layers for this version yet — make them (the Layered tile: the scene's layers)")
+        if not any(x.id == "plate" and x.status == "done" for x in final.layers):
+            raise ValueError("the final's plate is not made yet — make it (the Layered tile: the plate)")
+        if not ready_figures(final) and any(x.kind == "figure" for x in final.layers):
+            raise ValueError("no figure of the final is prepared yet — bind each to a character with an animation reference")
+        nodes, takes = _layered(ws, ctx, final, figure_words)
         return _fingerprinted(ctx, nodes, takes, {})
     nodes: list[Node] = []
     takes: dict[str, list[tuple[Take, str, bool]]] = {}

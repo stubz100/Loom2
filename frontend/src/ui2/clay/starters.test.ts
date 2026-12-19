@@ -23,7 +23,7 @@ describe('starter tiles (WF12)', () => {
   })
 
   it('is ready once the shot has what a starter reads', () => {
-    const t = starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [key] }, true)
+    const t = starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [key] }, true, { layers: true, plate: true })
     expect(t.every(ready)).toBe(true)
     expect(t.flatMap((x) => x.needs).every((n) => n.ok && !n.fix)).toBe(true)
   })
@@ -35,5 +35,12 @@ describe('starter tiles (WF12)', () => {
     expect(ready(sp(true))).toBe(true)
     expect(hasVoicedLine([{ text: 'Hi.', audio_asset_id: 'ast_v' }])).toBe(true)
     expect(hasVoicedLine([{ text: 'Hi.', audio_asset_id: null }, { text: ' ', audio_asset_id: 'ast_v' }])).toBe(false)
+  })
+
+  it("D267: Layered needs the scene's layers, then the plate — each with the command that makes it", () => {
+    const lay = (layers: boolean, plate: boolean) => starterTiles({ stage_id: 'stg', frame_asset_id: null, keys: [] }, false, { layers, plate }).find((x) => x.kind === 'layered')!
+    expect(lay(false, false).needs.map((n) => [n.label, n.ok, n.fix?.cmd])).toEqual([['a scene', true, undefined], ["the scene's layers", false, 'clay.layered.layers'], ['the plate', false, undefined]])
+    expect(lay(true, false).needs[2]).toMatchObject({ ok: false, fix: { cmd: 'clay.layered.plate' } })              // the plate once the layers exist
+    expect(ready(lay(true, true))).toBe(true)
   })
 })

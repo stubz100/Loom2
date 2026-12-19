@@ -20592,3 +20592,35 @@ The full run after 15de84d7: 145 passed. *A picture starts a shot* counted 7 sta
 and *Shots in the new shell* failed in the run and pass alone. *Shots in the new shell* has now failed in 2 of the last 4 full runs, the same
 way: after a shot is picked on Clay's rail, Story's header shows the shot before (the Story layer re-selects it) — a timing fault in Story's
 selection under load, not yet traced; owed.
+
+
+## 2026-12-19 08:53 — D267: the Layered final shot in Draft — F1, F2 and F4 built (no GPU); F3's rig owed
+
+The author chose (a) — "Move the final shot into Draft, your recommendation": Draft drives the final record Process made (proto04_UI 06).
+- **F1:** `POST /finals/{fid}/layers/{lid}/prepare` — the run's first half split out (`_figure_words`, `_place_figure`: the character's
+  view, the words, the window, the placed reference, the pose video; the run calls both, unchanged). The Layered starter builds from the
+  version's newest final whose plate is made, prepares each figure not yet performed and gives it an *Animate figure* node with no take
+  (owed: *Render the stale* performs it) carrying the run's words; a performed figure keeps its take. Draft's Layered tile needs *the scene's
+  layers* (make them: Clay renders the split, the confirm as Process's) and then *the plate* (make it: the plate's route).
+- **F2:** Draft's Properties have a *Final shot* tab — Process's Final shot section as it is: the plate's method and settings, each figure's
+  performance settings, re-takes, mattes, the skeleton's changes, assembly, composition.
+- **F4:** *Windows and head boxes* on an *Animate figure* node (its right-click): D165's Windows view in place of Draft's viewer. Face work
+  after the matte stays Post's (its Face and Lip-sync passes run on the draft's output).
+- **F3 (owed):** the scratch copy has no final, and the split is rendered in the browser — the rig needs the app driven in Edge against the
+  rig's orchestrator with the real engine (one Layered shot: layers, plate, the draft, *Render the stale*).
+
+Offline 1220 passed (+4 `test_layered_in_draft_d267.py`; the run route's 72 tests unchanged); Vitest 1014; lint and build clean; the full e2e
+146/149 — the new F1 scenario (run against a build without F2) and two that pass alone (*Shots in the new shell*, the intermittent; the
+ledger's Process card, seen once); after the rebuild the three pass alone, the F1 scenario with F2's tab and F4's Windows view.
+
+
+## 2026-12-19 09:23 — Clay with a shot that has no scene: the layout fixed; where Process and the draft graphs are
+
+The author: "Clay's UI is still broken when there's no scene". Scene mode of a sceneless shot printed a code comment as text (a `//` line
+inside the JSX fragment): the text node was one more grid item, the columns shifted and *No scene yet* fell into the bottom-left corner.
+The comment moved out; the centre now offers the ways to a scene — *An empty scene*, *At a World place*, *Like ‹the shot before›* — and
+*Draft ▸* (From a still and Speaking need none), its explanation behind a ?. A first version froze Clay (React #185: a filtered list made in
+a store selector re-rendered without end) — caught by the screenshot, fixed. New e2e: the bench keeps its columns for a sceneless shot.
+Answered: Process is Clay's shot mode beside Scene and Draft, shown only with ☰ › Settings… › Clay › *Show Process beside Draft*; a draft
+graph is its shot's (Clay › the shot › Draft, Story's shot level, Post › Graph for the Post graph; groups in the Library; files in
+`graphs/`) — no screen lists every graph (a gap, offered).

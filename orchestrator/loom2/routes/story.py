@@ -2223,9 +2223,38 @@ async def _starter_nodes(svc: Svc, ws: Any, s: Any, v: Any, starter: str) -> lis
     if not kind or kind == "empty":
         return []
     _, cat, q = svc.require_project()
+    figure_words: dict[str, str] = {}
+    if kind == "layered":                                                         # D267: Draft makes the rest of the final shot itself
+        final, figure_words = await _layered_ready(svc, ws, cat, s, v)
     be = InProcessBackend(ws, cat, q, asyncio.get_running_loop(), "grf_starter")
     ctx = Ctx(root=ws.path, backend=be, variant=svc.app.settings.variant)
-    return await asyncio.to_thread(build, ws, ctx, v, kind, v.words, final)
+    return await asyncio.to_thread(build, ws, ctx, v, kind, v.words, final, figure_words)
+
+
+async def _layered_ready(svc: Svc, ws: Any, cat: Any, s: Any, v: Any) -> tuple[Any, dict[str, str]]:
+    """D267 (proto04_UI 06, F1): the version's newest final, each figure not performed yet prepared as the run prepares it (its reference
+    placed, its window, its pose video — no job) and its words; a figure bound to no character, or to one with no animation reference, is
+    left out (its layer says why in Process's terms; the Layered tile names it)."""
+    from fastapi import HTTPException as _HE
+    from ..finals import FinalStore
+    from ..nodegraph.starters import layered_final
+    from .finals import _figure_words, _place_figure
+    final = await asyncio.to_thread(layered_final, ws, s.id, v)
+    if final is None:
+        return None, {}
+    store, words = FinalStore(ws), {}
+    for lay in [x for x in final.layers if x.kind == "figure"]:
+        if lay.status == "done" and lay.batches:
+            continue                                                              # performed: its take stands, its words are its job's
+        try:
+            w_ = await _figure_words(svc, ws, cat, store, final, lay, final.id, lay.id, None)
+        except _HE:
+            continue
+        words[lay.id] = w_["prompt"]
+        if not (lay.reference_asset_id and lay.guide_asset_id):
+            pf = await _place_figure(svc, cat, store, w_["f"], w_["layer"], final.id, lay.id, w_["kps"], w_["ref"], w_["mirror"])
+            final = await asyncio.to_thread(store.update_layer, final.id, lay.id, reference_asset_id=pf["ref_id"], guide_asset_id=pf["guide"].id, start=pf["start"])
+    return await asyncio.to_thread(store.get, final.id), words
 
 
 @router.post("/story/shots/{sid}/versions/{vid}/draft", response_model=Shot)

@@ -1,7 +1,7 @@
 // K9a (D210, D217; proto03 19 §2, 03 §8): Properties — the right-hand editor of every workspace: a row of context tabs over the active
 // tab's body. A workspace says which tabs it offers (each a part that is today's inspector, moved, not rewritten) and what is picked; D217
 // (Q18): a pick shows its tab, a tab picked by hand stays until the next pick. Nothing picked: the first tab.
-import { Box, Camera, Clapperboard, Film, FolderCog, Image, Network, SlidersHorizontal, User, Waypoints, type LucideIcon } from 'lucide-react'
+import { Box, Camera, Clapperboard, Film, FolderCog, Image, Layers, Network, SlidersHorizontal, User, Waypoints, type LucideIcon } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { http, unwrap } from '../api/client'
@@ -12,17 +12,18 @@ import { CommandButton } from './CommandButton'
 import { Help } from './Help'
 import './properties.css'
 
-export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'session' | 'project'   // FB0: the Frames bench's session
+export type TabId = 'object' | 'node' | 'layer' | 'shot' | 'story' | 'render' | 'output' | 'strip' | 'entity' | 'asset' | 'session' | 'project' | 'final'   // FB0: the Frames bench's session; D267: the shot's final shot
 
 const ICON: Record<TabId, LucideIcon> = { object: Box, node: Network, layer: SlidersHorizontal, shot: Clapperboard, story: Waypoints, render: Camera,
-  output: Film, strip: Film, entity: User, asset: Image, session: Film, project: FolderCog }
+  output: Film, strip: Film, entity: User, asset: Image, session: Film, project: FolderCog, final: Layers }
 const LABEL: Record<TabId, string> = { object: 'Object', node: 'Node', layer: 'Layer', shot: 'Shot', story: 'Story', render: 'Render', output: 'Output',
-  strip: 'Strip', entity: 'Entity', asset: 'Asset', session: 'Session', project: 'Project' }
+  strip: 'Strip', entity: 'Entity', asset: 'Asset', session: 'Session', project: 'Project', final: 'Final shot' }
 const HINT: Record<TabId, string> = {
   object: 'The picked object, camera or line in the scene', node: 'The picked node: its model, every setting, its takes', layer: 'The picked layer of the composition',
   shot: "The shot's settings", story: 'The picked part of the story', render: 'How the shot is rendered', output: 'What the shot or the episode is delivered as',
   strip: 'The picked strip on the episode bench', entity: 'The entity: its pictures, words and model', asset: 'The picked thing in the Bin', session: 'The open Frames session: where it came from, its edits, writing it back',
   project: "The project's settings",
+  final: "The shot's final shot (D267): its layers — the plate's method and settings, each figure's performance settings — assembled and composed",
 }
 
 export interface PropTab { id: TabId; body: ReactNode; label?: string }

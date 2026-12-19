@@ -25,8 +25,16 @@ const keys = (v: Pick<ShotVersion, 'keys'>): Need => ({ label: 'shot keys', ok: 
 
 const voiced = (has: boolean): Need => ({ label: 'a voiced line', ok: has, fix: has ? undefined : { cmd: 'clay.mode.scene', label: "voice it in Scene's Lines lane" } })
 
-/** The starters for a shot's version, in the order the tiles show them. `voicedLine`: the shot has a line with a voice (D263's Speaking). */
-export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' | 'keys'>, voicedLine = false): StarterTile[] {
+/** D267: how far the shot's final shot is — its layers rendered (the scene split), its plate made. */
+export interface LayeredState { layers: boolean; plate: boolean }
+const layeredNeeds = (l: LayeredState): Need[] => [
+  { label: "the scene's layers", ok: l.layers, fix: l.layers ? undefined : { cmd: 'clay.layered.layers', label: 'make them' } },
+  { label: 'the plate', ok: l.plate, fix: l.plate || !l.layers ? undefined : { cmd: 'clay.layered.plate', label: 'make it' } },
+]
+
+/** The starters for a shot's version, in the order the tiles show them. `voicedLine`: the shot has a line with a voice (D263's Speaking);
+ *  `layered`: its final shot's state (D267 — Draft makes it). */
+export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' | 'keys'>, voicedLine = false, layered: LayeredState = { layers: false, plate: false }): StarterTile[] {
   const t = (kind: StarterKind, label: string, makes: string, gpu: boolean, needs: Need[], newCmd: string): StarterTile =>
     ({ kind, label, makes, gpu, needs, newCmd, addCmd: `clay.draft.add.${kind}` })
   return [
@@ -35,7 +43,7 @@ export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' 
     t('from_sketch', 'From a sketch', "the strokes on the scene → a picture → a clip", true, [scene(v)], 'clay.draft.new.fromSketch'),
     t('from_keys', 'From keys', 'the keys held at their frames → a clip', true, [keys(v)], 'clay.draft.new.fromKeys'),
     t('from_keys_depth', "From keys, with the clay's depth", "the keys and the clay's depth between them → a clip", true, [keys(v), scene(v)], 'clay.draft.new.fromKeysDepth'),
-    t('layered', 'Layered', 'the plate and each figure performed, matted and composed', true, [scene(v)], 'clay.draft.new.layered'),
+    t('layered', 'Layered', 'the plate and each figure performed, matted and composed', true, [scene(v), ...layeredNeeds(layered)], 'clay.draft.new.layered'),
     t('speaking', 'Speaking (experimental)', 'the still speaking a voiced line (one window, English)', true, [still(v), voiced(voicedLine)], 'clay.draft.new.speaking'),
     t('empty', 'Empty', 'no nodes — build it in the node editor', false, [], 'clay.draft.new'),
   ]

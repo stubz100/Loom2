@@ -1622,6 +1622,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finals/{fid}/layers/{lid}/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Final Layer Prepare
+         * @description D267 (proto04_UI 06, F1): a character layer prepared as the run prepares it — its reference chosen and placed, its window, its pose
+         *     video — kept on the layer, no job queued: Draft's Layered starter reads them into an *Animate figure* node, which performs it.
+         */
+        post: operations["final_layer_prepare_finals__fid__layers__lid__prepare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finals/{fid}/layers/{lid}/run": {
         parameters: {
             query?: never;
@@ -16927,6 +16948,22 @@ export interface components {
             /** Graph Id */
             graph_id?: string | null;
         };
+        /**
+         * PrepareOut
+         * @description D267: a figure made ready for Draft's *Animate figure* — its placed reference, its pose video, where it starts and its window.
+         */
+        PrepareOut: {
+            /** Guide Asset Id */
+            guide_asset_id: string;
+            /** Placed */
+            placed: boolean;
+            /** Reference Asset Id */
+            reference_asset_id: string;
+            /** Start */
+            start: number;
+            /** Window */
+            window?: number | null;
+        };
         /** PresetIcon */
         PresetIcon: {
             /** Asset Id */
@@ -25911,6 +25948,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Final"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    final_layer_prepare_finals__fid__layers__lid__prepare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+                lid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrepareOut"];
                 };
             };
             /** @description Validation Error */

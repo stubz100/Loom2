@@ -204,6 +204,7 @@
  "POST /finals/{fid}/graph",
  "POST /finals/{fid}/layers/{lid}/matte",
  "POST /finals/{fid}/layers/{lid}/pass",
+ "POST /finals/{fid}/layers/{lid}/prepare",
  "POST /finals/{fid}/layers/{lid}/run",
  "POST /finals/{fid}/layers/{lid}/source",
  "POST /finals/{fid}/owed",

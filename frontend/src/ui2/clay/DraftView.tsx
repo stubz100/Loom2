@@ -10,7 +10,7 @@ import { STRENGTHS, setKeyStrength } from '../../suites/stage/keyStrength'
 import { useStory } from '../../suites/story/storyStore'
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, useReactFlow, type Connection, type Edge, type NodeChange, type NodeProps, type OnConnectEnd } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
 import type { Graph, GraphNode, GraphPlan, GraphPlanNode, ParamCaps } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
@@ -21,7 +21,7 @@ import { Pane, Properties, type PropTab } from '../../frame/Properties'
 import { useSession } from '../../store/session'
 import { edgeMenu, nodeMenu, openAddMenu, paneMenu, setToFlow } from './draftMenus'
 import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from './draftLayout'
-import { draftWork, nodeAt, shownTake, split, useG } from './draftStore'
+import { draftWork, nodeAt, shownTake, split, useDraftWindows, useG } from './draftStore'
 import { framesOf, keysOf, nodeValueAt } from './nodeKeys'
 import { gapsOf, joinGapWords } from './gapWords'
 import { sketchOf, useStage } from '../../suites/stage/stageStore'
@@ -180,12 +180,17 @@ export function DraftEditor() {
 }
 
 /** The centre: the viewer above, the node editor in the bottom area. */
+// D267 (proto04_UI 06, F4): the Windows view (D165) in place of the viewer (useDraftWindows, draftStore)
+const WindowsView = lazy(() => import('../../suites/animate/WindowsView').then((m) => ({ default: m.WindowsView })))
+
 export function DraftCentre() {
   const { graph, plan, selected } = useG()()
+  const windows = useDraftWindows((s) => s.on)
   if (!graph || !plan) return <div className="w-empty">Reading the draft…</div>
   return (
     <div className="d-centre" data-testid="clay-draft">
-      <Viewer graph={graph} plan={plan} selected={selected} />
+      {windows ? <div className="d-windows" data-testid="draft-windows"><Suspense fallback={<div className="w-empty">Loading the windows…</div>}><WindowsView /></Suspense></div>
+        : <Viewer graph={graph} plan={plan} selected={selected} />}
       <DraftEditor />
     </div>
   )

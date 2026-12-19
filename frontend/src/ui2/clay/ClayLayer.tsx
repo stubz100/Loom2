@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from './DraftView'
 import { StarterTiles } from './StarterTiles'
+const FinalSection = lazy(() => import('../../suites/stage/FinalPanel').then((m) => ({ default: m.FinalSection })))
 import { Pane, Properties, showTab } from '../../frame/Properties'
 import { setActiveGraph, useDraft, useDraftOfShot } from './draftStore'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
@@ -263,9 +264,10 @@ function ShotBench() {
   useEffect(() => { if (tab === 'still') showTab('clay.scene', 'render') }, [tab])   // K9b (D186 → D217): *Make it in Clay ▸* lands on Render's Still
   const m = staged || mode === 'draft' ? mode : 'scene'                        // K3b: a draft needs no scene
   if (shot && m === 'draft') return <DraftBench />
-  if (shot && !staged) return <>                                                         // no scene yet: say so (the recipe graph needs none)
+  // no scene yet: say so, with the ways to one (proto04_UI: a stray comment here was printed into the grid, one more column, and the layout broke)
+  if (shot && !staged) return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
-    <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><div className="w-empty">No scene yet <CommandButton id="shots.scene.new" text /></div></div></section>
+    <section className="w-centre c-wide"><div className="s-clay" data-testid="clay-no-scene"><NoScene /></div></section>
   </>
   if (!shot) return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader /></section>
@@ -296,6 +298,30 @@ function ShotBench() {
   </>
 }
 
+/** A shot with no scene (one made from a clip, or before RS3): the ways to give it one — an empty scene, a World place's set, a copy of the
+ *  shot before's — and Draft, which needs none (From a still, Speaking). */
+function NoScene() {
+  const route = useRouteRows()
+  const s = useStory((st) => st.shot())
+  const profiles = useStory((st) => st.profiles)                                  // the stored list (a filtered one made each read re-renders without end)
+  const places = profiles.filter((p) => p.cls === 'place')
+  const at = route.findIndex((x) => x.shot.id === s?.id)
+  const before = at > 0 ? route[at - 1] : undefined
+  return (
+    <div className="c-noshot" data-testid="clay-no-scene-ways">
+      <div className="hint">No scene yet <Help text="A scene is the shot's 3D clay: an empty one, a World place's set, or a copy of the shot before's. Draft needs none for From a still or Speaking — the shot's still is enough." /></div>
+      <div className="c-noshot-new">
+        <CommandButton id="shots.scene.new" text label="An empty scene" />
+        {places.length > 0 && <MenuButton label="At a World place" text items={() => places.map((pl): MenuItem => ({ label: pl.name,
+          run: () => void rescene('new', { place_id: pl.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() }) }))} />}
+        {before?.v.stage_id && <button type="button" onClick={() => void rescene('same', { like: before.node?.id }).then((ok) => { if (ok) void useClay.getState().reopenShot() })}>
+          Like {before.n} · {before.label}</button>}
+        <CommandButton id="clay.mode.draft" text label="Draft ▸" />
+      </div>
+    </div>
+  )
+}
+
 /** proto04_UI WF16: Clay with no shot open lists the project's shots to open (in the route's order) and the ways to start one — it said
  *  *No shot open* while the project had shots. */
 function NoShotOpen() {
@@ -314,13 +340,17 @@ function NoShotOpen() {
 /** K3b (D210, proto03 13): Draft — the stack and its foot in the left column, the viewer over the node editor in the centre. */
 function DraftBench() {
   const gid = useDraftOfShot()
+  const staged = useStory((st) => !!st.shotVersion()?.stage_id)
+  // D267 (proto04_UI 06, F2): the shot's final shot in Draft — the plate's method and settings, each figure's performance settings, the
+  // re-takes, the assembly and the composition: Process's Final shot section, as it is
+  const finalTab = staged ? [{ id: 'final' as const, body: <Suspense fallback={null}><FinalSection /></Suspense> }] : []
   useEffect(() => setActiveGraph(useDraft), [])                                  // K4b: the commands act on Draft's graph here
   return <>
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
       <div className="w-panel">{gid ? <DraftStack /> : <StarterTiles testId="draft-none" />}</div>
       {gid && <DraftFoot />}</section>
     <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet — start it from a tile on the left</div>}</section>
-    {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
+    {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }, ...finalTab]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }, ...finalTab]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }
 

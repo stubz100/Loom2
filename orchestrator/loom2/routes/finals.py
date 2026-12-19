@@ -487,28 +487,12 @@ class RunQueued(BaseModel):
     start: int = 0                                 # D216: the first frame the figure is whole in view — performed from there, the layer empty before it
 
 
-@router.post("/finals/{fid}/layers/{lid}/run", response_model=RunQueued)
-async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
-    """PS5c: perform a character layer — its figure's character (the bound Cast version's animation reference) placed where the figure
-    starts (E23c: no ghost), Wan Animate Move on the layer's pose sequence in 77-frame batches (E23a W1), each batch queuing the next.
-    A run again is a re-take of this layer alone."""
-    from ..catalogue import Catalogue  # noqa: F401  (typing)
-    from ..finals import BACK_WORDS, FINAL_LAYER_SURFACE, WINDOW, character_recipe, first_in_view, layer_window, place_reference, plan_batches, reference_chosen, to_window
-    from ..origin import JobOrigin
+async def _figure_words(svc: Svc, ws: Any, cat: Any, store: FinalStore, f: Final, layer: Any, fid: str, lid: str, given: "PerformSettings | None") -> dict[str, Any]:
+    """D267 (split out of the run): a character layer's character, the view of it the frames ask for, its performance settings and its words —
+    what both the run and the prepare need. 422 with the sentence."""
+    from ..finals import BACK_WORDS, reference_chosen
     from ..story import StoryStore, compose_sheet
     from ..models import registry
-    ws, cat, _ = svc.require_project()
-    if svc.queue is None:
-        raise HTTPException(409, "no queue")
-    store = FinalStore(ws)
-    f = await asyncio.to_thread(store.get, fid)
-    layer = next((x for x in f.layers if x.id == lid), None) if f else None
-    if f is None or layer is None:
-        raise HTTPException(404, "final or layer not found")
-    if layer.kind != "figure":
-        raise HTTPException(422, "only a character layer is performed (the plate is projected, a prop rendered)")
-    if layer.status in ("queued", "running") and layer.batches:
-        raise HTTPException(409, "the layer is being performed — wait for it, or cancel its job")
     p = await asyncio.to_thread(StoryStore(ws).profile, layer.profile_id) if layer.profile_id else None
     if p is None:
         raise HTTPException(422, f"bind {layer.name} to a character first (Animate's Inspector): its animation reference performs the layer")
@@ -521,11 +505,11 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     spec = next((s for s in registry.animate_specs() if registry.offered(s, svc.app.settings.variant)), None)
     if spec is None:
         raise HTTPException(422, "no pose-driven model in this build")
-    settings = body.settings or layer.perform or PerformSettings()                # RS6d (A31): what the form sent, else what the layer keeps
+    settings = given or layer.perform or PerformSettings()                # RS6d (A31): what the form sent, else what the layer keeps
     offered = list(spec.video.presets) if spec.video else ["draft"]
     if settings.preset not in offered:
         raise HTTPException(422, f"{spec.label} has the presets {', '.join(offered)}, not {settings.preset!r}")
-    if body.settings is not None:
+    if given is not None:
         f = await asyncio.to_thread(store.update_layer, fid, lid, perform=settings)
         layer = next(x for x in f.layers if x.id == lid)
     # D158 (E42): a layer whose frames mostly face away is performed from the back A-pose (when the version has one) with the words for it;
@@ -539,11 +523,15 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     if ref is None:
         raise HTTPException(422, "the animation reference is missing from the Catalogue")
     prompt = f"{p.name}, {compose_sheet(v, name=p.name)}, {BACK_WORDS + '. ' if behind else ''}{settings.tail.strip()}"   # RS6d (B25): the words after the sheet, the author's
-    if body.from_batch:                                                      # CA5: re-take from a batch on, the batches before it kept
-        from ..boxes import sig
-        if layer.window_sig and layer.window_sig != sig(layer.window or []):  # D165: the kept batches were made in the old window
-            raise HTTPException(422, f"{layer.name}'s window changed since it was performed — re-take the whole layer")
-        return await _retake_from(svc, store, f, layer, body, spec.id, prompt, anim_ref)
+    return {"f": f, "layer": layer, "spec_id": spec.id, "settings": settings, "kps": kps, "anim_ref": anim_ref, "behind": behind, "facing": facing,
+            "mirror": mirror, "ref": ref, "prompt": prompt, "version": v}
+
+
+async def _place_figure(svc: Svc, cat: Any, store: FinalStore, f: Final, layer: Any, fid: str, lid: str, kps: Any, ref: Any, mirror: bool) -> dict[str, Any]:
+    """D267 (split out of the run): the figure's window (D163, or its keys D165; D216 from its first frame in view), its reference placed
+    where it starts (E23c), its pose drawn as one video (Wan Animate's guide) — no job queued."""
+    from ..finals import FINAL_LAYER_SURFACE, WINDOW, first_in_view, place_reference, to_window
+    from ..origin import JobOrigin
     from ..boxes import layer_windows
     wins = layer_windows(layer, kps, f.frames, (f.size["w"], f.size["h"]))    # D163: its window found now (D165: or its keys'); D216: from its first frame in view
     if wins != layer.window:                                                  # a final made before either rule
@@ -573,11 +561,43 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
         ref_id = ref.id                                                       # the figure is not whole at the start: CN4's padded reference
     g = await _guide_video(cat, store, f, lid)
     await asyncio.to_thread(home_now, getattr(svc, "groups", None), getattr(svc, "ws", None), g)   # W57: not in Imports
+    return {"f": f, "layer": layer, "ref_id": ref_id, "placed": placed, "guide": g, "start": start}
+
+
+@router.post("/finals/{fid}/layers/{lid}/run", response_model=RunQueued)
+async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
+    """PS5c: perform a character layer — its figure's character (the bound Cast version's animation reference) placed where the figure
+    starts (E23c: no ghost), Wan Animate Move on the layer's pose sequence in 77-frame batches (E23a W1), each batch queuing the next.
+    A run again is a re-take of this layer alone."""
+    from ..finals import FINAL_LAYER_SURFACE, character_recipe, plan_batches
+    from ..origin import JobOrigin
+    ws, cat, _ = svc.require_project()
+    if svc.queue is None:
+        raise HTTPException(409, "no queue")
+    store = FinalStore(ws)
+    f = await asyncio.to_thread(store.get, fid)
+    layer = next((x for x in f.layers if x.id == lid), None) if f else None
+    if f is None or layer is None:
+        raise HTTPException(404, "final or layer not found")
+    if layer.kind != "figure":
+        raise HTTPException(422, "only a character layer is performed (the plate is projected, a prop rendered)")
+    if layer.status in ("queued", "running") and layer.batches:
+        raise HTTPException(409, "the layer is being performed — wait for it, or cancel its job")
+    w_ = await _figure_words(svc, ws, cat, store, f, layer, fid, lid, body.settings)
+    f, layer, settings, kps, anim_ref, behind, facing, mirror, ref, prompt = (w_[k] for k in ("f", "layer", "settings", "kps", "anim_ref", "behind", "facing", "mirror", "ref", "prompt"))
+    spec_id, v = w_["spec_id"], w_["version"]
+    if body.from_batch:                                                      # CA5: re-take from a batch on, the batches before it kept
+        from ..boxes import sig
+        if layer.window_sig and layer.window_sig != sig(layer.window or []):  # D165: the kept batches were made in the old window
+            raise HTTPException(422, f"{layer.name}'s window changed since it was performed — re-take the whole layer")
+        return await _retake_from(svc, store, f, layer, body, spec_id, prompt, anim_ref)
+    pf = await _place_figure(svc, cat, store, f, layer, fid, lid, kps, ref, mirror)
+    f, layer, ref_id, placed, g, start = pf["f"], pf["layer"], pf["ref_id"], pf["placed"], pf["guide"], pf["start"]
     seed = layer.seed if body.seed is None else body.seed
     layer.reference_asset_id, layer.guide_asset_id, layer.seed = ref_id, g.id, seed
     plan = plan_batches(f.frames, start)
     try:
-        jobs = svc.queue.submit(character_recipe(f, layer, spec.id, prompt, plan[0], None), stage=body.stage,
+        jobs = svc.queue.submit(character_recipe(f, layer, spec_id, prompt, plan[0], None), stage=body.stage,
                                 origin=JobOrigin(suite="stage", surface=FINAL_LAYER_SURFACE, ref=fid, payload={"layer": lid, "batch": 0, "batches": len(plan), "prompt": prompt}))
     except ValueError as e:
         if placed:
@@ -592,6 +612,36 @@ async def final_layer_run(svc: Svc, fid: str, lid: str, body: RunBody):
     return {"job_id": jobs[0].id, "batches": len(plan), "reference_asset_id": ref_id, "placed": placed, "from_behind": behind,
             "back_view": behind and anim_ref == v.anim_ref_back_asset_id, "side_view": bool(facing), "mirrored": mirror,
             "window": round(min(x[2] for x in layer.window), 2) if layer.window else None, "start": start}
+
+
+class PrepareOut(BaseModel):
+    """D267: a figure made ready for Draft's *Animate figure* — its placed reference, its pose video, where it starts and its window."""
+    reference_asset_id: str
+    guide_asset_id: str
+    placed: bool
+    start: int
+    window: float | None = None
+
+
+@router.post("/finals/{fid}/layers/{lid}/prepare", response_model=PrepareOut)
+async def final_layer_prepare(svc: Svc, fid: str, lid: str):
+    """D267 (proto04_UI 06, F1): a character layer prepared as the run prepares it — its reference chosen and placed, its window, its pose
+    video — kept on the layer, no job queued: Draft's Layered starter reads them into an *Animate figure* node, which performs it."""
+    ws, cat, _ = svc.require_project()
+    store = FinalStore(ws)
+    f = await asyncio.to_thread(store.get, fid)
+    layer = next((x for x in f.layers if x.id == lid), None) if f else None
+    if f is None or layer is None:
+        raise HTTPException(404, "final or layer not found")
+    if layer.kind != "figure":
+        raise HTTPException(422, "only a character layer is prepared")
+    w_ = await _figure_words(svc, ws, cat, store, f, layer, fid, lid, None)
+    pf = await _place_figure(svc, cat, store, w_["f"], w_["layer"], fid, lid, w_["kps"], w_["ref"], w_["mirror"])
+    f = await asyncio.to_thread(store.update_layer, fid, lid, reference_asset_id=pf["ref_id"], guide_asset_id=pf["guide"].id, start=pf["start"])
+    svc.hub.broadcast("final.updated", {"id": fid, "revision": f.revision})
+    lay = next(x for x in f.layers if x.id == lid)
+    return {"reference_asset_id": pf["ref_id"], "guide_asset_id": pf["guide"].id, "placed": pf["placed"], "start": pf["start"],
+            "window": round(min(x[2] for x in lay.window), 2) if lay.window else None}
 
 
 async def _guide_video(cat, store: FinalStore, f: Final, lid: str):

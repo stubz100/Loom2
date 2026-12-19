@@ -1,7 +1,7 @@
 // B1 (D159): what the Bin's layer and its drawer share besides the tile — the Bin's own verbs on the selection as a menu, the grid's keys,
 // and a file dropped from Windows landing in the open home.
 import { useEffect, useState } from 'react'
-import type { BinThing } from '../../api/types'
+import type { Asset, BinThing } from '../../api/types'
 import { handleKeyFor, sep, type MenuItem } from '../../frame/commands'
 import { listenFileDrop } from '../../shell/tauri'
 import { belongs, importInto, moveTargets } from './binCommands'
@@ -61,6 +61,24 @@ export function binMenu(it: BinThing): MenuItem[] {
     ...(world.length ? [sep, ...world] : []),
     ...(made && !many ? [sep, { cmd: 'bin.item.rerun' }, { cmd: 'bin.item.variations' }] : []),
     sep, { cmd: 'bin.item.reveal' }, { cmd: 'bin.selectAll' }, sep, { cmd: 'bin.item.trash' }]
+}
+
+/** proto04_UI WF4 (WD1): one menu per kind of thing — a place's own verbs first (`here`), then the Bin's for the thing, the same wherever it
+ *  is right-clicked; `drop`: the Bin's entries the place has its own of (World's Trash keeps the hero, its Edit is the entity's). The thing
+ *  of another place is adopted by the Bin's store first, so the Bin's commands act on it (`adopt`). */
+export function thingMenu(it: BinThing, here: MenuItem[], drop: string[] = []): MenuItem[] {
+  if (useBin.getState().selected !== it.asset.id || !selectedThings().some((x) => x.asset.id === it.asset.id)) useBin.getState().adopt(it)
+  // a thing of another place: the Bin's own page verbs mean nothing there (Select all), nor *Open where it belongs* when its home is unknown
+  const outside = useBin.getState().adopted?.asset.id === it.asset.id ? ['bin.selectAll', ...(it.path ? [] : ['bin.item.open'])] : []
+  const shared = binMenu(it).filter((m) => !('cmd' in m && m.cmd && (drop.includes(m.cmd) || outside.includes(m.cmd))))
+  const out: MenuItem[] = [...here, ...(here.length ? [sep] : []), ...shared]
+  const isSep = (m: MenuItem | undefined) => !!m && 'sep' in m && !!(m as { sep?: boolean }).sep
+  return out.filter((m, i) => !(isSep(m) && (i === 0 || i === out.length - 1 || isSep(out[i - 1]))))   // no doubled or end separators
+}
+
+/** WD1: a thing of World or the Sketches as the Bin knows it (its home unknown there: no home verbs). */
+export function asBinThing(a: Asset, roles: string[] = []): BinThing {
+  return { asset: a, roles, home_id: null, path: '', shelf: a.kind === 'video' ? 'clips' : a.kind === 'mesh' ? 'models' : 'pictures' }
 }
 
 /** The Bin's keys on its grid: the arrows move the selection (Shift: a range), the rest run the Bin's commands (handleKeyFor('bin')). */

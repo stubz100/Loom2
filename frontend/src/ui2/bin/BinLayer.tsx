@@ -248,6 +248,7 @@ function Inspector() {
 export function BinLayer() {
   const project = useSession((s) => s.project)
   useEffect(() => (project?.open ? startBin() : undefined), [project?.open])
+  useEffect(() => { if (useBin.getState().adopted) useBin.getState().select(null) }, [])   // WD1: a thing of another place's menu is not the Bin's selection here
   if (!project?.open) return <div className="b-layer"><section className="w-centre wide"><NoProject /></section></div>
   return (
     <div className="b-layer" data-testid="bin-layer">

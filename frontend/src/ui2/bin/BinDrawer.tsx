@@ -6,12 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Asset, BinThing } from '../../api/types'
 import { CommandButton } from '../../frame/CommandButton'
-import { command, runCommand, sep, type MenuItem } from '../../frame/commands'
+import { command, runCommand, type MenuItem } from '../../frame/commands'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
 import { BinGrid } from './BinGrid'
 import { BinTree } from './BinLayer'
-import { binMenu, gridKeys, useFileDrop } from './binMenus'
+import { thingMenu, gridKeys, useFileDrop } from './binMenus'
 import { BinTile } from './BinTile'
 import { FILTERS, shownItems, startBin, TILE, TRASH, useBin } from './binStore'
 import { pickVerbs, verbsHere, type Verb } from './verbs'
@@ -24,8 +24,9 @@ const endPick = () => useSession.getState().setUi({ pick: null })
 /** A tile's right-click in the drawer: the verbs of where you are, then the Bin's own. */
 function drawerMenu(suite: string) {
   return (it: BinThing): MenuItem[] => {
-    const here = verbsHere(it.asset, suite).map((v): MenuItem => ({ label: v.label, run: v.run }))
-    return [...here, ...(here.length ? [sep] : []), ...binMenu(it)]
+    // WD1 (WF4): the place's likely verbs first, then the Bin's — *Open in Edit* once (the Bin's), as everywhere
+    const here = verbsHere(it.asset, suite).filter((v) => v.id !== 'edit.open').map((v): MenuItem => ({ label: v.label, run: v.run }))
+    return thingMenu(it, here)
   }
 }
 

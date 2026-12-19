@@ -23,6 +23,7 @@ import '../shots/shots.css'
 import '../world/world.css'
 import '../clay/clay.css'
 import './post.css'
+import { ShotRooms } from '../clay/ShotRooms'
 
 // the compositor's parts load with the layer (FinalSuite registers Final's keys when it loads)
 const PostColumn = lazy(() => import('../../suites/animate/FinalSuite').then((m) => ({ default: ({ tab }: { tab: string }) => <m.PostColumn tab={tab} /> })))
@@ -45,8 +46,8 @@ function PostHeader() {
         <MenuButton label={r ? `${r.n} · ${r.label}` : node?.title || s.name} items={shots} text />
         <span className="spacer" />
         <CommandButton id="shots.graph" />
-        <CommandButton id="post.toClay" text label="◂ Clay" />
       </div>
+      <div className="w-head-row c-shot-modes-row"><ShotRooms here="post" /></div>{/* WF8 (WD1): the shot's rooms, as in Clay's header */}
       <div className="w-head-row"><PostViews /></div>
     </div>
   )

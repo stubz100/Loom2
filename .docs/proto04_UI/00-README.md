@@ -118,3 +118,7 @@ last step — Process retired (journal 18:43): Clay is Scene · Draft, Process's
 **2026-12-19 19:33:** WD4 built (WF10 Frames' *Open a clip…*, WF15 the search's *in other places*, WF26 the queue rows), WF17, Draft's stack rows
 right-clickable (journal 2026-12-19 19:33). Open: WD1 (one menu per kind, one shot header, Sketches on Properties), WF9 (one word sheet), WF18 (one set
 of status marks), WF19 (the shot's place on its empty stage), and the author's click-through (WD5).
+
+**2026-12-19 20:24:** WD1 built — one menu per kind (WF4), the shot's Scene · Draft · Post switch in Clay and Post (WF8), the Sketches on Properties
+(WF22) (journal 2026-12-19 20:24). Open: WF9 (one word sheet), WF18 (one set of status marks), WF19 (the shot's place on its empty stage), the intermittent
+*Shots in the new shell* (a candidate found), and the author's click-through (WD5).

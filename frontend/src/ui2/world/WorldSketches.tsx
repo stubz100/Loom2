@@ -15,17 +15,18 @@ import { GenerateColumn } from '../../suites/generate/GenerateColumn'
 import { BinGrid } from '../bin/BinGrid'
 import { useSketches } from './sketches'
 import type { Asset } from '../../api/types'
-import { forShotMenu } from '../forShot'
 import '../../suites/generate/generate.css'
 import '../bin/bin.css'
+import { asBinThing, thingMenu } from '../bin/binMenus'
+import { Pane, Properties } from '../../frame/Properties'
 
 const SketchMotion = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.SketchMotion })))   // RS6c: the i2v form loads with it
 const SketchMotionFoot = lazy(() => import('../../suites/animate/AnimateSuite').then((m) => ({ default: m.SketchMotionFoot })))
 
 const MENU: MenuItem[] = [{ cmd: 'world.sketch.character' }, { cmd: 'world.sketch.prop' }, { cmd: 'world.sketch.place' }, { sep: true }, { cmd: 'world.sketch.trash' }]
-/** D259: a sketch into a shot too (*For a shot ▸*), and into Edit (WF4: the Bin's picture verbs were missing here). */
-const sketchMenu = (a: Asset): MenuItem[] => { const shot = forShotMenu([a])
-  return [{ label: 'Open in Edit', run: () => void import('./editAnywhere').then((m) => m.editAnywhere(a.id)) }, ...(shot ? [shot] : []), { sep: true }, ...MENU] }
+/** D259 → WD1 (WF4): a sketch's own verbs (an entity prototyped from it), then the Bin's for the picture — Open in Edit, Upscale, New angle,
+ *  Variations, For a shot ▸, Move to … the same as anywhere; its Trash stays the Sketches'. */
+const sketchMenu = (a: Asset): MenuItem[] => thingMenu(asBinThing(a), MENU, ['bin.item.trash'])
 
 // B2a's *From a stage* foot is gone (D186): a still of a stage is made in Clay's *Still* section, beside the scene it renders
 /** RG1 (D187 Q1, D188): the framings a hand or the feet are sketched with — a chip fills the framing words with the reference's sentence and
@@ -97,16 +98,18 @@ export function SketchCentre() {
   )
 }
 
+/** proto04_UI WF22 (WD1): the Sketches' right column is Properties, as every place's — the picked sketch its Asset tab (the Project tab one
+ *  click away; nothing picked: says so). */
 export function SketchInspector() {
   const items = useSketches((s) => s.items)
   const selected = useSketches((s) => s.selected)
   const a = items.find((x) => x.id === selected)
-  if (!a) return <aside className="w-insp"><span className="w-empty">Pick a sketch</span></aside>
-  return (
-    <aside className="w-insp" data-testid="world-sketch-inspector">
+  const body = a ? (
+    <Pane testId="world-sketch-inspector">
       <img className="w-preview" src={api.thumbUrl(a.id, 512)} alt="" />
       {a.prompt_text && <div className="w-prompt-block"><span>prompt</span><p className="w-prompt" title={a.prompt_text}>{a.prompt_text}</p></div>}
       <div className="w-verbs"><CommandButton id="world.sketch.character" text /><CommandButton id="world.sketch.prop" text /><CommandButton id="world.sketch.place" text /><CommandButton id="world.sketch.trash" text /></div>
-    </aside>
-  )
+    </Pane>
+  ) : null
+  return <Properties place="world.sketches" tabs={body ? [{ id: 'asset', body }] : []} pick={a ? { tab: 'asset', key: a.id } : null} />
 }

@@ -17,7 +17,7 @@ import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { NoProject } from '../NoProject'
 import { Part } from '../Part'
-import { SHOT_MODES, startClay, useClay, useOpenScene } from './clayStore'
+import { startClay, useClay, useOpenScene } from './clayStore'
 import { clampLength, fpsOf, SCENE_SECONDS_MAX, sceneLength, sceneSeconds } from '../../suites/stage/sceneLength'
 import { askConfirm } from '../../store/session'
 import { extendRange, liteOf, rescene, useRouteRows } from '../shots/scene'
@@ -29,6 +29,7 @@ import { Help } from '../../frame/Help'
 import './clayCommands'
 import '../world/world.css'
 import './clay.css'
+import { ShotRooms } from './ShotRooms'
 
 // the editor's parts load with the scene (three.js)
 const ClayColumn = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: ({ tab }: { tab: string }) => <m.ClayColumn tab={tab} /> })))
@@ -138,10 +139,7 @@ function ShotBenchHeader() {
         {v.state === 'final' && <span className="badge" data-testid="clay-shot-final" title="The shot is marked final in Post">final</span>}
         {!v.stage_id && <span className="w-val">no scene yet</span>}
       </div>
-      <div className="w-head-row c-shot-modes-row"><div className="segmented c-shot-modes" role="group" aria-label="the shot's mode" data-testid="clay-shot-modes">
-        {SHOT_MODES.map((m) => { const c = command(`clay.mode.${m.id}`); return c ? (
-          <button key={m.id} type="button" data-mode={m.id} className={mode === m.id ? 'active' : ''} aria-pressed={mode === m.id} disabled={!isEnabled(c)} title={c.hint} onClick={() => runCommand(c.id)}>{m.label}</button>) : null })}
-      </div><CommandButton id="clay.toPost" text label="Post ▸" /></div>{/* PO0 (D204): the shot's post-processing, in its own layer */}
+      <div className="w-head-row c-shot-modes-row"><ShotRooms here={mode} /></div>{/* WF8 (WD1): Scene · Draft · Post — the same switch in Post's header */}
     </div>
   )
 }

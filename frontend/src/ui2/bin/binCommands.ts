@@ -23,7 +23,7 @@ import type { OpenWith } from '../../frame/openWith'
 import { HEADINGS, homesById, pathLabel, ROLE_WORDS, selectedThings, shownItems, TILE, TRASH, useBin } from './binStore'
 
 const b = () => useBin.getState()
-export const selectedItem = (): BinThing | null => b().items.find((x) => x.asset.id === b().selected) ?? null
+export const selectedItem = (): BinThing | null => b().items.find((x) => x.asset.id === b().selected) ?? (b().adopted?.asset.id === b().selected ? b().adopted : null)   // WD1: or a thing of another place
 const things = () => selectedThings()
 const ids = () => things().map((x) => x.asset.id)
 const n = () => things().length

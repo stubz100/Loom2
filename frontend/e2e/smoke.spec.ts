@@ -1614,7 +1614,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   // PO1b (D204): the layers made again in place from Clay — nothing moved in the scene, so the plate and Mara keep what they were made with;
   // assembled again, Post brings the new build in, the composition's edits kept — the same final all along
   const before = (await api<Comp>('GET', `/finals/${fin.id}/composition`)).revision
-  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()
+  await page.locator('[data-testid="post-header"] [data-testid="clay-shot-modes"] button[data-mode="draft"]').click()
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')         // D263: Clay's way back is Draft
   await finalRows(page)
   await page.locator('.final-section summary button', { hasText: 'Make the layers again…' }).click()
@@ -4385,19 +4385,19 @@ test('Draft and Post from Clay\'s shot bench (U6b–c → RS4, D197 · proto02 0
   await expect(page.locator('[data-testid="clay-shot-header"] .w-head-row').first().locator('button')).toHaveCount(1)   // PO1c (D205): the shot ▾, no version picker
   await expect(page.locator('[data-testid="clay-shot"] .stage-picker')).toHaveCount(0)                           // PG17: no stage picker under the header
   await expect(page.locator('[data-testid="clay-shot"] .for-chip')).toHaveCount(0)
-  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                         // D263: Scene · Draft — Final is Post
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)                         // WF8: Scene · Draft · Post, the shot's rooms
   await page.locator('[data-testid="clay-shot-modes"] button[data-mode="scene"]').click()                       // the scene, and back
   await expect(clay).toHaveAttribute('data-mode', 'scene')
   await expect(page.locator('[data-testid="clay-scene"] canvas').first()).toBeVisible({ timeout: 20_000 })
   await page.locator('[data-testid="clay-shot-modes"] button[data-mode="draft"]').click()
   await expect(clay).toHaveAttribute('data-mode', 'draft')
-  await page.locator('[data-testid="clay-shot"] button', { hasText: 'Post ▸' }).click()   // JF6 (J28, RQ2): the header's, the one way on
+  await page.locator('[data-testid="clay-shot-modes"] button[data-mode="post"]').click()   // JF6 (J28, RQ2): the header's, the one way on
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
   await expect(page.locator('nav.tabs button.tab.active')).toHaveAttribute('data-layer', 'post')
   await expect(page.locator('[data-testid="post-header"]')).toContainText(`Lantern ${tag}`)
   await expect(page.locator('[data-testid="post-shot"] .s-foot button', { hasText: 'Mark the shot final ✓' })).toBeVisible()
   await expect.poll(() => new URL(page.url()).hash).toBe(`#post/${a.shot_id}`)
-  await page.locator('[data-testid="post-header"] button', { hasText: '◂ Clay' }).click()                     // and back to the shot's Draft
+  await page.locator('[data-testid="post-header"] button[data-mode="draft"]').click()                     // and back to the shot's Draft
   await expect(clay).toHaveAttribute('data-mode', 'draft')
   await openShell(page, `clay/shot/${a.shot_id}/final`)                                                        // an old link to Clay's Final lands in Post
   await expect(page.locator('[data-testid="post-layer"]')).toBeVisible()
@@ -4549,7 +4549,7 @@ test("Draft from a starter (K3d, D210 · proto03 13): an old link to Process lan
   await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/process`)                                            // an old link to Process
   const clay = page.locator('[data-testid="clay-layer"]')
   await expect(clay).toHaveAttribute('data-mode', 'draft')
-  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(2)                       // Scene · Draft
+  await expect(page.locator('[data-testid="clay-shot-modes"] button')).toHaveCount(3)                       // Scene · Draft · Post (WF8)
   await page.locator('button[aria-label="app menu"]').click()                                               // D263: no Settings switch for Process
   await page.locator('.menu button', { hasText: /^Settings…/ }).click()
   await expect(page.getByLabel('show Process')).toHaveCount(0)

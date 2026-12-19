@@ -73,6 +73,9 @@ interface BinState {
   shelf: string | null                      // C6: one shelf of the open home (its kind rows and chips), null for the whole home
   selected: string | null                   // the thing the Inspector shows (the last clicked)
   selection: string[]                       // B1: every thing selected (the verbs act on all of them), the selected one among them
+  /** proto04_UI WF4 (WD1): a thing right-clicked in another place (World's entity bin, the Sketches) — not on the Bin's page, so the Bin's
+   *  verbs (one menu per kind) act on it as on a tile of theirs; dropped by the next pick in the Bin or another home opened. Never shown. */
+  adopted: BinThing | null
   pins: Asset[]                             // B1: up to four things pinned for compare (from any home)
   comparing: boolean
   tile: number                              // B1: the layer's tile size (px, its smallest side)
@@ -93,6 +96,8 @@ interface BinState {
   setFilter: (f: KindFilter) => void
   /** `primary` (review K95): the thing becomes the one the single verbs act on, the selection kept (a right-click inside a selection). */
   select: (id: string | null, how?: 'single' | 'toggle' | 'range' | 'primary') => void
+  /** WD1: the thing of another place the Bin's verbs act on (its menu opened there), selected alone. */
+  adopt: (t: BinThing) => void
   selectAll: () => void
   pin: (a: Asset) => void
   unpinAll: () => void
@@ -119,7 +124,7 @@ async function readPage(id: string, filter: KindFilter, cursor: string | null, l
 let seq = 0
 let more: Promise<void> | null = null
 export const useBin = create<BinState>()((set, get) => ({
-  homes: [], trash: 0, open: null, items: [], path: '', query: '', filter: 'all', shelf: null, selected: null, selection: [], pins: [], comparing: false, tile: readTile(),
+  homes: [], trash: 0, open: null, items: [], path: '', query: '', filter: 'all', shelf: null, selected: null, selection: [], adopted: null, pins: [], comparing: false, tile: readTile(),
   loading: false, total: null, next: null, expanded: { }, viewing: false,
   view: (viewing) => set({ viewing: viewing && !!get().selected }),
   loadTree: async () => {
@@ -133,7 +138,7 @@ export const useBin = create<BinState>()((set, get) => ({
   openHome: async (id, shelf) => {
     const n = ++seq
     const keep = shelf === undefined ? (get().open === id ? get().shelf : null) : shelf   // the home's shelf stays while it stays open; another home opens whole
-    set({ open: id, query: '', loading: true, shelf: keep })
+    set({ open: id, query: '', loading: true, shelf: keep, ...(get().adopted ? { adopted: null, selection: [], selected: null } : {}) })
     try {
       const r = await readPage(id, get().filter, null, PAGE, keep)
       if (n !== seq) return
@@ -205,6 +210,7 @@ export const useBin = create<BinState>()((set, get) => ({
     if (get().query) { set(kept(shownItems(get()), get())); return }               // review K70: a search's chip hides things — they leave the selection
     const o = get().open; if (o) void get().openHome(o)
   },
+  adopt: (t) => set({ adopted: t, selection: [t.asset.id], selected: t.asset.id, viewing: false }),
   select: (id, how = 'single') => {
     const { selection, selected } = get()
     const items = shownItems(get())                                                // review K70: the range runs over what is shown
@@ -217,7 +223,7 @@ export const useBin = create<BinState>()((set, get) => ({
       next = a < 0 || b < 0 ? [id] : [...new Set([...selection, ...order.slice(Math.min(a, b), Math.max(a, b) + 1)])]
     } else next = [id]
     const primary = id && next.includes(id) ? id : next[next.length - 1] ?? null
-    set({ selection: next, selected: primary, ...(primary ? {} : { viewing: false }) })
+    set({ selection: next, selected: primary, adopted: null, ...(primary ? {} : { viewing: false }) })
     postLoupe({ type: 'show', assetId: primary })                                     // D155: the detached loupe follows
   },
   selectAll: () => { const ids = shownItems(get()).map((x) => x.asset.id); const cur = get().selected; set({ selection: ids, selected: cur && ids.includes(cur) ? cur : ids[0] ?? null }) },
@@ -256,7 +262,8 @@ function kept(items: BinThing[], s: Pick<BinState, 'selected' | 'selection' | 'v
 
 /** The things selected, in the grid's order (the verbs' subject): the selection, else the one the Inspector shows — of the things shown
  *  (review K70). */
-export function selectedThings(s: Pick<BinState, 'items' | 'selection' | 'selected'> & Partial<Pick<BinState, 'query' | 'filter'>> = useBin.getState()): BinThing[] {
+export function selectedThings(s: Pick<BinState, 'items' | 'selection' | 'selected'> & Partial<Pick<BinState, 'query' | 'filter' | 'adopted'>> = useBin.getState()): BinThing[] {
+  if (s.adopted && s.selected === s.adopted.asset.id) return [s.adopted]               // WD1: a thing of another place, its menu open there
   const ids = new Set(s.selection.length ? s.selection : s.selected ? [s.selected] : [])
   return shownItems({ items: s.items, query: s.query ?? '', filter: s.filter ?? 'all' }).filter((x) => ids.has(x.asset.id))
 }

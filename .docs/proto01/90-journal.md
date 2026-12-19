@@ -20710,3 +20710,25 @@ The author: "commit and push this round, then continue" (ec103d7b pushed).
 - **Tests:** Vitest 1010, lint and build clean; a new e2e (*reach*: the search's other places, Frames' *Open a clip…*, the queue row);
   full e2e 148/150 — *Shots in the new shell* (the known intermittent re-selection under load) and the new *reach* scenario (its button
   located by text where Frames already held sessions, fixed by its label) both pass alone. No GPU job.
+
+## 2026-12-19 20:24 — proto04_UI WD1: one menu per kind, one switch per shot, Sketches on Properties
+
+The author: "Yes, carry on as per your request" (acb39054 pushed: WD4).
+
+- **WF4, one menu per kind of thing:** a picture or a clip right-clicked in World's entity bin, the Sketches, the Dock's drawer or the Bin
+  lists the place's own verbs first, then the same Bin verbs everywhere (`binMenus.thingMenu`): See it large, Move to, Tag…, Duplicate,
+  Pin for compare, Open in Edit, Select subject…, Upscale…, the picture from another angle…, Make a 3D prop…, For a shot ▸, Add to World ▸,
+  Make an entity from it ▸, Re-run / Variations for a made thing, Reveal in folder. World's tile went from 11 entries (none of Upscale, New
+  angle, 3D prop) and the Sketches' from 4 to the full set; the drawer lists *Open in Edit* once. How: the Bin's store *adopts* a thing of
+  another place (never shown, dropped by the next pick in the Bin, another home opened or the Bin's tab shown) so the Bin's commands act on
+  it; a place keeps its own of an entry (World's Edit is the entity's, its Trash spares the hero; the Sketches' Trash), and *Select all*
+  and *Open where it belongs* (its home unknown there) are not offered outside the Bin.
+- **WF8, one shot, one switch:** Scene · Draft · Post — the same segmented switch in Clay's header and in Post's (`ShotRooms`), in place of
+  Clay's modes and *Post ▸* and Post's *◂ Clay*; Story's ledger keeps its own header (*Open in Clay ▸*).
+- **WF22:** the Sketches' right column is Properties (the sketch its Asset tab, the Project tab beside it; nothing picked: says so).
+- **The intermittent *Shots in the new shell*** (Story re-showing the shot before after a pick on Clay's rail — failed in the last three
+  full runs, passes alone): a candidate found, not proven — Story's node panel re-selects the shot of the node it shows
+  (`StoryParts.NodeShotPanel`'s effect) when the selected shot and the selected node disagree for a render; owed.
+- **Tests:** Vitest 1011 (+1: the shared menu adopts and drops), lint and build clean; e2e 150/150 in the full run (the intermittent passed
+  this time). Screenshots for the author: Clay's and Post's switch, World's and the Sketches' menus. No GPU job.
+

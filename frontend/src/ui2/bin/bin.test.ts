@@ -127,3 +127,25 @@ describe('the Bin in a search (review K69, K70, K95)', () => {
     expect(useBin.getState()).toMatchObject({ selection: ['c1'], selected: 'c1' })
   })
 })
+
+describe('one menu per kind (proto04_UI WF4, WD1)', () => {
+  it("adopts a thing of another place so the Bin's verbs act on it, its own entries first, the place's own of a Bin entry dropped", async () => {
+    const { thingMenu, asBinThing } = await import('./binMenus')
+    const { useBin } = await import('./binStore')
+    const { selectedItem } = await import('./binCommands')
+    useBin.setState({ items: [], selected: null, selection: [], adopted: null, open: 'g_im', pins: [] })
+    const pic = asBinThing({ id: 'ast_w1', kind: 'image', params: {}, trashed_at: null } as never, ['reference'])
+    expect(pic).toMatchObject({ shelf: 'pictures', path: '', home_id: null })
+    const menu = thingMenu(pic, [{ cmd: 'world.creation.hero' }, { sep: true }], ['bin.item.trash'])
+    expect(selectedItem()?.asset.id).toBe('ast_w1')                                    // the Bin's commands now act on it
+    expect(selectedThings().map((x) => x.asset.id)).toEqual(['ast_w1'])
+    const cmds = menu.flatMap((m) => ('cmd' in m && m.cmd ? [m.cmd] : []))
+    expect(cmds[0]).toBe('world.creation.hero')                                        // the place's first
+    expect(cmds).toContain('bin.item.edit'); expect(cmds).toContain('bin.item.upscale') // the Bin's picture verbs, as everywhere
+    expect(cmds).not.toContain('bin.item.trash')                                       // the place keeps its own
+    const seps = menu.map((m) => 'sep' in m && !!(m as { sep?: boolean }).sep)
+    expect(seps[0] || seps[seps.length - 1] || seps.some((s, i) => s && seps[i - 1])).toBe(false)   // no doubled or end separators
+    useBin.getState().select(null)                                                     // a pick in the Bin drops it
+    expect(useBin.getState().adopted).toBeNull()
+  })
+})

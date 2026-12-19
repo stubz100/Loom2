@@ -1,10 +1,11 @@
 // K3b/K3c (D210, proto03 13): the node editor's view of a draft graph — one level of the record (the top, or a group opened) as cards, at
 // their kept places or in columns by depth; each node's sockets and their types (a kind's, a group's ports, a group's own input and output);
 // a group's state the worst of its nodes'; which wires may be drawn (a type feeds the types it can: a clip is also frames).
+import { MARKS } from '../../frame/marks'
 import type { Edge, Node } from '@xyflow/react'
 import type { Graph, GraphKind, GraphNode, GraphPlan } from '../../api/types'
 
-export const STATE_LABEL: Record<string, string> = { done: 'made', stale: 'stale', owed: 'not made', running: 'making', waits: 'waits' }
+export const STATE_LABEL: Record<string, string> = Object.fromEntries((['done', 'stale', 'owed', 'running', 'waits'] as const).map((k) => [k, MARKS[k].word]))   // WF18: frame/marks.ts
 const RANK: Record<string, number> = { done: 0, stale: 1, owed: 2, waits: 3, running: 4 }
 export const GROUP = 'group', GROUP_IN = 'group_input', GROUP_OUT = 'group_output'
 const STRUCTURE_LABEL: Record<string, string> = { [GROUP]: 'Group', [GROUP_IN]: 'Group input', [GROUP_OUT]: 'Group output' }

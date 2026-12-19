@@ -235,10 +235,14 @@ export function startShots(): () => void {
     if (!path || path === opened) return
     opened = path
     const st = useStory.getState(), from = placeOfHash(location.hash), n = opens, picked = st.shotId
-    void Promise.all([st.loadFlow(), st.loadShots(), st.loadProfiles()]).then(() => {
+    // the e2e's intermittent *Shots in the new shell*: a shot picked anywhere while the lists load (Clay's rail, which does not count in
+    // `opens`) — whatever the order its own load and this one settle in — wins over the hash read at the start
+    let moved = false
+    const unpick = useStory.subscribe((s, p) => { if (s.shotId !== p.shotId && s.shotId !== from?.shot) moved = true })
+    void Promise.all([st.loadFlow(), st.loadShots(), st.loadProfiles()]).finally(unpick).then(() => {
       void useStory.getState().loadBoard()
       const sh = useShots.getState()
-      if (opens !== n) return                                           // a shot opened or a level picked meanwhile (the rail's Performance while a big
+      if (opens !== n || moved) return                                  // a shot opened or a level picked meanwhile (the rail's Performance while a big
                                                                         // project loaded) — the hash read at the start no longer sends it back to the Flow
       const now = useStory.getState().shotId                            // RS7d (the recurring e2e race): a shot picked elsewhere meanwhile (Clay's rail
       if (now && now !== picked && now !== from?.shot) return           //   while the lists loaded) wins over the hash read at the start

@@ -2,6 +2,7 @@
 // mounted as it is (Story's Episode tab: the cuts and the bins, the tracks, the Inspector, the foot), with the route's Finals listed in
 // order beside it: each shot's final (✓ rendered, ○ not yet, ! stale since), and whether the shot is marked final; a click opens it in Shots.
 import { lazy, Suspense, useEffect } from 'react'
+import { MARKS } from '../../frame/marks'
 import { CommandButton } from '../../frame/CommandButton'
 import { showMenu } from '../../frame/ContextMenu'
 import { navigate } from '../../frame/router'
@@ -18,7 +19,7 @@ const Stage = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ 
 const Foot = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.PrimaryAction })))
 const EpisodeProperties = lazy(() => import('../../suites/story/StoryParts').then((m) => ({ default: m.EpisodeProperties })))   // K9a: the picked strip in Properties
 
-const MARK: Record<string, [string, string]> = { done: ['✓', 'rendered'], stale: ['!', 'changed since its render'], owed: ['○', 'not rendered yet'], running: ['◐', 'rendering'] }
+const MARK: Record<string, [string, string]> = { done: [MARKS.done.mark, 'rendered'], stale: [MARKS.stale.mark, 'changed since its render'], owed: [MARKS.owed.mark, 'not rendered yet'], running: [MARKS.running.mark, 'rendering'] }   // WF18: the marks of frame/marks.ts
 
 /** The route's shots in order with their finals (05 §1: the one thing a cut's V1 takes). */
 function Finals() {
@@ -27,7 +28,7 @@ function Finals() {
   const order = rows.map((r) => r.shot.id)
   return (
     <div className="e-finals" data-testid="episode-finals">
-      <div className="e-finals-head"><h4>Finals</h4>
+      <div className="e-finals-head"><h4>The shots' outputs</h4>{/* WF9: the word sheet — what Episode takes of a shot is its output */}
         {ticked.length > 0 && <span className="w-val">{ticked.length} ticked</span>}
         <CommandButton id="episode.multishot" text label="Make in one pass…" /></div>
       {rows.length ? <ol>{rows.map((r) => {

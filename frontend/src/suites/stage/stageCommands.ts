@@ -15,7 +15,7 @@ import { keyframesOf, type Ease } from './anim'
 import { nextFinalStep, useFinals } from './finalShot'
 import type { HandPreset } from './detailed'
 import { canHold, HAND_LABEL, holders } from './held'
-import { profilesForMentions, useStory } from '../story/storyStore'
+import { placeBefore, profilesForMentions, useStory } from '../story/storyStore'
 import { useMakeFor } from '../../store/origin'
 import { useClay } from '../../ui2/clay/clayStore'
 import { useMotion } from './motion/motionStore'
@@ -80,7 +80,22 @@ const forVersion = () => { const f = shotForCamera(); return f ? useStory.getSta
 /** D125 (A3): the camera's Story verb for menus — Use it for the shot (RS4b: the bench's), else New shot. */
 const cameraShotItem = (): MenuItem => { const f = shotForCamera(); return f ? { cmd: 'stage.camera.useForShot', label: `Use this camera for ${f.name}` } : { cmd: 'stage.new' } }   // RS3: no shot from another shot's camera
 
+/** proto04_UI WF19 (WD2): the World place the open shot's Flow node is set in (its own, else the one before it), when the stage shown is the
+ *  shot's scene — and whether the place has a set built. */
+export function shotPlace(): { id: string; name: string; version: string; built: boolean } | null {
+  const s = useStory.getState(), v = s.shotVersion(), sh = s.shot(), cur = st().current
+  if (!sh?.owner_node || !cur || v?.stage_id !== cur.id) return null
+  const id = s.flowNodes[sh.owner_node]?.place_id ?? (s.flowGraph ? placeBefore(sh.owner_node, s.flowGraph.edges, s.flowNodes) : null)
+  const p = id ? s.profiles.find((x) => x.id === id && x.cls === 'place') : undefined
+  if (!p) return null
+  return { id: p.id, name: p.name, version: p.current, built: !!p.versions.find((x) => x.id === p.current)?.place_set }
+}
+
 registerCommands([
+  { id: 'stage.shot.place', scope: 'stage', label: "The shot's place", icon: MapPin, placement: ['panel'], when: () => !!shotPlace(),
+    hint: "the World place the shot's Flow node is set in: its set laid on the stage, bound (it follows World) — or, while it has none, its set builder in World",
+    run: () => { const p = shotPlace(); if (!p) return
+      if (p.built) st().placePlace(p.id); else void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, p.version, 'build')) } },
   // RS3 (D197 Q2): a scene is made with its shot — *New shot…* makes both (the shots store's one way)
   { id: 'stage.new', scope: 'stage', label: 'New shot…', icon: Plus, placement: ['panel', 'context'], hint: 'a Shot and its scene, after the open shot',
     run: () => void import('../../ui2/shots/shotsStore').then((m) => m.newShot('new')) },

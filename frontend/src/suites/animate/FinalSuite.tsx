@@ -127,7 +127,7 @@ function FinalPicker() {
   }
   return (
     <div className="final-picker">
-      {current && !post && !older.length && <span className="hint">No draft made yet <Help text="Clay › Draft makes the shot's draft: pick a starter there (One pass, From a still, From keys, Layered …) and Render the stale ▶; its output comes here." /></span>}
+      {current && !post && !older.length && <span className="hint">No draft made yet <Help text="Clay › Draft makes the shot's draft: pick a starter there (One pass, From a still, From keys, Layered …) and Render the stale ▶; its output comes here." /> <CommandButton id="post.toClay" text label="Clay › Draft ▸" /></span>}{/* WF9: the door to where it is made */}
       {post && row(post, false)}
       {older.length > 0 && <details className="final-older" data-testid="post-older" open={older.some((f) => f.id === open) || undefined}>
         <summary>older finals ({older.length}) <Help text="Finals the shot collected before it had one Post (PO1), or made for a version no longer in use. Open one to look or copy from it; Remove takes it away. The Post above is the shot's." /></summary>

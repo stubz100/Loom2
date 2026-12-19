@@ -55,7 +55,7 @@ import { ThingsSheet } from './ThingsSheet'
 import { useThings } from './thingsStore'
 import { StageEngine } from './engine'
 import { CHAINS } from './ik'
-import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu } from './stageCommands'
+import { keyRow, trailItems, TRAIL_ENDS, WAYS, landAt, yawAt, viewport, viewportMenu, cameraMenu, shotForCamera, viewLayerMenu, shotPlace } from './stageCommands'
 import { layerOf, objectsOf, shownInViewport, viewLayerPatched, viewLayersOf, withObjectIn } from './viewLayers'
 import { KEYABLE, keyable, propKeysOf } from './propKeys'
 import { KEY_STATE_WORDS, keyPicture, keyState, shotOfStage, versionOf } from './shotKeys'
@@ -906,6 +906,14 @@ export function ShotTab() {
   )
 }
 
+/** proto04_UI WF19 (WD2): the empty stage of a shot whose Flow node is set *where: ‹a World place›* offers that place first (`stage.shot.place`). */
+function ShotPlaceCard({ stageId }: { stageId: string }) {
+  useStory((s) => s.profiles); useStory((s) => s.flowNodes)                 // re-render as the place or the node changes
+  const p = shotPlace()
+  if (!p || stageId !== st().current?.id) return null
+  return <CommandButton id="stage.shot.place" text label={p.built ? `Lay ${p.name}'s set` : `Build ${p.name}'s set in World ▸`} />
+}
+
 /** The project's stages, poses and meshes, loaded when a project opens (Animate's column mounts it, D95 AN1). */
 export function useStageLoad(): void {
   const project = useSession((s) => s.project)
@@ -1623,7 +1631,7 @@ function Viewport() {
       {current && pipRect && view === 'free' && !rec && <button type="button" className="pip-frame" style={{ left: pipRect.x, top: pipRect.y, width: pipRect.w, height: pipRect.h }}
         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => runCommand('stage.view.camera')}
         title="The active camera's picture — a click looks through it"><span>{shotCam?.name} · {shotCam?.focal_mm} mm</span></button>}
-      {current && !current.objects.length && !hasStrokes(sketchOf(current)) && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><CommandButton id="stage.add.set.image" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
+      {current && !current.objects.length && !hasStrokes(sketchOf(current)) && <div className="stage-empty"><div>Empty stage — add a set and a character from the Scene section, or drop a picture from the Bin.<div className="quick-cards"><ShotPlaceCard stageId={current.id} /><CommandButton id="stage.add.set.image" text />{current.purpose === 'animation' && <CommandButton id="stage.add.mannequin.adult" text />}</div></div></div>}
     </div>
   )
 }

@@ -2,6 +2,7 @@
 // (Scene → Draft → Post → Output, Lines → Post); a part shows its state, a short line and its picture. A double-click opens where the part is
 // made (16 §2.2); the bar's breadcrumb goes back to the episode. The Inspector shows the picked part's facts and its verbs.
 import { Background, Controls, Handle, Position, ReactFlow, ReactFlowProvider, applyNodeChanges, type Edge, type Node, type NodeChange, type NodeProps } from '@xyflow/react'
+import { MARKS } from '../../frame/marks'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../api/client'
@@ -14,7 +15,7 @@ import { OPENS, useLevel, type LevelNode, type PartId } from './levelStore'
 import './levels.css'
 
 const PLACE: Record<PartId, [number, number]> = { scene: [0, 0], lines: [0, 220], draft: [260, 0], post: [520, 100], output: [780, 100] }
-const STATE: Record<string, string> = { done: 'made', stale: 'stale', owed: 'not made', running: 'making', waits: 'waits', none: 'none' }
+const STATE: Record<string, string> = Object.fromEntries(Object.entries(MARKS).map(([k, v]) => [k, v.word]))   // WF18: frame/marks.ts
 const INS: Partial<Record<PartId, string[]>> = { draft: ['scene'], post: ['draft', 'lines'], output: ['post'] }
 
 type PartT = Node<{ n: LevelNode; picked: boolean }, 'part'>

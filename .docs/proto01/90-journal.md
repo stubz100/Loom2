@@ -20732,3 +20732,19 @@ The author: "Yes, carry on as per your request" (acb39054 pushed: WD4).
 - **Tests:** Vitest 1011 (+1: the shared menu adopts and drops), lint and build clean; e2e 150/150 in the full run (the intermittent passed
   this time). Screenshots for the author: Clay's and Post's switch, World's and the Sketches' menus. No GPU job.
 
+## 2026-12-19 20:58 — proto04_UI: WF19, WF9, WF18 and the intermittent Story re-pick
+
+The author: "Carry on" (2ad85d96 pushed: WD1).
+
+- **The intermittent *Shots in the new shell*** — two holes closed, whichever was the one: Story's start (`startShots`) restores the
+  hash's shot only when no shot was picked anywhere while the lists loaded (a pick on Clay's rail did not count before — only Story's own
+  `open`); Story's node panel re-selects its node's shot when the node changes, not when the shot does (a shot picked elsewhere before
+  its node followed was taken back to the old node's). The full run after: passed.
+- **WF19:** an empty stage of a shot whose Flow node is set *where: ‹a World place›* (its own, else the one before it) offers the place
+  first — *Lay ‹place›'s set* (bound, as Sets' ＋), or *Build ‹place›'s set in World ▸* while it has none (`stage.shot.place`).
+- **WF9 (the word sheet):** Episode's list is *The shots' outputs* (was *Finals*); Post's *No draft made yet* has its door, *Clay › Draft ▸*.
+- **WF18:** one set of states, a mark and a word each (`frame/marks.ts`: made ✓, stale !, not made ○, making ◐, none –) read by Draft's
+  stack, Story's shot level and Episode's outputs; Flow's chips and the storyboard's dots keep their shapes.
+- **Tests:** Vitest 1011, lint and build clean; full e2e 149/150 — *Assemble in Episode* once (GET a cut's tracks → 500 CutError, the
+  cut sidecar under load), passing alone; nothing of this round touches the cut. No GPU job.
+

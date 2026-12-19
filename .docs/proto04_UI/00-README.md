@@ -122,3 +122,6 @@ of status marks), WF19 (the shot's place on its empty stage), and the author's c
 **2026-12-19 20:24:** WD1 built — one menu per kind (WF4), the shot's Scene · Draft · Post switch in Clay and Post (WF8), the Sketches on Properties
 (WF22) (journal 2026-12-19 20:24). Open: WF9 (one word sheet), WF18 (one set of status marks), WF19 (the shot's place on its empty stage), the intermittent
 *Shots in the new shell* (a candidate found), and the author's click-through (WD5).
+
+**2026-12-19 20:58:** WF19 (the shot's place on its empty stage), WF9 (outputs; Post's door to Draft), WF18 (one set of marks), and the intermittent
+Story re-pick closed (journal 2026-12-19 20:58). Every finding WF1–WF26 is now built or answered; what is left is the author's click-through (WD5).

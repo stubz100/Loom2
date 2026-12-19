@@ -3,24 +3,24 @@
 // sketch, a look's sample, a shot's take, an import — opens as a free edit over the Sketches: Save beside it puts the result into the
 // picture's own home.
 import { http, unwrap } from '../../api/client'
-import { navigate } from '../../frame/router'
+import { navigate, setEditHost } from '../../frame/router'
 import type { OpenWith } from '../../frame/openWith'
 import { useWorld } from './worldStore'
 
 export async function editAnywhere(assetId: string, o: OpenWith = { suite: 'edit' }): Promise<void> {
   const t = await unwrap(http.GET('/bin/things/{aid}', { params: { path: { aid: assetId } } })).catch(() => null)
   const [top, cls, pid, vid] = (t?.path ?? '').split('/')
-  navigate({ suite: 'generate' })
   const w = useWorld.getState()
   if (top === 'world' && pid && vid && cls !== 'look' && cls !== 'sketches') {
+    navigate({ suite: 'generate' })
     const s = (await import('../../suites/story/storyStore')).useStory
     if (!s.getState().profiles.some((p) => p.id === pid)) await s.getState().loadProfiles()
     w.pick(pid, vid)
     useWorld.getState().select(assetId)
     useWorld.getState().setMode('edit')
-  } else {
-    w.setRail('sketches')
-    useWorld.setState({ mode: 'edit', free: { id: assetId, home: t?.home_id ?? null, name: t?.path ?? 'imports' } })
+  } else {                                                                   // D265: any other picture in the Edit tab, saved beside it
+    setEditHost('edit')
+    useWorld.setState({ free: { id: assetId, home: t?.home_id ?? null, name: t?.path ?? 'imports' } })
   }
   const { openWith } = await import('../../frame/openWith')
   await openWith(assetId, { ...o, suite: 'edit' })

@@ -1452,6 +1452,131 @@ def _frames_bench(ctx: Ctx, p: FramesBenchProps, inputs: dict[str, Value], here:
 
 # ---- the catalogue ---------------------------------------------------------------------------------------------------------------------
 
+# ---- D263 (proto04_UI UQ5): Speaking and Extend — Clay's Process's last own methods, as Draft nodes ------------------------------------
+# Speaking (D88 XL, experimental): a talking clip of a picture speaking one of the shot's voiced lines (Wan 2.2 S2V, one window ≤ 4.8 s at
+# 16 fps, English only — E18), the recipe Process's *Speaking* sent (routes/story.shot_lipsync). Extend (D88 XE, experimental): a clip
+# continued on its own model, rate and size — its last frame the start, its last `extend_lead` frames the lead-in (LTX 9; Wan 1 = the
+# start alone), as Process's *Extend ▶* (routes/clips.clip_extend). Both land as clips, the draft's like any other.
+
+SPEAKING_WORDS = "the character speaks the line to the camera, calm, natural head motion, steady camera, soft light"
+
+
+class SpeakingProps(_Props):
+    line: int = Field(1, ge=1, le=64, description="Which of the shot's voiced lines it speaks, in the order Clay's Lines lane shows them (1 the first).",
+                      json_schema_extra=decl("line", step=1))
+    prompt_text: str = Field(SPEAKING_WORDS, description="What the picture is told besides the line it speaks.", json_schema_extra=decl("words"))
+    preset: Literal["draft", "fast"] = Field("draft", description="The talking model's preset (draft: its own steps; fast: fewer).", json_schema_extra=decl("quality"))
+
+
+def _speaking_spec(variant: str) -> Any:
+    from ..models import registry
+    spec = next((s for s in registry.lipsync_specs() if registry.offered(s, variant)), None)
+    if spec is None:
+        raise ValueError("Speaking needs the talking-head model (S2V) in this build")
+    return spec
+
+
+def _speaking_salt(ctx: Ctx, p: SpeakingProps) -> str:
+    """Its fingerprint sees the shot's lines (a line voiced again, added or removed makes it stale) — as Lip-sync's (shot_lines.salt)."""
+    from ..shot_lines import salt
+    from ..workspace import Workspace
+    return salt(Workspace(ctx.root), _graph_of(ctx, None))
+
+
+def _speaking_prepare(ctx: Ctx, p: SpeakingProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    from ..story import StoryStore
+    from ..workspace import Workspace
+    shot, _v = _graph_shot(ctx, here)
+    node = StoryStore(Workspace(ctx.root)).flow_node(shot.owner_node) if shot.owner_node else None
+    voiced = [ln for ln in (node.lines if node else []) if (ln.text or "").strip() and ln.audio_asset_id]
+    if not voiced:
+        raise ValueError("no line of this shot is voiced yet — voice it in Clay's Lines lane first")
+    if p.line > len(voiced):
+        raise ValueError(f"the shot has {len(voiced)} voiced line{'s' if len(voiced) != 1 else ''}, not {p.line}")
+    audio = voiced[p.line - 1].audio_asset_id
+    secs = None
+    if ctx.backend is not None:
+        try:
+            secs = float(ctx.backend.asset_record(audio).get("duration_s") or 0) or None
+        except KeyError:
+            raise ValueError("the line's voice is gone from the Bin — voice it again") from None
+    return {"start": _asset_of(ctx, inputs["start"]), "audio": audio, "secs": secs}
+
+
+def speaking_recipe(p: SpeakingProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    import math
+    spec = _speaking_spec(variant)
+    fps, cap = int(spec.geometry.fps or 16), int(spec.geometry.frames or 77)
+    secs = float(prepared.get("secs") or 0)
+    frames = min(cap, 4 * math.ceil(max(1.0, secs * fps - 1) / 4) + 1) if secs else cap
+    w, h = (spec.geometry.size or [832, 480])[:2]
+    return {"kind": "i2v", "model_id": spec.id, "start_asset": prepared["start"], "prompt_text": p.prompt_text, "frames": frames, "fps": fps,
+            "width": w, "height": h, "preset": p.preset, "audio": {"asset_id": prepared["audio"]}}
+
+
+def _dry_speaking(ctx: Ctx, p: SpeakingProps, inputs: dict[str, Value]) -> Outputs:
+    spec = _speaking_spec(ctx.variant)
+    meta = {k: v for k, v in _source_meta(inputs).items() if k in ("final_id", "stage_id", "camera_id")}
+    w, h = (spec.geometry.size or [832, 480])[:2]
+    n = int(spec.geometry.frames or 77)
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * n, meta={**meta, "rate": int(spec.geometry.fps or 16), "size": [w, h]})}
+
+
+class ExtendProps(_Props):
+    prompt_text: str = Field("", description="What happens next; blank: the clip's own words.", json_schema_extra=decl("words"))
+
+
+def _extend_clip(ctx: Ctx, v: Value) -> Any:
+    from ..clips import ClipStore
+    from ..workspace import Workspace
+    if not v.clip_id:
+        raise ValueError("Extend continues a clip: wire a clip into it")
+    c = ClipStore(Workspace(ctx.root)).get(v.clip_id)
+    if c is None:
+        raise ValueError(f"no clip {v.clip_id}")
+    return c
+
+
+def _extend_prepare(ctx: Ctx, p: ExtendProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    from ..models import registry
+    c = _extend_clip(ctx, inputs["clip"])
+    spec = registry.get(c.model_id)
+    if spec is None or not spec.recipes.extend_lead:
+        raise ValueError(f"{spec.label if spec else c.model_id} does not continue clips")
+    if ctx.backend is None:
+        raise ValueError("Extend makes the clip's last frame a picture: run it from the app")
+    last = files(ctx, inputs["clip"])[-1]
+    start = ctx.backend.import_file(last)["id"]
+    prev = dict((c.params or {}).get("recipe") or {})
+    return {"start": start, "clip_id": c.id, "model_id": c.model_id, "lead": int(spec.recipes.extend_lead), "prompt": c.prompt or "", "fps": c.fps,
+            "frames": int(prev.get("frames") or c.frames), "width": int(prev.get("width") or c.w), "height": int(prev.get("height") or c.h),
+            "preset": c.preset, "extra": {k: prev[k] for k in ("negative", "steps", "cfg", "shift", "size_policy") if prev.get(k) is not None}}
+
+
+def extend_recipe(p: ExtendProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    r = {"kind": "i2v", "model_id": prepared["model_id"], "start_asset": prepared["start"], "prompt_text": p.prompt_text or prepared.get("prompt") or "",
+         "frames": prepared["frames"], "fps": prepared["fps"], "width": prepared["width"], "height": prepared["height"], "preset": prepared["preset"],
+         "extend_from": {"clip_id": prepared["clip_id"], "lead": prepared["lead"]}}
+    r.update(prepared.get("extra") or {})
+    return r
+
+
+def _extend_placeholders(p: ExtendProps, inputs: dict[str, Value]) -> dict[str, Any]:
+    """K2c: the estimate's stand-ins — the clip's own rate, size and length from its meta; its model is read when it runs."""
+    v = inputs.get("clip")
+    size = (v.meta.get("size") if v is not None else None) or [832, 480]
+    from ..models import registry
+    i2v = registry.default_model("i2v")                                    # the build's image-to-video model stands in for the clip's own
+    return {"start": PLAN_ASSET, "clip_id": PLAN_CLIP, "model_id": i2v, "lead": 1, "fps": int((v.meta.get("rate") if v else None) or 16),
+            "frames": max(1, len(v.paths)) if v is not None else 33, "width": int(size[0]), "height": int(size[1]), "preset": "draft"}
+
+
+def _dry_extend(ctx: Ctx, p: ExtendProps, inputs: dict[str, Value]) -> Outputs:
+    v = inputs["clip"]
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * max(1, len(v.paths)), meta=dict(v.meta))}
+
+
+
 KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("picture_asset", "Picture from the Bin", {}, {"out": "picture"}, AssetProps, make=_picture_asset, dry=_dry_asset(_picture_asset)),
     NodeKind("sequence_asset", "Sequence from the Bin", {}, {"out": "frames"}, AssetProps, make=_sequence_asset, dry=_dry_asset(_sequence_asset)),
@@ -1489,6 +1614,11 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("graph_output", "From another graph", {}, {"picture": "picture", "clip": "clip", "frames": "frames", "mask": "mask"}, GraphOutputProps,
              salt=_graph_output_salt, make=_graph_output, dry=_cheap(_graph_output)),
     NodeKind("mask_from_depth", "Mask from depth", {"depth": "frames"}, {"out": "mask"}, MaskFromDepthProps, make=_mask_from_depth, dry=_dry_mask),
+    NodeKind("speaking", "Speaking (experimental)", {"start": "picture"}, {"out": "clip"}, SpeakingProps, gpu=True, salt=_speaking_salt,   # D263
+             prepare=_speaking_prepare, recipe=speaking_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_speaking,
+             placeholders=lambda p, i: {"start": PLAN_ASSET, "audio": PLAN_ASSET, "secs": None}),
+    NodeKind("extend", "Extend a clip (experimental)", {"clip": "clip"}, {"out": "clip"}, ExtendProps, gpu=True,   # D263
+             prepare=_extend_prepare, recipe=extend_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_extend, placeholders=_extend_placeholders),
     NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,
              optional=frozenset({"region"}), make=_over, dry=_dry_over),
 ]}

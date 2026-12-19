@@ -3,7 +3,7 @@
 // the starter's nodes beside the ones there). Pure: the tiles and the menu read it, a Vitest walks it.
 import type { ShotVersion } from '../../api/types'
 
-export type StarterKind = 'one_pass' | 'from_still' | 'from_sketch' | 'from_keys' | 'from_keys_depth' | 'layered' | 'empty'
+export type StarterKind = 'one_pass' | 'from_still' | 'from_sketch' | 'from_keys' | 'from_keys_depth' | 'layered' | 'speaking' | 'empty'
 
 export interface Need { label: string; ok: boolean; fix?: { cmd: string; label: string } }
 export interface StarterTile {
@@ -23,8 +23,10 @@ const still = (v: Pick<ShotVersion, 'frame_asset_id'>): Need => ({ label: 'a sti
 const keys = (v: Pick<ShotVersion, 'keys'>): Need => ({ label: 'shot keys', ok: (v.keys?.length ?? 0) > 0,
   fix: v.keys?.length ? undefined : { cmd: 'clay.mode.scene', label: 'take them in Scene' } })
 
-/** The starters for a shot's version, in the order the tiles show them. */
-export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' | 'keys'>): StarterTile[] {
+const voiced = (has: boolean): Need => ({ label: 'a voiced line', ok: has, fix: has ? undefined : { cmd: 'clay.mode.scene', label: "voice it in Scene's Lines lane" } })
+
+/** The starters for a shot's version, in the order the tiles show them. `voicedLine`: the shot has a line with a voice (D263's Speaking). */
+export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' | 'keys'>, voicedLine = false): StarterTile[] {
   const t = (kind: StarterKind, label: string, makes: string, gpu: boolean, needs: Need[], newCmd: string): StarterTile =>
     ({ kind, label, makes, gpu, needs, newCmd, addCmd: `clay.draft.add.${kind}` })
   return [
@@ -34,9 +36,14 @@ export function starterTiles(v: Pick<ShotVersion, 'stage_id' | 'frame_asset_id' 
     t('from_keys', 'From keys', 'the keys held at their frames → a clip', true, [keys(v)], 'clay.draft.new.fromKeys'),
     t('from_keys_depth', "From keys, with the clay's depth", "the keys and the clay's depth between them → a clip", true, [keys(v), scene(v)], 'clay.draft.new.fromKeysDepth'),
     t('layered', 'Layered', 'the plate and each figure performed, matted and composed', true, [scene(v)], 'clay.draft.new.layered'),
+    t('speaking', 'Speaking (experimental)', 'the still speaking a voiced line (one window, English)', true, [still(v), voiced(voicedLine)], 'clay.draft.new.speaking'),
     t('empty', 'Empty', 'no nodes — build it in the node editor', false, [], 'clay.draft.new'),
   ]
 }
+
+/** D263: a line of the shot with words and a voice — what Speaking speaks. */
+export const hasVoicedLine = (lines: readonly { text: string; audio_asset_id?: string | null }[] | undefined): boolean =>
+  !!lines?.some((l) => l.text.trim() && !!l.audio_asset_id)
 
 /** Every need met. */
 export const ready = (s: Pick<StarterTile, 'needs'>): boolean => s.needs.every((n) => n.ok)

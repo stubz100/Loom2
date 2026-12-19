@@ -1,7 +1,7 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Layers, Library, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, Save, SaveAll, Square, SquarePlus, Trash2, RefreshCw, Unlink, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Layers, Library, Mic, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split } from './draftStore'
 import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
@@ -11,7 +11,7 @@ import { registerCommands, type Command } from '../../frame/commands'
 import { useSession } from '../../store/session'
 import { processShown, useClay } from './clayStore'
 import { useLevel } from '../levels/levelStore'
-import { ready, starterTiles, type StarterKind } from './starters'
+import { hasVoicedLine, ready, starterTiles, type StarterKind } from './starters'
 
 const c = () => useClay.getState()
 const open = () => !!useSession.getState().project?.open
@@ -41,7 +41,8 @@ async function fromKeys(kind: 'from_keys' | 'from_keys_depth'): Promise<void> {
 
 /** D260 (proto04_UI UQ3): the open shot has a draft — a starter adds a way beside it. */
 const hasDraft = (): boolean => open() && !!useStory.getState().shotVersion()?.draft_graph_id && useStory.getState().shotVersion()?.state === 'open'
-const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v).find((t) => t.kind === kind) : undefined }
+const shotLines = () => { const st = useStory.getState(), s = st.shot(); return s?.owner_node ? st.flowNodes[s.owner_node]?.lines : undefined }
+const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v, hasVoicedLine(shotLines())).find((t) => t.kind === kind) : undefined }
 const addWay = (kind: StarterKind, label: string, icon: typeof Network): Command => ({ id: `clay.draft.add.${kind}`, scope: 'clay', label, icon, placement: ['panel'],
   when: () => hasDraft() && !!tileOf(kind) && ready(tileOf(kind)!), hint: `${tileOf(kind)?.makes ?? ''} — beside the draft's nodes; Use as the graph's output picks the one Post reads`,
   run: () => void (kind === 'from_keys' || kind === 'from_keys_depth' ? fromKeys(kind) : d().newDraft(kind, false, true)) })
@@ -79,6 +80,11 @@ registerCommands([
   // D260: *＋ Add a way ▾* — each starter beside a draft that has nodes (Empty has nothing to add)
   addWay('one_pass', 'One pass', Network), addWay('from_still', 'From a still', Film), addWay('from_sketch', 'From a sketch', PenLine),
   addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('layered', 'Layered', Layers),
+  addWay('speaking', 'Speaking (experimental)', Mic),
+  // D263: Process's Speaking as a starter — the shot's still speaking its first voiced line (Wan 2.2 S2V)
+  { id: 'clay.draft.new.speaking', scope: 'clay', label: 'Speaking (experimental)', icon: Mic, placement: ['panel'],
+    when: () => open() && !!useStory.getState().shotVersion()?.frame_asset_id && hasVoicedLine(shotLines()) && !useStory.getState().shotVersion()?.draft_graph_id,
+    hint: "the shot's still speaking one of its voiced lines (Wan 2.2 S2V): one window ≤ 4.8 s, English only", run: () => void d().newDraft('speaking') },
   // D259: the still a starter needs, picked from the Bin (the Dock's drawer: a tile's corner button or a double-click)
   { id: 'clay.still.fromBin', scope: 'clay', label: 'A still from the Bin…', icon: FolderOpen, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion(),
     hint: "pick a picture of the Bin: it becomes the shot's still (marked as not of its clay)",
@@ -123,6 +129,15 @@ registerCommands([
     run: () => void d().pack(groupable()) },
   { id: 'clay.draft.open', scope: 'clay', label: 'Open the group', icon: FolderOpen, placement: ['context', 'inspector'], when: () => drafting() && !!groupTarget(),
     hint: 'the node editor inside it — ◂ Up or the path above the editor goes back', run: () => { const g = groupTarget(); if (g) { const { path, id } = split(g); activeGraph().setState({ path }); d().openGroup(id) } } },
+  // D263 (proto04_UI UQ5): Process's Extend ▶ as a node — a clip node's next one, continuing it on its own model (experimental)
+  { id: 'clay.draft.extend', scope: 'clay', label: 'Extend this clip (experimental)', icon: Film, placement: ['context', 'inspector'],
+    hint: "an Extend node after it: the clip continued past its end on its own model, rate and size — its frames read no clay",
+    when: () => { const n = nodeTarget(); const node = n ? d().graph?.nodes.find((x) => x.id === n) : undefined
+      return drafting() && d().role === 'draft' && !!node && d().kinds.some((k) => k.name === node.kind && Object.values(k.outputs).includes('clip')) },
+    run: () => { const n = nodeTarget(); const node = n ? d().graph?.nodes.find((x) => x.id === n) : undefined
+      if (!node) return
+      const at = node.at ? { x: node.at[0] + 260, y: node.at[1] } : undefined
+      void d().addNode('extend', at, { node: node.id, socket: 'out', from: 'out', mine: 'clip' }) } },
   { id: 'clay.draft.frames', scope: 'clay', label: 'Open in Frames', icon: Film, placement: ['context', 'inspector'],   // FB6 (D222)
     hint: "the node's frames on the Frames bench; written back as a Frames bench node after it, in this graph",
     when: () => { const n = nodeTarget(); const node = n ? d().graph?.nodes.find((x) => x.id === n) : undefined

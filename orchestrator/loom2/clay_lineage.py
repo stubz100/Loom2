@@ -4,7 +4,10 @@ the scene's (`suite == "stage"`, `ref == the scene`): a pass, a still rendered i
 another way (a text-to-image frame, a picture from World or the Bin) is not: free image to video is World › Sketches'.
 
 Checked where a shot's clip is asked for: an image-to-video job for a shot (`origin.surface == "for_shot"`) — its start and end — and the
-Speaking take (the version's still). A version with no scene (a shot made before RS3) is not checked."""
+Speaking take (the version's still). A version with no scene (a shot made before RS3) is not checked.
+
+D259 (proto04_UI UQ2, 2026-12-18): a picture the author gave the shot from the Bin — one of its takes marked `source: "bin"`, or a key's
+picture of kind "bin" — is the shot's to start from too: the clay is the main road, not the only one."""
 from __future__ import annotations
 
 from typing import Any
@@ -39,8 +42,10 @@ def refused_start(cat: Any, story: Any, payload: dict[str, Any] | None, assets: 
     v = s.version(payload.get("version") or s.current) if s else None
     if v is None or not v.stage_id:
         return None
+    given = {t.id for t in v.takes if t.kind == "image" and getattr(t, "source", "made") == "bin"}            # D259: given from the Bin
+    given |= {p.asset_id for k in v.keys for p in k.pictures if p.kind == "bin"}
     for what, aid in assets.items():
-        if aid and not made_from_clay(cat, aid, v.stage_id):
+        if aid and aid not in given and not made_from_clay(cat, aid, v.stage_id):
             return (f"the {what} is not from {s.name}'s clay — a shot's clips start from its scene (a still rendered in Clay, the animatic, "
-                    "or a picture edited from them); a clip from any picture is made in World › Sketches")
+                    "or a picture edited from them), or from a picture given to it from the Bin (right-click ▸ For a shot)")
     return None

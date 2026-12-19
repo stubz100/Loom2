@@ -27,9 +27,9 @@ describe('FB0: the Frames bench', () => {
     expect(frameAt(0.0625, 16, 10)).toBe(1)
     expect(frameAt(5, 16, 10)).toBe(9)
   })
-  it('is its own place: the frames suite on the Frames layer, keyed Ctrl+7', () => {
+  it('is its own place: the frames suite on the Frames layer, keyed Ctrl+5', () => {
     expect(layerOf({ suite: 'frames' })).toBe('frames')
-    expect(LAYERS.find((l) => l.id === 'frames')).toMatchObject({ label: 'Frames', key: '7' })
+    expect(LAYERS.find((l) => l.id === 'frames')).toMatchObject({ label: 'Frames', key: '5' })   // D261: the tabs' order
   })
   it('FB1: a stroke lasts the range when the frame shown is inside it, else the frame', () => {
     expect(strokeFrames(4, [2, 6])).toEqual([2, 6])

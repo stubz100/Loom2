@@ -20530,3 +20530,57 @@ Offline 1211 passed (4 new: `test_material_shots_wd2.py`); Vitest 1012 (starters
 agents_check and exposure_audit clean; e2e 146/146 — one new scenario (a picture starts a shot), five updated for the re-pointed routes (the
 first full run had them fail on the old Process landings and *From keys*' replace dialog; rerun alone, all pass). Screenshots
 `.docs/proto04_UI/img/90–95`. Open: WF1, WF4 (rest), WF7–WF10, WF15, WF17–WF19, WF21–WF24, WF26; UQ1, UQ4–UQ8. No GPU job; nothing committed.
+
+
+## 2026-12-18 22:28 — proto04_UI: UQ1, UQ4–UQ8 answered (D261–D266); the tabs reordered, Start, the beat commands retired
+
+The author's answers: UQ1 (a) → **D261**, UQ4 (a) → **D262**, UQ5 (a) → **D263**, UQ6 (b) → **D264**, UQ7 their own ("It should be close to
+bin, as every image generated can be accessed there") → **D265**, UQ8 (a) → **D266** (D211's Bin → Library rename closed). Built:
+- **D261:** the tabs World · Story · Clay · Post · Frames · Episode · Bin, Ctrl+1–7 in that order (`ui2/layers.ts` one list, the shell's
+  Frames splice gone). The old chords cannot stay as alternates — each is another tab's key now.
+- **D262:** Start (`ui2/StartSheet.tsx`): Make (a picture from words, a character, a place, a prop), Bring in (pictures or clips…), Shots (a
+  shot in a 3D scene, a shot from a picture or clip…, shots from pictures…, write the shots), Continue; *Project ▾ › Start…*, and by itself on
+  a project with no shot, no entity and nothing in the Bin.
+- **D264:** *Add beat*, *Move the beat earlier / later*, *Make a Flow node from this beat*, *Make the Flow from the spine…* and the beat
+  editor removed; the world record's beats stay (no data dropped).
+Not built: **D263** (Process retired) — its *Speaking* (Wan 2.2 S2V) and *Extend* need Draft nodes of their own, each a GPU path to measure
+on the rig before Process can go: its own wave. **D265** — the editor's place by the Bin: the shape is owed (inside the Bin layer, or a tab
+beside it).
+
+Vitest 1012, lint and build clean; e2e 145/147 in the full run, the two failures rerun alone pass (the tab-order assertion updated for
+D261; *Shots in the new shell* a flake of the full run — it passed in the 21:51 run and alone). No GPU job; not committed.
+
+
+## 2026-12-19 07:42 — D263 rig: the bars, set before the run (Speaking and Extend as Draft nodes)
+
+The author approved the rig checks ("Yes, run the rig", 2026-12-19). `scripts/d263_rig.py` on the rigs' scratch copy of stubz001 (port 8799,
+alone on the GPU, stopped on the first fault). A picture of the copy becomes a new shot (D259), a line on its node is voiced on Kokoro's
+draft tier, Draft's *Speaking* starter is run; then *From a still* is added beside it (33 frames) with an *Extend* node after that clip, and
+the draft is run again.
+- **Speaking:** the node is made; its clip is the S2V model's, on the 4k+1 grid and no longer than one window (77 frames); it carries the
+  line's voice (the clip's audio is the line's asset).
+- **Extend:** the clip and its extension are made; the extension's recipe continues the source clip (`extend_from.clip_id`, the model's lead)
+  at the source's model, rate and size.
+
+
+## 2026-12-19 07:57 — D265 the Edit tab, D263's Speaking and Extend nodes (rig 9/9), D259 at Process's gates; Layered still holds Process
+
+- **D265** (the author, asked the shape: "An Edit tab next to Bin"): Edit is the eighth tab, after the Bin, Ctrl+8 (`ui2/edit/EditLayer.tsx`).
+  The router places the editor (`setEditHost`): in the Edit tab by default — a Bin picture's *Open in Edit*, *Select subject…*, ☰ › *New
+  document…* — and in World while World's Edit mode edits an entity's picture (it claims the editor and gives it back). The Edit tab's
+  foot: *Save beside it*, *Back to the Bin*. The editor's parts are World's, mounted once more.
+- **D263, its first part:** two Draft node kinds — *Speaking* (a picture speaking the shot's Nth voiced line, Process's S2V recipe; a
+  starter tile needing a still and a voiced line) and *Extend a clip* (a clip continued on its own model, rate and size; a clip node's
+  right-click *Extend this clip*). **Rig** (`scripts/d263_rig.py`, the scratch copy, alone on the GPU, bars at 07:42): the line voiced (Kokoro)
+  in 27 s; Speaking 567 s → `wan22-s2v-fp8`, 57 frames at 16 fps, 832×480, carrying the line's voice; *From a still* added beside it, then
+  Extend: the 33-frame clip and its continuation in 146 s, `extend_from` the source, lead 1, at the source's model, rate and size —
+  **9/9**. Sheet `engine/spikes/out/d263/sheet.jpg`. The picture was a character's hero with the head out of frame, so the mouth was not seen:
+  the mechanics are measured, the look is not.
+- **D259 at Process's gates:** the clay rule (`clay_lineage.refused_start`, RS6c) on Process's job route and Speaking now lets a picture the
+  author gave the shot from the Bin start its clip (a take marked "bin", a key picture of kind "bin"). Draft's runs never had that gate.
+- **Not built — what still holds Process:** Draft's *Layered* starter builds only from a final shot whose figures were performed, and
+  making that final (the scene split into layers, the plate, each figure's reference and performance) is Process's Final shot card. Moving
+  it into Draft changes Layered's design: asked of the author before Process goes.
+
+Offline: new `test_speaking_extend_d263.py` (5), `test_clay_start_rs6c.py` extended; Vitest 1013; lint, build, model literals clean; the full
+e2e before D263's frontend 145/148, the 3 (the tab list with Edit, Select subject in the Edit tab, the clay rule's sentence) updated and passed.

@@ -1,6 +1,6 @@
 // U1 (D157, proto01_UI2 02 §4): the new shell's layer follows the old places a navigation names and the URL's hash, and writes the hash back.
 import { afterEach, describe, expect, it } from 'vitest'
-import { navigate } from '../frame/router'
+import { navigate, setEditHost } from '../frame/router'
 import { useSession } from '../store/session'
 import { followNavigation, layerFromHash, useLayer } from './layers'
 
@@ -35,11 +35,12 @@ describe('U1: the layers', () => {
     navigate({ suite: 'animate' })                                                          // Performance — RS4: Clay's Process
     useLayer.getState().setLayer('bin')                                                     // the Bin tab
     expect(useSession.getState().ui.suite).toBe('catalogue')                                // not Performance's: V no longer queues variations
-    navigate({ suite: 'edit' })                                                             // World's Edit
+    setEditHost('world'); navigate({ suite: 'edit' })                                       // World's Edit (D265: an entity's picture)
     useLayer.getState().setLayer('clay')
     expect(useSession.getState().ui.suite).toBe('animate')                                  // where Clay was left: the shot's Process
     useLayer.getState().setLayer('world')
     expect(useSession.getState().ui.suite).toBe('edit')                                     // where World was left
+    setEditHost('edit')
     useLayer.getState().setLayer('shots')
     expect(useSession.getState().ui.suite).toBe('story')                                    // Shots is the Flow
     navigate({ suite: 'stage' })

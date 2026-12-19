@@ -39,7 +39,7 @@ export function openAddMenu(at?: Screen, wire?: LooseWire): void {
 
 export function nodeMenu(e: Screen & { preventDefault?: () => void }, flat: string, isGroup: boolean): void {
   activeGraph().getState().setTarget({ node: flat })
-  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }] : []), { cmd: 'clay.draft.frames' }, { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
+  showMenu(e as never, [...(isGroup ? [{ cmd: 'clay.draft.open' }, { cmd: 'clay.draft.toLibrary' }, { cmd: 'clay.draft.copyAgain' }] : []), { cmd: 'clay.draft.frames' }, { cmd: 'clay.draft.extend' }, { cmd: 'clay.draft.output' }, { cmd: 'clay.draft.group' }, { sep: true }, { cmd: 'clay.draft.remove' }])
 }
 
 export function edgeMenu(e: Screen, node: string, input: string): void {

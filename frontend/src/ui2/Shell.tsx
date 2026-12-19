@@ -21,11 +21,13 @@ import { applyTheme } from '../frame/theme'
 import { Toasts } from '../frame/Toasts'
 import { TopBar } from '../frame/TopBar'
 import { useKeyboardMap } from '../frame/useKeyboardMap'
-import { FRAMES_AFTER, followNavigation, LAYERS, useLayer } from './layers'
+import { followNavigation, LAYERS, useLayer } from './layers'
+import { StartSheet } from './StartSheet'
 import type { Layer } from '../frame/router'
 import { EpisodeLayer } from './episode/EpisodeLayer'
 import { MultishotSheet } from './episode/MultishotSheet'
 import { BinLayer } from './bin/BinLayer'
+import { EditLayer } from './edit/EditLayer'
 import { ShotsLayer } from './shots/ShotsLayer'
 import { ClayLayer } from './clay/ClayLayer'
 import { PostLayer } from './post/PostLayer'
@@ -47,12 +49,11 @@ import './shell.css'
   idle(() => void import('../suites/edit/EditSuite').catch(() => undefined))
 }
 
-/** The layer tabs — each the global command its key runs (Ctrl+1–6), so the tab, the key, the palette and the help list agree. */
+/** The layer tabs — each the global command its key runs (Ctrl+1–7), so the tab, the key, the palette and the help list agree. */
 const TAB_CMD: Record<Layer, string> = { world: 'global.suite.story', clay: 'global.suite.clay', post: 'global.suite.post', frames: 'global.suite.frames', shots: 'global.suite.image',
-  episode: 'global.suite.animate', bin: 'global.suite.catalogue' }
-/** FB0 (D222): the tabs in the order of the work — Frames right after Post — whatever their keys. */
-const tabOrder = (): typeof LAYERS => { const rest = LAYERS.filter((l) => l.id !== 'frames'); const at = rest.findIndex((l) => l.id === FRAMES_AFTER) + 1
-  return [...rest.slice(0, at), ...LAYERS.filter((l) => l.id === 'frames'), ...rest.slice(at)] }
+  episode: 'global.suite.animate', bin: 'global.suite.catalogue', edit: 'global.suite.edit' }
+/** D261: the tabs as LAYERS lists them — the order of the work, their keys 1–7 in that order. */
+const tabOrder = (): typeof LAYERS => LAYERS
 function LayerTabs() {
   const layer = useLayer((s) => s.layer)
   return <>{tabOrder().map((l) => (
@@ -63,7 +64,7 @@ function LayerTabs() {
 }
 
 /** Each layer's name (the main region's label). */
-const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', frames: 'Frames', shots: 'Story', episode: 'Episode', bin: 'Bin' }
+const NAME: Record<string, string> = { world: 'World', clay: 'Clay', post: 'Post', frames: 'Frames', shots: 'Story', episode: 'Episode', bin: 'Bin', edit: 'Edit' }
 
 export function Shell() {
   const init = useSession((s) => s.init)
@@ -84,7 +85,7 @@ export function Shell() {
       <TopBar tabs={<LayerTabs />} />
       <Banner />
       <main className="ui2-layer filled" aria-label={name}>
-        <ErrorBoundary key={layer} label={name}>{layer === 'world' ? <WorldLayer /> : layer === 'clay' ? <ClayLayer /> : layer === 'post' ? <PostLayer /> : layer === 'frames' ? <FramesLayer /> : layer === 'shots' ? <ShotsLayer /> : layer === 'episode' ? <EpisodeLayer /> : <BinLayer />}</ErrorBoundary>{/* B2a: a layer that fails says so; the shell stays */}
+        <ErrorBoundary key={layer} label={name}>{layer === 'world' ? <WorldLayer /> : layer === 'clay' ? <ClayLayer /> : layer === 'post' ? <PostLayer /> : layer === 'frames' ? <FramesLayer /> : layer === 'shots' ? <ShotsLayer /> : layer === 'episode' ? <EpisodeLayer /> : layer === 'edit' ? <EditLayer /> : <BinLayer />}</ErrorBoundary>{/* B2a: a layer that fails says so; the shell stays */}
       </main>
       <Dock />
       <Toasts />
@@ -93,6 +94,7 @@ export function Shell() {
       {projectDialog && <ProjectDialog mode={projectDialog} />}
       {helpOpen && <HelpOverlay />}
       <ModelsSheet />
+      <StartSheet />{/* D262: Start — opened by an empty project and Project ▾ › Start… */}
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
       <CopyShotsSheet />{/* RS7d (D225): Copy to other shots… */}
       <MultishotSheet />{/* KY5 (D251): Make in one pass… from Episode's Finals */}

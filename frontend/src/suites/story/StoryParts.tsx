@@ -713,7 +713,6 @@ export function Inspector() {
   if (!world) return <span className="hint">Nothing selected.</span>
   const fmt = project.format
   const style = selected?.kind === 'style' ? world.styles.find((s) => s.id === selected.id) : undefined
-  const beat = selected?.kind === 'beat' ? world.spine.find((b) => b.id === selected.id) : undefined
   const variable = selected?.kind === 'variable' ? world.variables.find((v) => v.name === selected.id) : undefined
   const entry = selected?.kind === 'entry' ? libEntries.find((e) => e.id === selected.id) : undefined
   return (
@@ -731,14 +730,6 @@ export function Inspector() {
       {entry && <EntryEditor key={entry.id} e={entry} />}
       {selected?.kind === 'panel' && <PanelEditor name={selected.id} />}
       {selected?.kind === 'template' && <TemplateEditor id={selected.id} />}
-      {beat && <>
-        <h4>Beat {world.spine.indexOf(beat) + 1}</h4>
-        <div className="kv">
-          <span>title</span><input type="text" value={beat.title} aria-label="selected beat title" onChange={(e) => sy().setBeat(beat.id, { title: e.target.value })} />
-          <span>line</span><textarea rows={3} value={beat.line} aria-label="selected beat line" onChange={(e) => sy().setBeat(beat.id, { line: e.target.value })} />
-        </div>
-        <div className="verbs"><CommandButton id="story.world.beatUp" text /><CommandButton id="story.world.beatDown" text /><CommandButton id="story.world.beatToNode" text /><CommandButton id="story.world.remove" text /></div>
-      </>}
       {variable && <>
         <h4>Variable · {variable.name}</h4>
         <div className="kv">

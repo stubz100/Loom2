@@ -2,7 +2,7 @@
 // the role filter. The entity and its version are the Story store's selection (the records layer of today: profiles, their sheets, the
 // add and hero routes), so World and the old Cast act on the same records. The place is kept in the hash: #world/<class>/<profile>/<version>.
 import { create } from 'zustand'
-import { currentPlace, navigate, onNavigate, settleSuite } from '../../frame/router'
+import { currentPlace, editHostIs, layerOf, navigate, onNavigate, setEditHost, settleSuite } from '../../frame/router'
 import { http, unwrap } from '../../api/client'
 import type { components } from '../../api/schema'
 import type { GroupPage, Profile } from '../../api/types'
@@ -59,6 +59,8 @@ const pageKey = (g: GroupPage | null): string => (g ? `${g.group.id}:${g.group.r
 
 /** K74: the editor's keys go with it — World's Make (a rail, an entity picked, a free edit closed) puts the suite back under World's own. */
 function offEditor(): void {
+  if (editHostIs() !== 'world') return                                     // D265: the Edit tab's editor is not World's to close
+  setEditHost('edit')
   if (currentPlace().suite === 'edit') navigate({ suite: 'generate' })
 }
 const writeHash = (rail: WorldRail, entity: string | null, version: string | null): void => {
@@ -121,6 +123,7 @@ export const useWorld = create<WorldState>()((set, get) => ({
     const st = useStory.getState(), p = st.profile()
     if (mode === 'clay' && !p) return
     const tab = mode === 'clay' && p && !hasTab(p.cls, get().clayTab) ? 'build' : get().clayTab   // a part the class has
+    if (mode === 'edit') setEditHost('world')                                // D265: an entity's picture is edited in World
     set({ mode, clayTab: tab, lineup: false, ...(mode === 'edit' ? {} : { free: null }) })
     if (mode !== 'edit') offEditor()
     if (mode !== 'clay' && st.skeleton) st.setSkeleton(false)
@@ -254,7 +257,7 @@ export function startWorld(): () => void {
   window.addEventListener('hashchange', onHash)
   const offNav = onNavigate((p) => {                                       // B2a: the editor opened from anywhere shows in World
     const w = useWorld.getState()
-    if (p.suite !== 'edit' || w.mode === 'edit') return
+    if (p.suite !== 'edit' || w.mode === 'edit' || layerOf(p) !== 'world') return   // D265: an edit shown in the Edit tab leaves World as it is
     if (w.rail === 'look' || w.rail === 'sketches') useWorld.setState({ mode: 'edit', free: w.free ?? { id: '', home: null, name: 'imports' } })   // no entity: saved to Imports
     else w.setMode('edit')
   })

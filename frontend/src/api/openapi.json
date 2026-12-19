@@ -7315,6 +7315,7 @@
               "from_sketch",
               "from_keys",
               "from_keys_depth",
+              "speaking",
               "own"
             ],
             "title": "Starter",

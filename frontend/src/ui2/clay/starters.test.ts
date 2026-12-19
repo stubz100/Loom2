@@ -1,13 +1,13 @@
 // proto04_UI WF12 / D260: the Draft's starter tiles — what each needs, and the command that gets a missing need.
 import { describe, expect, it } from 'vitest'
-import { ready, starterTiles } from './starters'
+import { hasVoicedLine, ready, starterTiles } from './starters'
 
 const key = { id: 'key_1', frame: 0 } as never
 
 describe('starter tiles (WF12)', () => {
   it('lists the seven starters, each with a new and an add command', () => {
     const t = starterTiles({ stage_id: 'stg', frame_asset_id: null, keys: [] })
-    expect(t.map((x) => x.kind)).toEqual(['one_pass', 'from_still', 'from_sketch', 'from_keys', 'from_keys_depth', 'layered', 'empty'])
+    expect(t.map((x) => x.kind)).toEqual(['one_pass', 'from_still', 'from_sketch', 'from_keys', 'from_keys_depth', 'layered', 'speaking', 'empty'])
     expect(t.every((x) => x.newCmd.startsWith('clay.draft.new') && x.addCmd === `clay.draft.add.${x.kind}`)).toBe(true)
     expect(t.find((x) => x.kind === 'empty')!.gpu).toBe(false)
   })
@@ -23,8 +23,17 @@ describe('starter tiles (WF12)', () => {
   })
 
   it('is ready once the shot has what a starter reads', () => {
-    const t = starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [key] })
+    const t = starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [key] }, true)
     expect(t.every(ready)).toBe(true)
     expect(t.flatMap((x) => x.needs).every((n) => n.ok && !n.fix)).toBe(true)
+  })
+
+  it('D263: Speaking needs a still and a voiced line', () => {
+    const sp = (voiced: boolean) => starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [] }, voiced).find((x) => x.kind === 'speaking')!
+    expect(ready(sp(false))).toBe(false)
+    expect(sp(false).needs.find((n) => n.label === 'a voiced line')).toMatchObject({ ok: false })
+    expect(ready(sp(true))).toBe(true)
+    expect(hasVoicedLine([{ text: 'Hi.', audio_asset_id: 'ast_v' }])).toBe(true)
+    expect(hasVoicedLine([{ text: 'Hi.', audio_asset_id: null }, { text: ' ', audio_asset_id: 'ast_v' }])).toBe(false)
   })
 })

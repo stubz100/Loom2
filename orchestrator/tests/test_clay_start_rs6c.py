@@ -1,7 +1,8 @@
 """RS6c (D197 G4, proto02 01 §5.5): a shot's clip starts from its clay — an image-to-video job for a shot with a scene takes a start (and an
 end) that is, or descends from, a picture made from that scene (a pass; an edit of one through the lineage); a picture from elsewhere — another
 shot's scene, an import — is refused with why; a shot with no scene (before RS3) and a free clip (no shot) are not checked; Speaking's
-still too."""
+still too.
+D259: a picture given to the shot from the Bin is its own to start from too."""
 from __future__ import annotations
 
 import hashlib
@@ -58,10 +59,14 @@ def test_a_shots_clip_starts_from_its_clay(tmp_path: Path):
             return cl.post("/jobs", json={"recipe": rec, "stage": True, **({"origin": {"suite": "story", "surface": "for_shot", "payload": {"shot_id": shot_id, "version": "v1"}}} if shot_id else {})})
         assert submit(mine).status_code == 200 and submit(edited).status_code == 200                # its clay, and an edit of it
         r = submit(imported)
-        assert r.status_code == 422 and "not from Gate's clay" in r.json()["detail"] and "World › Sketches" in r.json()["detail"]
+        assert r.status_code == 422 and "not from Gate's clay" in r.json()["detail"] and "For a shot" in r.json()["detail"]
         assert submit(theirs).status_code == 422                                                   # another shot's scene is not this one's
         assert "end picture" in submit(mine, imported).json()["detail"]
         assert submit(imported, shot_id=None).status_code == 200                                    # a free clip: not a shot's
+        # D259 (proto04_UI UQ2): a picture given to the shot from the Bin is the shot's to start from
+        assert cl.post(f"/story/shots/{a['shot_id']}/versions/v1/take", json={"kind": "image", "id": imported, "use": False, "source": "bin"}).status_code == 200
+        assert submit(imported).status_code == 200
+        assert submit(theirs).status_code == 422                                                   # another scene's pass, not given: still refused
         # Speaking's still: the version's frame
         r = cl.post(f"/story/shots/{a['shot_id']}/versions/v1/lipsync", json={"image_asset_id": imported, "audio_asset_id": "ast_none"})
         assert r.status_code == 422

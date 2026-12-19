@@ -103,3 +103,11 @@ the starter tiles · [93](img/93-draft-add-a-way.png) *＋ Add a way ▾* · [94
 **Still open:** WF1 (Start), WF4 (one menu per kind: For a shot ▸ is shared, the rest not yet), WF7 (tabs, UQ1), WF8, WF9 (Post's names),
 WF10, WF15, WF17–WF19, WF21–WF24, WF26; imported footage as a shot's clip (it has no clip record yet: the clip verbs show only on clips
 loom2 made); UQ1 and UQ4–UQ8 unanswered.
+
+**2026-12-18 22:28, the rest answered (D261–D266):** built the tab order (WF7), Start (WF1) and the beat commands retired (WF21). Owed: D263
+(Process retired — *Speaking* and *Extend* as Draft nodes, rig-measured first, then the mode goes) and D265 (the editor by the Bin — its
+shape to agree). D266 needs nothing built.
+
+**2026-12-19 07:57:** D265 built (the Edit tab after the Bin, Ctrl+8). D263's first part built and rigged 9/9 — *Speaking* and *Extend*
+as Draft nodes (journal 07:57); Process stays until Draft can make a Layered final shot itself (the layer split, the plate, the figures'
+references and performances — a design question for the author).

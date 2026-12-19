@@ -4,13 +4,13 @@
 import { create } from 'zustand'
 import { currentPlace, layerOf, onNavigate, settleSuite, type Layer, type Place } from '../frame/router'
 
+/** D261 (proto04_UI UQ1): the tabs in the order of the work — World, Story (a shot is made there before Clay opens it), Clay, Post, Frames,
+ *  Episode, then the Bin — keyed Ctrl+1–7 as they stand (they ran 1 2 3 7 4 5 6: Story fifth, after Post). */
 export const LAYERS: { id: Layer; label: string; key: string }[] = [
-  { id: 'world', label: 'World', key: '1' }, { id: 'clay', label: 'Clay', key: '2' }, { id: 'post', label: 'Post', key: '3' }, { id: 'shots', label: 'Story', key: '4' }, { id: 'episode', label: 'Episode', key: '5' },
-  { id: 'bin', label: 'Bin', key: '6' },   // PO0 (D204): Post after Clay — the order of the work
-  { id: 'frames', label: 'Frames', key: '7' },   // FB0 (D222): the Frames bench — after Post in the order of the work (FRAMES_AFTER), its own key so 1–6 keep theirs
+  { id: 'world', label: 'World', key: '1' }, { id: 'shots', label: 'Story', key: '2' }, { id: 'clay', label: 'Clay', key: '3' }, { id: 'post', label: 'Post', key: '4' },
+  { id: 'frames', label: 'Frames', key: '5' }, { id: 'episode', label: 'Episode', key: '6' }, { id: 'bin', label: 'Bin', key: '7' },
+  { id: 'edit', label: 'Edit', key: '8' },   // D265 (UQ7): the image editor by the Bin, where every picture is
 ]
-/** FB0: where the Frames tab sits among the tabs (after Post); its key stays Ctrl+7. */
-export const FRAMES_AFTER: Layer = 'post'
 
 /** The layer a hash names (`#shots/…` → shots), else null. */
 export function layerFromHash(hash: string): Layer | null {
@@ -21,7 +21,7 @@ export function layerFromHash(hash: string): Layer | null {
 /** K9: the place a layer was last left at, and where it starts — the key hosts and the reused parts read the suite (`ui.suite`), so a layer
  *  shown while the suite is another layer's left that layer's keys live (V in the Bin queued Variations of the hidden clip). */
 const DEFAULT_PLACE: Record<Layer, Place> = { world: { suite: 'generate' }, clay: { suite: 'stage' }, post: { suite: 'final' }, frames: { suite: 'frames' }, shots: { suite: 'story', tab: 'flow' },
-  episode: { suite: 'story', tab: 'episode' }, bin: { suite: 'catalogue' } }
+  episode: { suite: 'story', tab: 'episode' }, bin: { suite: 'catalogue' }, edit: { suite: 'edit', layer: 'edit' } }
 const lastPlace: Partial<Record<Layer, Place>> = {}
 
 /** K9: the suite put under the layer shown when it is another layer's. */

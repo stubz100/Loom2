@@ -14,7 +14,8 @@ export function WorldEditColumn() {
   return <EditSuite.Panel tab="tools" />
 }
 
-export function WorldEditCentre() {
+/** `host`: D265 — the Edit tab hosts it too; there a free edit goes back to the Bin, not to World's Sketches. */
+export function WorldEditCentre({ host = 'world' }: { host?: 'world' | 'edit' }) {
   const doc = useEditor((s) => s.doc)
   const saving = useEditor((s) => s.saving)
   const dirty = useEditor((s) => s.docDirty)
@@ -34,7 +35,7 @@ export function WorldEditCentre() {
           : <><button className="primary" disabled={saving} onClick={() => void saveIntoBin('candidate')}>{saving ? 'Saving…' : `Save into the bin${mark}`}</button>
             <CommandButton id="world.edit.saveReference" text /><CommandButton id="world.edit.saveHero" text /></>}
         <CommandButton id="edit.exportPng" text /><CommandButton id="edit.exportPsd" text /><CommandButton id="edit.close" text />
-        {!frames && !key && <CommandButton id="world.mode.make" text label={free ? 'Back to the Sketches' : undefined} />}
+        {!frames && !key && (host === 'edit' ? <CommandButton id="global.suite.catalogue" text label="Back to the Bin" /> : <CommandButton id="world.mode.make" text label={free ? 'Back to the Sketches' : undefined} />)}
       </div>}
     </div>
   )

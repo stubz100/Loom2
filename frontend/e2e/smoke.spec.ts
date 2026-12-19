@@ -29,7 +29,7 @@ test('open the project: the Bin shows tiles and their thumbnails load; the Proje
   await projectTab.click()
   await expect(page.locator('.menu.project-menu')).toHaveCount(0)
   // D157: the layers in the work's order; Models & engine is a sheet in ☰
-  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Clay/, /^Post/, /^Frames/, /^Story/, /^Episode/, /^Bin/])   // FB0 (D222): Frames after Post
+  await expect(page.locator('nav.tabs button.tab:not(.project-tab)')).toHaveText([/^World/, /^Story/, /^Clay/, /^Post/, /^Frames/, /^Episode/, /^Bin/, /^Edit/])   // D261: the order of the work; D265: Edit after the Bin
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
   await page.locator('button[aria-label="app menu"]').click()
   await page.locator('.menu button', { hasText: 'Models & engine' }).click()
@@ -299,14 +299,14 @@ type EdWin = { __loom2Editor?: { getState: () => { doc?: { id: string }; tool: s
 const editorTool = (page: import('@playwright/test').Page) => page.evaluate(() => { const w = window as unknown as EdWin; const ed = w.__loom2Editor?.getState(); const ai = w.__loom2AiPanel?.getState()
   return ed ? { doc: !!ed.doc, tool: ed.tool, op: ai?.op, sel: ai?.selMode } : null })
 
-test('quick starts (D71, B2a): "Select subject…" on a Bin picture reaches World\'s Edit with AI Select · Subject in one click; the deep link does too', async ({ page }) => {
+test('quick starts (D71, B2a; D265): "Select subject…" on a Bin picture reaches the Edit tab with AI Select · Subject in one click; the deep link does too', async ({ page }) => {
   await openShell(page, 'bin')
   await openHome(page, 'world/sketches', 'pictures')
   await binTiles(page).nth(8).click()
   await page.locator('[data-testid="bin-inspector"] button', { hasText: 'Start from it' }).click()
   await page.locator('.ctx-menu button.item', { hasText: 'Select subject…' }).click()
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toEqual({ doc: true, tool: 'ai', op: 'select', sel: 'subject' })
-  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^World/)
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Edit/)                                  // D265: a sketch is no entity's — the Edit tab
   await expect(page.locator('[data-testid="world-edit"]')).toBeVisible()
   const pic = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
   await openShell(page, 'world', { suite: 'edit', tool: 'ai', ai: 'upscale', asset: pic })
@@ -5076,7 +5076,7 @@ test("Sketches' motion test (RS6c, D197 Q8): a clip from any picture — the ske
   const refused = await fetch(`http://127.0.0.1:${env0.port}/jobs`, { method: 'POST', headers: { 'X-Loom-Token': env0.token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ recipe: rec, stage: false, origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } }) })
   expect(refused.status).toBe(422)
-  expect((await refused.json()).detail).toContain('World › Sketches')
+  expect((await refused.json()).detail).toContain('For a shot')   // D259: or a picture given to the shot from the Bin
   // the motion test in the Sketches
   await openShell(page, 'world/sketches')
   const col = page.locator('[data-testid="world-sketches"]')
@@ -7667,4 +7667,38 @@ test('a picture starts a shot (D259, D260; proto04_UI WD2): a Bin picture\'s For
   expect((await api<{ versions: V[] }>('GET', `/story/shots/${made!.id}`)).versions[0].draft_graph_id).toBe(gid)
   await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()
   await expect(page.locator('[data-testid="shots-still"]')).toHaveAttribute('data-from', 'bin')                  // the ledger says where the still came from
+})
+
+test('Start (D262; proto04_UI UQ4): Project ▾ › Start… shows the ways into the project as tiles in their groups; A picture from words opens World › Sketches; Esc closes the sheet', async ({ page }) => {
+  await openShell(page, 'bin')
+  await expect(page.locator('[data-testid="start-sheet"]')).toHaveCount(0)                                   // the e2e project has pictures: not empty, Start stays shut
+  await page.locator('button[aria-label="project menu"]').click()
+  await page.locator('.menu.project-menu button', { hasText: /^Start…$/ }).click()
+  const sheet = page.locator('[data-testid="start-sheet"]')
+  await expect(sheet).toBeVisible()
+  await expect(sheet.locator('.start-group h4')).toHaveText(['Make', 'Bring in', 'Shots', 'Continue'])
+  await expect(sheet.locator('.start-tile')).toHaveCount(10)
+  await expect(sheet.locator('[data-tile="continue"]')).toContainText('Go on in Bin')
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await page.locator('button[aria-label="project menu"]').click()
+  await page.locator('.menu.project-menu button', { hasText: /^Start…$/ }).click()
+  await sheet.locator('[data-tile="picture"]').click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^World/)
+  await expect(page.locator('[data-testid="world-sketches"]')).toBeVisible()
+})
+
+test('the Edit tab (D265; proto04_UI UQ7): a Bin picture\'s Open in Edit opens it in the Edit tab after the Bin — the editor there, Save beside it, Back to the Bin; World is left as it was', async ({ page }) => {
+  await openShell(page, 'bin')
+  await openHome(page, 'world/sketches', 'pictures')
+  const tile = binTiles(page).first()
+  await contextChoose(page, tile, 'Open in Edit')
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Edit/)
+  await expect(page.locator('[data-testid="edit-layer"] [data-testid="world-edit"]')).toBeVisible()
+  await expect(page.locator('[data-testid="edit-layer"] .w-edit-foot button', { hasText: /^Save beside it/ })).toBeVisible()
+  await page.locator('[data-testid="edit-layer"] .w-edit-foot button', { hasText: 'Back to the Bin' }).click()
+  await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Bin/)
+  await page.locator('nav.tabs button.tab', { hasText: 'World' }).click()
+  await expect(page.locator('[data-testid="world-edit"]')).toHaveCount(0)                                       // World is not in its Edit mode
 })

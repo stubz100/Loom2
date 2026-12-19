@@ -2,3 +2,12 @@
 .frame.ui2 { grid-template-rows: var(--top) auto 1fr auto; grid-template-columns: 1fr; grid-template-areas: "top" "banner" "layer" "dock"; }
 .ui2-layer { grid-area: layer; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--bg0); }
 .ui2-layer.filled { align-items: stretch; justify-content: stretch; }
+
+/* D262 (proto04_UI UQ4): Start — the ways into a project as tiles */
+.start-sheet { width: min(720px, 92vw); max-height: 86vh; display: flex; flex-direction: column; }
+.start-sheet .head { display: flex; align-items: center; gap: 8px; font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.start-sheet .body { overflow: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.start-group h4 { margin: 4px 0 6px; font-size: 12px; color: var(--fg2); font-weight: 600; }
+.start-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.start-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; min-height: 64px; text-align: left; background: var(--bg2); border-color: var(--line); }
+.start-tile:hover { border-color: var(--accent); }

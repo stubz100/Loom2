@@ -1,9 +1,9 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, Workflow, ArrowDown, ArrowLeft, Box, Ruler, ArrowUp, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitBranch, GitFork, ImageOff, ImagePlus, Link, ListChecks, ListPlus, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, ArrowLeft, Box, Ruler, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitFork, ImageOff, ImagePlus, Link, ListChecks, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
-import { linesToVoice, spineTodo } from './episodeVerbs'
+import { linesToVoice } from './episodeVerbs'
 import { goBack, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
@@ -25,7 +25,6 @@ let closerBusy = false
 const hasWorld = () => !!sy().world
 const selected = () => sy().selected
 const selStyle = () => selected()?.kind === 'style'
-const selBeat = () => selected()?.kind === 'beat'
 /** D92: the selected library entry (World's tiles; Generate's tile right-click selects it first) and the selected saved panel. */
 const entry = () => { const s = selected(); return s?.kind === 'entry' ? useLibrary.getState().library?.entries.find((e) => e.id === s.id) : undefined }
 const panelName = () => { const s = selected(); return s?.kind === 'panel' ? s.id : null }
@@ -270,7 +269,6 @@ const backToBoard = () => () => navigate({ suite: 'story', tab: 'cast' })
 
 const cmds: Command[] = [
   { id: 'story.world.addStyle', scope: 'story', label: 'Add style', icon: Palette, placement: ['panel', 'context'], when: hasWorld, run: () => { sy().addStyle() } },
-  { id: 'story.world.addBeat', scope: 'story', label: 'Add beat', icon: ListPlus, placement: ['panel', 'context'], when: hasWorld, run: () => { sy().addBeat() } },
   { id: 'story.world.addVariable', scope: 'story', label: 'Add variable', icon: ToggleLeft, placement: ['panel', 'context'], when: hasWorld, run: () => { sy().addVariable() } },
   // D90 (02 §4.1): a style is shown by its sample; the sample is made here or dropped on the tile, its group opened in the Catalogue
   { id: 'story.world.styleSample', scope: 'story', label: 'Make a sample image', icon: ImagePlus, placement: ['inspector', 'context'],
@@ -301,8 +299,6 @@ const cmds: Command[] = [
     run: () => void panelPreset().then(async (x) => { if (!x?.p) return; const from = x.p.name
       const to = await askText({ title: 'Rename the saved panel', initial: from, placeholder: 'name' })
       if (to && (await x.g.renamePreset(from, to))) sy().select({ kind: 'panel', id: to.trim() }) }) },
-  { id: 'story.world.beatUp', scope: 'story', label: 'Move the beat earlier', icon: ArrowUp, keys: 'Ctrl+ArrowUp', placement: ['inspector', 'context'], when: selBeat, run: () => { const s = selected(); if (s) sy().moveBeat(s.id, -1) } },
-  { id: 'story.world.beatDown', scope: 'story', label: 'Move the beat later', icon: ArrowDown, keys: 'Ctrl+ArrowDown', placement: ['inspector', 'context'], when: selBeat, run: () => { const s = selected(); if (s) sy().moveBeat(s.id, 1) } },
   { id: 'story.world.remove', scope: 'story', label: 'Remove', icon: Trash2, keys: 'Delete', placement: ['inspector', 'context'], when: () => !!selected(), danger: true, run: () => sy().removeSelected() },
   // SY1 · Cast
   // D142: Clay opened for the version (its bench); CW5: the line-up of what the board shows (or the ideas picked)
@@ -674,24 +670,10 @@ const cmds: Command[] = [
   { id: 'story.flow.restart', scope: 'story', label: 'Restart', icon: RotateCcw, placement: ['toolbar'], hint: 'play mode: from the Start node again', when: () => !!playing(), run: () => sy().playStart() },
   { id: 'story.flow.stop', scope: 'story', label: 'Stop playing', icon: Square, placement: ['strip'], when: () => !!sy().play, run: () => sy().playStop() },
   { id: 'story.flow.fit', scope: 'story', label: 'Fit the graph', icon: Maximize, keys: 'F', placement: ['strip', 'context'], when: () => !!sy().flowGraph && !sy().play, run: () => flowView.fit?.() },
-  // D125 (S4, S8): the verbs that work on the episode
-  { id: 'story.world.flowFromSpine', scope: 'story', label: 'Make the Flow from the spine…', icon: Workflow, hint: "a Start, then one Shot node per beat not yet made — each with its shot — in a row, connected in the spine's order",
-    placement: ['panel', 'strip', 'context'], when: () => projectOpen() && !!sy().world?.spine.length && !sy().play && (!sy().flowLoaded || spineTodo(sy().world!.spine, Object.values(sy().flowNodes)).length > 0),
-    run: async () => {
-      if (!sy().flowLoaded) await sy().loadFlow()
-      const n = spineTodo(sy().world?.spine ?? [], Object.values(sy().flowNodes)).length
-      if (!n) { useSession.getState().toast('Every beat of the spine has its node', 'info'); return }
-      const ok = await askConfirm({ title: `Make ${n} Shot node${n === 1 ? '' : 's'} from the spine?`, okLabel: 'Make them',
-        text: `${sy().flowGraph?.start ? '' : 'A Start node first, then '}one Shot node per beat not yet made, each with its shot, in a row and connected in the spine's order.` })
-      if (!ok) return
-      const made = await sy().flowFromSpine()
-      if (made) { useSession.getState().toast(`${made} Shot node${made === 1 ? '' : 's'} made from the spine`, 'success'); openStory('flow') }
-    } },
+  // D125 (S4, S8): the verbs that work on the episode (D264: the spine's Make the Flow from the spine… retired with the beats)
   { id: 'story.flow.voiceEpisode', scope: 'story', label: 'Voice all lines', icon: Volume2, hint: "every Dialogue line of the episode not voiced yet or changed since — each speaker's voice, else the one picked under the lines",
     placement: ['strip', 'panel', 'context'], when: () => linesToVoice(Object.values(sy().flowNodes)) > 0 && !!useSession.getState().capabilities?.voice?.available && !sy().play,
     run: () => void sy().voiceEpisode() },
-  { id: 'story.world.beatToNode', scope: 'story', label: 'Make a Flow node from this beat', icon: GitBranch, placement: ['inspector', 'context'], when: selBeat,
-    run: () => { const s = selected(); if (s?.kind === 'beat') void sy().nodeFromBeat(s.id) } },
   // D92: subjects are Cast characters — Generate's Tree prompt with a subject card linked to the profile (its reference set and LoRA follow)
   { id: 'story.cast.useAsSubject', scope: 'story', label: 'Use as a subject in a new picture', icon: UserRoundPlus, placement: ['inspector', 'context'], when: () => !!profile() && profile()!.cls !== 'place',
     hint: "World › Sketches' make column, with it as a linked subject",
@@ -729,11 +711,10 @@ export function rowMenu(kind: NonNullable<ReturnType<typeof selected>>['kind'], 
   useStory.getState().select({ kind, id })
   const items: ({ cmd: string; label?: string } | 'sep')[] = []
   if (kind === 'style') items.push({ cmd: 'story.world.styleSample' }, { cmd: 'story.world.openStyleGroup' }, 'sep', { cmd: 'story.world.defaultStyle' })
-  if (kind === 'beat') items.push({ cmd: 'story.world.beatUp' }, { cmd: 'story.world.beatDown' }, { cmd: 'story.world.beatToNode' }, { cmd: 'story.world.flowFromSpine' })
   if (kind === 'entry') items.push({ cmd: 'story.world.entryPicture' }, { cmd: 'story.world.entryEarlier' }, { cmd: 'story.world.entryLater' }, 'sep')   // D92
   if (kind === 'panel') { items.push({ cmd: 'story.world.applyPanel' }, { cmd: 'story.world.renamePanel' }, 'sep', { cmd: 'story.world.remove', label: 'Delete…' }); return items }
   items.push(kind === 'entry' ? { cmd: 'story.world.remove', label: 'Remove from the library' } : { cmd: 'story.world.remove' }, 'sep',
-    kind === 'style' ? { cmd: 'story.world.addStyle' } : kind === 'beat' ? { cmd: 'story.world.addBeat' } : kind === 'entry' ? { cmd: 'story.world.addEntry' } : { cmd: 'story.world.addVariable' })   // D90 (01 §11.3): Add … where its row is
+    kind === 'style' ? { cmd: 'story.world.addStyle' } : kind === 'entry' ? { cmd: 'story.world.addEntry' } : { cmd: 'story.world.addVariable' })   // D90 (01 §11.3): Add … where its row is
   return items
 }
 

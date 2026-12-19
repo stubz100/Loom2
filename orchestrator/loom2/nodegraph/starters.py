@@ -20,7 +20,7 @@ from .compile import fingerprints
 from .kinds import KINDS, PICTURE_TO_CLIP_EXCLUDED, Ctx, OTHER_PASSES, rel
 from .model import Graph, Node, Ref, Take, Value
 
-Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth"]
+Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth", "speaking"]   # D263: speaking
 STARTER_OF_METHOD: dict[str | None, Starter] = {"one_pass": "one_pass", "start_still": "from_still"}
 
 
@@ -300,6 +300,12 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             nodes.append(Node(id=own, kind="picture_asset", label="the picture it starts from", props={"asset_id": aid}))
         return own
 
+    if starter == "speaking":                                                    # D263 (proto04_UI UQ5): Process's Speaking as nodes
+        if not v.frame_asset_id:
+            raise ValueError("the shot has no still to speak — make one (Clay › Still) or give it one from the Bin")
+        nodes.append(Node(id="still", kind="picture_asset", label="the still", props={"asset_id": v.frame_asset_id}, at=[0.0, 0.0]))
+        nodes.append(Node(id="clip", kind="speaking", label="the shot speaking", props={"line": 1}, inputs={"start": Ref(node="still")}, at=[260.0, 0.0]))
+        return _fingerprinted(ctx, nodes, takes, held)
     if starter in ("from_keys", "from_keys_depth"):                              # KY3 (D246, D241): a clip made from the shot's keys
         nodes.extend(_from_keys(ws, ctx, v, settings, words, entry, depth=starter == "from_keys_depth"))
         return _fingerprinted(ctx, nodes, takes, held)

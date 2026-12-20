@@ -6987,23 +6987,32 @@ test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a stree
   await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
 })
 
-test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Project tab sets the length a new scene starts with; a new pick shows the Object tab again; the Shot tab holds the length and words, the Render tab the size, passes and still", async ({ page }) => {
+test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Bin tab lists the homes and their things (D268), Settings sets the length a new scene starts with; a new pick shows the Object tab again; the Shot tab holds the length and words, the Render tab the size, passes and still", async ({ page }) => {
   await clayShot(page, 'Properties')
   await section(page, 'scene')
   const props = page.locator('[data-testid="properties"][data-place="clay.scene"]')
   await expect(props).toHaveAttribute('data-tab', 'object')
-  await expect(props.locator('.props-tabs button')).toHaveText(['Object', 'Shot', 'Render', 'Project'])
+  await expect(props.locator('.props-tabs button')).toHaveText(['Object', 'Shot', 'Render', 'Bin'])
   await expect(props.locator('[data-testid="clay-inspector"] [data-testid="clay-selection-none"]')).toBeVisible()          // nothing picked: the scene's facts
   await page.locator('.outl-row[data-row="camera"]').first().click()
   await expect(props.locator('.sel-editor h4')).toContainText('Camera 1')
-  // the Project tab, picked by hand, stays while the pick does
-  await props.locator('.props-tabs button[data-tab="project"]').click()
-  await expect(props).toHaveAttribute('data-tab', 'project')
-  const def = props.locator('input[aria-label="new scenes (s)"]')
+  // D268: the Bin tab, picked by hand, stays while the pick does — its homes a tree, a count in brackets; a home unfolded lists its things
+  await props.locator('.props-tabs button[data-tab="bin"]').click()
+  await expect(props).toHaveAttribute('data-tab', 'bin')
+  const tree = props.locator('[data-testid="bin-panel"] [role="tree"]')
+  await expect(tree.locator('.bp-row').first()).toContainText(/\(\d+\)/)
+  await tree.locator('.bp-home[data-path="world"] > .bp-row').click()
+  await tree.locator('.bp-home[data-path="world/sketches"] > .bp-row').click()
+  await expect(tree.locator('.bp-home[data-path="world/sketches"] .bp-thing').first()).toBeVisible({ timeout: 15_000 })
+  await page.screenshot({ path: 'node_modules/.e2e/d268-bin-panel.png' })
+  // the length a new scene starts with: Settings' Project section (D268: once Properties' Project tab)
+  await page.locator('button[aria-label="app menu"]').click()
+  await page.locator('.menu button', { hasText: /^Settings…/ }).click()
+  const def = page.locator('.modal input[aria-label="new scenes (s)"]')
   await def.fill('7'); await def.press('Enter')
   await expect.poll(async () => (await api<{ scene_seconds: number }>('GET', '/project')).scene_seconds).toBe(7)
-  await expect(props.locator('[data-testid="project-props"]')).toContainText('fps')
-  await page.screenshot({ path: 'node_modules/.e2e/k9a-properties.png' })
+  await expect(page.locator('.modal [data-testid="project-props"]')).toContainText('fps')
+  await page.locator('.modal-backdrop').click({ position: { x: 4, y: 4 } })
   // a new pick (the scene itself) shows the Object tab again
   await page.locator('.outl-row[data-row="stage"]').click()
   await expect(props).toHaveAttribute('data-tab', 'object')
@@ -7039,7 +7048,7 @@ test("World's forms in Properties (K9c, D217 · proto03 19 §9): Make's form and
   // a picked creation: the Asset tab; Back to … lets it go
   await page.locator(".w-tile").first().click()                                                                  // the hero, in its bin
   await expect(props).toHaveAttribute('data-tab', 'asset')
-  await expect(props.locator('.props-tabs button')).toHaveText(['Entity', 'Asset', 'Project'])
+  await expect(props.locator('.props-tabs button')).toHaveText(['Entity', 'Asset', 'Bin'])
   await props.locator('button', { hasText: `Back to ${name}` }).click()
   await expect(props).toHaveAttribute('data-tab', 'entity')
   // Clay's Build: the builder is the Entity tab

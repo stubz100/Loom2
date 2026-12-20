@@ -32,23 +32,22 @@ describe('K9a: the tab shown (D217)', () => {
 })
 
 describe('K9a: Properties', () => {
-  it('draws the tabs with the Project tab last, the active one\'s body, and switches on a click and on a new pick', () => {
+  it('draws the tabs with the Bin tab last (D268: the Project tab\'s facts are Settings\'), the active one\'s body, and switches on a click and on a new pick', () => {
     useSession.setState({ project: { open: true, name: 'Followed', path: 'F:/p', format: { width: 1920, height: 1080, fps: 24, default_tier: 'draft' }, size_cap_gb: 100, free_space_gb: 50, scene_seconds: 5 } } as never)
     const tabs = [{ id: 'object' as const, body: <Pane testId="clay-inspector">the cube</Pane> }]
     const root = mount(<Properties place="t1" tabs={tabs} pick={{ tab: 'object', key: 'cube' }} />)
     const buttons = () => [...host!.querySelectorAll<HTMLButtonElement>('.props-tabs button')]
-    expect(buttons().map((b) => b.dataset.tab)).toEqual(['object', 'project'])
+    expect(buttons().map((b) => b.dataset.tab)).toEqual(['object', 'bin'])
     expect(host!.querySelector('[data-testid="clay-inspector"]')!.textContent).toBe('the cube')
     expect(host!.querySelector('[data-testid="clay-inspector"]')!.tagName).toBe('DIV')                       // a pane inside Properties
     act(() => buttons()[1].click())
-    expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('project')
-    expect(host!.querySelector('[data-testid="project-props"]')!.textContent).toContain('1920×1080 · 24 fps')
+    expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('bin')
     act(() => root.render(<Properties place="t1" tabs={tabs} pick={{ tab: 'object', key: 'cube' }} />))
-    expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('project')        // the same pick: kept
+    expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('bin')            // the same pick: kept
     act(() => root.render(<Properties place="t1" tabs={tabs} pick={{ tab: 'object', key: 'camera' }} />))
     expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('object')         // a new pick: its tab
   })
-  it('an inspector outside Properties is its own column; with no project, no Project tab and no tab row for one tab', () => {
+  it('an inspector outside Properties is its own column; with no project, no Bin tab and no tab row for one tab', () => {
     mount(<><Pane className="d-insp" testId="draft-inspector">x</Pane><Properties place="t2" tabs={[{ id: 'node', body: <Pane testId="n">n</Pane> }]} /></>)
     const alone = host!.querySelector('[data-testid="draft-inspector"]')!
     expect(alone.tagName).toBe('ASIDE')
@@ -59,14 +58,14 @@ describe('K9a: Properties', () => {
 })
 
 describe('Properties with nothing of its own (the author, 2026-12-18)', () => {
-  it('says nothing is selected — the project\'s facts only on its tab, picked by hand', () => {
+  it('says nothing is selected — the Bin only on its tab, picked by hand (D268)', () => {
     useSession.setState({ project: { open: true, name: 'Followed', path: 'F:/p', format: { width: 1920, height: 1080, fps: 24, default_tier: 'draft' }, size_cap_gb: 100, free_space_gb: 50, scene_seconds: 5 } } as never)
     mount(<Properties place="t-bare" tabs={[]} />)
     expect(host!.querySelector('[data-testid="props-nothing"]')?.textContent).toBe('Nothing selected.')
-    expect(host!.querySelector('[data-testid="project-props"]')).toBeNull()
-    const tab = host!.querySelector<HTMLButtonElement>('.props-tabs button[data-tab="project"]')!
+    const tab = host!.querySelector<HTMLButtonElement>('.props-tabs button[data-tab="bin"]')!
     expect(tab.getAttribute('aria-selected')).toBe('false')
+    expect(host!.querySelector('.props-tabs button[data-tab="project"]')).toBeNull()                       // the project's facts are Settings'
     act(() => tab.click())
-    expect(host!.querySelector('[data-testid="project-props"]')).not.toBeNull()
+    expect(host!.querySelector('[data-testid="properties"]')!.getAttribute('data-tab')).toBe('bin')
   })
 })

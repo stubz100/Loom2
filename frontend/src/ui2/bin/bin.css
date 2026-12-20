@@ -49,3 +49,22 @@
 .b-grid.bin-grid { display: block; padding: 0; }
 .b-node.drop-over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .bin-bar .meta.picking { color: var(--fg); display: inline-flex; align-items: center; gap: 6px; }   /* a pick from a panel (was in catalogue.css) */
+
+/* D268: the Bin in Properties — a tree (chevrons, a guide line down each unfolded home), a home's count in brackets, its things as rows
+   with a small thumbnail */
+.bin-panel { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.bp-search { width: 100%; }
+.bp-tree { display: flex; flex-direction: column; font-size: 12px; overflow: auto; min-height: 0; }
+.bp-row { display: flex; align-items: center; gap: 3px; padding: 2px 4px; border-radius: 4px; cursor: pointer; min-width: 0; }
+.bp-row:hover, .bp-thing:hover { background: var(--bg3); }
+.bp-chev { width: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--fg3); }
+.bp-folder { color: var(--fg3); flex: none; }
+.bp-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-n { color: var(--fg3); font-variant-numeric: tabular-nums; }
+.bp-kids { border-left: 1px solid var(--line); padding-left: 4px; display: flex; flex-direction: column; }
+.bp-thing { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: grab; min-width: 0; }
+.bp-thing.picked { background: var(--bg3); outline: 1px solid var(--accent); }
+.bp-thumb { width: 28px; height: 20px; object-fit: cover; border-radius: 3px; background: var(--media-bg); flex: none; }
+.bp-audio { display: inline-flex; align-items: center; justify-content: center; color: var(--fg2); }
+.bp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg2); }
+.bp-more { align-self: flex-start; font-size: 11px; padding: 2px 4px; }

@@ -1,4 +1,5 @@
 import { KeyboardSettings } from './KeyboardSettings'
+import { ProjectTab } from './Properties'
 import { Help } from './Help'
 import { Fragment, useState } from 'react'
 import type { Settings } from '../api/types'
@@ -46,6 +47,8 @@ export function SettingsModal() {
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="head">Settings<span className="spacer" /><span className="badge">{draft.variant} variant · read-only (D26)</span></div>
         <div className="body form">
+          {s.project?.open && <><h4 id="settings-project">Project <Help text="The open project's own facts (D268: once Properties' Project tab) — its format, the length a new scene starts with (kept as you leave the field, apart from Save), its size cap and its folder." /></h4>
+            <div style={{ gridColumn: '1 / -1' }}><ProjectTab /></div></>}
           <h4>Weights</h4>
           <label>Models root <Help text={"ComfyUI layout: diffusion_models/, text_encoders/, vae/, loras/… (D1)"} /></label><input type="text" value={draft.models_root} onChange={(e) => set({ models_root: e.target.value })} />
           <label>Mounted trees <Help text={"Read-only ComfyUI model trees, `;` separated (the D:\\comfyui backup)"} /></label><input type="text" aria-label="mounted trees" {...listProps('trees')} />

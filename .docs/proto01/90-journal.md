@@ -20748,3 +20748,18 @@ The author: "Carry on" (2ad85d96 pushed: WD1).
 - **Tests:** Vitest 1011, lint and build clean; full e2e 149/150 — *Assemble in Episode* once (GET a cut's tracks → 500 CutError, the
   cut sidecar under load), passing alone; nothing of this round touches the cut. No GPU job.
 
+## 2026-12-20 14:32 — D268: the Bin in Properties, the project's facts in Settings
+
+The author (2026-12-20): Properties' Project tab held one setting (the length of new scenes) — move it to Settings and put the Bin there,
+as a tree with small thumbnails, the counts in brackets next to the names (*World (12)*). Recorded as D268 before the work.
+
+- **Properties' last tab is Bin** (`ui2/bin/BinPanel.tsx`) in every place, in place of Project: the homes as a tree — chevrons, a guide
+  line down each unfolded home, *Name (count)*; a home unfolded lists its own things (40 at a time, *more…*) as rows with a 28×20 thumbnail
+  and the thing's role or words; a click picks it for the Bin's verbs, the right-click is the one menu per kind (WD1), a double-click the
+  place's likely verb, a drag takes it where it is used. Its own folds and lists (the Bin layer's tree is not moved); the homes unfolded read
+  their things again when the tree does; a *find a home* filter on top. The Bin layer and the Dock's drawer stay.
+- **Settings' Project section** (first, while a project is open): the project's name, format, the length new scenes start with (kept as the
+  field is left), its size cap and folder — the old tab's body (`ProjectTab`).
+- **Tests:** Vitest 1011 (Properties' tests read the Bin tab), lint and build clean; e2e 150/150 (the Properties scenario unfolds World ›
+  Sketches in the Bin tab and sets the new-scene length in Settings). No GPU job.
+

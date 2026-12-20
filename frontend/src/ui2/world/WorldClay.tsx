@@ -2,7 +2,8 @@
 // the header: a character's Figure (the body fitted to the A-pose, the shell), Skeleton (the rigging screen, D190), Poses (its own poses,
 // made on the bench) and the bench's own things; a prop's Model; a place's Set. Moved whole from Clay's Library (C0, D181), which keeps the
 // animations. The centre is the bench — the entity alone on a floor in Clay's own engine (D142's bench stage) — or the skeleton screen;
-// an entity with nothing to stand on a bench yet shows its bin, and so does a place's Set (its bench is made when asked for, D142).
+// an entity with nothing to stand on a bench yet shows its bin. D270: Set, Model and Figure draw the bench as a look (the viewport only); the
+// Bench tab is gone — the line-up keeps the full stage.
 import { Pane } from '../../frame/Properties'
 import { lazy, Suspense, useEffect } from 'react'
 import { http, unwrap } from '../../api/client'
@@ -19,6 +20,8 @@ import { benchShown, CLAY_TABS, useWorld } from './worldStore'
 const ClayColumn = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: ({ tab }: { tab: string }) => <m.ClayColumn tab={tab} /> })))
 const ClayStrip = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Strip })))
 const ClayStage = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.Stage })))
+const StageLook = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.StageLook })))   // D270: the 3D view of Set, Model, Figure
+const LookFold = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.LookFold })))
 const SelectionInspector = lazy(() => import('../../suites/stage/StageParts').then((m) => ({ default: m.SelectionInspector })))
 const SkeletonBench = lazy(() => import('../../suites/stage/SkeletonBench'))
 const SkeletonParts = lazy(() => import('../../suites/stage/SkeletonBench').then((m) => ({ default: m.SkeletonParts })))
@@ -117,7 +120,8 @@ export function WorldClayColumn() {
   const { p, v } = useEntity()
   if (!p || !v) return <span className="hint">Pick or make one in the header.</span>
   if (tab === 'skeleton' && p.cls === 'character') return <Part label="The skeleton panel" fallback={<div className="w-empty">Loading…</div>}><RigPanel /></Part>
-  if (tab === 'poses' || tab === 'bench') return <Suspense fallback={null}><ClayColumn tab={tab === 'poses' ? 'motion' : 'scene'} /></Suspense>
+  if (tab === 'poses' || tab === 'bench') return <Suspense fallback={null}><ClayColumn tab={tab === 'poses' ? 'motion' : 'scene'} /></Suspense>   // 'bench': the line-up's
+  if (tab === 'build' && benchShown(p, v, tab)) return <Suspense fallback={null}><LookFold /></Suspense>                // D270: the 3D view's settings
   return null
 }
 
@@ -129,10 +133,13 @@ export function WorldClayCentre({ empty }: { empty: React.ReactNode }) {
   const { p, v } = useEntity()
   const can = benchShown(p, v, tab)
   const key = p && v ? `${p.id}/${v.id}` : null
+  const camKey = p?.cls === 'place' ? JSON.stringify(v?.place_set?.sources[0]?.camera ?? null) : ''   // D270: the set built again moves the look's camera
   useEffect(() => { if (tab !== 'skeleton' && !lineup && can) void useWorld.getState().ensureBench() }, [key, tab, lineup, can])
+  useEffect(() => { if (camKey && tab === 'build' && !lineup && can) void useWorld.getState().ensureBench(true) }, [camKey])   // eslint-disable-line react-hooks/exhaustive-deps
   if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" fallback={<div className="w-empty">Loading the bench…</div>}><div className="w-skeleton" data-testid="world-skeleton"><SkeletonBench /></div><Suspense fallback={null}><ClayPickReporter skeleton /></Suspense></Part>
   if (!lineup && !can) return <>{empty}</>
-  if (!lineup && benchFor !== key) return <div className="w-empty">Opening the bench…</div>
+  if (!lineup && benchFor !== key) return <div className="w-empty">Opening the 3D view…</div>
+  if (!lineup && tab === 'build') return <Suspense fallback={<div className="w-empty">Loading the 3D view…</div>}><div className="w-edit-stage w-look" data-testid="world-clay"><StageLook /></div></Suspense>   // D270: a look, not a second scene editor
   return <Suspense fallback={<div className="w-empty">Loading Clay…</div>}><div className="strip w-edit-strip"><ClayStrip /></div><div className="w-edit-stage" data-testid="world-clay" data-lineup={lineup || undefined}><ClayStage /></div><ClayPickReporter skeleton={false} /></Suspense>
 }
 

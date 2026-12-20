@@ -22,10 +22,11 @@ describe('RS1: the place', () => {
     expect(placeOfHash('#world/place/prf_2/v1/clay/nonsense')).toMatchObject({ clay: 'build' })
     expect(placeOfHash('#world/character/prf_1/v1')).toEqual({ rail: 'character', entity: 'prf_1', version: 'v1' })
   })
-  it('a character has Figure · Skeleton · Poses · Bench; a prop Model · Bench; a place Set · Bench', () => {
-    expect(CLAY_TABS.character.map((t) => `${t.id}:${t.label}`)).toEqual(['build:Figure', 'skeleton:Skeleton', 'poses:Poses', 'bench:Bench'])
-    expect(CLAY_TABS.prop.map((t) => t.label)).toEqual(['Model', 'Bench'])
-    expect(CLAY_TABS.place.map((t) => t.label)).toEqual(['Set', 'Bench'])
+  it('a character has Figure · Skeleton · Poses; a prop Model; a place Set — no Bench tab (D270: each draws its thing in 3D)', () => {
+    expect(CLAY_TABS.character.map((t) => `${t.id}:${t.label}`)).toEqual(['build:Figure', 'skeleton:Skeleton', 'poses:Poses'])
+    expect(CLAY_TABS.prop.map((t) => t.label)).toEqual(['Model'])
+    expect(CLAY_TABS.place.map((t) => t.label)).toEqual(['Set'])
+    expect(placeOfHash('#world/place/prf_2/v1/clay/bench')).toMatchObject({ clay: 'build' })                 // an old Bench link: the 3D view
   })
   it('a character always stands on a bench; a prop with its model; a place with its set', () => {
     expect(benchable({ cls: 'character' }, v())).toBe(true)
@@ -33,7 +34,7 @@ describe('RS1: the place', () => {
     expect([benchable({ cls: 'place' }, v()), benchable({ cls: 'place' }, v({ place_set: { faces: [], sources: [] } as never }))]).toEqual([false, true])
     expect(benchable(undefined, undefined)).toBe(false)
     const set = v({ place_set: { faces: [], sources: [] } as never })
-    expect([benchShown({ cls: 'place' }, set, 'build'), benchShown({ cls: 'place' }, set, 'bench')]).toEqual([false, true])   // a place's bench only when asked for (D142)
+    expect([benchShown({ cls: 'place' }, set, 'build'), benchShown({ cls: 'place' }, set, 'bench')]).toEqual([true, true])   // D270: a place's Set draws its set
     expect([benchShown({ cls: 'character' }, v(), 'build'), benchShown({ cls: 'character' }, v(), 'skeleton')]).toEqual([true, false])
   })
 })

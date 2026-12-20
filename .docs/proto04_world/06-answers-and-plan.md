@@ -1,0 +1,45 @@
+# 06 · The author's answers and the plan they leave
+
+The author, 2026-12-20: *"I like your proposal, we should implement this"*, with two rules and the answers to PQ1–PQ8.
+
+## The two rules (D269)
+
+1. **No baked settings and no model inference under one button.** Whatever is built is fully customisable, and every one of its settings is
+   reachable from a collapsible stack (a run form, a rack, a fold in Properties).
+2. **Tools only, no premade solutions.** loom2 is a tool for a wide variety of projects, not a way to make one thing with one click.
+
+They strike from 04: kits (§2.3), the one-click *Make a place from these…* (§2.8), and any verb that chains model runs without showing each
+run's settings.
+
+## The answers
+
+| Q | Answer | Decision |
+| --- | --- | --- |
+| PQ1 | (a) the 3D view in Set and Model; the Bench tab goes | D270 (changes D142) |
+| PQ2 | a place is background only; what stands in it is a prop (inanimate: a bench, a car, a signpost) or a character (animate) | D271 — 04 §2.7 (a place's dressing) dropped |
+| PQ3 | (b) the tools on the left, Properties on the right | D272 |
+| PQ4 | no kits until PW0–PW6 are done | D273 |
+| PQ5 | the recommended order (colour → picture tiled → projected → words by Fill), rules 1 and 2 applying | D273 |
+| PQ6 | spike every candidate model, one GPU run at a time | D274 |
+| PQ7 | ground with shape, paths and a sky in scope | D273 |
+| PQ8 | a place's own Make; its pictures edited and adjusted in Edit before they are modelled; a whole place may be several 3D pieces assembled as one | D273 |
+
+## The plan
+
+| Wave | What | Settings (rule 1) |
+| --- | --- | --- |
+| **PW0** | a place's Set and a prop's Model draw the thing in 3D in their centre (orbit, frame, a figure for scale, look through the set picture's camera, the picture over it); the Bench tab goes; a place's Make in a place's words; *Lay a starter* a plain button; Sets ＋ lists only places with a set; a place's picture opens in Edit from its tile (edited before it is built) | the view's own: the figure on/off and its height, the overlay's opacity |
+| **PW1** | Clay's left column: the tools — a library of things to add (World, blocks, the Bin, lights) beside the outliner, and the arranging tools: drop onto the surface under the mouse, to the floor, snap, align, distribute, repeat (a row, a grid, along a path — live), duplicate, group | snap's step and angle, repeat's count, spacing, axis and jitter, align's reference — in Properties |
+| **PW2** | materials on any face: colour → a Bin picture tiled → projected from a camera (the set builder's bake) → words painted by Fill | the tile's scale, offset and rotation; the projection's camera, blend and the faces it reaches; Fill's model, words and every run setting (its run form) |
+| **PW3** | a place of several pieces: a place version holds more than one piece (built sets, reliefs, meshes) placed relative to each other, laid into a shot as one background | each piece's transform and its own build settings |
+| **PW4** | ground with shape (a heightfield from the picture's depth, or shaped by hand with its parameters), paths drawn on the ground, a sky dome from a picture, scatter of props (not only characters) | the heightfield's source, strength, resolution, seed; a path's width and material; the sky's picture, rotation, haze; the scatter's every setting |
+| **PW5** | spikes E-W1 (a place from a picture or a panorama) and E-W2 (a model's texture from several pictures) — every candidate, one GPU run at a time, licences first | each candidate's settings recorded in the journal |
+| later | kits (PQ4), once PW0–PW5 are done | |
+
+Each wave closes with its offline tests, Vitest, the e2e and the screenshots for the author; a wave with a GPU path closes with its rig
+(rule 1 of CLAUDE.md, one job at a time).
+
+## Status
+
+**2026-12-20 17:58:** PW0 built (journal 2026-12-20 17:58) — screenshots [50](img/50-pw0-place-set-3d.png), [51](img/51-pw0-prop-model-3d.png),
+[52](img/52-pw0-character-figure-3d.png) (taken before the look's edit toolbar was hidden). Next: PW1, the tools on Clay's left.

@@ -709,7 +709,7 @@ class StageStore:
     def _bench(self, profile: Any, version_id: str, size: dict[str, int] | None) -> tuple[Stage, bool]:
         for st in self.list():
             if st.purpose == "bench" and st.bound is not None and st.bound.profile_id == profile.id and st.bound.version == version_id:
-                return st, False
+                return self._picture_camera(st, profile, version_id)
         v = profile.version(version_id)
         objects, h = bench_objects(profile, v)
         d = max(1.2, h * 2.0)
@@ -722,6 +722,32 @@ class StageStore:
         check(st)
         self.save(st)
         return st, True
+
+    def _picture_camera(self, st: Stage, profile: Any, version_id: str) -> tuple[Stage, bool]:
+        """D270: a place's bench is its Set tab's 3D view — it looks through the set picture's camera as the set has it now (built again,
+        refitted, or a picture found after a starter was laid), not as it was when the bench was made; the author's other cameras stay.
+        (stage, changed)."""
+        if profile.cls != "place":
+            return st, False
+        v = profile.version(version_id)
+        if v.place_set is None or not v.place_set.sources:
+            return st, False
+        c = v.place_set.sources[0].camera
+        want = {"pos": list(c.pos), "target": list(c.target), "roll": c.roll, "focal_mm": c.focal_mm, "sensor_mm": c.sensor_mm}
+        cams = list(st.cameras)
+        at = next((i for i, x in enumerate(cams) if x.name == "The picture's camera"), None)
+        if at is not None:
+            cur = cams[at]
+            if all(getattr(cur, k) == want[k] for k in want):
+                return st, False
+            cams[at] = cur.model_copy(update=want)
+            st = st.model_copy(update={"cameras": cams, "revision": st.revision + 1})
+        else:
+            cam = StageCamera(id=new_id("cam"), name="The picture's camera", **want)
+            st = st.model_copy(update={"cameras": [cam, *cams], "active_camera": cam.id, "revision": st.revision + 1})
+        check(st)
+        self.save(st)
+        return self.get(st.id) or st, True
 
     def scene_stage(self, name: str, place: Any = None, size: dict[str, int] | None = None) -> Stage:
         """U2 (D157, G12): a new scene's stage — the World place's built set (its current version's) seen from the camera its picture was

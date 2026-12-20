@@ -2548,7 +2548,7 @@ test('AN1 step 5 (D95): the Clay level adds an image plane from the Bin, renames
   await expect(page.locator('[data-testid="world-sketches"] .gen-source')).toHaveCount(0)                  // World's Make is the prompt's alone
 })
 
-test("the bench and a prop's height (D142, CW4): Bench ▶ opens Clay for the character, bound, with its chip and the way back; a prop's height is read from its name, edited in Cast, and its model stands at it on its bench beside a 1.75 m figure (World’s Sheet, B2a)", async ({ page }) => {
+test("the 3D view and a prop's height (D142 → D270, CW4): a character's Figure draws it in 3D in the centre, bound, the view's own settings on the left, no Bench tab; a prop's height is read from its name, edited in Cast, and its model stands at it on its bench beside a 1.75 m figure (World’s Sheet, B2a)", async ({ page }) => {
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
   type V = { id: string; height_m: number | null; model_asset_id: string | null }
@@ -2557,11 +2557,10 @@ test("the bench and a prop's height (D142, CW4): Bench ▶ opens Clay for the ch
   const mara = await api<ProfileLite>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', appearance: 'a fisher' })
   await api('PATCH', `/story/profiles/${mara.id}`, { revision: 0, versions: [{ id: 'v1', body: { height_m: 1.62 } }] })
   await openLibrary(page, 'character', mara.id)
-  await page.locator('.cast-body button', { hasText: /^Bench/ }).first().click()
-  await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })   // the bench, in World's Clay (RS1)
-  await expect(page.locator('[data-testid="world-clay-tabs"] button.active')).toHaveText('Bench')
-  await expect(page.locator('[data-testid="world-layer"] .w-left .anim-column #anim-sec-scene')).toBeVisible()   // RS1: the bench's own column, and its Inspector
-  await expect(page.locator('[data-testid="world-clay-inspector"]')).toBeVisible()
+  await expect(page.locator('[data-testid="world-clay"] [data-testid="stage-look"] canvas').first()).toBeVisible({ timeout: 20_000 })   // D270: the Figure tab's own 3D view
+  await expect(page.locator('[data-testid="world-clay-tabs"] button')).toHaveText(['Figure', 'Skeleton', 'Poses'])                     // no Bench tab
+  await expect(page.locator('[data-testid="look-fold"]')).toBeVisible()                                                                // the view's settings, on the left
+  await expect(page.locator('[data-testid="world-layer"] .w-left #anim-sec-scene')).toHaveCount(0)                                     // no scene editor here
   const benches = async () => (await api<{ items: StageLite[] }>('GET', '/stages?purpose=bench')).items
   await expect.poll(async () => (await benches()).some((b) => b.bound?.profile_id === mara.id), { timeout: 10_000 }).toBe(true)
   const bench = (await benches()).find((b) => b.bound?.profile_id === mara.id)!
@@ -2569,7 +2568,6 @@ test("the bench and a prop's height (D142, CW4): Bench ▶ opens Clay for the ch
   expect(bench.objects[0].body?.height_m).toBe(1.62)
   expect((await api<{ items: StageLite[] }>('GET', '/stages')).items.map((s) => s.id)).not.toContain(bench.id)          // out of the stage list
   await page.screenshot({ path: 'node_modules/.e2e/cw3-bench.png' })
-  await clayTab(page, 'Figure')
   await expect(page.locator('[data-testid="world-clay-builder"]')).toBeVisible()
   // CW4: a prop's height — read from its name, edited in Cast; its bench stands the model at it
   const cup = await api<ProfileLite>('POST', '/story/profiles', { name: `Grandma cup ${tag}`, cls: 'prop' })
@@ -2581,8 +2579,7 @@ test("the bench and a prop's height (D142, CW4): Bench ▶ opens Clay for the ch
   await expect(h).toHaveValue('0.1')
   await h.fill('0.12'); await h.press('Enter')
   await expect.poll(async () => (await api<ProfileLite>('GET', `/story/profiles/${cup.id}`)).versions[0].height_m, { timeout: 10_000 }).toBe(0.12)
-  await page.locator('.prop-model button', { hasText: /^Bench/ }).click()
-  await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('[data-testid="world-clay"] [data-testid="stage-look"] canvas').first()).toBeVisible({ timeout: 20_000 })   // D270: the Model tab draws the model
   const pb = (await benches()).find((b) => b.bound?.profile_id === cup.id)!
   expect(pb.objects.map((o) => o.kind)).toEqual(['mesh', 'mannequin'])
   expect(pb.objects[0].height_m).toBe(0.12)
@@ -2711,9 +2708,8 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   await sec.locator('[data-testid="set-words"] button.link').click()
   await expect(sec.locator('[data-testid="set-words"] [data-word="clean"] textarea')).toHaveValue(/^Remove \{what\}/)
   await page.screenshot({ path: 'node_modules/.e2e/rs2c-set-forms.png' })
-  // Bench ▶: Clay on the set, bound to the place, from the picture's camera
-  await sec.locator('button', { hasText: /^Bench/ }).click()
-  await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })   // Clay on the set, in World's Clay (RS1)
+  // D270: the Set tab draws the set in its centre, bound to the place, from the picture's camera (the Bench tab gone)
+  await expect(page.locator('[data-testid="world-clay"] [data-testid="stage-look"] canvas').first()).toBeVisible({ timeout: 20_000 })
   type StageLite = { bound: { profile_id: string } | null; objects: { kind: string; preset: string | null; profile_id: string | null; place_set: PS | null }[]; cameras: { pos: number[] }[] }
   const bench = (await api<{ items: StageLite[] }>('GET', '/stages?purpose=bench')).items.find((b) => b.bound?.profile_id === place.id)!
   expect(bench.objects[0]).toMatchObject({ kind: 'set', preset: 'built', profile_id: place.id })
@@ -6960,7 +6956,7 @@ test("a set's blocks (K8d, D215 · proto03 18 §4.2): Add a block › a wall mak
   await expect(sec.locator('fieldset.set-layout .set-kind button').first()).toBeEnabled()
 })
 
-test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a street of blocks from Lay a starter ›; its faces baked blank, every texel the Fill's; Fill ▶ paints each whole; Bench ▶ opens Clay on it", async ({ page }) => {
+test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a street of blocks from its starter button; its faces baked blank, every texel the Fill's; Fill ▶ paints each whole; the Set tab draws it in 3D (D270)", async ({ page }) => {
   test.setTimeout(180_000)
   const tag = Date.now().toString(36)
   type Face = { id: string; baked_asset_id: string | null; texture_asset_id: string | null; seen: number | null; bad: number | null; filled: boolean }
@@ -6970,8 +6966,7 @@ test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a stree
   const ps = async () => (await api<ProfileLite>('GET', `/story/profiles/${place.id}`)).versions[0].place_set
   await openLibrary(page, 'place', place.id)
   const sec = page.locator('section.place-set')
-  await sec.locator('button[aria-label="Lay a starter"]').click()
-  await page.locator('.ctx-menu button.item', { hasText: 'A street' }).click()
+  await sec.locator('.set-starter button', { hasText: /^A street/ }).click()                             // proto04_world WP17: a button in sight, not a menu
   await expect.poll(async () => (await ps())?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(6)
   const laid = (await ps())!
   expect([laid.kind, laid.sources.length, laid.blocks]).toEqual(['street', 0, null])                       // blocks laid from its kind, no picture
@@ -6982,9 +6977,8 @@ test("a starter street (K8d-2, D215 · Q9): a place with no picture lays a stree
   await sec.locator('button', { hasText: /^Fill what the picture never saw/ }).click()
   await expect.poll(async () => (await ps())?.faces.filter((f) => f.filled).length ?? 0, { timeout: 120_000 }).toBe(6)
   await page.screenshot({ path: 'node_modules/.e2e/k8d-starter.png' })
-  // Bench ▶: Clay on the street (its own camera: there is no picture's)
-  await sec.locator('button', { hasText: /^Bench/ }).click()
-  await expect(page.locator('[data-testid="world-clay"] canvas').first()).toBeVisible({ timeout: 20_000 })
+  // D270: the Set tab draws the street in its centre (its own camera: there is no picture's)
+  await expect(page.locator('[data-testid="world-clay"] [data-testid="stage-look"] canvas').first()).toBeVisible({ timeout: 20_000 })
 })
 
 test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Properties — the Object tab shows the scene's facts, a picked camera shows its editor; the Bin tab lists the homes and their things (D268), Settings sets the length a new scene starts with; a new pick shows the Object tab again; the Shot tab holds the length and words, the Render tab the size, passes and still", async ({ page }) => {
@@ -7093,8 +7087,7 @@ test("adjust last (K9f · proto03 19 §4): a set's Fill ▶ remembered — on an
   const v0 = async () => (await api<ProfileLite>('GET', `/story/profiles/${place.id}`)).versions[0]
   await openLibrary(page, 'place', place.id)
   const sec = page.locator('section.place-set')
-  await sec.locator('button[aria-label="Lay a starter"]').click()
-  await page.locator('.ctx-menu button.item', { hasText: 'A street' }).click()
+  await sec.locator('.set-starter button', { hasText: /^A street/ }).click()                             // proto04_world WP17: a button in sight, not a menu
   await expect.poll(async () => (await v0()).place_set?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBe(6)
   await expect(page.locator('[data-testid="adjust-last"]')).toHaveCount(0)                                   // nothing run yet
   await sec.locator('button', { hasText: /^Fill what the picture never saw/ }).click()

@@ -1353,7 +1353,7 @@ function LensReadout() {
 }
 
 // ------------------------------------------------------------------ Stage · the viewport
-function Viewport() {
+function Viewport({ look = false }: { look?: boolean } = {}) {
   const hostRef = useRef<HTMLDivElement>(null)
   const canvasHolderRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<StageEngine | null>(null)
@@ -1617,7 +1617,7 @@ function Viewport() {
         <Help text="Record: the scene through the shot's camera over its range, the editing chrome away. Record ▶ writes the animatic — the lit clay frame by frame on the CPU, a clip under the shot that the storyboard plays and Episode cuts until a performance replaces it. Capture a still opens the Still section: a picture of this frame by the model on its card (D186); the passes — clay, depth, pose, masks — are what the performances use." />
       </div>}
       {current && !rec && (tool === 'draw' || tool === 'erase') && <SketchBar />}
-      {current && !rec && <div className="gizmo-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+      {current && !rec && !look && <div className="gizmo-bar" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>{/* D270: a look has no edit tools */}
         <CommandRow ids={['stage.tool.select', 'stage.tool.move', 'stage.tool.rotate', 'stage.tool.scale', 'stage.tool.path', 'gap', 'stage.tool.draw', 'stage.tool.erase', 'gap', 'stage.snap', 'gap', 'stage.undo', 'stage.redo']} active={`stage.tool.${tool}`} />
         {snap && <span className="hint">snap</span>}
       </div>}
@@ -1652,6 +1652,32 @@ export function Stage() {
   if (!project?.open) return <div className="placeholder"><div><h2>Stage</h2>open or create a project to begin</div></div>
   if (!current) return <div className="placeholder"><div><h2>Stage</h2>a blocking in 3D: a set, figures, props and cameras at the project size<div className="quick-cards"><CommandButton id="stage.new" text label="New stage…" /></div></div></div>
   return <div className="stage-col"><Viewport /><Timeline /></div>   // D95 (AN1): the transport under the viewer, as at the Performance level
+}
+
+/** D270 (proto04_world PW0): the entity's 3D view in World › Clay's Set, Model and Figure tabs — the bench stage drawn as a look: the
+ *  viewport alone (orbit, frame, the camera pill), no edit strip and no timeline; the bench's own things are set from WorldLook's fold. */
+export function StageLook() {
+  const project = useSession((s) => s.project)
+  const current = useStage((s) => s.current)
+  if (!project?.open || !current) return <div className="w-empty">Opening the 3D view…</div>
+  return <div className="stage-col stage-look" data-testid="stage-look"><Viewport look /></div>
+}
+
+/** D270: the look's settings (D269: every one reachable) — the figure standing for scale (on, its height), the views. */
+export function LookFold() {
+  const fig = useStage((s) => s.current?.objects.find((o) => o.kind === 'mannequin' && o.name === '1.75 m for scale'))
+  const current = useStage((s) => s.current)
+  if (!current) return null
+  return (
+    <details className="look-fold" open data-testid="look-fold">
+      <summary>View <Help text="How the 3D view shows the thing: a figure beside it for scale, the camera to look through, everything framed. The view's own — nothing here changes the entity." /></summary>
+      {fig && <div className="kv"><span>figure for scale</span><span>
+        <label className="chk"><input type="checkbox" aria-label="the figure for scale" checked={fig.visible !== false} onChange={(e) => st().updateObject(fig.id, { visible: e.target.checked })} /> shown</label>
+        <NumField label="the figure's height (m)" min={0.3} max={3} step={0.05} digits={2} value={(fig.body?.height_m as number | undefined) ?? 1.75}
+          onCommit={(h) => { if (fig.body) st().updateObject(fig.id, { body: { ...fig.body, height_m: Math.max(0.3, Math.min(3, h)) } }) }} /> m</span></div>}
+      <div className="verbs"><CommandButton id="stage.view.camera" text label="Look through the camera" /><CommandButton id="stage.view.free" text /><CommandButton id="stage.frameAll" text /></div>
+    </details>
+  )
 }
 
 /** C2 (P9): the figure's floor path as numbers — each point's x · z typed, a point removed, the path cleared; in the viewport the points

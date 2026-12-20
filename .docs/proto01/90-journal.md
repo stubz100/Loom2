@@ -20763,3 +20763,44 @@ as a tree with small thumbnails, the counts in brackets next to the names (*Worl
 - **Tests:** Vitest 1011 (Properties' tests read the Bin tab), lint and build clean; e2e 150/150 (the Properties scenario unfolds World ›
   Sketches in the Bin tab and sets the new-scene length in Settings). No GPU job.
 
+## 2026-12-20 17:07 — proto04_world: a review of World's places, props and scene assembly
+
+The author (2026-12-20): places are "kind of empty"; why a full scene assembly in World (Bench); assembling clay scenes is hidden in
+right-click menus; how to make a scene (picture and 3D), how to texture 3D objects with pictures, the easiest way to complex scenes
+(a bookshop, a desert, a parking lot, a park bench). Written in `.docs/proto04_world` 00–05 with 21 screenshots (a throwaway Playwright walk
+on the e2e build, deleted).
+
+- **Findings WP1–WP20** (5 high, 10 medium, 5 low): the place's Set tab has no 3D view (its builder in a 380 px column, the centre *Nothing
+  made yet*), the prop's Model the same; the Bench is Clay's whole stage on the entity (D142) — the "scene assembly in World"; assembly's
+  verbs in right-click menus; the library eleven ＋ panels in a column; a place cannot keep furniture; things land at the centre (a drag onto
+  the floor only for three groups); no align, distribute or repeat; one block shape with no look; a picture can go only on a built set's
+  faces; every real-looking object a 4-minute Pixal3D job; scatter characters only; ground flat; no sky.
+- **Proposal, waves PW0–PW6:** the place's and prop's own 3D view and the bench as a look; an Assemble strip over the viewport (a library
+  shelf, drop onto the surface under the mouse, floor · snap · align · distribute · repeat · group) with the Scene section an outliner; kits
+  (parametric blocks: bookcase, counter, car, lamp post, tree …); a material on any face (colour, a Bin picture tiled, words painted by Fill,
+  a picture projected from a camera — the set builder's bake generalised); ground shape and paths, a sky, scatter of things; a place that
+  keeps its dressing; *Make a place from these…* on a selection of pictures. Spikes E-W1 (a surround place: Lyra 2.0 Apache, Matrix-3D MIT,
+  WorldGen Apache with a FLUX.1-dev caveat, DreamX-World MIT — mostly splats, which the stage does not draw) and E-W2 (a prop's texture
+  from several pictures: TRELLIS.2 MIT).
+- **Questions PQ1–PQ8** for the author (the bench, a place's furniture, where the tools live, the first kits, materials' order, the spikes,
+  ground and sky, a place's Make). Nothing built, nothing decided. No GPU job.
+
+## 2026-12-20 17:58 — proto04_world PW0: a place's Set and a prop's Model in 3D, the Bench tab gone (D269–D274)
+
+The author answered proto04_world (2026-12-20): two rules (D269: every setting reachable in a collapsible stack, no inference under one
+button; tools only, no premade solutions) and PQ1–PQ8 (D270–D274: the Bench goes, a place is background only, the tools on the left, the
+materials' order, ground and sky, a place's own Make with its pictures edited first, several pieces as one place, every model spiked one GPU
+run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-answers-and-plan.md` (PW0–PW5).
+
+- **PW0 built.** World › Clay's Set (a place), Model (a prop) and Figure (a character) draw the bench stage in their centre as a **look**
+  (`StageParts.StageLook`: the viewport alone — no edit toolbar, no timeline, no scene groups); the left column's *View* fold holds its
+  settings: the figure for scale (shown, its height), *Look through the camera*, *Free view*, *Frame everything*. The **Bench tab is gone**
+  (an old `…/clay/bench` link opens the 3D view); *Bench ▶* is *See it in 3D ▸* (the entity menu), its buttons gone from the builders; the
+  line-up keeps Clay's full stage. A place's bench now **follows its set picture's camera** (`StageStore._picture_camera`: refitted, built
+  again, or a picture after a starter — the camera updated, the stage's revision bumped; the author's other cameras kept), and World asks
+  again when the set's camera moves.
+- **A place's Make in a place's words:** *Make pictures of ‹place› ▶*, the run's words *at dusk, after the rain, lamps lit* (a prop: *scuffed,
+  wet with rain*); **the starters are buttons** (*A room · A corridor · A street · Open ground*) in place of a menu; **Edit the set picture ▸**
+  (D273: edited and adjusted in World › Edit before the set is built). WP18 was a misreading (corrected in the register).
+- **Tests:** offline 1224 (+1: `test_world_look_d270.py`), Vitest 1011, lint and build clean, e2e 150/150. No GPU job.
+

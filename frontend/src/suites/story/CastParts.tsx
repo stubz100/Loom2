@@ -37,7 +37,7 @@ export function PropModel({ p, v }: { p: Profile; v: Profile['versions'][number]
         <div className="prop-model-side">
           <span className={`hint${modelStale(v) ? ' warn' : ''}`} data-status>{status}</span>
           <MeshRunForm p={p} v={v} testId="model-run-form"><CommandButton id="story.cast.makeModel" text /></MeshRunForm>{/* RS2 (G2): the model's run form */}
-          <div className="verbs"><CommandButton id="story.cast.importModel" text /><CommandButton id="story.cast.clearModel" text /><CommandButton id="story.cast.bench" text /></div>
+          <div className="verbs"><CommandButton id="story.cast.importModel" text /><CommandButton id="story.cast.clearModel" text /></div>
           <div className="kv prop-height"><span>height</span>{/* CW4 (03 §4): the model scaled to it in Animate */}
             <span><input type="number" key={`h${v.id}${v.height_m ?? ''}`} defaultValue={v.height_m ?? ''} min={0.01} max={100} step={0.05} disabled={v.state !== 'open'} aria-label="the prop's height in metres" placeholder="1.0"
               onBlur={(e) => { const t = e.target.value.trim(), h = t ? Number(t) : null; if (h !== (v.height_m ?? null) && (h === null || h > 0)) sy().setSheet({ height_m: h }) }}

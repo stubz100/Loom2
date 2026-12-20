@@ -22,12 +22,11 @@ export const ONE: Record<ProfileClass, string> = { character: 'character', prop:
 /** RS1 (D197, proto02 01 §4.2): the parts of World's Clay mode — the entity's builder (a character's figure and shell, a prop's model, a
  *  place's set), a character's skeleton and its poses, and the bench's own things (its light, its camera). */
 export type ClayTab = 'build' | 'skeleton' | 'poses' | 'bench'
-const BENCH_TAB = { id: 'bench' as const, label: 'Bench', hint: "the bench's own things: its light, its camera" }
 export const CLAY_TABS: Record<ProfileClass, { id: ClayTab; label: string; hint: string }[]> = {
   character: [{ id: 'build', label: 'Figure', hint: 'its sizes, the fit to the A-pose, the shell' }, { id: 'skeleton', label: 'Skeleton', hint: "the body's joints on the A-pose and the shell, its hands, its feet & legs" },
-    { id: 'poses', label: 'Poses', hint: 'its own poses: pose the figure on the bench, pin what must stay, Save for the character' }, BENCH_TAB],
-  prop: [{ id: 'build', label: 'Model', hint: 'its 3D model and its height' }, BENCH_TAB],
-  place: [{ id: 'build', label: 'Set', hint: 'the set fitted from the set picture, its faces, its things, its life' }, BENCH_TAB],
+    { id: 'poses', label: 'Poses', hint: 'its own poses: pose the figure on the bench, pin what must stay, Save for the character' }],
+  prop: [{ id: 'build', label: 'Model', hint: 'its 3D model in the centre, its height' }],                     // D270: the Bench tab gone — the model is drawn here
+  place: [{ id: 'build', label: 'Set', hint: 'the set in 3D in the centre, fitted from the set picture: its faces, its things, its life' }],   // D270
 }
 const isTab = (x: string | undefined): x is ClayTab => x === 'build' || x === 'skeleton' || x === 'poses' || x === 'bench'
 const hasTab = (cls: ProfileClass, tab: ClayTab): boolean => CLAY_TABS[cls].some((t) => t.id === tab)
@@ -38,7 +37,7 @@ export function placeOfHash(hash: string): { rail: WorldRail | null; entity: str
   const [layer, rail, entity, version, mode, tab] = hash.replace(/^#/, '').split('/')
   if (layer !== 'world') return null
   const r = (['character', 'prop', 'place', 'look', 'sketches'] as const).find((x) => x === rail) ?? null
-  const clay: ClayTab | null = r && entity && mode === 'clay' ? (isTab(tab) ? tab : 'build') : null
+  const clay: ClayTab | null = r && entity && mode === 'clay' ? (isTab(tab) && tab !== 'bench' ? tab : 'build') : null   // D270: an old Bench link opens the 3D view (Set, Model, Figure)
   return { rail: r, entity: r ? entity || null : null, version: r && entity ? version || null : null, ...(clay ? { clay } : {}) }
 }
 
@@ -88,7 +87,7 @@ function clayPlace(tab: ClayTab): void {
 /** RS1: the bench is in Clay's centre — on every part but Skeleton, and not on a place's Set: a place's bench is made once from its
  *  picture's camera and kept (D142), so it is opened when asked for (Bench), not while the set is still being fitted. */
 export function benchShown(p: Pick<Profile, 'cls'> | undefined, v: { model_asset_id?: string | null; place_set?: unknown } | undefined, tab: ClayTab): boolean {
-  return tab !== 'skeleton' && benchable(p, v) && !(p!.cls === 'place' && tab === 'build')
+  return tab !== 'skeleton' && benchable(p, v)                               // D270: a place's Set draws its set too
 }
 
 interface WorldState {
@@ -104,7 +103,7 @@ interface WorldState {
   /** RS1: the entity's 3D — World on it, in Clay, on the part named (every old way into Clay's Library lands here). */
   openClay: (entity: string, version?: string | null, tab?: ClayTab) => void
   /** RS1: the bench stage of the entity shown opened in the stage store (made once and kept, D142), when it has something to stand on it. */
-  ensureBench: () => Promise<void>
+  ensureBench: (force?: boolean) => Promise<void>
   /** RS1 (CW5): the class's characters or props side by side at their sizes (the one shown first, twelve at most), on the bench. */
   openLineup: () => Promise<void>
   free: { id: string; home: string | null; name: string } | null        // B2a (D159): an edit of a picture that is no entity's (a sketch, a take, an import): it saves beside it
@@ -144,14 +143,14 @@ export const useWorld = create<WorldState>()((set, get) => ({
     if (st.profileId !== p.id || (version && st.versionId !== version) || get().rail !== p.cls) get().pick(p.id, version)
     get().setClayTab(hasTab(p.cls, tab) ? tab : 'build')
   },
-  ensureBench: async () => {
+  ensureBench: async (force = false) => {
     const st = useStory.getState(), p = st.profile(), v = st.version()
     if (get().mode !== 'clay' || get().clayTab === 'skeleton' || get().lineup) return
     if (!p || !v || !benchShown(p, v, get().clayTab)) { set({ benchFor: null }); return }
     const key = `${p.id}/${v.id}`
     const m = await import('../../suites/stage/stageStore')
     const cur = m.useStage.getState().current
-    if (get().benchFor === key && cur?.purpose === 'bench' && cur.bound?.profile_id === p.id) return
+    if (!force && get().benchFor === key && cur?.purpose === 'bench' && cur.bound?.profile_id === p.id) return   // D270: forced when the place's set moved its picture's camera
     set({ benchFor: null })
     if (!(await m.st().openBench(p.id, v.id, 'world', () => useWorld.getState().setClayTab('build')))) return
     const now = useStory.getState()

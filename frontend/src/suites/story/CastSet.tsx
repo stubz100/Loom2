@@ -93,14 +93,13 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
             </div>
           </fieldset>}
           {/* RS2b (D197 G2): each run under its form — the fit's, then the painting's */}
-          <SetFitForm p={p} v={v}>{!ps && <CommandButton id="cast.place.picture" text />}<CommandButton id="cast.place.build" text /></SetFitForm>
-          {!ps && <div className="verbs set-starter"><MenuButton label="Lay a starter" text items={() => [{ cmd: 'cast.place.starter.street' }, { cmd: 'cast.place.starter.room' }, { cmd: 'cast.place.starter.corridor' }, { cmd: 'cast.place.starter.ground' }]} />
-            <Help text="No picture yet? Lay a starter: the kind's blocks with no picture, their faces blank — name each face's material, then Fill ▶ paints it whole. Its blocks are moved and sized below." /></div>}
+          <SetFitForm p={p} v={v}>{!ps && <CommandButton id="cast.place.picture" text />}<CommandButton id="cast.place.editPicture" text /><CommandButton id="cast.place.build" text /></SetFitForm>{/* D273: the picture edited before it is modelled */}
+          {!ps && <div className="verbs set-starter"><span className="w-val">or lay one with no picture <Help text="Lay a kind's blocks with no picture, their faces blank — name each face's material, then Fill ▶ paints it whole. Its blocks are moved and sized below." /></span>
+            <CommandButton id="cast.place.starter.room" text /><CommandButton id="cast.place.starter.corridor" text /><CommandButton id="cast.place.starter.street" text /><CommandButton id="cast.place.starter.ground" text /></div>}{/* proto04_world WP17: in sight, not a menu */}
           {ps && <SetPaintForm p={p} v={v}><CommandButton id="cast.place.fill" text /></SetPaintForm>}
           <SetRack p={p} v={v} />{/* D235: the set's calculation */}
           <div className="verbs">
             <CommandButton id="cast.place.bake" text />
-            <CommandButton id="story.cast.bench" text />
             {ps && <CommandButton id="cast.place.clear" text />}
           </div>
         </div>

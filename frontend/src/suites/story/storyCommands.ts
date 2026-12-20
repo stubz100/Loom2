@@ -299,10 +299,10 @@ const cmds: Command[] = [
   { id: 'story.world.remove', scope: 'story', label: 'Remove', icon: Trash2, keys: 'Delete', placement: ['inspector', 'context'], when: () => !!selected(), danger: true, run: () => sy().removeSelected() },
   // SY1 · Cast
   // D142: Clay opened for the version (its bench); CW5: the line-up of what the board shows (or the ideas picked)
-  { id: 'story.cast.bench', scope: 'story', label: 'Bench ▶', icon: Hammer, placement: ['panel', 'inspector', 'context'],
-    hint: "Clay opened for this version: its figure (a prop: its model at its height beside a 1.75 m figure; a place: its set from the picture's camera) on a scene of its own, with all of Clay's tools",
+  { id: 'story.cast.bench', scope: 'story', label: 'See it in 3D ▸', icon: Hammer, placement: ['panel', 'inspector', 'context'],
+    hint: "World › Clay for this version: its figure, its model at its height beside a 1.75 m figure, or its set from the picture's camera — drawn in the centre (D270: the Bench tab is gone)",
     when: () => { const p = sy().profile(); const v = sy().version(); return !!p && !!v && (p.cls === 'character' || (p.cls === 'prop' && !!v.model_asset_id) || (p.cls === 'place' && !!v.place_set)) },
-    run: () => { const p = sy().profile(); if (p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, sy().versionId ?? p.current, 'bench')) } },   // RS1 (D197): the bench is World's Clay
+    run: () => { const p = sy().profile(); if (p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, sy().versionId ?? p.current, 'build')) } },   // RS1 (D197) → D270: the 3D view is the Clay tab's own
   { id: 'story.cast.lineup', scope: 'story', label: 'Line-up ▶', icon: Users, placement: ['panel', 'context'], hint: 'the characters and props shown, side by side at their sizes in Clay (twelve at most)',
     when: () => castLineup().length > 0, run: () => { const items = castLineup().map((p) => ({ profile_id: p.id })); void import('../stage/stageStore').then((m) => m.st().openLineup(items, backToBoard())) } },
   // D115: Expand lives in Image — the character as the subject, Full coverage pre-picked in the Poses section, Expand ▶ runs it
@@ -430,8 +430,14 @@ const cmds: Command[] = [
   { id: 'story.cast.clearModel', scope: 'story', label: 'Clear the 3D model', icon: X, placement: ['inspector', 'context'], when: () => !!version()?.model_asset_id,
     run: () => void sy().setModel(null) },
   // CW6 (proto01_UIcast 04 §3–6; D143): a place's set — its picture (the place empty), the fit, the bake, the Fill
-  { id: 'cast.place.picture', scope: 'story', label: 'Frame the set picture in Make ▸', icon: ImagePlus, hint: "Make's framing set to the set picture — the place empty, from eye level, its floor and walls in view; Give … a look ▶ makes the candidates",
+  { id: 'cast.place.picture', scope: 'story', label: 'Frame the set picture in Make ▸', icon: ImagePlus, hint: "Make's framing set to the set picture — the place empty, from eye level, its floor and walls in view; Make pictures of … ▶ makes the candidates",
     placement: ['panel', 'inspector', 'context'], when: () => isPlace(), run: () => frameRef('front') },
+  // proto04_world PQ8 (D273): the set picture edited and adjusted before it is modelled — cleaned, extended, its colour set — in World › Edit
+  { id: 'cast.place.editPicture', scope: 'story', label: 'Edit the set picture ▸', icon: Pencil, placement: ['panel'],
+    hint: "the set picture in World › Edit: clean it, extend it, set its colour before the set is built; Save puts the result in the place's bin — Use as the set picture there, then Build the set ▶",
+    when: () => isPlace() && !!version() && !!(version()!.anim_ref_asset_id ?? version()!.hero_asset_id),
+    run: () => { const v = version(); const id = v?.anim_ref_asset_id ?? v?.hero_asset_id; if (!id) return
+      void Promise.all([import('../../ui2/world/worldStore'), import('../edit/editorStore')]).then(([w, e]) => { w.useWorld.getState().setMode('edit'); void e.useEditor.getState().openFromAsset(id) }) } },
   { id: 'cast.place.build', scope: 'story', label: 'Build the set ▶', icon: Box, hint: "MoGe reads the set picture's depth: a room, a corridor, a street or open ground fitted to it, scaled by the camera's height, then the picture baked onto its faces",
     placement: ['panel', 'inspector', 'context'], when: () => isPlace() && !!version() && !!(version()!.anim_ref_asset_id ?? version()!.hero_asset_id) && !setBusy(),
     run: () => { const v = version(); const h = v?.place_set?.sources[0]?.camera.pos[1]; void import('./setBuilder').then((m) => m.buildSet(h ?? m.EYE_HEIGHT_M)) } },
@@ -453,7 +459,7 @@ const cmds: Command[] = [
     run: () => { const f = storyItem.face; if (f) void import('./setBuilder').then((m) => m.fillSet([f])) } },
   // K8d-2 (D215, Q9): a starter laid from a kind on a place with no set — blocks only, baked blank, its faces painted whole by Fill ▶
   ...(['street', 'room', 'corridor', 'ground'] as const).map((kind) => ({ id: `cast.place.starter.${kind}`, scope: 'story' as const,
-    label: kind === 'street' ? 'A street' : kind === 'room' ? 'A room' : kind === 'corridor' ? 'A corridor' : 'Open ground', icon: Plus, placement: ['panel', 'context'] as ['panel', 'context'],
+    label: kind === 'street' ? 'A street' : kind === 'room' ? 'A room' : kind === 'corridor' ? 'A corridor' : 'Open ground', icon: Plus, placement: ['panel'] as ['panel'],   // WP17: buttons in the Set builder
     when: () => isPlace() && !version()?.place_set && !setBusy(),
     hint: `a ${kind === 'ground' ? 'stretch of open ground' : kind} laid as blocks with no picture — its faces baked blank, so Fill ▶ paints each whole from its material's words (name them first); move and size its blocks below`,
     run: () => void import('./setBuilder').then((m) => m.layStarter(kind)) })),

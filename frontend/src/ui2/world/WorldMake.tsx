@@ -24,6 +24,9 @@ import { sheetWords } from './refWords'
 import '../../suites/generate/generate.css'
 import '../../suites/story/story.css'
 
+/** proto04_world WP13 (D273): this run's words, as the class speaks of itself. */
+const NOTE_EG: Record<string, string> = { character: 'soaked, hood up', prop: 'scuffed, wet with rain', place: 'at dusk, after the rain, lamps lit' }
+
 export function WorldMake() {
   const p = useStory((s) => s.profiles.find((x) => x.id === s.profileId))
   const vid = useStory((s) => s.versionId)
@@ -71,8 +74,8 @@ export function WorldMake() {
         : "The feet picture's own words: the shoes or boots, the heels, the hems, bare feet. The sheet and the references are not sent. Blank: the sheet's words about the feet, shown greyed."} /></span>
         <textarea rows={2} value={ownWords} aria-label={`${part} words`} disabled={!open} placeholder={fromSheet || (part === 'hand' ? 'long bony grey fingers with black claws' : 'black riding boots with a 5 cm heel')}
           onChange={(e) => useStory.getState().setSheet({ [partField]: e.target.value })} /></label>
-      : <label className="w-field"><span>this picture <Help text="Words for this run only, after the sheet above (soaked, hood up)." /></span>
-        <textarea rows={2} value={note} aria-label="this picture only" placeholder="soaked, hood up" onChange={(e) => setNote(e.target.value)} /></label>}
+      : <label className="w-field"><span>this picture <Help text={`Words for this run only, after the sheet above (${NOTE_EG[p.cls]}).`} /></span>
+        <textarea rows={2} value={note} aria-label="this picture only" placeholder={NOTE_EG[p.cls]} onChange={(e) => setNote(e.target.value)} /></label>}
       <div className="w-field"><span>framing <Help text="A chip fills the framing words; write your own instead. Nothing is queued here. An A-pose (or a prop's reference view, a place's set picture) is a switch: on, the next run makes that reference, 16:9, its pictures landing below the sheet to pick from. Its words may be edited and it stays on; click it again to turn it off. A set picture looks down the place (its set is fitted to the floor and the walls receding); the side a shot faces is painted in Clay's Library." /></span>
         <div className="w-framing"><div className="w-chips left">
           {FRAMINGS[p.cls].map((f) => <button key={f.id} className={active?.id === f.id ? 'active' : ''} aria-pressed={active?.id === f.id} onClick={() => { g.set({ ref_framing: null }); g.setTree({ ...f.tree, camera: { ...panel.tree.camera, ...(f.tree.camera ?? {}) } }) }}>{f.label}</button>)}
@@ -100,7 +103,7 @@ export function WorldMake() {
       <div className="w-foot">
         <button className="primary" disabled={!open} onClick={() => void run()}
           title={!open ? `${p.name} ${vid} is final — make a new version` : reference ? `${panel.count} ${reference.label} pictures of ${p.name}; they land below the sheet to pick from` : `${panel.count} pictures of ${p.name}; they land as its candidates`}>
-          {reference ? `Make ${p.name}'s ${reference.label} ▶` : `Give ${p.name} a look ▶`}{secs ? ` ≈ ${secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : ''}</button>
+          {reference ? `Make ${p.name}'s ${reference.label} ▶` : p.cls === 'place' ? `Make pictures of ${p.name} ▶` : `Give ${p.name} a look ▶`}{/* proto04_world WP13 (D273): a place's own words */}{secs ? ` ≈ ${secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : ''}</button>
         {pv?.estimate.refs_fit === 'spill' && <span className="spill" title="the references do not fit beside the model and run from shared memory">refs spill VRAM</span>}
       </div>
     </div>

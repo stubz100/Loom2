@@ -5,7 +5,7 @@
 // itself; what stands in a room is a prop (D108), and its pixels land on the wall behind it.
 import * as THREE from 'three'
 import { toBlob } from './passes'
-import { isGround, normalOf, setFaces, type PlaceSetDoc } from './placeSet'
+import { isGround, normalOf, setFaces, type Face, type PlaceSetDoc } from './placeSet'
 import { sourceCamera, type SourceCam } from './setOverlay'
 
 export interface BakedFace { id: string; w: number; h: number; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; seen: number; bad: number }
@@ -48,6 +48,15 @@ export function coverageShares(px: Uint8ClampedArray | Uint8Array, unseen = UNSE
 
 /** Every face of the set baked from one picture: its texture and its coverage at `texelM` (a face's side capped at `maxPx`). */
 export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048, rack: BakeRack | null = null): Promise<BakedFace[]> {
+  const faces = await bakeFaces(setFaces(ps), plate, cam, texelM, maxPx)
+  return faces.map((b) => ({ id: b.face.id, w: b.face.w, h: b.face.h, px: b.px, texel_m: b.texel_m, texture: b.texture, coverage: b.coverage,
+    ...coverageShares(b.buf, unseenCos(b.face.id, ps.kind, rack), rack?.coarse_texels ?? COARSE_TEXELS, rack?.unseen_cos ?? UNSEEN_COS) }))
+}
+
+/** PW2b (D273): faces baked from one picture cast from its camera — any faces (a set's, a block's): each one straight on at `texelM`, its
+ *  coverage too (its pixels read back). Where the picture does not reach: transparent, or `background` (a block's own colour). */
+export async function bakeFaces(faces: Face[], plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048,
+                                background: string | null = null): Promise<{ face: Face; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; buf: Uint8Array }[]> {
   const aspect = plate.width / plate.height
   const pc = sourceCamera(cam, aspect)
   const projVP = new THREE.Matrix4().multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse)
@@ -65,14 +74,15 @@ export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: 
       'float inside = step(0.0, c.w) * step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0); ' +
       'if (coverage > 0.0) { vec3 toCam = projPos - vWorld.xyz; float d = length(toCam); float facing = abs(dot(normalize(vNormal), toCam / d)); ' +
       'float foot = d * pxRad / max(facing, 0.02); gl_FragColor = vec4(inside * facing, inside * min(1.0, foot / texel / ratioScale), 0.0, 1.0); return; } ' +
-      'gl_FragColor = inside > 0.0 ? vec4(texture2D(plate, p).rgb, 1.0) : vec4(0.0, 0.0, 0.0, 0.0); }',
+      'if (inside <= 0.0) discard; gl_FragColor = vec4(texture2D(plate, p).rgb, 1.0); }',   // PW2b: unseen keeps the clear (transparent, or the background)
   })
   const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true })
   r.setPixelRatio(1)
   const scene = new THREE.Scene()
-  const out: BakedFace[] = []
+  const out: { face: Face; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; buf: Uint8Array }[] = []
+  const bg = background ? new THREE.Color(background) : null
   try {
-    for (const f of setFaces(ps)) {
+    for (const f of faces) {
       const n = normalOf(f)
       const centre = f.origin.clone().addScaledVector(f.u, f.w / 2).addScaledVector(f.v, f.h / 2)
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(f.w, f.h), mat)
@@ -87,14 +97,15 @@ export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: 
       r.setSize(W, H, false)
       uniforms.texel.value = tx
       uniforms.coverage.value = 0
-      r.setClearColor(0x000000, 0); r.clear(); r.render(scene, cam)
+      if (bg) r.setClearColor(bg, 1); else r.setClearColor(0x000000, 0)
+      r.clear(); r.render(scene, cam)
       const texture = await toBlob(r.domElement)
       uniforms.coverage.value = 1
       r.setClearColor(0x000000, 1); r.clear(); r.render(scene, cam)
       const gl = r.getContext(), buf = new Uint8Array(W * H * 4)
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf)
       const coverage = await toBlob(r.domElement)
-      out.push({ id: f.id, w: f.w, h: f.h, px: [W, H], texel_m: +tx.toFixed(5), texture, coverage, ...coverageShares(buf, unseenCos(f.id, ps.kind, rack), rack?.coarse_texels ?? COARSE_TEXELS, rack?.unseen_cos ?? UNSEEN_COS) })
+      out.push({ face: f, px: [W, H], texel_m: +tx.toFixed(5), texture, coverage, buf })
       scene.remove(mesh); mesh.geometry.dispose()
     }
     return out

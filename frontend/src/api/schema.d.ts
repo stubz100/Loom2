@@ -3823,6 +3823,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stages/{st_id}/surface-bake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage Surface Bake
+         * @description PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's
+         *     picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
+         *     projected surfaces with its scene (one writer of the document). Nothing on the GPU.
+         */
+        post: operations["stage_surface_bake_stages__st_id__surface_bake_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/cast/uses": {
         parameters: {
             query?: never;
@@ -16365,6 +16387,10 @@ export interface components {
             };
             /** Sources */
             sources?: components["schemas"]["SetSource-Input"][];
+            /** Surfaces */
+            surfaces?: {
+                [key: string]: components["schemas"]["Surface-Input"];
+            };
             /** Things */
             things?: components["schemas"]["PlaceThing-Input"][];
             /** Things Document Id */
@@ -16404,6 +16430,10 @@ export interface components {
             };
             /** Sources */
             sources: components["schemas"]["SetSource-Output"][];
+            /** Surfaces */
+            surfaces: {
+                [key: string]: components["schemas"]["Surface-Output"];
+            };
             /** Things */
             things: components["schemas"]["PlaceThing-Output"][];
             /** Things Document Id */
@@ -20886,6 +20916,10 @@ export interface components {
             scatter: components["schemas"]["ScatterSpec"] | null;
             /** Shadow Proxy */
             shadow_proxy: string | null;
+            /** Surfaces */
+            surfaces: {
+                [key: string]: components["schemas"]["Surface-Output"];
+            };
             /** Things */
             things: components["schemas"]["SetThing"][];
             /** Things Document Id */
@@ -21200,6 +21234,114 @@ export interface components {
              * @default
              */
             outfit: string;
+        };
+        /**
+         * Surface
+         * @description PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the
+         *     scene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,
+         *     depth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's.
+         */
+        "Surface-Input": {
+            /** Asset Id */
+            asset_id?: string | null;
+            camera?: components["schemas"]["SourceCamera-Input"] | null;
+            /**
+             * Colour
+             * @default #9a9a9a
+             */
+            colour?: string;
+            /**
+             * Kind
+             * @default colour
+             * @enum {string}
+             */
+            kind?: "colour" | "picture" | "projected";
+            /**
+             * Lit
+             * @default true
+             */
+            lit?: boolean;
+            /** Offset M */
+            offset_m?: number[];
+            /**
+             * Rotation Deg
+             * @default 0
+             */
+            rotation_deg?: number;
+            /** Source Asset Id */
+            source_asset_id?: string | null;
+            /** Texel M */
+            texel_m?: number | null;
+            /** Tile M */
+            tile_m?: number[];
+        };
+        /**
+         * Surface
+         * @description PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the
+         *     scene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,
+         *     depth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's.
+         */
+        "Surface-Output": {
+            /** Asset Id */
+            asset_id: string | null;
+            camera: components["schemas"]["SourceCamera-Output"] | null;
+            /**
+             * Colour
+             * @default #9a9a9a
+             */
+            colour: string;
+            /**
+             * Kind
+             * @default colour
+             * @enum {string}
+             */
+            kind: "colour" | "picture" | "projected";
+            /**
+             * Lit
+             * @default true
+             */
+            lit: boolean;
+            /** Offset M */
+            offset_m: number[];
+            /**
+             * Rotation Deg
+             * @default 0
+             */
+            rotation_deg: number;
+            /** Source Asset Id */
+            source_asset_id: string | null;
+            /** Texel M */
+            texel_m: number | null;
+            /** Tile M */
+            tile_m: number[];
+        };
+        /** SurfaceBake */
+        SurfaceBake: {
+            /** Faces */
+            faces: components["schemas"]["SurfaceBakeFace"][];
+            /** Object Id */
+            object_id: string;
+            /** Source Asset Id */
+            source_asset_id: string;
+        };
+        /** SurfaceBakeFace */
+        SurfaceBakeFace: {
+            /**
+             * Face
+             * @enum {string}
+             */
+            face: "top" | "bottom" | "front" | "back" | "left" | "right";
+            /** Image */
+            image: string;
+            /** Texel M */
+            texel_m: number;
+        };
+        /** SurfaceBaked */
+        SurfaceBaked: {
+            /** Faces */
+            faces: {
+                [key: string]: string;
+            };
         };
         /** T2I */
         T2I: {
@@ -30233,6 +30375,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stage_surface_bake_stages__st_id__surface_bake_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                st_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurfaceBake"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurfaceBaked"];
                 };
             };
             /** @description Validation Error */

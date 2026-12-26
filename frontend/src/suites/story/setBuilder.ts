@@ -83,7 +83,10 @@ let setChain: Promise<unknown> = Promise.resolve()
  *  together carried one revision, and the second was refused as "a Fill landed", its toggle lost. */
 export function saveSet(next: PlaceSet | SetEdit | null): Promise<boolean> {
   const c = current(); if (!c) return Promise.resolve(false)
-  const pid = c.p.id, vid = c.v.id
+  return saveSetOf(c.p.id, c.v.id, next)
+}
+/** PW2a: the same for any place's version (Clay's viewport puts a picture on a face of a place's set there). */
+export function saveSetOf(pid: string, vid: string, next: PlaceSet | SetEdit | null): Promise<boolean> {
   const run = setChain.then(async (): Promise<boolean> => {
     const p = useStory.getState().profiles.find((x) => x.id === pid), cur = p?.versions.find((v) => v.id === vid)?.place_set ?? null
     if (!p) return false
@@ -194,6 +197,6 @@ export async function bakeBlankSet(): Promise<boolean> {
 /** K8d-2 (D215, Q9): a starter laid from a kind on a place with no set — blocks only, no picture — and baked blank, ready for *Fill ▶*. */
 export async function layStarter(kind: SetKind): Promise<boolean> {
   const ok = await saveSet({ kind, sizes: { ...SET_KIND_SIZES[kind] }, parts: {}, faces: [], sources: [], baked_key: null, things: [], things_document_id: null,
-    clean_job_id: null, keep_fills_key: null, model_id: null, blocks: null })
+    clean_job_id: null, keep_fills_key: null, model_id: null, blocks: null, surfaces: {} })
   return ok ? bakeBlankSet() : false
 }

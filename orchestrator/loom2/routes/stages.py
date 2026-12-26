@@ -536,6 +536,52 @@ async def stage_thing_remove(svc: Svc, st_id: str, set_id: str, thing_id: str):
     return st.model_dump()
 
 
+class SurfaceBakeFace(BaseModel):
+    face: Literal["top", "bottom", "front", "back", "left", "right"]
+    image: str                                     # the face straight on with the picture cast on it (a blob's sha256, PNG)
+    texel_m: float = Field(gt=0.0, le=1.0)
+
+
+class SurfaceBake(BaseModel):
+    object_id: str
+    source_asset_id: str                           # the picture cast
+    faces: list[SurfaceBakeFace] = Field(min_length=1, max_length=6)
+
+
+class SurfaceBaked(BaseModel):
+    faces: dict[str, str]                          # face → the baked picture's asset id
+
+
+@router.post("/stages/{st_id}/surface-bake", response_model=SurfaceBaked)
+async def stage_surface_bake(svc: Svc, st_id: str, body: SurfaceBake):
+    """PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's
+    picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
+    projected surfaces with its scene (one writer of the document). Nothing on the GPU."""
+    from .finals import _blob
+    ws, catalogue, _ = svc.require_project()
+    groups = svc.require_groups()
+    st = await asyncio.to_thread(StageStore(ws).get, st_id)
+    if st is None:
+        raise HTTPException(404, "stage not found")
+    o = next((x for x in st.objects if x.id == body.object_id), None)
+    if o is None or o.kind != "prop":
+        raise HTTPException(422, f"{body.object_id!r} is not a block of the stage (a picture is cast onto a block's faces)")
+    if catalogue.get(body.source_asset_id) is None:
+        raise HTTPException(422, f"{body.source_asset_id!r} is not in the Bin")
+    files = [(f, _blob(ws, f.image)) for f in body.faces]
+    home = await asyncio.to_thread(stage_home, groups, ws, st)
+    origin = JobOrigin(suite="stage", surface="surface_bake", ref=st.id, payload={"object_id": o.id})
+    out: dict[str, str] = {}
+    for f, path in files:
+        rec = await asyncio.to_thread(catalogue.ingest_file, path, kind="image", move=False, suite="stage", lineage_kind="surface-bake", parents=[body.source_asset_id],
+                                      origin=origin, params={"stage_id": st.id, "object_id": o.id, "face": f.face, "texel_m": f.texel_m}, prompt_text=f"{o.name} · {f.face}")
+        rec = await asyncio.to_thread(catalogue.make_thumbs, rec)
+        svc.hub.broadcast("asset.created", rec.model_dump())
+        out[f.face] = rec.id
+    await asyncio.to_thread(groups.move, [("asset", a) for a in out.values()], home.id)
+    return SurfaceBaked(faces=out)
+
+
 async def ingest_passes(svc: Any, ws: Any, catalogue: Any, groups: Any, st: Stage, body: PassesUpload, *, surface: str, extra: dict[str, Any] | None = None) -> tuple[dict[str, str], str]:
     """ST3: each uploaded pass made an asset (`stage-pass`, its params the stage, camera, revision, pass and size — `extra` added: a shot
     key's frame, D246), placed on the stage's album page (made on first use, D34). (pass name → asset id, the page)."""

@@ -312,3 +312,10 @@
 .outl-row.also { background: color-mix(in srgb, var(--accent, #5b8def) 14%, transparent); }
 .arrange-fold { display: grid; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line, #333); }
 .arrange-fold summary { cursor: pointer; font-weight: 600; }
+
+/* PW2 (D273): a face's surface — its pictures small, inside the panel */
+.surface-pic { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+.surface-pic img { width: 64px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.surface-editor .range-row { min-width: 0; }
+.surface-editor .range-row input { min-width: 0; flex: 1 1 0; width: 0; }
+.surface-face > summary { cursor: pointer; }

@@ -7832,3 +7832,85 @@ test('Assemble (PW1, D272): the library on Clay\'s left adds blocks; Ctrl-click 
   await snap.locator('input[data-snap="move"]').fill('0.5')
   await expect(snap.locator('summary')).toContainText('0.5 m')
 })
+
+test("Surfaces (PW2a, D273): a block's faces in Properties — a colour on all of them, a Bin picture tiled on its top by the Bin's pick, its tile size; a place's set face's colour in World's Set; kept on the server", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  await clayShot(page, `Surfaces ${tag}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Surf = { kind: string; colour: string; asset_id: string | null; tile_m: number[] }
+  type Obj = { id: string; kind: string; name: string; surfaces: Record<string, Surf> }
+  const block = () => page.evaluate(() => (window as unknown as { __loom2Stage: { state: () => { current: { objects: Obj[] } } } }).__loom2Stage.state().current.objects.find((o) => o.kind === 'prop'))
+  await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => !!(await block())).toBe(true)
+  const b = (await block())!
+  await page.evaluate((id) => (window as unknown as { __loom2Stage: { select: (id: string) => void } }).__loom2Stage.select(id), b.id)   // picked (a new block is already)
+  const fold = page.locator('[data-testid="block-surfaces"]')
+  await expect(fold.locator('summary').first()).toContainText('clay')
+  await fold.locator('summary').first().click()
+  const all = fold.locator('[data-testid="surface-all"]')
+  await all.locator('select[data-surf="kind"]').selectOption('colour')
+  await all.locator('input[data-surf="colour"]').fill('#336699')
+  await expect.poll(async () => (await block())!.surfaces.all?.colour).toBe('#336699')
+  // the top: a picture from the Bin, by its pick
+  const top = fold.locator('details.surface-face[data-face="top"]')
+  await top.locator('summary').click()
+  await top.locator('select[data-surf="kind"]').selectOption('picture')                                    // no picture yet: the Bin's pick starts
+  const bin = page.locator('.dock .bin')
+  await expect(bin).toBeVisible()
+  await drawerHome(page, 'world/sketches')
+  await bin.locator('.bin-bar .segmented button', { hasText: 'pictures' }).click()
+  await expect(bin.locator('.bin-bar .picking')).toContainText(`picking for: ${b.name} · top`)
+  await bin.locator('.bin-grid .w-tile').first().locator(`.b-corner[aria-label="${b.name} · top"]`).click()
+  await expect.poll(async () => (await block())!.surfaces.top?.kind).toBe('picture')
+  await top.locator('input[data-surf="tile-w"]').fill('0.5')
+  await expect.poll(async () => (await block())!.surfaces.top?.tile_m[0]).toBe(0.5)
+  await expect(fold.locator('summary').first()).toContainText('2 set')
+  await page.screenshot({ path: 'node_modules/.e2e/pw2a-block.png' })
+  await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items
+    .some((s) => s.objects.some((o) => o.id === b.id && o.surfaces.top?.tile_m[0] === 0.5 && !!o.surfaces.top?.asset_id)), { timeout: 10_000 }).toBe(true)
+  // PW2b: a picture cast from the camera onto every face, baked in the browser (no GPU job), each face a Bin picture of lineage surface-bake
+  const proj = page.locator('[data-testid="project-fold"]')
+  await proj.locator('summary').click()
+  await proj.locator('select[data-proj="reach"]').selectOption('all')
+  await proj.locator('input[data-proj="texel"]').fill('0.02')
+  await proj.getByRole('button', { name: 'Cast a picture onto it…' }).click()
+  await expect(bin.locator('.bin-bar .picking')).toContainText(`picking for: Cast onto ${b.name}`)
+  await bin.locator('.bin-grid .w-tile').nth(2).locator(`.b-corner[aria-label="Cast onto ${b.name}"]`).click()
+  type Cast = Surf & { source_asset_id: string | null; camera: { pos: number[] } | null; texel_m: number | null }
+  await expect.poll(async () => Object.values((await block())!.surfaces as Record<string, Cast>).filter((s) => s.kind === 'projected').length, { timeout: 30_000 }).toBe(6)
+  const front = (await block())!.surfaces.front as Cast
+  expect(!!front.source_asset_id && !!front.camera && front.texel_m).toBeTruthy()
+  const baked = await api<{ lineage_kind: string; params: { face: string; object_id: string } }>('GET', `/assets/${front.asset_id}`)
+  expect([baked.lineage_kind, baked.params.face, baked.params.object_id]).toEqual(['surface-bake', 'front', b.id])
+  await expect(fold.locator('details.surface-face[data-face="front"] summary')).toContainText('cast from a camera')
+  await page.screenshot({ path: 'node_modules/.e2e/pw2b-cast.png' })
+  const pics = await fold.locator('.surface-pic img').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right))
+  expect(pics.length > 0 && pics.every((r) => r <= 1600)).toBe(true)                                         // the pictures stay inside the panel
+  // PW2a: a picture dragged from the Bin onto a face asks which — that face, all of them, or an image plane as before
+  await page.locator('[data-testid="assemble"] .arrange').getByRole('button', { name: 'Frame the selection' }).click()
+  const tile = (await bin.locator('.bin-grid .w-tile').nth(4).boundingBox())!, cv = (await page.locator('canvas.stage-canvas').boundingBox())!
+  await page.mouse.move(tile.x + 40, tile.y + 40); await page.mouse.down(); await page.mouse.move(tile.x + 60, tile.y + 20, { steps: 4 })
+  await page.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2, { steps: 12 }); await page.mouse.up()
+  const drop = page.locator('.ctx-menu')
+  await expect(drop).toContainText('An image plane here')
+  await drop.locator('button', { hasText: 'Tile it on all its faces' }).click()
+  await expect.poll(async () => (await block())!.surfaces.all?.kind).toBe('picture')
+  // a place's set: a face's colour in World's Set (every face listed, baked or not)
+  type ProfileLite = { id: string; versions: { id: string; place_set: { faces: { baked_asset_id: string | null }[]; surfaces: Record<string, Surf> } | null }[] }
+  const place = await api<ProfileLite>('POST', '/story/profiles', { name: `Surface room ${tag}`, cls: 'place', appearance: 'a small bookshop' })
+  const ps = async () => (await api<ProfileLite>('GET', `/story/profiles/${place.id}`)).versions[0].place_set
+  await openLibrary(page, 'place', place.id)
+  const sec = page.locator('section.place-set')
+  await sec.locator('.set-starter button', { hasText: /^A room/ }).click()
+  await expect.poll(async () => (await ps())?.faces.filter((f) => f.baked_asset_id).length ?? 0, { timeout: 30_000 }).toBeGreaterThan(0)
+  const list = sec.locator('[data-testid="set-surfaces"]')
+  await list.locator('summary').first().click()
+  const face = list.locator('details.surface-face').first()
+  const fid = await face.getAttribute('data-face')
+  await face.locator('summary').click()
+  await face.locator('select[data-surf="kind"]').selectOption('colour')
+  await face.locator('input[data-surf="colour"]').fill('#aa8855')
+  await expect.poll(async () => (await ps())?.surfaces?.[fid!]?.colour, { timeout: 10_000 }).toBe('#aa8855')
+  await page.screenshot({ path: 'node_modules/.e2e/pw2a-set.png' })
+})

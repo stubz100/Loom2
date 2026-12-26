@@ -1,0 +1,67 @@
+// proto04_world PW2a (D273, D269): a face's surface, every value in reach — clay, a colour, or a Bin picture tiled (its tile's width and
+// height in metres, offset, turn, tint, lit or as the picture is). Shared by a block's Properties (its faces) and World's Set (a set's faces).
+import { api } from '../../api/client'
+import { Help } from '../../frame/Help'
+import { FACE_NAME, pictureSurface, SURFACE_START, surfaceLine, type BlockFace, type Surface } from './surface'
+import { askPicture } from './surfacePick'
+
+const num = (v: string, lo: number, hi: number, dflt: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt }
+
+/** One face's surface: its kind, then the kind's values. `null` is clay (the face shows its bake, or the scene's grey). */
+export function SurfaceEditor({ value, onChange, pickLabel, testId }: { value: Surface | null; onChange: (s: Surface | null) => void; pickLabel: string; testId?: string }) {
+  const s = value
+  const put = (p: Partial<Surface>) => onChange({ ...(s ?? SURFACE_START), ...p })
+  const pick = () => askPicture(pickLabel, (id) => onChange(pictureSurface(id, s)))
+  return (
+    <div className="surface-editor" data-testid={testId} data-kind={s?.kind ?? 'clay'}>
+      <label className="kv"><span>shows</span>
+        <select data-surf="kind" value={s?.kind ?? 'clay'} onChange={(e) => {
+          const k = e.target.value
+          if (k === 'clay') onChange(null)
+          else if (k === 'colour') onChange({ ...(s ?? SURFACE_START), kind: 'colour' })
+          else if (s?.asset_id) onChange({ ...s, kind: 'picture' })
+          else pick()                                                                 // a picture needs one: the Bin's pick
+        }}>
+          <option value="clay">clay (nothing)</option><option value="colour">a colour</option><option value="picture">a picture, tiled</option>
+          {s?.kind === 'projected' && <option value="projected">a picture, cast from a camera</option>}
+        </select></label>
+      {s?.kind === 'projected' && <div className="kv"><span>cast <Help text="The picture was cast from a camera and baked into this face (the Project fold above casts again). Another kind here replaces the bake; the bake stays in the Bin." /></span>
+        <span className="surface-pic">{s.source_asset_id && <img src={api.thumbUrl(s.source_asset_id, 256)} alt="the picture cast" />}{s.asset_id && <img src={api.thumbUrl(s.asset_id, 256)} alt="the face baked" />}</span></div>}
+      {s && s.kind !== 'projected' && <label className="kv"><span>{s.kind === 'picture' ? 'tint' : 'colour'}</span>
+        <input type="color" data-surf="colour" value={s.colour} onChange={(e) => put({ colour: e.target.value })} /></label>}
+      {s?.kind === 'picture' && <>
+        <div className="kv"><span>picture</span><span className="surface-pic">
+          {s.asset_id && <img src={api.thumbUrl(s.asset_id, 256)} alt="" />}
+          <button type="button" className="cmd-btn text" data-surf="pick" onClick={pick}>Picture…</button></span></div>
+        <label className="kv"><span>tile (m)</span><span className="range-row">
+          <input type="number" data-surf="tile-w" min={0.01} max={100} step={0.05} value={s.tile_m[0]} aria-label="tile width (m)" onChange={(e) => put({ tile_m: [num(e.target.value, 0.01, 100, 1), s.tile_m[1]] })} />
+          <input type="number" data-surf="tile-h" min={0.01} max={100} step={0.05} value={s.tile_m[1]} aria-label="tile height (m)" onChange={(e) => put({ tile_m: [s.tile_m[0], num(e.target.value, 0.01, 100, 1)] })} /></span></label>
+        <label className="kv"><span>offset (m)</span><span className="range-row">
+          <input type="number" data-surf="off-x" min={-100} max={100} step={0.05} value={s.offset_m[0]} aria-label="offset across (m)" onChange={(e) => put({ offset_m: [num(e.target.value, -100, 100, 0), s.offset_m[1]] })} />
+          <input type="number" data-surf="off-y" min={-100} max={100} step={0.05} value={s.offset_m[1]} aria-label="offset up (m)" onChange={(e) => put({ offset_m: [s.offset_m[0], num(e.target.value, -100, 100, 0)] })} /></span></label>
+        <label className="kv"><span>turn (°)</span><input type="number" data-surf="turn" min={-360} max={360} step={1} value={s.rotation_deg} onChange={(e) => put({ rotation_deg: num(e.target.value, -360, 360, 0) })} /></label>
+      </>}
+      {s && <label className="kv"><span>lit <Help text="Lit: the scene's lights shade it like the clay. Off: shown as it is — a picture that carries its own light (a photograph of a wall) reads truer unlit." /></span>
+        <input type="checkbox" data-surf="lit" checked={s.lit} onChange={(e) => put({ lit: e.target.checked })} /></label>}
+    </div>
+  )
+}
+
+const FACES: ('all' | BlockFace)[] = ['all', 'top', 'bottom', 'front', 'back', 'left', 'right']
+
+/** A block's faces in Properties: all its faces first (under the others), then each one's own. */
+export function BlockSurfaces({ surfaces, name, onChange }: { surfaces: Record<string, Surface>; name: string; onChange: (next: Record<string, Surface>) => void }) {
+  const set = (face: string, s: Surface | null) => { const next = { ...surfaces }; if (s) next[face] = s; else delete next[face]; onChange(next) }
+  const own = FACES.filter((f) => surfaces[f]).length
+  return (
+    <details className="arrange-fold surface-fold" data-testid="block-surfaces" open={own > 0 || undefined}>
+      <summary>Surfaces · {own ? `${own} set` : 'clay'} <Help text="What each face shows in the viewport and the beauty pass (the animatic, a final's rendered props): a colour or a Bin picture tiled at a size in metres. All its faces is under the others: a face of its own wins. Also: drag a picture from the Bin onto a face in the viewport. The clay, depth and pose passes stay clay, and a still or the plate still paints the scene." /></summary>
+      {FACES.map((f) => (
+        <details key={f} className="surface-face" data-face={f} open={f === 'all' || !!surfaces[f] || undefined}>
+          <summary>{FACE_NAME[f]} <span className="hint">· {surfaces[f] ? surfaceLine(surfaces[f]) : f === 'all' ? 'clay' : 'as all its faces'}</span></summary>
+          <SurfaceEditor value={surfaces[f] ?? null} onChange={(s) => set(f, s)} pickLabel={`${name} · ${FACE_NAME[f]}`} testId={`surface-${f}`} />
+        </details>
+      ))}
+    </details>
+  )
+}

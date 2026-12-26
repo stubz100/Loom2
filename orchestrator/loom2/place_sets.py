@@ -96,7 +96,8 @@ def place_set_from_fit(f: dict[str, Any], asset_id: str, relief_asset_id: str | 
     materials = {x.id: x.material for x in keep.faces if x.material} if keep is not None else {}
     faces = [SetFace(id=fid, material=m, texel_m=texel_of(f["kind"], run)) for fid, m in materials.items()] if same else []
     return PlaceSet(kind=f["kind"], sizes=dict(f["sizes"]), parts=dict(keep.parts) if same and keep is not None else {}, faces=faces, sources=[src],
-                    model_id=keep.model_id if keep is not None else None)   # review K91: the set's painting model (D186) is the author's — a refit keeps it
+                    model_id=keep.model_id if keep is not None else None,   # review K91: the set's painting model (D186) is the author's — a refit keeps it
+                    surfaces=dict(keep.surfaces) if same and keep is not None else {})   # PW2a (D273): so are its faces' colours and pictures
 
 
 def fit_landed(q: Any, job: Any, relief_asset_id: str, glb: Path) -> None:

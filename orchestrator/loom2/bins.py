@@ -494,7 +494,8 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      ("hand_picture", v.hand_ref_asset_id), ("feet_picture", v.feet_ref_asset_id),                                        # RG1
                      *[(f"mouth_{k}", x) for k, x in v.mouth.items()],                                                                     # FB5
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
-                     *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])]]
+                     *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
+                     *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])]]   # PW2a
             for role, x in named:
                 if x == aid:
                     out.append({"kind": "version", "id": p.id, "version": v.id, "name": f"{p.name} {v.id}", "role": role})
@@ -521,6 +522,8 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                 role = "plane" if o.kind == "plane" else "model" if o.kind == "mesh" else o.kind
             elif getattr(o, "plate_asset_id", None) == aid:
                 role = "plate"
+            elif any(aid in (s.asset_id, s.source_asset_id) for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b: a block's face, or the picture cast on it
+                role = "surface"
         if role:
             out.append({"kind": "stage", "id": stg.id, "version": None, "name": stg.name, "role": role})
     return out

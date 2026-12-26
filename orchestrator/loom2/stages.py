@@ -148,6 +148,58 @@ class SetThing(BaseModel):
 SetKind = Literal["room", "street", "corridor", "ground"]
 
 
+class SourceCamera(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    pos: list[float]
+    target: list[float]
+    roll: float = 0.0
+    focal_mm: float = 35.0
+    sensor_mm: float = 36.0
+
+
+class Surface(BaseModel):
+    """PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the
+    scene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,
+    depth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    kind: Literal["colour", "picture", "projected"] = "colour"   # PW2b: projected — a picture cast from a camera, baked into the face
+    colour: str = Field("#9a9a9a", pattern=r"^#[0-9a-fA-F]{6}$")   # a picture's tint too (white: as it is)
+    asset_id: str | None = None                    # the picture (kind picture)
+    tile_m: list[float] = Field(default_factory=lambda: [1.0, 1.0], min_length=2, max_length=2)   # one tile's width × height on the face
+    offset_m: list[float] = Field(default_factory=lambda: [0.0, 0.0], min_length=2, max_length=2)
+    rotation_deg: float = Field(0.0, ge=-360.0, le=360.0)
+    lit: bool = True
+    source_asset_id: str | None = None             # PW2b (projected): the picture cast onto the face — `asset_id` is the face it baked
+    camera: SourceCamera | None = None             # PW2b: the camera it was cast from (the scene's frame), so it can be cast again
+    texel_m: float | None = Field(None, gt=0.0, le=1.0)   # PW2b: the bake's texel
+
+    @field_validator("tile_m")
+    @classmethod
+    def _tile(cls, v: list[float]) -> list[float]:
+        if not all(0.01 <= x <= 100.0 for x in v):
+            raise ValueError("a tile is 0.01–100 m each way")
+        return v
+
+    @field_validator("offset_m")
+    @classmethod
+    def _offset(cls, v: list[float]) -> list[float]:
+        import math
+        if not all(math.isfinite(x) and abs(x) <= 100.0 for x in v):
+            raise ValueError("a tile's offset is within ±100 m")
+        return v
+
+    @model_validator(mode="after")
+    def _picture(self) -> "Surface":
+        if self.kind == "picture" and not self.asset_id:
+            raise ValueError("a picture surface names its picture")
+        if self.kind == "projected" and not (self.asset_id and self.source_asset_id and self.camera is not None):
+            raise ValueError("a projected surface names its bake, the picture cast and the camera it was cast from")
+        return self
+
+
+BLOCK_FACES = ("all", "top", "bottom", "front", "back", "left", "right")   # PW2a: a block's faces ('all' under the others)
+
+
 class SetFace(BaseModel):
     """CW6 (04 §2, §4): a built set's face — what it shows (a Catalogue image of the face straight on: its Fill once filled, else its bake),
     the bake and its coverage, its texel size, how much the picture saw, and the material its Fill names (D143). D213: a face's crowd (D173)
@@ -163,15 +215,6 @@ class SetFace(BaseModel):
     filled: bool = False
     material: str = Field("", max_length=200)      # D143: named for the face's Fill ("pale ochre plaster"); blank: the face's noun
     fill_job_id: str | None = None                 # the face's Fill while it runs
-
-
-class SourceCamera(BaseModel):
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    pos: list[float]
-    target: list[float]
-    roll: float = 0.0
-    focal_mm: float = 35.0
-    sensor_mm: float = 36.0
 
 
 class SetSource(BaseModel):
@@ -238,6 +281,14 @@ class PlaceSet(BaseModel):
     things: list[PlaceThing] = Field(default_factory=list)   # D180 (W60): its parts that move, picked on the set picture
     things_document_id: str | None = None          # D180: the set picture's own document the things are found on (SAM 3's points)
     clean_job_id: str | None = None                # D180: the clean under the things while it runs
+    surfaces: dict[str, Surface] = Field(default_factory=dict)   # PW2a (D273): a face's colour or tiled picture by face id, shown in place of its bake
+
+    @field_validator("surfaces")
+    @classmethod
+    def _surfaces(cls, v: dict[str, Surface]) -> dict[str, Surface]:
+        if len(v) > 400 or any(not (1 <= len(k) <= 80) for k in v):
+            raise ValueError("a set's surfaces are keyed by its face ids")
+        return v
     keep_fills_key: str | None = None              # D180: the picture was cleaned since the bake for this key — a bake for it again keeps the Fills
     model_id: str | None = None                    # D186: the set's painting model (the Library's card): its Fills and cleans. None = the defaults
     blocks: list[SetBlock] | None = Field(None, max_length=200)   # K8c (D215): the set's own blocks (K8d); None: the ones its kind lays
@@ -286,11 +337,16 @@ class StageObject(BaseModel):
     view_layer: str | None = None                  # K7a (proto03 17): the view layer it is rendered in; None = Main (the scene as a final splits it)
     scatter: "ScatterSpec | None" = None           # K7b (proto03 17 §2.2): a scatter's settings (kind scatter): instances of entities, expanded by the client
     repeat: "RepeatSpec | None" = None             # PW1 (D272): copies of a set, prop, mesh or plane in a row or a grid, expanded by the client (repeat.ts)
+    surfaces: dict[str, Surface] = Field(default_factory=dict)   # PW2a (D273): a block's faces' colours or tiled pictures, by face (BLOCK_FACES)
 
     @model_validator(mode="after")
     def _repeat_kind(self) -> "StageObject":
         if self.repeat is not None and self.kind in ("mannequin", "light", "scatter"):
             raise ValueError("a figure, a light or a scatter is not repeated (a Scatter places figures)")
+        if self.surfaces and self.kind != "prop":
+            raise ValueError("faces' surfaces are a block's (a set's are its place's; a model keeps its own texture)")
+        if any(k not in BLOCK_FACES for k in self.surfaces):
+            raise ValueError(f"a block's faces are {', '.join(BLOCK_FACES)}")
         return self
 
 

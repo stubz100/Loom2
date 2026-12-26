@@ -9,8 +9,10 @@ import { markUsed, sep } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { isGround, setBlocks, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetBlock, type SetKind } from '../stage/placeSet'
+import { isGround, setBlocks, setFaces, SET_KIND_PARTS, SET_KIND_SIZES, type PlaceSetDoc, type SetBlock, type SetKind } from '../stage/placeSet'
 import { withBlock } from '../stage/setBlocks'
+import { SurfaceEditor } from '../stage/SurfaceFields'
+import { surfaceLine, type Surface } from '../stage/surface'
 import { MenuButton } from '../../frame/CommandButton'
 import { changeKind, dragTo, handles, outlines, rescale, type Handle, type SourceCam } from '../stage/setOverlay'
 import { autoBake, faceNoun, saveSet, setCamera, setPicture, setStatus, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
@@ -106,6 +108,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
       </div>
       {ps && ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} />}
       {ps && <BlockRows ps={ps} onEdit={edit} />}{/* K8d (D215): the set's blocks */}
+      {ps && <SetSurfaces ps={ps} onEdit={edit} name={p.name} />}{/* PW2a (D273): a face's colour or tiled picture */}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
       {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
       {ps && <SetWords p={p} v={v} />}{/* RS2c (G1, G2): the sentences the set's jobs add to their prompts, the author's to rewrite */}
@@ -188,6 +191,27 @@ function FaceRows({ ps, onEdit }: { ps: PlaceSet; onEdit: (edit: SetEdit) => voi
         </div>
       ) })}
     </div>
+  )
+}
+
+/** PW2a (D273, D269): every face of the set (baked or not) and what it shows over its bake — clay (the bake, the Fill), a colour, or a
+ *  Bin picture tiled. Also: in Clay, a picture dragged from the Bin onto the set's face. */
+function SetSurfaces({ ps, onEdit, name }: { ps: PlaceSet; onEdit: (edit: SetEdit) => void; name: string }) {
+  const faces = setFaces(ps as PlaceSetDoc)
+  const surfaces = ps.surfaces ?? {}
+  const own = faces.filter((f) => surfaces[f.id]).length
+  const put = (id: string, s: Surface | null) => onEdit((cur) => { const next = { ...(cur.surfaces ?? {}) }; if (s) next[id] = s; else delete next[id]; return { ...cur, surfaces: next } })
+  return (
+    <details className="set-surfaces" data-testid="set-surfaces" open={own > 0 || undefined}>
+      <summary className="set-run-head">Surfaces <span className="hint">{own ? `${own} of ${faces.length}` : 'none'}</span>
+        <Help text="What a face shows over its bake and its Fill: a colour, or a Bin picture tiled at a size in metres — a floor's boards, a wall's paper. Every scene that shows the set follows. Clay (nothing) shows the bake again. In Clay, a picture dragged from the Bin onto a face does the same." /></summary>
+      {faces.map((f) => (
+        <details key={f.id} className="surface-face" data-face={f.id} open={!!surfaces[f.id] || undefined}>
+          <summary>{faceLabel(f.id)} <span className="hint">· {surfaceLine(surfaces[f.id] ?? null)} · {+f.w.toFixed(2)}×{+f.h.toFixed(2)} m</span></summary>
+          <SurfaceEditor value={surfaces[f.id] ?? null} onChange={(s) => put(f.id, s)} pickLabel={`${name} · ${faceLabel(f.id)}`} testId={`set-surface-${f.id}`} />
+        </details>
+      ))}
+    </details>
   )
 }
 

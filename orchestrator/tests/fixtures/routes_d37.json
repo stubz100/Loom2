@@ -265,6 +265,7 @@
  "POST /stages/{st_id}/sets/{set_id}/things/find",
  "POST /stages/{st_id}/sets/{set_id}/things/make",
  "POST /stages/{st_id}/sketch-keys",
+ "POST /stages/{st_id}/surface-bake",
  "POST /story/flow/nodes",
  "POST /story/flow/nodes/{nid}/bind",
  "POST /story/flow/nodes/{nid}/lines/{i}/voice",

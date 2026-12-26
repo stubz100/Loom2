@@ -20829,3 +20829,23 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   audits clean, e2e 151/151 (new scenario *Assemble (PW1, D272)*). Screenshots `.docs/proto04_world/img/53-pw1-arrange.png`,
   `54-pw1-repeat.png`. No GPU job.
 
+## 2026-12-26 12:54 — proto04_world PW2a + PW2b: colours, tiled pictures and cast pictures on faces (D273, D269)
+
+- **Surface** (`stages.Surface`): what a face shows — a colour; a Bin picture tiled (the tile's width × height in metres, offset, turn, tint);
+  or a picture cast from a camera and baked in; lit or as the picture is. A block's six faces (`StageObject.surfaces`, *all its faces*
+  under each one's own) and a place's set's faces (`PlaceSet.surfaces`, by face id, over the bake and the Fill; a refit of the same kind keeps
+  them). Drawn in the viewport and the beauty pass; the clay, depth and pose passes stay clay.
+- **Where:** a block's Properties › *Surfaces* (a row a face); World's Set › *Surfaces* (every face, baked or not); the picture picked in the
+  Dock's Bin. A Bin picture dragged onto a block in Clay asks: on that face, on all its faces, or an image plane as before; onto a set's
+  face, it is the World place's that changes.
+- **Cast** (PW2b, `stage.surface.project`, `project.ts`): a Bin picture from a camera onto the picked blocks, baked in the browser by the set
+  builder's own bake (`setBake.bakeFaces`, split out of `bakeSet`). Settings in Properties' *Project* fold: the camera, the faces facing it or
+  every one, the texel, lit. No GPU job. The bakes are Bin pictures (`POST /stages/{id}/surface-bake`, lineage `surface-bake` ← the picture);
+  the surface names the picture and the camera. Checked with a lettered grid on a turned block: through the camera it runs straight and the
+  right way up over both faces. Nothing hides anything in a cast: a block behind another takes the picture too.
+- The Bin's uses name a face's picture (*on a block's face*, *on a set's face*).
+- Not built: PW2c, a face painted from words by Fill (a GPU job, its rig with it); a cast onto a 3D model (it keeps its own texture).
+- Tests: offline 1244 with the one failure (the route snapshot, the new route added) fixed and passing; Vitest 1027; lint and build clean; the
+  four audits clean; e2e 152/152, then the pictures' size in the panel, a label and the drop's steps added, the two scenarios of PW1 and PW2
+  passing. Screenshots `.docs/proto04_world/img/55`–`57`. No GPU job.
+

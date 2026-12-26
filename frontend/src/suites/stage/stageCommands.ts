@@ -1,6 +1,8 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
-import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Rows3 } from 'lucide-react'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Projector, Rows3 } from 'lucide-react'
+import { castOnto, useProjection } from './project'
+import { askPicture } from './surfacePick'
 import { REPEAT_START } from './repeat'
 import { aligned, distributed, useArrange, type Placed } from './arrange'
 import { faceCamera, landing } from './placement'
@@ -93,6 +95,19 @@ export function shotPlace(): { id: string; name: string; version: string; built:
   return { id: p.id, name: p.name, version: p.current, built: !!p.versions.find((x) => x.id === p.current)?.place_set }
 }
 
+/** PW2b: the cast itself — the camera picked (else the active one), the blocks as they stand now, one undo step for their new faces. */
+async function castPicked(ids: string[], assetId: string): Promise<void> {
+  const doc = st().current
+  if (!doc) return
+  const pr = useProjection.getState()
+  const cam = doc.cameras.find((c) => c.id === (pr.camera ?? doc.active_camera)) ?? doc.cameras[0]
+  const blocks = ids.map((id) => doc.objects.find((o) => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o)
+  try {
+    const next = await castOnto(doc.id, blocks, assetId, cam, { reach: pr.reach, texel: pr.texel, lit: pr.lit })
+    if (Object.keys(next).length) st().apply((d) => ({ ...d, objects: d.objects.map((o) => (next[o.id] ? { ...o, surfaces: next[o.id] } : o)) }), 'Cast a picture')
+  } catch (e) { useSession.getState().toast(`Cast a picture: ${(e as { detail?: string }).detail ?? e}`, 'error') }
+}
+
 /** PW1: every thing picked — the main one first, then the others. */
 export const picked = (): string[] => { const s = st(); return s.selected ? [s.selected, ...s.also.filter((x) => x !== s.selected)] : [] }
 const pickedPlaced = (): Placed[] => picked().flatMap((id) => { const o = st().current?.objects.find((x) => x.id === id); return o ? [{ id, pos: o.transform.pos }] : [] })
@@ -180,6 +195,15 @@ registerCommands([
   { id: 'stage.arrange.distribute', scope: 'stage', label: 'Distribute', icon: AlignHorizontalSpaceAround, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,
     hint: "the things picked spread along one axis in their order — evenly between the first and the last, or at a gap (Properties' Arrange)",
     run: () => { const a = useArrange.getState(); st().placeAll(distributed(pickedPlaced(), a.axis, a.gap), 'Distribute') } },
+  // PW2b (D273): a Bin picture cast from a camera onto the picked blocks' faces and baked into them — its settings in Properties' Project fold
+  { id: 'stage.surface.project', scope: 'stage', label: 'Cast a picture onto it…', icon: Projector, placement: ['inspector', 'context'],
+    hint: "pick a picture in the Bin: it is cast from the camera (Properties' Project fold: which camera, which faces, the texel, lit) onto the picked blocks' faces and baked in — no GPU",
+    when: () => picked().some((id) => st().object(id)?.kind === 'prop') && !!st().current?.cameras.length,
+    run: () => {
+      const blocks = picked().map((id) => st().object(id)).filter((o): o is NonNullable<typeof o> => o?.kind === 'prop')
+      const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} blocks`
+      askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto the faces and baked in')
+    } },
   // PW1 (D272): the picked thing stood on what is below it (another thing's top, a set's floor, the floor)
   { id: 'stage.object.toSurface', scope: 'stage', label: 'Onto the surface below', icon: ArrowDownToLine, placement: ['toolbar', 'inspector', 'context'], when: hasSel,
     hint: 'the picked thing dropped straight down until its bottom stands on the first surface under it — a table top, a shelf, a set\'s floor, the floor',
@@ -385,7 +409,7 @@ function holdItems(): MenuItem[] {
 /** Right-click on an object (selected by the caller) or on empty space. */
 export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
-    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
+    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
       ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),

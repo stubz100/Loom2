@@ -47,3 +47,7 @@ Each wave closes with its offline tests, Vitest, the e2e and the screenshots for
 **2026-12-21 18:21:** PW1 built (journal 2026-12-21 18:21) — Assemble on Clay's left (the library, Arrange), drops onto any surface, several
 picked with Align and Distribute, live Repeat (a row, a grid), Snap's steps as settings; all their settings in Properties — screenshots
 [53](img/53-pw1-arrange.png), [54](img/54-pw1-repeat.png). Owed: Repeat along a drawn path. Next: PW2, materials on any face.
+
+**2026-12-26 12:54:** PW2a and PW2b built (journal 2026-12-26 12:54) — a colour, a tiled picture or a picture cast from a camera on a block's faces, a colour
+or a tiled picture on a set's — screenshots [55](img/55-pw2a-block-surfaces.png), [56](img/56-pw2a-set-surfaces.png),
+[57](img/57-pw2b-cast.png). Owed: PW2c, words painted by Fill (with its rig); a cast onto a 3D model.

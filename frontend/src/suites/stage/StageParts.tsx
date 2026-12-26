@@ -6,6 +6,10 @@
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
 import { repeatTotal, type RepeatSpec } from './repeat'
+import { BlockSurfaces } from './SurfaceFields'
+import { useProjection, type Reach } from './project'
+import { FACE_NAME, pictureSurface, type BlockFace } from './surface'
+import { saveSetOf } from '../story/setBuilder'
 import { ALIGN_NAME, AXIS_NAME, onStep, useArrange, useSnapSteps, type AlignTo, type Axis } from './arrange'
 import { strengthItems } from './keyStrength'
 import { Pane, Properties, type PropTab } from '../../frame/Properties'
@@ -425,6 +429,46 @@ function ArrangeFold({ count }: { count: number }) {
   )
 }
 
+/** PW2b (D273, D269): casting a picture onto the picked blocks — every setting: the camera, which faces it reaches, the texel, lit. */
+function ProjectFold() {
+  const pr = useProjection()
+  const cams = useStage((s) => s.current?.cameras ?? [])
+  const active = useStage((s) => s.current?.active_camera ?? null)
+  const n = useStage((s) => (s.selected ? 1 : 0) + s.also.length)
+  return (
+    <details className="arrange-fold project-fold" data-testid="project-fold">
+      <summary>Project <span className="hint">· {n > 1 ? `${n} picked` : 'onto this block'}</span> <Help text="A Bin picture cast from a camera onto the picked blocks' faces and baked into them, as the set builder bakes a place's set picture: stand blocks where the picture shows shelves, a counter, a door — look through the camera that matches the picture — and cast. Where the picture does not reach, a face keeps its own colour. The bakes are Bin pictures; a face's Surfaces row shows what was cast." /></summary>
+      <label className="kv"><span>camera</span><select data-proj="camera" value={pr.camera ?? ''} onChange={(e) => pr.set({ camera: e.target.value || null })}>
+        <option value="">the active one{active ? ` (${cams.find((c) => c.id === active)?.name ?? ''})` : ''}</option>
+        {cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className="kv"><span>faces</span><select data-proj="reach" value={pr.reach} onChange={(e) => pr.set({ reach: e.target.value as Reach })}>
+        <option value="facing">those facing the camera</option><option value="all">every face</option></select></label>
+      <label className="kv"><span>texel (m)</span><input type="number" data-proj="texel" min={0.002} max={0.2} step={0.002} value={pr.texel}
+        onChange={(e) => pr.set({ texel: Math.min(0.2, Math.max(0.002, +e.target.value || 0.01)) })} /></label>
+      <label className="kv"><span>lit</span><input type="checkbox" data-proj="lit" checked={pr.lit} onChange={(e) => pr.set({ lit: e.target.checked })} /></label>
+      <div className="verbs"><CommandButton id="stage.surface.project" text /></div>
+    </details>
+  )
+}
+
+/** PW2a (D273): a picture dropped on a face — tiled on that face, on all a block's faces, or (as before) an image plane where it fell. A
+ *  set's face is its World place's (the place's set, and every scene that shows it, follow). */
+function faceDropMenu(face: { id: string; kind: 'block' | 'set'; face: string }, assetId: string, at: number[]): MenuItem[] {
+  const o = st().object(face.id)
+  if (!o) return []
+  const plane: MenuItem = { label: 'An image plane here', run: () => void st().addObject('plane', null, at, assetId) }
+  if (face.kind === 'block') {
+    const put = (f: string) => st().updateObject(o.id, { surfaces: { ...(o.surfaces ?? {}), [f]: pictureSurface(assetId, o.surfaces?.[f]) } })
+    return [{ heading: o.name }, { label: `Tile it on its ${FACE_NAME[face.face as BlockFace] ?? face.face}`, run: () => put(face.face) },
+      { label: 'Tile it on all its faces', run: () => put('all') }, sep, plane]
+  }
+  const p = o.profile_id ? useStory.getState().profiles.find((x) => x.id === o.profile_id) : undefined
+  const vid = o.version ?? p?.current
+  if (!p || !vid) return [plane]
+  const putSet = () => void saveSetOf(p.id, vid, (cur) => ({ ...cur, surfaces: { ...(cur.surfaces ?? {}), [face.face]: pictureSurface(assetId, cur.surfaces?.[face.face]) } }))
+  return [{ heading: `${p.name} · ${face.face.replace(/_/g, ' ')}` }, { label: 'Tile it on this face (the place, in World)', run: putSet }, sep, plane]
+}
+
 /** PW1 (D272, D269): a repeated thing's settings — every one of them; the copies follow as they change. */
 function RepeatFold({ o }: { o: StageObject }) {
   const r = o.repeat!
@@ -610,6 +654,8 @@ function ObjectEditor({ o }: { o: StageObject }) {
       <Vec label={o.kind === 'prop' ? 'size (m)' : 'scale'} v={t.scale} onChange={(scale) => st().setTransform(o.id, { ...t, scale })} step={0.05} /></>}{/* RS8 (Q22): a block's scale is its size */}
       {o.kind === 'scatter' && <ScatterFields o={o} />}{/* K7b */}
       {o.repeat && <RepeatFold o={o} />}{/* PW1 (D272) */}
+      {o.kind === 'prop' && <BlockSurfaces surfaces={o.surfaces ?? {}} name={o.name} onChange={(surfaces) => st().updateObject(o.id, { surfaces })} />}{/* PW2a (D273) */}
+      {o.kind === 'prop' && <ProjectFold />}{/* PW2b (D273) */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
       {o.kind === 'light' && <LightControls o={shown} />}{/* K7c: the light as the playhead shows it (its keyed values) */}
@@ -1490,9 +1536,12 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
       const pr = d.items.find((i) => i.kind === 'preset')
       if (pr) { dropPreset(pr.id, at); return }
       const it = d.items.find((i) => i.kind === 'asset' && i.media !== 'video')
-      if (it) st().addObject(it.media === 'mesh' ? 'mesh' : 'plane', null, at, it.id) },         // P18: a mesh lands as a prop
+      if (!it) return
+      const face = it.media !== 'mesh' ? e.faceAt(info.x, info.y) : null                                         // PW2a (D273): onto a face — the author says which
+      if (face) { showMenu({ clientX: info.x, clientY: info.y }, faceDropMenu(face, it.id, at)); return }
+      st().addObject(it.media === 'mesh' ? 'mesh' : 'plane', null, at, it.id) },         // P18: a mesh lands as a prop
     (d) => { if (d.items.some((i) => i.kind === 'preset')) return { ok: true, label: 'Place it here' }
-      const it = d.items.find((i) => i.kind === 'asset' && i.media !== 'video'); return it ? { ok: true, label: it.media === 'mesh' ? 'Place the prop here' : 'Place as an image plane' } : { ok: false, reason: 'Only images and meshes go on the stage' } })
+      const it = d.items.find((i) => i.kind === 'asset' && i.media !== 'video'); return it ? { ok: true, label: it.media === 'mesh' ? 'Place the prop here' : 'On a face, tiled — or as an image plane' } : { ok: false, reason: 'Only images and meshes go on the stage' } })
   // the engine: one per mounted viewport (kept alive with the suite, D69). U0 (F34): the canvas is made here, a fresh one per mount — dispose()
   // force-loses its GL context (V82), and StrictMode's mount → cleanup → mount in a dev build would hand the second engine that dead context
   useEffect(() => {

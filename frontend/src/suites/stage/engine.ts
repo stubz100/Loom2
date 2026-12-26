@@ -18,7 +18,8 @@ import { HAND_MARKER, heldWorld, onHand, ownTraverse, transformOf } from './held
 import { CHAINS, eulerDeg, figureChain, solveTwoBone, type Chain } from './ik'
 import { aimHead, chainOf, holdPins, type Pins } from './motion/contact'
 import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from './motion/contacts'
-import { placeSet, type PlaceSetDoc } from './placeSet'
+import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
+import { BOX_FACES, boxFaceSize, surfaceMaterial, surfaceOf } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
@@ -824,7 +825,9 @@ export class StageEngine {
       let e = this.entries.get(o.id)
       if (!e || e.doc.kind !== o.kind || e.doc.preset !== o.preset || e.doc.asset_id !== o.asset_id || JSON.stringify((e.doc as { body?: unknown }).body ?? null) !== JSON.stringify((o as { body?: unknown }).body ?? null)
         || (e.doc.detail ?? null) !== (o.detail ?? null) || (e.doc.shadow_proxy ?? null) !== (o.shadow_proxy ?? null) || (e.doc.floor_y ?? null) !== (o.floor_y ?? null)
-        || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)) {
+        || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)
+        || JSON.stringify(e.doc.surfaces ?? {}) !== JSON.stringify(o.surfaces ?? {})                        // PW2a: a block's faces
+        || (Object.keys(o.surfaces ?? {}).length > 0 && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
         if (e) this.disposeEntry(e)                                                  // V78: the old one's GPU resources go with it
         rebuilt = true
         e = this.build(o)
@@ -952,6 +955,7 @@ export class StageEngine {
     } else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
     else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
     else if (o.kind === 'set') body = buildSet(o.preset ?? '', this.setMat)                         // the line-up's wall (RS8: the preset sets retired)
+    else if (o.kind === 'prop' && Object.keys(o.surfaces ?? {}).length) body = this.buildSurfacedBlock(o)   // PW2a (D273)
     else if (o.kind === 'prop') body = prop(o.preset ?? 'block', this.clayMat)
     else if (o.kind === 'mesh' && o.asset_id) {
       // P18 (D84): a GLB prop from the Catalogue — a placeholder box until the file arrives, then the model stood on the floor at its own size
@@ -1386,7 +1390,11 @@ export class StageEngine {
     const tex = new Map(ps.faces.filter((f) => f.texture_asset_id).map((f) => [f.id, f.texture_asset_id!]))
     const grey = this.setMat.clone()
     grey.side = THREE.FrontSide
+    const surfaces = ps.surfaces ?? {}
+    const sized = Object.keys(surfaces).length ? new Map(setFaces(ps as PlaceSetDoc).map((f) => [f.id, [f.w, f.h] as const])) : null
     const g = placeSet(ps as PlaceSetDoc, grey, (id) => {
+      const s = surfaces[id], wh = sized?.get(id)                                    // PW2a (D273): the author's colour or tiled picture over the bake
+      if (s && wh) return surfaceMaterial(s, wh[0], wh[1], (a) => api.assetUrl(a), () => { this.dirty = true })
       const aid = tex.get(id)
       if (!aid) return null
       const t = new THREE.TextureLoader().load(api.assetUrl(aid), () => { this.dirty = true })
@@ -1394,6 +1402,35 @@ export class StageEngine {
       return new THREE.MeshBasicMaterial({ map: t, side: THREE.FrontSide })
     })
     return g
+  }
+  /** PW2a (D273): a block whose faces have surfaces — the unit box with a material a face (its own surface, else 'all''s, else clay),
+   *  the tiles laid at the block's size (its scale). */
+  private buildSurfacedBlock(o: StageObject): THREE.Object3D {
+    const g = new THREE.Group()
+    const mats = BOX_FACES.map((f) => {
+      const s = surfaceOf(o.surfaces, f)
+      if (!s) return this.clayMat
+      const [w, h] = boxFaceSize(f, o.transform.scale)
+      return surfaceMaterial(s, w, h, (a) => api.assetUrl(a), () => { this.dirty = true })
+    })
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats); m.position.y = 0.5; g.add(m)
+    return g
+  }
+  /** PW2a: the block face (or a built set's face) under the pointer — for a picture dropped on it; null over anything else. */
+  faceAt(x: number, y: number): { id: string; kind: 'block' | 'set'; face: string } | null {
+    this.ray.setFromCamera(this.ndc(x, y), this.camera())
+    const hits = this.ray.intersectObjects(this.surfaces(), true).filter((h) => h.distance > NEAR_HIT)
+    for (const h of hits) {
+      let n: THREE.Object3D | null = h.object, id: string | undefined
+      while (n && !(id = n.userData.stageId as string | undefined)) n = n.parent
+      if (!id || id.includes('~')) continue
+      const e = this.entries.get(id)
+      if (!e || e.doc.visible === false) continue
+      if (e.doc.kind === 'prop' && h.face) return { id, kind: 'block', face: BOX_FACES[h.face.materialIndex] ?? 'front' }
+      if (e.doc.kind === 'set' && e.doc.place_set && typeof h.object.userData.face === 'string') return { id, kind: 'set', face: h.object.userData.face }
+      return null
+    }
+    return null
   }
   /** The viewport's frame — the sketch keyed there follows it (K5c). */
   setFrame(frame: number): void {

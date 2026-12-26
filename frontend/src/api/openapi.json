@@ -24468,6 +24468,13 @@
             "title": "Sources",
             "type": "array"
           },
+          "surfaces": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Surface-Input"
+            },
+            "title": "Surfaces",
+            "type": "object"
+          },
           "things": {
             "items": {
               "$ref": "#/components/schemas/PlaceThing-Input"
@@ -24591,6 +24598,13 @@
             "title": "Sources",
             "type": "array"
           },
+          "surfaces": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Surface-Output"
+            },
+            "title": "Surfaces",
+            "type": "object"
+          },
           "things": {
             "items": {
               "$ref": "#/components/schemas/PlaceThing-Output"
@@ -24620,6 +24634,7 @@
           "things",
           "things_document_id",
           "clean_job_id",
+          "surfaces",
           "keep_fills_key",
           "model_id",
           "blocks"
@@ -35925,6 +35940,13 @@
             ],
             "title": "Shadow Proxy"
           },
+          "surfaces": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Surface-Output"
+            },
+            "title": "Surfaces",
+            "type": "object"
+          },
           "things": {
             "items": {
               "$ref": "#/components/schemas/SetThing"
@@ -36007,7 +36029,8 @@
           "place_set",
           "view_layer",
           "scatter",
-          "repeat"
+          "repeat",
+          "surfaces"
         ],
         "title": "StageObject",
         "type": "object"
@@ -36662,6 +36685,291 @@
           "note"
         ],
         "title": "SubjectShotOut",
+        "type": "object"
+      },
+      "Surface-Input": {
+        "description": "PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the\nscene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,\ndepth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceCamera-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colour": {
+            "default": "#9a9a9a",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "kind": {
+            "default": "colour",
+            "enum": [
+              "colour",
+              "picture",
+              "projected"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lit": {
+            "default": true,
+            "title": "Lit",
+            "type": "boolean"
+          },
+          "offset_m": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Offset M",
+            "type": "array"
+          },
+          "rotation_deg": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Rotation Deg",
+            "type": "number"
+          },
+          "source_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Asset Id"
+          },
+          "texel_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texel M"
+          },
+          "tile_m": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Tile M",
+            "type": "array"
+          }
+        },
+        "title": "Surface",
+        "type": "object"
+      },
+      "Surface-Output": {
+        "description": "PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the\nscene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,\ndepth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceCamera-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colour": {
+            "default": "#9a9a9a",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "kind": {
+            "default": "colour",
+            "enum": [
+              "colour",
+              "picture",
+              "projected"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lit": {
+            "default": true,
+            "title": "Lit",
+            "type": "boolean"
+          },
+          "offset_m": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Offset M",
+            "type": "array"
+          },
+          "rotation_deg": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Rotation Deg",
+            "type": "number"
+          },
+          "source_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Asset Id"
+          },
+          "texel_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texel M"
+          },
+          "tile_m": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Tile M",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "colour",
+          "asset_id",
+          "tile_m",
+          "offset_m",
+          "rotation_deg",
+          "lit",
+          "source_asset_id",
+          "camera",
+          "texel_m"
+        ],
+        "title": "Surface",
+        "type": "object"
+      },
+      "SurfaceBake": {
+        "properties": {
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/SurfaceBakeFace"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Faces",
+            "type": "array"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "string"
+          },
+          "source_asset_id": {
+            "title": "Source Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id",
+          "source_asset_id",
+          "faces"
+        ],
+        "title": "SurfaceBake",
+        "type": "object"
+      },
+      "SurfaceBakeFace": {
+        "properties": {
+          "face": {
+            "enum": [
+              "top",
+              "bottom",
+              "front",
+              "back",
+              "left",
+              "right"
+            ],
+            "title": "Face",
+            "type": "string"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "texel_m": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Texel M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "face",
+          "image",
+          "texel_m"
+        ],
+        "title": "SurfaceBakeFace",
+        "type": "object"
+      },
+      "SurfaceBaked": {
+        "properties": {
+          "faces": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Faces",
+            "type": "object"
+          }
+        },
+        "required": [
+          "faces"
+        ],
+        "title": "SurfaceBaked",
         "type": "object"
       },
       "T2I": {
@@ -52165,6 +52473,59 @@
           }
         },
         "summary": "Stage Sketch Keys",
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/stages/{st_id}/surface-bake": {
+      "post": {
+        "description": "PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's\npicture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's\nprojected surfaces with its scene (one writer of the document). Nothing on the GPU.",
+        "operationId": "stage_surface_bake_stages__st_id__surface_bake_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "st_id",
+            "required": true,
+            "schema": {
+              "title": "St Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurfaceBake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfaceBaked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stage Surface Bake",
         "tags": [
           "stages"
         ]

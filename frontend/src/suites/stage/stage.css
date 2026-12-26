@@ -319,3 +319,18 @@
 .surface-editor .range-row { min-width: 0; }
 .surface-editor .range-row input { min-width: 0; flex: 1 1 0; width: 0; }
 .surface-face > summary { cursor: pointer; }
+/* PW2c: Properties' Paint — the words by face, the sentence and the references */
+.paint-fold .set-word { display: grid; gap: 4px; }
+.paint-fold .set-word textarea { width: 100%; resize: vertical; }
+.paint-face input { min-width: 0; flex: 1; }
+.paint-refs { display: grid; gap: 4px; }
+.paint-refs input { flex: 1; min-width: 60px; }
+/* Properties' folds are as wide as the panel, never wider: a long model name or a row of buttons shrinks or wraps */
+.arrange-fold > *, .arrange-fold .range-row { min-width: 0; }
+.arrange-fold, .surface-face, .paint-fold .run-form { max-width: 100%; min-width: 0; }
+.paint-fold .range-row { display: flex; align-items: center; gap: 4px; }
+.paint-fold .range-row input { flex: 1 1 0; width: 0; min-width: 0; }
+.paint-fold .run-form .run-row { grid-template-columns: 76px minmax(0, 1fr); }
+.paint-fold .run-form .run-row button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.paint-fold .lora-slots .gen-form { grid-template-columns: 48px minmax(0, 1fr) !important; }
+.paint-fold .lora-slots select { width: 100% !important; min-width: 0; }

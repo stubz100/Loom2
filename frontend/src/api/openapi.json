@@ -28780,7 +28780,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Asset Id"
           },
           "blob": {
@@ -28792,7 +28791,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Blob"
           },
           "mention": {
@@ -28804,7 +28802,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Mention"
           },
           "note": {
@@ -28816,7 +28813,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Note"
           }
         },
@@ -35802,6 +35798,23 @@
             "title": "Name",
             "type": "string"
           },
+          "paint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SurfacePaint-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paint_words": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Paint Words",
+            "type": "object"
+          },
           "parent": {
             "anyOf": [
               {
@@ -36030,7 +36043,9 @@
           "view_layer",
           "scatter",
           "repeat",
-          "surfaces"
+          "surfaces",
+          "paint",
+          "paint_words"
         ],
         "title": "StageObject",
         "type": "object"
@@ -36722,7 +36737,8 @@
             "enum": [
               "colour",
               "picture",
-              "projected"
+              "projected",
+              "painted"
             ],
             "title": "Kind",
             "type": "string"
@@ -36740,6 +36756,17 @@
             "minItems": 2,
             "title": "Offset M",
             "type": "array"
+          },
+          "paint_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paint Job Id"
           },
           "rotation_deg": {
             "default": 0.0,
@@ -36780,6 +36807,12 @@
             "minItems": 2,
             "title": "Tile M",
             "type": "array"
+          },
+          "words": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Words",
+            "type": "string"
           }
         },
         "title": "Surface",
@@ -36820,7 +36853,8 @@
             "enum": [
               "colour",
               "picture",
-              "projected"
+              "projected",
+              "painted"
             ],
             "title": "Kind",
             "type": "string"
@@ -36838,6 +36872,17 @@
             "minItems": 2,
             "title": "Offset M",
             "type": "array"
+          },
+          "paint_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paint Job Id"
           },
           "rotation_deg": {
             "default": 0.0,
@@ -36878,6 +36923,12 @@
             "minItems": 2,
             "title": "Tile M",
             "type": "array"
+          },
+          "words": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Words",
+            "type": "string"
           }
         },
         "required": [
@@ -36890,7 +36941,9 @@
           "lit",
           "source_asset_id",
           "camera",
-          "texel_m"
+          "texel_m",
+          "words",
+          "paint_job_id"
         ],
         "title": "Surface",
         "type": "object"
@@ -36970,6 +37023,626 @@
           "faces"
         ],
         "title": "SurfaceBaked",
+        "type": "object"
+      },
+      "SurfacePaint-Input": {
+        "description": "What a block's faces are painted with — its run form's fields, kept on the block. The Fill's own (their labels and help) are the\ninpaint recipe's declarations.",
+        "properties": {
+          "blend": {
+            "default": "feather",
+            "enum": [
+              "feather",
+              "seamless"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.blend"
+            },
+            "title": "Blend",
+            "type": "string"
+          },
+          "expand": {
+            "default": 6,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.expand"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Expand",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 8,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.feather"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Feather",
+            "type": "integer"
+          },
+          "lit": {
+            "default": true,
+            "description": "The scene's lights shade the painted face; off, it shows as it was painted.",
+            "loom": {
+              "label": "lit"
+            },
+            "title": "Lit",
+            "type": "boolean"
+          },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "margin_pct": {
+            "default": 25,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.margin_pct"
+            },
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Margin Pct",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "default": 1048576,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.max_pixels"
+            },
+            "maximum": 4194304.0,
+            "minimum": 65536.0,
+            "title": "Max Pixels",
+            "type": "integer"
+          },
+          "min_size": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.min_size"
+            },
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "Min Size",
+            "type": "integer"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that paints; none picked: the Fill default.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "prompt_mode": {
+            "default": "image_first",
+            "enum": [
+              "image_first",
+              "prompt_first"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.prompt_mode"
+            },
+            "title": "Prompt Mode",
+            "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.ref_max_px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "same_as": "inpaint.refs"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "seam_band": {
+            "default": 12,
+            "description": "Painting round a cast: the paint's tone is matched to the picture's within this many pixels of the seam (D179). 0: left as painted.",
+            "loom": {
+              "label": "seam tone band",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Seam Band",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: another each time. The same seed and settings paint the same face.",
+            "loom": {
+              "label": "seed",
+              "step": 1
+            },
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sentence": {
+            "default": "A flat, straight-on picture of {what}, filling the whole frame edge to edge: only its surface, evenly lit.",
+            "description": "What the model is told, with the face's words in place of {what}. Just {what} sends the words alone.",
+            "loom": {
+              "label": "sentence"
+            },
+            "maxLength": 1000,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "sentence_level": {
+            "default": "A flat plan view of {what}, seen from directly above — no perspective, no horizon, filling the whole frame edge to edge: only its surface, evenly lit.",
+            "description": "The same for a face that lies flat — a floor, a table's top. It asks for the view from straight above: without it a ground is painted as a view across it, its lines meeting far off (D172).",
+            "loom": {
+              "label": "sentence, top and bottom"
+            },
+            "maxLength": 1000,
+            "title": "Sentence Level",
+            "type": "string"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_device"
+            },
+            "title": "Te Device"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_id"
+            },
+            "title": "Te Id"
+          },
+          "texel_m": {
+            "default": 0.004,
+            "description": "A painted pixel's size on the face, in centimetres. A face over 2048 of them across is painted coarser; the engine size below caps what is painted at once.",
+            "loom": {
+              "label": "texel cm",
+              "scale": 100,
+              "step": 0.1,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.001,
+            "title": "Texel M",
+            "type": "number"
+          },
+          "what": {
+            "default": "whole",
+            "description": "The whole face from its words, or — on a face a picture was cast onto — only the part the cast did not reach, continued from it.",
+            "enum": [
+              "whole",
+              "unseen"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "the whole face",
+                  "value": "whole"
+                },
+                {
+                  "hint": "a face with a cast picture keeps it and is painted round it; a face with none is painted whole",
+                  "label": "where the cast did not reach",
+                  "value": "unseen"
+                }
+              ],
+              "label": "paints"
+            },
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "title": "SurfacePaint",
+        "type": "object"
+      },
+      "SurfacePaint-Output": {
+        "description": "What a block's faces are painted with — its run form's fields, kept on the block. The Fill's own (their labels and help) are the\ninpaint recipe's declarations.",
+        "properties": {
+          "blend": {
+            "default": "feather",
+            "enum": [
+              "feather",
+              "seamless"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.blend"
+            },
+            "title": "Blend",
+            "type": "string"
+          },
+          "expand": {
+            "default": 6,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.expand"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Expand",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 8,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.feather"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Feather",
+            "type": "integer"
+          },
+          "lit": {
+            "default": true,
+            "description": "The scene's lights shade the painted face; off, it shows as it was painted.",
+            "loom": {
+              "label": "lit"
+            },
+            "title": "Lit",
+            "type": "boolean"
+          },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "margin_pct": {
+            "default": 25,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.margin_pct"
+            },
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Margin Pct",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "default": 1048576,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.max_pixels"
+            },
+            "maximum": 4194304.0,
+            "minimum": 65536.0,
+            "title": "Max Pixels",
+            "type": "integer"
+          },
+          "min_size": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.min_size"
+            },
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "Min Size",
+            "type": "integer"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that paints; none picked: the Fill default.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "prompt_mode": {
+            "default": "image_first",
+            "enum": [
+              "image_first",
+              "prompt_first"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.prompt_mode"
+            },
+            "title": "Prompt Mode",
+            "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.ref_max_px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "same_as": "inpaint.refs"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "seam_band": {
+            "default": 12,
+            "description": "Painting round a cast: the paint's tone is matched to the picture's within this many pixels of the seam (D179). 0: left as painted.",
+            "loom": {
+              "label": "seam tone band",
+              "more": true,
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 128.0,
+            "minimum": 0.0,
+            "title": "Seam Band",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: another each time. The same seed and settings paint the same face.",
+            "loom": {
+              "label": "seed",
+              "step": 1
+            },
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sentence": {
+            "default": "A flat, straight-on picture of {what}, filling the whole frame edge to edge: only its surface, evenly lit.",
+            "description": "What the model is told, with the face's words in place of {what}. Just {what} sends the words alone.",
+            "loom": {
+              "label": "sentence"
+            },
+            "maxLength": 1000,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "sentence_level": {
+            "default": "A flat plan view of {what}, seen from directly above — no perspective, no horizon, filling the whole frame edge to edge: only its surface, evenly lit.",
+            "description": "The same for a face that lies flat — a floor, a table's top. It asks for the view from straight above: without it a ground is painted as a view across it, its lines meeting far off (D172).",
+            "loom": {
+              "label": "sentence, top and bottom"
+            },
+            "maxLength": 1000,
+            "title": "Sentence Level",
+            "type": "string"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_device"
+            },
+            "title": "Te Device"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_id"
+            },
+            "title": "Te Id"
+          },
+          "texel_m": {
+            "default": 0.004,
+            "description": "A painted pixel's size on the face, in centimetres. A face over 2048 of them across is painted coarser; the engine size below caps what is painted at once.",
+            "loom": {
+              "label": "texel cm",
+              "scale": 100,
+              "step": 0.1,
+              "unit": "cm"
+            },
+            "maximum": 0.2,
+            "minimum": 0.001,
+            "title": "Texel M",
+            "type": "number"
+          },
+          "what": {
+            "default": "whole",
+            "description": "The whole face from its words, or — on a face a picture was cast onto — only the part the cast did not reach, continued from it.",
+            "enum": [
+              "whole",
+              "unseen"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "label": "the whole face",
+                  "value": "whole"
+                },
+                {
+                  "hint": "a face with a cast picture keeps it and is painted round it; a face with none is painted whole",
+                  "label": "where the cast did not reach",
+                  "value": "unseen"
+                }
+              ],
+              "label": "paints"
+            },
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "what",
+          "sentence",
+          "sentence_level",
+          "seed",
+          "texel_m",
+          "lit",
+          "loras",
+          "refs",
+          "ref_max_px",
+          "prompt_mode",
+          "max_pixels",
+          "min_size",
+          "margin_pct",
+          "expand",
+          "feather",
+          "blend",
+          "seam_band",
+          "te_id",
+          "te_device"
+        ],
+        "title": "SurfacePaint",
+        "type": "object"
+      },
+      "SurfacePaintBody": {
+        "properties": {
+          "faces": {
+            "items": {
+              "$ref": "#/components/schemas/SurfacePaintFace"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Faces",
+            "type": "array"
+          },
+          "object_id": {
+            "title": "Object Id",
+            "type": "string"
+          },
+          "paint": {
+            "$ref": "#/components/schemas/SurfacePaint-Input"
+          }
+        },
+        "required": [
+          "object_id",
+          "faces"
+        ],
+        "title": "SurfacePaintBody",
+        "type": "object"
+      },
+      "SurfacePaintFace": {
+        "properties": {
+          "face": {
+            "enum": [
+              "top",
+              "bottom",
+              "front",
+              "back",
+              "left",
+              "right"
+            ],
+            "title": "Face",
+            "type": "string"
+          },
+          "image": {
+            "title": "Image",
+            "type": "string"
+          },
+          "texel_m": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Texel M",
+            "type": "number"
+          },
+          "words": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "face",
+          "image",
+          "words",
+          "texel_m"
+        ],
+        "title": "SurfacePaintFace",
+        "type": "object"
+      },
+      "SurfacePaintQueued": {
+        "properties": {
+          "jobs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Jobs",
+            "type": "object"
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "title": "SurfacePaintQueued",
         "type": "object"
       },
       "T2I": {
@@ -52526,6 +53199,59 @@
           }
         },
         "summary": "Stage Surface Bake",
+        "tags": [
+          "stages"
+        ]
+      }
+    },
+    "/stages/{st_id}/surface-paint": {
+      "post": {
+        "description": "PW2c (D273): *Paint ▶* — each face painted from its words by Fill, one job a face, every setting the form's. The client marks each\nface with its job (`Surface.paint_job_id`); the marker becomes the picture when it lands (surface_paint.settle).",
+        "operationId": "stage_surface_paint_stages__st_id__surface_paint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "st_id",
+            "required": true,
+            "schema": {
+              "title": "St Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurfacePaintBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurfacePaintQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stage Surface Paint",
         "tags": [
           "stages"
         ]

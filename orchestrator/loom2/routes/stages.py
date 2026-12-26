@@ -20,7 +20,8 @@ from ..origin import JobOrigin
 from ..recipes import STAGE_PASSES
 from ..schemas import Deleted, StageList
 from ..stages import Stage, StageStore, StaleStage
-from .. import set_things
+from .. import set_things, surface_paint
+from ..surface_paint import SurfacePaint
 from .deps import Svc
 
 router = APIRouter(tags=["stages"])
@@ -308,12 +309,24 @@ async def stage_get(svc: Svc, st_id: str):
     st = await asyncio.to_thread(StageStore(ws).get, st_id)
     if st is None:
         raise HTTPException(404, "stage not found")
-    return st.model_dump()
+    out = st.model_dump()
+    await _settle_paints(svc, out.get("objects"))
+    return out
+
+
+async def _settle_paints(svc: Any, objects: Any) -> None:
+    """PW2c: a face still marked with a paint that is over reads (and saves) as what became of it."""
+    if not isinstance(objects, list) or not any(isinstance(s, dict) and s.get("paint_job_id") for o in objects if isinstance(o, dict) for s in (o.get("surfaces") or {}).values()):
+        return
+    _, catalogue, _ = svc.require_project()
+    live = svc.queue.job_live if svc.queue is not None else (lambda _id: False)
+    await asyncio.to_thread(surface_paint.settle, objects, catalogue, live)
 
 
 @router.put("/stages/{st_id}", response_model=Stage)
 async def stage_put(svc: Svc, st_id: str, body: dict):
     ws, _, _ = svc.require_project()
+    await _settle_paints(svc, body.get("objects"))
     try:
         st = await asyncio.to_thread(StageStore(ws).put, st_id, body)
     except KeyError:
@@ -580,6 +593,49 @@ async def stage_surface_bake(svc: Svc, st_id: str, body: SurfaceBake):
         out[f.face] = rec.id
     await asyncio.to_thread(groups.move, [("asset", a) for a in out.values()], home.id)
     return SurfaceBaked(faces=out)
+
+
+class SurfacePaintFace(BaseModel):
+    face: Literal["top", "bottom", "front", "back", "left", "right"]
+    image: str                                     # the face straight on, clear where it is to be painted (a blob's sha256, PNG with alpha)
+    words: str = Field(min_length=1, max_length=1000)
+    texel_m: float = Field(gt=0.0, le=1.0)
+
+
+class SurfacePaintBody(BaseModel):
+    object_id: str
+    faces: list[SurfacePaintFace] = Field(min_length=1, max_length=6)
+    paint: SurfacePaint = Field(default_factory=SurfacePaint)
+
+
+class SurfacePaintQueued(BaseModel):
+    jobs: dict[str, str]                           # face → its job
+
+
+@router.post("/stages/{st_id}/surface-paint", response_model=SurfacePaintQueued)
+async def stage_surface_paint(svc: Svc, st_id: str, body: SurfacePaintBody):
+    """PW2c (D273): *Paint ▶* — each face painted from its words by Fill, one job a face, every setting the form's. The client marks each
+    face with its job (`Surface.paint_job_id`); the marker becomes the picture when it lands (surface_paint.settle)."""
+    from .finals import _blob
+    if svc.queue is None:
+        raise HTTPException(409, "no queue")
+    svc.require_documents()
+    ws, _, _ = svc.require_project()
+    st = await asyncio.to_thread(StageStore(ws).get, st_id)
+    if st is None:
+        raise HTTPException(404, "stage not found")
+    o = next((x for x in st.objects if x.id == body.object_id), None)
+    if o is None or o.kind != "prop":
+        raise HTTPException(422, f"{body.object_id!r} is not a block of the stage (a block's faces are painted; a set's are filled in World)")
+    busy = [f.face for f in body.faces if (s := o.surfaces.get(f.face)) is not None and svc.queue.job_live(s.paint_job_id)]
+    if busy:
+        raise HTTPException(409, f"{', '.join(busy)}: being painted already — wait for it, or stop its job")
+    try:
+        jobs = await surface_paint.queue(svc.queue, st, o, [(f.face, _blob(ws, f.image), f.words.strip(), f.texel_m) for f in body.faces], body.paint)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    await svc.queue.flush()
+    return SurfacePaintQueued(jobs=jobs)
 
 
 async def ingest_passes(svc: Any, ws: Any, catalogue: Any, groups: Any, st: Stage, body: PassesUpload, *, surface: str, extra: dict[str, Any] | None = None) -> tuple[dict[str, str], str]:

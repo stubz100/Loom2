@@ -11,15 +11,19 @@ export const BOX_FACES = ['right', 'left', 'top', 'bottom', 'front', 'back'] as 
 export type BlockFace = (typeof BOX_FACES)[number]
 export const FACE_NAME: Record<'all' | BlockFace, string> = { all: 'all its faces', top: 'top', bottom: 'bottom', front: 'front', back: 'back', left: 'left', right: 'right' }
 
+/** A picture made for its face (cast or painted): it covers the face once. */
+export const baked = (s: Surface): boolean => s.kind === 'projected' || s.kind === 'painted'
+
 /** What a new surface starts as — then every value the author's. */
-export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null }
+export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null }
 export const pictureSurface = (assetId: string, prev?: Surface | null): Surface =>
   ({ ...SURFACE_START, ...(prev ?? {}), kind: 'picture', asset_id: assetId, colour: prev?.kind === 'picture' ? prev.colour : '#ffffff',
-    source_asset_id: null, camera: null, texel_m: null, ...(prev?.kind === 'projected' ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's record goes
+    source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, ...(prev && baked(prev) ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's or a paint's record goes
 
 /** A face's own surface, else 'all''s, else none (clay). */
 export function surfaceOf(surfaces: Record<string, Surface> | null | undefined, face: BlockFace): Surface | null {
-  return surfaces?.[face] ?? surfaces?.all ?? null
+  const own = surfaces?.[face]
+  return (own && !(own.kind === 'painted' && !own.asset_id) ? own : null) ?? surfaces?.all ?? null      // PW2c: a first paint still running hides nothing
 }
 
 /** A block face's width × height in metres, for a block of size [w, h, d] (its scale). */
@@ -37,7 +41,9 @@ export function tiling(s: Surface, w: number, h: number): { repeat: [number, num
 /** A short summary of a surface (a fold's line). */
 export function surfaceLine(s: Surface | null): string {
   if (!s) return 'clay'
+  if (s.paint_job_id) return 'being painted…'
   if (s.kind === 'projected') return 'cast from a camera'
+  if (s.kind === 'painted') return `painted: ${s.words}`
   return s.kind === 'colour' ? `colour ${s.colour}` : `picture · tile ${s.tile_m[0]}×${s.tile_m[1]} m${s.rotation_deg ? ` · ${s.rotation_deg}°` : ''}`
 }
 
@@ -45,8 +51,8 @@ export function surfaceLine(s: Surface | null): string {
 export function surfaceMaterial(s: Surface, w: number, h: number, url: (assetId: string) => string, onLoad: () => void, side: THREE.Side = THREE.FrontSide): THREE.Material {
   const colour = new THREE.Color(s.colour)
   const mat = s.lit ? new THREE.MeshLambertMaterial({ color: colour, side }) : new THREE.MeshBasicMaterial({ color: colour, side })
-  if ((s.kind === 'picture' || s.kind === 'projected') && s.asset_id) {
-    const t = s.kind === 'projected' ? { repeat: [1, 1], offset: [0, 0], rotation: 0 } : tiling(s, w, h)   // PW2b: a bake covers its face once
+  if ((s.kind === 'picture' || baked(s)) && s.asset_id) {
+    const t = baked(s) ? { repeat: [1, 1], offset: [0, 0], rotation: 0 } : tiling(s, w, h)   // PW2b: a bake covers its face once
     const tex = new THREE.TextureLoader().load(url(s.asset_id), () => { mat.needsUpdate = true; onLoad() })
     tex.colorSpace = THREE.SRGBColorSpace
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping

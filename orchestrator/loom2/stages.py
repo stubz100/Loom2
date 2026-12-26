@@ -13,6 +13,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from .surface_paint import SurfacePaint
+
 from .body import Body
 from .fsio import atomic_write_json, new_id, plain_name, read_json, unlink, utc_now
 from .workspace import SCENE_SECONDS_DEFAULT, SCENE_SECONDS_MAX, Workspace
@@ -162,7 +164,7 @@ class Surface(BaseModel):
     scene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,
     depth and pose passes stay clay (the still and the plate still paint the scene, D186). Every value the author's."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    kind: Literal["colour", "picture", "projected"] = "colour"   # PW2b: projected — a picture cast from a camera, baked into the face
+    kind: Literal["colour", "picture", "projected", "painted"] = "colour"   # PW2b: projected — a picture cast from a camera, baked into the face; PW2c: painted — from words, by Fill
     colour: str = Field("#9a9a9a", pattern=r"^#[0-9a-fA-F]{6}$")   # a picture's tint too (white: as it is)
     asset_id: str | None = None                    # the picture (kind picture)
     tile_m: list[float] = Field(default_factory=lambda: [1.0, 1.0], min_length=2, max_length=2)   # one tile's width × height on the face
@@ -172,6 +174,8 @@ class Surface(BaseModel):
     source_asset_id: str | None = None             # PW2b (projected): the picture cast onto the face — `asset_id` is the face it baked
     camera: SourceCamera | None = None             # PW2b: the camera it was cast from (the scene's frame), so it can be cast again
     texel_m: float | None = Field(None, gt=0.0, le=1.0)   # PW2b: the bake's texel
+    words: str = Field("", max_length=1000)        # PW2c (painted): what the face was painted as
+    paint_job_id: str | None = None                # PW2c: the face's paint while it runs — the job's picture takes its place (surface_paint.settle)
 
     @field_validator("tile_m")
     @classmethod
@@ -194,6 +198,8 @@ class Surface(BaseModel):
             raise ValueError("a picture surface names its picture")
         if self.kind == "projected" and not (self.asset_id and self.source_asset_id and self.camera is not None):
             raise ValueError("a projected surface names its bake, the picture cast and the camera it was cast from")
+        if self.kind == "painted" and not (self.asset_id or self.paint_job_id):
+            raise ValueError("a painted surface names its picture, or the job painting it")
         return self
 
 
@@ -338,6 +344,8 @@ class StageObject(BaseModel):
     scatter: "ScatterSpec | None" = None           # K7b (proto03 17 §2.2): a scatter's settings (kind scatter): instances of entities, expanded by the client
     repeat: "RepeatSpec | None" = None             # PW1 (D272): copies of a set, prop, mesh or plane in a row or a grid, expanded by the client (repeat.ts)
     surfaces: dict[str, Surface] = Field(default_factory=dict)   # PW2a (D273): a block's faces' colours or tiled pictures, by face (BLOCK_FACES)
+    paint: SurfacePaint | None = None              # PW2c: what its faces are painted with (Properties' Paint); None = the defaults
+    paint_words: dict[str, str] = Field(default_factory=dict)   # PW2c: each face's words, 'all' for every face with none of its own
 
     @model_validator(mode="after")
     def _repeat_kind(self) -> "StageObject":
@@ -345,6 +353,8 @@ class StageObject(BaseModel):
             raise ValueError("a figure, a light or a scatter is not repeated (a Scatter places figures)")
         if self.surfaces and self.kind != "prop":
             raise ValueError("faces' surfaces are a block's (a set's are its place's; a model keeps its own texture)")
+        if any(k not in BLOCK_FACES or len(w) > 1000 for k, w in self.paint_words.items()):
+            raise ValueError(f"a face's words are at most 1000 characters, by face: {', '.join(BLOCK_FACES)}")
         if any(k not in BLOCK_FACES for k in self.surfaces):
             raise ValueError(f"a block's faces are {', '.join(BLOCK_FACES)}")
         return self

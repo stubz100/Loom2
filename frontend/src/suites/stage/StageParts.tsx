@@ -8,6 +8,7 @@
 import { repeatTotal, type RepeatSpec } from './repeat'
 import { BlockSurfaces } from './SurfaceFields'
 import { useProjection, type Reach } from './project'
+import { PaintFold } from './PaintFold'
 import { FACE_NAME, pictureSurface, type BlockFace } from './surface'
 import { saveSetOf } from '../story/setBuilder'
 import { ALIGN_NAME, AXIS_NAME, onStep, useArrange, useSnapSteps, type AlignTo, type Axis } from './arrange'
@@ -656,6 +657,7 @@ function ObjectEditor({ o }: { o: StageObject }) {
       {o.repeat && <RepeatFold o={o} />}{/* PW1 (D272) */}
       {o.kind === 'prop' && <BlockSurfaces surfaces={o.surfaces ?? {}} name={o.name} onChange={(surfaces) => st().updateObject(o.id, { surfaces })} />}{/* PW2a (D273) */}
       {o.kind === 'prop' && <ProjectFold />}{/* PW2b (D273) */}
+      {o.kind === 'prop' && <PaintFold o={o} onChange={(p) => st().updateObject(o.id, p)} />}{/* PW2c (D273) */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
       {o.kind === 'light' && <LightControls o={shown} />}{/* K7c: the light as the playhead shows it (its keyed values) */}

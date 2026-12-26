@@ -2,7 +2,7 @@
 // height in metres, offset, turn, tint, lit or as the picture is). Shared by a block's Properties (its faces) and World's Set (a set's faces).
 import { api } from '../../api/client'
 import { Help } from '../../frame/Help'
-import { FACE_NAME, pictureSurface, SURFACE_START, surfaceLine, type BlockFace, type Surface } from './surface'
+import { baked, FACE_NAME, pictureSurface, SURFACE_START, surfaceLine, type BlockFace, type Surface } from './surface'
 import { askPicture } from './surfacePick'
 
 const num = (v: string, lo: number, hi: number, dflt: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt }
@@ -24,10 +24,12 @@ export function SurfaceEditor({ value, onChange, pickLabel, testId }: { value: S
         }}>
           <option value="clay">clay (nothing)</option><option value="colour">a colour</option><option value="picture">a picture, tiled</option>
           {s?.kind === 'projected' && <option value="projected">a picture, cast from a camera</option>}
+          {s?.kind === 'painted' && <option value="painted">{s.asset_id ? 'painted from words' : 'being painted…'}</option>}
         </select></label>
       {s?.kind === 'projected' && <div className="kv"><span>cast <Help text="The picture was cast from a camera and baked into this face (the Project fold above casts again). Another kind here replaces the bake; the bake stays in the Bin." /></span>
         <span className="surface-pic">{s.source_asset_id && <img src={api.thumbUrl(s.source_asset_id, 256)} alt="the picture cast" />}{s.asset_id && <img src={api.thumbUrl(s.asset_id, 256)} alt="the face baked" />}</span></div>}
-      {s && s.kind !== 'projected' && <label className="kv"><span>{s.kind === 'picture' ? 'tint' : 'colour'}</span>
+      {s?.kind === 'painted' && s.asset_id && <div className="kv"><span>painted</span><span className="surface-pic"><img src={api.thumbUrl(s.asset_id, 256)} alt="the face painted" /><span className="hint">{s.words}</span></span></div>}
+      {s && !baked(s) && <label className="kv"><span>{s.kind === 'picture' ? 'tint' : 'colour'}</span>
         <input type="color" data-surf="colour" value={s.colour} onChange={(e) => put({ colour: e.target.value })} /></label>}
       {s?.kind === 'picture' && <>
         <div className="kv"><span>picture</span><span className="surface-pic">

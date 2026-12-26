@@ -35,7 +35,7 @@ from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import ideas, place_sets, place_things
+from .. import ideas, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -247,6 +247,8 @@ class DocumentFinisher:
             rest = await asyncio.to_thread(place_sets.fill_landed, q, job, od)
             if rest:
                 await place_sets.fill_next(q, job, rest)                                       # V22: the next face submitted on the loop
+        if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == surface_paint.PAINT_SURFACE:   # PW2c (D273): a block's face
+            await asyncio.to_thread(surface_paint.landed, q, job, od)
         if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == place_things.CLEAN_SURFACE:   # D180: a built set's picture cleaned
             p = await asyncio.to_thread(place_things.clean_landed, q, job, od)
             if p is not None:

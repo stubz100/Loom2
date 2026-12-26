@@ -51,3 +51,7 @@ picked with Align and Distribute, live Repeat (a row, a grid), Snap's steps as s
 **2026-12-26 12:54:** PW2a and PW2b built (journal 2026-12-26 12:54) — a colour, a tiled picture or a picture cast from a camera on a block's faces, a colour
 or a tiled picture on a set's — screenshots [55](img/55-pw2a-block-surfaces.png), [56](img/56-pw2a-set-surfaces.png),
 [57](img/57-pw2b-cast.png). Owed: PW2c, words painted by Fill (with its rig); a cast onto a 3D model.
+
+**2026-12-26 13:39:** PW2c built and on the rig (journal 2026-12-26 13:39) — faces painted from words, every setting in Properties' *Paint*:
+[58](img/58-pw2c-paint-form.png), [59](img/59-pw2c-rig-scene.png), [60](img/60-pw2c-rig-faces.jpg), [61](img/61-pw2c-rig-lot-again.jpg). PW2 done but
+a cast onto a 3D model (owed). Next: PW3, a place of several pieces (D275).

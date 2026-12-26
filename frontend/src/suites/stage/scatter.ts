@@ -111,7 +111,7 @@ export function instancesOf(o: StageObject, doc: StageDoc): { objects: StageObje
       profile_id: ent?.profile_id ?? null, version: ent?.version ?? null, body: ent?.body ?? null, detail: ent?.detail ?? (i % 2 ? 'male' : 'female'),
       path: [[p[0], p[1]], [p[0] + d[0] * reach, p[1] + d[1] * reach]], shadow_proxy: ent?.shell ?? null, light: null,
       lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null,
-      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {},
+      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {},
     } as StageObject)
     tracks[id] = action ? [{ id: `${id}~walk`, source: action, start, trim_in: 0, trim_out: null, loops: 0, speed: Math.round(speed * 100) / 100, blend_in: 0, blend_out: 0,
       in_place: false, foot_lock: spec.foot_lock ?? true, ground: true, mirror: false, path: true, length: 0 } as Block] : []

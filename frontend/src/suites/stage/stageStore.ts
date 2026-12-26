@@ -2,6 +2,7 @@
 // tool and view, a command-pattern undo stack over the document, and debounced saves that carry the document's revision (409 → reload,
 // the change is lost and the toast says so). The three.js engine (engine.ts) renders from this store and reports edits back to it;
 // project data never lives in the engine or in component state.
+import { settledPaints } from './paint'
 import { create } from 'zustand'
 import { api, ApiError, http, sha256Hex, unwrap } from '../../api/client'
 import { isDocumentPreview, type Asset, type DocumentPreview, type Job, type StageCamera, type StageDoc, type StageObject, type StageTemplate } from '../../api/types'
@@ -79,7 +80,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {} }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {} }
 }
 /** CW6: a built set bound to a Cast place shows its version's set (pinned, else the current) — refitted, baked or filled, it follows;
  *  kept as it is while the place is not loaded or its version has no set. */
@@ -650,7 +651,7 @@ export const sketchOf = (d: StageDoc): SketchLayer[] => ((d as { sketch?: Sketch
  *  renders (the passes and their guides, the album page) and the revision, and the bodies, shells, models and sets Cast gave the bound things
  *  (V86). The whole snapshot came back before: after a render, Ctrl+Z of an earlier edit wiped the passes record on the server. */
 export function undoneTo(snap: StageDoc, cur: StageDoc): StageDoc {
-  const objects = snap.objects.map(synced)
+  const objects = settledPaints(snap.objects.map(synced), useSession.getState().jobs)                    // PW2c: a face marked then, painted since
   return { ...snap, passes: cur.passes, group_id: cur.group_id, revision: cur.revision, updated_at: cur.updated_at, lanes: cur.lanes /* D247: an undo never re-shows or re-folds a lane */, objects: objects.every((o, i) => o === snap.objects[i]) ? snap.objects : objects }
 }
 /** review K108: the selection an undo or a redo leaves — a thing or a camera it took away is no longer selected (nor posed); the viewport
@@ -1823,6 +1824,21 @@ export const useStage = create<StageState>()((set, get) => ({
 setShellPoints(versionPointsOfShell); setShellVersion(versionOfShell)   // D231: and its rig's version
 // CA0: a Cast sheet's body edited (or the profiles loaded) — the open stage's bound figures follow
 useStory.subscribe((s, prev) => { if (s.profiles !== prev.profiles) st().syncBodies() })
+// PW2c (D273): a face's paint is over — the picture (or the face as it was) takes its marker's place on the page's own document: no
+// reload, no undo step, the edits made meanwhile kept
+useSession.subscribe((s, prev) => {
+  if (s.jobs === prev.jobs) return
+  const cur = useStage.getState().current
+  if (!cur) return
+  const objects = settledPaints(cur.objects, s.jobs)
+  if (objects === cur.objects) return
+  for (const o of cur.objects) for (const [face, f] of Object.entries(o.surfaces ?? {})) {
+    const j = f.paint_job_id ? s.jobs[f.paint_job_id] : undefined
+    if (j?.status === 'failed') s.toast(`${o.name}'s ${face} was not painted: ${j.error ?? 'the job failed'}`, 'error')
+  }
+  useStage.setState({ current: { ...cur, objects } })
+  schedule(useStage.getState, useStage.setState)
+})
 // SC3 (D120): the image → set job landed (or failed) — the stage is reloaded with its relief and the picture's camera
 useSession.subscribe((s, prev) => {
   if (s.jobs === prev.jobs) return

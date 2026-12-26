@@ -3845,6 +3845,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stages/{st_id}/surface-paint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage Surface Paint
+         * @description PW2c (D273): *Paint ▶* — each face painted from its words by Fill, one job a face, every setting the form's. The client marks each
+         *     face with its job (`Surface.paint_job_id`); the marker becomes the picture when it lands (surface_paint.settle).
+         */
+        post: operations["stage_surface_paint_stages__st_id__surface_paint_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/cast/uses": {
         parameters: {
             query?: never;
@@ -18022,25 +18043,13 @@ export interface components {
         };
         /** RefImage */
         RefImage: {
-            /**
-             * Asset Id
-             * @default null
-             */
+            /** Asset Id */
             asset_id?: string | null;
-            /**
-             * Blob
-             * @default null
-             */
+            /** Blob */
             blob?: string | null;
-            /**
-             * Mention
-             * @default null
-             */
+            /** Mention */
             mention?: string | null;
-            /**
-             * Note
-             * @default null
-             */
+            /** Note */
             note?: string | null;
         };
         /** RefOut */
@@ -20896,6 +20905,11 @@ export interface components {
             locked: boolean;
             /** Name */
             name: string;
+            paint: components["schemas"]["SurfacePaint-Output"] | null;
+            /** Paint Words */
+            paint_words: {
+                [key: string]: string;
+            };
             /** Parent */
             parent: string | null;
             /** Parent Joint */
@@ -21255,7 +21269,7 @@ export interface components {
              * @default colour
              * @enum {string}
              */
-            kind?: "colour" | "picture" | "projected";
+            kind?: "colour" | "picture" | "projected" | "painted";
             /**
              * Lit
              * @default true
@@ -21263,6 +21277,8 @@ export interface components {
             lit?: boolean;
             /** Offset M */
             offset_m?: number[];
+            /** Paint Job Id */
+            paint_job_id?: string | null;
             /**
              * Rotation Deg
              * @default 0
@@ -21274,6 +21290,11 @@ export interface components {
             texel_m?: number | null;
             /** Tile M */
             tile_m?: number[];
+            /**
+             * Words
+             * @default
+             */
+            words?: string;
         };
         /**
          * Surface
@@ -21295,7 +21316,7 @@ export interface components {
              * @default colour
              * @enum {string}
              */
-            kind: "colour" | "picture" | "projected";
+            kind: "colour" | "picture" | "projected" | "painted";
             /**
              * Lit
              * @default true
@@ -21303,6 +21324,8 @@ export interface components {
             lit: boolean;
             /** Offset M */
             offset_m: number[];
+            /** Paint Job Id */
+            paint_job_id: string | null;
             /**
              * Rotation Deg
              * @default 0
@@ -21314,6 +21337,11 @@ export interface components {
             texel_m: number | null;
             /** Tile M */
             tile_m: number[];
+            /**
+             * Words
+             * @default
+             */
+            words: string;
         };
         /** SurfaceBake */
         SurfaceBake: {
@@ -21340,6 +21368,245 @@ export interface components {
         SurfaceBaked: {
             /** Faces */
             faces: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * SurfacePaint
+         * @description What a block's faces are painted with — its run form's fields, kept on the block. The Fill's own (their labels and help) are the
+         *     inpaint recipe's declarations.
+         */
+        "SurfacePaint-Input": {
+            /**
+             * Blend
+             * @default feather
+             * @enum {string}
+             */
+            blend?: "feather" | "seamless";
+            /**
+             * Expand
+             * @default 6
+             */
+            expand?: number;
+            /**
+             * Feather
+             * @default 8
+             */
+            feather?: number;
+            /**
+             * Lit
+             * @description The scene's lights shade the painted face; off, it shows as it was painted.
+             * @default true
+             */
+            lit?: boolean;
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Margin Pct
+             * @default 25
+             */
+            margin_pct?: number;
+            /**
+             * Max Pixels
+             * @default 1048576
+             */
+            max_pixels?: number;
+            /**
+             * Min Size
+             * @default 1024
+             */
+            min_size?: number;
+            /**
+             * Model Id
+             * @description The model that paints; none picked: the Fill default.
+             */
+            model_id?: string | null;
+            /**
+             * Prompt Mode
+             * @default image_first
+             * @enum {string}
+             */
+            prompt_mode?: "image_first" | "prompt_first";
+            /**
+             * Ref Max Px
+             * @default 1024
+             */
+            ref_max_px?: number;
+            /** Refs */
+            refs?: components["schemas"]["RefImage"][];
+            /**
+             * Seam Band
+             * @description Painting round a cast: the paint's tone is matched to the picture's within this many pixels of the seam (D179). 0: left as painted.
+             * @default 12
+             */
+            seam_band?: number;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings paint the same face.
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Sentence
+             * @description What the model is told, with the face's words in place of {what}. Just {what} sends the words alone.
+             * @default A flat, straight-on picture of {what}, filling the whole frame edge to edge: only its surface, evenly lit.
+             */
+            sentence?: string;
+            /**
+             * Sentence Level
+             * @description The same for a face that lies flat — a floor, a table's top. It asks for the view from straight above: without it a ground is painted as a view across it, its lines meeting far off (D172).
+             * @default A flat plan view of {what}, seen from directly above — no perspective, no horizon, filling the whole frame edge to edge: only its surface, evenly lit.
+             */
+            sentence_level?: string;
+            /** Te Device */
+            te_device?: string | null;
+            /** Te Id */
+            te_id?: string | null;
+            /**
+             * Texel M
+             * @description A painted pixel's size on the face, in centimetres. A face over 2048 of them across is painted coarser; the engine size below caps what is painted at once.
+             * @default 0.004
+             */
+            texel_m?: number;
+            /**
+             * What
+             * @description The whole face from its words, or — on a face a picture was cast onto — only the part the cast did not reach, continued from it.
+             * @default whole
+             * @enum {string}
+             */
+            what?: "whole" | "unseen";
+        };
+        /**
+         * SurfacePaint
+         * @description What a block's faces are painted with — its run form's fields, kept on the block. The Fill's own (their labels and help) are the
+         *     inpaint recipe's declarations.
+         */
+        "SurfacePaint-Output": {
+            /**
+             * Blend
+             * @default feather
+             * @enum {string}
+             */
+            blend: "feather" | "seamless";
+            /**
+             * Expand
+             * @default 6
+             */
+            expand: number;
+            /**
+             * Feather
+             * @default 8
+             */
+            feather: number;
+            /**
+             * Lit
+             * @description The scene's lights shade the painted face; off, it shows as it was painted.
+             * @default true
+             */
+            lit: boolean;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
+            /**
+             * Margin Pct
+             * @default 25
+             */
+            margin_pct: number;
+            /**
+             * Max Pixels
+             * @default 1048576
+             */
+            max_pixels: number;
+            /**
+             * Min Size
+             * @default 1024
+             */
+            min_size: number;
+            /**
+             * Model Id
+             * @description The model that paints; none picked: the Fill default.
+             */
+            model_id: string | null;
+            /**
+             * Prompt Mode
+             * @default image_first
+             * @enum {string}
+             */
+            prompt_mode: "image_first" | "prompt_first";
+            /**
+             * Ref Max Px
+             * @default 1024
+             */
+            ref_max_px: number;
+            /** Refs */
+            refs: components["schemas"]["RefImage"][];
+            /**
+             * Seam Band
+             * @description Painting round a cast: the paint's tone is matched to the picture's within this many pixels of the seam (D179). 0: left as painted.
+             * @default 12
+             */
+            seam_band: number;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings paint the same face.
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Sentence
+             * @description What the model is told, with the face's words in place of {what}. Just {what} sends the words alone.
+             * @default A flat, straight-on picture of {what}, filling the whole frame edge to edge: only its surface, evenly lit.
+             */
+            sentence: string;
+            /**
+             * Sentence Level
+             * @description The same for a face that lies flat — a floor, a table's top. It asks for the view from straight above: without it a ground is painted as a view across it, its lines meeting far off (D172).
+             * @default A flat plan view of {what}, seen from directly above — no perspective, no horizon, filling the whole frame edge to edge: only its surface, evenly lit.
+             */
+            sentence_level: string;
+            /** Te Device */
+            te_device: string | null;
+            /** Te Id */
+            te_id: string | null;
+            /**
+             * Texel M
+             * @description A painted pixel's size on the face, in centimetres. A face over 2048 of them across is painted coarser; the engine size below caps what is painted at once.
+             * @default 0.004
+             */
+            texel_m: number;
+            /**
+             * What
+             * @description The whole face from its words, or — on a face a picture was cast onto — only the part the cast did not reach, continued from it.
+             * @default whole
+             * @enum {string}
+             */
+            what: "whole" | "unseen";
+        };
+        /** SurfacePaintBody */
+        SurfacePaintBody: {
+            /** Faces */
+            faces: components["schemas"]["SurfacePaintFace"][];
+            /** Object Id */
+            object_id: string;
+            paint?: components["schemas"]["SurfacePaint-Input"];
+        };
+        /** SurfacePaintFace */
+        SurfacePaintFace: {
+            /**
+             * Face
+             * @enum {string}
+             */
+            face: "top" | "bottom" | "front" | "back" | "left" | "right";
+            /** Image */
+            image: string;
+            /** Texel M */
+            texel_m: number;
+            /** Words */
+            words: string;
+        };
+        /** SurfacePaintQueued */
+        SurfacePaintQueued: {
+            /** Jobs */
+            jobs: {
                 [key: string]: string;
             };
         };
@@ -30410,6 +30677,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurfaceBaked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stage_surface_paint_stages__st_id__surface_paint_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                st_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurfacePaintBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurfacePaintQueued"];
                 };
             };
             /** @description Validation Error */

@@ -81,7 +81,7 @@ export async function castOnto(stageId: string, blocks: StageObject[], assetId: 
     for (const b of baked) {
       const id = r.faces[b.face]
       if (id) next[b.face] = { kind: 'projected', colour: '#ffffff', asset_id: id, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: opts.lit,
-        source_asset_id: assetId, camera: source, texel_m: b.texel_m }
+        source_asset_id: assetId, camera: source, texel_m: b.texel_m, words: '', paint_job_id: null }
     }
     out[o.id] = next
   }

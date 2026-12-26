@@ -20,10 +20,10 @@ LINEAGE_KINDS: tuple[str, ...] = (
     "voice-clone",                                                            # a character's cloned voice (CN2)
     "frames-bench",                                                           # FB6: a clip the Frames bench wrote back (a take in a shot's home)
     "multishot",                                                              # D251 (KY5): a shot's piece of a multishot pass (a take in its home)
-    "surface-bake",                                                           # PW2b (D273): a picture cast onto a block's face, baked
+    "surface-bake", "surface-paint",                                          # PW2b, PW2c (D273): a block's face — a picture cast onto it, or painted from words
 )
 LineageKind = Literal["stage-pass", "clay-view", "plate-key", "frame-extract", "stage-shot", "reangle", "render", "final", "animatic", "shell", "animation-thumb", "image-to-mesh",
-                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench", "multishot", "surface-bake"]
+                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench", "multishot", "surface-bake", "surface-paint"]
 
 SHELF_OF_LINEAGE: dict[str, str] = {
     "stage-pass": "passes", "clay-view": "passes", "plate-key": "passes",
@@ -35,7 +35,7 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "voice-clone": "voice",
     "frames-bench": "clips",
     "multishot": "clips",
-    "surface-bake": "set",
+    "surface-bake": "set", "surface-paint": "set",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
 # D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)

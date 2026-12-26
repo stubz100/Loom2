@@ -1,7 +1,12 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
-import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Projector, Rows3 } from 'lucide-react'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Paintbrush, Projector, Rows3 } from 'lucide-react'
 import { castOnto, useProjection } from './project'
+import { facesToPaint, marked, queuePaint, runnable, type SurfacePaint } from './paint'
+import { defaultModel } from '../../store/modelCaps'
+import type { StageObject } from '../../api/types'
+import { BOX_FACES, FACE_NAME, type BlockFace } from './surface'
+import { declaredDefaults } from '../../frame/params'
 import { askPicture } from './surfacePick'
 import { REPEAT_START } from './repeat'
 import { aligned, distributed, useArrange, type Placed } from './arrange'
@@ -93,6 +98,23 @@ export function shotPlace(): { id: string; name: string; version: string; built:
   const p = id ? s.profiles.find((x) => x.id === id && x.cls === 'place') : undefined
   if (!p) return null
   return { id: p.id, name: p.name, version: p.current, built: !!p.versions.find((x) => x.id === p.current)?.place_set }
+}
+
+/** PW2c: the faces a click would paint — named by words, none of them being painted now. */
+export const paintable = (o: StageObject) => facesToPaint(o.paint_words ?? {}).filter((x) => !o.surfaces?.[x.face]?.paint_job_id)
+async function paintSelected(face: BlockFace | null): Promise<void> {
+  const doc = st().current, o = sel()
+  if (!doc || !o) return
+  const faces = paintable(o).filter((x) => !face || x.face === face)
+  const caps = useSession.getState().capabilities
+  const kept = { ...declaredDefaults<SurfacePaint>(caps?.params?.surface_paint), ...(o.paint ?? {}) }
+  const paint = runnable(kept, caps?.models?.[kept.model_id ?? defaultModel('inpaint', caps) ?? ''])
+  try {
+    await st().flush()                                                                                  // the server reads the block as the page shows it
+    const jobs = await queuePaint(doc.id, o, faces, paint)
+    if (st().current?.id !== doc.id) return                                                             // another scene opened meanwhile: the pictures are in the Bin
+    st().apply((d) => ({ ...d, objects: d.objects.map((x) => (x.id === o.id ? { ...x, surfaces: marked(x.surfaces ?? {}, jobs) } : x)) }), 'Paint faces')
+  } catch (e) { useSession.getState().toast(`Paint ${o.name}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
 }
 
 /** PW2b: the cast itself — the camera picked (else the active one), the blocks as they stand now, one undo step for their new faces. */
@@ -204,6 +226,12 @@ registerCommands([
       const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} blocks`
       askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto the faces and baked in')
     } },
+  // PW2c (D273): the picked block's faces painted from their words by Fill — the words and every setting in Properties' Paint
+  { id: 'stage.surface.paint', scope: 'stage', label: 'Paint its faces ▶', icon: Paintbrush, placement: ['inspector', 'context'],
+    hint: "each face with words painted from them by Fill, a GPU job a face (Properties' Paint: the words, the model and every setting)",
+    when: () => { const o = sel(); return o?.kind === 'prop' && paintable(o).length > 0 }, run: () => void paintSelected(null) },
+  ...BOX_FACES.map((f): Command => ({ id: `stage.surface.paint.${f}`, scope: 'stage', label: `Paint the ${FACE_NAME[f]} ▶`, icon: Paintbrush, placement: ['inspector'],
+    hint: 'this face alone, from its words', when: () => { const o = sel(); return o?.kind === 'prop' && paintable(o).some((x) => x.face === f) }, run: () => void paintSelected(f) })),
   // PW1 (D272): the picked thing stood on what is below it (another thing's top, a set's floor, the floor)
   { id: 'stage.object.toSurface', scope: 'stage', label: 'Onto the surface below', icon: ArrowDownToLine, placement: ['toolbar', 'inspector', 'context'], when: hasSel,
     hint: 'the picked thing dropped straight down until its bottom stands on the first surface under it — a table top, a shelf, a set\'s floor, the floor',
@@ -409,7 +437,7 @@ function holdItems(): MenuItem[] {
 /** Right-click on an object (selected by the caller) or on empty space. */
 export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
-    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
+    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.surface.paint' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
       ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),

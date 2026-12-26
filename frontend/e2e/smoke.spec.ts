@@ -7914,3 +7914,51 @@ test("Surfaces (PW2a, D273): a block's faces in Properties — a colour on all o
   await expect.poll(async () => (await ps())?.surfaces?.[fid!]?.colour, { timeout: 10_000 }).toBe('#aa8855')
   await page.screenshot({ path: 'node_modules/.e2e/pw2a-set.png' })
 })
+
+test("Paint a face from words (PW2c, D273): the words by face and every setting in Properties' Paint; a job a face, the scene editable meanwhile; each lands on its face with no reload, an edit made during it kept; a stopped one lets its face go", async ({ page }) => {
+  test.setTimeout(150_000)
+  await clayShot(page, `Paint ${Date.now().toString(36)}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Surf = { kind: string; asset_id: string | null; words: string; paint_job_id: string | null }
+  type Obj = { id: string; kind: string; name: string; transform: { pos: number[] }; surfaces: Record<string, Surf>; paint: { sentence_level: string; expand: number; seed: number } | null }
+  type Hook = { state: () => { current: { objects: Obj[] } }; select: (id: string) => void }
+  const block = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects.find((o) => o.kind === 'prop'))
+  await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => !!(await block())).toBe(true)
+  const b = (await block())!
+  await page.evaluate((id) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select(id), b.id)
+  const fold = page.locator('[data-testid="paint-fold"]')
+  await fold.locator('summary').first().click()
+  const go = fold.locator('.run-foot button')
+  await expect(go).toBeDisabled()                                                                            // nothing named: nothing to paint
+  await fold.locator('.paint-face[data-face="top"] input').fill('worn oak slats'); await page.keyboard.press('Enter')
+  await fold.locator('.paint-face[data-face="front"] input').fill('black iron'); await page.keyboard.press('Enter')
+  // the settings: the sentence in full, a further setting behind more
+  await fold.locator('[data-word="sentence_level"] textarea').fill('{what}, seen from above'); await fold.locator('summary').first().focus()
+  await fold.locator('[data-testid="run-more"]').click()
+  await fold.locator('[data-field="expand"] input').fill('3'); await page.keyboard.press('Enter')
+  await fold.locator('[data-field="seed"] input').fill('7'); await page.keyboard.press('Enter')
+  await expect.poll(async () => { const p = (await block())!.paint; return p && [p.sentence_level, p.expand, p.seed] }).toEqual(['{what}, seen from above', 3, 7])
+  await page.screenshot({ path: 'node_modules/.e2e/pw2c-form.png' })
+  await expect(go).toHaveText('Paint 2 faces ▶')
+  await go.click()
+  await expect.poll(async () => Object.values((await block())!.surfaces).filter((s) => s.paint_job_id || s.asset_id).length).toBe(2)
+  await page.locator('.sel-editor .kv', { hasText: /^position/ }).locator('input').first().fill('0.75'); await page.keyboard.press('Enter')   // the scene edited while they are painted
+  await expect.poll(async () => { const s = (await block())!.surfaces; return [s.top, s.front].map((x) => `${x?.kind}:${!!x?.asset_id}:${x?.paint_job_id ?? ''}:${x?.words}`) }, { timeout: 60_000 })
+    .toEqual(['painted:true::worn oak slats', 'painted:true::black iron'])
+  expect((await block())!.transform.pos[0]).toBe(0.75)                                                         // the edit stands, no reload
+  const top = (await block())!.surfaces.top
+  const a = await api<{ lineage_kind: string; job_id: string; params: { words: string; face: string } }>('GET', `/assets/${top.asset_id}`)
+  expect([a.lineage_kind, a.params.face, a.params.words]).toEqual(['surface-paint', 'top', 'worn oak slats'])
+  const job = (await api<{ items: { id: string; recipe: { prompt_text: string; expand: number; mode: string } }[] }>('GET', '/jobs')).items.find((j) => j.id === a.job_id)!
+  expect([job.recipe.mode, job.recipe.prompt_text, job.recipe.expand]).toEqual(['fill', 'worn oak slats, seen from above', 3])
+  await expect(page.locator('[data-testid="block-surfaces"] details[data-face="top"] summary')).toContainText('painted: worn oak slats')
+  await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === b.id && o.transform.pos[0] === 0.75 && o.surfaces.top?.asset_id === top.asset_id)), { timeout: 10_000 }).toBe(true)
+  await page.screenshot({ path: 'node_modules/.e2e/pw2c-painted.png' })
+  // undo steps back past the paint and redo brings the picture, not the marker of a job long over
+  await fold.locator('.paint-face[data-face="top"] input').fill('red paint'); await page.keyboard.press('Enter')
+  await fold.locator('.paint-face[data-face="top"] button').click()
+  await expect.poll(async () => { const s = (await block())!.surfaces.top; return `${s.words}:${s.paint_job_id ?? ''}` }, { timeout: 60_000 }).toBe('red paint:')
+  await page.locator('.gizmo-bar').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(async () => (await block())!.surfaces.top.words).toBe('worn oak slats')
+})

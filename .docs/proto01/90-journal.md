@@ -20849,3 +20849,25 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   four audits clean; e2e 152/152, then the pictures' size in the panel, a label and the drop's steps added, the two scenarios of PW1 and PW2
   passing. Screenshots `.docs/proto04_world/img/55`–`57`. No GPU job.
 
+## 2026-12-26 13:39 — proto04_world PW2c: a block's faces painted from words by Fill, on the rig (D273, D269) — PW2 done
+
+- **Paint** (Properties, a block picked; `PaintFold.tsx`, `paint.ts`, `surface_paint.py`): words by face — or for all its faces, each
+  painted at its own size — and *Paint ▶* on one face or all named: one Fill a face in the queue. The run form has every setting the job
+  takes, declared once on the server (`/capabilities.params.surface_paint`; a test fails when the form lacks one): the model, whole face or
+  only where a cast did not reach, the texel, lit, seed, LanPaint's weighting, engine size, margin, growth, feather, blend, the seam's tone
+  band, references, LoRAs, the encoder and its place — and the two sentences round the words, in full, the author's to rewrite. Kept on the
+  block (`StageObject.paint`, `paint_words`).
+- **The scene stays the author's while it paints.** A save the server has overtaken reloads the page and drops the edits and the undo, so a
+  landing never moves the scene's revision: a face being painted carries its job (`Surface.paint_job_id`); the page puts the picture in
+  its place when the job is done, and the server does the same when a scene is read or saved (`surface_paint.settle`). Stopped or failed:
+  the face as it was. The pictures are in the Bin (lineage `surface-paint`), in the scene's home.
+- **Rig** (`scripts/pw2c_rig.py`, the scratch copy, through the app's own form, alone on the GPU, Klein 9B, bars in the script before the
+  run): 7/7 — a wall 1600×350 round a cast photograph 30.9 s (what the cast reached unchanged, 0.0 of 255), a seat of oak planks
+  400×125 70.7 s, a lot 2000×1500 52.6 s, a bookshelf 450×500 42.4 s; saved with the scene. **By eye the lot failed**: a view across it, its
+  lines converging. Top and bottom faces have their own sentence now (D172's "flat plan view, seen from directly above"); the lot again:
+  73.4 s, a true plan, straight lines.
+- Fixed on the way: Properties' folds ran past the panel's edge (model cards, inputs, the ▶ by each face).
+- Tests: offline 1248 (`test_surface_paint_pw2c.py` new; the settings list and the route snapshot take the new entries), Vitest 1032
+  (`paint.test.ts`), lint, build and the four audits clean; e2e 152/153 — the one, two headings in a block's panel (the LoRA slots drawn in
+  the folded Paint; the fold builds its form on opening now), fixed and passing with the seven scenarios round it.
+  Screenshots `.docs/proto04_world/img/58`–`61`.

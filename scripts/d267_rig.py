@@ -67,7 +67,7 @@ def main() -> int:
                "RIG_END": str(a.end)}
         npx = "npx.cmd" if os.name == "nt" else "npx"
         t0 = time.time()
-        pw = subprocess.run([npx, "playwright", "test", "-c", "playwright.rig.config.ts"], cwd=str(ROOT / "frontend"), env=env)
+        pw = subprocess.run([npx, "playwright", "test", "-c", "playwright.rig.config.ts", "d267"], cwd=str(ROOT / "frontend"), env=env)
         results["browser_exit"], results["seconds"] = pw.returncode, round(time.time() - t0)
         browser = json.loads((OUT / "browser.json").read_text(encoding="utf-8")) if (OUT / "browser.json").is_file() else {}
         results["browser"] = browser

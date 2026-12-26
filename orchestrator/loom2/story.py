@@ -33,7 +33,7 @@ from .models import registry
 from .body import Body
 from .origin import JobOrigin
 from .recipes import LoraRef
-from .stages import PlaceSet, Pose
+from .stages import PlaceSet, Pose, StageObject, check_pieces
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
 from .params import p
 
@@ -588,6 +588,7 @@ class ProfileVersion(BaseModel):
     model_from: str | None = None                 # D110: the image it was made from (an asset id); another reference now marks it stale
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4 (03 §4): a prop's height in metres — its model is scaled to it in Stage (prefilled from its words)
     place_set: PlaceSet | None = None             # CW6 (04 §2; D143): a place version's set — fitted to its set picture, baked, filled (place_sets.py)
+    pieces: list[StageObject] = Field(default_factory=list, max_length=200)   # PW3 (D275): what stands with the set (or makes the place alone), each in the place's frame
     derived_from: str | None = None
     from_idea: IdeaRef | None = None              # CW1 (D136 U1): the idea and variant *Keep ▶* made this version from (the idea records it too)
     created_at: str = Field(default_factory=utc_now)
@@ -681,6 +682,8 @@ def check_profile(p: Profile) -> None:
         raise ValueError("only a character has a body (CA0) — a place or a prop has none")
     if p.cls != "prop" and any(v.model_asset_id is not None for v in p.versions):
         raise ValueError("only a prop has a 3D model (D110) — a character has its body, a place its set")
+    if p.cls != "place" and any(v.pieces for v in p.versions):
+        raise ValueError("only a place has pieces (D275)")
     if p.cls != "place" and any(v.place_set is not None for v in p.versions):
         raise ValueError("only a place has a set (CW6)")
 
@@ -3366,6 +3369,24 @@ class StoryStore(_ShotMixin, _FlowMixin):
             self.save_profile(p)
             return p
 
+    def set_pieces(self, pid: str, vid: str, pieces: list[StageObject], revision: int | None = None) -> Profile:
+        """PW3 (D275): a place version's pieces, whole — the author's edit, naming the revision it was based on (409 when stale)."""
+        check_pieces(pieces)
+        if any(o.kind == "set" and o.profile_id == pid for o in pieces):
+            raise ValueError("a place is not a piece of itself")
+        with _LOCK:
+            cur = self.profile(pid)
+            if cur is None:
+                raise KeyError(pid)
+            if cur.cls != "place":
+                raise ValueError("only a place has pieces (D275)")
+            if revision is not None and revision != cur.revision:
+                raise StaleProfile(f"the profile is at revision {cur.revision}, the change is based on {revision} — reload it first")
+
+            def apply(v: ProfileVersion, _cur: Profile) -> None:
+                v.pieces = pieces
+            return self._change_version(pid, vid, apply)
+
     def update_face(self, pid: str, vid: str, fid: str, **upd: Any) -> Profile:
         """CW6: one face of a place version's set changed in place (a Fill queued, landed or stopped) — read again, so the author's edits stay."""
         with _LOCK:
@@ -3575,7 +3596,7 @@ class StoryStore(_ShotMixin, _FlowMixin):
             base = f"world/{cur.cls}/{cur.id}"
             as_role(groups, g.id, home(groups, f"{base}/v{n}", {base: cur.name}), "reference")   # U2 (G1): the new version's home, its copy inside
             g = groups.groups[g.id]
-            carried = {*SHEET_FIELDS, "poses", "place_set", *VERSION_CARRIED}                         # K (D157 Q6): the A-pose references, the fit, the shell, the model too
+            carried = {*SHEET_FIELDS, "poses", "place_set", "pieces", *VERSION_CARRIED}                         # K (D157 Q6): the A-pose references, the fit, the shell, the model too
             v = ProfileVersion.model_validate({**src.model_dump(include=carried), "id": f"v{n}", "group_id": g.id,   # D93 (B4): the sheet copied, a label of its own; AP1b: the poses fitted to its body; CW6: a place's set
                                                "hero_asset_id": g.cover_id if src.hero_asset_id else None, "derived_from": src.id})
             if v.place_set is not None and any(f.fill_job_id for f in v.place_set.faces):          # V24: a Fill running on the source stays the source's

@@ -1,7 +1,8 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
-import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Paintbrush, Projector, Rows3 } from 'lucide-react'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Group, Hammer, MapPinPlus, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
 import { castOnto, useProjection } from './project'
+import { addToPlace, makePlaceOf, placeOf, putBack, takeApart, whyNotPieces } from './placePieces'
 import { facesToPaint, marked, queuePaint, runnable, type SurfacePaint } from './paint'
 import { defaultModel } from '../../store/modelCaps'
 import type { StageObject } from '../../api/types'
@@ -56,7 +57,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
+export const viewport: { centre?: () => number[]; drawn?: () => string[]; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
@@ -116,6 +117,10 @@ async function paintSelected(face: BlockFace | null): Promise<void> {
     st().apply((d) => ({ ...d, objects: d.objects.map((x) => (x.id === o.id ? { ...x, surfaces: marked(x.surfaces ?? {}, jobs) } : x)) }), 'Paint faces')
   } catch (e) { useSession.getState().toast(`Paint ${o.name}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
 }
+
+const pickedThings = (): StageObject[] => picked().map((id) => st().object(id)).filter((o): o is StageObject => !!o)
+/** PW3: the one place's set picked, and the rest. */
+const placeAndOthers = () => { const all = pickedThings(), set = all.find((o) => placeOf(o)); return { set, others: all.filter((o) => o !== set) } }
 
 /** PW2b: the cast itself — the camera picked (else the active one), the blocks as they stand now, one undo step for their new faces. */
 async function castPicked(ids: string[], assetId: string): Promise<void> {
@@ -226,6 +231,19 @@ registerCommands([
       const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} blocks`
       askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto the faces and baked in')
     } },
+  // PW3 (D275): a place put together here — its pieces are scene things (placePieces.ts)
+  { id: 'stage.place.make', scope: 'stage', label: 'Make a place of them…', icon: MapPinPlus, placement: ['toolbar', 'inspector', 'context'],
+    hint: 'what is picked — blocks, 3D models, picture sets, image planes, a place’s set — becomes one World place, its pieces where they stand',
+    when: () => pickedThings().length > 0 && !whyNotPieces(st().current!, pickedThings()), run: () => void makePlaceOf(pickedThings()) },
+  { id: 'stage.place.add', scope: 'stage', label: 'Add them to the place', icon: SquarePlus, placement: ['toolbar', 'inspector', 'context'],
+    hint: 'a place’s set and other things picked: they become pieces of that place, in every scene that shows it',
+    when: () => { const { set, others } = placeAndOthers(); return !!set && others.length > 0 && !set.pieces_out && !whyNotPieces(st().current!, others) },
+    run: () => { const { set, others } = placeAndOthers(); void addToPlace(set!, others) } },
+  { id: 'stage.place.apart', scope: 'stage', label: 'Take its pieces apart', icon: Ungroup, placement: ['inspector', 'context'],
+    hint: 'the place’s pieces as things of this scene — moved, painted, copied with every tool; other scenes keep the place as it is until they are put back',
+    when: () => { const o = sel(); return !!placeOf(o) && !!o?.pieces?.length && !o.pieces_out }, run: () => takeApart(sel()!) },
+  { id: 'stage.place.back', scope: 'stage', label: 'Put its pieces back', icon: Group, placement: ['inspector', 'context'],
+    hint: 'the pieces as they stand now are the place’s, in every scene that shows it', when: () => !!placeOf(sel()) && !!sel()?.pieces_out, run: () => void putBack(sel()!) },
   // PW2c (D273): the picked block's faces painted from their words by Fill — the words and every setting in Properties' Paint
   { id: 'stage.surface.paint', scope: 'stage', label: 'Paint its faces ▶', icon: Paintbrush, placement: ['inspector', 'context'],
     hint: "each face with words painted from them by Fill, a GPU job a face (Properties' Paint: the words, the model and every setting)",
@@ -437,7 +455,7 @@ function holdItems(): MenuItem[] {
 /** Right-click on an object (selected by the caller) or on empty space. */
 export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
-    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.surface.paint' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
+    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.surface.paint' }, { cmd: 'stage.place.make' }, { cmd: 'stage.place.add' }, { cmd: 'stage.place.apart' }, { cmd: 'stage.place.back' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
       ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),

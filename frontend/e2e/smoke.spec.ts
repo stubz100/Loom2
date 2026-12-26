@@ -6136,7 +6136,7 @@ test("one Bin (B1, D159 · proto01_UI2 11 §3): two selected and tagged at once;
   const loupe = page.locator('[data-testid="bin-loupe"]')
   await expect(loupe).toBeVisible()
   const at = await loupe.locator('.facts').innerText()
-  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press(/^\s*3 \/ 3/.test(at) ? 'ArrowLeft' : 'ArrowRight')                       // three made in one second stand in the order of their ids: the last has no next
   await expect.poll(() => loupe.locator('.facts').innerText()).not.toBe(at)
   await page.keyboard.press('Escape')
   await expect(loupe).toHaveCount(0)
@@ -7798,6 +7798,7 @@ test('Assemble (PW1, D272): the library on Clay\'s left adds blocks; Ctrl-click 
   await row(ids[1]).click({ modifiers: ['Control'] })
   await row(ids[2]).click({ modifiers: ['Control'] })
   await expect(row(ids[2])).toHaveAttribute('data-also', 'true')
+  await expect(page.locator('[data-testid="assemble"] .arrange').getByRole('button', { name: 'Align' })).toBeEnabled()   // the row on the left follows the pick
   const fold = page.locator('[data-testid="arrange-fold"]')
   await expect(fold).toContainText('3 picked')
   await fold.locator('select[data-arr="axis"]').selectOption('2')                    // depth
@@ -7961,4 +7962,76 @@ test("Paint a face from words (PW2c, D273): the words by face and every setting 
   await expect.poll(async () => { const s = (await block())!.surfaces.top; return `${s.words}:${s.paint_job_id ?? ''}` }, { timeout: 60_000 }).toBe('red paint:')
   await page.locator('.gizmo-bar').getByRole('button', { name: 'Undo' }).click()
   await expect.poll(async () => (await block())!.surfaces.top.words).toBe('worn oak slats')
+})
+
+test("a place of several pieces (PW3, D275): things picked in Clay made a World place that stands in their stead; one more added to it; taken apart, moved and put back, another scene following; World's Set lists them, their fields the place's", async ({ page }) => {
+  test.setTimeout(180_000)
+  const tag = Date.now().toString(36)
+  await clayShot(page, `Pieces ${tag}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Obj = { id: string; kind: string; name: string; profile_id: string | null; transform: { pos: number[]; rot: number[]; scale: number[] }; pieces: Obj[]; pieces_out: boolean; piece_of: string | null }
+  type Hook = { state: () => { current: { objects: Obj[] } }; select: (id: string | null) => void; setTransform: (id: string, t: Obj['transform']) => void; sampleAt: (f: number) => Promise<{ objects: Obj[] }> }
+  const objs = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects)
+  const move = (id: string, pos: number[]) => page.evaluate(([i, p]) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.setTransform(i as string, { pos: p as number[], rot: [0, 0, 0], scale: [1, 1, 1] }), [id, pos] as const)
+  const row = (id: string) => page.locator(`.outl-row[data-row="object"][data-id="${id}"]`)
+  const arrange = page.locator('[data-testid="assemble"] .arrange')
+  for (let i = 0; i < 2; i++) await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => (await objs()).length).toBe(2)
+  const [a, b] = (await objs()).map((o) => o.id)
+  await move(a, [1, 0, -4]); await move(b, [5, 0, -4])
+  await page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select(i), a)
+  await row(b).click({ modifiers: ['Control'] })
+  await arrange.getByRole('button', { name: 'Make a place of them…' }).click()
+  await page.locator('.modal.ask input').fill(`Yard ${tag}`); await page.locator('.modal.ask button.primary').click()
+  await expect.poll(async () => (await objs()).map((o) => `${o.kind}:${o.pieces.length}`)).toEqual(['set:2'])           // one thing in their stead
+  const set = (await objs())[0]
+  expect([set.transform.pos, set.pieces.map((p) => p.transform.pos[0])]).toEqual([[3, 0, -4], [-2, 2]])                // in the middle of them, on the floor
+  type ProfileLite = { id: string; name: string; versions: { pieces: Obj[] }[] }
+  const pieces = async () => (await api<ProfileLite>('GET', `/story/profiles/${set.profile_id}`)).versions[0].pieces
+  expect((await pieces()).length).toBe(2)
+  const shown = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.sampleAt(0).then((d) => d.objects.filter((o) => o.id.includes('~p')).map((o) => o.transform.pos)))
+  expect(await shown()).toEqual([[1, 0, -4], [5, 0, -4]])                                                                 // where they stood
+  // one more thing added to it
+  await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => (await objs()).length).toBe(2)
+  await row((await objs())[1].id).click({ modifiers: ['Control'] }).catch(() => undefined)
+  await page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select(i), set.id)
+  await row((await objs())[1].id).click({ modifiers: ['Control'] })
+  await arrange.getByRole('button', { name: 'Add them to the place' }).click()
+  await expect.poll(async () => (await objs()).map((o) => `${o.kind}:${o.pieces.length}`)).toEqual(['set:3'])
+  // taken apart, one moved, put back
+  const fold = page.locator('[data-testid="pieces-fold"]')
+  await expect(fold).toContainText('Pieces · 3')
+  await page.screenshot({ path: 'node_modules/.e2e/pw3-place.png' })
+  await fold.getByRole('button', { name: 'Take its pieces apart' }).click()
+  await expect.poll(async () => (await objs()).filter((o) => o.piece_of === set.id).length).toBe(3)
+  expect(await shown()).toEqual([])
+  const first = (await objs()).find((o) => o.piece_of === set.id)!
+  await move(first.id, [1, 2, -4])
+  await expect(fold).toContainText('apart here')
+  await fold.getByRole('button', { name: 'Put its pieces back' }).click()
+  await expect.poll(async () => (await objs()).map((o) => `${o.kind}:${o.pieces.length}:${o.pieces_out}`)).toEqual(['set:3:false'])
+  expect((await pieces())[0].transform.pos).toEqual([-2, 2, 0])
+  // World's Set: the place drawn, its pieces listed, a field moved — and the scene follows
+  await openLibrary(page, 'place', set.profile_id!)
+  await expect(page.locator('[data-testid="stage-look"] canvas')).toBeVisible()
+  const list = page.locator('[data-testid="place-pieces"]')
+  await expect(list.locator('.piece-row')).toHaveCount(3)
+  await expect(list.locator('.piece-row > summary').nth(2)).toContainText('Prop 3')                                         // named apart
+  await expect(page.locator('body')).not.toContainText('1 to go')                                                          // pieces alone need no set picture
+  await list.locator('.piece-row').first().locator('summary').first().click()
+  await list.locator('.piece-row').first().getByLabel(/place m y$/).fill('1'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await pieces())[0].transform.pos).toEqual([-2, 1, 0])
+  await page.screenshot({ path: 'node_modules/.e2e/pw3-world.png' })
+  const other = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `Elsewhere ${tag}`, scene: 'new', place_id: set.profile_id })
+  const sid = (await api<{ versions: { stage_id: string }[] }>('GET', `/story/shots/${other.shot_id}`)).versions[0].stage_id
+  expect((await api<{ objects: Obj[] }>('GET', `/stages/${sid}`)).objects[0].pieces[0].transform.pos).toEqual([-2, 1, 0])
+  // opened there it is drawn, free and through the camera (whose view drew the bare document: no copies, no pieces)
+  await page.goto(`${appUrl()}#clay/shot/${other.shot_id}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  const drawn = () => page.evaluate(() => (window as unknown as { __loom2Stage: { drawn: () => string[] } }).__loom2Stage.drawn().filter((i) => i.includes('~p')).length)
+  await expect.poll(drawn).toBe(3)
+  await page.keyboard.press('0')
+  await page.waitForTimeout(300)
+  expect(await drawn()).toBe(3)
 })

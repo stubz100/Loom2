@@ -53,7 +53,7 @@ export function verbsHere(a: Asset, suite: string): Verb[] {
 /** D259: verbs a pick may ask for that no place puts first (a picture or a clip of the project → a new shot from it; *A shot from a
  *  picture…*). Not in the drawer's menu: *For a shot ▸* holds them there. */
 export function pickVerbs(a: Asset): Verb[] {
-  const face = a.kind === 'image' && !a.trashed_at ? pendingPicture() : null             // PW2a (D273): a face's picture (surfacePick.ts)
+  const face = !a.trashed_at ? pendingPicture(a.kind) : null             // PW2a (D273): a face's picture (surfacePick.ts)
   const surface: Verb[] = face ? [{ id: SURFACE_PICK, label: face, run: () => takePicture(a.id) }] : []
   const m = material([a])[0]
   if (!m) return surface

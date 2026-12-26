@@ -4,6 +4,7 @@
 // planFinal — so the viewport, the shells, the clips, the passes and the keypoints are the ones every figure has (G7: nothing downstream
 // knows the word crowd). Pure and seeded: the same document gives the same instances on every machine and every frame; none is stored.
 import type { StageDoc, StageObject } from '../../api/types'
+import { piecesOf } from './pieces'
 import { copiesOf } from './repeat'
 
 export type ScatterSpec = NonNullable<StageObject['scatter']>
@@ -111,7 +112,7 @@ export function instancesOf(o: StageObject, doc: StageDoc): { objects: StageObje
       profile_id: ent?.profile_id ?? null, version: ent?.version ?? null, body: ent?.body ?? null, detail: ent?.detail ?? (i % 2 ? 'male' : 'female'),
       path: [[p[0], p[1]], [p[0] + d[0] * reach, p[1] + d[1] * reach]], shadow_proxy: ent?.shell ?? null, light: null,
       lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null,
-      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {},
+      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null,
     } as StageObject)
     tracks[id] = action ? [{ id: `${id}~walk`, source: action, start, trim_in: 0, trim_out: null, loops: 0, speed: Math.round(speed * 100) / 100, blend_in: 0, blend_out: 0,
       in_place: false, foot_lock: spec.foot_lock ?? true, ground: true, mirror: false, path: true, length: 0 } as Block] : []
@@ -123,11 +124,12 @@ const seen = new WeakMap<StageDoc, StageDoc>()
 /** The document with every scatter's instances in it (the scatter objects stay: they draw their area or path). The same document object
  *  gives the same expanded one (memoised), so a frame's sampling and a render's waits read one set of figures. */
 export function expanded(doc: StageDoc): StageDoc {
-  if (!doc.objects.some((o) => o.kind === 'scatter' || o.repeat)) return doc
+  if (!doc.objects.some((o) => o.kind === 'scatter' || o.repeat || (o.pieces?.length && !o.pieces_out))) return doc
   const hit = seen.get(doc)
   if (hit) return hit
   const objects = [...doc.objects], tracks = { ...(doc.tracks ?? {}) }
   for (const o of doc.objects) {
+    if (o.pieces?.length) objects.push(...piecesOf(o))              // PW3 (D275): a place's pieces stand with its set (pieces.ts)
     if (o.repeat) { objects.push(...copiesOf(o)); continue }        // PW1 (D272): a repeated thing's copies (repeat.ts)
     if (o.kind !== 'scatter') continue
     const made = instancesOf(o, doc)

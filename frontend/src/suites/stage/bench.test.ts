@@ -6,7 +6,7 @@ import type { Profile, ProfileVersion, StageDoc, StageObject } from '../../api/t
 import { useStory } from '../story/storyStore'
 import { st, useStage } from './stageStore'
 
-const ver = (v: Partial<ProfileVersion>): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_1', candidates_group_id: null, hero_asset_id: null, mesh: null, fit: null, body_fit_report: null, guide: null, set_run: null, anim_test: null, body: null, anim_ref_asset_id: null,
+const ver = (v: Partial<ProfileVersion>): ProfileVersion => ({ id: 'v1', label: 'v1', state: 'open', group_id: 'grp_1', candidates_group_id: null, hero_asset_id: null, mesh: null, fit: null, body_fit_report: null, guide: null, set_run: null, pieces: [], anim_test: null, body: null, anim_ref_asset_id: null,
   anim_ref_back_asset_id: null, anim_ref_side_asset_id: null, hand_ref_asset_id: null, feet_ref_asset_id: null, mouth: {}, hand_words: '', feet_words: '', hand_points: null, feet_points: null, hand_note: null, feet_note: null, anim_test_clip_id: null, shell_asset_id: null, shell_from: null, poses: {}, from_idea: null, height_m: null, place_set: null, model_asset_id: null, model_from: null, body_fit_from: null,
   body_points: null, anim_ref_note: null, appearance: '', outfit: '', colours: [], marks: '', trigger: null, lora: null, derived_from: null, created_at: '', locked_at: null, ...v })
 const prof = (id: string, name: string, cls: Profile['cls'], v: Partial<ProfileVersion>) => ({ id, name, cls, current: 'v1', schema_version: 3, revision: 0, voice_id: null, created_at: '', updated_at: '', versions: [ver(v)] }) as unknown as Profile
@@ -15,7 +15,7 @@ const CUP = prof('prf_c', 'Cup', 'prop', { model_asset_id: 'ast_glb', height_m: 
 const obj = (id: string, kind: StageObject['kind'], extra: Partial<StageObject> = {}): StageObject => ({ id, kind, name: id, preset: kind === 'mannequin' ? 'adult' : null, asset_id: null,
   transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null, locked: false, visible: true, colour_id: 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {} } : null,
   billboard: false, profile_id: null, version: null, body: null, detail: null, path: null, shadow_proxy: null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null,
-  things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, ...extra }) as StageObject
+  things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ...extra }) as StageObject
 const DOC = (objects: StageObject[]) => ({ schema_version: 3, id: 'stg_1', name: 'Quay', purpose: 'stage', bound: null, size: { w: 1920, h: 1080, fps: 24 }, objects,
   cameras: [{ id: 'cam_1', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1', keyframes: { camera: {}, objects: {} },
   range: { start: 0, end: 120 }, passes: [], group_id: null, revision: 1, created_at: '', updated_at: '' }) as unknown as StageDoc

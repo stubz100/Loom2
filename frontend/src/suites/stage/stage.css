@@ -334,3 +334,9 @@
 .paint-fold .run-form .run-row button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .paint-fold .lora-slots .gen-form { grid-template-columns: 48px minmax(0, 1fr) !important; }
 .paint-fold .lora-slots select { width: 100% !important; min-width: 0; }
+/* PW3 (D275): a place's pieces */
+.pieces-list { margin: 0; padding-left: 16px; font-size: 12px; }
+.piece-row { border-top: 1px solid var(--line); padding: 4px 0; }
+.piece-row > summary { cursor: pointer; }
+.piece-row .piece-nums { display: grid; grid-template-columns: 60px repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 12px; }
+.piece-row .piece-nums input { min-width: 0; width: 100%; }

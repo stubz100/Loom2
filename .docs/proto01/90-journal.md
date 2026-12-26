@@ -20871,3 +20871,21 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   (`paint.test.ts`), lint, build and the four audits clean; e2e 152/153 — the one, two headings in a block's panel (the LoRA slots drawn in
   the folded Paint; the fold builds its form on opening now), fixed and passing with the seven scenarios round it.
   Screenshots `.docs/proto04_world/img/58`–`61`.
+
+## 2026-12-26 14:20 — proto04_world PW3: a place of several pieces, put together in Clay (D275, D273)
+
+- **Pieces** (`ProfileVersion.pieces`, `PUT …/versions/{vid}/pieces`, guarded by the profile's revision): blocks with their surfaces, 3D
+  models, image planes, pictures' reliefs and other places' built sets, each in the place's frame, beside its own set or with none. In a
+  scene they are on the set that stands for the place (`StageObject.pieces`, following World) and `expanded` adds them (`pieces.ts`): one
+  background, one thing to pick (its outline round all of it), on a final's plate, a piece's Repeat with its copies. A new version takes them;
+  the Bin's uses name them.
+- **In Clay** (`placePieces.ts`; the Arrange row, Properties' *Pieces*, the right-click): *Make a place of them…*, *Add them to the place*,
+  *Take its pieces apart* (things of this scene, every tool on them; other scenes keep the place) and *Put its pieces back*. World gets no
+  second scene assembly (D270): World › Set's *Pieces* lists them — name, shown, place, turn, size, a block's surfaces, the way to another
+  place's own build — and adds a block, a model from the Bin or another place's set.
+- No piece: a figure, a light, a scatter, a held thing, a thing with keys (D271), a place that has pieces of its own.
+- **Older faults found by looking, fixed:** the viewport's switch to the camera drew the bare document (Repeat's copies, a Scatter's
+  figures and keyed poses gone until the next edit); Assemble's Arrange buttons did not follow the pick.
+- Tests: offline 1250 (`test_place_pieces_pw3.py`), Vitest 1038 (`pieces.test.ts`; the final's layers), lint, build and the four audits clean;
+  e2e 153/154 — the one, *one Bin* (B1), a test's own tie (three pictures of one second stand in the order of their random ids, the last has
+  no next), made independent of it and 8/8 alone. Screenshots `.docs/proto04_world/img/62`, `63`. No GPU job.

@@ -19,7 +19,7 @@ from ..clips import ClipStore
 from ..loras import LoraRegistry, publish, unpublish
 from ..library import Library, LibraryStore, StaleLibrary
 from ..schemas import Deleted, VersionBin, ProfileAdded, LibraryChange, LibraryRemoved, Expanded, FlowOut, FlowProblems, LipsyncQueued, LoraRecordList, LoraRecordOut, NodeShot, ProfileList, SceneList, SceneOut, ShotCards, ShotList, ShotTemplateList, TrainQueued, TtsQueued, VoiceList, VoiceRecordOut
-from ..stages import PlaceSet, Pose, SetFace, StageStore, encode_guide
+from ..stages import PlaceSet, Pose, SetFace, StageObject, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
 from ..shot_graph import ShotGraph, clay_rows, final_for, shot_graph
 from ..shot_level import ShotLevel, shot_level
@@ -883,6 +883,29 @@ async def profile_set_put(svc: Svc, pid: str, vid: str, body: SetPut):
         raise HTTPException(409, str(e))
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    _changed(svc, p)
+    return p.model_dump()
+
+
+class PlacePiecesBody(BaseModel):
+    revision: int
+    pieces: list[StageObject] = Field(max_length=200)
+
+
+@router.put("/story/profiles/{pid}/versions/{vid}/pieces", response_model=Profile)
+async def profile_pieces_put(svc: Svc, pid: str, vid: str, body: PlacePiecesBody):
+    """PW3 (D275): a place's pieces — blocks, 3D models, image planes, pictures' reliefs and other places' sets standing with its own set (or
+    alone), shown as one background wherever the place is."""
+    ws, _, _ = svc.require_project()
+    await _place(svc, pid, vid)
+    try:
+        p = await asyncio.to_thread(StoryStore(ws).set_pieces, pid, vid, body.pieces, body.revision)
+    except KeyError as e:
+        raise HTTPException(404, str(e.args[0]))
+    except StaleProfile as e:
+        raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(422, str(e))
     _changed(svc, p)

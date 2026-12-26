@@ -62,7 +62,7 @@ export function readiness(p: Pick<Profile, 'cls' | 'voice_id'>, v: ProfileVersio
   } else if (p.cls === 'prop') {
     items = [item('hero', 'hero', !!v.hero_asset_id), item('reference', 'reference view', !!v.anim_ref_asset_id, undefined, true)]   // the model is made from either
   } else {
-    items = [item('set_picture', 'set picture', !!(v.place_set?.sources.length || v.anim_ref_asset_id))]
+    items = !v.place_set && v.pieces?.length ? [] : [item('set_picture', 'set picture', !!(v.place_set?.sources.length || v.anim_ref_asset_id))]   // PW3: a place of pieces alone needs none
   }
   const owed = items.filter((x) => x.state === 'owed').length
   return { items, owed, line: owed ? `${owed} to go` : 'Pictures done' }
@@ -89,6 +89,8 @@ export function clayReadiness(p: Pick<Profile, 'cls'>, v: ProfileVersion): ClayR
     const ps = v.place_set, faces = ps?.faces ?? []
     const ok = faces.filter((f) => f.filled || !f.bad).length
     const pct = faces.length ? Math.round((100 * ok) / faces.length) : 0
+    const n = v.pieces?.length ?? 0
+    if (!ps && n) return { items: [item('pieces', `${n} piece${n === 1 ? '' : 's'}`, true)], owed: 0, line: 'Ready for a scene' }   // PW3 (D275): a place of pieces alone
     const starter = !!ps && !ps.sources.length                         // K8d-2: a starter laid from its kind needs no picture
     items = [...(starter ? [] : [item('set_picture', 'set picture', !!ps?.sources.length, ps?.sources.length ? undefined : '— in Make')]), item('set', 'set built', faces.length > 0),
       item('faces', 'faces filled', faces.length > 0 && ok === faces.length, faces.length ? `${pct} %` : undefined)]

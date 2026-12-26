@@ -4912,6 +4912,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile Pieces Put
+         * @description PW3 (D275): a place's pieces — blocks, 3D models, image planes, pictures' reliefs and other places' sets standing with its own set (or
+         *     alone), shown as one background wherever the place is.
+         */
+        put: operations["profile_pieces_put_story_profiles__pid__versions__vid__pieces_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles/{pid}/versions/{vid}/poses/{name}": {
         parameters: {
             query?: never;
@@ -7494,7 +7515,26 @@ export interface components {
          * @description U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation
          *     template (`id` the template's; `clip` empty).
          */
-        BlockSource: {
+        "BlockSource-Input": {
+            /**
+             * Clip
+             * @default
+             */
+            clip?: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "library" | "template";
+        };
+        /**
+         * BlockSource
+         * @description U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation
+         *     template (`id` the template's; `clip` empty).
+         */
+        "BlockSource-Output": {
             /**
              * Clip
              * @default
@@ -14456,7 +14496,37 @@ export interface components {
          *     shadow's edge and whether it casts one (the first three that do). A light object without one shines as E23c's key did (2.3, white,
          *     hard shadows, aimed a metre above the origin), so earlier stages keep their look.
          */
-        LightSpec: {
+        "LightSpec-Input": {
+            /**
+             * Colour
+             * @default #ffffff
+             */
+            colour?: string;
+            /**
+             * Intensity
+             * @default 2.3
+             */
+            intensity?: number;
+            /**
+             * Shadows
+             * @default true
+             */
+            shadows?: boolean;
+            /**
+             * Softness
+             * @default 0.3
+             */
+            softness?: number;
+            /** Target */
+            target?: number[];
+        };
+        /**
+         * LightSpec
+         * @description D110 (PS4): a light of the 3D scene — a sun from the object's position towards `target`, its strength, colour, the softness of its
+         *     shadow's edge and whether it casts one (the first three that do). A light object without one shines as E23c's key did (2.3, white,
+         *     hard shadows, aimed a metre above the origin), so earlier stages keep their look.
+         */
+        "LightSpec-Output": {
             /**
              * Colour
              * @default #ffffff
@@ -15529,7 +15599,7 @@ export interface components {
              * @default false
              */
             path: boolean;
-            source: components["schemas"]["BlockSource"];
+            source: components["schemas"]["BlockSource-Output"];
             /**
              * Speed
              * @default 1
@@ -16373,6 +16443,13 @@ export interface components {
             layer: string;
             /** W */
             w: number;
+        };
+        /** PlacePiecesBody */
+        PlacePiecesBody: {
+            /** Pieces */
+            pieces: components["schemas"]["StageObject-Input"][];
+            /** Revision */
+            revision: number;
         };
         /**
          * PlaceSet
@@ -17344,6 +17421,8 @@ export interface components {
              * @default
              */
             outfit: string;
+            /** Pieces */
+            pieces: components["schemas"]["StageObject-Output"][];
             place_set: components["schemas"]["PlaceSet-Output"] | null;
             /** Poses */
             poses: {
@@ -18283,7 +18362,50 @@ export interface components {
          *     are the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing
          *     or to these settings shows in every copy. Every setting is the author's: nothing is baked.
          */
-        RepeatSpec: {
+        "RepeatSpec-Input": {
+            /**
+             * Count
+             * @default 3
+             */
+            count?: number;
+            /**
+             * Jitter
+             * @default 0
+             */
+            jitter?: number;
+            /**
+             * Jitter Turn
+             * @default 0
+             */
+            jitter_turn?: number;
+            /** Row Step */
+            row_step?: number[];
+            /**
+             * Rows
+             * @default 1
+             */
+            rows?: number;
+            /**
+             * Seed
+             * @default 1
+             */
+            seed?: number;
+            /** Step */
+            step?: number[];
+            /**
+             * Turn
+             * @default 0
+             */
+            turn?: number;
+        };
+        /**
+         * RepeatSpec
+         * @description PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned
+         *     with it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies
+         *     are the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing
+         *     or to these settings shows in every copy. Every setting is the author's: nothing is baked.
+         */
+        "RepeatSpec-Output": {
             /**
              * Count
              * @default 3
@@ -18504,7 +18626,23 @@ export interface components {
          * @description K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its
          *     shell copied when picked, kept in step by the client as a bound figure's are).
          */
-        ScatterEntity: {
+        "ScatterEntity-Input": {
+            body?: components["schemas"]["Body-Input"] | null;
+            /** Detail */
+            detail?: ("male" | "female") | null;
+            /** Profile Id */
+            profile_id: string;
+            /** Shell */
+            shell?: string | null;
+            /** Version */
+            version?: string | null;
+        };
+        /**
+         * ScatterEntity
+         * @description K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its
+         *     shell copied when picked, kept in step by the client as a bound figure's are).
+         */
+        "ScatterEntity-Output": {
             body: components["schemas"]["Body-Output"] | null;
             /** Detail */
             detail: ("male" | "female") | null;
@@ -18521,16 +18659,69 @@ export interface components {
          *     actions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into
          *     whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.
          */
-        ScatterSpec: {
+        "ScatterSpec-Input": {
             /** Actions */
-            actions: components["schemas"]["BlockSource"][];
+            actions?: components["schemas"]["BlockSource-Input"][];
+            /**
+             * Count
+             * @default 6
+             */
+            count?: number;
+            /** Entities */
+            entities?: components["schemas"]["ScatterEntity-Input"][];
+            /**
+             * Foot Lock
+             * @default true
+             */
+            foot_lock?: boolean;
+            /**
+             * Heading
+             * @default towards
+             * @enum {string}
+             */
+            heading?: "path" | "towards" | "away" | "across";
+            /**
+             * Offset
+             * @default 24
+             */
+            offset?: number;
+            /** Points */
+            points?: number[][];
+            /**
+             * Seed
+             * @default 1
+             */
+            seed?: number;
+            /** Speed */
+            speed?: number[];
+            /**
+             * Spread
+             * @default 20
+             */
+            spread?: number;
+            /**
+             * Where
+             * @default area
+             * @enum {string}
+             */
+            where?: "area" | "path";
+        };
+        /**
+         * ScatterSpec
+         * @description K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the
+         *     actions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into
+         *     whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.
+         */
+        "ScatterSpec-Output": {
+            /** Actions */
+            actions: components["schemas"]["BlockSource-Output"][];
             /**
              * Count
              * @default 6
              */
             count: number;
             /** Entities */
-            entities: components["schemas"]["ScatterEntity"][];
+            entities: components["schemas"]["ScatterEntity-Output"][];
             /**
              * Foot Lock
              * @default true
@@ -19549,7 +19740,33 @@ export interface components {
          * @description D123 (SC3c-2): a thing the author picked on a picture set's picture — SAM 3's points and the mask they found (a Catalogue `mask`
          *     asset at the picture's size), the relief and floor it was picked on (the placement reads them), and what was made of it (SC3c-3).
          */
-        SetThing: {
+        "SetThing-Input": {
+            /** Floor Y */
+            floor_y?: number | null;
+            /** Id */
+            id?: string;
+            /** Mask Asset Id */
+            mask_asset_id: string;
+            /** Mesh Asset Id */
+            mesh_asset_id?: string | null;
+            /** Name */
+            name: string;
+            /** Object Id */
+            object_id?: string | null;
+            placed?: components["schemas"]["Transform-Input"] | null;
+            /** Points */
+            points?: {
+                [key: string]: number;
+            }[];
+            /** Relief Asset Id */
+            relief_asset_id?: string | null;
+        };
+        /**
+         * SetThing
+         * @description D123 (SC3c-2): a thing the author picked on a picture set's picture — SAM 3's points and the mask they found (a Catalogue `mask`
+         *     asset at the picture's size), the relief and floor it was picked on (the placement reads them), and what was made of it (SC3c-3).
+         */
+        "SetThing-Output": {
             /** Floor Y */
             floor_y: number | null;
             /** Id */
@@ -19562,7 +19779,7 @@ export interface components {
             name: string;
             /** Object Id */
             object_id: string | null;
-            placed: components["schemas"]["Transform"] | null;
+            placed: components["schemas"]["Transform-Output"] | null;
             /** Points */
             points: {
                 [key: string]: number;
@@ -20607,7 +20824,7 @@ export interface components {
              */
             name: string;
             /** Objects */
-            objects: components["schemas"]["StageObject"][];
+            objects: components["schemas"]["StageObject-Output"][];
             /** Passes */
             passes: {
                 [key: string]: unknown;
@@ -20859,7 +21076,107 @@ export interface components {
             [key: string]: unknown;
         };
         /** StageObject */
-        StageObject: {
+        "StageObject-Input": {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Billboard
+             * @default true
+             */
+            billboard?: boolean;
+            body?: components["schemas"]["Body-Input"] | null;
+            /**
+             * Colour Id
+             * @default 0
+             */
+            colour_id?: number;
+            /** Detail */
+            detail?: ("male" | "female") | null;
+            /**
+             * Exact
+             * @default true
+             */
+            exact?: boolean;
+            /** Floor Y */
+            floor_y?: number | null;
+            /** Height M */
+            height_m?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mannequin" | "set" | "prop" | "plane" | "mesh" | "light" | "scatter";
+            /** Lens Deg */
+            lens_deg?: number | null;
+            /** Level */
+            level?: {
+                [key: string]: number;
+            } | null;
+            light?: components["schemas"]["LightSpec-Input"] | null;
+            /**
+             * Locked
+             * @default false
+             */
+            locked?: boolean;
+            /** Name */
+            name: string;
+            paint?: components["schemas"]["SurfacePaint-Input"] | null;
+            /** Paint Words */
+            paint_words?: {
+                [key: string]: string;
+            };
+            /** Parent */
+            parent?: string | null;
+            /** Parent Joint */
+            parent_joint?: ("r_hand" | "l_hand") | null;
+            /** Path */
+            path?: number[][] | null;
+            /** Piece Of */
+            piece_of?: string | null;
+            /** Pieces */
+            pieces?: components["schemas"]["StageObject-Input"][];
+            /**
+             * Pieces Out
+             * @default false
+             */
+            pieces_out?: boolean;
+            place_set?: components["schemas"]["PlaceSet-Input"] | null;
+            /** Plate Asset Id */
+            plate_asset_id?: string | null;
+            /** Plate Camera Id */
+            plate_camera_id?: string | null;
+            pose?: components["schemas"]["Pose-Input"] | null;
+            /** Preset */
+            preset?: string | null;
+            /** Profile Id */
+            profile_id?: string | null;
+            repeat?: components["schemas"]["RepeatSpec-Input"] | null;
+            scatter?: components["schemas"]["ScatterSpec-Input"] | null;
+            /** Shadow Proxy */
+            shadow_proxy?: string | null;
+            /** Surfaces */
+            surfaces?: {
+                [key: string]: components["schemas"]["Surface-Input"];
+            };
+            /** Things */
+            things?: components["schemas"]["SetThing-Input"][];
+            /** Things Document Id */
+            things_document_id?: string | null;
+            transform?: components["schemas"]["Transform-Input"];
+            /** Version */
+            version?: string | null;
+            /** View Layer */
+            view_layer?: string | null;
+            /**
+             * Visible
+             * @default true
+             */
+            visible?: boolean;
+        };
+        /** StageObject */
+        "StageObject-Output": {
             /** Asset Id */
             asset_id: string | null;
             /**
@@ -20897,7 +21214,7 @@ export interface components {
             level: {
                 [key: string]: number;
             } | null;
-            light: components["schemas"]["LightSpec"] | null;
+            light: components["schemas"]["LightSpec-Output"] | null;
             /**
              * Locked
              * @default false
@@ -20916,6 +21233,15 @@ export interface components {
             parent_joint: ("r_hand" | "l_hand") | null;
             /** Path */
             path: number[][] | null;
+            /** Piece Of */
+            piece_of: string | null;
+            /** Pieces */
+            pieces: components["schemas"]["StageObject-Output"][];
+            /**
+             * Pieces Out
+             * @default false
+             */
+            pieces_out: boolean;
             place_set: components["schemas"]["PlaceSet-Output"] | null;
             /** Plate Asset Id */
             plate_asset_id: string | null;
@@ -20926,8 +21252,8 @@ export interface components {
             preset: string | null;
             /** Profile Id */
             profile_id: string | null;
-            repeat: components["schemas"]["RepeatSpec"] | null;
-            scatter: components["schemas"]["ScatterSpec"] | null;
+            repeat: components["schemas"]["RepeatSpec-Output"] | null;
+            scatter: components["schemas"]["ScatterSpec-Output"] | null;
             /** Shadow Proxy */
             shadow_proxy: string | null;
             /** Surfaces */
@@ -20935,10 +21261,10 @@ export interface components {
                 [key: string]: components["schemas"]["Surface-Output"];
             };
             /** Things */
-            things: components["schemas"]["SetThing"][];
+            things: components["schemas"]["SetThing-Output"][];
             /** Things Document Id */
             things_document_id: string | null;
-            transform: components["schemas"]["Transform"];
+            transform: components["schemas"]["Transform-Output"];
             /** Version */
             version: string | null;
             /** View Layer */
@@ -22599,7 +22925,16 @@ export interface components {
             vae: string;
         };
         /** Transform */
-        Transform: {
+        "Transform-Input": {
+            /** Pos */
+            pos?: number[];
+            /** Rot */
+            rot?: number[];
+            /** Scale */
+            scale?: number[];
+        };
+        /** Transform */
+        "Transform-Output": {
             /** Pos */
             pos: number[];
             /** Rot */
@@ -32741,6 +33076,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PartRefit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    profile_pieces_put_story_profiles__pid__versions__vid__pieces_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacePiecesBody"];
             };
         };
         responses: {

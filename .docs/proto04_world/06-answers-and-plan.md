@@ -55,3 +55,6 @@ or a tiled picture on a set's — screenshots [55](img/55-pw2a-block-surfaces.pn
 **2026-12-26 13:39:** PW2c built and on the rig (journal 2026-12-26 13:39) — faces painted from words, every setting in Properties' *Paint*:
 [58](img/58-pw2c-paint-form.png), [59](img/59-pw2c-rig-scene.png), [60](img/60-pw2c-rig-faces.jpg), [61](img/61-pw2c-rig-lot-again.jpg). PW2 done but
 a cast onto a 3D model (owed). Next: PW3, a place of several pieces (D275).
+
+**2026-12-26 14:20:** PW3 built (journal 2026-12-26 14:20, D275) — a place of several pieces, put together in Clay and listed in World › Set:
+[62](img/62-pw3-place-of-pieces.png), [63](img/63-pw3-world-pieces.png). Next: PW4, the ground's shape, paths, a sky, scatter of props.

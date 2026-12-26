@@ -42,8 +42,8 @@ export function placeOfHash(hash: string): { rail: WorldRail | null; entity: str
 }
 
 /** RS1: the entity version has something to stand on a bench — a character always (its figure), a prop its model, a place its built set. */
-export function benchable(p: Pick<Profile, 'cls'> | undefined, v: { model_asset_id?: string | null; place_set?: unknown } | undefined): boolean {
-  return !!p && !!v && (p.cls === 'character' || (p.cls === 'prop' && !!v.model_asset_id) || (p.cls === 'place' && !!v.place_set))
+export function benchable(p: Pick<Profile, 'cls'> | undefined, v: { model_asset_id?: string | null; place_set?: unknown; pieces?: unknown[] } | undefined): boolean {
+  return !!p && !!v && (p.cls === 'character' || (p.cls === 'prop' && !!v.model_asset_id) || (p.cls === 'place' && (!!v.place_set || !!v.pieces?.length)))   // PW3: or its pieces
 }
 
 /** K83: what of the shown version its bin reads — the pages, the roles' pictures (bins.py version_bin); a typed sheet word changes none of it,
@@ -86,7 +86,7 @@ function clayPlace(tab: ClayTab): void {
 
 /** RS1: the bench is in Clay's centre — on every part but Skeleton, and not on a place's Set: a place's bench is made once from its
  *  picture's camera and kept (D142), so it is opened when asked for (Bench), not while the set is still being fitted. */
-export function benchShown(p: Pick<Profile, 'cls'> | undefined, v: { model_asset_id?: string | null; place_set?: unknown } | undefined, tab: ClayTab): boolean {
+export function benchShown(p: Pick<Profile, 'cls'> | undefined, v: { model_asset_id?: string | null; place_set?: unknown; pieces?: unknown[] } | undefined, tab: ClayTab): boolean {
   return tab !== 'skeleton' && benchable(p, v)                               // D270: a place's Set draws its set too
 }
 

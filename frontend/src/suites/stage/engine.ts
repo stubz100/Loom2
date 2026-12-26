@@ -278,10 +278,29 @@ export class StageEngine {
     this.dirty = true
   }
   /** Fit the free view to objects (or everything). */
+  /** PW3 (D275): a thing as it is drawn — a place's set with its pieces. */
+  private partsOf(id: string): Entry[] {
+    const own = this.entries.get(id)
+    return [...(own ? [own] : []), ...[...this.entries.values()].filter((e) => e.doc.id.startsWith(`${id}~p`))]
+  }
+  /** (A dev hook's check) the ids drawn now. */
+  drawn(): string[] { return [...this.entries.keys()] }
+  /** The pick's box: round the thing — a place's round its set and every piece. */
+  private outline(e: Entry): void {
+    const parts = this.partsOf(e.doc.id)
+    if (parts.length < 2) { this.selection.setFromObject(e.holder); return }
+    const box = new THREE.Box3()
+    for (const x of parts) { x.holder.updateMatrixWorld(true); box.expandByObject(x.holder) }
+    if (box.isEmpty()) return
+    const size = box.getSize(new THREE.Vector3()), stand = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z))
+    box.getCenter(stand.position); stand.updateMatrixWorld(true)
+    this.selection.setFromObject(stand)
+    stand.geometry.dispose()
+  }
   frame(ids: string[] | null): void {
     if (this.view === 'camera') return                                             // review K108: never the hidden free camera (the store goes to the free view first)
     const box = new THREE.Box3()
-    const list = ids ? ids.map((i) => this.entries.get(i)?.holder).filter((x): x is THREE.Group => !!x) : [...this.entries.values()].map((e) => e.holder)
+    const list = ids ? ids.flatMap((i) => this.partsOf(i).map((e) => e.holder)) : [...this.entries.values()].map((e) => e.holder)
     if (!list.length) { box.set(new THREE.Vector3(-3, 0, -3), new THREE.Vector3(3, 2, 3)) } else list.forEach((o) => box.expandByObject(o))
     const c = box.getCenter(new THREE.Vector3()), r = Math.max(0.5, box.getSize(new THREE.Vector3()).length() / 2)
     const dir = this.free.position.clone().sub(this.orbit.target).normalize()
@@ -310,7 +329,7 @@ export class StageEngine {
     if (id) this.selectedCamId = null
     const e = id ? this.entries.get(id) : undefined
     this.selection.visible = !!e
-    if (e) { this.selection.setFromObject(e.holder) }
+    if (e) this.outline(e)
     this.showPickers()
     this.refreshGizmo()
   }
@@ -321,7 +340,7 @@ export class StageEngine {
     const h = id ? this.camHelpers.get(id) : undefined
     const sel = !id && this.selectedId ? this.entries.get(this.selectedId) : undefined   // viewport check: clearing the camera keeps the object's box
     this.selection.visible = h ? this.view === 'free' : !!sel
-    if (h) this.selection.setFromObject(h); else if (sel) this.selection.setFromObject(sel.holder)
+    if (h) this.selection.setFromObject(h); else if (sel) this.outline(sel)
     this.refreshGizmo()
   }
   /** C2 (P9): where a path point is on the canvas (client px) — the dev hook and the smoke test aim the mouse at it; null when there is none. */
@@ -884,7 +903,7 @@ export class StageEngine {
     if (this.selectedCamId && !cams.has(this.selectedCamId)) this.selectCamera(null)
     else if (this.selectedCamId) { const h = this.camHelpers.get(this.selectedCamId); if (h) this.selection.setFromObject(h); this.selection.visible = this.view === 'free' }
     this.applyShot(doc.cameras.find((c) => c.id === doc.active_camera) ?? doc.cameras[0] ?? null)
-    if (this.selectedId && this.entries.has(this.selectedId)) this.selection.setFromObject(this.entries.get(this.selectedId)!.holder)
+    if (this.selectedId && this.entries.has(this.selectedId)) this.outline(this.entries.get(this.selectedId)!)
     this.dirty = true
   }
   /** E23c, D110 (PS4): each visible `light` object is a sun from its position towards its aim, with its strength, colour and shadow (the
@@ -954,6 +973,7 @@ export class StageEngine {
       }
     } else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
     else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
+    else if (o.kind === 'set' && o.preset === 'built') body = new THREE.Group()                      // PW3 (D275): a place of pieces alone — they stand beside it (pieces.ts)
     else if (o.kind === 'set') body = buildSet(o.preset ?? '', this.setMat)                         // the line-up's wall (RS8: the preset sets retired)
     else if (o.kind === 'prop' && Object.keys(o.surfaces ?? {}).length) body = this.buildSurfacedBlock(o)   // PW2a (D273)
     else if (o.kind === 'prop') body = prop(o.preset ?? 'block', this.clayMat)
@@ -978,7 +998,7 @@ export class StageEngine {
         group.remove(stub)
         group.add(model)
         this.meshesLoaded.add(id)
-        if (this.selectedId === id) this.selection.setFromObject(e.holder)
+        if (this.selectedId && this.selectedId === id.split('~p')[0]) this.outline(this.entries.get(this.selectedId) ?? e)
         this.dirty = true
         if (this.hooks.onMeshThumb && o.asset_id) { const aid = o.asset_id; void this.thumbnailOf(model).then((b) => this.hooks.onMeshThumb?.(aid, b)).catch(() => {}) }
       }).catch((err: unknown) => { this.meshesFailed.set(id, String(err)); this.dirty = true }))
@@ -1061,7 +1081,7 @@ export class StageEngine {
       group.add(model)
       if (o.plate_asset_id) this.attachBackdrop(id, group, model, o.plate_asset_id, o.lens_deg ?? 60, lift)
       this.meshesLoaded.add(id)
-      if (this.selectedId === id) this.selection.setFromObject(e.holder)
+      if (this.selectedId && this.selectedId === id.split('~p')[0]) this.outline(this.entries.get(this.selectedId) ?? e)
       this.dirty = true
     }).catch((err: unknown) => { this.meshesFailed.set(id, String(err)); this.dirty = true }))
     return group
@@ -1423,7 +1443,9 @@ export class StageEngine {
     for (const h of hits) {
       let n: THREE.Object3D | null = h.object, id: string | undefined
       while (n && !(id = n.userData.stageId as string | undefined)) n = n.parent
-      if (!id || id.includes('~')) continue
+      if (!id) continue
+      if (id.includes('~p')) return null                                               // PW3: a place's piece — its faces are its place's
+      id = id.split('~')[0]                                                            // a Repeat's copy: the thing itself
       const e = this.entries.get(id)
       if (!e || e.doc.visible === false) continue
       if (e.doc.kind === 'prop' && h.face) return { id, kind: 'block', face: BOX_FACES[h.face.materialIndex] ?? 'front' }

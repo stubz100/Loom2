@@ -9,7 +9,7 @@ import { batchCount, batchOf, passesOf, bodyStamp, cameraTravel, framesAt, hasPi
 import { useStage } from './stageStore'
 
 const obj = (id: string, kind: StageObject['kind'], extra: Partial<StageObject> = {}): StageObject => ({ id, kind, name: id, preset: null, asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
-  parent: null, parent_joint: null, locked: false, visible: true, colour_id: 1, pose: null, billboard: false, profile_id: null, version: null, body: null, detail: null, path: null, shadow_proxy: null, exact: true, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, ...extra })
+  parent: null, parent_joint: null, locked: false, visible: true, colour_id: 1, pose: null, billboard: false, profile_id: null, version: null, body: null, detail: null, path: null, shadow_proxy: null, exact: true, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ...extra })
 const doc = (objects: StageObject[], range = { start: 0, end: 48 }) => ({ objects, range }) as unknown as StageDoc
 
 describe('D111 (PS5a) planning the final', () => {
@@ -28,6 +28,12 @@ describe('D111 (PS5a) planning the final', () => {
     expect(p.layers[0].name).toBe('Room')
     expect(p.layers[1]).toMatchObject({ object_id: 'fig_m', profile_id: 'prf_m' })
     expect(p.layers[2]).toMatchObject({ object_id: 'chest', profile_id: 'prf_c', version: 'v2' })
+  })
+  it("PW3 (D275): a place's pieces are its background — a 3D model or an image plane among them makes no layer, nor hides from the plate", () => {
+    const place = obj('set_a', 'set', { name: 'Yard', preset: 'built', pieces: [obj('car', 'mesh', { asset_id: 'ast_car' }), obj('card', 'plane', { asset_id: 'ast_card' }), obj('wall', 'prop')] })
+    const p = planFinal(doc([place, obj('chest', 'mesh')]), 16)
+    expect(p.layers.map((l) => l.id)).toEqual(['plate', 'chest', 'shadows'])
+    expect(p.layers[0].name).toBe('Yard')
   })
   it('D184 (C5): a figure that is not exact rides on the plate — no layer of its own, listed among the extras', () => {
     const p = planFinal(doc([obj('set_a', 'set', { name: 'Street' }), obj('nora', 'mannequin', { name: 'Nora', profile_id: 'prf_n' }),

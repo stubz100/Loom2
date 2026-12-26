@@ -3,6 +3,7 @@
 // camera (the plate: the bare set's depth and lit clay; a figure alone with the set: its pose and depth; a prop alone with the set: its
 // beauty and depth; the shadows: everything, lit) and uploads them (each frame once, by its hash) into a final record on the server.
 // The later steps make each layer's own frames and the assembly from these.
+import { isPieceId } from './pieces'
 import { blocksReady } from './blocks'
 import { useEffect } from 'react'
 import { create } from 'zustand'
@@ -86,8 +87,8 @@ export function inFinal(doc: StageDoc, o: StageObject): { how: 'layer' | 'group'
   return { how: 'plate', root }
 }
 /** A thing drawn in some layer of its own group (not on the plate): out of the plate's passes and of every other layer's. */
-const inLayer = (doc: StageDoc, o: StageObject): boolean => o.kind !== 'light' && ownsLayer(doc, groupRoot(doc, o))
-const isActor = (o: StageObject, doc: StageDoc) => o.visible && ownsLayer(doc, o)
+const inLayer = (doc: StageDoc, o: StageObject): boolean => o.kind !== 'light' && !isPieceId(o.id) && ownsLayer(doc, groupRoot(doc, o))
+const isActor = (o: StageObject, doc: StageDoc) => o.visible && !isPieceId(o.id) && ownsLayer(doc, o)   // PW3 (D275): a place's pieces are its background: on the plate
 /** K7a: what a view layer renders — its visible objects but its lights (the lights light every layer). */
 const rendersIn = (o: StageObject) => o.visible && o.kind !== 'light'
 /** SC3e (D120): a stage with a visible picture set — its plate is that picture through the relief, not a Klein still (finals.py picture_plate). */

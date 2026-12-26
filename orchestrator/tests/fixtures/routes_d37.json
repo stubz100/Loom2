@@ -378,6 +378,7 @@
  "PUT /story/profiles/{pid}/versions/{vid}/mesh",
  "PUT /story/profiles/{pid}/versions/{vid}/model",
  "PUT /story/profiles/{pid}/versions/{vid}/mouth",
+ "PUT /story/profiles/{pid}/versions/{vid}/pieces",
  "PUT /story/profiles/{pid}/versions/{vid}/poses/{name}",
  "PUT /story/profiles/{pid}/versions/{vid}/set",
  "PUT /story/profiles/{pid}/versions/{vid}/set/bake",

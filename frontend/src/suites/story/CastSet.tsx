@@ -17,6 +17,7 @@ import { MenuButton } from '../../frame/CommandButton'
 import { changeKind, dragTo, handles, outlines, rescale, type Handle, type SourceCam } from '../stage/setOverlay'
 import { autoBake, faceNoun, saveSet, setCamera, setPicture, setStatus, useSetBuilder, type PlaceSet, type SetEdit } from './setBuilder'
 import { onStoryItem } from './storyCommands'
+import { PlacePieces } from './PlacePieces'
 import { PlaceThingsSheet, ThingRows } from './PlaceThingsSheet'
 import { MeshRunForm } from './MeshRunForm'
 import { SetRack, SetFitForm, SetPaintForm, SetWords } from './SetRunForms'
@@ -109,6 +110,7 @@ export function PlaceSetSection({ p, v }: { p: Profile; v: Version }) {
       {ps && ps.faces.some((f) => f.baked_asset_id) && <FaceRows ps={ps} onEdit={edit} />}
       {ps && <BlockRows ps={ps} onEdit={edit} />}{/* K8d (D215): the set's blocks */}
       {ps && <SetSurfaces ps={ps} onEdit={edit} name={p.name} />}{/* PW2a (D273): a face's colour or tiled picture */}
+      <PlacePieces p={p} v={v} />{/* PW3 (D275): what stands with it */}
       {ps && <ThingRows pid={p.id} vid={v.id} ps={ps} />}{/* D180 (W60): the parts that move */}
       {ps && ps.things.length > 0 && <><h4 className="set-run-head">The things' 3D models</h4><MeshRunForm p={p} v={v} kept testId="things-mesh-form" /></>}
       {ps && <SetWords p={p} v={v} />}{/* RS2c (G1, G2): the sentences the set's jobs add to their prompts, the author's to rewrite */}

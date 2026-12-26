@@ -5,6 +5,8 @@
 // which images are a figure's (the preview's `ref_list`) and how each figure is said in the prompt.
 // D121 (proto01_animate 26 §5.2): the Clay level is a mode of its own — its column (Shot · Scene · Motion · Camera), its foot (Render passes ▶),
 // the viewport with the pose pill; the stage's frame form (`ShotTab`) is Image › From a stage's, the stage clip (`StageClipCard`) Performance's.
+import { pieceKind } from './pieces'
+import { apartOf } from './placePieces'
 import { repeatTotal, type RepeatSpec } from './repeat'
 import { BlockSurfaces } from './SurfaceFields'
 import { useProjection, type Reach } from './project'
@@ -94,7 +96,7 @@ function devHook(): Record<string, unknown> {
     setRange: (a: number, b: number) => st().setRange(a, b), setLength: (n: number) => st().setLength(n), setGuideKind: (k: 'depth' | 'pose') => st().setGuideKind(k),   // C3 (Q4): the scene's length
     renderGuide: () => st().renderGuide(), setShotStart: (id: string | null) => st().setShotStart(id), animateShot: () => st().animateShot(),
     updateCamera: (id: string, patch: Partial<StageCamera>) => st().updateCamera(id, patch), setTransform: (id: string, t: { pos: number[]; rot: number[]; scale: number[] }) => st().setTransform(id, t),
-    frameAll: () => st().frameView(null),
+    frameAll: () => st().frameView(null), drawn: () => viewport.drawn?.() ?? [],
     bindFigure: (id: string, pid: string | null, v?: string | null) => st().bindFigure(id, pid, v ?? null), select: (id: string | null) => st().select(id),   // D93 (C8)
     selectCamera: (id: string | null) => st().selectCamera(id),   // D119 (SC1)
     applyPose: (id: string, preset: string) => st().applyPose(id, preset), keyObject: (id: string) => st().keyObject(id) }   // E85: keys posed by the spike's driver
@@ -112,11 +114,11 @@ function libraryItems(current: StageDoc, profiles: ReturnType<typeof useStory.ge
   const dummies = Object.entries(MANNEQUIN_PRESETS).map(([p, m]) => ({ id: p, label: m.label, icon: <User size={18} />, hint: "a mannequin, free — the animation bench's, for an animation that is nobody's" }))
   const figures = current.purpose === 'animation' ? dummies : castFigures           // D183 (C2c): a scene holds characters, as their shells; the dummy is the animation bench's
   // CW7 (02 §9): Cast's places with a set first — a click adds the place's set, bound (it follows Cast), then the presets
-  const castSets = profiles.filter((p) => p.cls === 'place').flatMap((p) => { const v = p.versions.find((x) => x.id === p.current); const ps = v?.place_set
-    if (!ps) return []
-    const pic = ps.sources[0]?.asset_id ?? v?.hero_asset_id
+  const castSets = profiles.filter((p) => p.cls === 'place').flatMap((p) => { const v = p.versions.find((x) => x.id === p.current); const ps = v?.place_set, n = v?.pieces?.length ?? 0
+    if (!ps && !n) return []
+    const pic = ps?.sources[0]?.asset_id ?? v?.hero_asset_id
     return [{ id: `place:${p.id}`, label: p.name, icon: <MapPin size={18} />, img: pic ? api.thumbUrl(pic, 256) : null,
-      hint: current.objects.some((o) => o.kind === 'set' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}'s set (a ${ps.kind}), bound: it follows World` }] })
+      hint: current.objects.some((o) => o.kind === 'set' && o.profile_id === p.id) ? 'on the stage — a click selects it' : `${p.name}${ps ? `'s set (a ${ps.kind})` : ''}${n ? `${ps ? ' and its' : ','} ${n} piece${n === 1 ? '' : 's'}` : ''}, bound: it follows World` }] })
   const sets = castSets                                                                // RS8 (G1, Q22): the preset sets retired — a set is a World place's
   const blockTiles = [{ id: 'block', label: 'block', icon: <Box size={18} />, hint: 'a grey box, 1 m — its sizes in the Inspector' }]
   const names = new Map(current.objects.filter((o) => o.kind === 'mesh' && o.asset_id).reverse().map((o) => [o.asset_id!, o.name]))   // a thing keeps its name on its stage (the first object that shows it)
@@ -136,6 +138,7 @@ const useLibSource = create<{ src: LibSource; set: (s: LibSource) => void }>()((
  *  shapes, the Bin's meshes and pictures, lights and cameras) as tiles in sight: a click puts the thing on the floor in the camera's frame, a
  *  drag where the mouse points (onto the surface under it); then the arranging tools. Their settings are Properties'. */
 export function AssembleTab() {
+  useStage((s) => s.selected); useStage((s) => s.also)                      // the Arrange row's buttons follow the pick
   const current = useStage((s) => s.current)
   const meshes = useStage((s) => s.meshes)
   const templates = useStage((s) => s.templates)
@@ -163,7 +166,7 @@ export function AssembleTab() {
         {src === 'lights' && <div className="verbs"><CommandButton id="stage.add.light" text /><CommandButton id="stage.camera.add" text /><CommandButton id="stage.add.scatter" text label="Add scatter" /></div>}
       </div>
       <div className="arrange" data-testid="arrange"><span className="lib-label">Arrange <Help text="On the thing picked: dropped onto the surface below it, snapped, duplicated, locked, hidden, framed, deleted. Ctrl- or Shift-click more things (in the viewport or the scene list) to align or spread them. Their settings are in Properties." /></span>
-        <CommandRow ids={['stage.object.toSurface', 'stage.snap', 'gap', 'stage.arrange.align', 'stage.arrange.distribute', 'gap', 'stage.object.duplicate', 'stage.object.lock', 'stage.object.hide', 'gap', 'stage.frameSel', 'stage.object.delete']} />
+        <CommandRow ids={['stage.object.toSurface', 'stage.snap', 'gap', 'stage.arrange.align', 'stage.arrange.distribute', 'gap', 'stage.place.make', 'stage.place.add', 'gap', 'stage.object.duplicate', 'stage.object.lock', 'stage.object.hide', 'gap', 'stage.frameSel', 'stage.object.delete']} />
       </div>
     </div>
   )
@@ -452,6 +455,19 @@ function ProjectFold() {
   )
 }
 
+/** PW3 (D275): what a place in this scene is made of, and the way in and out of it. */
+function PiecesFold({ o }: { o: StageObject }) {
+  const doc = useStage((s) => s.current)
+  const list = o.pieces_out && doc ? apartOf(doc, o) : o.pieces ?? []
+  return (
+    <details className="arrange-fold pieces-fold" open data-testid="pieces-fold">
+      <summary>Pieces · {list.length}{o.pieces_out ? ' apart here' : ''} <Help text="The place is several pieces shown as one background: a click on any picks the place. Take them apart to move, paint or copy them here with every tool, then put them back — they are the place's, in every scene that shows it. World's Set lists them too." /></summary>
+      <ul className="pieces-list">{list.map((p) => <li key={p.id}>{p.name} <span className="hint">· {pieceKind(p)}{p.repeat ? ` ×${repeatTotal(p.repeat)}` : ''}</span></li>)}</ul>
+      <div className="verbs">{o.pieces_out ? <CommandButton id="stage.place.back" text className="primary" /> : <CommandButton id="stage.place.apart" text />}</div>
+    </details>
+  )
+}
+
 /** PW2a (D273): a picture dropped on a face — tiled on that face, on all a block's faces, or (as before) an image plane where it fell. A
  *  set's face is its World place's (the place's set, and every scene that shows it, follow). */
 function faceDropMenu(face: { id: string; kind: 'block' | 'set'; face: string }, assetId: string, at: number[]): MenuItem[] {
@@ -656,6 +672,7 @@ function ObjectEditor({ o }: { o: StageObject }) {
       {o.kind === 'scatter' && <ScatterFields o={o} />}{/* K7b */}
       {o.repeat && <RepeatFold o={o} />}{/* PW1 (D272) */}
       {o.kind === 'prop' && <BlockSurfaces surfaces={o.surfaces ?? {}} name={o.name} onChange={(surfaces) => st().updateObject(o.id, { surfaces })} />}{/* PW2a (D273) */}
+      {(!!o.pieces?.length || o.pieces_out) && <PiecesFold o={o} />}{/* PW3 (D275) */}
       {o.kind === 'prop' && <ProjectFold />}{/* PW2b (D273) */}
       {o.kind === 'prop' && <PaintFold o={o} onChange={(p) => st().updateObject(o.id, p)} />}{/* PW2c (D273) */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
@@ -1564,7 +1581,8 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
       onMeshThumb: (assetId, view) => void st().uploadMeshThumbnail(assetId, view),
     })
     engineRef.current = engine
-    viewport.centre = () => engine.centre(); viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
+    viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn()
+    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
     useStage.setState({ passRenderer: (cam, w, h) => { const s = st(); if (s.current) engine.sync(sampleDoc(s.current, s.frame)); return engine.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // U5: the document at the playhead, its blocks evaluated sequenceRenderer: (fr, w, h, kind, restore, on, depth) => engine.renderSequence(fr, w, h, kind, restore, on, depth), depthRanger: (fr, restore) => engine.depthRangeOf(fr, restore),
       plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => engine.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage) })   // ST3 / ST4, D111; D132: coverage
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
@@ -1618,7 +1636,8 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     const c = e.ikChain()
     if (tool === 'rotate' && c) st().selectJoint(CHAINS[c].lower)            // viewport check: Rotate on a hand / foot handle turns its elbow / knee
   }, [tool, snap, steps.move, steps.turn, steps.scale]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const e = engineRef.current; if (!e) return; e.setView(view); if (view === 'camera' && current) e.sync(shownInViewport(current)); setPipRect(e.pipRect()) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const e = engineRef.current; if (!e) return; e.setView(view); if (view === 'camera' && current) e.sync(shownInViewport(sampleDoc(current, st().frame)));   // the scene as it is read (copies, scatters, a place's pieces, the keys) — the bare document hid them until the next edit
+    setPipRect(e.pipRect()) }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const e = engineRef.current; if (!e) return; e.setPip(pip); setPipRect(e.pipRect()) }, [pip])   // D121 (AW4)
   useEffect(() => { if (frameReq.n) engineRef.current?.frame(frameReq.ids) }, [frameReq])
   useEffect(() => { engineRef.current?.setPoseMode(poseMode); if (!poseMode) st().selectJoint(null) }, [poseMode])

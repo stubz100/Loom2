@@ -2477,7 +2477,35 @@
         "title": "BlobPut",
         "type": "object"
       },
-      "BlockSource": {
+      "BlockSource-Input": {
+        "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty).",
+        "properties": {
+          "clip": {
+            "default": "",
+            "title": "Clip",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "library",
+              "template"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "BlockSource",
+        "type": "object"
+      },
+      "BlockSource-Output": {
         "description": "U5 (G8): what a clip block plays — a clip of a motion library file (`id` the file's, `clip` its name) or a saved animation\ntemplate (`id` the template's; `clip` empty).",
         "properties": {
           "clip": {
@@ -19677,7 +19705,46 @@
         "title": "LicenceConfirmation",
         "type": "object"
       },
-      "LightSpec": {
+      "LightSpec-Input": {
+        "description": "D110 (PS4): a light of the 3D scene — a sun from the object's position towards `target`, its strength, colour, the softness of its\nshadow's edge and whether it casts one (the first three that do). A light object without one shines as E23c's key did (2.3, white,\nhard shadows, aimed a metre above the origin), so earlier stages keep their look.",
+        "properties": {
+          "colour": {
+            "default": "#ffffff",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "title": "Colour",
+            "type": "string"
+          },
+          "intensity": {
+            "default": 2.3,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Intensity",
+            "type": "number"
+          },
+          "shadows": {
+            "default": true,
+            "title": "Shadows",
+            "type": "boolean"
+          },
+          "softness": {
+            "default": 0.3,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Softness",
+            "type": "number"
+          },
+          "target": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Target",
+            "type": "array"
+          }
+        },
+        "title": "LightSpec",
+        "type": "object"
+      },
+      "LightSpec-Output": {
         "description": "D110 (PS4): a light of the 3D scene — a sun from the object's position towards `target`, its strength, colour, the softness of its\nshadow's edge and whether it casts one (the first three that do). A light object without one shines as E23c's key did (2.3, white,\nhard shadows, aimed a metre above the origin), so earlier stages keep their look.",
         "properties": {
           "colour": {
@@ -22253,7 +22320,7 @@
             "type": "boolean"
           },
           "source": {
-            "$ref": "#/components/schemas/BlockSource"
+            "$ref": "#/components/schemas/BlockSource-Output"
           },
           "speed": {
             "default": 1.0,
@@ -24365,6 +24432,28 @@
           "h"
         ],
         "title": "PixelsPut",
+        "type": "object"
+      },
+      "PlacePiecesBody": {
+        "properties": {
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Input"
+            },
+            "maxItems": 200,
+            "title": "Pieces",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "pieces"
+        ],
+        "title": "PlacePiecesBody",
         "type": "object"
       },
       "PlaceSet-Input": {
@@ -26971,6 +27060,14 @@
             "title": "Outfit",
             "type": "string"
           },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Output"
+            },
+            "maxItems": 200,
+            "title": "Pieces",
+            "type": "array"
+          },
           "place_set": {
             "anyOf": [
               {
@@ -27084,6 +27181,7 @@
           "model_from",
           "height_m",
           "place_set",
+          "pieces",
           "derived_from",
           "from_idea",
           "created_at",
@@ -29348,7 +29446,74 @@
         "title": "RenderSettings",
         "type": "object"
       },
-      "RepeatSpec": {
+      "RepeatSpec-Input": {
+        "description": "PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned\nwith it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies\nare the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing\nor to these settings shows in every copy. Every setting is the author's: nothing is baked.",
+        "properties": {
+          "count": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "jitter": {
+            "default": 0.0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Jitter",
+            "type": "number"
+          },
+          "jitter_turn": {
+            "default": 0.0,
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Jitter Turn",
+            "type": "number"
+          },
+          "row_step": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Row Step",
+            "type": "array"
+          },
+          "rows": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "step": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Step",
+            "type": "array"
+          },
+          "turn": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Turn",
+            "type": "number"
+          }
+        },
+        "title": "RepeatSpec",
+        "type": "object"
+      },
+      "RepeatSpec-Output": {
         "description": "PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned\nwith it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies\nare the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing\nor to these settings shows in every copy. Every setting is the author's: nothing is baked.",
         "properties": {
           "count": {
@@ -29814,7 +29979,68 @@
         "title": "SavedPanels",
         "type": "object"
       },
-      "ScatterEntity": {
+      "ScatterEntity-Input": {
+        "description": "K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its\nshell copied when picked, kept in step by the client as a bound figure's are).",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Body-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "shell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shell"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "profile_id"
+        ],
+        "title": "ScatterEntity",
+        "type": "object"
+      },
+      "ScatterEntity-Output": {
         "description": "K7b: one entity a scatter draws its instances from — a World character as a figure is bound to one (its version, its body and its\nshell copied when picked, kept in step by the client as a bound figure's are).",
         "properties": {
           "body": {
@@ -29879,12 +30105,12 @@
         "title": "ScatterEntity",
         "type": "object"
       },
-      "ScatterSpec": {
+      "ScatterSpec-Input": {
         "description": "K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the\nactions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into\nwhenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.",
         "properties": {
           "actions": {
             "items": {
-              "$ref": "#/components/schemas/BlockSource"
+              "$ref": "#/components/schemas/BlockSource-Input"
             },
             "maxItems": 8,
             "title": "Actions",
@@ -29899,7 +30125,103 @@
           },
           "entities": {
             "items": {
-              "$ref": "#/components/schemas/ScatterEntity"
+              "$ref": "#/components/schemas/ScatterEntity-Input"
+            },
+            "maxItems": 16,
+            "title": "Entities",
+            "type": "array"
+          },
+          "foot_lock": {
+            "default": true,
+            "title": "Foot Lock",
+            "type": "boolean"
+          },
+          "heading": {
+            "default": "towards",
+            "enum": [
+              "path",
+              "towards",
+              "away",
+              "across"
+            ],
+            "title": "Heading",
+            "type": "string"
+          },
+          "offset": {
+            "default": 24,
+            "maximum": 240.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 64,
+            "title": "Points",
+            "type": "array"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "speed": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Speed",
+            "type": "array"
+          },
+          "spread": {
+            "default": 20.0,
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Spread",
+            "type": "number"
+          },
+          "where": {
+            "default": "area",
+            "enum": [
+              "area",
+              "path"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "title": "ScatterSpec",
+        "type": "object"
+      },
+      "ScatterSpec-Output": {
+        "description": "K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the\nactions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into\nwhenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/BlockSource-Output"
+            },
+            "maxItems": 8,
+            "title": "Actions",
+            "type": "array"
+          },
+          "count": {
+            "default": 6,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/ScatterEntity-Output"
             },
             "maxItems": 16,
             "title": "Entities",
@@ -32393,7 +32715,7 @@
         "title": "SetSource",
         "type": "object"
       },
-      "SetThing": {
+      "SetThing-Input": {
         "description": "D123 (SC3c-2): a thing the author picked on a picture set's picture — SAM 3's points and the mask they found (a Catalogue `mask`\nasset at the picture's size), the relief and floor it was picked on (the placement reads them), and what was made of it (SC3c-3).",
         "properties": {
           "floor_y": {
@@ -32444,7 +32766,94 @@
           "placed": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Transform"
+                "$ref": "#/components/schemas/Transform-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "points": {
+            "items": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "relief_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relief Asset Id"
+          }
+        },
+        "required": [
+          "name",
+          "mask_asset_id"
+        ],
+        "title": "SetThing",
+        "type": "object"
+      },
+      "SetThing-Output": {
+        "description": "D123 (SC3c-2): a thing the author picked on a picture set's picture — SAM 3's points and the mask they found (a Catalogue `mask`\nasset at the picture's size), the relief and floor it was picked on (the placement reads them), and what was made of it (SC3c-3).",
+        "properties": {
+          "floor_y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Y"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mask_asset_id": {
+            "title": "Mask Asset Id",
+            "type": "string"
+          },
+          "mesh_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mesh Asset Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "placed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transform-Output"
               },
               {
                 "type": "null"
@@ -34988,7 +35397,7 @@
           },
           "objects": {
             "items": {
-              "$ref": "#/components/schemas/StageObject"
+              "$ref": "#/components/schemas/StageObject-Output"
             },
             "title": "Objects",
             "type": "array"
@@ -35660,7 +36069,388 @@
         "title": "StageModelCaps",
         "type": "object"
       },
-      "StageObject": {
+      "StageObject-Input": {
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "billboard": {
+            "default": true,
+            "title": "Billboard",
+            "type": "boolean"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Body-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colour_id": {
+            "default": 0,
+            "title": "Colour Id",
+            "type": "integer"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "exact": {
+            "default": true,
+            "title": "Exact",
+            "type": "boolean"
+          },
+          "floor_y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Y"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "mannequin",
+              "set",
+              "prop",
+              "plane",
+              "mesh",
+              "light",
+              "scatter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lens_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lens Deg"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "light": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LightSpec-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SurfacePaint-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paint_words": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Paint Words",
+            "type": "object"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "parent_joint": {
+            "anyOf": [
+              {
+                "enum": [
+                  "r_hand",
+                  "l_hand"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Joint"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "piece_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Of"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Input"
+            },
+            "maxItems": 200,
+            "title": "Pieces",
+            "type": "array"
+          },
+          "pieces_out": {
+            "default": false,
+            "title": "Pieces Out",
+            "type": "boolean"
+          },
+          "place_set": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceSet-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plate_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Asset Id"
+          },
+          "plate_camera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate Camera Id"
+          },
+          "pose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pose-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepeatSpec-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scatter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScatterSpec-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shadow_proxy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shadow Proxy"
+          },
+          "surfaces": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Surface-Input"
+            },
+            "title": "Surfaces",
+            "type": "object"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/SetThing-Input"
+            },
+            "title": "Things",
+            "type": "array"
+          },
+          "things_document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Things Document Id"
+          },
+          "transform": {
+            "$ref": "#/components/schemas/Transform-Input"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "view_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View Layer"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "title": "StageObject",
+        "type": "object"
+      },
+      "StageObject-Output": {
         "properties": {
           "asset_id": {
             "anyOf": [
@@ -35782,7 +36572,7 @@
           "light": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/LightSpec"
+                "$ref": "#/components/schemas/LightSpec-Output"
               },
               {
                 "type": "null"
@@ -35858,6 +36648,30 @@
             ],
             "title": "Path"
           },
+          "piece_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Of"
+          },
+          "pieces": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Output"
+            },
+            "maxItems": 200,
+            "title": "Pieces",
+            "type": "array"
+          },
+          "pieces_out": {
+            "default": false,
+            "title": "Pieces Out",
+            "type": "boolean"
+          },
           "place_set": {
             "anyOf": [
               {
@@ -35925,7 +36739,7 @@
           "repeat": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RepeatSpec"
+                "$ref": "#/components/schemas/RepeatSpec-Output"
               },
               {
                 "type": "null"
@@ -35935,7 +36749,7 @@
           "scatter": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ScatterSpec"
+                "$ref": "#/components/schemas/ScatterSpec-Output"
               },
               {
                 "type": "null"
@@ -35962,7 +36776,7 @@
           },
           "things": {
             "items": {
-              "$ref": "#/components/schemas/SetThing"
+              "$ref": "#/components/schemas/SetThing-Output"
             },
             "title": "Things",
             "type": "array"
@@ -35979,7 +36793,7 @@
             "title": "Things Document Id"
           },
           "transform": {
-            "$ref": "#/components/schemas/Transform"
+            "$ref": "#/components/schemas/Transform-Output"
           },
           "version": {
             "anyOf": [
@@ -36045,7 +36859,10 @@
           "repeat",
           "surfaces",
           "paint",
-          "paint_words"
+          "paint_words",
+          "pieces",
+          "pieces_out",
+          "piece_of"
         ],
         "title": "StageObject",
         "type": "object"
@@ -39937,7 +40754,34 @@
         "title": "TrainerSettings",
         "type": "object"
       },
-      "Transform": {
+      "Transform-Input": {
+        "properties": {
+          "pos": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Pos",
+            "type": "array"
+          },
+          "rot": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Rot",
+            "type": "array"
+          },
+          "scale": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Scale",
+            "type": "array"
+          }
+        },
+        "title": "Transform",
+        "type": "object"
+      },
+      "Transform-Output": {
         "properties": {
           "pos": {
             "items": {
@@ -56294,6 +57138,68 @@
           }
         },
         "summary": "Profile Part Refit",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/pieces": {
+      "put": {
+        "description": "PW3 (D275): a place's pieces — blocks, 3D models, image planes, pictures' reliefs and other places' sets standing with its own set (or\nalone), shown as one background wherever the place is.",
+        "operationId": "profile_pieces_put_story_profiles__pid__versions__vid__pieces_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacePiecesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Profile Pieces Put",
         "tags": [
           "story"
         ]

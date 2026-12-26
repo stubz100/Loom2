@@ -70,7 +70,7 @@ export type Recipe = S['Recipe']
 // ---- UI-side types (not API shapes) ---------------------------------------------------------------------------------
 export type Suite = 'catalogue' | 'generate' | 'edit' | 'animate' | 'stage' | 'final' | 'story' | 'models' | 'frames'   // FB0 (D222): the Frames bench   // D121: Animate's levels — stage (Clay), animate (Performance), final (Final)
 export type StageDoc = S['Stage']                              // P13 / ST1 (D81): a 3D blocking document
-export type StageObject = S['StageObject']
+export type StageObject = S['StageObject-Output']
 export type StageCamera = S['StageCamera']
 export type StageTemplate = S['StageTemplate']                  // D119 (SC2): an arrangement of the Clay level saved under a name
 export type StageTemplates = S['StageTemplates']

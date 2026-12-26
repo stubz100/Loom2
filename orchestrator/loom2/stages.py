@@ -346,11 +346,17 @@ class StageObject(BaseModel):
     surfaces: dict[str, Surface] = Field(default_factory=dict)   # PW2a (D273): a block's faces' colours or tiled pictures, by face (BLOCK_FACES)
     paint: SurfacePaint | None = None              # PW2c: what its faces are painted with (Properties' Paint); None = the defaults
     paint_words: dict[str, str] = Field(default_factory=dict)   # PW2c: each face's words, 'all' for every face with none of its own
+    pieces: list["StageObject"] = Field(default_factory=list, max_length=200)   # PW3 (D275): a place's set — what stands with it, in its frame (copied from the place's version, kept in step by the client)
+    pieces_out: bool = False                       # PW3: its pieces are taken apart in this scene (things of their own) until they are put back
+    piece_of: str | None = None                    # PW3: the set object whose pieces were taken apart, this one of them
 
     @model_validator(mode="after")
     def _repeat_kind(self) -> "StageObject":
         if self.repeat is not None and self.kind in ("mannequin", "light", "scatter"):
             raise ValueError("a figure, a light or a scatter is not repeated (a Scatter places figures)")
+        if self.pieces and not (self.kind == "set" and self.preset == "built"):
+            raise ValueError("only a place's set holds pieces")
+        check_pieces(self.pieces)
         if self.surfaces and self.kind != "prop":
             raise ValueError("faces' surfaces are a block's (a set's are its place's; a model keeps its own texture)")
         if any(k not in BLOCK_FACES or len(w) > 1000 for k, w in self.paint_words.items()):
@@ -358,6 +364,25 @@ class StageObject(BaseModel):
         if any(k not in BLOCK_FACES for k in self.surfaces):
             raise ValueError(f"a block's faces are {', '.join(BLOCK_FACES)}")
         return self
+
+
+PIECE_KINDS = ("set", "prop", "mesh", "plane")   # PW3 (D275): scenery
+
+
+def check_pieces(pieces: "list[StageObject]") -> None:
+    """D275: a place's pieces are scenery — a block, a 3D model, an image plane, a set (a picture's relief, another place's built set) — each
+    itself without pieces, every id once. ValueError says which is not."""
+    seen: set[str] = set()
+    for o in pieces:
+        if o.kind not in PIECE_KINDS or o.parent_joint:
+            raise ValueError(f"{o.name}: a place's piece is scenery (a block, a 3D model, an image plane or a set)")
+        if o.pieces or o.pieces_out:
+            raise ValueError(f"{o.name} has pieces of its own: a place with pieces is not itself a piece")
+        if o.kind == "set" and o.preset == "built" and o.place_set is None:
+            raise ValueError(f"{o.name}: a place's set that is a piece needs its set")
+        if o.id in seen:
+            raise ValueError(f"piece {o.id} is there twice")
+        seen.add(o.id)
 
 
 class StageCamera(BaseModel):
@@ -628,13 +653,13 @@ def bench_objects(profile: Any, v: Any) -> tuple[list[StageObject], float]:
         ref = StageObject(id=new_id("fig"), kind="mannequin", name="1.75 m for scale", preset="adult", detail="female", pose=Pose(preset="stand"),
                           transform=Transform(pos=[round(-0.6 - 0.25 * h, 3), 0.0, 0.0]), colour_id=2)
         return [mesh, ref], max(h, REFERENCE_HEIGHT_M)
-    if v.place_set is None:
-        raise ValueError("the place has no set yet — Build the set ▶ on its Cast page first")
-    ps = v.place_set
+    ps, pieces = v.place_set, list(getattr(v, "pieces", None) or [])
+    if ps is None and not pieces:
+        raise ValueError("the place has no set yet — Build the set ▶ on its page in World, or make it of pieces in Clay")
     built = StageObject(id=new_id("set"), kind="set", name=profile.name, preset="built", locked=True, profile_id=profile.id, version=v.id,
-                        place_set=ps.model_copy(deep=True), colour_id=1)
+                        place_set=ps.model_copy(deep=True) if ps is not None else None, pieces=[x.model_copy(deep=True) for x in pieces], colour_id=1)
     at = [0.0, 0.0, 0.0]
-    if ps.sources:                                                                 # CW6: a figure 2.5 m ahead of the picture's camera, on the floor
+    if ps is not None and ps.sources:                                                                 # CW6: a figure 2.5 m ahead of the picture's camera, on the floor
         c = ps.sources[0].camera
         fx, fz = c.target[0] - c.pos[0], c.target[2] - c.pos[2]
         n = math.hypot(fx, fz) or 1.0
@@ -715,8 +740,8 @@ def check(st: Stage) -> None:
     if st.length and st.range.end >= st.length:
         raise ValueError(f"the range runs to frame {st.range.end} but the scene is {st.length} frames long — lengthen the scene first (F37: its length never grows by itself)")
     for o in st.objects:
-        if o.kind == "set" and o.preset == "built" and o.place_set is None:
-            raise ValueError(f"object {o.id}: a built set needs its place_set (CW6)")
+        if o.kind == "set" and o.preset == "built" and o.place_set is None and not (o.pieces or o.pieces_out or o.profile_id):
+            raise ValueError(f"object {o.id}: a built set needs its place_set (CW6), or its pieces (D275)")
     ids = [o.id for o in st.objects]
     if len(set(ids)) != len(ids):
         raise ValueError("object ids must be unique")
@@ -856,13 +881,13 @@ class StageStore:
         """U2 (D157, G12): a new scene's stage — the World place's built set (its current version's) seen from the camera its picture was
         taken from (CW6), else an empty stage with one camera at eye level."""
         v = place.version(place.current) if place is not None else None
-        if v is None or v.place_set is None:
+        if v is None or (v.place_set is None and not v.pieces):
             return self.create(name)
         objects, _ = bench_objects(place, v)
         objects = [o for o in objects if o.kind == "set"]                     # W35: the bench's 1.75 m figure is for the bench, not a shot's cast
         ps = v.place_set
         cam = StageCamera(id=new_id("cam"), name="Camera 1")
-        if ps.sources:
+        if ps is not None and ps.sources:
             c = ps.sources[0].camera
             cam = StageCamera(id=new_id("cam"), name="Camera 1", pos=list(c.pos), target=list(c.target), roll=c.roll, focal_mm=c.focal_mm, sensor_mm=c.sensor_mm)
         size = size or self.default_size()

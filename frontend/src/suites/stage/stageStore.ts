@@ -80,15 +80,22 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {} }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null }
 }
+/** PW3: a thing of a kind with everything unset, these fields given — for a place's piece, no scene open. */
+export const thingOf = (kind: Kind, fields: Partial<StageObject>): StageObject => ({ ...newObject({ objects: [] } as unknown as StageDoc, kind), ...fields })
 /** CW6: a built set bound to a Cast place shows its version's set (pinned, else the current) — refitted, baked or filled, it follows;
  *  kept as it is while the place is not loaded or its version has no set. */
 function withPlaceSet(o: StageObject): StageObject {
   if (o.kind !== 'set' || o.preset !== 'built' || !o.profile_id) return o
   const p = useStory.getState().profiles.find((x) => x.id === o.profile_id)
-  const ps = p?.versions.find((x) => x.id === (o.version ?? p.current))?.place_set
-  return ps && JSON.stringify(ps) !== JSON.stringify(o.place_set) ? { ...o, place_set: ps } : o
+  const v = p?.versions.find((x) => x.id === (o.version ?? p.current))
+  if (!v) return o
+  const ps = v.place_set
+  const next = ps && JSON.stringify(ps) !== JSON.stringify(o.place_set) ? { ...o, place_set: ps } : o
+  if (o.pieces_out) return next                                                                // PW3 (D275): taken apart here — its pieces are this scene's until they are put back
+  const pieces = ((v.pieces ?? []) as StageObject[]).map((x) => (x.kind === 'set' && x.preset === 'built' ? withPlaceSet(x) : x.kind === 'mesh' ? withModel(x) : x))
+  return JSON.stringify(pieces) !== JSON.stringify(o.pieces ?? []) ? { ...next, pieces } : next
 }
 /** CS2 (D136 U6): the shell of a bound figure's Cast version (pinned, else the current) — its shadow proxy; undefined while the character
  *  is not loaded or the version has none (the figure keeps what it has). */
@@ -185,7 +192,7 @@ export type View = 'free' | 'camera'
 export type Kind = StageObject['kind']
 export interface Transform { pos: number[]; rot: number[]; scale: number[] }
 
-const newId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`
+export const newId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`
 /** D110 (PS4): a new light — E23c's strength, white, a slightly soft shadow, aimed a metre above the origin. */
 export const NEW_LIGHT = { intensity: 2.3, colour: '#ffffff', softness: 0.3, shadows: true, target: [0, 1, 0] }
 const NAMES: Record<string, string> = { mannequin: 'Figure', set: 'Set', prop: 'Prop', plane: 'Image', mesh: 'Mesh', light: 'Light' }
@@ -1545,10 +1552,10 @@ export const useStage = create<StageState>()((set, get) => ({
     const here = cur.objects.find((o) => o.kind === 'set' && o.profile_id === profileId)
     if (here) { get().select(here.id); return here.id }
     const p = useStory.getState().profiles.find((x) => x.id === profileId)
-    const ps = p?.versions.find((x) => x.id === p.current)?.place_set
-    if (!p || !ps) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its page in World (Clay › Set)`, 'info'); return null }
-    const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps }
-    const things = (ps.things ?? []).map((t, k) => { const f = thingFields(t, o); return { ...newObject(cur, f.kind, null, f.transform?.pos, f.asset_id), ...f, colour_id: ((cur.objects.length + 1 + k) % 12) + 1 } })   // D180: its parts that move, each its own
+    const pv = p?.versions.find((x) => x.id === p.current), ps = pv?.place_set ?? null
+    if (!p || (!ps && !pv?.pieces?.length)) { useSession.getState().toast(`${p?.name ?? 'The place'} has no set yet — Build the set ▶ on its page in World (Clay › Set)`, 'info'); return null }
+    const o = { ...newObject(cur, 'set', 'built'), name: p.name, locked: true, profile_id: profileId, version: null, place_set: ps, pieces: (pv?.pieces ?? []) as StageObject[] }
+    const things = (ps?.things ?? []).map((t, k) => { const f = thingFields(t, o); return { ...newObject(cur, f.kind, null, f.transform?.pos, f.asset_id), ...f, colour_id: ((cur.objects.length + 1 + k) % 12) + 1 } })   // D180: its parts that move, each its own
     get().apply((d) => ({ ...d, objects: [...d.objects, o, ...things] }), 'place a World set')
     set({ selected: o.id })
     return o.id

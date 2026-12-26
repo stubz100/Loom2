@@ -495,7 +495,8 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      *[(f"mouth_{k}", x) for k, x in v.mouth.items()],                                                                     # FB5
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
                      *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
-                     *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])]]   # PW2a
+                     *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])],   # PW2a
+                     *[("piece", x) for o in v.pieces for x in {o.asset_id, o.plate_asset_id, *[y for s in o.surfaces.values() for y in (s.asset_id, s.source_asset_id)]}]]   # PW3
             for role, x in named:
                 if x == aid:
                     out.append({"kind": "version", "id": p.id, "version": v.id, "name": f"{p.name} {v.id}", "role": role})

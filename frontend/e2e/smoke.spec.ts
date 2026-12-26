@@ -8035,3 +8035,65 @@ test("a place of several pieces (PW3, D275): things picked in Clay made a World 
   await page.waitForTimeout(300)
   expect(await drawn()).toBe(3)
 })
+
+test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by its settings, a path drawn on it with the mouse and lying on it, blocks scattered on its shape, its heights taken from what stands there; a sky with a picture and a haze; no GPU job", async ({ page }) => {
+  test.setTimeout(150_000)
+  await clayShot(page, `Land ${Date.now().toString(36)}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Obj = { id: string; kind: string; name: string; transform: { pos: number[]; scale: number[] }; ground: { shape: string; strength: number; n: number; paths: { points: number[][]; width: number; surface: { colour: string } }[] } | null
+    sky: { kind: string; asset_id: string | null; haze: boolean } | null; scatter: { what: string; count: number; things: { name: string }[] } | null }
+  type Hook = { state: () => { current: { objects: Obj[] } }; select: (id: string | null) => void; setTransform: (id: string, t: object) => void; sampleAt: (f: number) => Promise<{ objects: Obj[] }>; drawn: () => string[] }
+  const objs = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects)
+  const pick = (id: string) => page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select(i), id)
+  const jobs = async () => (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
+  const before = await jobs()
+  await libAction(page, 'land', 'Add ground')
+  const ground = async () => (await objs()).find((o) => o.ground)!
+  await expect.poll(async () => (await objs()).filter((o) => o.ground).length).toBe(1)
+  const id = (await ground()).id, fold = page.locator('[data-testid="ground-fold"]')
+  await fold.locator('select[data-land="shape"]').selectOption('dunes')
+  await fold.locator('input[data-land="strength"]').fill('3'); await page.keyboard.press('Enter')
+  await expect.poll(async () => { const g = (await ground()).ground!; return `${g.shape} ${g.strength}` }).toBe('dunes 3')
+  // a path: Draw a path, then clicks on the ground
+  await page.locator('[data-testid="paths-fold"]').getByRole('button', { name: 'Draw a path' }).click()
+  const cv = (await page.locator('canvas.stage-canvas').boundingBox())!
+  for (const [x, y] of [[0.35, 0.75], [0.5, 0.62], [0.62, 0.55]]) { await page.mouse.click(cv.x + cv.width * x, cv.y + cv.height * y); await page.waitForTimeout(250) }
+  await expect.poll(async () => (await ground()).ground!.paths[0]?.points.length).toBe(3)
+  const row = page.locator('[data-testid="paths-fold"] .piece-row')
+  await row.locator('input[data-land="width"]').fill('2.5'); await page.keyboard.press('Enter')
+  await row.locator('input[data-surf="colour"]').fill('#d8c08a')
+  await expect.poll(async () => { const p = (await ground()).ground!.paths[0]; return `${p.width} ${p.surface.colour}` }).toBe('2.5 #d8c08a')
+  await row.getByRole('button', { name: 'Done drawing' }).click()
+  // things scattered: a block picked becomes what a scatter lays, standing on the dunes
+  await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => (await objs()).some((o) => o.kind === 'prop' && !o.ground)).toBe(true)
+  await pick((await objs()).find((o) => o.kind === 'prop' && !o.ground)!.id)
+  await page.locator('[data-testid="assemble"] .arrange').getByRole('button', { name: 'Scatter them' }).click()
+  await expect.poll(async () => (await objs()).filter((o) => o.scatter).map((o) => `${o.scatter!.what} ${o.scatter!.things.length}`)).toEqual(['things 1'])
+  await page.locator('[data-testid="scatter-fields"] input[aria-label="count"]').fill('30')
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.drawn().filter((i) => i.includes('~t')).length)).toBe(30)
+  const ys = await page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.sampleAt(0).then((d) => d.objects.filter((o) => o.id.includes('~t')).map((o) => o.transform.pos[1])))
+  expect(new Set(ys.map((y) => y.toFixed(2))).size).toBeGreaterThan(5)                                                     // each at its own height
+  // a sky: a wide picture from the Bin, a haze
+  await libAction(page, 'land', 'Add sky')
+  const sky = page.locator('[data-testid="sky-fold"]')
+  await sky.locator('select[data-land="kind"]').selectOption('band')
+  await drawerHome(page, 'world/sketches')
+  await page.locator('.dock .bin .bin-grid .w-tile').first().locator('.b-corner').click()
+  await sky.locator('input[data-land="haze"]').check()
+  await expect.poll(async () => { const s = (await objs()).find((o) => o.sky)!.sky!; return `${s.kind} ${!!s.asset_id} ${s.haze}` }).toBe('band true true')
+  await page.screenshot({ path: 'node_modules/.e2e/pw4-land.png' })
+  // the ground laid over what stands on its place
+  await libAdd(page, 'blocks', 'block')
+  const b = (await objs()).filter((o) => o.kind === 'prop' && !o.ground).pop()!
+  await page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.setTransform(i, { pos: [5, 0, 5], rot: [0, 0, 0], scale: [12, 4, 12] }), b.id)
+  await pick((await objs()).find((o) => o.scatter)!.id); await page.keyboard.press('Delete')
+  await pick(id)
+  await page.waitForTimeout(300)
+  await fold.getByRole('button', { name: 'Shape from over what stands here' }).click()
+  await expect.poll(async () => { const g = await ground(); return [g.ground!.shape, g.ground!.n] }).toEqual(['heights', 97])
+  const taken = (await ground()).ground as unknown as { heights: number[]; strength: number }, at = (x: number, z: number) => taken.heights[Math.round((z / 40 + 0.5) * 96) * 97 + Math.round((x / 40 + 0.5) * 96)]
+  expect([taken.strength, at(5, 5), at(9, 1), at(-5, 5), at(5, -5), at(-15, -15)]).toEqual([4, 1, 1, 0, 0, 0])              // the block where it stands, not mirrored; the floor elsewhere
+  await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === id && o.ground?.n === 97 && o.ground.paths.length === 1)), { timeout: 10_000 }).toBe(true)
+  expect(await jobs()).toBe(before)
+})

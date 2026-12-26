@@ -5,7 +5,7 @@ import { http, unwrap, type ApiError } from '../../api/client'
 import type { StageDoc, StageObject } from '../../api/types'
 import { askText, useSession } from '../../store/session'
 import { storeProfile, useStory } from '../story/storyStore'
-import { asPiece, canBePiece, inScene, originOf } from './pieces'
+import { asPiece, canBePiece, inScene, originOf, piecesOf } from './pieces'
 import { newId, st, thingOf } from './stageStore'
 
 const toast = (t: string, kind: 'info' | 'error' = 'error') => useSession.getState().toast(t, kind)
@@ -93,7 +93,7 @@ export async function addToPlace(set: StageObject, things: StageObject[]): Promi
 /** The pieces as things of this scene — its place keeps them until they are put back, and other scenes show it as it is. */
 export function takeApart(set: StageObject): void {
   if (!set.pieces?.length || set.pieces_out) return
-  const out = set.pieces.map((p, k) => ({ ...p, id: newId(p.kind), transform: inScene(set.transform, p.transform), piece_of: set.id, colour_id: ((st().current!.objects.length + k) % 12) + 1 }))
+  const out = set.pieces.map((p, k) => ({ ...p, id: newId(p.kind), transform: inScene(set.transform, p.transform), ...(p.kind === 'scatter' ? { ...piecesOf({ ...set, pieces: [p] })[0], id: newId('scatter'), locked: false } : {}), piece_of: set.id, colour_id: ((st().current!.objects.length + k) % 12) + 1 }))
   st().apply((d) => ({ ...d, objects: [...d.objects.map((o) => (o.id === set.id ? { ...o, pieces_out: true } : o)), ...out] }), 'take the pieces apart')
 }
 

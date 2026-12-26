@@ -4,6 +4,8 @@
 // planFinal — so the viewport, the shells, the clips, the passes and the keypoints are the ones every figure has (G7: nothing downstream
 // knows the word crowd). Pure and seeded: the same document gives the same instances on every machine and every frame; none is stored.
 import type { StageDoc, StageObject } from '../../api/types'
+import * as THREE from 'three'
+import { isGround, standAt } from './ground'
 import { piecesOf } from './pieces'
 import { copiesOf } from './repeat'
 
@@ -69,9 +71,48 @@ function along(pts: readonly number[][], t: number): { p: P; d: P } {
 const unit = (v: P): P => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n] }
 const turn = (v: P, deg: number): P => { const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c] }
 
-/** The figures and their clip blocks a scatter stands for at this document (its camera, its length). */
-export function instancesOf(o: StageObject, doc: StageDoc): { objects: StageObject[]; tracks: Record<string, Block[]> } {
+/** PW4 (D276): what scenery the expansion makes — a place's pieces, a scatter's things: on a final's plate, never a layer each. */
+export const isSceneryId = (id: string): boolean => /~[pt]/.test(id)
+
+/** PW4 (D276): the things a scatter of things stands for — each one of `things` by the seed, over the area or along the path (evenly when
+ *  `jitter` is 0), headed as figures are and turned within `spread`, its size in its range, kept `spacing` apart where there is room, standing
+ *  on the grounds' shape (`sink` into it, tilted to its slope by `tilt`). */
+export function thingsOf(o: StageObject, doc: Pick<StageDoc, 'cameras' | 'active_camera'>, grounds: readonly StageObject[]): StageObject[] {
   const spec = o.scatter
+  if (o.kind !== 'scatter' || !spec || spec.what !== 'things' || !spec.things.length || spec.points.length < (spec.where === 'area' ? 3 : 2)) return []
+  const r = rng((spec.seed * 2654435761) ^ hashId(o.id.split('~p').pop()!))
+  const cam = doc.cameras.find((c) => c.id === doc.active_camera) ?? doc.cameras[0]
+  const forward = cam ? unit([cam.target[0] - cam.pos[0], cam.target[2] - cam.pos[2]]) : ([0, -1] as P)
+  const out: StageObject[] = [], stood: P[] = []
+  for (let i = 0; i < spec.count; i++) {
+    let p: P = [0, 0], d: P = [0, 1]
+    for (let k = 0; k < 24; k++) {
+      if (spec.where === 'path') {
+        const at = spec.jitter === 0 && spec.count > 1 ? i / (spec.count - 1) : (i + 0.5 + (r() - 0.5) * spec.jitter) / spec.count
+        const a = along(spec.points, at), side: P = [-a.d[1], a.d[0]], off = (r() - 0.5) * 2 * spec.across
+        p = [a.p[0] + side[0] * off, a.p[1] + side[1] * off]; d = a.d
+      } else p = areaPoint(r, spec.points)
+      if (!spec.spacing || stood.every((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) >= spec.spacing)) break
+    }
+    stood.push(p)
+    if (spec.heading === 'towards' || spec.heading === 'away') { const to: P = cam ? unit([cam.pos[0] - p[0], cam.pos[2] - p[1]]) : [0, 1]; d = spec.heading === 'towards' ? to : [-to[0], -to[1]] }
+    else if (spec.heading === 'across') d = r() < 0.5 ? [-forward[1], forward[0]] : [forward[1], -forward[0]]
+    d = unit(turn(d, (r() - 0.5) * 2 * spec.spread))
+    const t = spec.things[Math.floor(r() * spec.things.length)], size = spec.size[0] + r() * (spec.size[1] - spec.size[0])
+    const at = standAt(grounds, p[0], p[1])
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(d[0], d[1]) + (t.transform.rot[1] * Math.PI) / 180)
+    const lean = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...at.normal)), spec.tilt)
+    const e = new THREE.Euler().setFromQuaternion(lean.multiply(yaw)), deg = (v: number) => +((v * 180) / Math.PI).toFixed(3) + 0
+    out.push({ ...t, id: `${o.id}~t${i}`, name: `${o.name} ${i + 1}`, locked: true, visible: o.visible, parent: null, parent_joint: null, view_layer: o.view_layer, piece_of: null, repeat: null,
+      transform: { pos: [+p[0].toFixed(4), +(at.y - spec.sink * size + t.transform.pos[1] * size).toFixed(4), +p[1].toFixed(4)], rot: [deg(e.x), deg(e.y), deg(e.z)], scale: t.transform.scale.map((v) => +(v * size).toFixed(4)) } } as StageObject)
+  }
+  return out
+}
+
+/** The figures and their clip blocks a scatter stands for at this document (its camera, its length). */
+export function instancesOf(o: StageObject, doc: StageDoc, grounds: readonly StageObject[] = doc.objects.filter(isGround)): { objects: StageObject[]; tracks: Record<string, Block[]> } {
+  const spec = o.scatter
+  if (spec?.what === 'things') return { objects: thingsOf(o, doc, grounds), tracks: {} }                 // PW4
   if (o.kind !== 'scatter' || !spec || spec.points.length < (spec.where === 'area' ? 3 : 2)) return { objects: [], tracks: {} }   // its place still being drawn
   const r = rng((spec.seed * 2654435761) ^ hashId(o.id))
   const cam = doc.cameras.find((c) => c.id === doc.active_camera) ?? doc.cameras[0]
@@ -106,13 +147,13 @@ export function instancesOf(o: StageObject, doc: StageDoc): { objects: StageObje
     const id = instanceId(o.id, i)
     objects.push({
       id, kind: 'mannequin', name: `${o.name} ${i + 1}`, preset: 'adult', asset_id: null,
-      transform: { pos: [p[0], 0, p[1]], rot: [0, Math.round((Math.atan2(d[0], d[1]) * 180) / Math.PI), 0], scale: [1, 1, 1] },
+      transform: { pos: [p[0], standAt(grounds, p[0], p[1]).y, p[1]], rot: [0, Math.round((Math.atan2(d[0], d[1]) * 180) / Math.PI), 0], scale: [1, 1, 1] },
       parent: null, parent_joint: null, locked: true, visible: o.visible, exact: false, colour_id: o.colour_id,
       pose: { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null }, billboard: false,
       profile_id: ent?.profile_id ?? null, version: ent?.version ?? null, body: ent?.body ?? null, detail: ent?.detail ?? (i % 2 ? 'male' : 'female'),
       path: [[p[0], p[1]], [p[0] + d[0] * reach, p[1] + d[1] * reach]], shadow_proxy: ent?.shell ?? null, light: null,
       lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null,
-      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null,
+      view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null,
     } as StageObject)
     tracks[id] = action ? [{ id: `${id}~walk`, source: action, start, trim_in: 0, trim_out: null, loops: 0, speed: Math.round(speed * 100) / 100, blend_in: 0, blend_out: 0,
       in_place: false, foot_lock: spec.foot_lock ?? true, ground: true, mirror: false, path: true, length: 0 } as Block] : []
@@ -128,11 +169,13 @@ export function expanded(doc: StageDoc): StageDoc {
   const hit = seen.get(doc)
   if (hit) return hit
   const objects = [...doc.objects], tracks = { ...(doc.tracks ?? {}) }
-  for (const o of doc.objects) {
-    if (o.pieces?.length) objects.push(...piecesOf(o))              // PW3 (D275): a place's pieces stand with its set (pieces.ts)
+  const pieces = doc.objects.flatMap((o) => (o.pieces?.length ? piecesOf(o) : []))       // PW3 (D275): a place's pieces stand with its set (pieces.ts)
+  objects.push(...pieces.filter((o) => o.kind !== 'scatter'))
+  const grounds = [...doc.objects, ...pieces].filter(isGround)                             // PW4: what is scattered stands on them
+  for (const o of [...doc.objects, ...pieces.filter((x) => x.kind === 'scatter')]) {
     if (o.repeat) { objects.push(...copiesOf(o)); continue }        // PW1 (D272): a repeated thing's copies (repeat.ts)
     if (o.kind !== 'scatter') continue
-    const made = instancesOf(o, doc)
+    const made = instancesOf(o, doc, grounds)
     objects.push(...made.objects)
     Object.assign(tracks, made.tracks)
   }

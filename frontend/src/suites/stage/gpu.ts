@@ -11,13 +11,13 @@ export function disposeObject(root: THREE.Object3D, keep: ReadonlySet<THREE.Mate
   const seen = new Set<object>()
   const n = { geometries: 0, materials: 0, textures: 0 }
   root.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (m.geometry && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); n.geometries++ }
+    const m = o as THREE.Mesh                                                      // PW4: `userData.shared` — a model's own, its copies' too: the engine frees it at its end
+    if (m.geometry && !m.geometry.userData.shared && !seen.has(m.geometry)) { seen.add(m.geometry); m.geometry.dispose(); n.geometries++ }
     const sk = (o as THREE.SkinnedMesh).isSkinnedMesh ? (o as THREE.SkinnedMesh).skeleton : null
     if (sk && !seen.has(sk)) { seen.add(sk); sk.dispose() }
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
     for (const mat of mats) {
-      if (!mat || keep.has(mat) || seen.has(mat)) continue
+      if (!mat || keep.has(mat) || mat.userData.shared || seen.has(mat)) continue
       seen.add(mat)
       for (const v of Object.values(mat) as unknown[]) {
         const t = v as THREE.Texture | null

@@ -58,3 +58,7 @@ a cast onto a 3D model (owed). Next: PW3, a place of several pieces (D275).
 
 **2026-12-26 14:20:** PW3 built (journal 2026-12-26 14:20, D275) — a place of several pieces, put together in Clay and listed in World › Set:
 [62](img/62-pw3-place-of-pieces.png), [63](img/63-pw3-world-pieces.png). Next: PW4, the ground's shape, paths, a sky, scatter of props.
+
+**2026-12-26 15:12:** PW4 built (journal 2026-12-26 15:12, D276) — ground, paths, sky, things scattered: [64](img/64-pw4-desert-road.png),
+[65](img/65-pw4-ground-sky-scatter.png), [66](img/66-pw4-clay-and-depth.png). Owed: a cast onto a 3D model or a ground; a path's points dragged.
+Next: PW5, the spikes — licences and sizes first, the list to the author before any download.

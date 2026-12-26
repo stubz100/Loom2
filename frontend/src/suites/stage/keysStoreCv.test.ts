@@ -8,7 +8,7 @@ import { endOfJoint, NEW_KEY_WAY, useStage } from './stageStore'
 const fig = { id: 'fig', kind: 'mannequin', name: 'Ana', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
   locked: false, visible: true, colour_id: 1, pose: { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {} }, billboard: false, profile_id: null, version: null, body: null, detail: null,
   path: null, shadow_proxy: null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null,
-  place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null } as unknown as StageObject
+  place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null } as unknown as StageObject
 const okey = (frame: number, x: number): ObjectKey => ({ frame, ease: 'ease', transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, pose: { preset: 'stand', joints: { r_elbow: [x * 10, 0, 0] }, extra: {} } })
 const ckey = (frame: number, x: number): CameraKey => ({ frame, ease: 'ease', pos: [x, 1.5, 5], target: [0, 1, 0], focal_mm: 35 })
 const DOC = (): StageDoc => ({ schema_version: 3, id: 'stg_1', name: 'Keys', purpose: 'stage', bound: null, size: { w: 1920, h: 1080, fps: 24 }, objects: [fig],

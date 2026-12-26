@@ -13821,6 +13821,418 @@
         "title": "GraphUpdatedEvent",
         "type": "object"
       },
+      "GroundPath-Input": {
+        "description": "PW4 (D276): a strip drawn on a ground — its middle line in metres from the ground's middle (x, z in its own frame), its width and what\nit shows (tiled along it). Fewer than two points: being drawn.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lift": {
+            "default": 0.02,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Lift",
+            "type": "number"
+          },
+          "name": {
+            "default": "Path",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 200,
+            "title": "Points",
+            "type": "array"
+          },
+          "smooth": {
+            "default": true,
+            "title": "Smooth",
+            "type": "boolean"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/Surface-Input"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          },
+          "width": {
+            "default": 1.5,
+            "maximum": 100.0,
+            "minimum": 0.02,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "GroundPath",
+        "type": "object"
+      },
+      "GroundPath-Output": {
+        "description": "PW4 (D276): a strip drawn on a ground — its middle line in metres from the ground's middle (x, z in its own frame), its width and what\nit shows (tiled along it). Fewer than two points: being drawn.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lift": {
+            "default": 0.02,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Lift",
+            "type": "number"
+          },
+          "name": {
+            "default": "Path",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "maxItems": 200,
+            "title": "Points",
+            "type": "array"
+          },
+          "smooth": {
+            "default": true,
+            "title": "Smooth",
+            "type": "boolean"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/Surface-Output"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          },
+          "width": {
+            "default": 1.5,
+            "maximum": 100.0,
+            "minimum": 0.02,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "points",
+          "width",
+          "smooth",
+          "lift",
+          "surface",
+          "visible"
+        ],
+        "title": "GroundPath",
+        "type": "object"
+      },
+      "GroundSpec-Input": {
+        "description": "PW4 (D276): a ground's shape — a block of `preset ground`, its scale its width and depth in metres (and its heights' factor). Made by\nformula (hills, dunes, terraces: the same settings, the same ground), or by `heights` (0–1, `n` × `n`, rows from the back) taken from a\npicture's brightness or from what stood there; `strength` is the metres between its lowest and its highest. No GPU.",
+        "properties": {
+          "detail": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Detail",
+            "type": "integer"
+          },
+          "direction_deg": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Direction Deg",
+            "type": "number"
+          },
+          "from_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Asset Id"
+          },
+          "from_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "From Name",
+            "type": "string"
+          },
+          "heights": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 9409,
+            "title": "Heights",
+            "type": "array"
+          },
+          "invert": {
+            "default": false,
+            "title": "Invert",
+            "type": "boolean"
+          },
+          "level_m": {
+            "default": 3.0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Level M",
+            "type": "number"
+          },
+          "level_soft_m": {
+            "default": 4.0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Level Soft M",
+            "type": "number"
+          },
+          "n": {
+            "default": 0,
+            "maximum": 97.0,
+            "minimum": 0.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/GroundPath-Input"
+            },
+            "maxItems": 40,
+            "title": "Paths",
+            "type": "array"
+          },
+          "samples": {
+            "default": 65,
+            "maximum": 257.0,
+            "minimum": 9.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "shape": {
+            "default": "hills",
+            "enum": [
+              "flat",
+              "hills",
+              "dunes",
+              "terraces",
+              "heights"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "size_m": {
+            "default": 8.0,
+            "maximum": 1000.0,
+            "minimum": 0.1,
+            "title": "Size M",
+            "type": "number"
+          },
+          "smooth": {
+            "default": 0,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Smooth",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 5,
+            "maximum": 40.0,
+            "minimum": 2.0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "strength": {
+            "default": 1.5,
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "type": "number"
+          }
+        },
+        "title": "GroundSpec",
+        "type": "object"
+      },
+      "GroundSpec-Output": {
+        "description": "PW4 (D276): a ground's shape — a block of `preset ground`, its scale its width and depth in metres (and its heights' factor). Made by\nformula (hills, dunes, terraces: the same settings, the same ground), or by `heights` (0–1, `n` × `n`, rows from the back) taken from a\npicture's brightness or from what stood there; `strength` is the metres between its lowest and its highest. No GPU.",
+        "properties": {
+          "detail": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Detail",
+            "type": "integer"
+          },
+          "direction_deg": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Direction Deg",
+            "type": "number"
+          },
+          "from_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Asset Id"
+          },
+          "from_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "From Name",
+            "type": "string"
+          },
+          "heights": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 9409,
+            "title": "Heights",
+            "type": "array"
+          },
+          "invert": {
+            "default": false,
+            "title": "Invert",
+            "type": "boolean"
+          },
+          "level_m": {
+            "default": 3.0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Level M",
+            "type": "number"
+          },
+          "level_soft_m": {
+            "default": 4.0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Level Soft M",
+            "type": "number"
+          },
+          "n": {
+            "default": 0,
+            "maximum": 97.0,
+            "minimum": 0.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/GroundPath-Output"
+            },
+            "maxItems": 40,
+            "title": "Paths",
+            "type": "array"
+          },
+          "samples": {
+            "default": 65,
+            "maximum": 257.0,
+            "minimum": 9.0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "shape": {
+            "default": "hills",
+            "enum": [
+              "flat",
+              "hills",
+              "dunes",
+              "terraces",
+              "heights"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "size_m": {
+            "default": 8.0,
+            "maximum": 1000.0,
+            "minimum": 0.1,
+            "title": "Size M",
+            "type": "number"
+          },
+          "smooth": {
+            "default": 0,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Smooth",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 5,
+            "maximum": 40.0,
+            "minimum": 2.0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "strength": {
+            "default": 1.5,
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shape",
+          "strength",
+          "size_m",
+          "detail",
+          "direction_deg",
+          "steps",
+          "seed",
+          "level_m",
+          "level_soft_m",
+          "samples",
+          "n",
+          "heights",
+          "invert",
+          "smooth",
+          "from_asset_id",
+          "from_name",
+          "paths"
+        ],
+        "title": "GroundSpec",
+        "type": "object"
+      },
       "GroupChanged": {
         "properties": {
           "ids": {
@@ -30108,6 +30520,13 @@
       "ScatterSpec-Input": {
         "description": "K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the\nactions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into\nwhenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.",
         "properties": {
+          "across": {
+            "default": 0.3,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Across",
+            "type": "number"
+          },
           "actions": {
             "items": {
               "$ref": "#/components/schemas/BlockSource-Input"
@@ -30118,7 +30537,7 @@
           },
           "count": {
             "default": 6,
-            "maximum": 200.0,
+            "maximum": 500.0,
             "minimum": 1.0,
             "title": "Count",
             "type": "integer"
@@ -30147,6 +30566,13 @@
             "title": "Heading",
             "type": "string"
           },
+          "jitter": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Jitter",
+            "type": "number"
+          },
           "offset": {
             "default": 24,
             "maximum": 240.0,
@@ -30172,6 +30598,29 @@
             "title": "Seed",
             "type": "integer"
           },
+          "sink": {
+            "default": 0.0,
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Sink",
+            "type": "number"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Size",
+            "type": "array"
+          },
+          "spacing": {
+            "default": 0.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Spacing",
+            "type": "number"
+          },
           "speed": {
             "items": {
               "type": "number"
@@ -30187,6 +30636,30 @@
             "minimum": 0.0,
             "title": "Spread",
             "type": "number"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Input"
+            },
+            "maxItems": 16,
+            "title": "Things",
+            "type": "array"
+          },
+          "tilt": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tilt",
+            "type": "number"
+          },
+          "what": {
+            "default": "figures",
+            "enum": [
+              "figures",
+              "things"
+            ],
+            "title": "What",
+            "type": "string"
           },
           "where": {
             "default": "area",
@@ -30204,6 +30677,13 @@
       "ScatterSpec-Output": {
         "description": "K7b (proto03 17 §2.2, 04 §6.1): instances of entities placed over an area or along a path, by count and seed, each playing one of the\nactions (looped along its heading) at its own offset and speed. The instances are ordinary figures the client expands the scatter into\nwhenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.",
         "properties": {
+          "across": {
+            "default": 0.3,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Across",
+            "type": "number"
+          },
           "actions": {
             "items": {
               "$ref": "#/components/schemas/BlockSource-Output"
@@ -30214,7 +30694,7 @@
           },
           "count": {
             "default": 6,
-            "maximum": 200.0,
+            "maximum": 500.0,
             "minimum": 1.0,
             "title": "Count",
             "type": "integer"
@@ -30243,6 +30723,13 @@
             "title": "Heading",
             "type": "string"
           },
+          "jitter": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Jitter",
+            "type": "number"
+          },
           "offset": {
             "default": 24,
             "maximum": 240.0,
@@ -30268,6 +30755,29 @@
             "title": "Seed",
             "type": "integer"
           },
+          "sink": {
+            "default": 0.0,
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Sink",
+            "type": "number"
+          },
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Size",
+            "type": "array"
+          },
+          "spacing": {
+            "default": 0.0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Spacing",
+            "type": "number"
+          },
           "speed": {
             "items": {
               "type": "number"
@@ -30283,6 +30793,30 @@
             "minimum": 0.0,
             "title": "Spread",
             "type": "number"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/StageObject-Output"
+            },
+            "maxItems": 16,
+            "title": "Things",
+            "type": "array"
+          },
+          "tilt": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tilt",
+            "type": "number"
+          },
+          "what": {
+            "default": "figures",
+            "enum": [
+              "figures",
+              "things"
+            ],
+            "title": "What",
+            "type": "string"
           },
           "where": {
             "default": "area",
@@ -30305,7 +30839,15 @@
           "spread",
           "offset",
           "speed",
-          "foot_lock"
+          "foot_lock",
+          "what",
+          "things",
+          "size",
+          "spacing",
+          "sink",
+          "tilt",
+          "jitter",
+          "across"
         ],
         "title": "ScatterSpec",
         "type": "object"
@@ -35151,6 +35693,219 @@
         "title": "SketchStroke",
         "type": "object"
       },
+      "SkySpec-Input": {
+        "description": "PW4 (D276): a sky — a set of `preset sky`, behind everything, its turn the object's own. Three colours, or a picture: a `dome` (the whole\nsphere, twice as wide as high) or a `band` (`span_deg` wide, its horizon at `horizon` of its height; the colours above and below it). A\nhaze takes what stands far into its colour. Shown in the viewport and the beauty pass.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "below": {
+            "default": "#8a8478",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Below",
+            "type": "string"
+          },
+          "blend_deg": {
+            "default": 6.0,
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Blend Deg",
+            "type": "number"
+          },
+          "brightness": {
+            "default": 1.0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "haze": {
+            "default": false,
+            "title": "Haze",
+            "type": "boolean"
+          },
+          "haze_colour": {
+            "default": "#cfdce6",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Haze Colour",
+            "type": "string"
+          },
+          "haze_from": {
+            "default": 20.0,
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Haze From",
+            "type": "number"
+          },
+          "haze_to": {
+            "default": 120.0,
+            "maximum": 10000.0,
+            "minimum": 0.1,
+            "title": "Haze To",
+            "type": "number"
+          },
+          "horizon": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Horizon",
+            "type": "number"
+          },
+          "horizon_colour": {
+            "default": "#cfdce6",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Horizon Colour",
+            "type": "string"
+          },
+          "kind": {
+            "default": "colours",
+            "enum": [
+              "colours",
+              "dome",
+              "band"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "span_deg": {
+            "default": 120.0,
+            "maximum": 360.0,
+            "minimum": 10.0,
+            "title": "Span Deg",
+            "type": "number"
+          },
+          "top": {
+            "default": "#4f7fb8",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Top",
+            "type": "string"
+          }
+        },
+        "title": "SkySpec",
+        "type": "object"
+      },
+      "SkySpec-Output": {
+        "description": "PW4 (D276): a sky — a set of `preset sky`, behind everything, its turn the object's own. Three colours, or a picture: a `dome` (the whole\nsphere, twice as wide as high) or a `band` (`span_deg` wide, its horizon at `horizon` of its height; the colours above and below it). A\nhaze takes what stands far into its colour. Shown in the viewport and the beauty pass.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "below": {
+            "default": "#8a8478",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Below",
+            "type": "string"
+          },
+          "blend_deg": {
+            "default": 6.0,
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Blend Deg",
+            "type": "number"
+          },
+          "brightness": {
+            "default": 1.0,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "haze": {
+            "default": false,
+            "title": "Haze",
+            "type": "boolean"
+          },
+          "haze_colour": {
+            "default": "#cfdce6",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Haze Colour",
+            "type": "string"
+          },
+          "haze_from": {
+            "default": 20.0,
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Haze From",
+            "type": "number"
+          },
+          "haze_to": {
+            "default": 120.0,
+            "maximum": 10000.0,
+            "minimum": 0.1,
+            "title": "Haze To",
+            "type": "number"
+          },
+          "horizon": {
+            "default": 0.5,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Horizon",
+            "type": "number"
+          },
+          "horizon_colour": {
+            "default": "#cfdce6",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Horizon Colour",
+            "type": "string"
+          },
+          "kind": {
+            "default": "colours",
+            "enum": [
+              "colours",
+              "dome",
+              "band"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "span_deg": {
+            "default": 120.0,
+            "maximum": 360.0,
+            "minimum": 10.0,
+            "title": "Span Deg",
+            "type": "number"
+          },
+          "top": {
+            "default": "#4f7fb8",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Top",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "top",
+          "horizon_colour",
+          "below",
+          "asset_id",
+          "span_deg",
+          "horizon",
+          "blend_deg",
+          "brightness",
+          "haze",
+          "haze_colour",
+          "haze_from",
+          "haze_to"
+        ],
+        "title": "SkySpec",
+        "type": "object"
+      },
       "SlipBody": {
         "properties": {
           "by": {
@@ -36133,6 +36888,16 @@
             ],
             "title": "Floor Y"
           },
+          "ground": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroundSpec-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "height_m": {
             "anyOf": [
               {
@@ -36386,6 +37151,16 @@
             ],
             "title": "Shadow Proxy"
           },
+          "sky": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkySpec-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "surfaces": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Surface-Input"
@@ -36513,6 +37288,16 @@
               }
             ],
             "title": "Floor Y"
+          },
+          "ground": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GroundSpec-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "height_m": {
             "anyOf": [
@@ -36767,6 +37552,16 @@
             ],
             "title": "Shadow Proxy"
           },
+          "sky": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkySpec-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "surfaces": {
             "additionalProperties": {
               "$ref": "#/components/schemas/Surface-Output"
@@ -36861,6 +37656,8 @@
           "paint",
           "paint_words",
           "pieces",
+          "ground",
+          "sky",
           "pieces_out",
           "piece_of"
         ],

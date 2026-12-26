@@ -6,7 +6,7 @@ import { expanded } from './scatter'
 
 const prop = (extra: Partial<StageObject> = {}): StageObject => ({
   id: 'shelf', kind: 'prop', name: 'Shelf', preset: 'box', asset_id: null, transform: { pos: [1, 0, 2], rot: [0, 0, 0], scale: [1, 2, 0.4] },
-  visible: true, locked: false, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ...extra } as StageObject)
+  visible: true, locked: false, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null, ...extra } as StageObject)
 
 describe('Repeat (PW1)', () => {
   it('makes count − 1 copies along the step, the thing itself the first', () => {

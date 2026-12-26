@@ -203,6 +203,92 @@ class Surface(BaseModel):
         return self
 
 
+class GroundPath(BaseModel):
+    """PW4 (D276): a strip drawn on a ground — its middle line in metres from the ground's middle (x, z in its own frame), its width and what
+    it shows (tiled along it). Fewer than two points: being drawn."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    id: str
+    name: str = Field("Path", min_length=1, max_length=80)
+    points: list[list[float]] = Field(default_factory=list, max_length=200)
+    width: float = Field(1.5, ge=0.02, le=100.0)
+    smooth: bool = True                            # a curve through its points; off: straight between them
+    lift: float = Field(0.02, ge=0.0, le=2.0)      # metres above the ground
+    surface: Surface = Field(default_factory=lambda: Surface(colour="#6b6b6b"))
+    visible: bool = True
+
+    @field_validator("points")
+    @classmethod
+    def _xz(cls, v: list[list[float]]) -> list[list[float]]:
+        import math
+        if any(len(q) != 2 or not all(math.isfinite(c) for c in q) for q in v):
+            raise ValueError("a path's point is x, z on the ground")
+        return v
+
+
+GROUND_SAMPLES_MAX = 97
+
+
+class GroundSpec(BaseModel):
+    """PW4 (D276): a ground's shape — a block of `preset ground`, its scale its width and depth in metres (and its heights' factor). Made by
+    formula (hills, dunes, terraces: the same settings, the same ground), or by `heights` (0–1, `n` × `n`, rows from the back) taken from a
+    picture's brightness or from what stood there; `strength` is the metres between its lowest and its highest. No GPU."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    shape: Literal["flat", "hills", "dunes", "terraces", "heights"] = "hills"
+    strength: float = Field(1.5, ge=0.0, le=500.0)
+    size_m: float = Field(8.0, ge=0.1, le=1000.0)  # a hill's or a dune's width
+    detail: int = Field(3, ge=1, le=6)             # finer shapes on the large ones
+    direction_deg: float = Field(0.0, ge=-360.0, le=360.0)   # dunes: the way the wind blows
+    steps: int = Field(5, ge=2, le=40)             # terraces
+    seed: int = Field(1, ge=0, le=2_147_483_647)
+    level_m: float = Field(3.0, ge=0.0, le=1000.0) # a level middle, this far from it
+    level_soft_m: float = Field(4.0, ge=0.0, le=1000.0)      # … and the way out of it to the full shape
+    samples: int = Field(65, ge=9, le=257)         # points a side the ground is drawn with
+    n: int = Field(0, ge=0, le=GROUND_SAMPLES_MAX)
+    heights: list[float] = Field(default_factory=list, max_length=GROUND_SAMPLES_MAX ** 2)
+    invert: bool = False                           # heights upside down (a picture's dark parts high)
+    smooth: int = Field(0, ge=0, le=20)            # the heights evened out, this many passes
+    from_asset_id: str | None = None               # the picture they were read from
+    from_name: str = Field("", max_length=200)     # … or what stood there
+    paths: list[GroundPath] = Field(default_factory=list, max_length=40)
+
+    @model_validator(mode="after")
+    def _heights(self) -> "GroundSpec":
+        import math
+        if len(self.heights) != self.n * self.n or any(not math.isfinite(h) or not -0.001 <= h <= 1.001 for h in self.heights):
+            raise ValueError("a ground's heights are n × n values within 0–1")
+        if self.shape == "heights" and self.n < 2:
+            raise ValueError("a ground of heights needs them — take its shape from a picture, or from what stands there")
+        return self
+
+
+class SkySpec(BaseModel):
+    """PW4 (D276): a sky — a set of `preset sky`, behind everything, its turn the object's own. Three colours, or a picture: a `dome` (the whole
+    sphere, twice as wide as high) or a `band` (`span_deg` wide, its horizon at `horizon` of its height; the colours above and below it). A
+    haze takes what stands far into its colour. Shown in the viewport and the beauty pass."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    kind: Literal["colours", "dome", "band"] = "colours"
+    top: str = Field("#4f7fb8", pattern=r"^#[0-9a-fA-F]{6}$")
+    horizon_colour: str = Field("#cfdce6", pattern=r"^#[0-9a-fA-F]{6}$")
+    below: str = Field("#8a8478", pattern=r"^#[0-9a-fA-F]{6}$")
+    asset_id: str | None = None
+    span_deg: float = Field(120.0, ge=10.0, le=360.0)
+    horizon: float = Field(0.5, ge=0.0, le=1.0)    # of the picture's height, from its top
+    blend_deg: float = Field(6.0, ge=0.0, le=60.0) # a band's edges into the colours
+    brightness: float = Field(1.0, ge=0.0, le=4.0)
+    haze: bool = False
+    haze_colour: str = Field("#cfdce6", pattern=r"^#[0-9a-fA-F]{6}$")
+    haze_from: float = Field(20.0, ge=0.0, le=5000.0)
+    haze_to: float = Field(120.0, ge=0.1, le=10000.0)
+
+    @model_validator(mode="after")
+    def _ok(self) -> "SkySpec":
+        if self.kind != "colours" and not self.asset_id:
+            raise ValueError("a dome or a band shows a picture: name it")
+        if self.haze_to <= self.haze_from:
+            raise ValueError("the haze ends farther than it begins")
+        return self
+
+
 BLOCK_FACES = ("all", "top", "bottom", "front", "back", "left", "right")   # PW2a: a block's faces ('all' under the others)
 
 
@@ -347,6 +433,8 @@ class StageObject(BaseModel):
     paint: SurfacePaint | None = None              # PW2c: what its faces are painted with (Properties' Paint); None = the defaults
     paint_words: dict[str, str] = Field(default_factory=dict)   # PW2c: each face's words, 'all' for every face with none of its own
     pieces: list["StageObject"] = Field(default_factory=list, max_length=200)   # PW3 (D275): a place's set — what stands with it, in its frame (copied from the place's version, kept in step by the client)
+    ground: GroundSpec | None = None               # PW4 (D276): a block of preset `ground` — its shape and its paths
+    sky: SkySpec | None = None                     # PW4 (D276): a set of preset `sky`
     pieces_out: bool = False                       # PW3: its pieces are taken apart in this scene (things of their own) until they are put back
     piece_of: str | None = None                    # PW3: the set object whose pieces were taken apart, this one of them
 
@@ -354,6 +442,10 @@ class StageObject(BaseModel):
     def _repeat_kind(self) -> "StageObject":
         if self.repeat is not None and self.kind in ("mannequin", "light", "scatter"):
             raise ValueError("a figure, a light or a scatter is not repeated (a Scatter places figures)")
+        if (self.ground is not None) != (self.kind == "prop" and self.preset == "ground"):
+            raise ValueError("a ground is a block of preset ground with its shape")
+        if (self.sky is not None) != (self.kind == "set" and self.preset == "sky"):
+            raise ValueError("a sky is a set of preset sky with its settings")
         if self.pieces and not (self.kind == "set" and self.preset == "built"):
             raise ValueError("only a place's set holds pieces")
         check_pieces(self.pieces)
@@ -374,7 +466,8 @@ def check_pieces(pieces: "list[StageObject]") -> None:
     itself without pieces, every id once. ValueError says which is not."""
     seen: set[str] = set()
     for o in pieces:
-        if o.kind not in PIECE_KINDS or o.parent_joint:
+        still = o.kind == "scatter" and o.scatter is not None and o.scatter.what == "things"   # PW4 (D276): a place's trees, its rocks
+        if (o.kind not in PIECE_KINDS and not still) or o.parent_joint:
             raise ValueError(f"{o.name}: a place's piece is scenery (a block, a 3D model, an image plane or a set)")
         if o.pieces or o.pieces_out:
             raise ValueError(f"{o.name} has pieces of its own: a place with pieces is not itself a piece")
@@ -440,7 +533,7 @@ class ScatterSpec(BaseModel):
     entities: list[ScatterEntity] = Field(default_factory=list, max_length=16)   # none: plain mannequins
     where: Literal["area", "path"] = "area"
     points: list[list[float]] = Field(default_factory=lambda: [[-2.0, -2.0], [2.0, -2.0], [2.0, -5.0], [-2.0, -5.0]], max_length=64)   # [x, z] on the floor; fewer than an area's 3 or a path's 2: none placed yet (being drawn)
-    count: int = Field(6, ge=1, le=200)
+    count: int = Field(6, ge=1, le=500)            # figures: at most 200
     seed: int = Field(1, ge=0, le=2_147_483_647)
     actions: list[BlockSource] = Field(default_factory=list, max_length=8)        # none: they stand
     heading: Literal["path", "towards", "away", "across"] = "towards"            # path: along it (where = path); else against the camera
@@ -448,6 +541,22 @@ class ScatterSpec(BaseModel):
     offset: int = Field(24, ge=0, le=240)                                          # each instance's start, within this many frames
     speed: list[float] = Field(default_factory=lambda: [0.85, 1.15], min_length=2, max_length=2)
     foot_lock: bool = True                                                         # the clips' feet planted as they step (a gliding clip: off), as a clip block's
+    # PW4 (D276): things in place of figures — each instance one of them by the seed, standing still on the ground's shape; scenery
+    what: Literal["figures", "things"] = "figures"
+    things: "list[StageObject]" = Field(default_factory=list, max_length=16)
+    size: list[float] = Field(default_factory=lambda: [0.9, 1.1], min_length=2, max_length=2)   # each one's size, times this range
+    spacing: float = Field(0.0, ge=0.0, le=50.0)   # metres kept between them (as far as the place allows)
+    sink: float = Field(0.0, ge=-10.0, le=10.0)    # metres into the ground
+    tilt: float = Field(0.0, ge=0.0, le=1.0)       # 0 upright, 1 square to the slope
+    jitter: float = Field(1.0, ge=0.0, le=1.0)     # along a path: 0 evenly spaced, 1 as they fall
+    across: float = Field(0.3, ge=0.0, le=50.0)    # along a path: metres to either side of it
+
+    @field_validator("size")
+    @classmethod
+    def _sizes(cls, v: list[float]) -> list[float]:
+        if not (0.01 <= v[0] <= v[1] <= 100.0):
+            raise ValueError("a scattered thing's size is a range within 0.01–100")
+        return v
 
     @field_validator("points")
     @classmethod
@@ -468,6 +577,11 @@ class ScatterSpec(BaseModel):
     def _area_or_path(self) -> "ScatterSpec":
         if self.heading == "path" and self.where != "path":
             raise ValueError("a scatter heads along a path only when it is placed along one")
+        if self.what == "figures" and self.count > 200:
+            raise ValueError("a scatter has at most 200 figures (500 things)")
+        check_pieces(self.things)
+        if any(o.kind not in ("prop", "mesh", "plane") or o.ground is not None for o in self.things):
+            raise ValueError("a scatter takes blocks, 3D models and image planes")
         return self
 
 

@@ -50,8 +50,8 @@ function PaintForm({ o, onChange }: { o: StageObject; onChange: (p: Partial<Stag
   const named = facesToPaint(words)
   const setWords = (f: FaceKey, t: string) => { const next = { ...words }; if (t.trim()) next[f] = t.trim(); else delete next[f]; onChange({ paint_words: next }) }
   return (<>
-      {FACES.map((f) => (
-        <div key={f} className="kv paint-face" data-face={f}><span>{FACE_NAME[f]}</span><span className="range-row">
+      {(o.ground ? (['top'] as const) : FACES).map((f) => (
+        <div key={f} className="kv paint-face" data-face={f}><span>{o.ground ? 'the ground' : FACE_NAME[f]}</span><span className="range-row">
           <input type="text" key={`${o.id}:${words[f] ?? ''}`} defaultValue={words[f] ?? ''} maxLength={1000} aria-label={`${FACE_NAME[f]}: its words`} disabled={!!(f !== 'all' && o.surfaces?.[f]?.paint_job_id)}
             placeholder={f === 'all' ? 'what they are: worn oak slats' : words.all ? 'as all its faces' : ''} onBlur={(e) => { if (e.target.value.trim() !== (words[f] ?? '')) setWords(f, e.target.value) }}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />

@@ -28,7 +28,7 @@ SET_PIECES: dict[str, list[tuple[str, tuple[float, float, float], tuple[float, f
              ("mast", (0.3, 7, 0.3), (2.6, 3.5, -1))],
     "empty": [("floor", (12, 0.02, 12), (0, -0.01, 0))],
 }
-KEPT_SET_PRESETS = ("image", "built", "lineup")     # a picture's set (SC3), a place's set (CW6), the line-up wall (CW5): the server's own
+KEPT_SET_PRESETS = ("image", "built", "lineup", "sky")   # PW4: a sky (D276);  # a picture's set (SC3), a place's set (CW6), the line-up wall (CW5): the server's own
 
 
 def retired(o: dict[str, Any]) -> bool:

@@ -2,6 +2,8 @@
 // tool and view, a command-pattern undo stack over the document, and debounced saves that carry the document's revision (409 → reload,
 // the change is lost and the toast says so). The three.js engine (engine.ts) renders from this store and reports edits back to it;
 // project data never lives in the engine or in component state.
+import { SURFACE_START } from './surface'
+import { GROUND_START, onGround, SKY_START, type GroundPath, type GroundSpec } from './ground'
 import { settledPaints } from './paint'
 import { create } from 'zustand'
 import { api, ApiError, http, sha256Hex, unwrap } from '../../api/client'
@@ -80,7 +82,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null }
 }
 /** PW3: a thing of a kind with everything unset, these fields given — for a place's piece, no scene open. */
 export const thingOf = (kind: Kind, fields: Partial<StageObject>): StageObject => ({ ...newObject({ objects: [] } as unknown as StageDoc, kind), ...fields })
@@ -195,6 +197,8 @@ export interface Transform { pos: number[]; rot: number[]; scale: number[] }
 export const newId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 10)}`
 /** D110 (PS4): a new light — E23c's strength, white, a slightly soft shadow, aimed a metre above the origin. */
 export const NEW_LIGHT = { intensity: 2.3, colour: '#ffffff', softness: 0.3, shadows: true, target: [0, 1, 0] }
+/** What a new scatter starts as — every value then the author's. */
+const NEW_SCATTER: NonNullable<StageObject['scatter']> = { entities: [], where: 'area', points: [], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], what: 'figures', things: [], size: [0.9, 1.1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0.3, foot_lock: true }
 const NAMES: Record<string, string> = { mannequin: 'Figure', set: 'Set', prop: 'Prop', plane: 'Image', mesh: 'Mesh', light: 'Light' }
 /** D119 (SC2): what a stage template holds — the arrangement, not the cast (figures are bound per shot) nor the cameras. */
 export const TEMPLATE_KINDS: ReadonlySet<string> = new Set(['set', 'prop', 'mesh', 'plane', 'light'])
@@ -355,6 +359,16 @@ interface StageState {
   movePropKey: (id: string, path: string, from: number, to: number, value?: PropValue) => void
   /** K7b (proto03 17 §2.2): a scatter added — its area a 4 × 3 m patch of floor around `at` (the viewport's centre), facing the camera. */
   addScatter: (at?: number[]) => string | null
+  /** PW4 (D276): a scatter of these things (they leave the scene: each is one of what it scatters). */
+  scatterThings: (ids: string[]) => string | null
+  /** PW4 (D276): a ground at the scene's middle; a sky (one a scene: the one there is picked). */
+  addGround: () => string | null
+  addSky: () => string | null
+  setGround: (id: string, patch: Partial<GroundSpec>, label?: string) => void
+  /** PW4: the ground's path the Path tool draws on now; a new one started; one changed (null: taken away). */
+  groundPath: string | null
+  newGroundPath: (id: string) => void
+  setGroundPath: (id: string, pathId: string, patch: Partial<GroundPath> | null) => void
   /** K7b: a scatter's settings changed (its entities, place, count, seed, actions, heading, spread, offset, speed). */
   setScatter: (id: string, patch: Partial<NonNullable<StageObject['scatter']>>) => void
   /** K7b: *Make them figures* — the scatter's instances written as real figures with their walks (unlocked, to move by hand); the scatter goes. */
@@ -762,6 +776,10 @@ export const useStage = create<StageState>()((set, get) => ({
   addPathPoint: (id, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => {
     const q = [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]
     if (o.id !== id) return o
+    if (o.ground) {                                                                        // PW4: on the ground, in its own frame
+      const at = onGround(o, p[0], p[1]), on = o.ground.paths.find((x) => x.id === get().groundPath) ?? o.ground.paths[o.ground.paths.length - 1]
+      return at && on ? { ...o, ground: { ...o.ground, paths: o.ground.paths.map((x) => (x === on ? { ...x, points: [...x.points, at.map((v) => +v.toFixed(3))] } : x)) } } : o
+    }
     if (o.kind === 'scatter' && o.scatter) return { ...o, scatter: { ...o.scatter, points: [...o.scatter.points, q] } }   // K7b: its area or path drawn on the floor
     return { ...o, path: [...(o.path ?? []), q] }
   }) }), 'path point'),
@@ -788,10 +806,57 @@ export const useStage = create<StageState>()((set, get) => ({
     if (!cur) return null
     const [x, , z] = at ?? [0, 0, -3]
     const o: StageObject = { ...newObject(cur, 'scatter', null, [0, 0, 0]), name: `Scatter ${cur.objects.filter((x) => x.kind === 'scatter').length + 1}`, pose: null, detail: null,
-      scatter: { entities: [], where: 'area', points: [[x - 2, z + 1.5], [x + 2, z + 1.5], [x + 2, z - 1.5], [x - 2, z - 1.5]], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], foot_lock: true } }
+      scatter: { ...NEW_SCATTER, points: [[x - 2, z + 1.5], [x + 2, z + 1.5], [x + 2, z - 1.5], [x - 2, z - 1.5]] } }
     get().apply((d) => ({ ...d, objects: [...d.objects, o] }), 'add scatter')
     get().select(o.id)
     return o.id
+  },
+  scatterThings: (ids) => {
+    const cur = get().current
+    const things = (cur?.objects ?? []).filter((o) => ids.includes(o.id) && ['prop', 'mesh', 'plane'].includes(o.kind) && !o.ground && !o.parent_joint)
+    if (!cur || !things.length) return null
+    const [x, z] = [things.reduce((a, o) => a + o.transform.pos[0], 0) / things.length, things.reduce((a, o) => a + o.transform.pos[2], 0) / things.length]
+    const gone = new Set(things.map((o) => o.id)), id = newId('scatter')
+    const o: StageObject = { ...newObject(cur, 'scatter', null, [0, 0, 0]), id, name: `Scatter ${cur.objects.filter((q) => q.kind === 'scatter').length + 1}`, pose: null, detail: null,
+      scatter: { ...NEW_SCATTER, points: [[x - 5, z + 5], [x + 5, z + 5], [x + 5, z - 5], [x - 5, z - 5]], what: 'things', count: 20, spread: 180, spacing: 1,
+        things: things.map((t) => ({ ...t, parent: null, view_layer: null, repeat: null, piece_of: null, locked: false, transform: { ...t.transform, pos: [0, 0, 0] } })) } }
+    get().apply((d) => ({ ...d, objects: [...d.objects.filter((q) => !gone.has(q.id)).map((q) => (q.parent && gone.has(q.parent) ? { ...q, parent: null } : q)), o] }), 'scatter them')
+    get().select(id)
+    return id
+  },
+  addGround: () => {
+    const cur = get().current
+    if (!cur) return null
+    const o: StageObject = { ...newObject(cur, 'prop', 'ground', [0, 0, 0]), name: `Ground${cur.objects.some((q) => q.ground) ? ` ${cur.objects.filter((q) => q.ground).length + 1}` : ''}`, ground: { ...GROUND_START },
+      transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [40, 1, 40] } }
+    get().apply((d) => ({ ...d, objects: [...d.objects, o] }), 'add ground')
+    get().select(o.id)
+    return o.id
+  },
+  addSky: () => {
+    const cur = get().current
+    if (!cur) return null
+    const here = cur.objects.find((q) => q.sky)
+    if (here) { get().select(here.id); return here.id }
+    const o: StageObject = { ...newObject(cur, 'set', 'sky', [0, 0, 0]), name: 'Sky', locked: true, sky: { ...SKY_START } }
+    get().apply((d) => ({ ...d, objects: [...d.objects, o] }), 'add sky')
+    get().select(o.id)
+    return o.id
+  },
+  setGround: (id, patch, label = 'ground') => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.ground ? { ...o, ground: { ...o.ground, ...patch } } : o)) }), label),
+  groundPath: null,
+  newGroundPath: (id) => {
+    const g = get().object(id)?.ground
+    if (!g) return
+    const p: GroundPath = { id: newId('path'), name: `Path ${g.paths.length + 1}`, points: [], width: 1.5, smooth: true, lift: 0.02, surface: { ...SURFACE_START, colour: '#6b6b6b' }, visible: true }
+    get().setGround(id, { paths: [...g.paths, p] }, 'a path')
+    set({ groundPath: p.id })
+    get().setTool('path')
+  },
+  setGroundPath: (id, pathId, patch) => {
+    const g = get().object(id)?.ground
+    if (!g) return
+    get().setGround(id, { paths: patch ? g.paths.map((p) => (p.id === pathId ? { ...p, ...patch } : p)) : g.paths.filter((p) => p.id !== pathId) }, patch ? 'path' : 'remove path')
   },
   setScatter: (id, patch) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.scatter ? { ...o, scatter: { ...o.scatter, ...patch } } : o)) }), 'scatter'),
   makeFigures: (id) => {
@@ -799,7 +864,7 @@ export const useStage = create<StageState>()((set, get) => ({
     const o = cur?.objects.find((x) => x.id === id)
     if (!cur || !o || o.kind !== 'scatter') return
     const made = instancesOf(o, cur)
-    const ids = new Map(made.objects.map((f) => [f.id, newId('fig')]))
+    const ids = new Map(made.objects.map((f) => [f.id, newId(f.kind === 'mannequin' ? 'fig' : f.kind)]))
     const figs = made.objects.map((f) => ({ ...f, id: ids.get(f.id)!, locked: false }))
     const tracks = Object.fromEntries(Object.entries(made.tracks).map(([k, bs]) => [ids.get(k)!, bs.map((b) => ({ ...b, id: newId('blk') }))]))
     get().apply((d) => ({ ...d, objects: [...d.objects.filter((x) => x.id !== id), ...figs], tracks: { ...(d.tracks ?? {}), ...tracks } }), 'make them figures')

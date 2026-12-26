@@ -12069,6 +12069,250 @@ export interface components {
              */
             type: "graph.updated";
         };
+        /**
+         * GroundPath
+         * @description PW4 (D276): a strip drawn on a ground — its middle line in metres from the ground's middle (x, z in its own frame), its width and what
+         *     it shows (tiled along it). Fewer than two points: being drawn.
+         */
+        "GroundPath-Input": {
+            /** Id */
+            id: string;
+            /**
+             * Lift
+             * @default 0.02
+             */
+            lift?: number;
+            /**
+             * Name
+             * @default Path
+             */
+            name?: string;
+            /** Points */
+            points?: number[][];
+            /**
+             * Smooth
+             * @default true
+             */
+            smooth?: boolean;
+            surface?: components["schemas"]["Surface-Input"];
+            /**
+             * Visible
+             * @default true
+             */
+            visible?: boolean;
+            /**
+             * Width
+             * @default 1.5
+             */
+            width?: number;
+        };
+        /**
+         * GroundPath
+         * @description PW4 (D276): a strip drawn on a ground — its middle line in metres from the ground's middle (x, z in its own frame), its width and what
+         *     it shows (tiled along it). Fewer than two points: being drawn.
+         */
+        "GroundPath-Output": {
+            /** Id */
+            id: string;
+            /**
+             * Lift
+             * @default 0.02
+             */
+            lift: number;
+            /**
+             * Name
+             * @default Path
+             */
+            name: string;
+            /** Points */
+            points: number[][];
+            /**
+             * Smooth
+             * @default true
+             */
+            smooth: boolean;
+            surface: components["schemas"]["Surface-Output"];
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+            /**
+             * Width
+             * @default 1.5
+             */
+            width: number;
+        };
+        /**
+         * GroundSpec
+         * @description PW4 (D276): a ground's shape — a block of `preset ground`, its scale its width and depth in metres (and its heights' factor). Made by
+         *     formula (hills, dunes, terraces: the same settings, the same ground), or by `heights` (0–1, `n` × `n`, rows from the back) taken from a
+         *     picture's brightness or from what stood there; `strength` is the metres between its lowest and its highest. No GPU.
+         */
+        "GroundSpec-Input": {
+            /**
+             * Detail
+             * @default 3
+             */
+            detail?: number;
+            /**
+             * Direction Deg
+             * @default 0
+             */
+            direction_deg?: number;
+            /** From Asset Id */
+            from_asset_id?: string | null;
+            /**
+             * From Name
+             * @default
+             */
+            from_name?: string;
+            /** Heights */
+            heights?: number[];
+            /**
+             * Invert
+             * @default false
+             */
+            invert?: boolean;
+            /**
+             * Level M
+             * @default 3
+             */
+            level_m?: number;
+            /**
+             * Level Soft M
+             * @default 4
+             */
+            level_soft_m?: number;
+            /**
+             * N
+             * @default 0
+             */
+            n?: number;
+            /** Paths */
+            paths?: components["schemas"]["GroundPath-Input"][];
+            /**
+             * Samples
+             * @default 65
+             */
+            samples?: number;
+            /**
+             * Seed
+             * @default 1
+             */
+            seed?: number;
+            /**
+             * Shape
+             * @default hills
+             * @enum {string}
+             */
+            shape?: "flat" | "hills" | "dunes" | "terraces" | "heights";
+            /**
+             * Size M
+             * @default 8
+             */
+            size_m?: number;
+            /**
+             * Smooth
+             * @default 0
+             */
+            smooth?: number;
+            /**
+             * Steps
+             * @default 5
+             */
+            steps?: number;
+            /**
+             * Strength
+             * @default 1.5
+             */
+            strength?: number;
+        };
+        /**
+         * GroundSpec
+         * @description PW4 (D276): a ground's shape — a block of `preset ground`, its scale its width and depth in metres (and its heights' factor). Made by
+         *     formula (hills, dunes, terraces: the same settings, the same ground), or by `heights` (0–1, `n` × `n`, rows from the back) taken from a
+         *     picture's brightness or from what stood there; `strength` is the metres between its lowest and its highest. No GPU.
+         */
+        "GroundSpec-Output": {
+            /**
+             * Detail
+             * @default 3
+             */
+            detail: number;
+            /**
+             * Direction Deg
+             * @default 0
+             */
+            direction_deg: number;
+            /** From Asset Id */
+            from_asset_id: string | null;
+            /**
+             * From Name
+             * @default
+             */
+            from_name: string;
+            /** Heights */
+            heights: number[];
+            /**
+             * Invert
+             * @default false
+             */
+            invert: boolean;
+            /**
+             * Level M
+             * @default 3
+             */
+            level_m: number;
+            /**
+             * Level Soft M
+             * @default 4
+             */
+            level_soft_m: number;
+            /**
+             * N
+             * @default 0
+             */
+            n: number;
+            /** Paths */
+            paths: components["schemas"]["GroundPath-Output"][];
+            /**
+             * Samples
+             * @default 65
+             */
+            samples: number;
+            /**
+             * Seed
+             * @default 1
+             */
+            seed: number;
+            /**
+             * Shape
+             * @default hills
+             * @enum {string}
+             */
+            shape: "flat" | "hills" | "dunes" | "terraces" | "heights";
+            /**
+             * Size M
+             * @default 8
+             */
+            size_m: number;
+            /**
+             * Smooth
+             * @default 0
+             */
+            smooth: number;
+            /**
+             * Steps
+             * @default 5
+             */
+            steps: number;
+            /**
+             * Strength
+             * @default 1.5
+             */
+            strength: number;
+        };
         /** GroupChanged */
         GroupChanged: {
             /** Ids */
@@ -18660,6 +18904,11 @@ export interface components {
          *     whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.
          */
         "ScatterSpec-Input": {
+            /**
+             * Across
+             * @default 0.3
+             */
+            across?: number;
             /** Actions */
             actions?: components["schemas"]["BlockSource-Input"][];
             /**
@@ -18681,6 +18930,11 @@ export interface components {
              */
             heading?: "path" | "towards" | "away" | "across";
             /**
+             * Jitter
+             * @default 1
+             */
+            jitter?: number;
+            /**
              * Offset
              * @default 24
              */
@@ -18692,6 +18946,18 @@ export interface components {
              * @default 1
              */
             seed?: number;
+            /**
+             * Sink
+             * @default 0
+             */
+            sink?: number;
+            /** Size */
+            size?: number[];
+            /**
+             * Spacing
+             * @default 0
+             */
+            spacing?: number;
             /** Speed */
             speed?: number[];
             /**
@@ -18699,6 +18965,19 @@ export interface components {
              * @default 20
              */
             spread?: number;
+            /** Things */
+            things?: components["schemas"]["StageObject-Input"][];
+            /**
+             * Tilt
+             * @default 0
+             */
+            tilt?: number;
+            /**
+             * What
+             * @default figures
+             * @enum {string}
+             */
+            what?: "figures" | "things";
             /**
              * Where
              * @default area
@@ -18713,6 +18992,11 @@ export interface components {
          *     whenever it samples the scene (scatter.ts); nothing here or downstream knows they are a crowd (G7). The same seed gives the same instances.
          */
         "ScatterSpec-Output": {
+            /**
+             * Across
+             * @default 0.3
+             */
+            across: number;
             /** Actions */
             actions: components["schemas"]["BlockSource-Output"][];
             /**
@@ -18734,6 +19018,11 @@ export interface components {
              */
             heading: "path" | "towards" | "away" | "across";
             /**
+             * Jitter
+             * @default 1
+             */
+            jitter: number;
+            /**
              * Offset
              * @default 24
              */
@@ -18745,6 +19034,18 @@ export interface components {
              * @default 1
              */
             seed: number;
+            /**
+             * Sink
+             * @default 0
+             */
+            sink: number;
+            /** Size */
+            size: number[];
+            /**
+             * Spacing
+             * @default 0
+             */
+            spacing: number;
             /** Speed */
             speed: number[];
             /**
@@ -18752,6 +19053,19 @@ export interface components {
              * @default 20
              */
             spread: number;
+            /** Things */
+            things: components["schemas"]["StageObject-Output"][];
+            /**
+             * Tilt
+             * @default 0
+             */
+            tilt: number;
+            /**
+             * What
+             * @default figures
+             * @enum {string}
+             */
+            what: "figures" | "things";
             /**
              * Where
              * @default area
@@ -20714,6 +21028,148 @@ export interface components {
              */
             width: number;
         };
+        /**
+         * SkySpec
+         * @description PW4 (D276): a sky — a set of `preset sky`, behind everything, its turn the object's own. Three colours, or a picture: a `dome` (the whole
+         *     sphere, twice as wide as high) or a `band` (`span_deg` wide, its horizon at `horizon` of its height; the colours above and below it). A
+         *     haze takes what stands far into its colour. Shown in the viewport and the beauty pass.
+         */
+        "SkySpec-Input": {
+            /** Asset Id */
+            asset_id?: string | null;
+            /**
+             * Below
+             * @default #8a8478
+             */
+            below?: string;
+            /**
+             * Blend Deg
+             * @default 6
+             */
+            blend_deg?: number;
+            /**
+             * Brightness
+             * @default 1
+             */
+            brightness?: number;
+            /**
+             * Haze
+             * @default false
+             */
+            haze?: boolean;
+            /**
+             * Haze Colour
+             * @default #cfdce6
+             */
+            haze_colour?: string;
+            /**
+             * Haze From
+             * @default 20
+             */
+            haze_from?: number;
+            /**
+             * Haze To
+             * @default 120
+             */
+            haze_to?: number;
+            /**
+             * Horizon
+             * @default 0.5
+             */
+            horizon?: number;
+            /**
+             * Horizon Colour
+             * @default #cfdce6
+             */
+            horizon_colour?: string;
+            /**
+             * Kind
+             * @default colours
+             * @enum {string}
+             */
+            kind?: "colours" | "dome" | "band";
+            /**
+             * Span Deg
+             * @default 120
+             */
+            span_deg?: number;
+            /**
+             * Top
+             * @default #4f7fb8
+             */
+            top?: string;
+        };
+        /**
+         * SkySpec
+         * @description PW4 (D276): a sky — a set of `preset sky`, behind everything, its turn the object's own. Three colours, or a picture: a `dome` (the whole
+         *     sphere, twice as wide as high) or a `band` (`span_deg` wide, its horizon at `horizon` of its height; the colours above and below it). A
+         *     haze takes what stands far into its colour. Shown in the viewport and the beauty pass.
+         */
+        "SkySpec-Output": {
+            /** Asset Id */
+            asset_id: string | null;
+            /**
+             * Below
+             * @default #8a8478
+             */
+            below: string;
+            /**
+             * Blend Deg
+             * @default 6
+             */
+            blend_deg: number;
+            /**
+             * Brightness
+             * @default 1
+             */
+            brightness: number;
+            /**
+             * Haze
+             * @default false
+             */
+            haze: boolean;
+            /**
+             * Haze Colour
+             * @default #cfdce6
+             */
+            haze_colour: string;
+            /**
+             * Haze From
+             * @default 20
+             */
+            haze_from: number;
+            /**
+             * Haze To
+             * @default 120
+             */
+            haze_to: number;
+            /**
+             * Horizon
+             * @default 0.5
+             */
+            horizon: number;
+            /**
+             * Horizon Colour
+             * @default #cfdce6
+             */
+            horizon_colour: string;
+            /**
+             * Kind
+             * @default colours
+             * @enum {string}
+             */
+            kind: "colours" | "dome" | "band";
+            /**
+             * Span Deg
+             * @default 120
+             */
+            span_deg: number;
+            /**
+             * Top
+             * @default #4f7fb8
+             */
+            top: string;
+        };
         /** SlipBody */
         SlipBody: {
             /**
@@ -21099,6 +21555,7 @@ export interface components {
             exact?: boolean;
             /** Floor Y */
             floor_y?: number | null;
+            ground?: components["schemas"]["GroundSpec-Input"] | null;
             /** Height M */
             height_m?: number | null;
             /** Id */
@@ -21156,6 +21613,7 @@ export interface components {
             scatter?: components["schemas"]["ScatterSpec-Input"] | null;
             /** Shadow Proxy */
             shadow_proxy?: string | null;
+            sky?: components["schemas"]["SkySpec-Input"] | null;
             /** Surfaces */
             surfaces?: {
                 [key: string]: components["schemas"]["Surface-Input"];
@@ -21199,6 +21657,7 @@ export interface components {
             exact: boolean;
             /** Floor Y */
             floor_y: number | null;
+            ground: components["schemas"]["GroundSpec-Output"] | null;
             /** Height M */
             height_m: number | null;
             /** Id */
@@ -21256,6 +21715,7 @@ export interface components {
             scatter: components["schemas"]["ScatterSpec-Output"] | null;
             /** Shadow Proxy */
             shadow_proxy: string | null;
+            sky: components["schemas"]["SkySpec-Output"] | null;
             /** Surfaces */
             surfaces: {
                 [key: string]: components["schemas"]["Surface-Output"];

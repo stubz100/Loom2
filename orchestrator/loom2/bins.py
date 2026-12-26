@@ -482,6 +482,21 @@ def thing(groups: GroupStore, ws: Any, aid: str) -> dict[str, Any] | None:
             "shelf": shelf_of(a.lineage_kind, a.kind, home_class(h.path or "imports" if h else "imports"))}
 
 
+def pictures_of(o: Any) -> set[str]:
+    """Every Bin thing a scene thing shows — its model or picture, its faces', its sky's, its ground's paths' and heights', what it scatters."""
+    out = {o.asset_id, o.plate_asset_id}
+    faces = list(o.surfaces.values())
+    if o.sky is not None:
+        out.add(o.sky.asset_id)
+    if o.ground is not None:
+        out.add(o.ground.from_asset_id)
+        faces += [x.surface for x in o.ground.paths]
+    out |= {y for s in faces for y in (s.asset_id, s.source_asset_id)}
+    for x in [*(o.scatter.things if o.scatter is not None else []), *o.pieces]:
+        out |= pictures_of(x)
+    return {x for x in out if x}
+
+
 def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
     """B1 (D159, 11 §3: *used by*): the records that name a thing — an entity version (its hero, an A-pose, its model, a set's picture), a
     shot version (its frame, a take, its clip, its final), a stage (an image plane, a 3D model, a set's picture or its plate). Each with
@@ -496,7 +511,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
                      *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
                      *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])],   # PW2a
-                     *[("piece", x) for o in v.pieces for x in {o.asset_id, o.plate_asset_id, *[y for s in o.surfaces.values() for y in (s.asset_id, s.source_asset_id)]}]]   # PW3
+                     *[("piece", x) for o in v.pieces for x in pictures_of(o)]]   # PW3
             for role, x in named:
                 if x == aid:
                     out.append({"kind": "version", "id": p.id, "version": v.id, "name": f"{p.name} {v.id}", "role": role})
@@ -525,6 +540,8 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                 role = "plate"
             elif any(aid in (s.asset_id, s.source_asset_id) for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b: a block's face, or the picture cast on it
                 role = "surface"
+            elif aid in pictures_of(o):                                        # PW4: a sky, a ground's heights or path, a scattered thing
+                role = "sky" if o.sky is not None else "ground" if o.ground is not None else "piece" if o.scatter is None else "scatter"
         if role:
             out.append({"kind": "stage", "id": stg.id, "version": None, "name": stg.name, "role": role})
     return out

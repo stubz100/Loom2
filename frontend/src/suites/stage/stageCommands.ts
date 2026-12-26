@@ -1,6 +1,7 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
-import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Group, Hammer, MapPinPlus, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
+import { groundFromPicture, groundFromScene } from './groundPick'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownFromLine, ArrowDownToLine, ArrowUpFromLine, CloudSun, Group, Hammer, ImageUp, MapPinPlus, Mountain, Sprout, Waypoints, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
 import { castOnto, useProjection } from './project'
 import { addToPlace, makePlaceOf, placeOf, putBack, takeApart, whyNotPieces } from './placePieces'
 import { facesToPaint, marked, queuePaint, runnable, type SurfacePaint } from './paint'
@@ -57,7 +58,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; drawn?: () => string[]; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
+export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
@@ -179,7 +180,7 @@ registerCommands([
   { id: 'stage.add.scatter', scope: 'stage', label: 'Add scatter', icon: Sparkles, placement: ['panel', 'context'], when: hasStage,
     hint: "figures of World's characters over a patch of floor or along a path, by count and seed, each walking a clip at its own offset and speed — ordinary figures, drawn again from the seed whenever the scene is read",
     run: () => { st().addScatter(viewport.centre?.() ?? undefined) } },
-  { id: 'stage.scatter.makeFigures', scope: 'stage', label: 'Make them figures', icon: Users, placement: ['inspector', 'context'], when: () => sel()?.kind === 'scatter',
+  { id: 'stage.scatter.makeFigures', scope: 'stage', label: 'Make them things of the scene', icon: Users, placement: ['inspector', 'context'], when: () => sel()?.kind === 'scatter',
     hint: "the scatter's figures written as figures of their own, with their walks — to move one by hand; the scatter goes", run: () => st().makeFigures(sel()!.id) },
   { id: 'stage.snap', scope: 'stage', label: 'Snap', hint: "the gizmo moves, turns and sizes in steps — the steps in Properties' Snap fold", icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
   { id: 'stage.view.free', scope: 'stage', label: 'Free view', icon: Eye, placement: ['toolbar'], when: hasStage, run: () => st().setView('free') },
@@ -225,12 +226,27 @@ registerCommands([
   // PW2b (D273): a Bin picture cast from a camera onto the picked blocks' faces and baked into them — its settings in Properties' Project fold
   { id: 'stage.surface.project', scope: 'stage', label: 'Cast a picture onto it…', icon: Projector, placement: ['inspector', 'context'],
     hint: "pick a picture in the Bin: it is cast from the camera (Properties' Project fold: which camera, which faces, the texel, lit) onto the picked blocks' faces and baked in — no GPU",
-    when: () => picked().some((id) => st().object(id)?.kind === 'prop') && !!st().current?.cameras.length,
+    when: () => picked().some((id) => { const o = st().object(id); return o?.kind === 'prop' && !o.ground }) && !!st().current?.cameras.length,
     run: () => {
-      const blocks = picked().map((id) => st().object(id)).filter((o): o is NonNullable<typeof o> => o?.kind === 'prop')
+      const blocks = picked().map((id) => st().object(id)).filter((o): o is NonNullable<typeof o> => o?.kind === 'prop' && !o.ground)
       const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} blocks`
       askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto the faces and baked in')
     } },
+  // PW4 (D276): ground, sky, and things scattered — no GPU
+  { id: 'stage.add.ground', scope: 'stage', label: 'Add ground', icon: Mountain, placement: ['panel', 'context'], when: hasStage, run: () => { st().addGround() },
+    hint: 'a ground with a shape — hills, dunes, terraces, a picture, what stands there — its surface, its paths; its settings in Properties' },
+  { id: 'stage.add.sky', scope: 'stage', label: 'Add sky', icon: CloudSun, placement: ['panel', 'context'], when: hasStage, run: () => { st().addSky() },
+    hint: 'colours, a picture all round or a wide one, a haze; its settings in Properties' },
+  { id: 'stage.ground.path', scope: 'stage', label: 'Draw a path', icon: Waypoints, placement: ['inspector', 'context'], hint: 'a strip on the ground: each click on it a point; its width and surface in Properties',
+    when: () => !!sel()?.ground, run: () => st().newGroundPath(st().selected!) },
+  { id: 'stage.ground.fromPicture', scope: 'stage', label: 'Shape from a picture…', icon: ImageUp, placement: ['inspector'], hint: 'a Bin picture’s light parts high, its dark ones low', when: () => !!sel()?.ground, run: () => groundFromPicture(st().selected!) },
+  { id: 'stage.ground.fromLowest', scope: 'stage', label: 'Shape from under what stands here', icon: ArrowDownFromLine, placement: ['inspector'],
+    hint: 'the lowest surface on its place — a photograph’s relief gives the ground it shows, without what stands on it', when: () => !!sel()?.ground && !!viewport.heightsUnder, run: () => groundFromScene(st().selected!, 'lowest', viewport.heightsUnder!) },
+  { id: 'stage.ground.fromHighest', scope: 'stage', label: 'Shape from over what stands here', icon: ArrowUpFromLine, placement: ['inspector'],
+    hint: 'the highest surface on its place — laid over blocks as a cloth is', when: () => !!sel()?.ground && !!viewport.heightsUnder, run: () => groundFromScene(st().selected!, 'highest', viewport.heightsUnder!) },
+  { id: 'stage.scatter.things', scope: 'stage', label: 'Scatter them', icon: Sprout, placement: ['toolbar', 'inspector', 'context'],
+    hint: 'the blocks, 3D models and image planes picked become what a scatter lays over an area or along a path — how many, how large, how they stand in Properties',
+    when: () => { const t = pickedThings(); return t.length > 0 && t.every((o) => ['prop', 'mesh', 'plane'].includes(o.kind) && !o.ground && !o.parent_joint) }, run: () => { st().scatterThings(pickedThings().map((o) => o.id)) } },
   // PW3 (D275): a place put together here — its pieces are scene things (placePieces.ts)
   { id: 'stage.place.make', scope: 'stage', label: 'Make a place of them…', icon: MapPinPlus, placement: ['toolbar', 'inspector', 'context'],
     hint: 'what is picked — blocks, 3D models, picture sets, image planes, a place’s set — becomes one World place, its pieces where they stand',
@@ -455,14 +471,14 @@ function holdItems(): MenuItem[] {
 /** Right-click on an object (selected by the caller) or on empty space. */
 export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
-    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.surface.paint' }, { cmd: 'stage.place.make' }, { cmd: 'stage.place.add' }, { cmd: 'stage.place.apart' }, { cmd: 'stage.place.back' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
+    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.surface.project' }, { cmd: 'stage.surface.paint' }, { cmd: 'stage.scatter.things' }, { cmd: 'stage.ground.path' }, { cmd: 'stage.place.make' }, { cmd: 'stage.place.add' }, { cmd: 'stage.place.apart' }, { cmd: 'stage.place.back' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
       ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),
       ...(sel()?.kind === 'set' && sel()?.profile_id ? [{ cmd: 'stage.figure.openInCast' }, { cmd: 'stage.set.things' }] : []),   // CW7: a bound set's way to its place; D180: its things
       ...(sel()?.kind === 'set' && sel()?.preset === 'image' ? [{ cmd: 'stage.set.toPlace' }] : []),
       { cmd: 'stage.anim.keyObject' }, { cmd: 'stage.viewLayer.new' }, ...(sel()?.kind === 'scatter' ? [{ cmd: 'stage.scatter.makeFigures' }, { cmd: 'stage.path.clear' }] : []), sep, { cmd: 'stage.object.delete' }, sep, { cmd: 'stage.undo' }, { cmd: 'stage.redo' }]
-    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.add.scatter' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
+    : [{ cmd: 'stage.object.standHere' }, sep, addMenu(), { cmd: 'stage.add.plane' }, { cmd: 'stage.add.ground' }, { cmd: 'stage.add.sky' }, { cmd: 'stage.add.scatter' }, { cmd: 'stage.camera.add' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), sep, { cmd: 'stage.tool.select' }, { cmd: 'stage.tool.move' }, { cmd: 'stage.tool.rotate' }, { cmd: 'stage.tool.scale' }, { cmd: 'stage.tool.path' }, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.snap' }, sep, { cmd: 'stage.frameAll' }, sep,
       { cmd: 'stage.shot.passes' }, { cmd: 'stage.shot.generate' }, sep, { cmd: 'stage.anim.keyCamera' }, { cmd: 'stage.anim.removeKey' }, { cmd: 'stage.trail.camera', checked: st().trail?.kind === 'camera' }, { cmd: 'stage.clip.guide' }, { cmd: 'stage.clip.animate' }, sep,
       { cmd: 'stage.undo' }, { cmd: 'stage.redo' }, sep, { label: 'Stage', icon: Frame, items: [{ cmd: 'stage.rename' }, { cmd: 'stage.delete' }, sep, { cmd: 'stage.new' }] }]
 }

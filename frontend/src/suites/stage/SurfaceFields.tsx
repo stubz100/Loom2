@@ -52,15 +52,15 @@ export function SurfaceEditor({ value, onChange, pickLabel, testId }: { value: S
 const FACES: ('all' | BlockFace)[] = ['all', 'top', 'bottom', 'front', 'back', 'left', 'right']
 
 /** A block's faces in Properties: all its faces first (under the others), then each one's own. */
-export function BlockSurfaces({ surfaces, name, onChange }: { surfaces: Record<string, Surface>; name: string; onChange: (next: Record<string, Surface>) => void }) {
+export function BlockSurfaces({ surfaces, name, onChange, ground }: { ground?: boolean; surfaces: Record<string, Surface>; name: string; onChange: (next: Record<string, Surface>) => void }) {
   const set = (face: string, s: Surface | null) => { const next = { ...surfaces }; if (s) next[face] = s; else delete next[face]; onChange(next) }
   const own = FACES.filter((f) => surfaces[f]).length
   return (
     <details className="arrange-fold surface-fold" data-testid="block-surfaces" open={own > 0 || undefined}>
       <summary>Surfaces · {own ? `${own} set` : 'clay'} <Help text="What each face shows in the viewport and the beauty pass (the animatic, a final's rendered props): a colour or a Bin picture tiled at a size in metres. All its faces is under the others: a face of its own wins. Also: drag a picture from the Bin onto a face in the viewport. The clay, depth and pose passes stay clay, and a still or the plate still paints the scene." /></summary>
-      {FACES.map((f) => (
-        <details key={f} className="surface-face" data-face={f} open={f === 'all' || !!surfaces[f] || undefined}>
-          <summary>{FACE_NAME[f]} <span className="hint">· {surfaces[f] ? surfaceLine(surfaces[f]) : f === 'all' ? 'clay' : 'as all its faces'}</span></summary>
+      {(ground ? (['top'] as const) : FACES).map((f) => (                                                    /* PW4: a ground has one face, its top */
+        <details key={f} className="surface-face" data-face={f} open={f === 'all' || ground || !!surfaces[f] || undefined}>
+          <summary>{ground ? 'the ground' : FACE_NAME[f]} <span className="hint">· {surfaces[f] ? surfaceLine(surfaces[f]) : f === 'all' ? 'clay' : 'as all its faces'}</span></summary>
           <SurfaceEditor value={surfaces[f] ?? null} onChange={(s) => set(f, s)} pickLabel={`${name} · ${FACE_NAME[f]}`} testId={`surface-${f}`} />
         </details>
       ))}

@@ -20889,3 +20889,23 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Tests: offline 1250 (`test_place_pieces_pw3.py`), Vitest 1038 (`pieces.test.ts`; the final's layers), lint, build and the four audits clean;
   e2e 153/154 — the one, *one Bin* (B1), a test's own tie (three pictures of one second stand in the order of their random ids, the last has
   no next), made independent of it and 8/8 alone. Screenshots `.docs/proto04_world/img/62`, `63`. No GPU job.
+
+## 2026-12-26 15:12 — proto04_world PW4: ground with a shape, paths, a sky, things scattered (D276, D273, D269)
+
+- **Ground** (`preset ground`, `ground.ts`, *Add ground* on Assemble's new *Ground · sky* shelf): hills, dunes or terraces by formula (height,
+  width, detail, wind, steps, seed), or heights taken — from a Bin picture's brightness, or from what stands on its place, the lowest
+  surface (a photograph's relief gives the ground it shows) or the highest (laid over things) — read off one render from below or above
+  (`engine.heightsUnder`: a relief has a million faces). A level middle with its easing, always at the ground's own height. Its surface is a
+  block's top: colour, tiled, painted from words (a cast onto it is not built). **Paths** drawn on it with the Path tool lie on its shape,
+  each its width, curve and surface, tiled along it.
+- **Sky** (`preset sky`): three colours, a picture all round (360°) or a wide one with its horizon at eye level, turned, a brightness and a haze
+  by distance. In the viewport and the beauty pass (animatic, rendered props, a set's plate); the clay, depth, normal, mask and pose passes
+  have neither sky nor haze (looked at), so a still painted from them has its sky from the words.
+- **Scatter lays things too** — blocks, 3D models, cards — standing on the grounds' shape: size range, apart, sunk, to the slope, uneven and to
+  the sides along a path (evenly spaced: PW1's owed *Repeat along a path*); *Scatter them* on what is picked. Scenery, on the plate. A place
+  takes ground, sky and scattered things as pieces. Scattered figures start on the ground's height and walk level.
+- A Bin model is parsed once for all its copies (`engine.glb`); a Repeat's copies are drawn in the repeated thing's own layer of a final.
+- Found by looking and by saving, fixed: the sky fell to the old sets' branch and was not drawn; the server's retired presets refused it;
+  the floor's grid poked through the dips; the *Paths* fold began closed.
+- Tests: offline 1252 (`test_land_pw4.py`), Vitest 1047 (`ground.test.ts`), lint, build and the four audits clean, e2e 155/155. Screenshots
+  `.docs/proto04_world/img/64`–`66`. No GPU job.

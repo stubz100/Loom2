@@ -19,6 +19,8 @@ import { CHAINS, eulerDeg, figureChain, solveTwoBone, type Chain } from './ik'
 import { aimHead, chainOf, holdPins, type Pins } from './motion/contact'
 import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from './motion/contacts'
 import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { groundGeometry, pathGeometry, type SkySpec } from './ground'
 import { BOX_FACES, boxFaceSize, surfaceMaterial, surfaceOf } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
@@ -56,6 +58,21 @@ interface Entry { holder: THREE.Group; body: THREE.Object3D; doc: StageObject; f
 
 const deg = THREE.MathUtils.radToDeg, rad = THREE.MathUtils.degToRad
 const TRAIL_CHAIN: Record<'r_hand' | 'l_hand' | 'r_foot' | 'l_foot', Chain> = { r_hand: 'r_arm', l_hand: 'l_arm', r_foot: 'r_leg', l_foot: 'l_leg' }   // CV2
+/** PW4 (D276): a sky by direction — three colours, over them a dome (the whole sphere) or a band, a haze at the horizon. */
+const SKY_VERT = 'varying vec3 dir; void main() { dir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }'
+const SKY_FRAG = `uniform sampler2D map; uniform float kind, ready, yaw, span, high, horizon, edge, bright, haze; uniform vec3 top, hor, below, hazeC; varying vec3 dir;
+void main() {
+  const float PI = 3.14159265; vec3 d = normalize(dir); float el = asin(clamp(d.y, -1.0, 1.0)); float az = atan(d.x, -d.z) + yaw; az = mod(az + PI, 2.0 * PI) - PI;
+  vec3 c = el >= 0.0 ? mix(hor, top, pow(el / (0.5 * PI), 0.6)) : mix(hor, below, smoothstep(0.0, 0.12, -el));
+  if (ready > 0.5 && kind > 0.5) {
+    if (kind < 1.5) c = texture2D(map, vec2(az / (2.0 * PI) + 0.5, el / PI + 0.5)).rgb;
+    else { vec2 uv = vec2(az / span + 0.5, horizon + el / high); float in_ = min(min(uv.x, 1.0 - uv.x) * span, min(uv.y, 1.0 - uv.y) * high);
+      if (span > 6.28) in_ = min(uv.y, 1.0 - uv.y) * high; c = mix(c, texture2D(map, clamp(uv, 0.0, 1.0)).rgb, smoothstep(0.0, edge, in_)); }
+  }
+  c *= bright; if (haze > 0.5) c = mix(c, hazeC, smoothstep(0.14, 0.0, abs(el)));
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}`
 const BEAUTY_ENV = 0.8                            // D109: the beauty pass's room-environment intensity (E28c: the models read near the plate's brightness)
 const BACKDROP_MARGIN = 0.06                      // SC3e: the picture behind a set carried on past its edge, a share of its size each side
 
@@ -219,6 +236,7 @@ export class StageEngine {
   }
   private release(): void {
     this.disposed = true
+    this.freeGlbs()
     this.stop()
     this.gizmo.dispose(); this.orbit.dispose()
     disposeObject(this.scene)                                                            // V82: textures too, the shared materials with them
@@ -846,7 +864,8 @@ export class StageEngine {
         || (e.doc.detail ?? null) !== (o.detail ?? null) || (e.doc.shadow_proxy ?? null) !== (o.shadow_proxy ?? null) || (e.doc.floor_y ?? null) !== (o.floor_y ?? null)
         || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)
         || JSON.stringify(e.doc.surfaces ?? {}) !== JSON.stringify(o.surfaces ?? {})                        // PW2a: a block's faces
-        || (Object.keys(o.surfaces ?? {}).length > 0 && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
+        || (e.doc.ground !== o.ground && JSON.stringify(e.doc.ground ?? null) !== JSON.stringify(o.ground ?? null)) || JSON.stringify(e.doc.sky ?? null) !== JSON.stringify(o.sky ?? null)   // PW4
+        || ((Object.keys(o.surfaces ?? {}).length > 0 || o.ground) && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
         if (e) this.disposeEntry(e)                                                  // V78: the old one's GPU resources go with it
         rebuilt = true
         e = this.build(o)
@@ -871,6 +890,9 @@ export class StageEngine {
       this.syncPins(e)
     }
     for (const [id, e] of [...this.entries]) if (!seen.has(id)) { this.disposeEntry(e); this.entries.delete(id); if (this.selectedId === id) this.select(null) }
+    const sky = doc.objects.find((o) => o.sky?.haze && o.visible)?.sky                          // PW4 (D276): the haze, by distance
+    this.grid.visible = !doc.objects.some((o) => o.ground && o.visible)                         // the floor's guide pokes through a ground's dips
+    this.scene.fog = sky ? new THREE.Fog(sky.haze_colour, sky.haze_from, sky.haze_to) : null
     if (rebuilt) { this.showPickers(); this.seatIk() }                                // review K108: an undo that rebuilt the posed figure keeps its pickers and its handle
     if (!this.gizmo.dragging) {                                                       // viewport check: a rebuilt entry (♀/♂, a body, a shell) or a lock
       const o = this.gizmo.object
@@ -971,10 +993,12 @@ export class StageEngine {
         m.position.set(0, -figureChain(figure.limbs, chain as Chain).b, 0); m.userData.ik = chain; m.renderOrder = 11; m.visible = false
         figure.joints[c.lower].add(m); pickers.push(m)
       }
-    } else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
+    } else if (o.sky) body = this.buildSky(o.sky, holder)                                           // PW4 (D276): before the sets
+    else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
     else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
-    else if (o.kind === 'set' && o.preset === 'built') body = new THREE.Group()                      // PW3 (D275): a place of pieces alone — they stand beside it (pieces.ts)
+    else if (o.kind === 'set' && o.preset === 'built') body = new THREE.Group() as THREE.Object3D                      // PW3 (D275): a place of pieces alone — they stand beside it (pieces.ts)
     else if (o.kind === 'set') body = buildSet(o.preset ?? '', this.setMat)                         // the line-up's wall (RS8: the preset sets retired)
+    else if (o.ground) body = this.buildGround(o)                                                   // PW4 (D276)
     else if (o.kind === 'prop' && Object.keys(o.surfaces ?? {}).length) body = this.buildSurfacedBlock(o)   // PW2a (D273)
     else if (o.kind === 'prop') body = prop(o.preset ?? 'block', this.clayMat)
     else if (o.kind === 'mesh' && o.asset_id) {
@@ -984,10 +1008,9 @@ export class StageEngine {
       stub.position.y = 0.25
       group.add(stub)
       const id = o.id
-      this.track(new GLTFLoader().loadAsync(api.assetUrl(o.asset_id)).then((gltf) => {
+      this.track(this.glb(o.asset_id).then((model) => {                             // PW4: parsed once, however many copies
         const e = this.entries.get(id)
-        if (!e || e.body !== group || this.disposed) { disposeObject(gltf.scene); return }   // V78: a model that arrives too late is freed
-        const model = gltf.scene
+        if (!e || e.body !== group || this.disposed) return
         const box = new THREE.Box3().setFromObject(model, true)                 // SC3d: its vertices, not its boxes turned (D109's upright turn inflates those)
         const c = box.getCenter(new THREE.Vector3())
         const size = box.getSize(new THREE.Vector3())
@@ -1118,7 +1141,8 @@ export class StageEngine {
   private hideBackdrops(): () => void {
     const hidden: THREE.Object3D[] = []
     for (const e of this.entries.values()) e.body.traverse((c) => { if (c.userData.backdrop && c.visible) { c.visible = false; hidden.push(c) } })
-    return () => { for (const c of hidden) c.visible = true }
+    const fog = this.scene.fog; this.scene.fog = null                                    // PW4: nor a sky's haze
+    return () => { this.scene.fog = fog; for (const c of hidden) c.visible = true }
   }
   /** SC3b, for the tests: what a picture set's relief carries (its surfaces, their shadow copies, the backdrop and its size). */
   imageSetLayers(id: string): { surfaces: number; catchers: number; backdrop: { w: number; h: number; z: number } | null } | null {
@@ -1423,6 +1447,90 @@ export class StageEngine {
     })
     return g
   }
+  /** PW4 (D276): a 3D model of the Bin, parsed once — each thing that shows it gets a clone sharing its geometry and materials (a Repeat's
+   *  copies, a scatter's trees), which only the engine's end frees. */
+  private glbs = new Map<string, Promise<THREE.Object3D>>()
+  private glb(assetId: string): Promise<THREE.Object3D> {
+    let p = this.glbs.get(assetId)
+    if (!p) {
+      p = new GLTFLoader().loadAsync(api.assetUrl(assetId)).then((g) => {
+        g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.userData.shared = true })
+        return g.scene
+      })
+      p.catch(() => this.glbs.delete(assetId))                                         // a failed load is tried again
+      this.glbs.set(assetId, p)
+    }
+    return p.then((scene) => cloneSkinned(scene))
+  }
+  private freeGlbs(): void {
+    for (const p of this.glbs.values()) void p.then((scene) => {
+      scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = false; for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.userData.shared = false })
+      disposeObject(scene)
+    }).catch(() => undefined)
+    this.glbs.clear()
+  }
+  /** PW4 (D276): a ground — its shape (ground.ts) in what its surface shows, and its paths lying on it, each in its own. */
+  private buildGround(o: StageObject): THREE.Object3D {
+    const g = new THREE.Group(), s = o.ground!, [w, k, d] = o.transform.scale, url = (a: string) => api.assetUrl(a), again = () => { this.dirty = true }
+    const top = surfaceOf(o.surfaces, 'top')
+    g.add(new THREE.Mesh(groundGeometry(s, w, d), top ? surfaceMaterial(top, w, d, url, again, THREE.DoubleSide) : this.clayMat))
+    for (const p of s.paths) {
+      const strip = p.visible ? pathGeometry(s, p, w, k, d) : null
+      if (strip) g.add(new THREE.Mesh(strip.geometry, surfaceMaterial(p.surface, p.width, strip.length, url, again, THREE.DoubleSide)))
+    }
+    return g
+  }
+  /** PW4 (D276): a sky — drawn by direction, behind everything, whatever the camera's place; its turn is the object's. A backdrop: in the
+   *  viewport and the beauty pass only, never picked nor measured. */
+  private buildSky(s: SkySpec, holder: THREE.Object3D): THREE.Object3D {
+    const c = (v: string) => ({ value: new THREE.Color(v) }), rad1 = (v: number) => ({ value: rad(v) })
+    const u = { map: { value: null as THREE.Texture | null }, kind: { value: s.kind === 'colours' || !s.asset_id ? 0 : s.kind === 'dome' ? 1 : 2 }, ready: { value: 0 }, top: c(s.top), hor: c(s.horizon_colour), below: c(s.below),
+      yaw: { value: 0 }, span: rad1(s.span_deg), high: rad1(s.span_deg), horizon: { value: 1 - s.horizon }, edge: rad1(Math.max(0.01, s.blend_deg)), bright: { value: s.brightness }, haze: { value: s.haze ? 1 : 0 }, hazeC: c(s.haze_colour) }
+    const mat = new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG })
+    const geo = new THREE.SphereGeometry(1, 48, 24)
+    geo.boundingBox = new THREE.Box3(); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
+    const m = new THREE.Mesh(geo, mat)
+    m.frustumCulled = false; m.renderOrder = -1000; m.raycast = () => undefined; m.userData.backdrop = true
+    m.onBeforeRender = () => { u.yaw.value = holder.rotation.y }
+    if (u.kind.value) this.track(this.texLoader.loadAsync(api.assetUrl(s.asset_id!)).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter
+      if (s.kind === 'dome') t.wrapS = THREE.RepeatWrapping
+      const img = t.image as { width: number; height: number }
+      u.map.value = t; u.high.value = rad(s.span_deg) * (img.height / Math.max(1, img.width)); u.ready.value = 1
+      this.dirty = true
+    }))
+    return m
+  }
+  /** PW4 (D276): the heights (metres; null where nothing is) of what stands on a ground's place, `n` × `n` from its back row — the highest
+   *  surface there, or the lowest (a photograph's relief: the ground under what stands on it). Drawn once from above or below, not cast ray
+   *  by ray (a relief has a million faces). */
+  heightsUnder(id: string, n: number, which: 'highest' | 'lowest'): (number | null)[] | null {
+    const e = this.entries.get(id)
+    if (!e) return null
+    const t = e.doc.transform, a = rad(t.rot[1]), up = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), hide: THREE.Object3D[] = [], keep = new Set(this.surfaces(id))
+    for (const x of this.entries.values()) if (x.holder.visible && (!keep.has(x.body) || x.doc.ground)) { x.holder.visible = false; hide.push(x.holder) }
+    const helpers = this.hideHelpers(this.shot), backs = this.hideBackdrops()
+    const [w, , d] = t.scale, cam = new THREE.OrthographicCamera(-w / 2, w / 2, d / 2, -d / 2, 0.1, 4000), sign = which === 'highest' ? 1 : -1
+    cam.position.set(t.pos[0], sign * 2000, t.pos[2]); cam.up.copy(up); cam.lookAt(t.pos[0], 0, t.pos[2]); cam.updateMatrixWorld()
+    const target = new THREE.WebGLRenderTarget(n, n, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+    const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying float y; void main() { vec4 p = modelMatrix * vec4(position, 1.0); y = p.y; gl_Position = projectionMatrix * viewMatrix * p; }',
+      fragmentShader: 'varying float y; void main() { gl_FragColor = vec4(y, 1.0, 0.0, 1.0); }' })
+    const buf = new Float32Array(n * n * 4), clear = new THREE.Color(), alpha = this.renderer.getClearAlpha(), bg = this.scene.background
+    this.renderer.getClearColor(clear)
+    try {
+      this.scene.background = null; this.scene.overrideMaterial = mat
+      this.renderer.setRenderTarget(target); this.renderer.setClearColor(0x000000, 0); this.renderer.clear(); this.renderer.render(this.scene, cam)
+      this.renderer.readRenderTargetPixels(target, 0, 0, n, n, buf)
+    } finally {
+      this.renderer.setRenderTarget(null); this.renderer.setClearColor(clear, alpha); this.scene.background = bg
+      backs(); helpers(); for (const h of hide) h.visible = true
+      target.dispose(); mat.dispose(); this.dirty = true
+    }
+    return Array.from({ length: n * n }, (_, i) => {                                       // rows from the back; from below the picture is mirrored
+      const r = n - 1 - Math.floor(i / n), c = sign > 0 ? i % n : n - 1 - (i % n), q = (r * n + c) * 4
+      return buf[q + 1] > 0.5 ? buf[q] : null
+    })
+  }
   /** PW2a (D273): a block whose faces have surfaces — the unit box with a material a face (its own surface, else 'all''s, else clay),
    *  the tiles laid at the block's size (its scale). */
   private buildSurfacedBlock(o: StageObject): THREE.Object3D {
@@ -1448,6 +1556,7 @@ export class StageEngine {
       id = id.split('~')[0]                                                            // a Repeat's copy: the thing itself
       const e = this.entries.get(id)
       if (!e || e.doc.visible === false) continue
+      if (e.doc.ground) return { id, kind: 'block', face: 'top' }                          // PW4: a ground has one
       if (e.doc.kind === 'prop' && h.face) return { id, kind: 'block', face: BOX_FACES[h.face.materialIndex] ?? 'front' }
       if (e.doc.kind === 'set' && e.doc.place_set && typeof h.object.userData.face === 'string') return { id, kind: 'set', face: h.object.userData.face }
       return null

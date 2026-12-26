@@ -79,7 +79,7 @@ function newObject(cur: StageDoc, kind: Kind, preset: string | null = null, pos?
     transform: { pos: pos ?? [0, 0, 0], rot: [0, yaw, 0], scale: [scale, scale, scale] }, parent: null, parent_joint: null,
     locked: false, visible: true, exact: true, colour_id: (cur.objects.length % 12) + 1, pose: kind === 'mannequin' ? { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {}, contacts: {}, gaze: null } : null, billboard: kind === 'plane', profile_id: null, version: null, body: null, detail: kind === 'mannequin' ? newDetail(cur.objects) : null, path: null, shadow_proxy: null,
     light: kind === 'light' ? { ...NEW_LIGHT, target: [...NEW_LIGHT.target] } : null,
-    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null }
+    lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null }
 }
 /** CW6: a built set bound to a Cast place shows its version's set (pinned, else the current) — refitted, baked or filled, it follows;
  *  kept as it is while the place is not loaded or its version has no set. */
@@ -195,6 +195,8 @@ interface StageState {
   stages: StageDoc[]
   current: StageDoc | null
   selected: string | null
+  /** PW1 (D272): the other things picked with `selected` (Ctrl- or Shift-click) — what Align and Distribute act on with it. */
+  also: string[]
   tool: Tool
   snap: boolean
   view: View
@@ -407,6 +409,10 @@ interface StageState {
   undoEdit: () => void
   redoEdit: () => void
   select: (id: string | null) => void
+  /** PW1: a thing added to the pick (or taken out of it) — `selected` stays the one the editors show; nothing picked yet: it becomes it. */
+  pickAlso: (id: string) => void
+  /** PW1: the picked things moved to new positions as one edit (Align, Distribute). */
+  placeAll: (pos: Record<string, number[]>, label: string) => void
   selectedCamera: string | null                             // D119 (SC1): a camera selected as an object (its row's editor, its body's gizmo); it is the active one too
   stageSelected: boolean                                    // D119 (SC1): the stage row selected (the frame, the ambient, rename / delete)
   selectCamera: (id: string | null) => void
@@ -684,7 +690,7 @@ async function putPoses(poses: Record<string, PoseDef>, set: (p: Partial<StageSt
 }
 
 export const useStage = create<StageState>()((set, get) => ({
-  stages: [], current: null, selected: null, selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
+  stages: [], current: null, selected: null, also: [], selectedCamera: null, stageSelected: false, selectedLine: null, posing: false, tool: 'select', snap: false, view: 'free', guides: true, pip: true, mode: 'build', menuAt: null, undo: [], redo: [], saving: false,
   frameRequest: { ids: null, n: 0 }, selectedJoint: null, selectedFinger: null, trail: null, trailSpan: 0, trailEvery: 1, userPoses: {}, posesRevision: 0, templates: [], pendingSet: null,
   shot: DEFAULT_SHOT, shotPreview: null, shotPreviewError: null, rendering: false, shots: [], passRenderer: null, worldOf: null,
   sketchLayer: null, sketchWidth: SKETCH_WIDTH,
@@ -1459,10 +1465,17 @@ export const useStage = create<StageState>()((set, get) => ({
   redoEdit: () => { const r = get().redo; const cur = get().current; if (!r.length || !cur) return; const doc = undoneTo(r[r.length - 1], cur); set({ current: doc, redo: r.slice(0, -1), undo: [...get().undo, cur], ...stillSelected(get(), doc) }); schedule(get, set) },
   select: (raw) => { const id = raw && raw.includes('~') ? raw.split('~')[0] : raw   // K7b: a pick on a scatter's instance picks the scatter
     const same = !!id && id === get().selected                       // the same figure again keeps its joint and pose mode (the author, 2026-10-22)
-    set({ selected: id, selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },   // the same figure again keeps its joint (the author, 2026-10-22)
-  selectCamera: (id) => { set({ selected: null, selectedJoint: null, posing: false, selectedCamera: id, stageSelected: false, selectedLine: null }); if (id) get().setActiveCamera(id) },
-  selectStage: () => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: true, selectedLine: null }),
-  selectLine: (index) => set({ selected: null, selectedJoint: null, posing: false, selectedCamera: null, stageSelected: false, selectedLine: index }),
+    set({ selected: id, also: [], selectedJoint: same ? get().selectedJoint : null, posing: same ? get().posing : false, selectedCamera: null, stageSelected: false, selectedLine: null }) },
+  pickAlso: (raw) => { const id = raw.includes('~') ? raw.split('~')[0] : raw
+    const s = get()
+    if (!s.selected) { s.select(id); return }
+    if (id === s.selected) { const [next, ...rest] = s.also; set({ selected: next ?? null, also: rest }); return }   // the main one out: the next takes its place
+    set({ also: s.also.includes(id) ? s.also.filter((x) => x !== id) : [...s.also, id] }) },
+  placeAll: (pos, label) => { if (!Object.keys(pos).length) return
+    get().apply((d) => ({ ...d, objects: d.objects.map((o) => (pos[o.id] ? { ...o, transform: { ...o.transform, pos: pos[o.id] } } : o)) }), label) },   // the same figure again keeps its joint (the author, 2026-10-22)
+  selectCamera: (id) => { set({ selected: null, also: [], selectedJoint: null, posing: false, selectedCamera: id, stageSelected: false, selectedLine: null }); if (id) get().setActiveCamera(id) },
+  selectStage: () => set({ selected: null, also: [], selectedJoint: null, posing: false, selectedCamera: null, stageSelected: true, selectedLine: null }),
+  selectLine: (index) => set({ selected: null, also: [], selectedJoint: null, posing: false, selectedCamera: null, stageSelected: false, selectedLine: index }),
   moveCamera: (id, pos) => {
     const c = get().current?.cameras.find((x) => x.id === id)
     if (!c) return

@@ -18237,6 +18237,49 @@ export interface components {
              */
             resolution?: "full" | "half" | "third" | "quarter";
         };
+        /**
+         * RepeatSpec
+         * @description PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned
+         *     with it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies
+         *     are the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing
+         *     or to these settings shows in every copy. Every setting is the author's: nothing is baked.
+         */
+        RepeatSpec: {
+            /**
+             * Count
+             * @default 3
+             */
+            count: number;
+            /**
+             * Jitter
+             * @default 0
+             */
+            jitter: number;
+            /**
+             * Jitter Turn
+             * @default 0
+             */
+            jitter_turn: number;
+            /** Row Step */
+            row_step: number[];
+            /**
+             * Rows
+             * @default 1
+             */
+            rows: number;
+            /**
+             * Seed
+             * @default 1
+             */
+            seed: number;
+            /** Step */
+            step: number[];
+            /**
+             * Turn
+             * @default 0
+             */
+            turn: number;
+        };
         /** Restored */
         Restored: {
             /** Restored */
@@ -20839,6 +20882,7 @@ export interface components {
             preset: string | null;
             /** Profile Id */
             profile_id: string | null;
+            repeat: components["schemas"]["RepeatSpec"] | null;
             scatter: components["schemas"]["ScatterSpec"] | null;
             /** Shadow Proxy */
             shadow_proxy: string | null;

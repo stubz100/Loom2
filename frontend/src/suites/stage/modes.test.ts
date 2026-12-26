@@ -9,7 +9,7 @@ import { st, useStage } from './stageStore'
 
 const OBJ = (id: string, kind: StageObject['kind']): StageObject => ({ id, kind, name: id, preset: null, asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
   parent: null, parent_joint: null, locked: false, visible: true, exact: true, colour_id: 1, pose: null, billboard: false, profile_id: null, version: null, body: null, detail: null, path: null, shadow_proxy: null, light: null,
-  lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null })
+  lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null, place_set: null, view_layer: null, scatter: null, repeat: null })
 const DOC = { id: 'stg_1', name: 'Room', size: { w: 1280, h: 720, fps: 24 }, objects: [OBJ('fig_1', 'mannequin'), OBJ('box_1', 'prop')],
   cameras: [{ id: 'cam_1', name: 'Camera 1', pos: [0, 1.5, 5], target: [0, 1, 0], roll: 0, focal_mm: 35, sensor_mm: 36 }], active_camera: 'cam_1',
   keyframes: { camera: {}, objects: {} }, range: { start: 0, end: 12 }, passes: [], revision: 1 } as unknown as StageDoc
@@ -19,7 +19,7 @@ const lay = (id: string, kind: string, status: string, done = 0): Lay => ({ id, 
 
 describe('D121: a level is a mode', () => {
   it('gives each level its own column sections', () => {
-    expect(DEFAULT_RAIL.stage.map((t) => t.id)).toEqual(['scene', 'motion', 'camera', 'still'])                       // C1 (D181): the scene and its shot are Clay's header
+    expect(DEFAULT_RAIL.stage.map((t) => t.id)).toEqual(['assemble', 'scene', 'motion', 'camera', 'still'])   // C1 (D181): the scene and its shot are Clay's header; PW1 (D272): the tools first
     expect(DEFAULT_RAIL.animate.map((t) => t.id)).toEqual(['shot', 'performance', 'clips'])                 // AW3: a clip's details under its row
     expect(DEFAULT_RAIL.final.map((t) => t.id)).toEqual(['shot', 'colour', 'voice', 'history'])   // JF4 (J22): Output is Properties' (K9d); PO6: Colour
   })

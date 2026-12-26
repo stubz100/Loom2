@@ -299,3 +299,16 @@
 /* D248: the keys' one seed, beside Draw the keys */
 .shot-keys-seed { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--fg2); }
 .shot-keys-seed .muted { color: var(--fg3); }
+
+/* PW1 (D272): Clay's Assemble — the library's sources wrap in the column, its tiles in sight, the arranging tools under them */
+.stage-panel.assemble { display: flex; flex-direction: column; gap: 6px; }
+.assemble .lib-sources { display: flex; flex-wrap: wrap; gap: 2px; }
+.assemble .lib-sources button { flex: 0 0 auto; padding: 3px 8px; font-size: 11px; }
+.assemble .lib-shelf { min-height: 52px; }
+.assemble .lib-shelf .verbs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.assemble .arrange { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+
+/* PW1 (D272): several picked — the others marked in the scene list, their settings in Properties' Arrange */
+.outl-row.also { background: color-mix(in srgb, var(--accent, #5b8def) 14%, transparent); }
+.arrange-fold { display: grid; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line, #333); }
+.arrange-fold summary { cursor: pointer; font-weight: 600; }

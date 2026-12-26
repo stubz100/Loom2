@@ -285,7 +285,14 @@ function NodeShotPanel({ n, s }: { n?: FlowNode; s?: Shot }) {
   const visual = n?.type === 'shot'
   // the shot verbs act on the shot shown (a node picked before the shots loaded) — when the node changes, not when the shot does: a shot
   // picked elsewhere (Clay's rail) before its node follows must not be taken back to the old node's (the e2e's intermittent Story re-pick)
-  useEffect(() => { if (s && sy().shotId !== s.id) sy().selectShot(s.id, n?.shot_version) }, [n?.id, s?.id])   // eslint-disable-line react-hooks/exhaustive-deps
+  // …and not when the panel first appears with both known: the shot picked elsewhere stands (the e2e's intermittent re-pick, 2026-12-21)
+  const seen = useRef<string | null>(s && n ? `${n.id}|${s.id}` : null)
+  useEffect(() => {
+    const key = s && n ? `${n.id}|${s.id}` : null
+    if (!key || key === seen.current) return
+    seen.current = key
+    if (sy().shotId !== s!.id) sy().selectShot(s!.id, n?.shot_version)
+  }, [n?.id, s?.id])   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="story-insp node-insp" data-testid="node-shot-panel">
       {n && <NodeFields n={n} />}

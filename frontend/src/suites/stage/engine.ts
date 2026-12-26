@@ -294,11 +294,11 @@ export class StageEngine {
   // ---- tools --------------------------------------------------------------------------------------------------------------------
   private tool: Tool = 'select'
   private modeOf(): 'translate' | 'rotate' | 'scale' { return this.tool === 'rotate' ? 'rotate' : this.tool === 'scale' ? 'scale' : 'translate' }
-  setTool(tool: Tool, snap: boolean): void {
+  setTool(tool: Tool, snap: { move: number; turn: number; scale: number } | null): void {   // PW1 (D269): the steps are the author's
     this.tool = tool
-    this.gizmo.setTranslationSnap(snap ? 0.25 : null)
-    this.gizmo.setRotationSnap(snap ? rad(15) : null)
-    this.gizmo.setScaleSnap(snap ? 0.1 : null)
+    this.gizmo.setTranslationSnap(snap && snap.move > 0 ? snap.move : null)
+    this.gizmo.setRotationSnap(snap && snap.turn > 0 ? rad(snap.turn) : null)
+    this.gizmo.setScaleSnap(snap && snap.scale > 0 ? snap.scale : null)
     this.refreshGizmo()
   }
   private selectedId: string | null = null
@@ -654,10 +654,17 @@ export class StageEngine {
     }
     return { id: null }
   }
-  /** Where a client-space point lands: the first object surface hit, else the floor; null when the ray misses the floor too. */
+  /** PW1 (D272): the bodies a thing can stand on — sets, blocks, meshes and props (not figures, lights, planes or cameras), hidden ones
+   *  and `except` left out. */
+  private surfaces(except?: string): THREE.Object3D[] {
+    return [...this.entries.values()].filter((e) => e.doc.visible !== false && e.doc.id !== except && (e.doc.kind === 'set' || e.doc.kind === 'prop' || e.doc.kind === 'mesh'))
+      .map((e) => e.body)
+  }
+  /** Where a client-space point lands: the first surface hit (a set, a table top, a shelf — PW1), else the floor; null when the ray misses
+   *  the floor too. */
   place(x: number, y: number): number[] | null {
     this.ray.setFromCamera(this.ndc(x, y), this.camera())
-    const sets = [...this.entries.values()].filter((e) => e.doc.kind === 'set').map((e) => e.body)
+    const sets = this.surfaces()
     const hits = this.ray.intersectObjects(sets, true).filter((h) => h.distance > NEAR_HIT)   // W37: a camera on or in a set's surface hit it at its own position
     if (hits.length) {
       const h = hits[0], p = h.point.clone()
@@ -674,6 +681,22 @@ export class StageEngine {
     const p = new THREE.Vector3()
     if (this.ray.ray.intersectPlane(this.floor, p)) return [+p.x.toFixed(3), 0, +p.z.toFixed(3)]
     return null
+  }
+  /** PW1 (D272): the object stood on what is below it — the first upward-facing surface under its footprint's centre (another thing's top,
+   *  a set's floor), else the floor at 0: its new position, its bottom on that surface; null for an unknown object. */
+  dropToSurface(id: string): number[] | null {
+    const e = this.entries.get(id)
+    if (!e) return null
+    e.holder.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(e.body)
+    if (box.isEmpty()) return null
+    const c = box.getCenter(new THREE.Vector3())
+    this.ray.set(new THREE.Vector3(c.x, box.min.y - 0.001, c.z), DOWN)
+    const hit = this.ray.intersectObjects(this.surfaces(id), true)
+      .find((h) => h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > STANDS_ON)
+    const ground = hit ? hit.point.y : 0
+    const pos = e.doc.transform.pos
+    return [pos[0], +(pos[1] + (ground - box.min.y)).toFixed(3), pos[2]]
   }
   /** The viewport's centre on the floor — where "Add" puts things. */
   centre(): number[] { const r = this.canvas.getBoundingClientRect(); return this.place(r.left + r.width / 2, r.top + r.height / 2) ?? [0, 0, 0] }

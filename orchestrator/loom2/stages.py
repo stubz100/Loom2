@@ -285,6 +285,13 @@ class StageObject(BaseModel):
     place_set: PlaceSet | None = None              # CW6: a built set (kind set, preset `built`): its kind, sizes, parts and baked faces
     view_layer: str | None = None                  # K7a (proto03 17): the view layer it is rendered in; None = Main (the scene as a final splits it)
     scatter: "ScatterSpec | None" = None           # K7b (proto03 17 §2.2): a scatter's settings (kind scatter): instances of entities, expanded by the client
+    repeat: "RepeatSpec | None" = None             # PW1 (D272): copies of a set, prop, mesh or plane in a row or a grid, expanded by the client (repeat.ts)
+
+    @model_validator(mode="after")
+    def _repeat_kind(self) -> "StageObject":
+        if self.repeat is not None and self.kind in ("mannequin", "light", "scatter"):
+            raise ValueError("a figure, a light or a scatter is not repeated (a Scatter places figures)")
+        return self
 
 
 class StageCamera(BaseModel):
@@ -437,6 +444,36 @@ class SketchLayer(BaseModel):
         if len(set(frames)) != len(frames):
             raise ValueError("a sketch layer has one key per frame")
         return sorted(v, key=lambda k: k.frame)
+
+
+class RepeatSpec(BaseModel):
+    """PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned
+    with it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies
+    are the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing
+    or to these settings shows in every copy. Every setting is the author's: nothing is baked."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    count: int = Field(3, ge=1, le=100)            # along the step, the thing itself the first
+    step: list[float] = Field(default_factory=lambda: [1.0, 0.0, 0.0], min_length=3, max_length=3)
+    rows: int = Field(1, ge=1, le=50)
+    row_step: list[float] = Field(default_factory=lambda: [0.0, 0.0, 1.0], min_length=3, max_length=3)
+    turn: float = Field(0.0, ge=-360.0, le=360.0)  # degrees more per copy along the row
+    jitter: float = Field(0.0, ge=0.0, le=10.0)    # metres, across and in depth
+    jitter_turn: float = Field(0.0, ge=0.0, le=180.0)
+    seed: int = Field(1, ge=0, le=2_147_483_647)
+
+    @field_validator("step", "row_step")
+    @classmethod
+    def _finite(cls, v: list[float]) -> list[float]:
+        import math
+        if not all(math.isfinite(c) and abs(c) <= 100.0 for c in v):
+            raise ValueError("a repeat's step is x, y, z metres within ±100")
+        return v
+
+    @model_validator(mode="after")
+    def _size(self) -> "RepeatSpec":
+        if self.count * self.rows > 500:
+            raise ValueError("a repeat makes at most 500 copies")
+        return self
 
 
 class ViewLayer(BaseModel):

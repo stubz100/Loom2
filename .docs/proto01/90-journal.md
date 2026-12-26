@@ -20804,3 +20804,28 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   (D273: edited and adjusted in World › Edit before the set is built). WP18 was a misreading (corrected in the register).
 - **Tests:** offline 1224 (+1: `test_world_look_d270.py`), Vitest 1011, lint and build clean, e2e 150/150. No GPU job.
 
+## 2026-12-21 18:21 — proto04_world PW1: Clay's assembly tools on the left, every setting in Properties (D272, D269); the Story re-pick found
+
+- **Assemble** is the first section of Clay's left column (and its rail): a library by source — characters, props, places, blocks, meshes,
+  pictures, lights · cameras — as tiles (a click: on the floor in the camera's frame; dragged onto the viewport: where the mouse points),
+  then an **Arrange** row. The Scene list's ＋ panels are gone (the library adds); templates and poses keep their rows.
+- **Lands on any surface:** a drop and the new *Onto the surface below* (`stage.object.toSurface`, also in the right-click menu) raycast
+  onto visible sets, props and meshes, not only the floor (`engine.surfaces`, `dropToSurface`).
+- **Several picked:** Ctrl- or Shift-click in the viewport or the scene list (`useStage.also`, `pickAlso`); a plain click with others
+  picked keeps that one alone. **Align** and **Distribute** (`stage.arrange.*`, `arrange.ts`, one undo step via `placeAll`); their
+  settings in Properties' **Arrange** fold — the axis, align to (the one picked first, the lowest, their middle, the highest), spread
+  evenly or at a gap.
+- **Repeat** (`stage.object.repeat`): live copies of a set, prop, block, mesh or plane — `StageObject.repeat` (`RepeatSpec`: count, step on
+  the thing's own axes, rows and row step, turn per copy, jitter, jitter turn, seed; at most 500; figures, lights and scatters refused)
+  expanded by the client with the scatters (`repeat.ts` in `expanded`), so the viewport, the passes and a final read the copies; the
+  copies are locked and a pick on one picks the thing. Its settings: Properties' **Repeat** fold.
+- **Snap's steps are settings** (D269: they were baked at 0.25 m, 15°, ×0.1): Properties' **Snap** fold (move, turn, size; 0 = free),
+  kept on the machine; the engine's gizmo and the path points read them.
+- Not built: Repeat along a drawn path (the plan's third form) — owed; grouping stays the parent link.
+- **The intermittent *Shots in the new shell*, found:** a trace of every shot pick caught it in a full run — Clay's start-up read the link
+  (`#clay/shot/‹the first›/draft`), waited for the World profiles, then opened it, after the rail had picked the second shot under load.
+  It now skips the link when a shot opened meanwhile (`opening` counter, `clayStore.startClay`). The two earlier guards stay.
+- Tests: offline 1240 (`test_stage_repeat_pw1.py` new), Vitest 1020 (`arrange.test.ts`, `repeat.test.ts`), lint and build clean, the four
+  audits clean, e2e 151/151 (new scenario *Assemble (PW1, D272)*). Screenshots `.docs/proto04_world/img/53-pw1-arrange.png`,
+  `54-pw1-repeat.png`. No GPU job.
+

@@ -43,3 +43,7 @@ Each wave closes with its offline tests, Vitest, the e2e and the screenshots for
 
 **2026-12-20 17:58:** PW0 built (journal 2026-12-20 17:58) — screenshots [50](img/50-pw0-place-set-3d.png), [51](img/51-pw0-prop-model-3d.png),
 [52](img/52-pw0-character-figure-3d.png) (taken before the look's edit toolbar was hidden). Next: PW1, the tools on Clay's left.
+
+**2026-12-21 18:21:** PW1 built (journal 2026-12-21 18:21) — Assemble on Clay's left (the library, Arrange), drops onto any surface, several
+picked with Align and Distribute, live Repeat (a row, a grid), Snap's steps as settings; all their settings in Properties — screenshots
+[53](img/53-pw1-arrange.png), [54](img/54-pw1-repeat.png). Owed: Repeat along a drawn path. Next: PW2, materials on any face.

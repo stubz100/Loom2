@@ -29337,6 +29337,83 @@
         "title": "RenderSettings",
         "type": "object"
       },
+      "RepeatSpec": {
+        "description": "PW1 (D272, D269): live copies of one thing — `count` along a step (metres, on the thing's own axes: x across, y up, z depth, turned\nwith it), `rows` of them a row step apart, each copy turned a further `turn` degrees; a seeded jitter of place and turn on top. The copies\nare the thing itself again (its model, its look), expanded by the client wherever the scene is read (repeat.ts); a change to the thing\nor to these settings shows in every copy. Every setting is the author's: nothing is baked.",
+        "properties": {
+          "count": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "jitter": {
+            "default": 0.0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Jitter",
+            "type": "number"
+          },
+          "jitter_turn": {
+            "default": 0.0,
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "Jitter Turn",
+            "type": "number"
+          },
+          "row_step": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Row Step",
+            "type": "array"
+          },
+          "rows": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 1,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "step": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Step",
+            "type": "array"
+          },
+          "turn": {
+            "default": 0.0,
+            "maximum": 360.0,
+            "minimum": -360.0,
+            "title": "Turn",
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "step",
+          "rows",
+          "row_step",
+          "turn",
+          "jitter",
+          "jitter_turn",
+          "seed"
+        ],
+        "title": "RepeatSpec",
+        "type": "object"
+      },
       "Restored": {
         "properties": {
           "restored": {
@@ -35817,6 +35894,16 @@
             ],
             "title": "Profile Id"
           },
+          "repeat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepeatSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scatter": {
             "anyOf": [
               {
@@ -35919,7 +36006,8 @@
           "height_m",
           "place_set",
           "view_layer",
-          "scatter"
+          "scatter",
+          "repeat"
         ],
         "title": "StageObject",
         "type": "object"

@@ -94,6 +94,19 @@ function propThumb(p: Profile, vid?: string | null): string | null {
 }
 const openProp = (id: string) => void import('../../store/origin').then((m) => m.goToStory({ tab: 'cast', id }))   // D125: a prop is a class of Cast
 
+/** PW1 (D272): World's props as library tiles — a prop without its 3D model yet is marked and opens in World. */
+export function propTiles(profiles: Profile[]): PresetIcon[] {
+  return profiles.filter((p) => p.cls === 'prop').map((p) => { const m = p.versions.find((v) => v.id === p.current)?.model_asset_id
+    return { id: p.id, label: p.name, icon: fieldGlyph('prop'), img: propThumb(p),
+      hint: m ? "its 3D model, bound to the prop (its version's model follows) — click: the floor in the camera's frame; drag: where the mouse points" : 'no 3D model yet — opens in World to make one', badge: m ? undefined : '!' } })
+}
+/** PW1: a World prop placed at a point (its model, bound), or opened in World when it has no model yet. */
+export function addProp(id: string, at: number[]): void {
+  const p = useStory.getState().profiles.find((x) => x.id === id && x.cls === 'prop')
+  if (!p) return
+  if (p.versions.find((v) => v.id === p.current)?.model_asset_id) st().placeProp(p.id, at); else openProp(p.id)
+}
+
 /** Animate's library: the Cast props, each placed (its 3D model, bound to the prop) at the viewport's centre with a click; one without a
  *  model yet opens in Story · Cast to make it. */
 export function LibraryProps({ centre }: { centre: () => number[] }) {

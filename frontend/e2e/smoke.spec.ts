@@ -171,10 +171,26 @@ async function drawerHome(page: import('@playwright/test').Page, path: string): 
 /** D119 (SC2): the Library's presets sit behind each group's + — open the group's panel and click the tile by its name; the panel closes
  *  with the next click elsewhere. `group`: figures | sets | blocks | templates (the Scene section), poses (the Motion section). */
 async function libAdd(page: import('@playwright/test').Page, group: string, name: string): Promise<void> {
-  const row = page.locator(`.lib-row[data-group="${group}"]`)
-  if (!(await row.locator('[data-preset-panel-btn][aria-expanded="true"]').count())) await row.locator('[data-preset-panel-btn]').click()
-  await page.locator(`[data-preset-panel] button.preset-icon[aria-label^="${name}"]`).click()
-  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()                 // the panel stays open for a second pick; closed, it covers nothing
+  const source = ({ figures: 'characters', sets: 'places', props: 'props', blocks: 'blocks', meshes: 'meshes' } as Record<string, string>)[group]
+  if (!source) {                                                                                // templates and poses keep their row's ＋ (save and add)
+    const row = page.locator(`.lib-row[data-group="${group}"]`)
+    if (!(await row.locator('[data-preset-panel-btn][aria-expanded="true"]').count())) await row.locator('[data-preset-panel-btn]').click()
+    await page.locator(`[data-preset-panel] button.preset-icon[aria-label^="${name}"]`).click()
+    await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
+    return
+  }
+  // PW1 (D272): what to add is the Assemble library's — its source, then the tile (a click: the floor in the camera's frame)
+  const lib = page.locator('[data-testid="assemble"]')
+  await lib.scrollIntoViewIfNeeded()
+  await lib.locator(`.lib-sources button[data-source="${source}"]`).click()
+  await lib.locator(`.lib-shelf button.preset-icon[aria-label^="${name}"]`).first().click()
+}
+/** PW1 (D272): one of the Assemble library's buttons (Add light, Add image plane…, Add scatter) under its source. */
+async function libAction(page: import('@playwright/test').Page, source: string, label: RegExp | string): Promise<void> {
+  const lib = page.locator('[data-testid="assemble"]')
+  await lib.scrollIntoViewIfNeeded()
+  await lib.locator(`.lib-sources button[data-source="${source}"]`).click()
+  await lib.locator('.lib-shelf button', { hasText: label }).click()
 }
 
 let figures = 0
@@ -1291,7 +1307,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   const figId = await page.evaluate(() => (window as unknown as { __loom2Stage: { state: () => { current: { objects: { id: string; kind: string }[] } } } }).__loom2Stage.state().current.objects.find((o) => o.kind === 'mannequin')!.id)
   await page.locator('.sel-editor.stage-insp .kv', { hasText: /^parent/ }).locator('select').selectOption(`hand:${figId}:r_hand`)   // … held in a hand: a layer (D226; a free block is the plate's)
   await expect(page.locator('.sel-editor [data-held]')).toBeVisible()
-  await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
+  await libAction(page, 'lights', /^Add light$/)
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 12))   // half a second: 9 frames at F16
   await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog).toContainText(/4 layers/)
@@ -2525,7 +2541,7 @@ test('AN1 step 5 (D95): the Clay level adds an image plane from the Bin, renames
   await section(page, 'scene')
   await propsTab(page, 'render')                                                                                   // K9b (D217): the passes are Properties' Render tab
   await expect(page.locator('[data-testid="render-passes"] [data-passes-state]')).toContainText('No passes yet for')   // #16: the passes at a glance
-  await page.locator('.lib-row[data-group="planes"] button', { hasText: /^Add image plane/ }).click()                           // #18: opens the Bin
+  await libAction(page, 'pictures', /^Add image plane/)                           // #18: opens the Bin
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
   await drawerHome(page, 'world/sketches')
@@ -3441,7 +3457,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   const dialog = page.locator('.modal.ask')
   await section(page, 'scene')
   const setJobsBefore = (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'image_to_set').length
-  await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()                          // opens the Bin with the hint
+  await libAction(page, 'places', /^Set from an image/)                          // opens the Bin with the hint
   const bin = page.locator('.dock .bin')
   await expect(bin).toBeVisible()
   await drawerHome(page, 'world/sketches')
@@ -3455,14 +3471,14 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   await page.keyboard.press('Escape')                                                                                         // Escape ends the pick
   await expect(picking).toHaveCount(0)
   await expect(corner).toHaveCount(0)
-  await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()                          // again
+  await libAction(page, 'places', /^Set from an image/)                          // again
   await expect(picking).toHaveCount(1)
   await tile.click({ button: 'right' })                                                                                       // a right-click ends it too — and still opens every verb
   await expect(page.locator('.ctx-menu button.item', { hasText: /a set from this image/ })).toBeVisible()
   await expect(picking).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('.ctx-menu')).toHaveCount(0)
-  await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()                          // a third time: the corner button
+  await libAction(page, 'places', /^Set from an image/)                          // a third time: the corner button
   await corner.click()
   const ask = page.locator('[data-testid="set-image-sheet"]')                                                                // D123: the lens is asked first; RS9 (A18): with the relief and the decimation
   await expect(ask).toContainText("A set from this image — the picture's lens")
@@ -3472,7 +3488,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   await expect(ask).toHaveCount(0)
   await page.waitForTimeout(300)
   expect((await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'image_to_set').length).toBe(setJobsBefore)
-  await page.locator('.lib-row[data-group="sets"] button', { hasText: /^From an image/ }).click()
+  await libAction(page, 'places', /^Set from an image/)
   await corner.click()
   const lensIn = ask.locator('input[aria-label="the picture\'s lens"]')
   await lensIn.fill('5 mm wide')                                                                                              // not a lens: said, and asked again
@@ -3635,13 +3651,11 @@ test('the preset sets and stand-ins retired (RS8, G1, Q22): a template saved wit
   await clayShot(page, `Blocks ${tag}`)
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
   await section(page, 'scene')
-  const sets = page.locator('.lib-row[data-group="sets"]')
-  await sets.locator('[data-preset-panel-btn]').click()
-  await expect(page.locator('[data-preset-panel] button.preset-icon[aria-label^="room"]')).toHaveCount(0)        // no preset set left: a set is a World place's
-  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
-  await page.locator('.lib-row[data-group="blocks"] [data-preset-panel-btn]').click()
-  await expect(page.locator('[data-preset-panel] button.preset-icon')).toHaveCount(1)                              // the block alone
-  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
+  const lib = page.locator('[data-testid="assemble"]')                                                          // PW1 (D272): the Assemble library
+  await lib.locator('.lib-sources button[data-source="places"]').click()
+  await expect(lib.locator('.lib-shelf button.preset-icon[aria-label^="room"]')).toHaveCount(0)                 // no preset set left: a set is a World place's
+  await lib.locator('.lib-sources button[data-source="blocks"]').click()
+  await expect(lib.locator('.lib-shelf button.preset-icon')).toHaveCount(1)                                        // the block alone
   await libAdd(page, 'templates', `Old kitchen ${tag}`)
   await expect(page.locator('.outl-row[data-kind="prop"]')).toHaveCount(4)
   const crate = page.locator('.outl-row[data-kind="prop"]', { hasText: 'Crate' })
@@ -4954,7 +4968,7 @@ test("a Scatter (K7b, proto03 17): added from the Outliner, it draws its figures
   await lib.locator('.motion-file-head', { hasText: 'test_rig' }).click()
   await lib.locator('.motion-clip', { hasText: 'Walk_RM' }).click()                                            // the clip they walk
   await section(page, 'scene')
-  await page.locator('.lib-row[data-group="scatters"] button', { hasText: 'Add scatter' }).click()
+  await libAction(page, 'lights', 'Add scatter')
   const f = page.locator('[data-testid="scatter-fields"]')
   await expect(f).toBeVisible()
   await f.locator('[data-scatter-chars] button', { hasText: who.name }).click()
@@ -4992,7 +5006,7 @@ test("keys on any property (K7c, proto03 17): a light's intensity keyed at 0 and
   test.setTimeout(120_000)
   const tag = Date.now().toString(36)
   const { stage } = await clayShot(page, `Keys ${tag}`)
-  await page.locator('.lib-row[data-group="lights"] button', { hasText: /^Add light$/ }).click()
+  await libAction(page, 'lights', /^Add light$/)
   const slider = page.locator('input[aria-label="light intensity"]')
   const setRange = (v: number) => slider.evaluate((el, x) => { const i = el as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, String(x)); i.dispatchEvent(new Event('input', { bubbles: true })) }, v)
   const tl = page.locator('.stage-timeline')
@@ -6271,12 +6285,11 @@ test('shells only (D183, C2c): a scene\'s Figures ＋ lists characters and no du
   await clayShot(page, `Shells ${Date.now().toString(36)}`)
   await libAdd(page, 'blocks', 'block')                                                   // RS8: the preset room retired
   await expect(page.locator('.stage-empty')).toHaveCount(0)
-  // the Figures +: the Cast's characters, no adult or child preset
-  const row = page.locator('.lib-row[data-group="figures"]')
-  await row.locator('[data-preset-panel-btn]').click()
-  await expect(page.locator('[data-preset-panel] button.preset-icon[aria-label^="Adult"]')).toHaveCount(0)
-  await expect(page.locator('[data-preset-panel] button.preset-icon[aria-label^="Child"]')).toHaveCount(0)
-  await page.locator('[data-preset-panel] button[aria-label="close the presets"]').click()
+  // the library's Characters: the Cast's characters, no adult or child preset (PW1, D272)
+  const lib = page.locator('[data-testid="assemble"]')
+  await lib.locator('.lib-sources button[data-source="characters"]').click()
+  await expect(lib.locator('.lib-shelf button.preset-icon[aria-label^="Adult"]')).toHaveCount(0)
+  await expect(lib.locator('.lib-shelf button.preset-icon[aria-label^="Child"]')).toHaveCount(0)
   const who = await addCharacter(page)
   await expect(page.locator('.outl-row.active .name')).toHaveText(who.name)
   await expect(page.locator('[data-testid="figure-shell"]')).toContainText('owed: needs its A-pose picture')      // no shell: a ghost until one lands
@@ -7764,4 +7777,58 @@ test('a shot with no scene in Clay (proto04_UI): the bench keeps its columns —
   expect(left!.y).toBeLessThan(200); expect(mid!.y).toBeLessThan(250)                                   // both at the top …
   expect(mid!.x).toBeGreaterThan(left!.x + left!.width - 1)                                             // … the ways to the right of the header
   await expect(page.locator('[data-testid="clay-no-scene"]')).not.toContainText('//')
+})
+
+test('Assemble (PW1, D272): the library on Clay\'s left adds blocks; Ctrl-click picks several, Align and Distribute move them by Properties\' Arrange settings; Repeat makes live copies by its fold; Snap\'s steps are settings', async ({ page }) => {
+  test.setTimeout(120_000)
+  await clayShot(page, `Assemble ${Date.now().toString(36)}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Obj = { id: string; kind: string; transform: { pos: number[]; rot: number[]; scale: number[] }; repeat: { count: number; step: number[] } | null }
+  type Hook = { state: () => { current: { objects: Obj[] } }; setTransform: (id: string, t: Obj['transform']) => void; sampleAt: (f: number) => Promise<{ objects: Obj[] }> }
+  const blocks = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects.filter((o) => o.kind === 'prop'))
+  for (let i = 0; i < 3; i++) await libAdd(page, 'blocks', 'block')
+  await expect.poll(async () => (await blocks()).length).toBe(3)
+  const ids = (await blocks()).map((b) => b.id)
+  // spread them by hand first, so the tools have something to do
+  await page.evaluate((ids) => { const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage
+    ids.forEach((id, i) => s.setTransform(id, { pos: [i * 0.7 - 1, 0, -2 - i * 0.9], rot: [0, 0, 0], scale: [1, 1, 1] })) }, ids)
+  // one picked, then two more with Ctrl in the scene list: Properties' Arrange fold
+  const row = (id: string) => page.locator(`.outl-row[data-row="object"][data-id="${id}"]`)
+  await row(ids[0]).click()
+  await row(ids[1]).click({ modifiers: ['Control'] })
+  await row(ids[2]).click({ modifiers: ['Control'] })
+  await expect(row(ids[2])).toHaveAttribute('data-also', 'true')
+  const fold = page.locator('[data-testid="arrange-fold"]')
+  await expect(fold).toContainText('3 picked')
+  await fold.locator('select[data-arr="axis"]').selectOption('2')                    // depth
+  await fold.locator('select[data-arr="to"]').selectOption('active')
+  await fold.getByRole('button', { name: 'Align' }).click()
+  await expect.poll(async () => new Set((await blocks()).map((b) => b.transform.pos[2])).size).toBe(1)
+  expect((await blocks()).find((b) => b.id === ids[0])!.transform.pos[2]).toBe(-2)  // the one picked first stays
+  await fold.locator('select[data-arr="axis"]').selectOption('0')                    // across
+  await fold.locator('select[data-arr="spread"]').selectOption('gap')
+  await fold.locator('input[data-arr="gap"]').fill('1.5')
+  await fold.getByRole('button', { name: 'Distribute' }).click()
+  await expect.poll(async () => (await blocks()).map((b) => b.transform.pos[0]).sort((a, b) => a - b)).toEqual([-1, 0.5, 2])
+  await page.screenshot({ path: 'node_modules/.e2e/pw1-arrange.png' })
+  // Repeat on one: its fold, live copies in the scene as it is read
+  await row(ids[0]).click()
+  await expect(fold).toHaveCount(0)
+  await page.locator('.sel-editor .verbs').getByRole('button', { name: 'Repeat' }).click()
+  const rep = page.locator('[data-testid="repeat-fold"]')
+  await expect(rep).toContainText('3 in all')
+  await rep.locator('input[data-rep="count"]').fill('5')
+  await expect(rep).toContainText('5 in all')
+  await expect.poll(async () => (await blocks()).find((b) => b.id === ids[0])!.repeat?.count).toBe(5)
+  const copies = await page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.sampleAt(0).then((d) => d.objects.filter((o) => o.id.includes('~r')).length))
+  expect(copies).toBe(4)
+  await page.screenshot({ path: 'node_modules/.e2e/pw1-repeat.png' })
+  // saved with the scene (the server keeps the spec)
+  await expect.poll(async () => (await api<{ items: { objects: { id: string; repeat: { count: number } | null }[] }[] }>('GET', '/stages')).items
+    .some((s) => s.objects.some((o) => o.id === ids[0] && o.repeat?.count === 5)), { timeout: 10_000 }).toBe(true)
+  // Snap's steps: Properties' Snap fold, kept
+  const snap = page.locator('[data-testid="snap-fold"]')
+  await snap.locator('summary').click()
+  await snap.locator('input[data-snap="move"]').fill('0.5')
+  await expect(snap.locator('summary')).toContainText('0.5 m')
 })

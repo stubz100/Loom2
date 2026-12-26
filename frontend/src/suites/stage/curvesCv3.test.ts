@@ -10,7 +10,7 @@ import { useStage } from './stageStore'
 const fig = { id: 'fig', kind: 'mannequin', name: 'Ana', preset: 'adult', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, parent: null, parent_joint: null,
   locked: false, visible: true, colour_id: 1, pose: { preset: 'stand', joints: {}, extra: {}, ground: 0, pins: {} }, billboard: false, profile_id: null, version: null, body: null, detail: null,
   path: null, shadow_proxy: null, light: null, lens_deg: null, plate_asset_id: null, floor_y: null, plate_camera_id: null, level: null, things: [], things_document_id: null, height_m: null,
-  place_set: null, view_layer: null, scatter: null } as unknown as StageObject
+  place_set: null, view_layer: null, scatter: null, repeat: null } as unknown as StageObject
 const key = (frame: number, x: number, ease: ObjectKey['ease'] = 'smooth'): ObjectKey => ({ frame, ease, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, pose: { preset: 'stand', joints: {}, extra: {} } })
 const x = (ks: ObjectKey[], f: number) => sampleObject(fig, ks, f).transform.pos[0]
 

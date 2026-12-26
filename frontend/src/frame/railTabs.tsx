@@ -1,6 +1,6 @@
 // Rail tab definitions per suite (07 §2): the sections of each suite's column, which its parts and the router read (B2, D159: the old
 // frame's rail is gone). A leaf module: it imports no suite.
-import { Aperture, Boxes, SwatchBook, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Mic, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2, History } from 'lucide-react'
+import { Aperture, Boxes, SwatchBook, Brush, Camera, Clapperboard, Cpu, Film, Files, GitBranch, Globe, Lasso, Mic, PersonStanding, Shapes, SlidersHorizontal, Sparkles, Users, Wand2, History, Hammer } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export interface RailTab { id: string; label: string; key?: string; icon: ReactNode }
@@ -8,7 +8,7 @@ export interface RailTab { id: string; label: string; key?: string; icon: ReactN
 // D121 (proto01_animate 26 §5): each level's column — Clay composes the scene and its motion, Performance makes the moving picture,
 // Final finishes the composition; the Shot section heads all three
 const shot: RailTab = { id: 'shot', label: 'Shot', icon: <Clapperboard size={18} /> }
-const CLAY_RAIL: RailTab[] = [{ id: 'scene', label: 'Scene', icon: <Shapes size={18} /> },   // C1 (D181): no Shot section — the scene and its shot are Clay's header
+const CLAY_RAIL: RailTab[] = [{ id: 'assemble', label: 'Assemble', icon: <Hammer size={18} /> }, { id: 'scene', label: 'Scene', icon: <Shapes size={18} /> },   // PW1 (D272): the tools first   // C1 (D181): no Shot section — the scene and its shot are Clay's header
   { id: 'motion', label: 'Motion', icon: <PersonStanding size={18} /> }, { id: 'camera', label: 'Camera', icon: <Camera size={18} /> },
   { id: 'still', label: 'Still', icon: <Aperture size={18} /> }]   // D186: the stage still is Clay's — its form and its model card, Render frame ▶ in the foot
 const PERFORMANCE_RAIL: RailTab[] = [shot, { id: 'performance', label: 'Process', icon: <Aperture size={18} /> },

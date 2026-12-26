@@ -1,6 +1,8 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
-import { Hammer } from 'lucide-react'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownToLine, Hammer, Rows3 } from 'lucide-react'
+import { REPEAT_START } from './repeat'
+import { aligned, distributed, useArrange, type Placed } from './arrange'
 import { faceCamera, landing } from './placement'
 import { ChartSpline, ChevronsDownUp, ChevronsUpDown, Eraser, Layers3, PenLine, Sparkles, Spline, SquareDashed, SquarePen, Users } from 'lucide-react'
 import { propKeysOf } from './propKeys'
@@ -47,7 +49,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
+export const viewport: { centre?: () => number[]; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
@@ -91,6 +93,10 @@ export function shotPlace(): { id: string; name: string; version: string; built:
   return { id: p.id, name: p.name, version: p.current, built: !!p.versions.find((x) => x.id === p.current)?.place_set }
 }
 
+/** PW1: every thing picked — the main one first, then the others. */
+export const picked = (): string[] => { const s = st(); return s.selected ? [s.selected, ...s.also.filter((x) => x !== s.selected)] : [] }
+const pickedPlaced = (): Placed[] => picked().flatMap((id) => { const o = st().current?.objects.find((x) => x.id === id); return o ? [{ id, pos: o.transform.pos }] : [] })
+
 registerCommands([
   { id: 'stage.shot.place', scope: 'stage', label: "The shot's place", icon: MapPin, placement: ['panel'], when: () => !!shotPlace(),
     hint: "the World place the shot's Flow node is set in: its set laid on the stage, bound (it follows World) — or, while it has none, its set builder in World",
@@ -133,7 +139,7 @@ registerCommands([
     run: () => { st().addScatter(viewport.centre?.() ?? undefined) } },
   { id: 'stage.scatter.makeFigures', scope: 'stage', label: 'Make them figures', icon: Users, placement: ['inspector', 'context'], when: () => sel()?.kind === 'scatter',
     hint: "the scatter's figures written as figures of their own, with their walks — to move one by hand; the scatter goes", run: () => st().makeFigures(sel()!.id) },
-  { id: 'stage.snap', scope: 'stage', label: 'Snap (0.25 m · 15°)', icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
+  { id: 'stage.snap', scope: 'stage', label: 'Snap', hint: "the gizmo moves, turns and sizes in steps — the steps in Properties' Snap fold", icon: Magnet, keys: 'Q', placement: ['toolbar', 'context'], when: hasStage, run: () => st().setSnap(!st().snap) },
   { id: 'stage.view.free', scope: 'stage', label: 'Free view', icon: Eye, placement: ['toolbar'], when: hasStage, run: () => st().setView('free') },
   { id: 'stage.view.camera', scope: 'stage', label: 'Camera view (look through)', icon: Video, keys: '0', placement: ['strip', 'panel', 'context'], when: () => hasStage() && !!st().activeCamera(), run: () => st().setView(st().view === 'camera' ? 'free' : 'camera') },
   { id: 'stage.guides', scope: 'stage', label: 'Framing guides', icon: Grid3x3, placement: ['strip', 'context'], when: hasStage, run: () => st().setGuides(!st().guides) },
@@ -167,6 +173,23 @@ registerCommands([
   { id: 'stage.motion.apply', scope: 'stage', label: 'Apply the clip at the playhead', icon: Play, hint: 'the picked library clip on the selected figure, as keys from the playhead (one undo step)', placement: ['panel', 'context'],
     when: () => sel()?.kind === 'mannequin' && !!useMotion.getState().picked && !useMotion.getState().applying, run: () => void useMotion.getState().apply() },
   { id: 'stage.motion.refresh', scope: 'stage', label: 'List the motion files again', icon: Redo2, placement: ['panel'], when: hasStage, run: () => void useMotion.getState().refresh() },
+  // PW1 (D272): several things picked (Ctrl- or Shift-click) aligned on an axis or spread along it — their settings in Properties' Arrange
+  { id: 'stage.arrange.align', scope: 'stage', label: 'Align', icon: AlignHorizontalJustifyCenter, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,
+    hint: "the things picked moved on one axis to one value — the first one's, the lowest, their middle or the highest (Properties' Arrange: the axis, what to)",
+    run: () => { const a = useArrange.getState(); st().placeAll(aligned(pickedPlaced(), st().selected, a.axis, a.to), 'Align') } },
+  { id: 'stage.arrange.distribute', scope: 'stage', label: 'Distribute', icon: AlignHorizontalSpaceAround, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,
+    hint: "the things picked spread along one axis in their order — evenly between the first and the last, or at a gap (Properties' Arrange)",
+    run: () => { const a = useArrange.getState(); st().placeAll(distributed(pickedPlaced(), a.axis, a.gap), 'Distribute') } },
+  // PW1 (D272): the picked thing stood on what is below it (another thing's top, a set's floor, the floor)
+  { id: 'stage.object.toSurface', scope: 'stage', label: 'Onto the surface below', icon: ArrowDownToLine, placement: ['toolbar', 'inspector', 'context'], when: hasSel,
+    hint: 'the picked thing dropped straight down until its bottom stands on the first surface under it — a table top, a shelf, a set\'s floor, the floor',
+    run: () => { const id = st().selected; const pos = id ? viewport.dropToSurface?.(id) : null; const o = id ? st().current?.objects.find((x) => x.id === id) : undefined
+      if (id && pos && o) st().setTransform(id, { ...o.transform, pos }) } },
+  // PW1 (D272): live copies of the picked thing in a row or a grid — every setting in Properties' Repeat fold; off again folds them back
+  { id: 'stage.object.repeat', scope: 'stage', label: 'Repeat', icon: Rows3, placement: ['toolbar', 'inspector', 'context'],
+    hint: "live copies of it in a row or a grid — how many, the step, rows, turn and jitter in Properties' Repeat; a change to it shows in every copy",
+    when: () => { const o = sel(); return !!o && o.kind !== 'mannequin' && o.kind !== 'light' && o.kind !== 'scatter' },
+    run: () => { const o = sel()!; st().updateObject(o.id, { repeat: o.repeat ? null : { ...REPEAT_START } }) } },
   { id: 'stage.object.duplicate', scope: 'stage', label: 'Duplicate', icon: Copy, keys: 'Ctrl+D', placement: ['inspector', 'context'], when: hasSel, run: () => st().duplicateObject(st().selected!) },
   // D129 (HP1): a prop held — its own model in a figure's hand, never drawn into the character; put in a hand from the right-click's Hold ▸
   { id: 'stage.object.letGo', scope: 'stage', label: 'Take it out of the hand', icon: Hand, placement: ['inspector', 'context'], hint: 'it stays where it is now, no longer following the hand',
@@ -362,7 +385,7 @@ function holdItems(): MenuItem[] {
 /** Right-click on an object (selected by the caller) or on empty space. */
 export function viewportMenu(onObject: boolean): MenuItem[] {
   return onObject
-    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
+    ? [{ cmd: 'stage.frameSel' }, { cmd: 'stage.object.rename' }, { cmd: 'stage.object.toSurface' }, { cmd: 'stage.arrange.align' }, { cmd: 'stage.arrange.distribute' }, { cmd: 'stage.object.repeat' }, { cmd: 'stage.object.duplicate' }, { cmd: 'stage.object.lock' }, { cmd: 'stage.object.hide' }, { cmd: 'stage.object.reset' }, sep,
       ...holdItems(),
       ...(sel()?.kind === 'mannequin' ? [...bindItems(), { cmd: 'stage.pose.mode' }, ...(st().selectedFinger ? [{ cmd: 'stage.pose.finger.straighten' }] : []), { label: 'Motion trail', icon: Spline, items: trailItems() }, { label: 'Pins', icon: Pin, items: [{ cmd: 'stage.pose.pinFeet' }, { cmd: 'stage.pose.pinHands' }, sep, { cmd: 'stage.pose.release' }, { cmd: 'stage.pose.unpin' }] }, { label: 'Looks at', icon: Eye, items: [{ cmd: 'stage.pose.lookAtCamera' }, { cmd: 'stage.pose.lookAway' }] }, { cmd: 'stage.pose.mirror' }, { cmd: 'stage.pose.reset' }, { cmd: 'stage.pose.save' }, { cmd: 'stage.pose.saveForCharacter' }, { cmd: 'stage.motion.apply' }, { cmd: 'stage.path.clear' }, sep] : []),
       ...(sel()?.profile_id ? [{ cmd: 'stage.object.freeCopy' }] : sel()?.kind === 'mannequin' || sel()?.kind === 'mesh' ? [{ cmd: 'stage.object.prototype' }] : []),

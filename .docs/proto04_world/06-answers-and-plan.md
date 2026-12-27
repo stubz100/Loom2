@@ -34,7 +34,8 @@ run's settings.
 | **PW3** | a place of several pieces: a place version holds more than one piece (built sets, reliefs, meshes) placed relative to each other, laid into a shot as one background | each piece's transform and its own build settings |
 | **PW4** | ground with shape (a heightfield from the picture's depth, or shaped by hand with its parameters), paths drawn on the ground, a sky dome from a picture, scatter of props (not only characters) | the heightfield's source, strength, resolution, seed; a path's width and material; the sky's picture, rotation, haze; the scatter's every setting |
 | **PW5** | spikes E-W1 (a place from a picture or a panorama) and E-W2 (a model's texture from several pictures) — every candidate, one GPU run at a time, licences first | each candidate's settings recorded in the journal |
-| next (the author's order, 2026-12-27) | the tests' and documents' consolidation → D277: the place all round, its skies, four views as a slow option → D278: H3 through keys and from references (proto04_keys 04, KY6 and KY7) | D277 and D278 are measured on the rig |
+| D277 (1), the place all round | **built 2026-12-27** as five tools (D279), measured on the rig; the author accepted the alley's ground at 5.3 cm | the rig: `scripts/d279_rig.py` |
+| next (the author's order, 2026-12-27) | D277: its skies, four views as a slow option → D278: H3 through keys and from references (proto04_keys 04, KY6 and KY7) | D277 and D278 are measured on the rig |
 | later | kits (PQ4), once PW0–PW5 are done | |
 
 Each wave closes with its offline tests, Vitest, the e2e and the screenshots for the author; a wave with a GPU path closes with its rig

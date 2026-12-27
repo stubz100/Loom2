@@ -1,9 +1,10 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, ArrowLeft, Box, Ruler, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitFork, ImageOff, ImagePlus, Link, ListChecks, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { Globe, Crosshair, Mountain, RotateCw, Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, ArrowLeft, Box, Ruler, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitFork, ImageOff, ImagePlus, Link, ListChecks, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice } from './episodeVerbs'
+import { bandHere, panoOf, roundBusy, runRound, standRound, turnRound, whyNot } from './roundStore'
 import { goBack, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
@@ -42,6 +43,22 @@ const openVersion = () => version()?.state === 'open'
 const animRefable = () => { const c = profile()?.cls; return c === 'character' || c === 'prop' }   // CA0: a place has its set picture instead (CW6)
 const isPlace = () => profile()?.cls === 'place'
 const setBusy = () => { const p = profile(), v = version(); return !!p && !!v && setBusyFor(p.id, v.id) }   // JF4: one check, the foot's redo's too
+const roundWhy = (step: Parameters<typeof whyNot>[0] | 'band'): string | null => { const p = profile(), v = version(), s = useSession.getState()
+  return p && v ? whyNot(step === 'band' ? 'turn' : step, v, s.capabilities, roundBusy(s.jobs, p.id, v.id)) : 'no place' }
+/** D279: the tools of a place all round, as World › Clay › All round offers them. */
+const ROUND = [
+  { id: 'words', label: 'Make the picture ▶', icon: Sparkles, hint: 'the whole circle painted from the words, with the settings shown — a new picture beside the others', run: () => void runRound('words') },
+  { id: 'lens', label: 'Read its lens ▶', icon: Ruler, hint: "MoGe reads how wide the photograph's lens saw and writes it into photo's lens ° — about a minute; type it instead when you know it", run: () => void runRound('lens') },
+  { id: 'around', label: 'Paint round it ▶', icon: ImagePlus, hint: 'the rest of the circle painted round the photograph, which is kept', run: () => void runRound('around') },
+  { id: 'band', label: 'Take the middle', icon: Crosshair, hint: 'the band is painted where the picture is dragged to: what stands on the line in its middle', run: bandHere },
+  { id: 'seam', label: 'Paint the band ▶', icon: Paintbrush, hint: 'the band painted again from what stands on either side of it; the rest of the picture stays as it is', run: () => void runRound('seam') },
+  { id: 'turn', label: 'Turn it so', icon: RotateCw, hint: "what stands on the line becomes the picture's middle — a new picture beside the old one, no painting", run: () => void turnRound() },
+  { id: 'edit', label: 'Edit the picture ▸', icon: Pencil, hint: "the picture in World › Edit; Save puts the result among the place's pictures — pick it there to go on with it",
+    run: () => { const id = panoOf(version(), useSession.getState().capabilities)?.picture_asset_id; if (!id) return
+      void Promise.all([import('../../ui2/world/worldStore'), import('../edit/editorStore')]).then(([w, e]) => { w.useWorld.getState().setMode('edit'); void e.useEditor.getState().openFromAsset(id) }) } },
+  { id: 'depth', label: 'Read its depth ▶', icon: Mountain, hint: "the picture's depth read all round and made into a surface that closes on itself", run: () => void runRound('depth') },
+  { id: 'stand', label: 'Stand it in the place', icon: Box, hint: "the surface as one of the place's pieces, sized by the eye height; every scene that shows the place follows", run: () => void standRound() },
+] as const
 const fillable = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && (f.bad ?? 0) >= 0.002).map((f) => f.id)
 const toFill = () => (version()?.place_set?.faces ?? []).filter((f) => f.baked_asset_id && !f.filled && (f.bad ?? 0) >= 0.002).map((f) => f.id)
 const modelJob = () => { const p = profile(); const v = version(); return p && v ? latestModelJob(useSession.getState().jobs, p.id, v.id) : undefined }
@@ -441,6 +458,12 @@ const cmds: Command[] = [
   { id: 'cast.place.build', scope: 'story', label: 'Build the set ▶', icon: Box, hint: "MoGe reads the set picture's depth: a room, a corridor, a street or open ground fitted to it, scaled by the camera's height, then the picture baked onto its faces",
     placement: ['panel', 'inspector', 'context'], when: () => isPlace() && !!version() && !!(version()!.anim_ref_asset_id ?? version()!.hero_asset_id) && !setBusy(),
     run: () => { const v = version(); const h = v?.place_set?.sources[0]?.camera.pos[1]; void import('./setBuilder').then((m) => m.buildSet(h ?? m.EYE_HEIGHT_M)) } },
+  // D277, D279: a place all round — each step its own button in World › Clay › All round, none starting another
+  ...ROUND.map((c) => ({ id: `cast.place.round.${c.id}`, scope: 'story' as const, label: c.label, icon: c.icon, hint: c.hint, placement: ['panel'] as ['panel'],
+    when: () => isPlace() && !roundWhy(c.id), run: c.run })),
+  { id: 'cast.place.round.open', scope: 'story', label: 'A picture all round ▸', icon: Globe, placement: ['panel'], when: () => isPlace(),
+    hint: 'World › Clay › All round: the place as one picture all round — from words or round a photograph — then its depth, and the surface it stands as',
+    run: () => { const p = profile(); if (p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, version()?.id, 'round')) } },
   { id: 'cast.place.bake', scope: 'story', label: 'Bake again ▶', icon: RefreshCw, hint: 'the picture projected onto the faces again — after the set or its camera changed (the Fills are made again after it)',
     placement: ['panel', 'context'], when: () => isPlace() && !!version()?.place_set && !setBusy(), run: () => void import('./setBuilder').then((m) => m.bakeSet()) },   // K8d-2: a starter bakes blank
   { id: 'cast.place.things', scope: 'story', label: 'Pick a thing that moves…', icon: Paintbrush, hint: 'D180: a part of the set that should move (the ferry, a cart) — picked on the set picture, cut out; Clay places it as an object you can key',

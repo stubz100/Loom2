@@ -104,6 +104,7 @@
   "ImageCompositeMasked",
   "ImageCrop",
   "ImageCropToMask",
+  "ImageFromBatch",
   "ImagePadForOutpaint",
   "ImageScale",
   "ImageScaleBy",
@@ -117,12 +118,15 @@
   "KSamplerAdvanced",
   "KSamplerSelect",
   "LTXVAddGuide",
+  "LTXVAddLatentGuide",
   "LTXVAudioVAEEncode",
   "LTXVConcatAVLatent",
   "LTXVConditioning",
   "LTXVCropGuides",
   "LTXVEmptyLatentAudio",
   "LTXVImgToVideo",
+  "LTXVImgToVideoInplace",
+  "LTXVLatentUpsampler",
   "LTXVPreprocess",
   "LTXVScheduler",
   "LTXVSeparateAVLatent",
@@ -130,6 +134,7 @@
   "LanPaint_ImageEncode",
   "LanPaint_KSampler",
   "LanPaint_SamplerCustomAdvanced",
+  "LatentUpscaleModelLoader",
   "LoadAudio",
   "LoadBackgroundRemovalModel",
   "LoadImage",
@@ -138,12 +143,14 @@
   "LoadVideo",
   "LoraLoader",
   "LoraLoaderModelOnly",
+  "ManualSigmas",
   "MaskToImage",
   "MeshSmoothNormals",
   "MeshToFile3D",
   "MiniMaxH3ImageToVideo",
   "MoGeGeometryToFOV",
   "MoGeInference",
+  "MoGePanoramaInference",
   "MoGePointMapToMesh",
   "MoGeRender",
   "ModelSamplingAuraFlow",
@@ -160,8 +167,10 @@
   "RemeshMesh",
   "RemoveBackground",
   "RenderMesh",
+  "RepeatImageBatch",
   "RescaleCFG",
   "SAM3_Detect",
+  "SDPoseDrawKeypoints",
   "SDPoseKeypointExtractor",
   "SamplerCustomAdvanced",
   "Save3DAdvanced",
@@ -172,10 +181,12 @@
   "SeedVR2Conditioning",
   "SeedVR2PostProcessing",
   "SeedVR2Preprocess",
+  "SetLatentNoiseMask",
   "SolidMask",
   "SplitSigmasDenoise",
   "T5TokenizerOptions",
   "TextEncodeQwenImageEditPlus",
+  "TextGenerateLTX2Prompt",
   "ThresholdMask",
   "Trellis2ShapeStage",
   "Trellis2TextureStage",
@@ -200,7 +211,7 @@
   "WanFirstLastFrameToVideo",
   "WanImageToVideo",
   "WanSoundImageToVideo",
-  "TextGenerateLTX2Prompt"
+  "WanVaceToVideo"
  ],
  "missing_at_capture": [],
  "object_info": {
@@ -13964,6 +13975,150 @@
    ],
    "essentials_category": null,
    "has_intermediate_output": false
+  },
+  "MoGePanoramaInference": {
+   "input": {
+    "required": {
+     "moge_model": [
+      "MOGE_MODEL",
+      {}
+     ],
+     "image": [
+      "IMAGE",
+      {
+       "tooltip": "Equirectangular panorama (any aspect)."
+      }
+     ],
+     "resolution_level": [
+      "INT",
+      {
+       "tooltip": "Per-view detail (0 = fastest, 9 = most detailed).",
+       "default": 9,
+       "min": 0,
+       "max": 9
+      }
+     ],
+     "split_resolution": [
+      "INT",
+      {
+       "tooltip": "Resolution of each perspective split.",
+       "default": 512,
+       "min": 256,
+       "max": 1024
+      }
+     ],
+     "merge_resolution": [
+      "INT",
+      {
+       "tooltip": "Long-side resolution of the merged equirect distance map.",
+       "default": 1920,
+       "min": 256,
+       "max": 8192
+      }
+     ],
+     "batch_size": [
+      "INT",
+      {
+       "tooltip": "Views per inference batch (12 splits total).",
+       "default": 4,
+       "min": 1,
+       "max": 12
+      }
+     ],
+     "refine_steps": [
+      "INT",
+      {
+       "tooltip": "MoGe-3 only: sparse volumetric refinement passes over the predicted depth. More passes sharpen fine detail and edges at a roughly linear cost. 0 disables refinement. Ignored by MoGe-1 / MoGe-2.",
+       "advanced": true,
+       "default": 3,
+       "min": 0,
+       "max": 8
+      }
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "moge_model",
+     "image",
+     "resolution_level",
+     "split_resolution",
+     "merge_resolution",
+     "batch_size",
+     "refine_steps"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "MOGE_GEOMETRY"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "moge_geometry"
+   ],
+   "output_tooltips": [
+    null
+   ],
+   "output_matchtypes": null,
+   "name": "MoGePanoramaInference",
+   "display_name": "Run MoGe Panorama Inference",
+   "description": "Run MoGe on an equirectangular panorama by splitting it into 12 perspective views, running inference on each, and merging the results into a single depth map.",
+   "python_module": "comfy_extras.nodes_moge",
+   "category": "image/geometry estimation",
+   "output_node": false,
+   "deprecated": false,
+   "experimental": false,
+   "dev_only": false,
+   "api_node": false,
+   "price_badge": null,
+   "search_aliases": [
+    "moge",
+    "panorama",
+    "depth",
+    "geometry",
+    "depth estimation",
+    "geometry estimation"
+   ],
+   "essentials_category": null,
+   "has_intermediate_output": false
+  },
+  "SetLatentNoiseMask": {
+   "input": {
+    "required": {
+     "samples": [
+      "LATENT"
+     ],
+     "mask": [
+      "MASK"
+     ]
+    }
+   },
+   "input_order": {
+    "required": [
+     "samples",
+     "mask"
+    ]
+   },
+   "is_input_list": false,
+   "output": [
+    "LATENT"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "LATENT"
+   ],
+   "name": "SetLatentNoiseMask",
+   "display_name": "Set Latent Noise Mask",
+   "description": "",
+   "python_module": "nodes",
+   "category": "model/latent",
+   "output_node": false,
+   "has_intermediate_output": false,
+   "search_aliases": []
   }
  }
 }

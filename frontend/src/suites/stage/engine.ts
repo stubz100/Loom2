@@ -295,6 +295,8 @@ export class StageEngine {
     this.orbit.update()
     this.dirty = true
   }
+  /** D279: the free view stood at a point, turning about one just ahead of it (a place all round, looked at from its middle). */
+  freeTo(pos: number[], target: number[]): void { this.freeToCamera({ pos, target } as StageCamera) }
   /** Fit the free view to objects (or everything). */
   /** PW3 (D275): a thing as it is drawn — a place's set with its pieces. */
   private partsOf(id: string): Entry[] {

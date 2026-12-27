@@ -9,7 +9,7 @@ import { askPicture } from './surfacePick'
 import { thingOf } from './stageStore'
 import { GroundFields, SkyFields } from './GroundFields'
 import { pieceKind } from './pieces'
-import { apartOf } from './placePieces'
+import { apartOf, middleOfPlace } from './placePieces'
 import { repeatTotal, type RepeatSpec } from './repeat'
 import { BlockSurfaces } from './SurfaceFields'
 import { useProjection, type Reach } from './project'
@@ -761,6 +761,7 @@ function CameraEditor({ c: raw }: { c: StageCamera }) {
       <div className="verbs">
         <CommandButton id="stage.view.camera" text label={view === 'camera' ? 'Back to the free view' : 'Look through'} active={view === 'camera'} />
         <CommandButton id="stage.camera.setFromView" text label="Set from view" />
+        {middleOfPlace(current, null) && <CommandButton id="stage.camera.middle" text label="In the place's middle" />}
         <CommandButton id="stage.anim.keyCamera" text />
         <CameraShotVerb />
         <CommandButton id="stage.camera.rename" />
@@ -787,6 +788,7 @@ export function CamerasTab() {
         <div className="kv"><span>lens</span><span className="focals">{FOCALS.map((f) => <button key={f} type="button" className={cam.focal_mm === f ? 'active' : ''} onClick={() => st().updateCamera(cam.id, { focal_mm: f })} title={`${f} mm on ${cam.name}`}>{f}</button>)} mm</span></div>
         <div className="verbs">
           <CommandButton id="stage.camera.setFromView" text label="Set from view" />
+          {middleOfPlace(current, null) && <CommandButton id="stage.camera.middle" text label="In the place's middle" />}
           <CommandButton id="stage.anim.keyCamera" text label="Key camera" />
           <CommandButton id="stage.guides" text label="Guides" active={guides} />
         </div>
@@ -1533,7 +1535,7 @@ function CameraPill() {
   const items = (): MenuItem[] => [
     ...current.cameras.map((c) => ({ label: `${c.id === current.active_camera ? '★ ' : ''}${c.name} · ${c.focal_mm} mm`, run: () => st().selectCamera(c.id) })), sep,
     ...FOCALS.map((f) => ({ label: `${f} mm`, checked: cam.focal_mm === f, run: () => st().updateCamera(cam.id, { focal_mm: f }) })), sep,
-    { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.view.pip', checked: pip }, { cmd: 'stage.guides', checked: guides }]
+    { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.middle' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.view.pip', checked: pip }, { cmd: 'stage.guides', checked: guides }]
   return (
     <div className="cam-pill" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <button type="button" className={`cam-pill-main${through ? ' active' : ''}`} aria-pressed={through} onClick={() => runCommand(through ? 'stage.view.free' : 'stage.view.camera')}
@@ -1621,7 +1623,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     })
     engineRef.current = engine
     viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which)
-    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
+    viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
     useStage.setState({ passRenderer: (cam, w, h) => { const s = st(); if (s.current) engine.sync(sampleDoc(s.current, s.frame)); return engine.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // U5: the document at the playhead, its blocks evaluated sequenceRenderer: (fr, w, h, kind, restore, on, depth) => engine.renderSequence(fr, w, h, kind, restore, on, depth), depthRanger: (fr, restore) => engine.depthRangeOf(fr, restore),
       plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => engine.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage) })   // ST3 / ST4, D111; D132: coverage
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
@@ -1633,7 +1635,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
     ro.observe(host)
     engine.start()
-    return () => { ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.frame = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }); useStage.setState({ passRenderer: null, sequenceRenderer: null, depthRanger: null, plateProjector: null }) }
+    return () => { ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }); useStage.setState({ passRenderer: null, sequenceRenderer: null, depthRanger: null, plateProjector: null }) }
   }, [])
   useEffect(() => { const e = engineRef.current; if (!e) return; if (active) e.start(); else e.stop() }, [active])
   const frame = useStage((s) => s.frame)
@@ -1876,9 +1878,16 @@ export function Stage() {
 
 /** D270 (proto04_world PW0): the entity's 3D view in World › Clay's Set, Model and Figure tabs — the bench stage drawn as a look: the
  *  viewport alone (orbit, frame, the camera pill), no edit strip and no timeline; the bench's own things are set from WorldLook's fold. */
-export function StageLook() {
+export function StageLook({ within = false }: { within?: boolean }) {
   const project = useSession((s) => s.project)
   const current = useStage((s) => s.current)
+  const id = current?.id
+  useEffect(() => {                                                          // D279: from inside — the free view starts at the camera, turning half a metre ahead of it
+    const c = within ? st().activeCamera() : null
+    if (!c) return
+    const d = c.target.map((x, i) => x - c.pos[i]), n = Math.hypot(...d) || 1
+    viewport.freeTo?.(c.pos, c.pos.map((x, i) => x + (d[i] / n) * 0.5))
+  }, [within, id])
   if (!project?.open || !current) return <div className="w-empty">Opening the 3D view…</div>
   return <div className="stage-col stage-look" data-testid="stage-look"><Viewport look /></div>
 }

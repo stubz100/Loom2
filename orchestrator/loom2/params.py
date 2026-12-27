@@ -45,6 +45,7 @@ ALLOW: dict[str, str] = {
     "LayerPass.prompt_text": "RS6f — the Passes form's `words` (PassBody.words; blank: the pass's own sentence, shown as the field's placeholder)",
     "T2I.style_text": "the Look's words, stamped by the server from style_id at submit (D85) — the author picks the style",
     "ImageToSet.model_id": "one model reads a picture's depth (MoGe-2): the fit's form shows its tile from /capabilities.set; nothing to pick",
+    "ImageToSet.pano": "D279 — a panorama's depth settings: its own form on the place (/capabilities.params.pano_depth), kept on its version",
     "T2I.size_policy": "how a size off the model's grid is snapped — the panel shows the snapped size (T8), the policy is the server's",
     "I2V.size_policy": "as T2I's",
     "Segment.seeds": "segmentation is deterministic — the field exists for the queue's batch seam",
@@ -143,11 +144,14 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .shell_rig import SHELL_WEIGHTS, ShellRig
     from .story import AnimTestSettings, FitSettings, GuideSettings, SetRun
     from .surface_paint import SurfacePaint
+    from .panorama import PanoStand
+    from .recipes import PanoDepth, PanoRun
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
             "set_run": (SetRun, None), "anim_test": (AnimTestSettings, None), "pass": (PassBody, None), "render_settings": (RenderSettings, None),
             "body_fit": (FitSettings, None),                           # D232: the body fit's run form
             "guide": (GuideSettings, None), "shell_rig": (ShellRig, SHELL_WEIGHTS),   # D234: the guide's and the shell weights' racks
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
+            "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes
             "edit_calc": (EditCalc, None)}                            # D237: Edit's retouch calculation
 

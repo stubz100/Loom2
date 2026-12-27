@@ -147,6 +147,19 @@ class FakeComfy:
             frames = [f for f in c.decode(video=0)]
         return (frames[0].width, frames[0].height, len(frames)) if frames else None
 
+    def _panorama(self, graph: dict) -> tuple[int, int] | None:
+        """D279: a graph painting a 2:1 panorama — an empty latent twice as wide as high, or a masked canvas of that shape — its size, else None."""
+        for n in graph.values():
+            i = n.get("inputs", {})
+            if str(n.get("class_type", "")).startswith("Empty") and i.get("width") and i.get("width") == 2 * (i.get("height") or 0):
+                return int(i["width"]), int(i["height"])
+        if any(n.get("class_type") == "SetLatentNoiseMask" for n in graph.values()):
+            data = self.uploaded(graph_image_name(graph) or "")
+            if data:
+                with Image.open(io.BytesIO(data[-1])) as im:
+                    return im.size if im.width == 2 * im.height else None
+        return None
+
     def _loaded_video(self, graph: dict) -> tuple[int, int, int] | None:
         """D118: a graph that VAE-encodes a LoadVideo (the layer passes) — the uploaded video's size and frame count, else None."""
         if not any(n.get("class_type") in ("VAEEncode", "WanVaceToVideo", "SDPoseDrawKeypoints") for n in graph.values()):   # D207: VACE encodes its control video itself; D208: the take's pose drawn
@@ -189,6 +202,8 @@ class FakeComfy:
             w, h, count = sam_video
         elif (loaded := self._loaded_video(graph)):              # D118 (AE4a): a pass over an uploaded clip answers one frame per frame
             w, h, count = loaded
+        elif (allround := self._panorama(graph)):                # D279: a picture all round comes as wide as it was asked for
+            (w, h), count = allround, 1
         else:
             (w, h), count = self._output_size(), 1
         out_dir = self.output_dir / subfolder if subfolder else self.output_dir
@@ -215,7 +230,8 @@ class FakeComfy:
             gdir = self.output_dir / gsub if gsub else self.output_dir
             gdir.mkdir(parents=True, exist_ok=True)
             gname = f"{gbase}_{sum(1 for p in gdir.glob(f'{gbase}_*.glb')) + 1:05d}_.glb"
-            (gdir / gname).write_bytes((self.glb_for(graph) if self.glb_for else None) or minimal_glb())
+            (gdir / gname).write_bytes((self.glb_for(graph) if self.glb_for else None)
+                                         or (room_glb() if any(n.get("class_type") == "MoGePanoramaInference" for n in graph.values()) else minimal_glb()))
             outputs[save3d] = {"3d": [{"filename": gname, "subfolder": gsub, "type": "output"}]}
         save_audio = next((k for k, n in graph.items() if n.get("class_type") == "SaveAudio"), None)
         if save_audio:                                                  # D193: H3's sound — a stereo FLAC as long as the frames at 24 fps
@@ -423,6 +439,35 @@ def minimal_glb() -> bytes:
     js += b" " * ((4 - len(js) % 4) % 4)
     binc = positions + b"\x00" * ((4 - len(positions) % 4) % 4)
     body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binc), 0x004E4942) + binc
+    return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
+
+
+def room_glb(w: int = 48, h: int = 24, drop: float = 0.8, radius: float = 2.0, top: float = 1.4) -> bytes:
+    """What MoGePanoramaInference + MoGePointMapToMesh give for a round room seen from inside (D279): a grid over the panorama, its first and
+    last column at the picture's edges and not joined; the picture's middle at −Z, its right at +X (the node's own turn to glTF)."""
+    import struct
+
+    import numpy as np
+    u, v = np.meshgrid(np.arange(w) / (w - 1), np.arange(h) / (h - 1))
+    th, ph = (1 - (u * (w - 1) + 0.5) / w) * 2 * np.pi, (v * (h - 1) + 0.5) / h * np.pi
+    x, y, z = np.sin(ph) * np.sin(th), np.cos(ph), np.sin(ph) * np.cos(th)
+    side = radius / np.maximum(np.sin(ph), 1e-6)
+    r = np.minimum(side, np.where(y < 0, drop / np.maximum(-y, 1e-6), top / np.maximum(y, 1e-6)))
+    pos = np.stack([x * r, y * r, z * r], -1).reshape(-1, 3).astype("<f4")
+    uv = np.stack([u, v], -1).reshape(-1, 2).astype("<f4")
+    k = np.arange(w * h).reshape(h, w)
+    a, b, c, d = k[:-1, :-1].ravel(), k[:-1, 1:].ravel(), k[1:, 1:].ravel(), k[1:, :-1].ravel()
+    idx = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)]).astype("<u4")
+    parts = [pos.tobytes(), uv.tobytes(), idx.tobytes()]
+    offs = [0, len(parts[0]), len(parts[0]) + len(parts[1])]
+    doc = {"asset": {"version": "2.0", "generator": "loom2 fake engine"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+           "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "TEXCOORD_0": 1}, "indices": 2}]}], "buffers": [{"byteLength": sum(map(len, parts))}],
+           "bufferViews": [{"buffer": 0, "byteOffset": o, "byteLength": len(q)} for o, q in zip(offs, parts)],
+           "accessors": [{"bufferView": 0, "componentType": 5126, "count": w * h, "type": "VEC3", "min": pos.min(0).tolist(), "max": pos.max(0).tolist()},
+                         {"bufferView": 1, "componentType": 5126, "count": w * h, "type": "VEC2"}, {"bufferView": 2, "componentType": 5125, "count": int(idx.size), "type": "SCALAR"}]}
+    js = json.dumps(doc).encode()
+    js += b" " * (-len(js) % 4)
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", sum(map(len, parts)), 0x004E4942) + b"".join(parts)
     return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
 
 

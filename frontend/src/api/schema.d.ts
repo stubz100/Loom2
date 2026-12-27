@@ -4870,6 +4870,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/panorama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Panorama Put */
+        put: operations["panorama_put_story_profiles__pid__versions__vid__panorama_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/panorama/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Panorama Run
+         * @description One step's job with the settings the place keeps for it.
+         */
+        post: operations["panorama_run_story_profiles__pid__versions__vid__panorama_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/panorama/stand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Panorama Stand
+         * @description The surface stood in the place as one of its pieces, by the settings the place keeps (*Stand it*): laid again where its piece is, else
+         *     added. A piece the author moved keeps nothing of the move — its place is the settings'.
+         */
+        post: operations["panorama_stand_story_profiles__pid__versions__vid__panorama_stand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/panorama/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Panorama Turn
+         * @description The panorama turned so that `heading_deg` comes to its middle: a new picture beside it, the place's now. No GPU.
+         */
+        post: operations["panorama_turn_story_profiles__pid__versions__vid__panorama_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/profiles/{pid}/versions/{vid}/parts/{part}/fit": {
         parameters: {
             query?: never;
@@ -7951,6 +8029,10 @@ export interface components {
             /** Models */
             models: {
                 [key: string]: components["schemas"]["ImageModelCaps"];
+            };
+            /** Panorama */
+            panorama?: {
+                [key: string]: unknown;
             };
             /** Params */
             params?: {
@@ -16276,6 +16358,451 @@ export interface components {
              */
             part?: "cast";
         };
+        /** PanoAsk */
+        PanoAsk: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "words" | "around" | "seam" | "depth" | "lens";
+        };
+        /**
+         * PanoDepth
+         * @description D279: how a panorama's depth is read (`MoGePanoramaInference`: twelve flat views, merged) and made into a surface.
+         */
+        "PanoDepth-Input": {
+            /**
+             * Batch Size
+             * @description How many views are read together: fewer take less memory.
+             * @default 4
+             */
+            batch_size?: number;
+            /**
+             * Cut At
+             * @description Cut only: the jump in depth that tears, as a share of the distance. Smaller tears more.
+             * @default 0.04
+             */
+            cut_at?: number;
+            /**
+             * Decimation
+             * @description Every n-th point of the depth map is kept. 1 is the finest and heaviest.
+             * @default 2
+             */
+            decimation?: number;
+            /**
+             * Merge Resolution
+             * @description The merged depth map's width: finer surfaces, and slower. E-W1 measured 1920 (23–53 s).
+             * @default 1920
+             */
+            merge_resolution?: number;
+            /**
+             * Refine Steps
+             * @description Extra passes over the depth; only a MoGe-3 model uses them.
+             * @default 0
+             */
+            refine_steps?: number;
+            /**
+             * Relief
+             * @description How the depth becomes a surface. A sheet closes all round and smears behind what stands in front; cut tears there and leaves gaps.
+             * @default sheet
+             * @enum {string}
+             */
+            relief?: "cut" | "sheet";
+            /**
+             * Resolution Level
+             * @description How finely each view is read: 0 the fastest, 9 the finest.
+             * @default 9
+             */
+            resolution_level?: number;
+            /**
+             * Split Resolution
+             * @description The size of each of the twelve flat views the depth is read from.
+             * @default 512
+             */
+            split_resolution?: number;
+        };
+        /**
+         * PanoDepth
+         * @description D279: how a panorama's depth is read (`MoGePanoramaInference`: twelve flat views, merged) and made into a surface.
+         */
+        "PanoDepth-Output": {
+            /**
+             * Batch Size
+             * @description How many views are read together: fewer take less memory.
+             * @default 4
+             */
+            batch_size: number;
+            /**
+             * Cut At
+             * @description Cut only: the jump in depth that tears, as a share of the distance. Smaller tears more.
+             * @default 0.04
+             */
+            cut_at: number;
+            /**
+             * Decimation
+             * @description Every n-th point of the depth map is kept. 1 is the finest and heaviest.
+             * @default 2
+             */
+            decimation: number;
+            /**
+             * Merge Resolution
+             * @description The merged depth map's width: finer surfaces, and slower. E-W1 measured 1920 (23–53 s).
+             * @default 1920
+             */
+            merge_resolution: number;
+            /**
+             * Refine Steps
+             * @description Extra passes over the depth; only a MoGe-3 model uses them.
+             * @default 0
+             */
+            refine_steps: number;
+            /**
+             * Relief
+             * @description How the depth becomes a surface. A sheet closes all round and smears behind what stands in front; cut tears there and leaves gaps.
+             * @default sheet
+             * @enum {string}
+             */
+            relief: "cut" | "sheet";
+            /**
+             * Resolution Level
+             * @description How finely each view is read: 0 the fastest, 9 the finest.
+             * @default 9
+             */
+            resolution_level: number;
+            /**
+             * Split Resolution
+             * @description The size of each of the twelve flat views the depth is read from.
+             * @default 512
+             */
+            split_resolution: number;
+        };
+        /**
+         * PanoPatch
+         * @description What the author changed: only what is named is written (an id sent as null is cleared), so a landing between two edits stays.
+         */
+        PanoPatch: {
+            around?: components["schemas"]["PanoRun-Input"] | null;
+            depth?: components["schemas"]["PanoDepth-Input"] | null;
+            /** Photo Asset Id */
+            photo_asset_id?: string | null;
+            /** Picture Asset Id */
+            picture_asset_id?: string | null;
+            seam?: components["schemas"]["PanoRun-Input"] | null;
+            stand?: components["schemas"]["PanoStand-Input"] | null;
+            words?: components["schemas"]["PanoRun-Input"] | null;
+        };
+        /** PanoQueued */
+        PanoQueued: {
+            /** Job Id */
+            job_id: string;
+            /** Step */
+            step: string;
+        };
+        /**
+         * PanoRun
+         * @description D279: one step's settings as the place keeps them (`PlacePano.words`, `.around`, `.seam`).
+         */
+        "PanoRun-Input": {
+            /**
+             * Band At Deg
+             * @description Where the painted band stands: 180 is the join of the picture's two ends, 0 its middle. Drag the picture and take what is in its middle.
+             * @default 180
+             */
+            band_at_deg?: number;
+            /**
+             * Band Px
+             * @description The band's width, in pixels of the painted picture.
+             * @default 192
+             */
+            band_px?: number;
+            /**
+             * Band Soft Px
+             * @description The band fades into the picture over about twice this many pixels.
+             * @default 24
+             */
+            band_soft_px?: number;
+            /**
+             * Cfg
+             * @description Classifier-free guidance. 0: the model's own; fixed on a distilled model.
+             */
+            cfg?: number | null;
+            /**
+             * Edge Px
+             * @description The photograph fades into what is painted round it over about twice this many pixels, inside its own edge.
+             * @default 12
+             */
+            edge_px?: number;
+            /**
+             * Heading Deg
+             * @description Where the photograph is laid round the circle: 0 is the middle of the picture, 90 to the right.
+             * @default 0
+             */
+            heading_deg?: number;
+            /**
+             * Lead
+             * @description What the model is told, with the words in place of {words}. The 360° LoRA was taught with this opening: without it the picture is an ordinary wide one.
+             * @default Equirectangular 360 panorama, {words}
+             */
+            lead?: string;
+            /**
+             * Lens Deg
+             * @description The photograph's horizontal field of view: how wide a part of the circle it takes. 0: not known yet — type it, or read it from the photograph with its button.
+             */
+            lens_deg?: number | null;
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Model Id
+             * @description The model that paints; none picked: the step's own default.
+             */
+            model_id?: string | null;
+            /**
+             * Negative
+             * @description What to keep out — only a model with true CFG reads it (Klein 9B base).
+             * @default
+             */
+            negative?: string;
+            /**
+             * Pano Strength
+             * @description How strongly the 360° LoRA bends the picture into one that closes on itself. 1 is its measured strength; 0 leaves it out.
+             * @default 1
+             */
+            pano_strength?: number;
+            /**
+             * Prompt Text
+             * @description What the picture shows. Blank: the place's own words, as they read in the field. For the seam, name what the band shows (a wall of shelves running on), not the whole place.
+             * @default
+             */
+            prompt_text?: string;
+            /**
+             * Ref Max Px
+             * @default 1024
+             */
+            ref_max_px?: number;
+            /** Refs */
+            refs?: components["schemas"]["RefImage"][];
+            /**
+             * Sampler
+             * @description The sampler. Blank: the model's own.
+             */
+            sampler?: string | null;
+            /**
+             * Scheduler
+             * @description The scheduler. Blank: the model's own.
+             */
+            scheduler?: string | null;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings make the same picture.
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Source Ref
+             * @description The model also looks at the picture it paints on. Round a photograph it keeps the light and the materials; on a seam it tends to copy the join it should cover.
+             * @default false
+             */
+            source_ref?: boolean;
+            /**
+             * Steps
+             * @description The sampling steps. 0: the model's own. A distilled model's are fixed. Round a photograph 4 steps hang it on a wall like a painting; 20 on the base model continue it.
+             */
+            steps?: number | null;
+            /** Te Device */
+            te_device?: string | null;
+            /** Te Id */
+            te_id?: string | null;
+            /**
+             * Tilt Deg
+             * @description How far up (+) or down (−) the photograph's camera looked: its horizon belongs on the picture's middle line.
+             * @default 0
+             */
+            tilt_deg?: number;
+            /**
+             * Width
+             * @description The picture's width; its height is half of it. 2048 is what the LoRA was made at. A seam in a larger picture is painted at this width and laid back in the band alone.
+             * @default 2048
+             */
+            width?: number;
+        };
+        /**
+         * PanoRun
+         * @description D279: one step's settings as the place keeps them (`PlacePano.words`, `.around`, `.seam`).
+         */
+        "PanoRun-Output": {
+            /**
+             * Band At Deg
+             * @description Where the painted band stands: 180 is the join of the picture's two ends, 0 its middle. Drag the picture and take what is in its middle.
+             * @default 180
+             */
+            band_at_deg: number;
+            /**
+             * Band Px
+             * @description The band's width, in pixels of the painted picture.
+             * @default 192
+             */
+            band_px: number;
+            /**
+             * Band Soft Px
+             * @description The band fades into the picture over about twice this many pixels.
+             * @default 24
+             */
+            band_soft_px: number;
+            /**
+             * Cfg
+             * @description Classifier-free guidance. 0: the model's own; fixed on a distilled model.
+             */
+            cfg: number | null;
+            /**
+             * Edge Px
+             * @description The photograph fades into what is painted round it over about twice this many pixels, inside its own edge.
+             * @default 12
+             */
+            edge_px: number;
+            /**
+             * Heading Deg
+             * @description Where the photograph is laid round the circle: 0 is the middle of the picture, 90 to the right.
+             * @default 0
+             */
+            heading_deg: number;
+            /**
+             * Lead
+             * @description What the model is told, with the words in place of {words}. The 360° LoRA was taught with this opening: without it the picture is an ordinary wide one.
+             * @default Equirectangular 360 panorama, {words}
+             */
+            lead: string;
+            /**
+             * Lens Deg
+             * @description The photograph's horizontal field of view: how wide a part of the circle it takes. 0: not known yet — type it, or read it from the photograph with its button.
+             */
+            lens_deg: number | null;
+            /** Loras */
+            loras: components["schemas"]["LoraRef"][];
+            /**
+             * Model Id
+             * @description The model that paints; none picked: the step's own default.
+             */
+            model_id: string | null;
+            /**
+             * Negative
+             * @description What to keep out — only a model with true CFG reads it (Klein 9B base).
+             * @default
+             */
+            negative: string;
+            /**
+             * Pano Strength
+             * @description How strongly the 360° LoRA bends the picture into one that closes on itself. 1 is its measured strength; 0 leaves it out.
+             * @default 1
+             */
+            pano_strength: number;
+            /**
+             * Prompt Text
+             * @description What the picture shows. Blank: the place's own words, as they read in the field. For the seam, name what the band shows (a wall of shelves running on), not the whole place.
+             * @default
+             */
+            prompt_text: string;
+            /**
+             * Ref Max Px
+             * @default 1024
+             */
+            ref_max_px: number;
+            /** Refs */
+            refs: components["schemas"]["RefImage"][];
+            /**
+             * Sampler
+             * @description The sampler. Blank: the model's own.
+             */
+            sampler: string | null;
+            /**
+             * Scheduler
+             * @description The scheduler. Blank: the model's own.
+             */
+            scheduler: string | null;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings make the same picture.
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Source Ref
+             * @description The model also looks at the picture it paints on. Round a photograph it keeps the light and the materials; on a seam it tends to copy the join it should cover.
+             * @default false
+             */
+            source_ref: boolean;
+            /**
+             * Steps
+             * @description The sampling steps. 0: the model's own. A distilled model's are fixed. Round a photograph 4 steps hang it on a wall like a painting; 20 on the base model continue it.
+             */
+            steps: number | null;
+            /** Te Device */
+            te_device: string | null;
+            /** Te Id */
+            te_id: string | null;
+            /**
+             * Tilt Deg
+             * @description How far up (+) or down (−) the photograph's camera looked: its horizon belongs on the picture's middle line.
+             * @default 0
+             */
+            tilt_deg: number;
+            /**
+             * Width
+             * @description The picture's width; its height is half of it. 2048 is what the LoRA was made at. A seam in a larger picture is painted at this width and laid back in the band alone.
+             * @default 2048
+             */
+            width: number;
+        };
+        /**
+         * PanoStand
+         * @description D279: how the surface stands in the place.
+         */
+        "PanoStand-Input": {
+            /**
+             * Eye M
+             * @description How high the panorama's camera stood over its ground. The surface has no size of its own: it is scaled so that the ground lies this far under the eye.
+             * @default 1.6
+             */
+            eye_m?: number;
+            /**
+             * Scale
+             * @description The surface's scale. 0: from the eye height and the ground read; type one when no ground was read (a view from a roof, open water).
+             */
+            scale?: number | null;
+            /**
+             * Turn Deg
+             * @description 0: the picture's middle lies ahead (−Z, where a new scene's camera looks). The surface is turned by this much to the right.
+             * @default 0
+             */
+            turn_deg?: number;
+        };
+        /**
+         * PanoStand
+         * @description D279: how the surface stands in the place.
+         */
+        "PanoStand-Output": {
+            /**
+             * Eye M
+             * @description How high the panorama's camera stood over its ground. The surface has no size of its own: it is scaled so that the ground lies this far under the eye.
+             * @default 1.6
+             */
+            eye_m: number;
+            /**
+             * Scale
+             * @description The surface's scale. 0: from the eye height and the ground read; type one when no ground was read (a view from a roof, open water).
+             */
+            scale: number | null;
+            /**
+             * Turn Deg
+             * @description 0: the picture's middle lies ahead (−Z, where a new scene's camera looks). The surface is turned by this much to the right.
+             * @default 0
+             */
+            turn_deg: number;
+        };
+        /** PanoTurn */
+        PanoTurn: {
+            /** Heading Deg */
+            heading_deg: number;
+        };
         /**
          * ParamCaps
          * @description K1 (D210, proto03 11): one parameter as a run form draws it — `params.Param`.
@@ -16687,6 +17214,29 @@ export interface components {
             layer: string;
             /** W */
             w: number;
+        };
+        /**
+         * PlacePano
+         * @description A place version's panorama: what it is made of and each step's settings. The pictures are Bin things (none of them is the place's until
+         *     it is stood): `photo_asset_id` the photograph painted round, `picture_asset_id` the panorama the seam, the turn and the depth work on,
+         *     `relief_asset_id` its surface and `relief_from` the panorama it was read from (another picture marks it stale), `piece_id` where it stands.
+         */
+        PlacePano: {
+            around: components["schemas"]["PanoRun-Output"];
+            depth: components["schemas"]["PanoDepth-Output"];
+            /** Photo Asset Id */
+            photo_asset_id: string | null;
+            /** Picture Asset Id */
+            picture_asset_id: string | null;
+            /** Piece Id */
+            piece_id: string | null;
+            /** Relief Asset Id */
+            relief_asset_id: string | null;
+            /** Relief From */
+            relief_from: string | null;
+            seam: components["schemas"]["PanoRun-Output"];
+            stand: components["schemas"]["PanoStand-Output"];
+            words: components["schemas"]["PanoRun-Output"];
         };
         /** PlacePiecesBody */
         PlacePiecesBody: {
@@ -17665,6 +18215,7 @@ export interface components {
              * @default
              */
             outfit: string;
+            pano: components["schemas"]["PlacePano"] | null;
             /** Pieces */
             pieces: components["schemas"]["StageObject-Output"][];
             place_set: components["schemas"]["PlaceSet-Output"] | null;
@@ -18276,6 +18827,10 @@ export interface components {
              * @default false
              */
             multishot?: boolean;
+            /** Panorama Lora */
+            panorama_lora?: string | null;
+            /** Panorama Seconds */
+            panorama_seconds?: number | null;
             /** Reangle */
             reangle?: string | null;
             /**
@@ -33466,6 +34021,146 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MouthPick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panorama_put_story_profiles__pid__versions__vid__panorama_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanoPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panorama_run_story_profiles__pid__versions__vid__panorama_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanoAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanoQueued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panorama_stand_story_profiles__pid__versions__vid__panorama_stand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panorama_turn_story_profiles__pid__versions__vid__panorama_turn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanoTurn"];
             };
         };
         responses: {

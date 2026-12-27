@@ -265,6 +265,10 @@ ROSTER: list[RosterEntry] = [
     RosterEntry(id="refcontrol-v2-poses", name="refcontrol_v2_poses.safetensors", folder="loras", family="klein", role="lora",
                 repo="thedeoxen/refcontrol-FLUX.2-klein-9B-reference-pose-lora", file="refcontrol_v2_poses.safetensors", license="apache-2.0",
                 variants=["full"], approx_gb=0.17, note="E10 (D78): 'apply pose from image 1 with reference from image 2', strength 0.9 — PCK 0.86 at ≈ 74 s", base="klein-9b", preset="stage"),
+    # ---- a place all round (D277, D279; E-W1): the 360° LoRA for Klein 9B and its base — full only, as its base is ----
+    RosterEntry(id="klein-360-panorama", name="flux-2-klein-9b-360-panorama-lora.safetensors", folder="loras", family="klein", role="lora",
+                repo="crafiq/flux-2-klein-9b-360-panorama-lora", file="flux-2-klein-9b-360-panorama-lora.safetensors", license="apache-2.0",
+                variants=["full"], approx_gb=0.33, note="E-W1 (2026-12-26): a 2:1 picture that closes on itself, from words in 4 steps or round a kept photograph in 20", base="klein-9b", preset="panorama"),
     # ---- wave CR (D89, .docs/creative_image/04 §3): creative t2i / i2i. Krea 2's VAE is `qwen-image-vae` and Z-Image's encoder `qwen3-4b`
     #      (the same files, sha256-checked 2026-10-15); the FLUX.1 ae serves Z-Image and Chroma. Krea 2's licence: commercial use under
     #      USD 1 M revenue, content filters are the deployer's duty — the author's, recorded here (no filter in loom2, D89) ----

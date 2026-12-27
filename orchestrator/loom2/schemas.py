@@ -509,6 +509,7 @@ class Capabilities(Open):
     stage: StageCaps                               # P13 ST3 (D78)
     mesh: MeshCaps                                 # P18 (D84)
     set: dict[str, Any] = Field(default_factory=dict)   # RS2b (G2): the fit's model and the loop's models, for the set's run forms' tiles
+    panorama: dict[str, Any] = Field(default_factory=dict)   # D279: a place all round — the models that paint one, each step's default and settings, the depth's model
     story: StoryCaps | None = None                # 17 (D85): the Cast tab's Expand model and presets
     train: TrainCaps | None = None                # 18 (D86): the LoRA trainer's bases and ranges
     voice: VoiceCaps | None = None                # 19 (D87) CN2: the TTS tiers, their voices and languages

@@ -25,7 +25,8 @@ describe('RS1: the place', () => {
   it('a character has Figure · Skeleton · Poses; a prop Model; a place Set — no Bench tab (D270: each draws its thing in 3D)', () => {
     expect(CLAY_TABS.character.map((t) => `${t.id}:${t.label}`)).toEqual(['build:Figure', 'skeleton:Skeleton', 'poses:Poses'])
     expect(CLAY_TABS.prop.map((t) => t.label)).toEqual(['Model'])
-    expect(CLAY_TABS.place.map((t) => t.label)).toEqual(['Set'])
+    expect(CLAY_TABS.place.map((t) => t.label)).toEqual(['Set', 'All round'])                                 // D279
+    expect(placeOfHash('#world/place/prf_2/v1/clay/round')).toMatchObject({ clay: 'round' })
     expect(placeOfHash('#world/place/prf_2/v1/clay/bench')).toMatchObject({ clay: 'build' })                 // an old Bench link: the 3D view
   })
   it('a character always stands on a bench; a prop with its model; a place with its set', () => {

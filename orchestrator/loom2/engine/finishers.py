@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import ideas, place_sets, place_things, surface_paint
+from .. import ideas, panorama, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -885,6 +885,19 @@ class SetFinisher:
         depth = next((p for p in paths if p.suffix.lower() == ".png" and "_depth" in p.name and p.is_file()), None)
         if glb is None:
             raise ValueError("the engine finished but produced no relief (no .glb among its outputs)")
+        if job.origin and job.origin.surface == panorama.PANO_LENS_SURFACE:                     # D279: only the photograph's lens was asked for
+            lens = await asyncio.to_thread(lens_of_glb, glb)
+            for x in (glb, depth):
+                if x is not None:
+                    x.unlink(missing_ok=True)
+            if not lens:
+                raise ValueError("the photograph's lens could not be read: type it")
+            job.result["lens_deg"] = lens["fov_x"]
+            await asyncio.to_thread(panorama.lens_landed, q, job, float(lens["fov_x"]))
+            return
+        if recipe.pano is not None:                                                             # D279: a panorama's surface, closed all round
+            await self._all_round(job, recipe, glb, sub, q)
+            return
         lens = await asyncio.to_thread(lens_of_glb, glb)
         job.log_tail.append(f"the relief: {lens['vertices']} vertices, {lens['faces']} faces, lens {lens['fov_x']}×{lens['fov_y']}°, the floor {lens['y_floor']} m under the camera, "
                             f"median depth {lens['depth_median']} m" if lens else "the relief carries no UVs — the lens is not read from it")
@@ -927,6 +940,24 @@ class SetFinisher:
             job.result["level"] = obj.level
             job.log_tail.append(f"laid level: pitched {obj.level['pitch_deg']}°, turned {obj.level['roll_deg']}° sideways" if obj.level
                                 else "not laid level (too little floor in the picture, or too steep a one)")
+
+
+    async def _all_round(self, job: JobRecord, recipe: ImageToSet, glb: Path, sub: Submission, q: JobQueue) -> None:
+        q.progress(job, "closing the surface")
+        relief = await asyncio.to_thread(panorama.surface_of, glb, recipe.pano)
+        job.log_tail.append(f"all round: {relief['vertices']} vertices, {'closed' if relief['closed'] else 'open where its ends meet'}, "
+                            + (f"the ground {relief['drop']} under the eye in its own unit, {relief['slope_deg']}° off level" if relief.get("drop") else "no ground read under the eye"))
+        rec = await asyncio.to_thread(q.catalogue.ingest_file, glb, kind="mesh", move=True, job_id=job.id, batch_id=job.batch_id, suite="story", model_id=recipe.model_id, seed=job.seed,
+                                      prompt_text=None, params=sub.compiled.summary | {"recipe": recipe.model_dump(), "format": "glb", "relief": relief},
+                                      timings={"wall_s": q.wall_s(), "node_s": job.node_times}, compiled_graph_hash=sub.compiled.graph_hash, variant=job.variant,
+                                      parents=[recipe.asset_id], lineage_kind="image-to-set", origin=job.origin)
+        pic = q.catalogue.get(recipe.asset_id)
+        if pic is not None:                                                                     # its thumbnail: the panorama itself
+            rec = await asyncio.to_thread(q.catalogue.make_thumbs, rec, q.catalogue.abs_path(pic))
+        q.hub.broadcast("asset.created", rec.model_dump())
+        job.result["asset_ids"], job.result["relief"] = [rec.id], relief
+        if job.origin and job.origin.surface == panorama.PANO_DEPTH_SURFACE:
+            await asyncio.to_thread(panorama.landed, q, job, relief_asset_id=rec.id, relief_from=recipe.asset_id)
 
 
 def _prop_model_result(q: JobQueue, job: JobRecord, asset_id: str) -> None:
@@ -1742,6 +1773,46 @@ def _clip_matte(q: JobQueue, clip_id: str, paths: list[Path]) -> Any:
     return rec
 
 
+class PanoramaFinisher:
+    """D279: a panorama lands — what is kept laid back over what was painted, one Bin picture (lineage `panorama`) among the place's
+    candidates, and the place's current one."""
+    frees_cache = False
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: Panorama, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        src = output_path(q, files[0])
+        if not src.is_file():
+            raise ValueError(f"missing output {src}")
+
+        def lay() -> tuple[Path, float]:
+            with Image.open(src) as im:
+                got = np.asarray(im.convert("RGB"), np.float32)
+            out = panorama.finished(recipe, got, sub.inputs)
+            if out is not got:
+                Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(src, "PNG")
+            return src, panorama.closes(out)
+        q.progress(job, "laying the kept picture back")
+        path, closes = await asyncio.to_thread(lay)
+        rec = await asyncio.to_thread(q.catalogue.ingest_file, path, kind="image", move=True, job_id=job.id, batch_id=job.batch_id, suite="story", model_id=recipe.model_id, seed=job.seed,
+                                      prompt_text=sub.compiled.serialized_prompt, params=sub.compiled.summary | {"recipe": recipe.model_dump(), "all_round": True, "closes": closes},
+                                      timings={"wall_s": q.wall_s(), "node_s": job.node_times}, compiled_graph_hash=sub.compiled.graph_hash, variant=job.variant,
+                                      parents=[recipe.asset_id] if recipe.asset_id else [], lineage_kind=panorama.LINEAGE, origin=job.origin)
+        q.hub.broadcast("asset.created", rec.model_dump())
+        rec = await asyncio.to_thread(q.catalogue.make_thumbs, rec)
+        q.hub.broadcast("asset.updated", rec.model_dump())
+        job.result["asset_ids"] = [rec.id]
+        job.result["closes"] = closes
+        place = (job.origin.payload or {}).get("group_id") if job.origin else None
+        if isinstance(place, str) and q.groups is not None and place in q.groups.groups:
+            try:
+                await asyncio.to_thread(q.groups.move, [("asset", rec.id)], place)
+                q.hub.broadcast("group.changed", {"ids": [place]})
+            except Exception as e:  # noqa: BLE001 — a locked or deleted page: the picture stays where the Bin puts it
+                job.log_tail.append(f"not placed on {place}: {e}")
+        if job.origin and job.origin.surface == panorama.PANO_SURFACE:
+            await asyncio.to_thread(panorama.landed, q, job, picture_asset_id=rec.id)
+
+
 def finisher_for(recipe: AnyRecipe) -> Finisher:
     if isinstance(recipe, LayerPass):
         return LayerPassFinisher()
@@ -1751,6 +1822,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return KeypointsFinisher()
     if isinstance(recipe, ImageToSet):
         return SetFinisher()
+    if isinstance(recipe, Panorama):
+        return PanoramaFinisher()
     if isinstance(recipe, ImageToMesh):
         return MeshFinisher()
     if isinstance(recipe, I2V):

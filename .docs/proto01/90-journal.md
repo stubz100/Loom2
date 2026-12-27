@@ -21025,3 +21025,24 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - **On the committed code:** server 1256, Vitest 1059, build, lint, audits and the CSP check clean. Browser in random groups: two runs of 155 clean,
   a third stopped by hand at 94 passed. Five were asked for; the author let it go with two.
 - Open: the server test that hung once. No GPU job. D279 (a place all round) is a commit of its own, after this one.
+
+### 2026-12-27 20:01 — A place all round (D279, D277's first part): built, measured, accepted by the author
+
+- World › a place › Clay › *All round*: a picture all round from words, or painted round a photograph; the band where its ends meet painted
+  again; the picture turned; its depth read into a closed surface; the surface stood in the place at an eye height. Each its own button and form.
+- **Rig** (`scripts/d279_rig.py`, the scratch copy, 454 s, no fault, no job error):
+
+| | Bookshop, from words | Alley, round a photograph |
+| --- | --- | --- |
+| Picture | 74 s cold (mark 60 s warm) | 153 s; lens 76.2° read in 1.7 s; the photograph kept (1.0) |
+| Ends, before → after the band (20 s) | 4.86 → 1.47 | 2.31 → 1.70 |
+| Depth and surface | 60 s | 74 s |
+| Ground off its plane, as the mark was set (walls counted) | 2.4 cm | **10.5 cm, missed** (mark 5) |
+| The same with faces steeper than 45° left out | 1.6 cm | **5.3 cm, still over** |
+
+- **The ground's measure was changed after the run**: walls close by the camera reached into it. The limit stayed at 5 cm; the author took the
+  alley as it is ("5.3 is acceptable"). Its cobbles slope about 5°; *Drop to surface* stands a thing on them.
+- By eye: a scene's camera some metres off the middle sees the shelves stretched, so a camera has *Put the camera in the place's middle*. Book
+  tops smear a little; the alley's band opened onto a street its words had not meant.
+- Offline 1268, Vitest 1064, build, lint, audits clean; browser 156 of 156 in four groups (282 s). The author's own look in the app is owed.
+- Next: skies made with the picture models (D277).

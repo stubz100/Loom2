@@ -32,6 +32,7 @@ from .fsio import StateError, atomic_move, atomic_write_json, new_id, plain_name
 from .models import registry
 from .body import Body
 from .origin import JobOrigin
+from .panorama import PlacePano
 from .recipes import LoraRef
 from .stages import PlaceSet, Pose, StageObject, check_pieces
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
@@ -589,6 +590,7 @@ class ProfileVersion(BaseModel):
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4 (03 §4): a prop's height in metres — its model is scaled to it in Stage (prefilled from its words)
     place_set: PlaceSet | None = None             # CW6 (04 §2; D143): a place version's set — fitted to its set picture, baked, filled (place_sets.py)
     pieces: list[StageObject] = Field(default_factory=list, max_length=200)   # PW3 (D275): what stands with the set (or makes the place alone), each in the place's frame
+    pano: PlacePano | None = None                 # D279: a place all round — its panorama, its surface and each step's settings (panorama.py)
     derived_from: str | None = None
     from_idea: IdeaRef | None = None              # CW1 (D136 U1): the idea and variant *Keep ▶* made this version from (the idea records it too)
     created_at: str = Field(default_factory=utc_now)
@@ -3387,6 +3389,25 @@ class StoryStore(_ShotMixin, _FlowMixin):
                 v.pieces = pieces
             return self._change_version(pid, vid, apply)
 
+    def change_pano(self, pid: str, vid: str, fn: Any) -> Profile:
+        """D279: a place version's panorama record changed under the lock — `fn(pano)` returns the changed one (a landing, a setting, a pick)."""
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "place":
+                raise ValueError("only a place is made all round (D279)")
+            v.pano = PlacePano.model_validate(fn(v.pano or PlacePano()).model_dump())
+        return self._change_version(pid, vid, apply)
+
+    def stand_pano(self, pid: str, vid: str, piece: Any) -> Profile:
+        """D279: the surface stood in the place — its piece laid again where it stood, else added; the pieces and the record in one write."""
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            pano = v.pano or PlacePano()
+            old = next((o for o in v.pieces if o.id == pano.piece_id), None)
+            new = piece(old)
+            v.pieces = [new if o is old else o for o in v.pieces] if old is not None else [*v.pieces, new]
+            check_pieces(v.pieces)
+            v.pano = pano.model_copy(update={"piece_id": new.id})
+        return self._change_version(pid, vid, apply)
+
     def update_face(self, pid: str, vid: str, fid: str, **upd: Any) -> Profile:
         """CW6: one face of a place version's set changed in place (a Fill queued, landed or stopped) — read again, so the author's edits stay."""
         with _LOCK:
@@ -3596,7 +3617,7 @@ class StoryStore(_ShotMixin, _FlowMixin):
             base = f"world/{cur.cls}/{cur.id}"
             as_role(groups, g.id, home(groups, f"{base}/v{n}", {base: cur.name}), "reference")   # U2 (G1): the new version's home, its copy inside
             g = groups.groups[g.id]
-            carried = {*SHEET_FIELDS, "poses", "place_set", "pieces", *VERSION_CARRIED}                         # K (D157 Q6): the A-pose references, the fit, the shell, the model too
+            carried = {*SHEET_FIELDS, "poses", "place_set", "pieces", "pano", *VERSION_CARRIED}                         # K (D157 Q6): the A-pose references, the fit, the shell, the model too
             v = ProfileVersion.model_validate({**src.model_dump(include=carried), "id": f"v{n}", "group_id": g.id,   # D93 (B4): the sheet copied, a label of its own; AP1b: the poses fitted to its body; CW6: a place's set
                                                "hero_asset_id": g.cover_id if src.hero_asset_id else None, "derived_from": src.id})
             if v.place_set is not None and any(f.fill_job_id for f in v.place_set.faces):          # V24: a Fill running on the source stays the source's

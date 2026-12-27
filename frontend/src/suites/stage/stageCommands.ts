@@ -1,9 +1,9 @@
 // P13 / ST1 (D81): the Stage suite's verbs — every one has a mouse home (the gizmo bar, the panel, the Inspector, the viewport's
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { groundFromPicture, groundFromScene } from './groundPick'
-import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownFromLine, ArrowDownToLine, ArrowUpFromLine, CloudSun, Group, Hammer, ImageUp, MapPinPlus, Mountain, Sprout, Waypoints, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
+import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownFromLine, ArrowDownToLine, ArrowUpFromLine, CloudSun, Group, Hammer, ImageUp, LocateFixed, MapPinPlus, Mountain, Sprout, Waypoints, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
 import { castOnto, useProjection } from './project'
-import { addToPlace, makePlaceOf, placeOf, putBack, takeApart, whyNotPieces } from './placePieces'
+import { addToPlace, makePlaceOf, middleOfPlace, placeOf, putBack, takeApart, whyNotPieces } from './placePieces'
 import { facesToPaint, marked, queuePaint, runnable, type SurfacePaint } from './paint'
 import { defaultModel } from '../../store/modelCaps'
 import type { StageObject } from '../../api/types'
@@ -58,7 +58,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void
+export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
@@ -286,6 +286,11 @@ registerCommands([
   { id: 'stage.camera.add', scope: 'stage', label: 'Add camera', icon: Camera, placement: ['panel', 'context'], when: hasStage, run: () => st().addCamera() },
   { id: 'stage.camera.setFromView', scope: 'stage', label: 'Set the camera from the view', icon: Video, placement: ['panel', 'inspector', 'context'], when: () => hasStage() && !!st().activeCamera() && st().view === 'free',
     run: () => { const c = st().activeCamera(); const p = viewport.freePose?.(); if (c && p) st().updateCamera(c.id, { pos: p.pos, target: p.target }) } },
+  { id: 'stage.camera.middle', scope: 'stage', label: "Put the camera in the place's middle", icon: LocateFixed, placement: ['panel', 'inspector', 'context'],
+    hint: 'a place made all round looks right from where its picture was seen; from further off it stretches. The camera keeps the way it looks',
+    when: () => hasStage() && !!st().activeCamera() && !!middleOfPlace(st().current, st().selected), why: () => (middleOfPlace(st().current, st().selected) ? null : 'no place made all round stands in this scene'),
+    run: () => { const id = st().activeCamera()?.id, c = st().sampledDoc()?.cameras.find((x) => x.id === id), at = middleOfPlace(st().current, st().selected)   // as keyed at the playhead (K59)
+      if (c && at) st().updateCamera(c.id, { pos: at, target: c.target.map((x, i) => +(x + at[i] - c.pos[i]).toFixed(4)) }) } },
   // D125 (A3): with Animate's For chip the camera becomes that shot version's source (no second shot); its stills and clips come back by it
   { id: 'stage.camera.useForShot', scope: 'stage', label: 'Use this camera for the shot', icon: Clapperboard, placement: ['panel', 'inspector', 'context'], hint: "the shot looks through this camera — its renders, its stills and its clips (RS4b: the camera's row in the outliner says which is the shot's)",
     when: () => { const cur = st().current; const cam = st().activeCamera(); const v = forVersion(); return !!cur && !!cam && !!v && v.state === 'open' && !(v.stage_id === cur.id && v.camera_id === cam.id) },
@@ -485,7 +490,7 @@ export function viewportMenu(onObject: boolean): MenuItem[] {
 
 /** The right-click menu of a camera row (the camera is made active first). */
 export function cameraMenu(): MenuItem[] {
-  return [{ cmd: 'stage.view.camera' }, { cmd: 'stage.camera.setFromView' }, cameraShotItem(), { cmd: 'stage.trail.camera', checked: st().trail?.kind === 'camera' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.camera.delete' }]
+  return [{ cmd: 'stage.view.camera' }, { cmd: 'stage.camera.setFromView' }, { cmd: 'stage.camera.middle' }, cameraShotItem(), { cmd: 'stage.trail.camera', checked: st().trail?.kind === 'camera' }, sep, { cmd: 'stage.camera.rename' }, { cmd: 'stage.camera.add' }, sep, { cmd: 'stage.camera.delete' }]
 }
 
 export { useStage }

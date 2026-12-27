@@ -8102,3 +8102,81 @@ test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by 
   await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === id && o.ground?.n === 97 && o.ground.paths.length === 1)), { timeout: 10_000 }).toBe(true)
   expect(await jobsNaming(shot, stage)).toBe(0)                                                            // no job of this shot's or its scene's
 })
+
+test("a place all round (D279): made from words with the settings shown, painted round a photograph whose lens is typed, dragged round and its band painted, turned, its depth read and stood, seen in 3D from its middle; each tool its own button, none starting another", async ({ page }) => {
+  test.setTimeout(150_000)
+  type Pano = { photo_asset_id: string | null; picture_asset_id: string | null; relief_asset_id: string | null; relief_from: string | null; piece_id: string | null; words: { prompt_text: string; seed: number }; around: { lens_deg: number | null }; seam: { band_at_deg: number; band_px: number }; stand: { eye_m: number } }
+  type Ver = { pano: Pano | null; pieces: { id: string; preset: string; transform: { scale: number[] } }[] }
+  const place = await api<{ id: string }>('POST', '/story/profiles', { name: `Quay ${Date.now().toString(36)}`, cls: 'place' })
+  const ver = async () => (await api<{ versions: Ver[] }>('GET', `/story/profiles/${place.id}`)).versions[0]
+  const mine = async () => (await api<{ items: { origin: { ref: string | null } | null; recipe: { kind: string; step?: string; prompt_text?: string; seeds?: number[] } }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.ref === place.id)
+  await openShell(page, `world/place/${place.id}/v1/clay/round`)
+  const form = page.locator('[data-testid="place-round"]'), fold = (id: string) => page.locator(`[data-testid="round-${id}"]`)
+  await expect(page.locator('[data-testid="world-clay-tabs"] button.active')).toHaveText('All round')
+  await expect(form).toBeVisible()
+  await expect(page.locator('[data-testid="round-centre"]')).toContainText('No picture all round yet')
+  // from words: open on a place with none; its settings are the form's
+  await fold('words').locator('.round-words[data-word="prompt_text"] textarea').fill('a stone quay at dusk, fishing boats')
+  await fold('words').locator('.run-row[data-field="seed"] input').fill('41'); await page.keyboard.press('Enter')
+  await expect(fold('words').locator('.run-row[data-field="steps"] input')).toBeDisabled()                                 // the fast model's are fixed, and it says so
+  await expect.poll(async () => { const w = (await ver()).pano?.words; return `${w?.prompt_text} ${w?.seed}` }).toBe('a stone quay at dusk, fishing boats 41')
+  await fold('words').getByRole('button', { name: 'Make the picture' }).click()
+  await expect(page.locator('[data-testid="round-strip"]')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-testid="round-pictures"] .round-tile.active')).toHaveCount(1)
+  const words = (await ver()).pano!.picture_asset_id!
+  expect((await mine()).map((j) => `${j.recipe.kind} ${j.recipe.step} ${j.recipe.prompt_text} ${j.recipe.seeds}`)).toEqual(['panorama words a stone quay at dusk, fishing boats 41'])   // one job, by the settings shown
+  // round a photograph: no lens yet, so it cannot run; typed, it can
+  await fold('around').locator('summary').first().click()
+  const around = fold('around').getByRole('button', { name: 'Paint round it' })
+  await expect(around).toBeDisabled()
+  await fold('around').getByRole('button', { name: 'Photograph…' }).click()
+  await drawerHome(page, 'world/sketches')
+  await page.locator('.dock .bin .bin-grid .w-tile .b-corner').first().click()
+  await expect.poll(async () => !!(await ver()).pano?.photo_asset_id).toBe(true)
+  await expect(around).toBeDisabled()
+  await fold('around').locator('.run-row[data-field="lens_deg"] input').fill('65'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await ver()).pano?.around.lens_deg).toBe(65)
+  await around.click()
+  await expect.poll(async () => { const id = (await ver()).pano?.picture_asset_id; return !!id && id !== words }, { timeout: 30_000 }).toBe(true)
+  await expect(page.locator('[data-testid="round-pictures"] .round-tile')).toHaveCount(2)
+  // dragged: a quarter of the strip to the left brings 90° to the middle; the band taken there
+  const strip = page.locator('[data-testid="round-strip"]')
+  const b = (await strip.boundingBox())!
+  await page.mouse.move(b.x + b.width * 0.7, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width * 0.45, b.y + b.height / 2, { steps: 6 })
+  await page.mouse.up()
+  const at = Number(await strip.getAttribute('data-heading'))
+  expect(Math.abs(at - 90)).toBeLessThan(1)
+  await page.screenshot({ path: 'node_modules/.e2e/d279-round.png' })
+  await fold('seam').locator('summary').first().click()
+  await fold('seam').getByRole('button', { name: /Take the middle/ }).click()
+  await expect.poll(async () => (await ver()).pano?.seam.band_at_deg).toBe(at)
+  const before = (await ver()).pano!.picture_asset_id
+  await fold('seam').getByRole('button', { name: 'Paint the band' }).click()
+  await expect.poll(async () => (await ver()).pano?.picture_asset_id !== before, { timeout: 30_000 }).toBe(true)
+  // turned (no job), its depth read, stood
+  const n = (await mine()).length
+  await fold('turn').locator('summary').first().click()
+  await page.getByRole('slider', { name: /what stands in the middle/ }).fill('45')
+  await fold('turn').getByRole('button', { name: 'Turn it so' }).click()
+  await expect(strip).toHaveAttribute('data-heading', '0')
+  expect((await mine()).length).toBe(n)
+  const picture = (await ver()).pano!.picture_asset_id
+  await fold('stand').locator('summary').first().click()
+  await expect(fold('stand').getByRole('button', { name: 'Stand it in the place' })).toBeDisabled()                        // no surface yet
+  await fold('depth').locator('summary').first().click()
+  await fold('depth').getByRole('button', { name: 'Read its depth' }).click()
+  await expect.poll(async () => { const p = (await ver()).pano; return !!p?.relief_asset_id && p.relief_from === picture }, { timeout: 30_000 }).toBe(true)
+  await fold('stand').locator('.run-row[data-field="eye_m"] input').fill('2'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await ver()).pano?.stand.eye_m).toBe(2)
+  await fold('stand').getByRole('button', { name: 'Stand it in the place' }).click()
+  await expect.poll(async () => (await ver()).pieces.map((x) => x.preset)).toEqual(['image'])
+  const v = await ver()
+  expect(v.pieces[0].id).toBe(v.pano!.piece_id)
+  expect(v.pieces[0].transform.scale[0]).toBeCloseTo(2.5, 1)                                                              // 2 m over a ground 0.8 below the eye
+  await expect(page.locator('[data-testid="stage-look"] canvas')).toBeVisible({ timeout: 20_000 })
+  await expect.poll(async () => (await api<{ items: { purpose: string; bound: { profile_id: string } | null; cameras: { pos: number[] }[] }[] }>('GET', '/stages?purpose=bench')).items.find((s) => s.bound?.profile_id === place.id)?.cameras[0].pos.map((x) => Math.round(x * 10) / 10)).toEqual([0, 2, 0])
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/d279-stood.png' })
+})

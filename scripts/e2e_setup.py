@@ -56,7 +56,9 @@ def fake_models(root: Path) -> list[str]:
     specs += stage_models("clay")                                              # D186: the Still's card — every model the clay method may run on (dev with its Turbo LoRA)
     specs += [s for s in registry.load().values() if s.recipes.detail]         # D206 (PO3): Post's Detail on LTX-2.5 (the fake engine answers any graph)
     specs += [s for s in registry.load().values() if s.recipes.repair]         # D207 (PO4a): Post's Repair on Wan 2.2 Fun VACE
+    specs += [s for s in registry.load().values() if s.recipes.panorama_lora or s.recipes.set]   # D279: a place all round — its models with the 360° LoRA, MoGe for its depth
     for rid in dict.fromkeys(r for s in specs for r in [*s.weights(), *([s.recipes.stage_lora] if s.recipes.stage_lora else []), *([s.recipes.guide_lora] if s.recipes.guide_lora else []),
+                                                        *([s.recipes.panorama_lora] if s.recipes.panorama_lora else []),
                                                         *([s.sampling.turbo.lora] if s.sampling.turbo else [])]):
         e = ROSTER_BY_ID[rid]
         p = root / e.folder / e.name

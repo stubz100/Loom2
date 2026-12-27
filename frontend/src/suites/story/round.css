@@ -1,0 +1,31 @@
+.place-round { display: grid; gap: 4px; min-width: 0; }
+.round-fold { display: grid; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line, #333); min-width: 0; }
+.round-fold > summary { cursor: pointer; font-weight: 600; }
+.round-form { border: none; margin: 0; padding: 0; min-width: 0; display: grid; gap: 6px; }
+.round-form .run-form .run-row { grid-template-columns: 104px minmax(0, 1fr); }
+.round-words { display: grid; gap: 2px; font-size: 12px; margin-top: 6px; }
+.round-words > span, .round-refs > span:first-child { color: var(--fg3); }
+.round-words textarea { width: 100%; font-size: 12px; resize: vertical; }
+.round-more > summary { cursor: pointer; font-size: 12px; color: var(--fg2); }
+.round-more { display: grid; gap: 6px; }
+.round-refs { display: grid; gap: 4px; font-size: 12px; margin: 6px 0; justify-items: start; }
+.round-ref { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.round-ref input { flex: 1; min-width: 60px; }
+.round-ref img, .round-pick img { width: 72px; height: 44px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
+.round-pick { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.round-pick .verbs, .round-fold > .verbs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.round-pictures { display: grid; gap: 6px; padding: 8px; align-content: start; }
+.round-pictures h4 { margin: 0; }
+.round-tile { padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; line-height: 0; }
+.round-tile img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.round-tile.active { border-color: var(--accent); }
+.round-centre { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; padding: 8px; box-sizing: border-box; }
+.round-centre .round-views { align-self: flex-start; }
+.round-centre .w-look { flex: 1; min-height: 0; }
+.round-strip-wrap { display: grid; gap: 8px; align-content: center; flex: 1; min-height: 0; }
+.round-strip { position: relative; width: 100%; aspect-ratio: 2 / 1; max-height: 100%; background-size: 100% 100%; background-repeat: repeat-x; overflow: hidden; cursor: grab; border-radius: 6px; touch-action: none; }
+.round-strip:active { cursor: grabbing; }
+.round-middle { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 2px #000; pointer-events: none; }
+.round-band { position: absolute; top: 0; bottom: 0; background: rgba(255, 170, 60, .18); border-inline: 1px dashed rgba(255, 170, 60, .9); pointer-events: none; }
+.round-read { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.round-read input { flex: 1; }

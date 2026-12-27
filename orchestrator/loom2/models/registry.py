@@ -106,7 +106,7 @@ def get(model_id: str | None) -> ModelSpec | None:
 
 RUNS = {"t2i": lambda s: s.recipes.t2i, "i2i": lambda s: s.recipes.i2i, "inpaint": lambda s: bool(s.recipes.inpaint),
         "upscale": lambda s: s.recipes.upscale_factor is not None, "segment": lambda s: bool(s.recipes.segment), "i2v": lambda s: s.recipes.i2v,
-        "mesh": lambda s: s.recipes.mesh, "swatch": lambda s: s.recipes.sample, "keypoints": lambda s: s.recipes.keypoints,
+        "mesh": lambda s: s.recipes.mesh, "panorama": lambda s: bool(s.recipes.panorama_lora), "panorama_around": lambda s: bool(s.recipes.panorama_lora), "swatch": lambda s: s.recipes.sample, "keypoints": lambda s: s.recipes.keypoints,
         "set": lambda s: s.recipes.set, "instruct": lambda s: s.recipes.instruct, "enhance_words": lambda s: s.recipes.enhance}   # D90 (02 §6.3): the preset swatch pack is a t2i job; D91: on a sample model; D151: instruct
 
 

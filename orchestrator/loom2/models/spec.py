@@ -98,6 +98,8 @@ class Recipes(Strict):
     lipsync_languages: list[str] = []              # the languages its audio encoder hears (E18: wav2vec2-large-english)
     mesh: bool = False                             # P18 (D84): image → mesh (the Pixal3D graph)
     set: bool = False                              # SC3 (D120): image → set (MoGe's relief of a picture of a place)
+    panorama_lora: str | None = None               # D279 (E-W1): the 360° LoRA's roster id — the model paints a place all round
+    panorama_seconds: float | None = None          # … E-W1's measured seconds for one 2048×1024 picture
     keypoints: bool = False                        # CA1b (D104): body keypoints of an image (SDPose wholebody)
     train: Train | None = None                     # LT2 (D86): a LoRA base ai-toolkit trains on this card
     sample: bool = False                           # D91: may render the style samples and the preset swatches (Settings › Samples › Sample model)

@@ -76,7 +76,7 @@ def capabilities(svc: Services) -> dict:
             "reangle": _reangle(svc, variant),                                 # P14 (D82): the Angle tab's moves and methods
             "instruct": _instruct(svc, variant),                               # D151: the AI tab's edit by instruction
             "stage": _stage(svc, variant),                                     # P13 ST3 (D78): the Shot tab's methods and passes
-            "mesh": _mesh(svc, variant), "keypoints": _keypoints(variant), "set": _set(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
+            "mesh": _mesh(svc, variant), "keypoints": _keypoints(variant), "set": _set(variant), "panorama": _panorama(variant), "story": _story(svc, variant), "train": _train(svc, variant), "voice": _voice(svc, variant), "experimental": _experimental(svc, variant), "licences": licences(), "cut": _cut(svc),
             "params": all_params()}                                            # K1 (D210, proto03 11): every parameter, declared once   # LT2 (D86): the LoRA trainer                                       # P18 (D84): image → mesh props
 
 
@@ -329,6 +329,17 @@ def _set(variant: str) -> dict:
     return {"fit_models": [card(fit)] if fit is not None else [],
             "words": [{"key": k, "label": label, "default": text} for k, (label, text) in SET_WORDS.items()],   # RS2c: the sentences and their defaults
             "texel_by_kind": dict(TEXEL_BY_KIND)}
+
+
+def _panorama(variant: str) -> dict:
+    """D279: a place all round — the models that paint one (a 360° LoRA beside them) with E-W1's seconds, each step's default model, what a
+    step runs with when nothing was set, and the model that reads the depth."""
+    from .panorama import STEPS, PlacePano, default_kind
+    specs = [x for x in registry.SPECS.values() if x.recipes.panorama_lora and _offered(x, variant)]
+    dep = next((s for s in registry.SPECS.values() if s.recipes.set and _offered(s, variant)), None)
+    return {"models": [{"id": x.id, "seconds": x.recipes.panorama_seconds} for x in sorted(specs, key=lambda x: x.order)],
+            "default_model": {s: registry.default_model(default_kind(s), variant) for s in STEPS} if specs else {},
+            "defaults": PlacePano().model_dump(), "depth_model": {"id": dep.id, "label": dep.label, "short": dep.short or dep.label, "hint": dep.hint} if dep else None}
 
 
 def _keypoints(variant: str) -> dict:

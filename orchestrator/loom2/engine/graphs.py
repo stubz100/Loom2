@@ -12,9 +12,10 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, FramesOpen, FramesWords, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, FramesOpen, FramesWords, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
+from .. import panorama
 from ..models import registry
 from ..models.spec import ModelSpec
 from ..roster import Roster, ROSTER_BY_ID
@@ -1384,6 +1385,77 @@ def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, 
 RELIEF_THRESHOLD = {"cut": 0.04, "sheet": 0.0}                          # MoGePointMapToMesh's discontinuity threshold per relief kind
 
 
+def panorama_params(recipe: Panorama) -> dict[str, Any]:
+    """D279: what a panorama's painting runs with — the model's own value where the form names none; a distilled model's steps and CFG are fixed."""
+    spec = image_spec(recipe.model_id, "panorama")
+    if not spec.recipes.panorama_lora:
+        raise CompileError(f"{spec.short or spec.label} has no 360° LoRA: it paints no place all round (D279)")
+    sm = spec.sampling
+    sampler, scheduler = recipe.sampler or sm.sampler, recipe.scheduler or sm.scheduler
+    if sampler not in SAMPLERS:
+        raise CompileError(f"unknown sampler {sampler!r} (the pinned engine offers {len(SAMPLERS)})")
+    if scheduler not in SCHEDULERS:
+        raise CompileError(f"unknown scheduler {scheduler!r} (a panorama's are the sampler's own, not {FLUX2_SCHEDULE})")
+    cfg = sm.cfg if (sm.distilled or sm.cfg_fixed) or recipe.cfg is None else recipe.cfg
+    out = {"model_id": spec.id, "label": spec.label, "step": recipe.step, "prompt": panorama.prompt_of(recipe), "width": recipe.width, "height": recipe.width // 2,
+           "steps": sm.steps if sm.distilled or not recipe.steps else recipe.steps, "cfg": cfg, "negative_used": bool(cfg != 1.0 and recipe.negative.strip()),
+           "sampler": sampler, "scheduler": scheduler, "pano_strength": recipe.pano_strength, "te_id": resolve_te_id(spec, recipe.te_id), "te_device": recipe.te_device or "default",
+           "refs": len(panorama_refs(recipe, spec))}
+    if recipe.step == "around":
+        out |= {"lens_deg": recipe.lens_deg, "heading_deg": recipe.heading_deg, "tilt_deg": recipe.tilt_deg, "edge_px": recipe.edge_px, "source_ref": recipe.source_ref}
+    elif recipe.step == "seam":
+        out |= {"band_at_deg": recipe.band_at_deg, "band_px": recipe.band_px, "band_soft_px": recipe.band_soft_px, "source_ref": recipe.source_ref}
+    return out
+
+
+def panorama_refs(recipe: Panorama, spec: ModelSpec) -> list:
+    """The pictures the model looks at: the one it paints on first (when asked), then the author's — as many as the model takes."""
+    own = [RefImage(asset_id=recipe.asset_id)] if recipe.source_ref and recipe.asset_id and recipe.step != "words" else []
+    return [*own, *recipe.refs][: spec.inputs.refs_max]
+
+
+def build_panorama(recipe: Panorama, roster: Roster, seed: int, out_prefix: str, ref_files: dict[str, str] | None, inputs: dict[str, Any]) -> Compiled:
+    """E-W1's graphs: the 360° LoRA on a Klein, painted whole from words, or only where the mask is white over a canvas (a photograph laid in,
+    a turned panorama) — the canvas encoded, its latent masked, DifferentialDiffusion for the soft edge. What is kept is laid back after
+    (`panorama.finished`)."""
+    ep = panorama_params(recipe)
+    spec = image_spec(recipe.model_id, "panorama")
+    if not recipe.prompt_text.strip():
+        raise CompileError("no words: say what the picture shows")
+    g: dict[str, Any] = {}
+    model, clip, vae = _image_loaders(g, roster, spec, recipe.te_id, recipe.te_device, spec.sampling.weight_dtype)
+    if recipe.pano_strength > 0:
+        _, lora = roster.require(spec.recipes.panorama_lora or "")
+        g["4"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": lora, "strength_model": float(recipe.pano_strength)}}
+        model = ["4", 0]
+    g["5"] = {"class_type": "CLIPTextEncode", "inputs": {"text": ep["prompt"], "clip": clip}}
+    g["6"] = {"class_type": "CLIPTextEncode", "inputs": {"text": recipe.negative if ep["negative_used"] else "", "clip": clip}}
+    refs = panorama_refs(recipe, spec)
+    positive, nid = _ref_chain(g, ["5", 0], refs, ref_files, vae, recipe.ref_max_px)
+    negative: list = ["6", 0]
+    for i in range(len(refs)):                                                   # the base's CFG compares like with like: the same pictures on both sides
+        g[str(nid)] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": negative, "latent": [str(31 + 3 * i), 0]}}
+        negative, nid = [str(nid), 0], nid + 1
+    model, nid = _lora_chain(g, model, recipe.loras, roster, nid)
+    w, h = ep["width"], ep["height"]
+    if recipe.step == "words":
+        g["7"] = {"class_type": family(spec).latent, "inputs": {"width": w, "height": h, "batch_size": 1}}
+    else:
+        if "image" not in inputs or "mask_name" not in inputs:
+            raise CompileError("painting on a picture needs it uploaded with its mask (pipeline.prepare_panorama)")
+        g["12"] = {"class_type": "LoadImage", "inputs": {"image": inputs["image"]}}
+        g["13"] = {"class_type": "LoadImageMask", "inputs": {"image": inputs["mask_name"], "channel": "red"}}
+        g["14"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["12", 0], "vae": vae}}
+        g["7"] = {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["14", 0], "mask": ["13", 0]}}
+        g["15"] = {"class_type": "DifferentialDiffusion", "inputs": {"model": model}}
+        model = ["15", 0]
+    g["8"] = {"class_type": "KSampler", "inputs": {"model": model, "seed": int(seed), "steps": int(ep["steps"]), "cfg": float(ep["cfg"]), "sampler_name": ep["sampler"],
+                                                   "scheduler": ep["scheduler"], "positive": positive, "negative": negative, "latent_image": ["7", 0], "denoise": 1.0}}
+    g["10"] = {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": vae}}
+    g["11"] = {"class_type": "SaveImage", "inputs": {"images": ["10", 0], "filename_prefix": out_prefix}}
+    return Compiled(graph=g, output_node="11", summary={k: v for k, v in ep.items() if k != "prompt"}, serialized_prompt=ep["prompt"])
+
+
 def build_set_from_image(recipe: ImageToSet, roster: Roster, out_prefix: str, image_name: str) -> Compiled:
     """MoGe-2 on the picture (its lens when the recipe gives one, else MoGe's own), the point map triangulated with the picture as the
     texture and saved as a GLB; MoGe's depth render saved beside it for the thumbnail."""
@@ -1391,6 +1463,15 @@ def build_set_from_image(recipe: ImageToSet, roster: Roster, out_prefix: str, im
     if spec is None or not spec.recipes.set:
         raise CompileError(f"{recipe.model_id!r} is not an image → set model")
     _, name = roster.require(spec.id)
+    if recipe.pano is not None:                                                  # D279: twelve flat views of a panorama, their depths merged
+        pd = recipe.pano
+        cut = pd.cut_at if pd.relief == "cut" else 0.0
+        g = {"1": {"class_type": "LoadImage", "inputs": {"image": image_name}}, "2": {"class_type": "LoadMoGeModel", "inputs": {"model_name": name}},
+             "3": {"class_type": "MoGePanoramaInference", "inputs": {"moge_model": ["2", 0], "image": ["1", 0], "resolution_level": pd.resolution_level, "split_resolution": pd.split_resolution,
+                                                                     "merge_resolution": pd.merge_resolution, "batch_size": pd.batch_size, "refine_steps": pd.refine_steps}},
+             "4": {"class_type": "MoGePointMapToMesh", "inputs": {"moge_geometry": ["3", 0], "batch_index": 0, "decimation": pd.decimation, "discontinuity_threshold": cut, "texture": True}},
+             "5": {"class_type": "SaveGLB", "inputs": {"mesh": ["4", 0], "filename_prefix": out_prefix}}}
+        return Compiled(graph=g, output_node="5", summary={"model_id": spec.id, "all_round": True, **pd.model_dump()}, serialized_prompt="")
     g: dict[str, Any] = {
         "1": {"class_type": "LoadImage", "inputs": {"image": image_name}},
         "2": {"class_type": "LoadMoGeModel", "inputs": {"model_name": name}},
@@ -2055,6 +2136,8 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         if "image" not in i:
             raise CompileError("image_to_set needs the uploaded picture (pipeline.prepare_set)")
         c = build_set_from_image(recipe, roster, out_prefix, i["image"])
+    elif isinstance(recipe, Panorama):
+        c = build_panorama(recipe, roster, seed, out_prefix, ref_files, inputs or {})
     elif isinstance(recipe, Keypoints):
         i = inputs or {}
         if "image" not in i:
@@ -2147,6 +2230,12 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         return []                                                     # R3 (D62) / P17 / D111: no weights at all
 
     te_over = getattr(recipe, "te_id", None)
+    if isinstance(recipe, Panorama):                                  # D279: the model with its encoder and VAE, the 360° LoRA, the slots'
+        spec = registry.get(recipe.model_id)
+        ids = spec.weights(te_over, False) if spec else [recipe.model_id]
+        if spec is not None and spec.recipes.panorama_lora and recipe.pano_strength > 0:
+            ids = [*ids, spec.recipes.panorama_lora]
+        return list(dict.fromkeys([*ids, *(l.model_id for l in recipe.loras if l.model_id in ROSTER_BY_ID)]))
 
     def model_ids(mid: str, turbo: bool) -> list[str]:
         spec = registry.get(mid)

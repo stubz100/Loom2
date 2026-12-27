@@ -536,6 +536,79 @@ class ImageToMesh(BaseModel):
                         json_schema_extra=p("depth refine", step=1, more=True))
 
 
+class PanoFields(BaseModel):
+    """D279: what a panorama is painted with, shared by the three steps — from words, round a photograph, its seam (see `loom2/panorama.py`)."""
+    lead: str = Field("Equirectangular 360 panorama, {words}", max_length=1000, json_schema_extra=p("sentence"),
+        description="What the model is told, with the words in place of {words}. The 360° LoRA was taught with this opening: without it the picture is an ordinary wide one.")
+    prompt_text: str = Field("", max_length=4000, json_schema_extra=p("words"),
+        description="What the picture shows. Blank: the place's own words, as they read in the field. For the seam, name what the band shows (a wall of shelves running on), not the whole place.")
+    negative: str = Field("", max_length=2000, json_schema_extra=p("negative", more=True), description="What to keep out — only a model with true CFG reads it (Klein 9B base).")
+    width: int = Field(2048, ge=512, le=2048, multiple_of=64, json_schema_extra=p("width", unit="px", step=64),
+        description="The picture's width; its height is half of it. 2048 is what the LoRA was made at. A seam in a larger picture is painted at this width and laid back in the band alone.")
+    steps: int | None = Field(None, ge=1, le=200, json_schema_extra=p("steps", step=1, none_as=0),
+        description="The sampling steps. 0: the model's own. A distilled model's are fixed. Round a photograph 4 steps hang it on a wall like a painting; 20 on the base model continue it.")
+    cfg: float | None = Field(None, ge=0.0, le=30.0, json_schema_extra=p("CFG", step=0.1, none_as=0), description="Classifier-free guidance. 0: the model's own; fixed on a distilled model.")
+    sampler: str | None = Field(None, json_schema_extra=p("sampler", kind="choice", more=True), description="The sampler. Blank: the model's own.")
+    scheduler: str | None = Field(None, json_schema_extra=p("scheduler", kind="choice", more=True), description="The scheduler. Blank: the model's own.")
+    pano_strength: float = Field(1.0, ge=0.0, le=2.0, json_schema_extra=p("360° LoRA", step=0.05),
+        description="How strongly the 360° LoRA bends the picture into one that closes on itself. 1 is its measured strength; 0 leaves it out.")
+    loras: list[LoraRef] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.loras", more=True))
+    refs: list[RefImage] = Field(default_factory=list, json_schema_extra=p(same_as="i2i.refs"))
+    ref_max_px: int = Field(1024, ge=256, le=2048, json_schema_extra=p(same_as="i2i.ref_max_px", more=True))
+    te_id: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_id", more=True))
+    te_device: str | None = Field(None, json_schema_extra=p(same_as="i2i.te_device", more=True))
+    source_ref: bool = Field(False, json_schema_extra=p("source as reference"),
+        description="The model also looks at the picture it paints on. Round a photograph it keeps the light and the materials; on a seam it tends to copy the join it should cover.")
+    lens_deg: float | None = Field(None, ge=10.0, le=170.0, json_schema_extra=p("photo's lens °", step=1, none_as=0),
+        description="The photograph's horizontal field of view: how wide a part of the circle it takes. 0: not known yet — type it, or read it from the photograph with its button.")
+    heading_deg: float = Field(0.0, ge=-180.0, le=180.0, json_schema_extra=p("photo's heading °", step=1), description="Where the photograph is laid round the circle: 0 is the middle of the picture, 90 to the right.")
+    tilt_deg: float = Field(0.0, ge=-80.0, le=80.0, json_schema_extra=p("photo's tilt °", step=1), description="How far up (+) or down (−) the photograph's camera looked: its horizon belongs on the picture's middle line.")
+    edge_px: int = Field(12, ge=0, le=256, json_schema_extra=p("photo's soft edge", unit="px", step=1), description="The photograph fades into what is painted round it over about twice this many pixels, inside its own edge.")
+    band_at_deg: float = Field(180.0, ge=-180.0, le=180.0, json_schema_extra=p("band at °", step=1), description="Where the painted band stands: 180 is the join of the picture's two ends, 0 its middle. Drag the picture and take what is in its middle.")
+    band_px: int = Field(192, ge=16, le=1024, json_schema_extra=p("band width", unit="px", step=8), description="The band's width, in pixels of the painted picture.")
+    band_soft_px: int = Field(24, ge=0, le=256, json_schema_extra=p("band's soft edge", unit="px", step=1), description="The band fades into the picture over about twice this many pixels.")
+
+
+class PanoRun(PanoFields):
+    """D279: one step's settings as the place keeps them (`PlacePano.words`, `.around`, `.seam`)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True, protected_namespaces=())
+    model_id: str | None = Field(None, json_schema_extra=p("model"), description="The model that paints; none picked: the step's own default.")
+    seed: int = Field(0, ge=0, le=2_147_483_647, json_schema_extra=p("seed", step=1), description="0: another each time. The same seed and settings make the same picture.")
+
+
+class Panorama(PanoFields):
+    """D277 / D279 (E-W1): a picture of a place all round — a 2:1 equirectangular picture whose ends meet. `words` paints it whole; `around` lays
+    a photograph in at its lens and paints the rest; `seam` paints a band anywhere round it again, the ends met in the middle while it runs."""
+    kind: Literal["panorama"] = "panorama"
+    model_id: str = _default("panorama", "The model that paints; the ones with a 360° LoRA.")
+    step: Literal["words", "around", "seam"] = "words"
+    asset_id: str | None = None                    # the photograph (around) or the panorama (seam)
+    seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
+
+    @model_validator(mode="after")
+    def _has_source(self):
+        if self.step != "words" and not self.asset_id:
+            raise ValueError("a photograph is needed to paint round" if self.step == "around" else "a panorama is needed to paint its seam")
+        if self.step == "around" and self.lens_deg is None:
+            raise ValueError("the photograph's lens is not known: type it, or read it from the photograph")
+        return self
+
+
+class PanoDepth(BaseModel):
+    """D279: how a panorama's depth is read (`MoGePanoramaInference`: twelve flat views, merged) and made into a surface."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    relief: Literal["cut", "sheet"] = Field("sheet", json_schema_extra=p("relief", choices={"sheet": ("sheet", "one closed surface, stretched behind things — the default"),
+                                                                                           "cut": ("cut", "torn where the depth jumps: honest gaps behind things")}),
+        description="How the depth becomes a surface. A sheet closes all round and smears behind what stands in front; cut tears there and leaves gaps.")
+    cut_at: float = Field(0.04, ge=0.01, le=1.0, json_schema_extra=p("cut at", step=0.01), description="Cut only: the jump in depth that tears, as a share of the distance. Smaller tears more.")
+    decimation: int = Field(2, ge=1, le=8, json_schema_extra=p("decimation", step=1), description="Every n-th point of the depth map is kept. 1 is the finest and heaviest.")
+    merge_resolution: int = Field(1920, ge=256, le=4096, json_schema_extra=p("depth map", unit="px", step=64), description="The merged depth map's width: finer surfaces, and slower. E-W1 measured 1920 (23–53 s).")
+    split_resolution: int = Field(512, ge=256, le=1024, json_schema_extra=p("each view", unit="px", step=32, more=True), description="The size of each of the twelve flat views the depth is read from.")
+    resolution_level: int = Field(9, ge=0, le=9, json_schema_extra=p("detail", step=1, more=True), description="How finely each view is read: 0 the fastest, 9 the finest.")
+    batch_size: int = Field(4, ge=1, le=12, json_schema_extra=p("views at once", step=1, more=True), description="How many views are read together: fewer take less memory.")
+    refine_steps: int = Field(0, ge=0, le=8, json_schema_extra=p("refine", step=1, more=True), description="Extra passes over the depth; only a MoGe-3 model uses them.")
+
+
 class ImageToSet(BaseModel):
     """SC3 (D120, after E30): a picture of a place as a set — MoGe-2's metric point map (the depth model Pixal3D carries, MIT) triangulated
     by the engine into a textured relief with the picture as its texture (`MoGePointMapToMesh`); the camera that took the picture sits at
@@ -548,6 +621,7 @@ class ImageToSet(BaseModel):
     relief: Literal["cut", "sheet"] = Field("cut", json_schema_extra=p(same_as="set_run.relief"))        # cut at depth jumps (honest holes behind things) or one sheet (smears instead; a smooth place)
     decimation: int = Field(2, ge=1, le=4, json_schema_extra=p(same_as="set_run.decimation"))         # the point map's vertex stride (2: a 1280×720 picture is ≈ 230k vertices, 10 MB)
     stage_id: str | None = None                    # the stage the set lands on, with the picture's camera, when the job finishes
+    pano: PanoDepth | None = None                  # D279: the picture is a panorama — its depth all round, with these settings (`relief` and `decimation` above are then its own)
     replace_set_id: str | None = None              # SC3b: the picture set this job rebuilds in place (a corrected lens): its relief, lens and floor, its camera following
 
 
@@ -860,9 +934,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
 
 
 class RecipeEnvelope(BaseModel):

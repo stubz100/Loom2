@@ -750,6 +750,23 @@ class Stage(BaseModel):
 REFERENCE_HEIGHT_M = 1.75                         # CW4: the figure a prop's bench and the line-up stand beside it for scale
 
 
+def place_view(v: Any) -> dict[str, Any] | None:
+    """Where a place version is looked at from: the camera its set's picture was taken with (CW6), else — a place all round (D279) — the
+    middle of its panorama at the eye height it stands by, looking ahead. None: neither."""
+    ps = v.place_set
+    if ps is not None and ps.sources:
+        c = ps.sources[0].camera
+        return {"pos": list(c.pos), "target": list(c.target), "roll": c.roll, "focal_mm": c.focal_mm, "sensor_mm": c.sensor_mm}
+    pano = getattr(v, "pano", None)
+    o = next((x for x in (getattr(v, "pieces", None) or []) if pano is not None and x.id == pano.piece_id), None)
+    if o is None or o.floor_y is None:
+        return None
+    x, y, z = o.transform.pos
+    eye = round(y - o.floor_y * o.transform.scale[1], 3)
+    d = StageCamera(id="cam")
+    return {"pos": [x, eye, z], "target": [x, eye, round(z - 1.0, 3)], "roll": 0.0, "focal_mm": d.focal_mm, "sensor_mm": d.sensor_mm}
+
+
 def bench_objects(profile: Any, v: Any) -> tuple[list[StageObject], float]:
     """D142: what a bench holds — a character's figure bound to the version (its body, shell, mannequin), or a prop's model bound to it at its
     height with an unbound 1.75 m figure beside it; and the height to frame."""
@@ -773,11 +790,12 @@ def bench_objects(profile: Any, v: Any) -> tuple[list[StageObject], float]:
     built = StageObject(id=new_id("set"), kind="set", name=profile.name, preset="built", locked=True, profile_id=profile.id, version=v.id,
                         place_set=ps.model_copy(deep=True) if ps is not None else None, pieces=[x.model_copy(deep=True) for x in pieces], colour_id=1)
     at = [0.0, 0.0, 0.0]
-    if ps is not None and ps.sources:                                                                 # CW6: a figure 2.5 m ahead of the picture's camera, on the floor
-        c = ps.sources[0].camera
-        fx, fz = c.target[0] - c.pos[0], c.target[2] - c.pos[2]
+    view = place_view(v)
+    if view is not None:                                                                              # CW6: a figure 2.5 m ahead of the picture's camera, on the floor
+        pos, target = view["pos"], view["target"]
+        fx, fz = target[0] - pos[0], target[2] - pos[2]
         n = math.hypot(fx, fz) or 1.0
-        at = [round(c.pos[0] + 2.5 * fx / n, 3), 0.0, round(c.pos[2] + 2.5 * fz / n, 3)]
+        at = [round(pos[0] + 2.5 * fx / n, 3), 0.0, round(pos[2] + 2.5 * fz / n, 3)]
     ref = StageObject(id=new_id("fig"), kind="mannequin", name="1.75 m for scale", preset="adult", detail="female", pose=Pose(preset="stand"),
                       transform=Transform(pos=at), colour_id=2)
     return [built, ref], REFERENCE_HEIGHT_M
@@ -956,9 +974,8 @@ class StageStore:
         objects, h = bench_objects(profile, v)
         d = max(1.2, h * 2.0)
         cam = StageCamera(id=new_id("cam"), name="Bench camera", pos=[round(d * 0.3, 3), round(h * 0.6, 3), round(d, 3)], target=[0.0, round(h * 0.5, 3), 0.0])
-        if profile.cls == "place" and v.place_set is not None and v.place_set.sources:   # CW6: the set seen from where its picture was taken
-            c = v.place_set.sources[0].camera
-            cam = StageCamera(id=new_id("cam"), name="The picture's camera", pos=list(c.pos), target=list(c.target), roll=c.roll, focal_mm=c.focal_mm, sensor_mm=c.sensor_mm)
+        if profile.cls == "place" and (view := place_view(v)) is not None:   # CW6: the set seen from where its picture was taken; D279: a place all round from its middle
+            cam = StageCamera(id=new_id("cam"), name="The picture's camera", **view)
         st = Stage(id=new_id("stg"), name=f"Bench · {profile.name} {v.id}", purpose="bench", bound=StageBound(profile_id=profile.id, version=v.id),
                    size=size or self.default_size(), objects=objects, cameras=[cam], active_camera=cam.id)
         check(st)
@@ -972,10 +989,9 @@ class StageStore:
         if profile.cls != "place":
             return st, False
         v = profile.version(version_id)
-        if v.place_set is None or not v.place_set.sources:
+        want = place_view(v)
+        if want is None:
             return st, False
-        c = v.place_set.sources[0].camera
-        want = {"pos": list(c.pos), "target": list(c.target), "roll": c.roll, "focal_mm": c.focal_mm, "sensor_mm": c.sensor_mm}
         cams = list(st.cameras)
         at = next((i for i, x in enumerate(cams) if x.name == "The picture's camera"), None)
         if at is not None:
@@ -999,11 +1015,7 @@ class StageStore:
             return self.create(name)
         objects, _ = bench_objects(place, v)
         objects = [o for o in objects if o.kind == "set"]                     # W35: the bench's 1.75 m figure is for the bench, not a shot's cast
-        ps = v.place_set
-        cam = StageCamera(id=new_id("cam"), name="Camera 1")
-        if ps is not None and ps.sources:
-            c = ps.sources[0].camera
-            cam = StageCamera(id=new_id("cam"), name="Camera 1", pos=list(c.pos), target=list(c.target), roll=c.roll, focal_mm=c.focal_mm, sensor_mm=c.sensor_mm)
+        cam = StageCamera(id=new_id("cam"), name="Camera 1", **(place_view(v) or {}))
         size = size or self.default_size()
         length = self.new_length(size)                                        # C3 (Q4): the project's default length
         st = Stage(id=new_id("stg"), name=name.strip() or "Stage", size=size, objects=objects, cameras=[cam], active_camera=cam.id, length=length, range=StageRange(start=0, end=length - 1))

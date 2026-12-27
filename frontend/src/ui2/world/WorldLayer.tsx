@@ -237,7 +237,7 @@ function WorldProperties({ clay }: { clay: boolean }) {
   if (!p) return <Properties place="world" tabs={[]} />
   const facts = <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
   const it = !clay && selected ? bin?.items.find((x) => x.asset.id === selected) : undefined
-  const entity = { id: 'entity' as const, body: <Pane className="w-entity" testId="world-entity">{clay ? (clayTab === 'build' ? <WorldBuilder /> : null) : <WorldMake />}{facts}</Pane> }
+  const entity = { id: 'entity' as const, body: <Pane className="w-entity" testId="world-entity">{clay ? (clayTab === 'build' || clayTab === 'round' ? <WorldBuilder /> : null) : <WorldMake />}{facts}</Pane> }
   const tabs = clay
     ? [...(worldClayObject(clayTab, p.cls, lineup) ? [{ id: 'object' as const, body: <WorldClayInspector /> }] : []), entity]
     : [entity, ...(it ? [{ id: 'asset' as const, body: <Creation /> }] : [])]
@@ -267,7 +267,7 @@ export function WorldLayer() {
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>   // nothing reads before there is one
   const classRail = rail !== 'look' && rail !== 'sketches'
   const freeEdit = !classRail && mode === 'edit'                                    // B2a: a picture that is no entity's, in the editor
-  const formsRight = classRail && (mode === 'make' || (mode === 'clay' && clayTab === 'build'))   // K9c (D217): the forms are Properties' — it takes the width
+  const formsRight = classRail && (mode === 'make' || (mode === 'clay' && (clayTab === 'build' || clayTab === 'round')))   // K9c (D217): the forms are Properties' — it takes the width
   return (
     <div className={`w-layer${formsRight ? ' w-props-wide' : ''}`} data-testid="world-layer">
       <Rail />

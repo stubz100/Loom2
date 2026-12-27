@@ -3408,6 +3408,11 @@
             "title": "Models",
             "type": "object"
           },
+          "panorama": {
+            "additionalProperties": true,
+            "title": "Panorama",
+            "type": "object"
+          },
           "params": {
             "additionalProperties": {
               "items": {
@@ -23772,6 +23777,1183 @@
         "title": "OwnBody",
         "type": "object"
       },
+      "PanoAsk": {
+        "properties": {
+          "step": {
+            "enum": [
+              "words",
+              "around",
+              "seam",
+              "depth",
+              "lens"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "title": "PanoAsk",
+        "type": "object"
+      },
+      "PanoDepth-Input": {
+        "description": "D279: how a panorama's depth is read (`MoGePanoramaInference`: twelve flat views, merged) and made into a surface.",
+        "properties": {
+          "batch_size": {
+            "default": 4,
+            "description": "How many views are read together: fewer take less memory.",
+            "loom": {
+              "label": "views at once",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "cut_at": {
+            "default": 0.04,
+            "description": "Cut only: the jump in depth that tears, as a share of the distance. Smaller tears more.",
+            "loom": {
+              "label": "cut at",
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.01,
+            "title": "Cut At",
+            "type": "number"
+          },
+          "decimation": {
+            "default": 2,
+            "description": "Every n-th point of the depth map is kept. 1 is the finest and heaviest.",
+            "loom": {
+              "label": "decimation",
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Decimation",
+            "type": "integer"
+          },
+          "merge_resolution": {
+            "default": 1920,
+            "description": "The merged depth map's width: finer surfaces, and slower. E-W1 measured 1920 (23–53 s).",
+            "loom": {
+              "label": "depth map",
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 4096.0,
+            "minimum": 256.0,
+            "title": "Merge Resolution",
+            "type": "integer"
+          },
+          "refine_steps": {
+            "default": 0,
+            "description": "Extra passes over the depth; only a MoGe-3 model uses them.",
+            "loom": {
+              "label": "refine",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Refine Steps",
+            "type": "integer"
+          },
+          "relief": {
+            "default": "sheet",
+            "description": "How the depth becomes a surface. A sheet closes all round and smears behind what stands in front; cut tears there and leaves gaps.",
+            "enum": [
+              "cut",
+              "sheet"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "one closed surface, stretched behind things — the default",
+                  "label": "sheet",
+                  "value": "sheet"
+                },
+                {
+                  "hint": "torn where the depth jumps: honest gaps behind things",
+                  "label": "cut",
+                  "value": "cut"
+                }
+              ],
+              "label": "relief"
+            },
+            "title": "Relief",
+            "type": "string"
+          },
+          "resolution_level": {
+            "default": 9,
+            "description": "How finely each view is read: 0 the fastest, 9 the finest.",
+            "loom": {
+              "label": "detail",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Resolution Level",
+            "type": "integer"
+          },
+          "split_resolution": {
+            "default": 512,
+            "description": "The size of each of the twelve flat views the depth is read from.",
+            "loom": {
+              "label": "each view",
+              "more": true,
+              "step": 32,
+              "unit": "px"
+            },
+            "maximum": 1024.0,
+            "minimum": 256.0,
+            "title": "Split Resolution",
+            "type": "integer"
+          }
+        },
+        "title": "PanoDepth",
+        "type": "object"
+      },
+      "PanoDepth-Output": {
+        "description": "D279: how a panorama's depth is read (`MoGePanoramaInference`: twelve flat views, merged) and made into a surface.",
+        "properties": {
+          "batch_size": {
+            "default": 4,
+            "description": "How many views are read together: fewer take less memory.",
+            "loom": {
+              "label": "views at once",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "cut_at": {
+            "default": 0.04,
+            "description": "Cut only: the jump in depth that tears, as a share of the distance. Smaller tears more.",
+            "loom": {
+              "label": "cut at",
+              "step": 0.01
+            },
+            "maximum": 1.0,
+            "minimum": 0.01,
+            "title": "Cut At",
+            "type": "number"
+          },
+          "decimation": {
+            "default": 2,
+            "description": "Every n-th point of the depth map is kept. 1 is the finest and heaviest.",
+            "loom": {
+              "label": "decimation",
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Decimation",
+            "type": "integer"
+          },
+          "merge_resolution": {
+            "default": 1920,
+            "description": "The merged depth map's width: finer surfaces, and slower. E-W1 measured 1920 (23–53 s).",
+            "loom": {
+              "label": "depth map",
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 4096.0,
+            "minimum": 256.0,
+            "title": "Merge Resolution",
+            "type": "integer"
+          },
+          "refine_steps": {
+            "default": 0,
+            "description": "Extra passes over the depth; only a MoGe-3 model uses them.",
+            "loom": {
+              "label": "refine",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Refine Steps",
+            "type": "integer"
+          },
+          "relief": {
+            "default": "sheet",
+            "description": "How the depth becomes a surface. A sheet closes all round and smears behind what stands in front; cut tears there and leaves gaps.",
+            "enum": [
+              "cut",
+              "sheet"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "one closed surface, stretched behind things — the default",
+                  "label": "sheet",
+                  "value": "sheet"
+                },
+                {
+                  "hint": "torn where the depth jumps: honest gaps behind things",
+                  "label": "cut",
+                  "value": "cut"
+                }
+              ],
+              "label": "relief"
+            },
+            "title": "Relief",
+            "type": "string"
+          },
+          "resolution_level": {
+            "default": 9,
+            "description": "How finely each view is read: 0 the fastest, 9 the finest.",
+            "loom": {
+              "label": "detail",
+              "more": true,
+              "step": 1
+            },
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Resolution Level",
+            "type": "integer"
+          },
+          "split_resolution": {
+            "default": 512,
+            "description": "The size of each of the twelve flat views the depth is read from.",
+            "loom": {
+              "label": "each view",
+              "more": true,
+              "step": 32,
+              "unit": "px"
+            },
+            "maximum": 1024.0,
+            "minimum": 256.0,
+            "title": "Split Resolution",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "relief",
+          "cut_at",
+          "decimation",
+          "merge_resolution",
+          "split_resolution",
+          "resolution_level",
+          "batch_size",
+          "refine_steps"
+        ],
+        "title": "PanoDepth",
+        "type": "object"
+      },
+      "PanoPatch": {
+        "description": "What the author changed: only what is named is written (an id sent as null is cleared), so a landing between two edits stays.",
+        "properties": {
+          "around": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoRun-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoDepth-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Asset Id"
+          },
+          "picture_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Asset Id"
+          },
+          "seam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoRun-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoStand-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoRun-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "PanoPatch",
+        "type": "object"
+      },
+      "PanoQueued": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "step"
+        ],
+        "title": "PanoQueued",
+        "type": "object"
+      },
+      "PanoRun-Input": {
+        "description": "D279: one step's settings as the place keeps them (`PlacePano.words`, `.around`, `.seam`).",
+        "properties": {
+          "band_at_deg": {
+            "default": 180.0,
+            "description": "Where the painted band stands: 180 is the join of the picture's two ends, 0 its middle. Drag the picture and take what is in its middle.",
+            "loom": {
+              "label": "band at °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Band At Deg",
+            "type": "number"
+          },
+          "band_px": {
+            "default": 192,
+            "description": "The band's width, in pixels of the painted picture.",
+            "loom": {
+              "label": "band width",
+              "step": 8,
+              "unit": "px"
+            },
+            "maximum": 1024.0,
+            "minimum": 16.0,
+            "title": "Band Px",
+            "type": "integer"
+          },
+          "band_soft_px": {
+            "default": 24,
+            "description": "The band fades into the picture over about twice this many pixels.",
+            "loom": {
+              "label": "band's soft edge",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Band Soft Px",
+            "type": "integer"
+          },
+          "cfg": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Classifier-free guidance. 0: the model's own; fixed on a distilled model.",
+            "loom": {
+              "label": "CFG",
+              "none_as": 0,
+              "step": 0.1
+            },
+            "title": "Cfg"
+          },
+          "edge_px": {
+            "default": 12,
+            "description": "The photograph fades into what is painted round it over about twice this many pixels, inside its own edge.",
+            "loom": {
+              "label": "photo's soft edge",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Edge Px",
+            "type": "integer"
+          },
+          "heading_deg": {
+            "default": 0.0,
+            "description": "Where the photograph is laid round the circle: 0 is the middle of the picture, 90 to the right.",
+            "loom": {
+              "label": "photo's heading °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Heading Deg",
+            "type": "number"
+          },
+          "lead": {
+            "default": "Equirectangular 360 panorama, {words}",
+            "description": "What the model is told, with the words in place of {words}. The 360° LoRA was taught with this opening: without it the picture is an ordinary wide one.",
+            "loom": {
+              "label": "sentence"
+            },
+            "maxLength": 1000,
+            "title": "Lead",
+            "type": "string"
+          },
+          "lens_deg": {
+            "anyOf": [
+              {
+                "maximum": 170.0,
+                "minimum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The photograph's horizontal field of view: how wide a part of the circle it takes. 0: not known yet — type it, or read it from the photograph with its button.",
+            "loom": {
+              "label": "photo's lens °",
+              "none_as": 0,
+              "step": 1
+            },
+            "title": "Lens Deg"
+          },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "more": true,
+              "same_as": "i2i.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that paints; none picked: the step's own default.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "negative": {
+            "default": "",
+            "description": "What to keep out — only a model with true CFG reads it (Klein 9B base).",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "maxLength": 2000,
+            "title": "Negative",
+            "type": "string"
+          },
+          "pano_strength": {
+            "default": 1.0,
+            "description": "How strongly the 360° LoRA bends the picture into one that closes on itself. 1 is its measured strength; 0 leaves it out.",
+            "loom": {
+              "label": "360° LoRA",
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Pano Strength",
+            "type": "number"
+          },
+          "prompt_text": {
+            "default": "",
+            "description": "What the picture shows. Blank: the place's own words, as they read in the field. For the seam, name what the band shows (a wall of shelves running on), not the whole place.",
+            "loom": {
+              "label": "words"
+            },
+            "maxLength": 4000,
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "i2i.ref_max_px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "same_as": "i2i.refs"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sampler. Blank: the model's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "sampler",
+              "more": true
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduler. Blank: the model's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "scheduler",
+              "more": true
+            },
+            "title": "Scheduler"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: another each time. The same seed and settings make the same picture.",
+            "loom": {
+              "label": "seed",
+              "step": 1
+            },
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "source_ref": {
+            "default": false,
+            "description": "The model also looks at the picture it paints on. Round a photograph it keeps the light and the materials; on a seam it tends to copy the join it should cover.",
+            "loom": {
+              "label": "source as reference"
+            },
+            "title": "Source Ref",
+            "type": "boolean"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sampling steps. 0: the model's own. A distilled model's are fixed. Round a photograph 4 steps hang it on a wall like a painting; 20 on the base model continue it.",
+            "loom": {
+              "label": "steps",
+              "none_as": 0,
+              "step": 1
+            },
+            "title": "Steps"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "i2i.te_device"
+            },
+            "title": "Te Device"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "i2i.te_id"
+            },
+            "title": "Te Id"
+          },
+          "tilt_deg": {
+            "default": 0.0,
+            "description": "How far up (+) or down (−) the photograph's camera looked: its horizon belongs on the picture's middle line.",
+            "loom": {
+              "label": "photo's tilt °",
+              "step": 1
+            },
+            "maximum": 80.0,
+            "minimum": -80.0,
+            "title": "Tilt Deg",
+            "type": "number"
+          },
+          "width": {
+            "default": 2048,
+            "description": "The picture's width; its height is half of it. 2048 is what the LoRA was made at. A seam in a larger picture is painted at this width and laid back in the band alone.",
+            "loom": {
+              "label": "width",
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 2048.0,
+            "minimum": 512.0,
+            "multipleOf": 64.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "title": "PanoRun",
+        "type": "object"
+      },
+      "PanoRun-Output": {
+        "description": "D279: one step's settings as the place keeps them (`PlacePano.words`, `.around`, `.seam`).",
+        "properties": {
+          "band_at_deg": {
+            "default": 180.0,
+            "description": "Where the painted band stands: 180 is the join of the picture's two ends, 0 its middle. Drag the picture and take what is in its middle.",
+            "loom": {
+              "label": "band at °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Band At Deg",
+            "type": "number"
+          },
+          "band_px": {
+            "default": 192,
+            "description": "The band's width, in pixels of the painted picture.",
+            "loom": {
+              "label": "band width",
+              "step": 8,
+              "unit": "px"
+            },
+            "maximum": 1024.0,
+            "minimum": 16.0,
+            "title": "Band Px",
+            "type": "integer"
+          },
+          "band_soft_px": {
+            "default": 24,
+            "description": "The band fades into the picture over about twice this many pixels.",
+            "loom": {
+              "label": "band's soft edge",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Band Soft Px",
+            "type": "integer"
+          },
+          "cfg": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Classifier-free guidance. 0: the model's own; fixed on a distilled model.",
+            "loom": {
+              "label": "CFG",
+              "none_as": 0,
+              "step": 0.1
+            },
+            "title": "Cfg"
+          },
+          "edge_px": {
+            "default": 12,
+            "description": "The photograph fades into what is painted round it over about twice this many pixels, inside its own edge.",
+            "loom": {
+              "label": "photo's soft edge",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Edge Px",
+            "type": "integer"
+          },
+          "heading_deg": {
+            "default": 0.0,
+            "description": "Where the photograph is laid round the circle: 0 is the middle of the picture, 90 to the right.",
+            "loom": {
+              "label": "photo's heading °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Heading Deg",
+            "type": "number"
+          },
+          "lead": {
+            "default": "Equirectangular 360 panorama, {words}",
+            "description": "What the model is told, with the words in place of {words}. The 360° LoRA was taught with this opening: without it the picture is an ordinary wide one.",
+            "loom": {
+              "label": "sentence"
+            },
+            "maxLength": 1000,
+            "title": "Lead",
+            "type": "string"
+          },
+          "lens_deg": {
+            "anyOf": [
+              {
+                "maximum": 170.0,
+                "minimum": 10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The photograph's horizontal field of view: how wide a part of the circle it takes. 0: not known yet — type it, or read it from the photograph with its button.",
+            "loom": {
+              "label": "photo's lens °",
+              "none_as": 0,
+              "step": 1
+            },
+            "title": "Lens Deg"
+          },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "more": true,
+              "same_as": "i2i.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that paints; none picked: the step's own default.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "negative": {
+            "default": "",
+            "description": "What to keep out — only a model with true CFG reads it (Klein 9B base).",
+            "loom": {
+              "label": "negative",
+              "more": true
+            },
+            "maxLength": 2000,
+            "title": "Negative",
+            "type": "string"
+          },
+          "pano_strength": {
+            "default": 1.0,
+            "description": "How strongly the 360° LoRA bends the picture into one that closes on itself. 1 is its measured strength; 0 leaves it out.",
+            "loom": {
+              "label": "360° LoRA",
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Pano Strength",
+            "type": "number"
+          },
+          "prompt_text": {
+            "default": "",
+            "description": "What the picture shows. Blank: the place's own words, as they read in the field. For the seam, name what the band shows (a wall of shelves running on), not the whole place.",
+            "loom": {
+              "label": "words"
+            },
+            "maxLength": 4000,
+            "title": "Prompt Text",
+            "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "i2i.ref_max_px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RefImage"
+            },
+            "loom": {
+              "same_as": "i2i.refs"
+            },
+            "title": "Refs",
+            "type": "array"
+          },
+          "sampler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sampler. Blank: the model's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "sampler",
+              "more": true
+            },
+            "title": "Sampler"
+          },
+          "scheduler": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduler. Blank: the model's own.",
+            "loom": {
+              "kind": "choice",
+              "label": "scheduler",
+              "more": true
+            },
+            "title": "Scheduler"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: another each time. The same seed and settings make the same picture.",
+            "loom": {
+              "label": "seed",
+              "step": 1
+            },
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "source_ref": {
+            "default": false,
+            "description": "The model also looks at the picture it paints on. Round a photograph it keeps the light and the materials; on a seam it tends to copy the join it should cover.",
+            "loom": {
+              "label": "source as reference"
+            },
+            "title": "Source Ref",
+            "type": "boolean"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sampling steps. 0: the model's own. A distilled model's are fixed. Round a photograph 4 steps hang it on a wall like a painting; 20 on the base model continue it.",
+            "loom": {
+              "label": "steps",
+              "none_as": 0,
+              "step": 1
+            },
+            "title": "Steps"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "i2i.te_device"
+            },
+            "title": "Te Device"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "i2i.te_id"
+            },
+            "title": "Te Id"
+          },
+          "tilt_deg": {
+            "default": 0.0,
+            "description": "How far up (+) or down (−) the photograph's camera looked: its horizon belongs on the picture's middle line.",
+            "loom": {
+              "label": "photo's tilt °",
+              "step": 1
+            },
+            "maximum": 80.0,
+            "minimum": -80.0,
+            "title": "Tilt Deg",
+            "type": "number"
+          },
+          "width": {
+            "default": 2048,
+            "description": "The picture's width; its height is half of it. 2048 is what the LoRA was made at. A seam in a larger picture is painted at this width and laid back in the band alone.",
+            "loom": {
+              "label": "width",
+              "step": 64,
+              "unit": "px"
+            },
+            "maximum": 2048.0,
+            "minimum": 512.0,
+            "multipleOf": 64.0,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lead",
+          "prompt_text",
+          "negative",
+          "width",
+          "steps",
+          "cfg",
+          "sampler",
+          "scheduler",
+          "pano_strength",
+          "loras",
+          "refs",
+          "ref_max_px",
+          "te_id",
+          "te_device",
+          "source_ref",
+          "lens_deg",
+          "heading_deg",
+          "tilt_deg",
+          "edge_px",
+          "band_at_deg",
+          "band_px",
+          "band_soft_px",
+          "model_id",
+          "seed"
+        ],
+        "title": "PanoRun",
+        "type": "object"
+      },
+      "PanoStand-Input": {
+        "description": "D279: how the surface stands in the place.",
+        "properties": {
+          "eye_m": {
+            "default": 1.6,
+            "description": "How high the panorama's camera stood over its ground. The surface has no size of its own: it is scaled so that the ground lies this far under the eye.",
+            "loom": {
+              "label": "eye height",
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 100.0,
+            "minimum": 0.1,
+            "title": "Eye M",
+            "type": "number"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The surface's scale. 0: from the eye height and the ground read; type one when no ground was read (a view from a roof, open water).",
+            "loom": {
+              "label": "scale",
+              "more": true,
+              "none_as": 0,
+              "step": 0.1
+            },
+            "title": "Scale"
+          },
+          "turn_deg": {
+            "default": 0.0,
+            "description": "0: the picture's middle lies ahead (−Z, where a new scene's camera looks). The surface is turned by this much to the right.",
+            "loom": {
+              "label": "turn °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Turn Deg",
+            "type": "number"
+          }
+        },
+        "title": "PanoStand",
+        "type": "object"
+      },
+      "PanoStand-Output": {
+        "description": "D279: how the surface stands in the place.",
+        "properties": {
+          "eye_m": {
+            "default": 1.6,
+            "description": "How high the panorama's camera stood over its ground. The surface has no size of its own: it is scaled so that the ground lies this far under the eye.",
+            "loom": {
+              "label": "eye height",
+              "step": 0.1,
+              "unit": "m"
+            },
+            "maximum": 100.0,
+            "minimum": 0.1,
+            "title": "Eye M",
+            "type": "number"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The surface's scale. 0: from the eye height and the ground read; type one when no ground was read (a view from a roof, open water).",
+            "loom": {
+              "label": "scale",
+              "more": true,
+              "none_as": 0,
+              "step": 0.1
+            },
+            "title": "Scale"
+          },
+          "turn_deg": {
+            "default": 0.0,
+            "description": "0: the picture's middle lies ahead (−Z, where a new scene's camera looks). The surface is turned by this much to the right.",
+            "loom": {
+              "label": "turn °",
+              "step": 1
+            },
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Turn Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "eye_m",
+          "turn_deg",
+          "scale"
+        ],
+        "title": "PanoStand",
+        "type": "object"
+      },
+      "PanoTurn": {
+        "properties": {
+          "heading_deg": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Heading Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "heading_deg"
+        ],
+        "title": "PanoTurn",
+        "type": "object"
+      },
       "ParamCaps": {
         "additionalProperties": true,
         "description": "K1 (D210, proto03 11): one parameter as a run form draws it — `params.Param`.",
@@ -24844,6 +26026,95 @@
           "h"
         ],
         "title": "PixelsPut",
+        "type": "object"
+      },
+      "PlacePano": {
+        "description": "A place version's panorama: what it is made of and each step's settings. The pictures are Bin things (none of them is the place's until\nit is stood): `photo_asset_id` the photograph painted round, `picture_asset_id` the panorama the seam, the turn and the depth work on,\n`relief_asset_id` its surface and `relief_from` the panorama it was read from (another picture marks it stale), `piece_id` where it stands.",
+        "properties": {
+          "around": {
+            "$ref": "#/components/schemas/PanoRun-Output"
+          },
+          "depth": {
+            "$ref": "#/components/schemas/PanoDepth-Output"
+          },
+          "photo_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Asset Id"
+          },
+          "picture_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Asset Id"
+          },
+          "piece_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piece Id"
+          },
+          "relief_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relief Asset Id"
+          },
+          "relief_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relief From"
+          },
+          "seam": {
+            "$ref": "#/components/schemas/PanoRun-Output"
+          },
+          "stand": {
+            "$ref": "#/components/schemas/PanoStand-Output"
+          },
+          "words": {
+            "$ref": "#/components/schemas/PanoRun-Output"
+          }
+        },
+        "required": [
+          "photo_asset_id",
+          "picture_asset_id",
+          "relief_asset_id",
+          "relief_from",
+          "piece_id",
+          "words",
+          "around",
+          "seam",
+          "depth",
+          "stand"
+        ],
+        "title": "PlacePano",
         "type": "object"
       },
       "PlacePiecesBody": {
@@ -27472,6 +28743,16 @@
             "title": "Outfit",
             "type": "string"
           },
+          "pano": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacePano"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pieces": {
             "items": {
               "$ref": "#/components/schemas/StageObject-Output"
@@ -27594,6 +28875,7 @@
           "height_m",
           "place_set",
           "pieces",
+          "pano",
           "derived_from",
           "from_idea",
           "created_at",
@@ -29047,6 +30329,28 @@
             "default": false,
             "title": "Multishot",
             "type": "boolean"
+          },
+          "panorama_lora": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panorama Lora"
+          },
+          "panorama_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Panorama Seconds"
           },
           "reangle": {
             "anyOf": [
@@ -57795,6 +59099,243 @@
           }
         },
         "summary": "Profile Mouth Pick",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/panorama": {
+      "put": {
+        "operationId": "panorama_put_story_profiles__pid__versions__vid__panorama_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panorama Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/panorama/run": {
+      "post": {
+        "description": "One step's job with the settings the place keeps for it.",
+        "operationId": "panorama_run_story_profiles__pid__versions__vid__panorama_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanoQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panorama Run",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/panorama/stand": {
+      "post": {
+        "description": "The surface stood in the place as one of its pieces, by the settings the place keeps (*Stand it*): laid again where its piece is, else\nadded. A piece the author moved keeps nothing of the move — its place is the settings'.",
+        "operationId": "panorama_stand_story_profiles__pid__versions__vid__panorama_stand_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panorama Stand",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/panorama/turn": {
+      "post": {
+        "description": "The panorama turned so that `heading_deg` comes to its middle: a new picture beside it, the place's now. No GPU.",
+        "operationId": "panorama_turn_story_profiles__pid__versions__vid__panorama_turn_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanoTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panorama Turn",
         "tags": [
           "story"
         ]

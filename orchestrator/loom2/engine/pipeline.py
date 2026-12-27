@@ -22,14 +22,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from PIL import Image
 
-from .. import native
+from .. import native, panorama
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
-from .graphs import (kept_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
+from .graphs import (kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
                      estimate_vram_gb, i2v_params, reangle_prompt, recipe_weights, stage_binds, stage_bindings, stage_pass_for, stage_prompt, stage_refs)
 
 if TYPE_CHECKING:
@@ -86,6 +86,8 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
     if isinstance(recipe, StageShot):
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
+        needs.append("source")
+    if isinstance(recipe, Panorama) and recipe.step != "words":
         needs.append("source")
     if isinstance(recipe, (FramesOpen, FramesWords)):
         needs.append("session")
@@ -183,6 +185,15 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
             raise CompileError(f"{recipe.model_id!r} is not an image → set model")
         params = {"model_id": spec.id, "label": spec.label, "relief": recipe.relief, "lens_deg": recipe.lens_deg, "decimation": recipe.decimation}
         est = {"seconds": spec.estimates.base_seconds, "cold_seconds": spec.estimates.cold_seconds, "source": "baseline (E30 2026-10-22, warm; the cold figure beside it)"}
+        if recipe.pano is not None:                                   # D279: twelve views read and merged
+            params = {"model_id": spec.id, "label": spec.label, "all_round": True, **recipe.pano.model_dump()}
+            est = {"seconds": 40.0, "source": "baseline (E-W1 2026-12-26: 23–53 s at a 1920 px depth map)"}
+    elif isinstance(recipe, Panorama):                                # D279: E-W1's seconds at 2048×1024, by the pixels and the steps
+        params = panorama_params(recipe)
+        spec = registry.get(recipe.model_id)
+        base = spec.recipes.panorama_seconds if spec else None
+        k = (recipe.width / 2048) ** 2 * params["steps"] / max(1, spec.sampling.steps if spec else 1)
+        est = {"seconds": round(base * k, 1) if base else None, "source": "baseline (E-W1 2026-12-26, warm, 2048×1024 at the model's own steps)"}
     elif isinstance(recipe, Keypoints):                               # CA1b (D104): E10's scorer — a second or two warm, the checkpoint's load cold
         spec = registry.get(recipe.model_id)
         if spec is None or not spec.recipes.keypoints:
@@ -272,6 +283,8 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
                 **({"audio": _placeholder_audio(object_info)} if recipe.audio else {})}
     if isinstance(recipe, DOCUMENT_KINDS):
         return {"image": img, "mask": img, "w": 1024, "h": 576, "points": [], "box": None}
+    if isinstance(recipe, Panorama):
+        return {} if recipe.step == "words" else {"image": img, "mask_name": img}
     if isinstance(recipe, Reangle):
         return {"image": img, "w": 1024, "h": 576}
     if isinstance(recipe, StageShot):
@@ -299,6 +312,8 @@ def preview_problems(recipe: AnyRecipe, roster: Roster, object_info: dict | None
         return []
     img = _placeholder_image(object_info)
     refs = {(r.asset_id or r.blob or ""): img for r in getattr(recipe, "refs", []) or []}
+    if isinstance(recipe, Panorama) and recipe.asset_id:
+        refs[recipe.asset_id] = img                                    # D279: the picture painted on, as a reference
     try:
         c = compile_recipe(recipe, roster, object_info, 1, "loom2/preview", ref_files=refs or None, inputs=placeholder_inputs(recipe, object_info) or None,
                            variant=variant)
@@ -333,7 +348,9 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
             object_info = await q.object_info_refresh()
     ref_files: dict[str, str] = {}
     refs = getattr(recipe, "refs", []) or []
-    if isinstance(recipe, (T2I, Inpaint, I2I)) and (spec := registry.get(recipe.model_id)):
+    if isinstance(recipe, Panorama) and (spec := registry.get(recipe.model_id)):
+        refs = panorama_refs(recipe, spec)                             # D279: the picture painted on first, when the author asked for it
+    elif isinstance(recipe, (T2I, Inpaint, I2I)) and (spec := registry.get(recipe.model_id)):
         refs = kept_refs(recipe, spec)                                 # D73 / D152: references over the model's limit are not uploaded (preview says so)
     for ref in refs:
         key = ref.asset_id or ref.blob or ""
@@ -394,6 +411,11 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
     if isinstance(recipe, ImageToSet):                                 # SC3: the picture goes in whole (MoGe reads it at its own size)
         q.progress(job, "uploading the picture")
         inputs = await prepare_set(job, recipe, q)
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
+    if isinstance(recipe, Panorama) and recipe.step != "words":            # D279: the photograph laid in, or the picture turned, with its mask
+        q.progress(job, "laying the picture in")
+        inputs = await prepare_panorama(job, recipe, q)
         object_info = await q.object_info_refresh()
         q.check_cancel(job)
     compiled = compile_recipe(recipe, q.roster, object_info, job.seed, out_prefix=f"loom2/{job.id}", ref_files=ref_files, inputs=inputs or None,
@@ -1244,6 +1266,34 @@ async def prepare_mesh(job: JobRecord, recipe: ImageToMesh, q: JobQueue) -> dict
     name = await q.engine.client.upload_image(fitted)
     job.log_tail.append(f"source uploaded: {a.w}×{a.h}, {recipe.resolution} / {recipe.faces} faces")
     return {"image": name}
+
+
+async def prepare_panorama(job: JobRecord, recipe: Panorama, q: JobQueue) -> dict[str, Any]:
+    """D279: the canvas a panorama is painted on and the mask of what is painted, made on the CPU and uploaded; the arrays are kept for the
+    finisher, which lays what is kept back over the result."""
+    if recipe.step == "words":
+        return {}
+    a = q.catalogue.get(recipe.asset_id or "")
+    src = q.catalogue.abs_path(a) if a else None
+    if not src or not Path(src).is_file() or a is None or a.kind != "image":
+        raise ValueError(f"the {'photograph' if recipe.step == 'around' else 'panorama'} ({recipe.asset_id}) is missing from the Bin")
+    out: dict[str, Any] = await asyncio.to_thread(panorama.prepared, recipe, Path(src))
+    tmp = q.ws.temp_dir / "panorama"
+
+    def write() -> tuple[Path, Path]:
+        tmp.mkdir(parents=True, exist_ok=True)
+        ip, mp = tmp / f"loom2pano-{job.id}.png", tmp / f"loom2pano-{job.id}-mask.png"
+        Image.fromarray(out["canvas"].clip(0, 255).astype(np.uint8)).save(ip, "PNG")
+        Image.fromarray((out["mask"] * 255).astype(np.uint8)).convert("RGB").save(mp, "PNG")
+        return ip, mp
+    ip, mp = await asyncio.to_thread(write)
+    try:
+        out["image"], out["mask_name"] = await q.engine.client.upload_image(ip), await q.engine.client.upload_image(mp)
+    finally:
+        for x in (ip, mp):
+            x.unlink(missing_ok=True)
+    job.log_tail.append(f"the {'photograph laid in' if recipe.step == 'around' else 'picture turned'}: {float(out['mask'].mean()) * 100:.0f} % of {recipe.width}×{recipe.width // 2} is painted")
+    return out
 
 
 async def prepare_set(job: JobRecord, recipe: ImageToSet, q: JobQueue) -> dict[str, Any]:

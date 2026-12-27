@@ -1,10 +1,12 @@
 // proto04_world PW3 (D275): putting a place together in Clay — the picked things made a World place, or added to one that stands here; its
 // pieces taken apart in this scene (each a thing again, every tool on it) and put back. The place's version keeps them; every scene that shows
 // the place follows. The scene's own part is one undo step; the place's record is World's.
+import * as THREE from 'three'
 import { http, unwrap, type ApiError } from '../../api/client'
 import type { StageDoc, StageObject } from '../../api/types'
 import { askText, useSession } from '../../store/session'
 import { storeProfile, useStory } from '../story/storyStore'
+import { matrixOf } from './held'
 import { asPiece, canBePiece, inScene, originOf, piecesOf } from './pieces'
 import { newId, st, thingOf } from './stageStore'
 
@@ -39,6 +41,17 @@ export function placeOf(o: StageObject | undefined): { pid: string; vid: string;
 }
 const keyed = (d: StageDoc, id: string): boolean => { const k = d.keyframes as { objects?: Record<string, unknown[]>; props?: Record<string, object> } | undefined
   return !!k?.objects?.[id]?.length || !!Object.keys(k?.props?.[id] ?? {}).length }
+
+/** D279: the middle of a place made all round that stands in this scene — where its picture was seen from, the one point it looks right from.
+ *  The picked place's, else the first one's; null: none stands here whole. */
+export function middleOfPlace(d: StageDoc | null | undefined, picked: string | null): number[] | null {
+  for (const o of [...(d?.objects ?? [])].sort((a, b) => Number(b.id === picked) - Number(a.id === picked))) {
+    const at = placeOf(o), v = at && useStory.getState().profiles.find((x) => x.id === at.pid)?.versions.find((x) => x.id === at.vid)
+    const piece = !o.pieces_out && v?.pano?.piece_id ? o.pieces?.find((x) => x.id === v.pano!.piece_id) : undefined
+    if (piece) return new THREE.Vector3(0, -(piece.floor_y ?? 0), 0).applyMatrix4(matrixOf(inScene(o.transform, piece.transform))).toArray().map((x) => +x.toFixed(4))
+  }
+  return null
+}
 
 /** Why these things cannot be a place's pieces — in a few words; null when they can. */
 export function whyNotPieces(d: StageDoc, things: readonly StageObject[]): string | null {

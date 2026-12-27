@@ -65,6 +65,8 @@ CLASSES = [
     # merged into the fixture by hand since 2026-10-28 (PO3 Detail on LTX-2.5, PO4 Repair on VACE, D208 SDPose draw), listed at the v0.47.3 bump (D219)
     "ImageFromBatch", "LTXVAddLatentGuide", "LTXVImgToVideoInplace", "LTXVLatentUpsampler", "LatentUpscaleModelLoader", "ManualSigmas", "RepeatImageBatch",
     "SDPoseDrawKeypoints", "WanVaceToVideo",
+    # D279: a place all round — the depth of a panorama, the band or the ground round a photograph painted (merged from the v0.39.0 capture 2026-12-27)
+    "MoGePanoramaInference", "SetLatentNoiseMask",
 ]
 
 

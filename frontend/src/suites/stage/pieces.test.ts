@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { StageDoc, StageObject } from '../../api/types'
 import { asPiece, canBePiece, inScene, inSet, isPieceId, originOf, piecesOf } from './pieces'
-import { named } from './placePieces'
+import { useStory } from '../story/storyStore'
+import { middleOfPlace, named } from './placePieces'
 import { REPEAT_START } from './repeat'
 import { expanded } from './scatter'
 
@@ -36,6 +37,18 @@ describe('a place of several pieces (PW3)', () => {
     expect(expanded(doc(place)).objects.map((o) => o.id)).toEqual(['set1', 'set1~plamp', 'set1~plamp~r1', 'set1~plamp~r2'])
     expect(expanded(doc({ ...place, visible: false })).objects.slice(1).every((o) => !o.visible)).toBe(true)
     expect(expanded(doc({ ...place, pieces_out: true })).objects.length).toBe(1)
+  })
+
+  it('gives the middle of a place made all round, wherever it stands (D279)', () => {
+    const round = thing('r', { kind: 'set', preset: 'image', floor_y: -0.8, transform: { pos: [1, 0, 0], rot: [0, 30, 0], scale: [2, 2, 2] } as never })
+    const place = (id: string, pid: string, x: number, more: Partial<StageObject> = {}) => thing(id, { kind: 'set', preset: 'built', profile_id: pid, version: null, transform: at([x, 0.5, 0], 90) as never, pieces: [round], ...more })
+    const world = (id: string, piece_id: string | null) => ({ id, cls: 'place', name: id, current: 'v1', versions: [{ id: 'v1', pano: piece_id ? { piece_id } : null }] })
+    useStory.setState({ profiles: [world('p1', 'r'), world('p2', 'r'), world('plain', null)] as never })
+    const doc = (...objects: StageObject[]) => ({ objects }) as unknown as StageDoc
+    near(middleOfPlace(doc(place('a', 'p1', 10)), null)!, [10, 2.1, -1])                                    // 1.6 over its floor, the piece's metre aside turned with the place
+    near(middleOfPlace(doc(place('a', 'p1', 10), place('b', 'p2', 20)), 'b')!, [20, 2.1, -1])               // the picked one's
+    expect(middleOfPlace(doc(place('c', 'plain', 0), thing('x')), null)).toBeNull()
+    expect(middleOfPlace(doc(place('a', 'p1', 10, { pieces_out: true })), null)).toBeNull()                 // taken apart: its pieces stand where the scene put them
   })
 
   it('names pieces apart', () => {

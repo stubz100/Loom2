@@ -13,6 +13,7 @@ import { useSession } from '../../store/session'
 import { castOrigin } from '../../suites/generate/subjectCast'
 import { useGenerate } from '../../suites/generate/generateStore'
 import { CameraSection, LookSection, ModelSection, PreviewSection, PromptSection, RefsSection, SizeSection } from '../../suites/generate/GenerateColumn'
+import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { useStory } from '../../suites/story/storyStore'
 import { CastSheet } from '../../suites/story/CastSheet'
@@ -104,6 +105,7 @@ export function WorldMake() {
         <button className="primary" disabled={!open} onClick={() => void run()}
           title={!open ? `${p.name} ${vid} is final — make a new version` : reference ? `${panel.count} ${reference.label} pictures of ${p.name}; they land below the sheet to pick from` : `${panel.count} pictures of ${p.name}; they land as its candidates`}>
           {reference ? `Make ${p.name}'s ${reference.label} ▶` : p.cls === 'place' ? `Make pictures of ${p.name} ▶` : `Give ${p.name} a look ▶`}{/* proto04_world WP13 (D273): a place's own words */}{secs ? ` ≈ ${secs < 90 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : ''}</button>
+        {p.cls === 'place' && <CommandButton id="cast.place.round.open" text />}{/* D279 */}
         {pv?.estimate.refs_fit === 'spill' && <span className="spill" title="the references do not fit beside the model and run from shared memory">refs spill VRAM</span>}
       </div>
     </div>

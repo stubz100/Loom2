@@ -20922,3 +20922,24 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   2 of 3 (lantern 0.94 against 0.85, boat 0.97 against 0.82, chest as before), the back's colours 0 of 3, by eye 3 of 5 from drawn views. Not recommended.
 - Nothing in the app changed: spike scripts, a spike page (`#pw5`), two entries in `fetch_weights.py`, `bench/world/`. The offline, Vitest and
   e2e suites were not run again. Open for the author: build E-W1 as tools; delete the multi-view file (5.2 GB).
+
+### 2026-12-27 10:27 — F: cleaned up: old test environments, old frames and unused cached models deleted (the author's go for the first two groups)
+
+- F: had 89 GB free, now 138. Deleted: the lip-sync spike's environment and its second LatentSync checkout (its model file the same by hash as
+  `tools/lipsync`'s, its code the same), E60's environment, 145 852 numbered frames under `engine/spikes/out/` of runs no other script
+  names (listed 39.5 GB, less on disk: `frames_bench` hard-links frames; clips, sheets, scores and `ew1` / `ew2` stay), BiRefNet, BiRefNet_HR and
+  distilbert from the Hugging Face cache (1.2 GB).
+- **The Hugging Face cache stays:** the LoRA trainer's encoders (Qwen3-4B / 8B, 23 GB), the voices (Kokoro, Qwen3-TTS), the lip-sync's VAE and
+  the trainer's FLUX.2 VAE are read from it; ComfyUI reads nothing there. All six checked after: weights open, no part missing; the installed lip-sync's imports load.
+- Models kept by the author: InfiniteTalk (with Wan 2.1 I2V), Wan 2.2 Fun Control, Wan Move, Pixal3D multi-view. Open: H3's Ref2VA (21 GB) and
+  LTX-2.5's conv VAE and temporal upscaler (1.6 GB).
+- Next, by the author's order: the tests timed and a shorter suite built beside the old one, a current set of documents beside the old ones,
+  then the place all round as tools in World and four views as a slow option for props.
+
+### 2026-12-27 10:48 — both test suites timed; the PW4 scenario's pick fixed
+
+- After the entry above the author kept H3's Ref2VA and both LTX-2.5 parts: no model file was deleted.
+- **Offline:** 1252 passed; 382 s of tests, 108 s in four parts at once. 727 of them run under 0.1 s; the slowest 100 take 207 s.
+- **e2e:** 154 of 155 in 893 s, alone on the machine. The one failure, *ground, paths, a sky …* (PW4), was the test's: it clicked the Bin's first tile for
+  the sky's picture, and the two newest things there were clips an earlier scenario had left — a clip cannot be a sky, so it has no ＋. It
+  now clicks the first tile that has one. Not run again yet: the GPU is at work (E91, H3), and the e2e runs alone.

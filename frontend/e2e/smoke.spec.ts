@@ -8079,7 +8079,7 @@ test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by 
   const sky = page.locator('[data-testid="sky-fold"]')
   await sky.locator('select[data-land="kind"]').selectOption('band')
   await drawerHome(page, 'world/sketches')
-  await page.locator('.dock .bin .bin-grid .w-tile').first().locator('.b-corner').click()
+  await page.locator('.dock .bin .bin-grid .w-tile .b-corner').first().click()                       // the first that can be a sky: the newest may be clips
   await sky.locator('input[data-land="haze"]').check()
   await expect.poll(async () => { const s = (await objs()).find((o) => o.sky)!.sky!; return `${s.kind} ${!!s.asset_id} ${s.haze}` }).toBe('band true true')
   await page.screenshot({ path: 'node_modules/.e2e/pw4-land.png' })

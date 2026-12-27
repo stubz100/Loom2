@@ -23,6 +23,7 @@ the engine. The author works mouse-first and is EU-based.
 | What | Command |
 | --- | --- |
 | Offline tests (660+, ~3.5 min) | `orchestrator/.venv/Scripts/python.exe -m pytest orchestrator -q` |
+| The same tests side by side | `orchestrator/.venv/Scripts/python.exe scripts/tests_fast.py everyday` (the offline tests under a second, ≈ 30 s; says what it left out) · `… server` (all of them, ≈ 1 min) · `… browser` (every e2e scenario in four groups on the processor, ≈ 5 min; needs `npm run build:e2e` and 1420 free). Each counts its tests and fails when one did not run. While working: `everyday`; before a commit: `server` and `browser`; the plain commands stay, and `npm run test:e2e` is the only run that draws on the graphics card (before a release) |
 | Photoshop oracle (D40) | `python scripts/fetch_corpus.py` once, then `… -m pytest orchestrator -m corpus -s` (needs `--extra oracle`); floor in `bench/corpus/psd-tools.floor.json` |
 | Frontend typecheck + build | `cd frontend; npm run build` (`tsc -b` + `vite build`) |
 | Lint (frontend) | `cd frontend; npm run lint` (oxlint) |

@@ -20971,3 +20971,19 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - `cuts.read` waits and reads again when Windows refuses the file for a moment, as `fsio.read_json` does for loom2's records: FilmCraft saves a cut by renaming a
   new file over it. Not seen in use; found while tracing a server error on a cut's tracks, whose own cause is not proven (that run's server log was lost).
 - Vitest 1051, offline 1256, `tsc -b` clean; no GPU job.
+
+### 2026-12-27 13:48 — The tests side by side: a parallel runner beside the old commands
+
+- `scripts/tests_fast.py`: `server` (1256 tests, eight processes, 55–73 s; the plain command 6 min 17 s), `everyday` (those under a second: 1135 of 1252 in 29 s), `browser`
+  (155 scenarios in four groups, each with its own orchestrator, fake engine and project, 4 min 40 s; the plain run 13–15 min). The tests are the same ones;
+  each run counts them first and fails when one did not run or ran twice. The old commands stay.
+- The groups draw on SwiftShader, not the card (D97: two browsers side by side would share it), so `npm run test:e2e` remains the run on the card. In the server parts
+  `os.fsync` does nothing: eight processes queued for the disk (25 s against 11 s on the same files); the plain command still syncs.
+- **Faults seeded on purpose, eight, the same code through both:** the same six caught by the same tests (three server, three browser). Two were caught by neither and
+  have tests now: the engine left alone while a job runs (C14), *Use as the graph's output*. One extra time-out in the groups, a test's race.
+- **What the groups turned up on the way:** two faults of loom2 (the Library's save on the wrong shot, 45f8b295; an address lost while Clay loads, 837e97f1) and four of
+  the tests: a loose *Re-take*, a right-click menu opened during a save, and the FilmCraft stand-in writing into the cut's file and refusing a read (shown by a
+  forced clash: 380 half-read files, then 192 refusals, then none in 46 000 reads).
+- Steadiness: nine of the thirteen four-group runs before the last fix were clean; after it four of four (620 scenarios). One `ERR_NO_BUFFER_SPACE` in the first
+  two-group run was never seen again and is not explained.
+- loom2's own project list: six entries whose folders no longer exist taken out (the author's go).

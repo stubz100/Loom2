@@ -805,8 +805,11 @@ test("the cut's tracks (CE2–CE3, D126): a FilmCraft cut shows its every track 
   await page.mouse.move(cb.x + cb.width / 2 + 30, cb.y + cb.height / 2, { steps: 4 })
   await page.mouse.up()
   await expect.poll(async () => (await capOf()).captions[0].captions[0].start, { timeout: 10_000 }).toBeGreaterThan(0)
-  await space.click({ button: 'right', position: { x: 600, y: 8 } })
-  await page.locator('.ctx-menu button.item', { hasText: /^Add a marker at the playhead…$/ }).click()
+  await expect(async () => {                                                 // the page may still be saving the caption's move: its menu then opens greyed, and is opened again
+    await page.keyboard.press('Escape')
+    await space.click({ button: 'right', position: { x: 600, y: 8 } })
+    await page.locator('.ctx-menu button.item', { hasText: /^Add a marker at the playhead…$/ }).click({ timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
   await page.locator('.modal.ask input').fill('check the light')
   await page.locator('.modal.ask button.primary').click()
   await expect(page.locator('.cut-marker:not(.chapter)')).toHaveCount(1)
@@ -1380,7 +1383,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   expect(perf.recipe.guide.kind).toBe('pose'); expect(perf.recipe.chain?.offset).toBe(0); expect(perf.recipe.frames).toBe(9)
   expect((perf.recipe.guide as { strength: number }).strength).toBe(0.8)                                       // RS6d: the form's, run …
   expect(fig.perform).toMatchObject({ pose_strength: 0.8, tail: 'she walks to the gate, plain background, static camera.' })   // … and kept on the layer
-  await expect(page.locator('.final-section li[data-kind="figure"] button', { hasText: 'Re-take' })).toBeVisible()
+  await expect(page.locator('.final-section li[data-kind="figure"] button', { hasText: /^Re-take$/ })).toBeVisible()
   await expect(page.locator('.final-section li[data-kind="figure"] [data-batch="0"]')).toHaveClass(/b-done/, { timeout: 15_000 })   // CA4: the plan follows
   const matteJob = async () => (await api<{ items: { id: string; kind: string; status: string }[] }>('GET', '/jobs')).items.find((j) => fig.job_ids.includes(j.id) && j.kind === 'matte_sequence')
   await expect.poll(async () => (await matteJob())?.status, { timeout: 15_000 }).toBe('done')               // PS5d: SAM 3 on the layer's frames, by itself (it lands after the batch)

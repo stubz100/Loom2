@@ -135,6 +135,22 @@ describe('K6a: an edit made again when a run moved the graph', () => {
     expect(ok).toBe(true)
     expect(puts).toEqual([{ base: 4, label: 'named' }, { base: 5, label: 'named' }])   // the second from the newer record
   })
+  it("Use as the graph's output saves the node it was asked on", async () => {
+    const { setBackend } = await import('../../api/client')
+    const { useSession } = await import('../../store/session')
+    const { useDraft } = await import('./draftStore')
+    const g = { schema_version: 1, id: 'grf_a', name: 'd', revision: 4, output: null, nodes: [{ id: 'clip', kind: 'note', label: null, props: {}, inputs: {}, takes: [], picked: null, at: null, keys: {}, source: null, graph: null }] }
+    const outputs: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const put = (input instanceof Request ? input.method : init?.method) === 'PUT'
+      if (put) { const body = input instanceof Request ? await input.json() : JSON.parse(String(init?.body)); outputs.push(body.graph.output); return Response.json(body.graph) }
+      return Response.json(g)
+    }))
+    setBackend(B); useSession.setState({ backend: B })
+    useDraft.setState({ gid: 'grf_a', graph: g as never, path: [] })
+    expect(await useDraft.getState().setOutput('clip')).toBe(true)
+    expect(outputs).toEqual(['clip'])
+  })
 })
 
 describe('an edit stays on the graph it was made on (found by the browser groups, 2026-12-27)', () => {

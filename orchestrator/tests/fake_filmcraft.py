@@ -21,13 +21,26 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import struct
 import sys
+import time
 import zlib
 from pathlib import Path
 
 TICK = 254_016_000_000
+
+
+def patient(f):
+    """`f` again while Windows refuses it: Python's rename over a file and a read of it, in two processes, refuse each other for a moment."""
+    for i in range(40):
+        try:
+            return f()
+        except PermissionError:
+            if i == 39:
+                raise
+            time.sleep(0.02)
 
 
 def png(w: int, h: int, rgb: tuple[int, int, int]) -> bytes:
@@ -202,11 +215,13 @@ class Fake:
             path = p.get("path") or self.path
             if not path:
                 raise Refused("no path")
-            Path(path).write_text(json.dumps(self.doc), encoding="utf-8")
+            tmp = Path(f"{path}.fake.tmp")                                # whole or not at all, as FilmCraft writes it (crates/format/src/atomic.rs):
+            tmp.write_text(json.dumps(self.doc), encoding="utf-8")     #   a cut read meanwhile is the old one or the new one, never half of one
+            patient(lambda: os.replace(tmp, path))
             self.path = str(path)
             return {"path": self.path}
         if cid == "file.open":
-            self.doc = json.loads(Path(p["path"]).read_text(encoding="utf-8"))
+            self.doc = json.loads(patient(lambda: Path(p["path"]).read_text(encoding="utf-8")))
             self.path = p["path"]
             self.seq = next((int(k) for k, it in self.items().items() if "Sequence" in it["kind"]), None)
             return {"path": self.path}

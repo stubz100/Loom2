@@ -20909,3 +20909,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   the floor's grid poked through the dips; the *Paths* fold began closed.
 - Tests: offline 1252 (`test_land_pw4.py`), Vitest 1047 (`ground.test.ts`), lint, build and the four audits clean, e2e 155/155. Screenshots
   `.docs/proto04_world/img/64`–`66`. No GPU job.
+
+### 2026-12-26 23:37 — proto04_world PW5: the two spikes run and judged (D274) — a place all round works, a prop from four views does not pass
+
+- The author's go for two downloads (5.5 GiB: crafiq's 360° LoRA for Klein 9B, Pixal3D's multi-view int8), both tried on the scratch copy's
+  engine, one job at a time; no OOM, no GPU fault. Licences, bars, tables: `.docs/proto04_world/07-spikes.md`; pictures `img/67`–`72`.
+- **E-W1, a place all round (Klein 9B + LoRA → MoGe's panorama depth → relief):** the first round failed two bars (it did not close: 1 of 5; a
+  photograph was only resembled). Repaired: the seam painted again (closes in all, 0.49–1.53) and the photograph laid in at its own lens with only the rest
+  painted (found again at 0.95–0.98). 18–24 s from words at 4 steps, 156 s round a photograph at 20, 22–53 s for the relief. Left: a
+  see-through gap at the seam in the 4-step bookshops, darker surroundings, smears a step aside. Usable.
+- **E-W2, a prop from two or four views (Pixal3D multi-view):** 14 builds. Fails its bars: 702–785 s warm (bar 300), shape better by the bar on
+  2 of 3 (lantern 0.94 against 0.85, boat 0.97 against 0.82, chest as before), the back's colours 0 of 3, by eye 3 of 5 from drawn views. Not recommended.
+- Nothing in the app changed: spike scripts, a spike page (`#pw5`), two entries in `fetch_weights.py`, `bench/world/`. The offline, Vitest and
+  e2e suites were not run again. Open for the author: build E-W1 as tools; delete the multi-view file (5.2 GB).

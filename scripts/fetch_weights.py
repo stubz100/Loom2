@@ -206,6 +206,11 @@ MANIFEST = [
     # Fun VACE is built on Wan 2.2 T2V: its 4-step Lightning pair (the I2V pair on disk does not fit it).
     dict(spike="e68f2", repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors", dest="loras", license="apache-2.0 (lightx2v)"),
     dict(spike="e68f2", repo="Comfy-Org/Wan-2.2", file="split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors", dest="loras", license="apache-2.0 (lightx2v)"),
+    # PW5 (.docs/proto04_world 07, D274): E-W1 a place all round — Klein 9B base with a 360° LoRA, its depth by MoGe's panorama node;
+    #      E-W2 a prop from two to four pictures — Pixal3D's multi-view transformer (the VAEs, DINOv3 and MoGe are e14's). A loser is deleted (D30).
+    dict(spike="ew1", repo="crafiq/flux-2-klein-9b-360-panorama-lora", file="flux-2-klein-9b-360-panorama-lora.safetensors", dest="loras",
+         license="apache-2.0 (the LoRA; its base Klein 9B is non-commercial: full only)"),
+    dict(spike="ew2", repo="Comfy-Org/Pixal3D", file="diffusion_models/pixal3d_multiview_int8_convrot.safetensors", dest="diffusion_models", license="mit"),
 ]
 
 

@@ -1,0 +1,8 @@
+{
+ "made_by": "engine/spikes/ew1_panorama.py sources",
+ "model": "flux-2-klein-9b",
+ "seed": 20261226,
+ "images": {
+  "bookshop": "Photograph of the inside of an old second-hand bookshop, tall dark wooden shelves full of books along every wall, a reading table with a brass lamp, a worn wooden floor, a window onto the street, warm afternoon light, no people, eye level, wide shot."
+ }
+}

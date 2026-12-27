@@ -5,7 +5,7 @@
 // keeps the cut: what is drawn is the server's last reply.
 import { Lock } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { api, baseUrl, getBackend } from '../../../api/client'
+import { api, baseUrl, fetchRead, getBackend } from '../../../api/client'
 import type { CutCaption, CutCaptionTrack, CutItem, CutTrack, CutTracks } from '../../../api/types'
 import { CommandRow } from '../../../frame/CommandButton'
 import { showMenu } from '../../../frame/ContextMenu'
@@ -50,7 +50,7 @@ function CutViewer({ tlId, revision, fps, w, h }: { tlId: string; revision: numb
           if (!url) {
             const b = getBackend()
             if (!b) return
-            const res = await fetch(`${baseUrl()}/timelines/${tlId}/frame?t=${(job.frame + 0.5) / fps}&side=${job.side}`, { headers: { 'X-Loom-Token': b.token } })
+            const res = await fetchRead(`${baseUrl()}/timelines/${tlId}/frame?t=${(job.frame + 0.5) / fps}&side=${job.side}`, { headers: { 'X-Loom-Token': b.token } })
             if (!res.ok) continue
             url = URL.createObjectURL(await res.blob())
             cache.current.set(key, url)
@@ -73,7 +73,7 @@ function useCutMix(tlId: string, revision: number): string | null {
     const timer = window.setTimeout(() => {
       const b = getBackend()
       if (!b) return
-      void fetch(`${baseUrl()}/timelines/${tlId}/mix`, { headers: { 'X-Loom-Token': b.token } }).then(async (res) => {
+      void fetchRead(`${baseUrl()}/timelines/${tlId}/mix`, { headers: { 'X-Loom-Token': b.token } }).then(async (res) => {
         if (gone) return
         if (!res.ok) {                                                     // AU4: a print that could not be made is said (the picture plays on)
           if (res.status === 422) useSession.getState().toast(`The cut's sound: ${((await res.json().catch(() => null)) as { detail?: string } | null)?.detail ?? res.status}`, 'error')

@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerCommands, type Command } from './commands'
 import { CommandSearch, layerOfCommand, searchCommands, searchElsewhere, usePalette, whereOf } from './CommandSearch'
+import { useSession } from '../store/session'
+import { onGlobalKeydown } from './useKeyboardMap'                                // here, not in the test: loading it is not on the test's clock (D280 F4)
 
 const run = vi.fn()
 const cmds: Command[] = [
@@ -71,9 +73,7 @@ describe('K9e: the box in the top bar', () => {
 })
 
 describe('JF4 (review J11): the list never holds the keys once the focus left it', () => {
-  it('Tab out, or a press on a surface that cancels its mousedown, closes it; then the global keys answer again', async () => {
-    const { onGlobalKeydown } = await import('./useKeyboardMap')
-    const { useSession } = await import('../store/session')
+  it('Tab out, or a press on a surface that cancels its mousedown, closes it; then the global keys answer again', () => {
     host = document.createElement('div'); document.body.appendChild(host)
     const canvas = document.createElement('div')                                  // a surface whose pointerdown calls preventDefault (Edit's canvas)
     canvas.addEventListener('pointerdown', (e) => e.preventDefault())

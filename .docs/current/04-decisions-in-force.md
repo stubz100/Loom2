@@ -1,6 +1,6 @@
 # 04 · The decisions in force
 
-Checked against the [decision log](../proto01/13-decision-log-and-open-questions.md) at D278, 2026-12-27. The log has the full text and the
+Checked against the [decision log](../proto01/13-decision-log-and-open-questions.md) at D280, 2026-12-27. The log has the full text and the
 reasons; this page has what still holds. If the two disagree, the higher number in the log wins.
 
 ## The rules above the others
@@ -83,6 +83,8 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | Model knowledge is data | D65 |
 | The editor matches Photoshop's blending, checked against real files | D31, D39, D40 |
 | "Done" means measured: a model or a method is tried on the card before anything is built on it | D14, D74 |
+| A failed test gets a cause; its evidence is kept and it is never tried again by itself | D280 |
+| A read that Windows refuses is asked again; a command never | D280 |
 
 ## Reading the log
 

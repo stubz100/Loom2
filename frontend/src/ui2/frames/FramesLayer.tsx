@@ -13,7 +13,7 @@ import { boxFrom, dragWord, editedFrames, MOUTH_WAYS, peaksPerFrame, shapeAt, wo
 import { onlyAssets, useDropTarget } from '../../frame/drag'
 import { passLabel, passStrength } from '../../suites/animate/passChoices'
 import { mouthLabel, SHAPES } from '../world/mouth'
-import { api } from '../../api/client'
+import { api, fetchRead } from '../../api/client'
 import { showMenu } from '../../frame/ContextMenu'
 import { PauseIcon } from './framesCommands'
 import '../world/world.css'
@@ -221,7 +221,7 @@ function useWave(s: FrameSession, on: boolean): number[] | null {
   useEffect(() => {
     if (!on || typeof AudioContext === 'undefined') return
     let gone = false
-    void fetch(src).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async (buf) => {
+    void fetchRead(src).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(async (buf) => {
       const ctx = new AudioContext()
       try { const a = await ctx.decodeAudioData(buf); if (!gone) setPeaks({ src, v: peaksPerFrame(a.getChannelData(0), a.sampleRate, s.rate, s.frames) }) } finally { void ctx.close() }
     }).catch(() => { if (!gone) setPeaks({ src, v: [] }) })

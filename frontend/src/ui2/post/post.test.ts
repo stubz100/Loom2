@@ -44,6 +44,12 @@ describe("PO1c (D205): the shot's Post and its own takes", () => {
     expect(shotTakes(clips, v, null).map((c) => c.id)).toEqual(['c3', 'c2', 'c1', 'old'])
     expect(shotTakes(clips, v, { ast_c1: true, ast_c3: true }).map((c) => c.id)).toEqual(['c3', 'c1', 'old'])   // c2 trashed; the clip in use stays
   })
+  it('of two takes of one second, the later in the version\'s list stands first, however the clips are listed (D280)', () => {
+    const at = '2026-12-27T16:48:37+00:00', v = { clip_id: 'b', takes: [{ kind: 'clip', id: 'a', at }, { kind: 'clip', id: 'b', at }] }
+    const clip = (id: string) => ({ id, asset_id: null }) as unknown as Clip
+    expect(shotTakes([clip('a'), clip('b')], v, null).map((c) => c.id)).toEqual(['b', 'a'])
+    expect(shotTakes([clip('b'), clip('a')], v, null).map((c) => c.id)).toEqual(['b', 'a'])
+  })
 })
 
 describe('PO3 (D206): the detail size', () => {

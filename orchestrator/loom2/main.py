@@ -55,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     port = a.port or svc.app.settings.api_port
     level = (a.log_level or svc.app.settings.log_level).lower()
     logging.basicConfig(level=level.upper(), format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    server = ReadyServer(uvicorn.Config(app, host=host, port=port, log_level=level, access_log=False))
+    # D280 (F2): an idle connection is kept a minute and a quarter (uvicorn closes it after 5 s) — the page opened new ones after every short pause,
+    # and Windows now and then refuses one
+    server = ReadyServer(uvicorn.Config(app, host=host, port=port, log_level=level, access_log=False, timeout_keep_alive=75))
 
     def request_shutdown() -> None:
         server.should_exit = True

@@ -5,7 +5,7 @@
 // demand only then). The chip says what is shown ("½ · cached 62 %") and always matches the frame (T8). The full AP1 (a sidecar over
 // EffectCraft's frame server, the disk cache, the resolution and Fast Previews menus) comes after AE2.
 import { create } from 'zustand'
-import { baseUrl, getBackend, http, unwrap } from '../../api/client'
+import { baseUrl, fetchRead, getBackend, http, unwrap } from '../../api/client'
 import type { Composition, Final } from '../../api/types'
 import type { components } from '../../api/schema'
 import { useSession } from '../../store/session'
@@ -406,7 +406,7 @@ async function fetchFrame(final: Final, comp: Composition, frame: number, side: 
   if (!b) return null
   const ps = postSize(final, comp)
   const px = side === 'half' ? Math.round(Math.max(ps.w, ps.h) / 2) : 0
-  const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}`, { headers: { 'X-Loom-Token': b.token } })
+  const res = await fetchRead(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}`, { headers: { 'X-Loom-Token': b.token } })
   if (!res.ok) throw new Error(`frame ${frame}: ${res.status}`)
   const url = URL.createObjectURL(await res.blob())
   const k = key(comp, frame, side)
@@ -933,7 +933,7 @@ export const useComposition = create<CompState>((set, get) => {
       if (get().compareFor === want) return
       set({ compareFor: want })
       try {
-        const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&without=${selected}`, { headers: { 'X-Loom-Token': b.token } })
+        const res = await fetchRead(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&without=${selected}`, { headers: { 'X-Loom-Token': b.token } })
         if (!res.ok) throw new Error(`compare: ${res.status}`)
         const url = URL.createObjectURL(await res.blob())
         if (get().compareFor !== want || get().compare === 'off') { URL.revokeObjectURL(url); return }
@@ -951,7 +951,7 @@ export const useComposition = create<CompState>((set, get) => {
       if (!final || !comp || !b) return
       const ps = postSize(final, comp), px = shown?.side === 'full' ? 0 : Math.round(Math.max(ps.w, ps.h) / 2)
       try {
-        const res = await fetch(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&before=true`, { headers: { 'X-Loom-Token': b.token } })
+        const res = await fetchRead(`${baseUrl()}/finals/${final.id}/composition/frame?t=${frame / final.rate}&side=${px}&before=true`, { headers: { 'X-Loom-Token': b.token } })
         if (!res.ok) throw new Error(`before: ${res.status}`)
         const url = URL.createObjectURL(await res.blob())
         if (get().frame === frame && get().comp?.revision === comp.revision) set({ before: url }); else URL.revokeObjectURL(url)

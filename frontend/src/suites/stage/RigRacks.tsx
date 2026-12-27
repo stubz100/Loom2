@@ -9,7 +9,7 @@ import { Rack, type RackGroups } from '../../frame/Rack'
 import { useSession } from '../../store/session'
 import { useStory } from '../story/storyStore'
 import { setUi, useUi } from './benchState'
-import { loadShellRig, saveShellRig } from './shellRig'
+import { changeShellRig, loadShellRig } from './shellRig'
 
 type Version = Profile['versions'][number]
 
@@ -68,9 +68,7 @@ export function ShellWeightsRack({ p, v }: { p: Profile; v: Version }) {
   const keep = async (patch: Partial<ShellRig>) => {
     if (!open) return
     try {
-      const cur = await loadShellRig(p.id, v.id)                             // the bench keeps strokes as they land: on its latest revision
-      if (!cur) return
-      const out = await saveShellRig(p.id, v.id, { ...cur, ...patch })
+      const out = await changeShellRig(p.id, v.id, () => patch)              // the bench keeps strokes as they land: on its latest revision
       setRig(out); setUi({ shellRigTick: (u.shellRigTick ?? 0) + 1 })
     } catch (e) { useSession.getState().toast(`The shell's weighting was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }

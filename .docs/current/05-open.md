@@ -37,6 +37,8 @@ The details proposed for these are in [proto04_world 06](../proto04_world/06-ans
 
 ## Known, not explained
 
-- Once, two browser test groups running together met a refused connection from Windows (`ERR_NO_BUFFER_SPACE`). It has not come back.
+- Windows now and then refuses a connection (`ERR_NO_BUFFER_SPACE`) with most ports free; about nine times since October. loom2 asks again and
+  says so if the read stays lost (D280). Why Windows does it is not known: [the tests reviewed](../proto04_tests/00-review.md).
+- Once, on 2026-12-27, a server test hung while its server closed. It has not come back in ten runs under load.
 - Wan Animate gives a different result each time, even with the same seed; LTX gives one of two pictures depending on the engine's session.
   Compare several runs, and LTX only within one session.

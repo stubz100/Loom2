@@ -156,13 +156,14 @@ export function visibleClips(clips: Clip[], live: Record<string, true> | null, f
 }
 
 /** PO1c (D205, proto02 07 F6): the shot's own takes — the clips its version recorded as takes (and the clip in use, should an old record
- *  lack its take), newest first; trashed ones hidden once the live set is known. Every other clip is the Bin's. */
+ *  lack its take), newest first — by their time, and of one second (the times have no finer) the later in the version's list (D280); trashed ones hidden once
+ *  the live set is known. Every other clip is the Bin's. */
 export function shotTakes(clips: Clip[], v: { clip_id?: string | null; takes?: { kind: string; id: string; at: string }[] }, live: Record<string, true> | null): Clip[] {
-  const at = new Map<string, string>()
-  for (const t of v.takes ?? []) if (t.kind === 'clip') at.set(t.id, t.at)
-  if (v.clip_id && !at.has(v.clip_id)) at.set(v.clip_id, '')
+  const at = new Map<string, [string, number]>()
+  ;(v.takes ?? []).forEach((t, i) => { if (t.kind === 'clip') at.set(t.id, [t.at, i]) })
+  if (v.clip_id && !at.has(v.clip_id)) at.set(v.clip_id, ['', -1])
   return clips.filter((c) => at.has(c.id) && (!live || !c.asset_id || live[c.asset_id] || c.id === v.clip_id))
-    .sort((a, b) => ((at.get(a.id) ?? '') < (at.get(b.id) ?? '') ? 1 : (at.get(a.id) ?? '') > (at.get(b.id) ?? '') ? -1 : 0))
+    .sort((a, b) => { const [ta, ia] = at.get(a.id)!, [tb, ib] = at.get(b.id)!; return ta < tb ? 1 : ta > tb ? -1 : ib - ia })
 }
 
 export const fmtTime =(frame: number, fps: number): string => { const s = frame / Math.max(1, fps); const m = Math.floor(s / 60); return `${String(m).padStart(2, '0')}:${(s - m * 60).toFixed(2).padStart(5, '0')}` }

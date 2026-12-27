@@ -43,8 +43,25 @@ export function loadShellRig(pid: string | null | undefined, vid: string | null 
   return p
 }
 
+const turns = new Map<string, Promise<unknown>>()
+/** D280: one change to the version's shell rig, made on the latest kept — the changes of one version take turns, so two close together (the way
+ *  switched, then a smoothing) are both kept; saved on what each had read, the second was refused and lost. Null: nothing to change. */
+export function changeShellRig(pid: string, vid: string, change: (cur: ShellRig) => Partial<ShellRig> | null): Promise<ShellRig | null> {
+  const key = `${pid}/${vid}`
+  const turn = (turns.get(key) ?? Promise.resolve()).catch(() => null).then(async () => {
+    const cur = await loadShellRig(pid, vid)
+    if (!cur) throw new Error('the shell rig could not be read')
+    const patch = change(cur)
+    if (!patch) return cur
+    try { return await saveShellRig(pid, vid, { ...cur, ...patch }) }
+    catch (e) { rigs.delete(key); throw e }                                    // changed elsewhere: the next one reads it again
+  })
+  turns.set(key, turn)
+  return turn
+}
+
 /** Keep the version's shell rig (on the revision it was read at); the kept one, now the cached one too. */
-export async function saveShellRig(pid: string, vid: string, rig: ShellRig): Promise<ShellRig> {
+async function saveShellRig(pid: string, vid: string, rig: ShellRig): Promise<ShellRig> {
   const out = await unwrap(http.PUT('/story/profiles/{pid}/versions/{vid}/shell-rig', { params: { path: { pid, vid } }, body: rig }))
   rigs.set(`${pid}/${vid}`, Promise.resolve(out))
   return out

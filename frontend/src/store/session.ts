@@ -2,7 +2,7 @@
 // Project data never lives in component state; layout memory persists per suite in localStorage (07 §1.7).
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { ApiError, EventsSocket, http, setBackend, setMediaKey, unwrap } from '../api/client'
+import { ApiError, EventsSocket, http, onLostRead, setBackend, setMediaKey, unwrap } from '../api/client'
 import type { Asset, Backend, Capabilities, EngineState, EventFrame, FetchState, HealthInfo, Job, JobOrigin, ModelEntry, ProjectInfo, QueueState, Settings, Suite, UnlistedFile } from '../api/types'
 import type { Theme } from '../frame/theme'
 import { discoverBackend } from '../shell/tauri'
@@ -96,6 +96,9 @@ async function loadCapabilities(set: (p: Partial<SessionState>) => void): Promis
   applyCapabilities(set, await unwrap(http.GET('/capabilities')))
 }
 
+/** D280 (F1): said when a read stayed lost. */
+export const LOST_READ = 'Something could not be read from loom2, so what you see may be out of date. Open it again.'
+
 export const useSession = create<SessionState>()(
   persist(
     (set, get) => ({
@@ -108,6 +111,8 @@ export const useSession = create<SessionState>()(
         try {
           const b = await discoverBackend()
           setBackend(b)
+          // D280 (F1): with the events socket open the server is there, so a read lost after its tries is one the screen misses: it says so, and it stays
+          onLostRead(() => { if (get().wsStatus === 'open') get().toast(LOST_READ, 'error') })
           setMediaKey((await unwrap(http.GET('/session'))).media_key)      // D67: before any <img> asks for a thumbnail
           set({ backend: b, backendError: null })
         } catch (e) {

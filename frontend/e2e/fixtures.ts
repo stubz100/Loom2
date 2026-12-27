@@ -11,6 +11,10 @@ export const env = (): E2EEnv => {
   return JSON.parse(raw) as E2EEnv
 }
 
+/** D280: the jobs there were when this scenario started. The project is every scenario's, so `api('GET', '/jobs')` leaves them out: "a sketch is
+ *  done" or "the i2v job" is then this scenario's, never one an earlier one made. */
+let earlier = new Set<string>()
+
 /** The orchestrator's API with the run's token (D67), for arranging state and checking outcomes — never for the action under test. */
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const e = env()
@@ -19,7 +23,9 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     body: body !== undefined ? JSON.stringify(body) : undefined,
   })
   if (!r.ok) throw new Error(`${method} ${path} → ${r.status} ${await r.text()}`)
-  return (await r.json()) as T
+  const out = await r.json()
+  if (method === 'GET' && path === '/jobs') out.items = (out.items as { id: string }[]).filter((j) => !earlier.has(j.id))
+  return out as T
 }
 
 /** The app in a browser: the token and port in the query (shell/tauri.ts discoverBackend), plus deep links (`renderer`, `tool`, `ai`, `asset`). */
@@ -88,8 +94,29 @@ export async function openHome(page: Page, path: string, kind?: 'pictures' | 'cl
   }
 }
 
+/** D280: the jobs the scenario before left are finished before this one starts — a run it did not wait for queues its next job seconds into the
+ *  next scenario, which then counts it or takes it for its own. Idle at the first look costs one read; after a busy one the queue has to stay
+ *  idle a moment (a run queues its next as the last ends). Twenty seconds at most, and what was still there is said. */
+async function settled(): Promise<void> {
+  earlier = new Set()
+  type J = { id: string; kind: string; status: string }
+  let all: J[] = []
+  const busy = async () => { all = (await api<{ items: J[] }>('GET', '/jobs')).items; return all.filter((j) => j.status === 'queued' || j.status === 'running') }
+  const first = await busy()
+  if (!first.length) { earlier = new Set(all.map((j) => j.id)); return }
+  const t0 = Date.now()
+  let left = first, idle = 0
+  while (idle < 4 && Date.now() - t0 < 20_000) {
+    await new Promise((r) => setTimeout(r, 200))
+    left = await busy(); idle = left.length ? 0 : idle + 1
+  }
+  earlier = new Set(all.map((j) => j.id))
+  console.log(`[e2e] the scenario before left ${first.map((j) => `${j.kind} ${j.status}`).join(', ')}: waited ${((Date.now() - t0) / 1000).toFixed(1)} s${left.length ? `, ${left.length} still there` : ''}`)
+}
+
 export const test = base.extend<{ page: Page }>({
   page: async ({ page }, run) => {
+    await settled()
     const errors: string[] = []
     const diag: string[] = []
     DIAG.set(page, diag)

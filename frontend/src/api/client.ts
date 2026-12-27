@@ -21,11 +21,33 @@ const withKey = (url: string) => (mediaKey ? `${url}${url.includes('?') ? '&' : 
 export const getBackend = () => backend
 export const baseUrl = () => backend ? `http://${backend.host}:${backend.port}` : ''
 
+/** D280 (F1): the waits before a read that never reached the server is asked again. */
+export const READ_AGAIN_MS = [150, 600]
+let lostRead: (() => void) | null = null
+/** Who says it when a read stayed lost after its tries (the session: a message that stays). */
+export const onLostRead = (h: (() => void) | null) => { lostRead = h }
+/** D280 (F1): `fetch` for the app. Windows now and then refuses a connection (`ERR_NO_BUFFER_SPACE`), and one read lost out of a reload left the
+ *  screen out of date: a GET that never got an answer is asked again. An answer of any status is an answer; a command (POST, PUT, DELETE) is never
+ *  sent twice — it may have been carried out; one the app gave up itself stays given up. */
+export async function fetchRead(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const req = input instanceof Request ? input : null
+  const read = (init?.method ?? req?.method ?? 'GET').toUpperCase() === 'GET'
+  const signal = init?.signal ?? req?.signal
+  for (let n = 0; ; n++) {
+    try { return await fetch(input, init) } catch (e) {
+      if (!read || signal?.aborted || !(e instanceof TypeError)) throw e
+      if (n >= READ_AGAIN_MS.length) { lostRead?.(); throw e }
+      await new Promise((r) => setTimeout(r, READ_AGAIN_MS[n]))
+      if (signal?.aborted) throw e
+    }
+  }
+}
+
 /** The typed client for the discovered backend (a live binding: replaced by setBackend). */
-export let http: Client<paths> = createClient<paths>()
+export let http: Client<paths> = createClient<paths>({ fetch: fetchRead })
 export const setBackend = (b: Backend) => {
   backend = b
-  http = createClient<paths>({ baseUrl: baseUrl() })
+  http = createClient<paths>({ baseUrl: baseUrl(), fetch: fetchRead })
   http.use({ onRequest: ({ request }) => { request.headers.set('X-Loom-Token', b.token); return request } })
 }
 
@@ -48,7 +70,7 @@ async function call<T>(method: string, path: string, body?: unknown, raw?: BodyI
   const headers: Record<string, string> = { 'X-Loom-Token': backend.token }
   let payload: BodyInit | undefined = raw
   if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body) }
-  const res = await fetch(baseUrl() + path, { method, headers, body: payload })
+  const res = await fetchRead(baseUrl() + path, { method, headers, body: payload })
   if (!res.ok) {
     let detail = res.statusText
     try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j) } catch { /* keep statusText */ }
@@ -65,7 +87,7 @@ export const api = {
   /** CA1: a file the client parses itself (a motion library glb / fbx), fetched with the token. */
   getBytes: async (path: string): Promise<ArrayBuffer> => {
     if (!backend) throw new ApiError(0, 'backend not discovered yet')
-    const res = await fetch(baseUrl() + path, { headers: { 'X-Loom-Token': backend.token } })
+    const res = await fetchRead(baseUrl() + path, { headers: { 'X-Loom-Token': backend.token } })
     if (!res.ok) throw new ApiError(res.status, res.statusText)
     return res.arrayBuffer()
   },

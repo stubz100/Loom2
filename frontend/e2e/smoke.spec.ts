@@ -198,7 +198,7 @@ let figures = 0
  *  child preset there); the test's own character, made through the API, its figure taking its name (M8). */
 async function addCharacter(page: import('@playwright/test').Page): Promise<{ id: string; name: string }> {
   const name = `Fig ${Date.now().toString(36)}${(figures++).toString(36)}`
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: img, appearance: 'a figure in grey' })
   await libAdd(page, 'figures', name)
   return who
@@ -307,7 +307,7 @@ test('quick starts (D71, B2a; D265): "Select subject…" on a Bin picture reache
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toEqual({ doc: true, tool: 'ai', op: 'select', sel: 'subject' })
   await expect(page.locator('nav.tabs button.tab.active')).toHaveText(/^Edit/)                                  // D265: a sketch is no entity's — the Edit tab
   await expect(page.locator('[data-testid="world-edit"]')).toBeVisible()
-  const pic = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const pic = await freePicture()
   await openShell(page, 'world', { suite: 'edit', tool: 'ai', ai: 'upscale', asset: pic })
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true, tool: 'ai', op: 'upscale' })
   await expect(page.locator('[data-testid="world-edit"]')).toBeVisible()
@@ -328,7 +328,7 @@ test("Instruct (D151): the AI tab's edit by instruction — the deep link opens 
   await expect(run).toBeEnabled()
   await expect(run).toHaveText(/×2$/)                                                                     // two candidates by default (≈ 32 s each)
   await page.screenshot({ path: 'node_modules/.e2e/d151-instruct.png' })
-  const pic = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const pic = await freePicture()
   await openShell(page, 'world', { suite: 'edit', tool: 'ai', ai: 'instruct', asset: pic })
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ tool: 'ai', op: 'instruct' })
 })
@@ -577,7 +577,7 @@ test('a new angle (P14, D82; B2a): "New angle…" on a Bin picture opens the she
 test('a sequence (P17, D83 — in Story · Episode since 17 SY4): a fake-engine clip goes on a new lane from the bin, the document saves with its revision, the EDL is written (Episode, B2a)', async ({ page }) => {
   // a fake-engine clip (Performance's image to video, through the API: the scenarios of Performance cover its card)
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 9, fps: 16, prompt_text: 'a sequence' }, stage: false,
     origin: { suite: 'animate', surface: 'clip' } })).jobs[0]
   await expect.poll(async () => (await api<{ items: { id: string; status: string }[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
@@ -630,7 +630,7 @@ test('a sequence (P17, D83 — in Story · Episode since 17 SY4): a fake-engine 
 test("the cut's tracks (CE2–CE3, D126): a FilmCraft cut shows its every track and FilmCraft's frame; the razor cuts a take, the right-click sets its speed, undo and redo are the cut's own, a ripple trim closes up, a track is renamed from its header; a sound's gain and fade from its right-click, the cut's mix in the viewer; D127: the audio tracks' roles, a strip set from a header and from the Inspector's sliders, an effect added, edited, bypassed and printed; CE4: a preset, a scene's grade, a value, a look, a match, a reset; CE5: a caption added, edited and moved, a marker, the movie as ProRes with its captions (Episode, B2a)", async ({ page }) => {
   test.setTimeout(120_000)
   // a take from the fake engine, on a new cut's V1 (through the API: the bins' + is the sequence scenario's)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
   type JobLite = { id: string; status: string; result: { clip_id?: string } }
   const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: img, width: 832, height: 480, frames: 33, fps: 16, prompt_text: 'tracks clip' }, stage: false, origin: { suite: 'animate', surface: 'clip' } })).jobs[0]
@@ -1077,7 +1077,7 @@ test('a shot (P13 / ST3, D81): the Shot tab renders the five passes as stage-pas
   await expect(go).toBeEnabled({ timeout: 15_000 })
   await go.click()
   await expect(page.locator('.shot-tab .shot-thumb')).toHaveCount(1, { timeout: 45_000 })
-  const shots = (await api<{ items: (AssetLite & { parents: string[]; lineage_kind: string | null; origin: { suite: string; surface: string; ref: string } | null; prompt_text: string | null })[] }>('GET', '/assets?suite=stage&sort=created_desc&limit=10')).items.filter((a) => a.lineage_kind === 'stage-shot')
+  const shots = (await api<{ items: (AssetLite & { parents: string[]; lineage_kind: string | null; origin: { suite: string; surface: string; ref: string } | null; prompt_text: string | null })[] }>('GET', '/assets?suite=stage&sort=created_desc&limit=10')).items.filter((a) => a.lineage_kind === 'stage-shot' && a.origin?.ref === d.id)   // this scene's, not another scenario's
   expect(shots).toHaveLength(1)
   expect(shots[0].parents).toContain(entry.assets.clay)                                                    // lineage: the clay pass — and the figure's character's hero (D93 C8; D183: a figure is a character's)
   expect(shots[0].origin).toMatchObject({ suite: 'stage', surface: 'shot', ref: d.id })
@@ -1204,12 +1204,12 @@ test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fak
   await page.screenshot({ path: 'node_modules/.e2e/rs9-mesh-sheet.png' })
   await page.locator('[data-testid="mesh-go"]').click()
   type Mesh = AssetLite & { kind: string; parents: string[]; lineage_kind: string | null; thumb_status: string; params: { licences: Record<string, string>; format: string } }
-  type JobLite = { id: string; status: string; progress_text: string | null; error: string | null; log_tail: string[]; recipe: { kind: string } }
-  const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.recipe?.kind === 'image_to_mesh')
+  type JobLite = { id: string; status: string; progress_text: string | null; error: string | null; log_tail: string[]; recipe: { kind: string; asset_id?: string } }
+  const jobOf = async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.recipe?.kind === 'image_to_mesh' && j.recipe.asset_id === srcId)   // this picture's
   await expect.poll(async () => { const j = await jobOf(); return j ? `${j.status} · ${j.progress_text ?? ''} · ${j.error ?? ''} · ${j.log_tail?.slice(-2).join(' | ') ?? ''}` : 'no job' }, { timeout: 90_000 }).toMatch(/^done/)
-  const meshOf = async () => (await api<{ items: Mesh[] }>('GET', '/assets?kind=mesh&sort=created_desc&limit=5')).items[0]
+  const meshOf = async () => (await api<{ items: Mesh[] }>('GET', '/assets?kind=mesh&sort=created_desc&limit=20')).items.find((x) => x.parents.includes(srcId))
   await expect.poll(async () => (await meshOf())?.thumb_status, { timeout: 30_000 }).toBe('done')
-  const m = await meshOf()
+  const m = (await meshOf())!
   expect(m.kind).toBe('mesh'); expect(m.lineage_kind).toBe('image-to-mesh'); expect(m.parents).toEqual([srcId]); expect(m.params.format).toBe('glb')
   expect(Object.keys(m.params.licences)).toContain('dinov3-l')                                              // the weights' licences in the manifest
   expect((await api<{ path: string }>('GET', `/bin/things/${m.id}`)).path).toBe('world/sketches')          // B4: the model lands beside its picture
@@ -1239,7 +1239,7 @@ test('a 3D prop (P18, D84): "Make a 3D prop…" on a tile says its cost, the fak
 
 test('a prop (D110 PS1–PS2, D125): Cast\'s props class lists the props (the old Props link opens it, the characters class hides them); "Make the 3D model…" says its cost, the fake engine\'s GLB lands stood upright as the version\'s model, and the page shows it turning (World’s Sheet and Shots, B2a)', async ({ page }) => {
   test.setTimeout(120_000)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const name = `Crate ${Date.now().toString(36)}`
   const prop = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'prop', hero_asset_id: img, appearance: 'an old wooden slatted crate' })
   await openLibrary(page, 'prop', prop.id)                                                                    // D157: World's Props, the prop's Sheet
@@ -1302,7 +1302,7 @@ test('a final shot (D111 PS5a–c): "Make the final shot…" splits a scene into
   const dialog = page.locator('.modal.ask')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
   // a character with an animation reference, bound to the figure (PS5c performs it)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Fin ${Date.now().toString(36)}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   await libAdd(page, 'figures', who.name)                                                        // D183: the figure is the character's from the ＋
@@ -1702,7 +1702,7 @@ test('a world\'s look (SY0, B2a): the Look adds a style written in its Inspector
 test('a character from a picture (SY1, B2a): "Make a character…" on a Bin picture opens it in World with the picture as its hero; a candidate made a reference; Mark final makes the album refuse; @name resolves to the version', async ({ page }) => {
   test.setTimeout(90_000)
   const name = `Mara ${Date.now().toString(36)}`                                       // unique: the project is reused between runs
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const src = await freePicture()
   const [heroId, candId] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src, src] })).ids
   await api('POST', '/groups/move', { items: [heroId, candId].map((id) => ({ kind: 'asset', id })), to: null })   // both on no page: Imports
   await openShell(page, 'bin')
@@ -1777,7 +1777,6 @@ test('a flow (17 / SY3, D85; U2 G5: a Shot with lines): the Strip adds Start, Sh
   type Hook = { loadFlow: () => Promise<void> }
   await page.evaluate(() => (window as unknown as { __loom2Story: Hook }).__loom2Story.loadFlow())
   await expect(page.locator('.flow-node')).toHaveCount(0)
-  const jobsBefore = (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
   // the level's Add ▾ on its bar (D32; K6c: the episode's bar is every level's): three nodes, laid out in a row
   const add = async (what: string) => { await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Add"]').click(); await page.locator('.ctx-menu button', { hasText: `Add ${what}` }).first().click() }
   await add('Start')
@@ -1852,7 +1851,7 @@ test('a flow (17 / SY3, D85; U2 G5: a Shot with lines): the Strip adds Start, Sh
   await play.locator('button.next').click()
   await play.locator('button.option', { hasText: 'Stay' }).click()
   await expect(play.locator('.play-card')).toContainText('The end')
-  expect((await api<{ items: unknown[] }>('GET', '/jobs')).items.length).toBe(jobsBefore)
+  expect(await jobsNaming(...(await api<FlowLite>('GET', '/story/flow')).nodes.flatMap((n) => [n.id, n.shot_id]))).toBe(0)   // playing makes nothing
   await page.locator('[data-testid="shots-flow-strip"] button[aria-label="Stop playing"]').click()
   await expect(page.locator('[data-testid="flow-canvas"]')).toBeVisible()
   // the files are the truth: after a reload the nodes, the edges and the bound shot come back
@@ -2026,7 +2025,7 @@ test("an episode (17 / SY4, D85): the Shots bin lists a final shot and adds it s
 test('a voice (19 / CN2, D87): a draft voice from the Cast Inspector\'s form speaks for the character; the Flow Inspector voices a line on the fake runner — the line gets its ▶, an audio asset with a waveform thumbnail lands, "Voice all lines" takes the fallback voice for the speakerless line (World and Shots, B2a)', async ({ page }) => {
   test.setTimeout(120_000)
   // a character with a hero and a Dialogue node with two lines (through the API; the Cast and Flow scenarios cover those mouse paths)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const name = `Vo ${Date.now().toString(36)}`
   const prof = await api<{ id: string; revision: number }>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   const node = await api<{ id: string; revision: number }>('POST', '/story/flow/nodes', { type: 'dialogue', title: `${name} says`, x: 1200, y: 900 })
@@ -2079,7 +2078,7 @@ test("experimental extension and lip-sync (D88 → D263): Draft's Extend this cl
   type ClipLite = { id: string; chained_from: string | null; overlap: number; audio_asset_id: string | null; model_id: string }
   const jobDone = async (id: string) => expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === id)?.status, { timeout: 60_000 }).toBe('done')
   const caps = await api<{ defaults: { i2v: string }; experimental: { extend: { models: Record<string, number>; caveat: string }; lipsync: { available: boolean } } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   // Extend — D263: Draft's *Extend this clip (experimental)* on a clip node (was Process's Inspector fold): an Extend node after it; the
   // continuation records its parent and the model's overlap
   const ext = await clayShot(page, `Extend ${Date.now().toString(36)}`)
@@ -2182,7 +2181,7 @@ test('lora slots (18 / LT1, D25): the Model tab lists the loras folder\'s file f
 test('a subject is a Cast character (D92 · UI7): the subject card picks a profile by its hero, shows its sheet (D93 B4: no copy), and the job carries its references through the profile mention (in Sketches, B2a)', async ({ page }) => {
   test.setTimeout(90_000)
   const name = `Ines ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const hero = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]            // a copy: no other scenario's image moves
   type ProfileLite = { id: string; name: string; current: string; versions: { id: string; group_id: string }[] }
   const prof = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: hero, appearance: `${name}, a lighthouse keeper in a yellow oilskin` })
@@ -2226,7 +2225,7 @@ test('Add to World ▸ (D93 · A2, B2a): a character without a look takes a Bin 
   type ProfileLite = { id: string; versions: Version[] }
   const prof = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character' })              // no hero, no references
   expect(prof.versions[0].appearance).toBe('')                                                            // A9: the sheet starts empty
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const pic = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [img] })).ids[0]        // a copy, on no page: Imports
   await api('POST', '/groups/move', { items: [{ kind: 'asset', id: pic }], to: null })
   await openShell(page, 'bin')
@@ -2248,7 +2247,7 @@ test('Add to World ▸ (D93 · A2, B2a): a character without a look takes a Bin 
 test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on the linked subject and rides the job; the version chip switches the job to that version\'s references (the Sheet and Sketches, B2a)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Ida ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const sent = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]            // a copy: no other scenario's image moves
   type Version = { id: string; label: string; group_id: string; hero_asset_id: string | null; outfit: string; colours: { hex: string; object: string }[] }
   type ProfileLite = { id: string; name: string; current: string; revision: number; versions: Version[] }
@@ -2320,7 +2319,7 @@ test('a live character sheet (D93 · B4, B5): an outfit edited in Cast shows on 
 test('a shot\'s place (D93 · C6, B2a): the Flow Inspector sets where a shot with lines happens, from World\'s places; the node\'s card says it', async ({ page }) => {
   test.setTimeout(150_000)
   const tag = Date.now().toString(36)
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const copies = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id, src.id, src.id] })).ids   // copies: no other scenario's image moves
   type ProfileLite = { id: string; name: string; versions: { id: string; group_id: string }[] }
   const mk = (name: string, cls: string, hero: string, appearance: string) => api<ProfileLite>('POST', '/story/profiles', { name, cls, hero_asset_id: hero, appearance })
@@ -2345,7 +2344,7 @@ test('a shot\'s place (D93 · C6, B2a): the Flow Inspector sets where a shot wit
 test('figures bound to characters (D93 · C8): a figure picks a character in the Inspector or by right-click, the Outliner says who, the Render tab\'s deck shows each figure\'s slot, and the frame\'s job carries their references and sheets left to right (Shots, B2a)', async ({ page }) => {
   test.setTimeout(150_000)
   const tag = Date.now().toString(36)
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const copies = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id, src.id] })).ids
   type ProfileLite = { id: string; name: string; versions: { id: string; group_id: string }[] }
   const ana = await api<ProfileLite>('POST', '/story/profiles', { name: `Ana ${tag}`, cls: 'character', hero_asset_id: copies[0], appearance: 'a short woman in a red raincoat' })
@@ -2614,7 +2613,7 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
   type Face = { id: string; texture_asset_id: string | null; baked_asset_id: string | null; seen: number | null; bad: number | null; filled: boolean; material: string; fill_job_id: string | null }
   type PS = { kind: string; sizes: Record<string, number>; parts: Record<string, boolean>; faces: Face[]; sources: { asset_id: string; camera: { pos: number[]; target: number[] } }[]; baked_key: string | null; keep_fills_key?: string | null }
   type ProfileLite = { id: string; revision: number; versions: { id: string; place_set: PS | null; anim_ref_asset_id: string | null }[] }
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const place = await api<ProfileLite>('POST', '/story/profiles', { name: `Farm kitchen ${tag}`, cls: 'place', appearance: 'a farmhouse kitchen, whitewashed walls' })
   await api('PUT', `/story/profiles/${place.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })                 // the set picture
   const prof = async () => api<ProfileLite>('GET', `/story/profiles/${place.id}`)
@@ -2744,9 +2743,15 @@ test("a place's set (CW6, D143): Build the set ▶ queues MoGe on the set pictur
 
 /** RS6c: a free picture of the test's own (an import, in no shot's home) — "the newest image" of the shared project may be another
  *  scenario's clay pass, homed in its shot. */
-async function freePicture(tag: string): Promise<string> {
+/** The jobs that name one of these (a shot, a scene, a character …): a count over the project's whole list also counts what the scenario before
+ *  left running (D280 — a draft's clip queued three seconds into the next one). */
+async function jobsNaming(...ids: (string | null)[]): Promise<number> {
+  return (await api<{ items: unknown[] }>('GET', '/jobs')).items.filter((j) => { const s = JSON.stringify(j); return ids.some((id) => id && s.includes(id)) }).length
+}
+
+async function freePicture(tag = 'own'): Promise<string> {
   const png = join(tmpdir(), `loom2-e2e-free-${tag}-${Math.random().toString(36).slice(2, 8)}.png`)
-  writeFileSync(png, plainPng(640, 360))
+  writeFileSync(png, plainPng(640, 360, Math.floor(Math.random() * 64)))                                    // no two alike
   return (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: [png] })).items[0].id
 }
 
@@ -2754,7 +2759,7 @@ async function freePicture(tag: string): Promise<string> {
  *  before RS3: the project's newest image — not checked). */
 async function clayStart(shotId: string): Promise<string> {
   const v = (await api<{ versions: { stage_id: string | null; camera_id: string | null }[] }>('GET', `/story/shots/${shotId}`)).versions[0]
-  if (!v.stage_id || !v.camera_id) return (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  if (!v.stage_id || !v.camera_id) return await freePicture()
   const png = plainPng(320, 180), sha = createHash('sha256').update(png).digest('hex'), e = env()
   const put = await fetch(`http://127.0.0.1:${e.port}/blobs/${sha}`, { method: 'PUT', headers: { 'X-Loom-Token': e.token, 'Content-Type': 'application/octet-stream' }, body: png })
   if (!put.ok) throw new Error(`PUT /blobs → ${put.status}`)
@@ -2763,16 +2768,16 @@ async function clayStart(shotId: string): Promise<string> {
     { camera_id: v.camera_id, revision: st.revision, size: { w: 320, h: 180 }, passes: { clay: sha } })
   return out.passes.filter((x) => x.camera_id === v.camera_id).at(-1)!.assets.clay
 }
-/** RS5 (the flake RS2c recorded): a plain picture of the test's own — the newest image of the shared project could be another scenario's
+/** RS5, D280 (F3): a plain picture of the test's own. Never take the newest image of the shared project: it can be any scenario's — a
  *  letterboxed one, which a place rightly refuses. A grey PNG, no bars (zlib and a CRC table: no dependency). */
-function plainPng(w: number, h: number): Buffer {
+function plainPng(w: number, h: number, tint = 0): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
   const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
   const chunk = (type: string, data: Buffer) => { const t = Buffer.from(type, 'ascii'), len = Buffer.alloc(4), sum = Buffer.alloc(4)
     len.writeUInt32BE(data.length); sum.writeUInt32BE(crc(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, sum]) }
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2                  // 8-bit RGB
   const row = Buffer.alloc(1 + w * 3, 0x80); row[0] = 0
-  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => { const r = Buffer.from(row); for (let x = 0; x < w; x++) r[1 + x * 3] = 0x60 + ((x + y) % 64); return r }))
+  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => { const r = Buffer.from(row); for (let x = 0; x < w; x++) r[1 + x * 3] = 0x60 + ((x + y + tint) % 64); return r }))
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
@@ -2813,13 +2818,13 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
   await expect.poll(async () => (await doc()).objects.filter((o) => o.kind === 'set').map((o) => o.profile_id), { timeout: 10_000 }).toEqual([place.id, null])
   // the final shot: the plate is the built set, Stage renders it (no Klein still)
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 3))
-  const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
+  const st0 = await doc()
+  const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot' && JSON.stringify(j).includes(st0.id)).length
   const before = await shotJobs()
   await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
   await expect(dialog).toContainText(/the plate from the built set/)
   await dialog.locator('button.primary').click()
   type FinP = { id: string; frames: number; layers: { id: string; method: string; status: string; frames_done: number; still_asset_id: string | null }[] }
-  const st0 = await doc()
   const finOf = async () => (await api<{ items: FinP[] }>('GET', `/finals?stage_id=${st0.id}`)).items[0]
   await expect.poll(async () => { const f = await finOf(); const p = f?.layers.find((x) => x.id === 'plate'); return p ? `${p.method} ${p.status} ${p.frames_done}/${f.frames}` : '' }, { timeout: 60_000 })
     .toBe('set done 3/3')
@@ -2841,8 +2846,8 @@ test("places in Clay (CW7): Sets' + lists the Cast places that have a set — a 
     .toBe(pic.plate_asset_id)
   const quay = (await api<{ items: ProfileLite[] }>('GET', '/story/profiles')).items.find((p) => p.name === `Quay ${tag}`)!
   expect(quay.cls).toBe('place')
-  const fits = (await api<{ items: { origin: { surface: string; ref: string } | null }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.surface === 'set_fit' && j.origin.ref === quay.id)
-  expect(fits).toHaveLength(1)
+  const fits = async () => (await api<{ items: { origin: { surface: string; ref: string } | null }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.surface === 'set_fit' && j.origin.ref === quay.id).length
+  await expect.poll(fits, { timeout: 10_000 }).toBe(1)                                                    // asked for after its picture is kept
 })
 
 test("Cast in Clay and the line-up (CW3, CW5): a Cast character's card adds its figure bound; Make a free copy frees one with its body; Line-up ▶ stands the characters side by side and Send to a stage ▸ copies them into a new stage (Shots’ Clay and World, B2a)", async ({ page }) => {
@@ -2889,7 +2894,7 @@ test("Cast in Clay and the line-up (CW3, CW5): a Cast character's card adds its 
 
 test('a body on the Cast sheet (CA0, 01 §9): height, build and an attachment saved with the sheet; a stage figure bound to the character takes the body when the stage opens (World’s Sheet, B2a)', async ({ page }) => {
   const name = `Grak ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const hero = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type Body = { height_m: number; build: string; attachments: { kind: string }[] }
   type ProfileLite = { id: string; versions: { id: string; body: Body | null }[] }
@@ -2923,7 +2928,7 @@ test('a body on the Cast sheet (CA0, 01 §9): height, build and an attachment sa
 test('an animation reference picked by hand (CA0 → D161): Make reference candidates ▶ queues two and fills no slot; the author picks the front and the back from the candidates, a slot\'s ✕ clears it (the picture stays a candidate), Discard trashes one (World\'s Build)', async ({ page }) => {
   test.setTimeout(90_000)
   const name = `Ines ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const hero = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type ProfileLite = { id: string; versions: { id: string; anim_ref_asset_id: string | null; anim_ref_back_asset_id: string | null }[] }
   const p = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: hero, appearance: `${name}, a dancer in a red dress` })
@@ -2958,7 +2963,7 @@ test('an animation reference picked by hand (CA0 → D161): Make reference candi
 test('the body fitted to the animation reference (CA1b, D104): Fit the body measures the reference and the proportions follow, the height stays (World’s Sheet, B2a)', async ({ page }) => {
   test.setTimeout(90_000)
   const name = `Ines ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type ProfileLite = { id: string; versions: { id: string; body_fit_from: string | null; body_points: { pose: number[][] } | null; anim_ref_note: string | null
     body: { height_m: number; neck: number; shoulders: number; hips: number; elbow: number; figure: string; hand_rest: { preset: string } } | null }[] }
@@ -2987,7 +2992,7 @@ test('the body fitted to the animation reference (CA1b, D104): Fit the body meas
 test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton opens the reference with SDPose\'s points and the figure\'s, a hip dragged refits the body as it is let go, a part locked stays, the guide follows a motion (World’s Sheet, B2a)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Bea ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type Body = { torso: number; legs: number; neck: number; locks: string[] }
   type ProfileLite = { id: string; versions: { id: string; body_fit_from: string | null; body: Body | null; body_points: { pose: number[][]; sdpose?: { pose: number[][] } } | null }[] }
@@ -3048,7 +3053,7 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
 test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain wheel zooms about the pointer and Fit returns; a hand framed in one click; a point named under the pointer; the hands hidden and shown; a dragged point shows the loupe; a drag on the picture pans; Read the hands closer (E83, D228) (Clay › Skeleton)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Zed ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   const p = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', appearance: `${name}, a clockmaker` })
   await api('PUT', `/story/profiles/${p.id}/versions/v1/anim-ref`, { side: 'front', asset_id: ref })
@@ -3118,7 +3123,7 @@ test('the skeleton bench zooms (D227, proto01_rig 01 FD1, FD2, FD5): the plain w
 test("the hands and feet after D230 (proto01_rig 02 SB5; RG3, D187–D191): the Skeleton part is Body · Shell — the hand's and foot's numbers in the Body's Inspector (a human hand started, four fingers, the left unlinked); Shell › hand shows the clay hand on the arm; Shell › shoe: a plain foot, a stiff sole, the shoe rigged or missed, its ankle dragged and placed by hand on both sides; the Humanoid switch (Clay)", async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Grisk ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type Shape = { count: number; fingers: Record<string, { lengths: number[] }> }
   type V = { id: string; shell_asset_id: string | null; body: { hand_shape: { right: Shape; left: Shape | null } | null; foot_shape: { right: { stiff: boolean } } | null } | null }
@@ -3234,7 +3239,7 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
   await clayShot(page, stageName)
   const dialog = page.locator('.modal.ask')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   type Prof = { id: string; name: string; revision: number; versions: { id: string; body: Record<string, unknown> | null }[] }
   const who = await api<Prof>('POST', '/story/profiles', { name: `Skel ${Date.now().toString(36)}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   const setNeck = async (neck: number) => {
@@ -3300,7 +3305,7 @@ test("the skeleton changed (proto01_UIcast CS3, D136 U19): a final's character l
 test('a test animation in Cast (CA0, 01 step 2): Test it draws a turn on the spot from the body here, the pose-driven model performs it with the reference, the clip lands beside the reference (World’s Sheet, B2a)', async ({ page }) => {
   test.setTimeout(120_000)
   const name = `Bram ${Date.now().toString(36)}`
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0]
+  const src = { id: await freePicture() }
   const ref = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src.id] })).ids[0]
   type ProfileLite = { id: string; revision: number; versions: { id: string; anim_test_clip_id: string | null }[] }
   const p = await api<ProfileLite>('POST', '/story/profiles', { name, cls: 'character', appearance: `${name}, an old captain` })
@@ -3545,7 +3550,7 @@ test('a set from an image (D120, SC3): a Bin picture becomes a relief set on the
   await expect(page.locator('.outl-row[data-row="object"]', { has: page.locator('.kind', { hasText: 'set' }) })).toHaveCount(1)
   // SC3e: the final's plate is the picture — Stage renders it with the layers' passes (no Klein still, no job), its still the set's picture
   await page.evaluate(() => (window as unknown as { __loom2Stage: { setRange: (a: number, b: number) => void } }).__loom2Stage.setRange(0, 3))   // F16: 0, 1.5, 3
-  const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot').length
+  const shotJobs = async () => (await api<{ items: { kind: string }[] }>('GET', '/jobs')).items.filter((j) => j.kind === 'stage_shot' && JSON.stringify(j).includes(made.stage)).length
   const shotsBefore = await shotJobs()
   await api('PUT', `/story/shots/${made.shot}/versions/v1/source`, { stage_id: made.stage, camera_id: set2.plate_camera_id })   // Shots makes a final through the shot's camera: the picture's
   await makeFinalShot(page)                                                                    // D267: the Layered tile's make them (was Process › Layered)
@@ -3806,7 +3811,7 @@ test('readiness in World (D125 SP5, B2a): the header says what the character owe
   const tag = Date.now().toString(36)
   type NodeLite = { id: string; shot_id: string }
   type StageLite = { id: string; cameras: { id: string }[]; objects: unknown[] }
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const name = `Ready ${tag}`
   const prof = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: img, appearance: 'a wiry courier in a grey coat' })
   const talk = await api<NodeLite>('POST', '/story/flow/nodes', { type: 'dialogue', title: `Talk ${tag}` })
@@ -3924,7 +3929,7 @@ test("the shot's level in place of the recipe graph (K6c, was RC1b): the server'
   type NodeLite = { id: string; shot_id: string }
   type StageLite = { id: string; cameras: { id: string }[] }
   type JobLite = { id: string; status: string }
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const mara = await api<{ id: string }>('POST', '/story/profiles', { name: `Gm ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   const st = await api<StageLite>('POST', '/stages', { name: `Graph ${tag}` })
   const fig = `fig_${tag}`
@@ -4094,12 +4099,12 @@ test('World\'s Make (U3b, D157 · proto01_UI2 03 §3): the panel is the entity\'
   await make.locator('#gen-sec-prompt .segmented button', { hasText: 'Tree' }).click()
   // D162: the framing row — a chip fills the framing words and queues nothing; the A-pose makes the run an A-pose; words of the author's own
   const framing = make.locator('textarea[aria-label="framing words"]')
-  const jobsNow = (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
+  const jobsNow = await jobsNaming(prof.id)
   await make.locator('.w-framing button', { hasText: 'A-pose front' }).click()
   await expect(framing).toHaveValue(/neutral A-pose/)
   await expect(make.locator('.w-framing button', { hasText: 'A-pose front' })).toHaveAttribute('aria-pressed', 'true')
   await expect(make.locator('.w-foot button.primary')).toContainText(`Make ${name}'s A-pose front ▶`)
-  expect((await api<{ items: unknown[] }>('GET', '/jobs')).items.length).toBe(jobsNow)                     // nothing queued by the chip
+  expect(await jobsNaming(prof.id)).toBe(jobsNow)                     // nothing queued by the chip
   await framing.fill('three-quarter view from below')                                                     // D169: its words edited, the A-pose stays on
   await expect(make.locator('.w-framing button', { hasText: 'A-pose front' })).toHaveAttribute('aria-pressed', 'true')
   await expect(make.locator('.w-foot button.primary')).toContainText(`Make ${name}'s A-pose front ▶`)
@@ -4111,10 +4116,10 @@ test('World\'s Make (U3b, D157 · proto01_UI2 03 §3): the panel is the entity\'
   await expect(framing).toHaveValue('full body, head to feet in frame')
   await make.locator('textarea[aria-label="this picture only"]').fill('a grey wool coat, wind in her hair')
   while ((await make.locator('#gen-sec-size b[aria-label="count"]').innerText()) !== '1') await make.locator('#gen-sec-size button[aria-label="fewer"]').click()
-  const before = (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
+  const before = await jobsNaming(prof.id)
   await make.locator('.w-foot button.primary', { hasText: `Give ${name} a look` }).click()
   await expect.poll(async () => (await api<{ items: { status: string; origin: { surface: string; ref: string } | null }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.surface === 'cast' && j.origin.ref === prof.id && j.status === 'done').length, { timeout: 60_000 }).toBe(1)
-  expect((await api<{ items: unknown[] }>('GET', '/jobs')).items.length).toBe(before + 1)
+  expect(await jobsNaming(prof.id)).toBe(before + 1)
   await expect(page.locator('.w-tile')).toHaveCount(1)                                                    // in its bin, as a candidate
   await page.locator('.w-chips button', { hasText: 'candidates' }).click()
   await expect(page.locator('.w-tile')).toHaveCount(1)
@@ -4169,10 +4174,9 @@ test('World\'s Look and Sketches (U3d, D157 · proto01_UI2 03 §6–7): the Look
   type Gen = { getState: () => { set: (p: Record<string, unknown>) => void } }
   await page.evaluate(([m, t]) => (window as unknown as { __loom2Generate: Gen }).__loom2Generate.getState().set({ model_id: m, count: 1, prompt_mode: 'text', text: `an old lighthouse keeper ${t}` }), [present.id, tag])
   await page.locator('[data-testid="world-sketches"] button', { hasText: /^Make 1 sketch/ }).click()
-  const tile = page.locator('.w-tile').first()
-  await expect.poll(async () => (await api<{ items: { status: string; origin: { surface: string } | null }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.surface === 'sketch' && j.status === 'done').length, { timeout: 60_000 }).toBeGreaterThan(0)
-  await expect(tile).toBeVisible()
-  const sketch = await tile.getAttribute('data-id')
+  const made = async () => (await api<{ items: { status: string; origin: { surface: string } | null; result: { asset_ids?: string[] } }[] }>('GET', '/jobs')).items.find((j) => j.origin?.surface === 'sketch' && j.status === 'done')?.result.asset_ids?.[0]
+  await expect.poll(made, { timeout: 60_000 }).toBeTruthy()
+  const sketch = await made(), tile = page.locator(`.w-tile[data-id="${sketch}"]`)                    // its own: an earlier scenario's sketch stands first until this one's lands
   await tile.click()
   await page.locator('[data-testid="world-sketch-inspector"] button', { hasText: 'Make a character from it…' }).click()
   await page.locator('.modal.ask input').fill(`Keeper ${tag}`)
@@ -4183,7 +4187,7 @@ test('World\'s Look and Sketches (U3d, D157 · proto01_UI2 03 §6–7): the Look
 
 test('World\'s Look words and the ideas brought in (U3e, D157 · G3, G4): a Library art style joins a style\'s words; an idea of the old board becomes a draft character with its pictures', async ({ page }) => {
   const tag = Date.now().toString(36)
-  const imgs = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=2')).items
+  const imgs = [{ id: await freePicture() }, { id: await freePicture() }]
   type WorldLite = { revision: number; styles: { id: string; name: string; fragment: string }[] }
   const w0 = await api<WorldLite>('GET', '/story/world')
   const sid = `sty_${tag}`
@@ -4245,9 +4249,9 @@ test('Shots in the new shell (U4a–d, D157 · proto01_UI2 04 §2–3, §6–7):
   const shots = async () => (await api<{ items: ShotLite[] }>('GET', '/story/shots')).items
   const stage = (await shots()).find((s) => s.id === a.shot_id)!.versions[0].stage_id
   const known = new Set([a.shot_id, b.shot_id])
-  await expect.poll(async () => (await shots()).filter((s) => !known.has(s.id) && s.owner_node).length, { timeout: 10_000 }).toBeGreaterThan(0)
-  const stages = new Set((await shots()).map((s) => s.versions[0].stage_id).filter(Boolean))
-  expect(stages.size).toBe((await shots()).filter((s) => s.versions[0].stage_id).length)                  // every shot its own scene
+  await expect.poll(async () => (await shots()).filter((s) => !known.has(s.id) && s.owner_node && s.versions[0].stage_id).length, { timeout: 10_000 }).toBeGreaterThan(0)   // the shot is there a moment before its scene
+  const stages = (await shots()).map((s) => s.versions[0].stage_id).filter(Boolean)
+  expect(new Set(stages).size).toBe(stages.length)                  // every shot its own scene
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-rail', 'shot')            // C0 (D181): a new shot opens its scene in Clay
   await page.locator('nav.tabs button.tab', { hasText: 'Story' }).click()                                    // back in Shots the new shot is the open one
   await expect(page.locator('.s-card.active')).not.toHaveAttribute('data-id', a.shot_id!)
@@ -4906,7 +4910,7 @@ test("view layers (K7a, proto03 17): a crate put in a new view layer from its In
   test.setTimeout(180_000)
   const tag = Date.now().toString(36)
   await clayShot(page, `Layers ${tag}`)
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Vl ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   await libAdd(page, 'figures', who.name)
@@ -5271,7 +5275,7 @@ test("Lip-sync over everything below (PO5c-1, D218): a character's line laid on 
   type V = { versions: { clip_id: string | null }[] }
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
   // Mara's line voiced on the fake runner
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', hero_asset_id: img, appearance: 'a courier in a grey coat' })
   const voice = await api<{ id: string }>('POST', '/story/voices', { name: `Lips voice ${tag}`, voice: 'af_heart' })
   const talk = await api<{ id: string; revision: number }>('POST', '/story/flow/nodes', { type: 'dialogue', title: `Talk ${tag}` })
@@ -5613,7 +5617,7 @@ test("make again here (FB4, D222): a region drawn at frame 2 and moved at frame 
 test("the mouth chart in World (FB5-2, D222 FQ5): a character's Bin picture picked as its mouth close-up and another as the A I shape from the right-click's Use in the mouth chart ›; the slots show them; Make in Edit opens the close-up in World's Edit with the AI tab on Fill and the shape's words", async ({ page }) => {
   test.setTimeout(90_000)
   const tag = Date.now().toString(36)
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const src = await freePicture()
   const [hero, close, ah] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src, src, src] })).ids
   await api('POST', '/groups/move', { items: [hero, close, ah].map((id) => ({ kind: 'asset', id })), to: null })   // on no page: the version takes them, not copies
   const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Nora ${tag}`, cls: 'character', hero_asset_id: hero })
@@ -5707,7 +5711,7 @@ test("the mouth lane and its three ways (FB5-3, FB5-4, D223): the words placed, 
   type V = { versions: { clip_id: string | null }[] }
   await expect.poll(async () => (await api<V>('GET', `/story/shots/${a.shot_id}`)).versions[0].clip_id, { timeout: 60_000 }).toBeTruthy()
   // Nora, her chart (the close-up, A I, O — pictures of the Bin), her line voiced and laid
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const src = await freePicture()
   const [hero, close, ah, oh] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src, src, src, src] })).ids
   await api('POST', '/groups/move', { items: [hero, close, ah, oh].map((id) => ({ kind: 'asset', id })), to: null })
   const prof = await api<{ id: string }>('POST', '/story/profiles', { name: `Nora ${tag}`, cls: 'character', hero_asset_id: hero })
@@ -6581,7 +6585,7 @@ test("the Bin's kinds (D181, C6 · propo02 04 §4.7): a shot's home lists its ki
   type JobLite = { id: string; status: string; result: { asset_ids?: string[] } }
   const a = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: `Kinds ${tag}`, scene: 'new' })
   const caps = await api<{ defaults: { i2v: string } }>('GET', '/capabilities')
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const job = (await api<{ jobs: { id: string }[] }>('POST', '/jobs', { recipe: { kind: 'i2v', model_id: caps.defaults.i2v, start_asset: await clayStart(a.shot_id), width: 832, height: 480, frames: 9, fps: 16, prompt_text: `kinds ${tag}` }, stage: false,
     origin: { suite: 'story', surface: 'for_shot', payload: { shot_id: a.shot_id, version: 'v1' } } })).jobs[0]
   await expect.poll(async () => (await api<{ items: JobLite[] }>('GET', '/jobs')).items.find((j) => j.id === job.id)?.status, { timeout: 60_000 }).toBe('done')
@@ -6932,7 +6936,7 @@ test("a set's blocks (K8d, D215 · proto03 18 §4.2): Add a block › a wall mak
   type Block = { id: string; pos: number[]; size: number[]; inner: string }
   type PS = { kind: string; blocks: Block[] | null; faces: { id: string; baked_asset_id: string | null }[]; baked_key: string | null }
   type ProfileLite = { id: string; revision: number; versions: { id: string; place_set: PS | null }[] }
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const place = await api<ProfileLite>('POST', '/story/profiles', { name: `Blocks ${tag}`, cls: 'place', appearance: 'a plain room' })
   await api('PUT', `/story/profiles/${place.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   const prof = async () => api<ProfileLite>('GET', `/story/profiles/${place.id}`)
@@ -7044,7 +7048,7 @@ test("Properties (K9a–K9b, D217 · proto03 19 §2): Clay's right column is Pro
 })
 
 test("World's forms in Properties (K9c, D217 · proto03 19 §9): Make's form and the entity's facts are the Entity tab, the column takes the width; a picked creation shows the Asset tab and Back to … the Entity tab again; Clay's Build puts the builder in the Entity tab", async ({ page }) => {
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const name = `Prop ${Date.now().toString(36)}`
   const prof = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'character', hero_asset_id: img, appearance: 'a courier in a yellow coat' })
   await openShell(page, `world/character/${prof.id}/v1`)
@@ -7662,7 +7666,7 @@ test('make in one pass (KY5, D251): shots ticked on Episode\'s Finals, the sheet
 
 test('a picture starts a shot (D259, D260; proto04_UI WD2): a Bin picture\'s For a shot ▸ makes a new shot with it as its still (from the Bin), Clay › Draft shows the starters as tiles, From a still starts the draft and Add a way puts a second one beside it', async ({ page }) => {
   test.setTimeout(90_000)
-  const src = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const src = await freePicture()
   const [pic] = (await api<{ ids: string[] }>('POST', '/assets/duplicate', { ids: [src] })).ids
   await api('POST', '/groups/move', { items: [{ kind: 'asset', id: pic }], to: null })                          // on no page: Imports
   const before = new Set((await api<{ items: { id: string }[] }>('GET', '/story/shots')).items.map((s) => s.id))
@@ -7732,7 +7736,7 @@ test("the Layered final shot in Draft (D267, proto04_UI 06 F1): the Layered tile
   test.setTimeout(240_000)
   const made = await clayShot(page, 'Layered in Draft')
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
-  const img = (await api<{ items: AssetLite[] }>('GET', '/assets?folder=all&kind=image&sort=created_desc&limit=1')).items[0].id
+  const img = await freePicture()
   const who = await api<{ id: string; name: string }>('POST', '/story/profiles', { name: `Lay ${Date.now().toString(36)}`, cls: 'character', hero_asset_id: img, appearance: 'a courier' })
   await api('PUT', `/story/profiles/${who.id}/versions/v1/anim-ref`, { side: 'front', asset_id: img })
   await libAdd(page, 'figures', who.name)
@@ -8041,15 +8045,13 @@ test("a place of several pieces (PW3, D275): things picked in Clay made a World 
 
 test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by its settings, a path drawn on it with the mouse and lying on it, blocks scattered on its shape, its heights taken from what stands there; a sky with a picture and a haze; no GPU job", async ({ page }) => {
   test.setTimeout(150_000)
-  await clayShot(page, `Land ${Date.now().toString(36)}`)
+  const { shot, stage } = await clayShot(page, `Land ${Date.now().toString(36)}`)
   await expect(page.locator('canvas.stage-canvas')).toBeVisible()
   type Obj = { id: string; kind: string; name: string; transform: { pos: number[]; scale: number[] }; ground: { shape: string; strength: number; n: number; paths: { points: number[][]; width: number; surface: { colour: string } }[] } | null
     sky: { kind: string; asset_id: string | null; haze: boolean } | null; scatter: { what: string; count: number; things: { name: string }[] } | null }
   type Hook = { state: () => { current: { objects: Obj[] } }; select: (id: string | null) => void; setTransform: (id: string, t: object) => void; sampleAt: (f: number) => Promise<{ objects: Obj[] }>; drawn: () => string[] }
   const objs = () => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects)
   const pick = (id: string) => page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select(i), id)
-  const jobs = async () => (await api<{ items: unknown[] }>('GET', '/jobs')).items.length
-  const before = await jobs()
   await libAction(page, 'land', 'Add ground')
   const ground = async () => (await objs()).find((o) => o.ground)!
   await expect.poll(async () => (await objs()).filter((o) => o.ground).length).toBe(1)
@@ -8098,5 +8100,5 @@ test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by 
   const taken = (await ground()).ground as unknown as { heights: number[]; strength: number }, at = (x: number, z: number) => taken.heights[Math.round((z / 40 + 0.5) * 96) * 97 + Math.round((x / 40 + 0.5) * 96)]
   expect([taken.strength, at(5, 5), at(9, 1), at(-5, 5), at(5, -5), at(-15, -15)]).toEqual([4, 1, 1, 0, 0, 0])              // the block where it stands, not mirrored; the floor elsewhere
   await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === id && o.ground?.n === 97 && o.ground.paths.length === 1)), { timeout: 10_000 }).toBe(true)
-  expect(await jobs()).toBe(before)
+  expect(await jobsNaming(shot, stage)).toBe(0)                                                            // no job of this shot's or its scene's
 })

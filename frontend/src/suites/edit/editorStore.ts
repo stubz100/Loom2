@@ -4,7 +4,7 @@ import { editPresence } from '../../frame/editPresence'
 import { create } from 'zustand'
 import { DEV_HOOKS } from '../../devHooks'
 import { persist } from 'zustand/middleware'
-import { ApiError, http, unwrap } from '../../api/client'
+import { ApiError, fetchRead, http, unwrap } from '../../api/client'
 import type { DocSummary as ApiDocSummary, Document as ApiDocument, DocumentChangedData, DocumentRecipe, RefineEdgeParams } from '../../api/types'
 import { useSession } from '../../store/session'
 import { LayerPixels, lumaOf, selectionAlphaCanvas, type TileSnapshot } from './layerPixels'
@@ -421,7 +421,7 @@ const maskOffset = (n: Node) => ({ x: (n.mask?.linked ? (n.x ?? 0) : 0) + (n.mas
 
 async function fetchRaw(docId: string, lid: string, kind: 'image' | 'mask'): Promise<LayerPixels | null> {
   const b = useSession.getState().backend!
-  const res = await fetch(`http://${b.host}:${b.port}/documents/${docId}/layers/${lid}/pixels?kind=${kind}&raw=1`, { headers: { 'X-Loom-Token': b.token } })
+  const res = await fetchRead(`http://${b.host}:${b.port}/documents/${docId}/layers/${lid}/pixels?kind=${kind}&raw=1`, { headers: { 'X-Loom-Token': b.token } })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`pixels ${lid}: ${res.status}`)
   const w = Number(res.headers.get('x-loom-width')), h = Number(res.headers.get('x-loom-height')), ch = Number(res.headers.get('x-loom-channels')) as 1 | 4
@@ -430,7 +430,7 @@ async function fetchRaw(docId: string, lid: string, kind: 'image' | 'mask'): Pro
 
 async function putRaw(docId: string, lid: string, kind: 'image' | 'mask', lp: LayerPixels): Promise<void> {
   const b = useSession.getState().backend!
-  const res = await fetch(`http://${b.host}:${b.port}/documents/${docId}/layers/${lid}/pixels?kind=${kind}&w=${lp.width}&h=${lp.height}`,
+  const res = await fetchRead(`http://${b.host}:${b.port}/documents/${docId}/layers/${lid}/pixels?kind=${kind}&w=${lp.width}&h=${lp.height}`,
     { method: 'PUT', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/octet-stream' }, body: lp.toRaw() as BodyInit })
   if (!res.ok) throw new Error(`upload ${lid}: ${res.status} ${await res.text()}`)
 }
@@ -507,7 +507,7 @@ export const useEditor = create<EditorState>()(
         const key = `${doc.id}:${selectionKey(selection)}`
         if (key === selectionUploaded) return                              // D70: the server has this selection already
         const body = selection ? (selection.toRaw() as BodyInit) : new Uint8Array(0)
-        const r0 = await fetch(`http://${b.host}:${b.port}/documents/${doc.id}/selection?w=${selection?.width ?? 0}&h=${selection?.height ?? 0}`,
+        const r0 = await fetchRead(`http://${b.host}:${b.port}/documents/${doc.id}/selection?w=${selection?.width ?? 0}&h=${selection?.height ?? 0}`,
           { method: 'PUT', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/octet-stream' }, body })
         if (!r0.ok) throw new Error(`selection upload ${r0.status}`)
         selectionUploaded = key
@@ -737,7 +737,7 @@ export const useEditor = create<EditorState>()(
           if (!doc) return
           try {
             const b = useSession.getState().backend!
-            const res = await fetch(`http://${b.host}:${b.port}/documents/${doc.id}/selection`, { headers: { 'X-Loom-Token': b.token } })
+            const res = await fetchRead(`http://${b.host}:${b.port}/documents/${doc.id}/selection`, { headers: { 'X-Loom-Token': b.token } })
             if (res.status === 404) { if (get().doc?.id === doc.id) get().deselect(); return }
             if (!res.ok) throw new Error(`selection ${res.status}`)
             const w = Number(res.headers.get('x-loom-width')), h = Number(res.headers.get('x-loom-height'))
@@ -901,7 +901,7 @@ export const useEditor = create<EditorState>()(
           try {
             const img = c.getContext('2d')!.getImageData(0, 0, doc.w, doc.h)
             const b = useSession.getState().backend!
-            const res = await fetch(`http://${b.host}:${b.port}/documents/${doc.id}/compare?w=${doc.w}&h=${doc.h}`,
+            const res = await fetchRead(`http://${b.host}:${b.port}/documents/${doc.id}/compare?w=${doc.w}&h=${doc.h}`,
               { method: 'POST', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/octet-stream' }, body: img.data as BodyInit })
             if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
             const r = await res.json() as CompareResult
@@ -963,7 +963,7 @@ export const useEditor = create<EditorState>()(
           if (!doc) { await get().openFromAsset(assetId); return }
           try {
             const b = useSession.getState().backend!
-            const res = await fetch(`http://${b.host}:${b.port}/assets/${assetId}/file`, { headers: { 'X-Loom-Token': b.token } })
+            const res = await fetchRead(`http://${b.host}:${b.port}/assets/${assetId}/file`, { headers: { 'X-Loom-Token': b.token } })
             if (!res.ok) throw new Error(`asset ${res.status}`)
             const bmp = await createImageBitmap(await res.blob())
             const node = get().addLayer('raster', { name: `import ${assetId.slice(-6)}`, lineage_asset_id: assetId, x: 0, y: 0, w: bmp.width, h: bmp.height })
@@ -1113,7 +1113,7 @@ export const useEditor = create<EditorState>()(
           if (!doc) return
           if (!(await get().save())) return
           const b = useSession.getState().backend!
-          const res = await fetch(`http://${b.host}:${b.port}/documents/${doc.id}/export`, { method: 'POST', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'png' }) })
+          const res = await fetchRead(`http://${b.host}:${b.port}/documents/${doc.id}/export`, { method: 'POST', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'png' }) })
           if (!res.ok) { useSession.getState().toast(`Export failed: ${res.status}`, 'error'); return }
           download(await res.blob(), `${doc.name}.png`)
         },
@@ -1305,7 +1305,7 @@ export const useEditor = create<EditorState>()(
             if (!(await get().sync())) return                          // D70: the server's open document = what is on screen
             const mark = head()
             const b = useSession.getState().backend!
-            const res = await fetch(`http://${b.host}:${b.port}/documents/${doc0.id}/export`, { method: 'POST', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'raw' }) })
+            const res = await fetchRead(`http://${b.host}:${b.port}/documents/${doc0.id}/export`, { method: 'POST', headers: { 'X-Loom-Token': b.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'raw' }) })
             if (!res.ok) throw new Error(`${res.status} ${await res.text()}`)
             const w = Number(res.headers.get('x-loom-width')), h = Number(res.headers.get('x-loom-height'))
             const bytes = new Uint8Array(await res.arrayBuffer())

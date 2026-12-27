@@ -148,7 +148,9 @@ a { color: var(--accent); }
 .job .err { grid-column: 1 / -1; color: var(--error); font: var(--mono); white-space: pre-wrap; max-height: 60px; overflow: auto; }
 .preview { width: 100%; max-height: 150px; object-fit: contain; background: var(--media-bg); border-radius: var(--radius); }
 
-.toasts { position: fixed; right: 16px; bottom: calc(var(--dock) + 16px); display: flex; flex-direction: column; gap: 8px; z-index: 40; max-width: 420px; }
+.toasts { position: fixed; left: 444px; bottom: calc(var(--dock) + 16px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 40; max-width: 420px; pointer-events: none; }   /* D280: over the view — past the rail and the widest left column, clear of Properties; a click goes through a message to what is under it, only its own buttons take one */
+.toasts button { pointer-events: auto; }
+.frame:has(.dock.open) .toasts, .frame:has(.dock.open) ~ .toasts { bottom: calc(var(--dock-open) + 16px); }
 .toast { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--radius); background: var(--bg3); border: 1px solid var(--line2); box-shadow: 0 8px 24px var(--shadow); }
 .toast.success { border-left: 4px solid var(--keep); } .toast.error { border-left: 4px solid var(--error); } .toast.info { border-left: 4px solid var(--info); }
 

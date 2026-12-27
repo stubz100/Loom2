@@ -21,7 +21,7 @@ import { applyPose, JOINTS, mannequin, POSES, type Joint, type Mannequin } from 
 import { clearContent, loadOnce } from './gpu'
 import { figureChain, solveTwoBone, type Chain } from './ik'
 import { withFit, bindProxy, sceneBind, stanceOf, type Proxy } from './proxy'
-import { loadShellRig, rigBind, saveShellRig } from './shellRig'
+import { changeShellRig, loadShellRig, rigBind } from './shellRig'
 import { nearestOnSegment, reweigh, surfaceGraph, type Graph } from './shellWeights'
 import { setUi, useUi } from './benchState'
 
@@ -81,21 +81,21 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   const posedRef = useRef(posed); useEffect(() => { posedRef.current = posed }, [posed])
   const [bindKey, setBindKey] = useState(0)                                    // a new bind: the rig's way or faces changed, an undo
   const [tidy, setTidy] = useState({ clean: 0, smooth: 0 })                    // SB4: the rig's tidying, kept 0.4 s after the last change
+  const tidied = useRef(tidy)                                                 // D280: the tidying last read or sent, so a value put back while one is being kept is kept too
   const fns = useRef<{ brush: (at: THREE.Vector3, tool: ShellTool) => void; keep: (rebind: boolean) => Promise<void>; colour: () => void; rest: () => void
     grab: (what: { joint?: Joint; chain?: Chain } | null) => void; pick: (h: Hit) => void } | null>(null)
 
   // the version's rig
   useEffect(() => {
     let live = true
-    void loadShellRig(p.id, v.id).then((r) => { if (!live || !r) return; setRig(r); setTidy({ clean: r.clean ?? 0, smooth: r.smooth ?? 0 }); edits.current = { weights: JSON.parse(JSON.stringify(r.stale ? {} : r.weights ?? {})), removed: JSON.parse(JSON.stringify(r.stale ? {} : r.removed ?? {})) }; undo.current = []; setBindKey((k) => k + 1) })
+    void loadShellRig(p.id, v.id).then((r) => { if (!live || !r) return; setRig(r); tidied.current = { clean: r.clean ?? 0, smooth: r.smooth ?? 0 }; setTidy(tidied.current); edits.current = { weights: JSON.parse(JSON.stringify(r.stale ? {} : r.weights ?? {})), removed: JSON.parse(JSON.stringify(r.stale ? {} : r.removed ?? {})) }; undo.current = []; setBindKey((k) => k + 1) })
     return () => { live = false }
   }, [p.id, v.id, shell, u.shellRigTick])                                    // D234: the weighting's rack kept the rig
 
   useEffect(() => {                                                          // SB4: the tidying kept, and the shell bound again with it
-    const r = rigRef.current
-    if (!r || !open || ((r.clean ?? 0) === tidy.clean && (r.smooth ?? 0) === tidy.smooth)) return
-    const t = window.setTimeout(() => void saveShellRig(p.id, v.id, { ...r, clean: tidy.clean, smooth: tidy.smooth, weights: edits.current.weights, removed: edits.current.removed })
-      .then((out) => { setRig(out); setBindKey((x) => x + 1) }).catch((e) => useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error')), 400)
+    if (!rigRef.current || !open || (tidied.current.clean === tidy.clean && tidied.current.smooth === tidy.smooth)) return
+    const t = window.setTimeout(() => { tidied.current = tidy; void changeShellRig(p.id, v.id, () => ({ ...tidy, ...edits.current }))
+      .then((out) => { setRig(out); setBindKey((x) => x + 1) }).catch((e) => useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error')) }, 400)
     return () => window.clearTimeout(t)
   }, [tidy, open, p.id, v.id])
 
@@ -321,10 +321,9 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
 
   /** The rig kept as it is let go (`rebind`: faces removed — the weights are computed again without them). */
   const keep = async (rebind: boolean) => {
-    const r = rigRef.current
-    if (!r || !openRef.current) return
+    if (!rigRef.current || !openRef.current) return
     try {
-      const out = await saveShellRig(p.id, v.id, { ...r, weights: edits.current.weights, removed: edits.current.removed })
+      const out = await changeShellRig(p.id, v.id, () => ({ ...edits.current }))
       setRig(out)
       if (rebind) setBindKey((x) => x + 1)
     } catch (e) { useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
@@ -473,9 +472,8 @@ export function ShellBench({ p, v, body }: { p: Profile; v: Version; body: Body 
   useEffect(() => { if (u.shellTool !== 'pose') fns.current?.grab(null) }, [u.shellTool])
 
   const setMethod = async (m: ShellRig['method']) => {
-    const r = rigRef.current
-    if (!r || !open || r.method === m) return
-    try { const out = await saveShellRig(p.id, v.id, { ...r, method: m, weights: edits.current.weights, removed: edits.current.removed }); setRig(out) }
+    if (!rigRef.current || !open) return
+    try { setRig(await changeShellRig(p.id, v.id, (cur) => cur.method === m ? null : { method: m, ...edits.current })) }
     catch (e) { useSession.getState().toast(`The shell rig was not kept: ${(e as { detail?: string }).detail ?? e}`, 'error') }
   }
   const doUndo = () => { const prev = undo.current.pop(); if (!prev) return; edits.current = prev; void keep(true) }

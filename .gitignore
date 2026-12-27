@@ -58,3 +58,6 @@ engine/spikes/.venv_lip/
 # AE4d (D118): the lip-sync model as a tool — its checkout (with the weights) and its venv (scripts/lipsync-setup.ps1)
 tools/lipsync/LatentSync/
 tools/lipsync/.venv/
+
+# scripts/tests_fast.py: the kept evidence of failed tests (D280)
+.tests/

@@ -21000,3 +21000,28 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Rule from here: a change that makes a page of `.docs/current/` wrong updates that page in the same commit.
 - Noted on the way: D263 and D267 still read *proposed* in the log though both are built; training a LoRA has a route but no door on screen since D157.
 - Documents only: no code changed, no test run needed beyond `agents_check`; no GPU job. Next: D277, the place all round.
+
+### 2026-12-27 15:53 — The tests reviewed (the author: "they keep failing with unknown reasons. Can we do a complete review?")
+
+- Written up in `.docs/proto04_tests/00-review.md`; no test and no code changed for it.
+- Set off by one server test hanging while its server closed (194 of 1267 not run). Its cause is not known: 470 repeats and ten full runs under
+  load were clean, and a cancel lost in the HTTP client was tested for and not found.
+- **Vitest:** an unhandled error in 10 of 36 and 10 of 15 runs under load — `session.test.ts` ends while modules still load (the "teardown race" of
+  2026-12-02); *CommandSearch* over its 5 s in 3 of 15.
+- **Browser, three runs in random groups:** *a place's set* failed twice (it took another scenario's magenta picture as the newest; 39 scenarios
+  take the newest), *a final shot* once (`ERR_NO_BUFFER_SPACE` on one read of the reload, and loom2 kept the old effect list).
+- **Ports:** Windows logged "all ports in use" 49 times in 60 days, but a browser run holds 1543 of 16 384 at its peak and a probe of 16 000
+  connections was refused none. Why Windows refuses is not known.
+- Fixes F1–F8 proposed; they wait for the author. D279's build (a place all round) is on hold, its code uncommitted. No GPU job.
+
+### 2026-12-27 19:37 — The tests' fixes built and proved (D280; the author: "continue as you see fit")
+
+- F1–F8 of `.docs/proto04_tests/00-review.md` built: a refused read is asked again and says so when it stays lost, idle connections kept 75 s,
+  messages at the bottom left over the view, every browser scenario with its own picture, the Vitest files waiting for what they load, and
+  `tests_fast.py` with `unit`, `all`, `browser --shuffle` and `failures` (each failure kept in `.tests/failures`, its cause written beside it).
+- The random groups found two faults of loom2's own: *smooth all* on the Shell bench saved on an old version and was lost (changes to one shell
+  now take turns); two takes of the same second were listed in random order (the shot's own list settles it).
+- The browser failures in full: 4 in 780, then 1 in 780, then 2 in 775, each with its cause written down. Five were the tests' own.
+- **On the committed code:** server 1256, Vitest 1059, build, lint, audits and the CSP check clean. Browser in random groups: two runs of 155 clean,
+  a third stopped by hand at 94 passed. Five were asked for; the author let it go with two.
+- Open: the server test that hung once. No GPU job. D279 (a place all round) is a commit of its own, after this one.

@@ -23,11 +23,11 @@ the engine. The author works mouse-first and is EU-based.
 | What | Command |
 | --- | --- |
 | Offline tests (1256, ≈ 6 min) | `orchestrator/.venv/Scripts/python.exe -m pytest orchestrator -q` |
-| The same tests side by side | `orchestrator/.venv/Scripts/python.exe scripts/tests_fast.py everyday` (the offline tests under a second, ≈ 30 s; says what it left out) · `… server` (all of them, ≈ 1 min) · `… browser` (every e2e scenario in four groups on the processor, ≈ 5 min; needs `npm run build:e2e` and 1420 free). Each counts its tests and fails when one did not run. While working: `everyday`; before a commit: `server` and `browser`; the plain commands stay, and `npm run test:e2e` is the only run that draws on the graphics card (before a release) |
+| The same tests side by side | `orchestrator/.venv/Scripts/python.exe scripts/tests_fast.py everyday` (the offline tests under a second, ≈ 30 s; says what it left out) · `… server` (all of them, ≈ 1 min) · `… browser` (every e2e scenario in four groups on the processor, ≈ 5 min; needs `npm run build:e2e` and 1420 free) · `… unit` (Vitest, an unhandled error fails it) · `… all` (server, unit, browser) · `… browser --shuffle 1 2 3` (random neighbours, before a release) · `… failures` (what failed before, and why). Each counts its tests and fails when one did not run. While working: `everyday`; before a commit: `all`, alone on the machine; the plain commands stay, and `npm run test:e2e` is the only run that draws on the graphics card (before a release) |
 | Photoshop oracle (D40) | `python scripts/fetch_corpus.py` once, then `… -m pytest orchestrator -m corpus -s` (needs `--extra oracle`); floor in `bench/corpus/psd-tools.floor.json` |
 | Frontend typecheck + build | `cd frontend; npm run build` (`tsc -b` + `vite build`) |
 | Lint (frontend) | `cd frontend; npm run lint` (oxlint) |
-| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1051 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 155 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
+| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1059 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 155 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
 | Token filter (rtk) | The project's .claude/settings.json hooks Bash through `rtk hook claude` (`git`, `ls`, `cat`, `grep`, `find`, `npm run build` … come back compacted; the PowerShell tool is untouched). Raw output: `rtk proxy <cmd>`; savings: `rtk gain`. `npm run lint` is excluded in `%APPDATA%\rtk\config.toml` (`rtk lint` reads ESLint JSON and hides oxlint's output) |
 | Agent-doc path check | `orchestrator/.venv/Scripts/python.exe scripts/agents_check.py` |
 | Settings audit (D60) | `orchestrator/.venv/Scripts/python.exe scripts/settings_audit.py` — every Settings field, recipe field and `/capabilities` parameter must reach the code that runs (allow-list with reasons) |
@@ -70,6 +70,8 @@ installers (they need a checkout prepared by `scripts/setup.ps1` beside them, C2
     training, spikes, rig checks, headed WebGPU checks). They take turns through the queue; exceptions are a decision.
 11. **Help hides behind a ? (D116).** Explanatory text is never a block on the screen: it goes in a small question mark's hover
     (`frontend/src/frame/Help.tsx`) or a control's tooltip. Status lines stay short — a count, a state, an empty state in a few words.
+12. **A failed test gets a cause (D280).** *Passes alone* is not one: read what `.tests/failures` kept, note the cause (`tests_fast.py failures --test … --cause …`),
+    or write it down as open. No automatic retries. A browser scenario brings its own picture (`freePicture`), never the shared project's newest.
 
 ## Layout
 

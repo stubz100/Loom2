@@ -992,20 +992,22 @@ class StageStore:
         want = place_view(v)
         if want is None:
             return st, False
-        cams = list(st.cameras)
-        at = next((i for i, x in enumerate(cams) if x.name == "The picture's camera"), None)
-        if at is not None:
-            cur = cams[at]
-            if all(getattr(cur, k) == want[k] for k in want):
-                return st, False
-            cams[at] = cur.model_copy(update=want)
-            st = st.model_copy(update={"cameras": cams, "revision": st.revision + 1})
-        else:
-            cam = StageCamera(id=new_id("cam"), name="The picture's camera", **want)
-            st = st.model_copy(update={"cameras": [cam, *cams], "active_camera": cam.id, "revision": st.revision + 1})
-        check(st)
-        self.save(st)
-        return self.get(st.id) or st, True
+        with self.lock(st.id):                                                 # read again and written as one change: a save of the open bench at the same
+            st = self.get(st.id) or st                                         # moment put the old camera back over this one (found 2026-12-27)
+            cams = list(st.cameras)
+            at = next((i for i, x in enumerate(cams) if x.name == "The picture's camera"), None)
+            if at is not None:
+                cur = cams[at]
+                if all(getattr(cur, k) == want[k] for k in want):
+                    return st, False
+                cams[at] = cur.model_copy(update=want)
+                st = st.model_copy(update={"cameras": cams, "revision": st.revision + 1})
+            else:
+                cam = StageCamera(id=new_id("cam"), name="The picture's camera", **want)
+                st = st.model_copy(update={"cameras": [cam, *cams], "active_camera": cam.id, "revision": st.revision + 1})
+            check(st)
+            self.save(st)
+            return self.get(st.id) or st, True
 
     def scene_stage(self, name: str, place: Any = None, size: dict[str, int] | None = None) -> Stage:
         """U2 (D157, G12): a new scene's stage — the World place's built set (its current version's) seen from the camera its picture was

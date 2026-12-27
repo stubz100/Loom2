@@ -12319,6 +12319,87 @@
         "title": "FrameEdit",
         "type": "object"
       },
+      "FrameFields": {
+        "description": "D282: how a prop's four pictures are cut out and framed alike before a model is built from them (loom2/sides.py).",
+        "properties": {
+          "cut": {
+            "default": 0.5,
+            "description": "How sure the cut-out must be that a point is the object before it counts in the object's box. Lower: thin or see-through parts count; higher: a shadow or a halo does not.",
+            "loom": {
+              "label": "cut-out",
+              "step": 0.05
+            },
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Cut",
+            "type": "number"
+          },
+          "edge": {
+            "default": "soft",
+            "description": "Soft keeps the cut-out's own fading edge; hard drops everything below the cut-out value, for a halo or a shadow that stays.",
+            "enum": [
+              "soft",
+              "hard"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "the cut-out's own edge",
+                  "label": "soft",
+                  "value": "soft"
+                },
+                {
+                  "hint": "nothing below the cut-out value",
+                  "label": "hard",
+                  "value": "hard"
+                }
+              ],
+              "label": "edge"
+            },
+            "title": "Edge",
+            "type": "string"
+          },
+          "pad": {
+            "default": 1.1,
+            "description": "The room round the object: its widest side fills the picture divided by this. 1.1 is what the four-sided model expects; with another value it builds the object smaller or cut off.",
+            "loom": {
+              "label": "padding",
+              "step": 0.05
+            },
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Pad",
+            "type": "number"
+          },
+          "scale": {
+            "default": "height",
+            "description": "How the pictures are sized to each other: one height in every picture (an object is equally tall from each side), or each as it was drawn (when all four came from the same distance and one shows the object tipped or cut).",
+            "enum": [
+              "height",
+              "drawn"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "equally tall in every picture",
+                  "label": "one height",
+                  "value": "height"
+                },
+                {
+                  "hint": "each picture's own size kept",
+                  "label": "as drawn",
+                  "value": "drawn"
+                }
+              ],
+              "label": "size"
+            },
+            "title": "Scale",
+            "type": "string"
+          }
+        },
+        "title": "FrameFields",
+        "type": "object"
+      },
       "FrameOpBody": {
         "description": "FB2: an operation on the frames of a range (before any paint).",
         "properties": {
@@ -22148,6 +22229,13 @@
             "title": "Shape Steps",
             "type": "integer"
           },
+          "sides_lens_deg": {
+            "default": 20.0,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Sides Lens Deg",
+            "type": "number"
+          },
           "structure_cfg": {
             "default": 7.5,
             "maximum": 15.0,
@@ -22271,6 +22359,13 @@
             "title": "Shape Steps",
             "type": "integer"
           },
+          "sides_lens_deg": {
+            "default": 20.0,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Sides Lens Deg",
+            "type": "number"
+          },
           "structure_cfg": {
             "default": 7.5,
             "maximum": 15.0,
@@ -22321,7 +22416,8 @@
           "texture_cfg",
           "remesh",
           "pad",
-          "refine"
+          "refine",
+          "sides_lens_deg"
         ],
         "title": "MeshSettings",
         "type": "object"
@@ -28789,6 +28885,13 @@
             ],
             "title": "Model From"
           },
+          "model_sides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Model Sides",
+            "type": "object"
+          },
           "mouth": {
             "additionalProperties": {
               "type": "string"
@@ -28869,6 +28972,16 @@
             ],
             "title": "Shell From"
           },
+          "sides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropSides"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "default": "open",
             "enum": [
@@ -28931,6 +29044,8 @@
           "poses",
           "model_asset_id",
           "model_from",
+          "model_sides",
+          "sides",
           "height_m",
           "place_set",
           "pieces",
@@ -29365,6 +29480,62 @@
           "model_id"
         ],
         "title": "PropModelQueued",
+        "type": "object"
+      },
+      "PropSides": {
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SidePicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "framing": {
+            "$ref": "#/components/schemas/FrameFields"
+          },
+          "front": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SidePicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SidePicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "right": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SidePicture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "front",
+          "left",
+          "back",
+          "right",
+          "framing"
+        ],
+        "title": "PropSides",
         "type": "object"
       },
       "PurgeRequest": {
@@ -30382,6 +30553,22 @@
           "mesh": {
             "default": false,
             "title": "Mesh",
+            "type": "boolean"
+          },
+          "mesh_side_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mesh Side Seconds"
+          },
+          "mesh_sides": {
+            "default": false,
+            "title": "Mesh Sides",
             "type": "boolean"
           },
           "multishot": {
@@ -36905,6 +37092,127 @@
           "shutting_down"
         ],
         "title": "ShuttingDown",
+        "type": "object"
+      },
+      "SidePicture": {
+        "description": "One side's picture; `from_asset_id` the picture it was framed from (None: picked as it is, not framed here).",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "from_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Asset Id"
+          }
+        },
+        "required": [
+          "asset_id",
+          "from_asset_id"
+        ],
+        "title": "SidePicture",
+        "type": "object"
+      },
+      "SidesAsk": {
+        "description": "Which sides are framed; none named: all that have a picture.",
+        "properties": {
+          "only": {
+            "default": [],
+            "items": {
+              "enum": [
+                "front",
+                "left",
+                "back",
+                "right"
+              ],
+              "type": "string"
+            },
+            "title": "Only",
+            "type": "array"
+          }
+        },
+        "title": "SidesAsk",
+        "type": "object"
+      },
+      "SidesPatch": {
+        "description": "Only what is named changes: a side's picture (null clears it), or how they are framed.",
+        "properties": {
+          "back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back"
+          },
+          "framing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrameFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "front": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "title": "SidesPatch",
+        "type": "object"
+      },
+      "SidesQueued": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "SidesQueued",
         "type": "object"
       },
       "SketchKey": {
@@ -60625,6 +60933,129 @@
           }
         },
         "summary": "Profile Shell Rig Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/sides": {
+      "put": {
+        "operationId": "sides_put_story_profiles__pid__versions__vid__sides_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidesPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sides Put",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/profiles/{pid}/versions/{vid}/sides/frame": {
+      "post": {
+        "description": "The pictures cut out and framed alike with the settings the prop keeps — each from the picture it first was, so framing again with\nother values never frames a framed one.",
+        "operationId": "sides_frame_story_profiles__pid__versions__vid__sides_frame_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidesAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidesQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sides Frame",
         "tags": [
           "story"
         ]

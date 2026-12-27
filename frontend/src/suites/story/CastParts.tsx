@@ -8,7 +8,8 @@ import { markUsed, runCommand, type MenuItem } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
-import { latestModelJob, modelSource, modelStale, NOT_WHOLE, SEVERAL, sy } from './storyStore'
+import { builtFromSides, sidesWhy } from './sidesStore'
+import { latestModelJob, modelSource, modelStale, NOT_WHOLE, SEVERAL, sy, useStory } from './storyStore'
 import { MeshRunForm } from './MeshRunForm'
 
 const ModelView = lazy(() => import('../stage/ModelView'))
@@ -19,13 +20,17 @@ export function PropModel({ p, v }: { p: Profile; v: Profile['versions'][number]
   const mc = useSession((s) => s.capabilities?.mesh)
   const job = latestModelJob(jobs, p.id, v.id)
   const busy = !!job && !['done', 'failed', 'cancelled'].includes(job.status)
-  const source = modelSource(v)
+  useStory((s) => s.meshDraft)                                              // the model picked in the form
+  const four = builtFromSides(useSession.getState().capabilities, p.id, v), why = four ? sidesWhy(v) : null   // D282
+  const source = four ? !why : modelSource(v)
   const status = busy ? `making the model… ${Math.round((job!.progress ?? 0) * 100)} %${job!.progress_text ? ` · ${job!.progress_text}` : ''}`
     : job?.status === 'failed' && !v.model_asset_id ? `the last make failed: ${job.error ?? 'see the job'}`
     : v.model_asset_id && !v.model_from ? 'imported · Clay places it as it is'
     : !mc?.model_id ? (v.model_asset_id ? 'Clay places it in the scene' : 'import its model as a GLB — no image → 3D in this build')
+    : why ? why
     : !source ? 'give the prop an image first (its animation reference or a hero), or import a GLB'
-    : modelStale(v) ? 'made from an older image — remake it from the current reference'
+    : modelStale(v) ? (Object.keys(v.model_sides ?? {}).length ? 'made from other side pictures — remake it from the ones in Four sides' : 'made from an older image — remake it from the current reference')
+    : v.model_asset_id && Object.keys(v.model_sides ?? {}).length ? `built from ${Object.keys(v.model_sides!).length} sides · Clay places it in the scene`
     : v.model_asset_id ? 'stood upright · Clay places it in the scene' : 'none yet'
   return (
     <section className="prop-model">
@@ -36,7 +41,7 @@ export function PropModel({ p, v }: { p: Profile; v: Profile['versions'][number]
           : <div className="model-view empty"><span className="hint">{busy ? 'making…' : 'no model yet'}</span></div>}
         <div className="prop-model-side">
           <span className={`hint${modelStale(v) ? ' warn' : ''}`} data-status>{status}</span>
-          <MeshRunForm p={p} v={v} testId="model-run-form"><CommandButton id="story.cast.makeModel" text /></MeshRunForm>{/* RS2 (G2): the model's run form */}
+          <MeshRunForm p={p} v={v} testId="model-run-form" sides><CommandButton id="story.cast.makeModel" text /></MeshRunForm>{/* RS2 (G2): the model's run form */}
           <div className="verbs"><CommandButton id="story.cast.importModel" text /><CommandButton id="story.cast.clearModel" text /></div>
           <div className="kv prop-height"><span>height</span>{/* CW4 (03 §4): the model scaled to it in Animate */}
             <span><input type="number" key={`h${v.id}${v.height_m ?? ''}`} defaultValue={v.height_m ?? ''} min={0.01} max={100} step={0.05} disabled={v.state !== 'open'} aria-label="the prop's height in metres" placeholder="1.0"

@@ -4,8 +4,8 @@
 // The buttons that made a reference with settings of their own (two pictures, 16:9, Draft) are gone; their commands turn the framing on.
 import { useSession } from '../../store/session'
 import { useGenerate } from '../../suites/generate/generateStore'
-import type { ProfileClass } from '../../suites/story/storyStore'
-import { partOf, REF_FRAMINGS, refFrame, refTree, type RefFraming } from './make'
+import { useStory, type ProfileClass } from '../../suites/story/storyStore'
+import { isSide, partOf, REF_FRAMINGS, refFrame, refTree, type RefFraming } from './make'
 
 export type RefSide = RefFraming['side']
 
@@ -20,6 +20,8 @@ export function frameReference(cls: ProfileClass, side: RefSide): boolean {
   g.setTree(refTree(cls, sentence, panel.tree.camera, f.side))
   const [w, h] = refFrame(cls, panel.width, panel.height, f.side)
   if (w !== panel.width || h !== panel.height) g.set({ width: w, height: h, tier: 'custom' })
+  const front = isSide(side) && side !== 'side_front' ? useStory.getState().version()?.sides?.front?.asset_id : null   // D282: a side is drawn beside the front: a
+  if (front && !panel.refs.some((r) => r.asset_id === front)) g.addRef(front)                                            // reference like any other, seen and taken off in Make
   const klein = useSession.getState().capabilities?.story?.model_id                 // RG1 (E62 a): Klein draws the clean close-up; the card may change it
   if (partOf(f.id) && klein && panel.model_id !== klein) g.setModel(klein)
   return true

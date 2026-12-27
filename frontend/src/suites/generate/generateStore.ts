@@ -274,11 +274,12 @@ export function panelFromRecipe(r: Record<string, unknown>, keepSeeds = false): 
 export const GENERATE_ORIGIN: JobOrigin = { suite: 'generate', surface: 'results' }
 
 // ---- P14 (D82): the Angle tab — a new viewpoint of one asset; the server picks E12's method per move (`auto`) and says which
-export type Move = 'left45' | 'right45' | 'topdown' | 'closeup' | 'wide'
+export type Move = 'left45' | 'right45' | 'left90' | 'right90' | 'topdown' | 'closeup' | 'wide'
 export type AngleMethod = 'auto' | 'angles_lora' | 'klein_prompt'
 export interface AngleState { asset_id: string | null; move: Move; method: AngleMethod; prompt_text: string; count: number }
 export const MOVES: { id: Move; label: string; hint: string }[] = [
   { id: 'left45', label: 'Rotate left 45°', hint: 'the camera orbits to the subject\'s left' }, { id: 'right45', label: 'Rotate right 45°', hint: 'the camera orbits to the subject\'s right' },
+  { id: 'left90', label: 'Rotate left 90°', hint: 'a quarter turn: what is at the picture\'s left now faces the camera' }, { id: 'right90', label: 'Rotate right 90°', hint: 'a quarter turn: what is at the picture\'s right now faces the camera' },   // D282
   { id: 'topdown', label: 'Top-down', hint: 'from above, looking straight down' }, { id: 'closeup', label: 'Close-up', hint: 'in to the face and shoulders' },
   { id: 'wide', label: 'Wide', hint: 'back, the whole scene around the subject' },
 ]
@@ -299,6 +300,7 @@ export interface GenerateState {
   appliedPreset: string | null
   show: 'batch' | 'session' | 'all'; lastBatch: string | null; pinned: string[]
   angle: AngleState; anglePreview: DocumentPreview | null; anglePreviewError: string | null
+  angleOrigin: JobOrigin | null                             // D282: who asked for the angle (a prop's side): its pictures land there; null: the sheet's own
   angleOpen: boolean                                       // D90 (02 §6.1): New angle is a sheet on an image, not a Generate tab
   presetText: Record<string, boolean>                      // D90 (02 §6.3): the sections that show the words under their preset icons
   setPresetText: (section: string, on: boolean) => void
@@ -452,7 +454,7 @@ export const useGenerate = create<GenerateState>()(
   persist(
     (set, get) => ({
       panel: DEFAULT_PANEL, preview: null, previewError: null, previewing: false, presets: [], lastPreset: null, appliedPreset: null, show: 'batch', lastBatch: null, pinned: [], castAsk: null, run: 'generate', poses: { cells: [], expressions: ['neutral'] },
-      angle: DEFAULT_ANGLE, anglePreview: null, anglePreviewError: null, lorasAvailable: [], angleOpen: false, presetText: {},
+      angle: DEFAULT_ANGLE, anglePreview: null, anglePreviewError: null, lorasAvailable: [], angleOpen: false, angleOrigin: null, presetText: {},
       setPresetText: (section, on) => set({ presetText: { ...get().presetText, [section]: on } }),
 
       loadLoras: async (modelId) => {
@@ -481,7 +483,7 @@ export const useGenerate = create<GenerateState>()(
       },
       generateAngle: async (asked) => {
         const inImage = ['generate', 'edit'].includes(useSession.getState().ui.suite)   // D125 (I4): opened inside Image, the For chip's shot gets it
-        const origin = asked ?? (inImage ? originFor('generate', ANGLE_ORIGIN) : ANGLE_ORIGIN)
+        const origin = asked ?? get().angleOrigin ?? (inImage ? originFor('generate', ANGLE_ORIGIN) : ANGLE_ORIGIN)
         const s = useSession.getState()
         try {
           const jobs = await unwrap(http.POST('/jobs', { body: { recipe: reangleRecipe(get().angle), stage: false, origin } }))

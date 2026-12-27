@@ -29,7 +29,7 @@ export async function openWith(assetId: string | null, o: OpenWith): Promise<voi
     const { useGenerate } = await import('../suites/generate/generateStore')
     if (o.slot === 'angle') {                                          // P14 / D90: the New angle sheet with this image as the source, over the suite you are in
       useGenerate.getState().setAngle({ asset_id: assetId })
-      useGenerate.setState({ angleOpen: true })
+      useGenerate.setState({ angleOpen: true, angleOrigin: null })
     } else if (assetId) useGenerate.getState().addRef(assetId)
     else navigate({ suite: 'generate' })
   }

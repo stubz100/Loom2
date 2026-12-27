@@ -355,8 +355,8 @@ class I2V(BaseModel):
     loras: list[LoraRef] = Field(default_factory=list, description='LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.', json_schema_extra=p("LoRA slots", more=True))
 
 
-MOVES = ("left45", "right45", "topdown", "closeup", "wide")
-Move = Literal["left45", "right45", "topdown", "closeup", "wide"]
+MOVES = ("left45", "right45", "left90", "right90", "topdown", "closeup", "wide")   # left90 / right90: D282, a prop's sides
+Move = Literal["left45", "right45", "left90", "right90", "topdown", "closeup", "wide"]
 
 
 class Reangle(BaseModel):
@@ -365,8 +365,9 @@ class Reangle(BaseModel):
     specs' `recipes.reangle_moves`. The result is an asset next to the source (lineage `reangle`)."""
     kind: Literal["reangle"] = "reangle"
     asset_id: str
-    move: Move = Field(json_schema_extra=p("move", choices={"left45": ("left 45°", None), "right45": ("right 45°", None), "topdown": ("top-down", None),
-        "closeup": ("close-up", None), "wide": ("wide", None)}), description="The camera's move from the picture: turned 45° left or right, from above, closer or wider.")
+    move: Move = Field(json_schema_extra=p("move", choices={"left45": ("left 45°", None), "right45": ("right 45°", None),
+        "left90": ("left 90°", None), "right90": ("right 90°", None), "topdown": ("top-down", None),
+        "closeup": ("close-up", None), "wide": ("wide", None)}), description="The camera's move from the picture: turned 45° or a quarter left or right, from above, closer or wider.")
     method: Literal["auto", "angles_lora", "klein_prompt"] = Field("auto", json_schema_extra=p("model", choices={"auto": ("auto", "by the move (E12)"),
         "angles_lora": ("angles LoRA", "Qwen-Image-Edit 2509 with the angles LoRA — the rotations"), "klein_prompt": ("Klein", "Klein 9B with a strict-reference prompt — the framing moves")}),
         description="Which model makes the new angle: by the move (E12: the rotations on the angles LoRA, the framing moves on Klein), or one of the two.")
@@ -493,6 +494,10 @@ def stage_model_id(recipe: StageShot, variant: str = "full") -> str:
     return allowed[0].id
 
 
+MeshSide = Literal["front", "left", "back", "right"]
+MESH_SIDES: tuple[str, ...] = ("front", "left", "back", "right")          # the object's own sides: its left is on the front picture's right
+
+
 class ImageToMesh(BaseModel):
     """P18 (D79 / D84): a textured GLB prop from one image through Pixal3D (ComfyUI's template, frozen as engine/pixal3d_graph.json): the
     cut-out by BiRefNet, DINOv3 conditioning with MoGe's field of view, the structure → shape → upsample → texture stages, remesh, decimate,
@@ -534,6 +539,32 @@ class ImageToMesh(BaseModel):
                        "the model sees more of the figure's edge.", json_schema_extra=p("padding", step=0.05, more=True))
     refine: int = Field(3, ge=0, le=10, description="MoGe's refine steps for the picture's lens and depth, which the model is conditioned on.",
                         json_schema_extra=p("depth refine", step=1, more=True))
+    # D282: the object's other sides, for the model that reads four (`asset_id` is the front); read as framed — no cut-out, no padding, no lens read
+    sides: dict[Literal["left", "back", "right"], str] = Field(default_factory=dict)
+    sides_lens_deg: float = Field(20.0, ge=1.0, le=120.0, description="The lens the four pictures are read with, in degrees across. 20 is the long "
+                                  "lens the model was made for: pictures without visible perspective. Raise it for photographs taken from near by.",
+                                  json_schema_extra=p("lens °", step=1, more=True))
+
+
+class FrameFields(BaseModel):
+    """D282: how a prop's four pictures are cut out and framed alike before a model is built from them (loom2/sides.py)."""
+    pad: float = Field(1.1, ge=1.0, le=2.0, description="The room round the object: its widest side fills the picture divided by this. 1.1 is what "
+                       "the four-sided model expects; with another value it builds the object smaller or cut off.", json_schema_extra=p("padding", step=0.05))
+    scale: Literal["height", "drawn"] = Field("height", description="How the pictures are sized to each other: one height in every picture (an object is "
+        "equally tall from each side), or each as it was drawn (when all four came from the same distance and one shows the object tipped or cut).",
+        json_schema_extra=p("size", choices={"height": ("one height", "equally tall in every picture"), "drawn": ("as drawn", "each picture's own size kept")}))
+    cut: float = Field(0.5, ge=0.05, le=0.95, description="How sure the cut-out must be that a point is the object before it counts in the object's box. "
+                       "Lower: thin or see-through parts count; higher: a shadow or a halo does not.", json_schema_extra=p("cut-out", step=0.05))
+    edge: Literal["soft", "hard"] = Field("soft", description="Soft keeps the cut-out's own fading edge; hard drops everything below the cut-out value, "
+        "for a halo or a shadow that stays.", json_schema_extra=p("edge", choices={"soft": ("soft", "the cut-out's own edge"), "hard": ("hard", "nothing below the cut-out value")}))
+
+
+class FrameSides(FrameFields):
+    """D282: a prop's side pictures cut out (BiRefNet), put on black and framed alike — one square picture each, the pictures they came from kept."""
+    kind: Literal["frame_sides"] = "frame_sides"
+    model_id: str = _default("frame_sides")
+    sides: dict[MeshSide, str] = Field(min_length=1)
+    seeds: list[int] = Field(default_factory=lambda: [0])
 
 
 class PanoFields(BaseModel):
@@ -934,9 +965,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
 
 
 class RecipeEnvelope(BaseModel):

@@ -21,6 +21,8 @@ IMG = {"image": "alley-rain_s20261004.png", "w": 1024, "h": 576}
 def test_auto_picks_the_e12_pair():
     assert reangle_method(Reangle(asset_id="a", move="left45")) == "angles_lora"
     assert reangle_method(Reangle(asset_id="a", move="right45")) == "angles_lora"
+    for move in ("left90", "right90"):                                                    # D282: a prop's sides, a quarter turn each
+        assert reangle_method(Reangle(asset_id="a", move=move)) == "angles_lora", move
     for move in ("topdown", "closeup", "wide"):
         assert reangle_method(Reangle(asset_id="a", move=move)) == "klein_prompt", move
     assert reangle_method(Reangle(asset_id="a", move="wide", method="angles_lora")) == "angles_lora"   # an explicit method runs any move
@@ -33,7 +35,7 @@ def test_auto_picks_the_e12_pair():
     assert reangle_model_id(k, "open") == "klein-4b" and reangle_model_id(k, "full") == "klein-9b" and warm_group(k, "open") == "klein-4b"
     assert reangle_model_id(Reangle(asset_id="a", move="left45"), "open") == "qwen-edit-2509-fp8"
     with pytest.raises(ValueError):
-        parse_recipe({"kind": "reangle", "asset_id": "a", "move": "left90"})
+        parse_recipe({"kind": "reangle", "asset_id": "a", "move": "left30"})
 
 
 @pytest.mark.parametrize("move", MOVES)
@@ -87,7 +89,7 @@ def test_capabilities_describe_the_verb(tmp_path: Path):
         assert set(rc["methods"]) == {"angles_lora", "klein_prompt"}                     # both Apache: offered under `open` too
         assert rc["methods"]["angles_lora"]["model_id"] == "qwen-edit-2509-fp8" and rc["methods"]["angles_lora"]["seconds"] == 32.0
         assert rc["methods"]["klein_prompt"]["moves"] == ["topdown", "closeup", "wide"] and rc["methods"]["klein_prompt"]["model_id"] == "klein-4b"
-        assert rc["auto"] == {"left45": "angles_lora", "right45": "angles_lora", "topdown": "klein_prompt", "closeup": "klein_prompt", "wide": "klein_prompt"}
+        assert rc["auto"] == {"left45": "angles_lora", "right45": "angles_lora", "left90": "angles_lora", "right90": "angles_lora", "topdown": "klein_prompt", "closeup": "klein_prompt", "wide": "klein_prompt"}
         pv = cl.post("/recipes/preview", json={"recipe": {"kind": "reangle", "asset_id": "ast_x", "move": "right45"}}).json()
         assert pv["kind"] == "reangle" and pv["params"]["method"] == "angles_lora" and pv["needs"] == ["source"]
         assert pv["estimate"]["seconds"] == 32.0 and "qwen-edit-2509-angles" in pv["weights"]

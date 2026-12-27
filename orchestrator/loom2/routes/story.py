@@ -28,6 +28,7 @@ from ..strips import ShotOutput
 from ..shell_rig import ShellRig, read_rig, write_rig
 from ..story import FOR_SHOT, ShotKey, ShotKeyPicture, Animatic, AnimTestSettings, FitSettings, GuideSettings, MeshSettings, ProfileVersion, SetRun, anim_ref_frame, mesh_recipe, set_run, version_stage_stale, NODE_TYPES, VISUAL_TYPES, has_lines, line_stale, node_type, StaleScenes, CastUse, cast_uses, body_fit_origin, body_fit_recipe, fit_if_untouched, queue_part_fit, model_source, prop_model_origin, shell_box, shell_origin, with_sole, PRESETS, plan_anim_ref, FlowGraph, FlowNode, Profile, ProfileClass, SheetColour, Shot, StaleFlow, StaleProfile, StaleShot, StaleWorld, StoryStore, VersionLocked, World, expand_spec, finalize_reason, plan_expand, validate_flow
 from ..multishot import MultishotSettings, Piece, Window
+from ..sides import built_from, not_square
 from ..voices import VoiceRecord, VoiceStore, check_voice
 from .deps import Svc
 
@@ -663,15 +664,23 @@ async def profile_model_make(svc: Svc, pid: str, vid: str, body: MeshSettings | 
         raise HTTPException(404, str(e))
     if p.cls != "prop":
         raise HTTPException(422, "only a prop has a 3D model (a character has its body, a place its set)")
-    source = model_source(v)
-    if not source:
-        raise HTTPException(422, "give the prop an image first: its animation reference (the prop alone, ¾ view) or a hero")
     try:
         if body is not None:                                                 # RS2 (G2, Q16): the run form's settings, kept on the version first
             p = await asyncio.to_thread(StoryStore(ws).set_mesh_settings, pid, vid, body)
             v = p.version(vid)
             _changed(svc, p)
-        recipe = mesh_recipe(v, source, svc.app.settings.variant)
+        spec = registry.get((v.mesh or MeshSettings()).model_id)
+        sides = built_from(v) if spec is not None and spec.recipes.mesh_sides else {}          # D282: from the sides it keeps, as framed
+        source = sides.get("front") or model_source(v)
+        if not source:
+            raise HTTPException(422, "give the prop an image first: its animation reference (the prop alone, ¾ view) or a hero")
+        if sides:
+            recs = {k: await asyncio.to_thread(svc.catalogue.get, aid) for k, aid in sides.items()}
+            if gone := [k for k, r in recs.items() if r is None or r.trashed_at is not None]:
+                raise ValueError(f"the {' and the '.join(gone)} picture is gone from the Bin: pick another")
+            if odd := not_square({k: (r.w, r.h) for k, r in recs.items()}):
+                raise ValueError(f"the {' and the '.join(odd)} picture is not square, the model would stretch it: Cut out and frame alike first")
+        recipe = mesh_recipe(v, source, svc.app.settings.variant, sides)
         jobs = svc.queue.submit(recipe, origin=prop_model_origin(p.id, v.id, source))
     except ValueError as e:
         raise HTTPException(422, f"{e}: import the prop's model as a GLB (D128)" if "offered in this build" in str(e) else str(e))
@@ -688,14 +697,16 @@ async def profile_model_pick(svc: Svc, pid: str, vid: str, body: PropModelPick):
     """D110 (PS2): the author's pick — a mesh already in the Catalogue becomes the prop version's model (made from the image it was made
     from, when the Catalogue knows it); None clears it."""
     ws, cat, _ = svc.require_project()
-    source = None
+    source, sides = None, None
     if body.asset_id:
         rec = await asyncio.to_thread(cat.get, body.asset_id)
         if rec is None or rec.trashed_at is not None or rec.kind != "mesh":
             raise HTTPException(422, "the model must be a 3D mesh in the Catalogue")
         source = rec.parents[0] if rec.parents else None
+        own = ((rec.params or {}).get("recipe") or {}).get("sides")                           # D282: one built from sides knows them
+        sides = {"front": source, **own} if own and source else None
     try:
-        p = await asyncio.to_thread(StoryStore(ws).set_model, pid, vid, body.asset_id, source)
+        p = await asyncio.to_thread(StoryStore(ws).set_model, pid, vid, body.asset_id, source, sides)
     except KeyError as e:
         raise HTTPException(404, str(e.args[0]))
     except ValueError as e:

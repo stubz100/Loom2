@@ -97,6 +97,8 @@ class Recipes(Strict):
     lipsync: bool = False                          # D88 XL (experimental): a talking clip from an image and a line (S2V); not an Animate-suite model
     lipsync_languages: list[str] = []              # the languages its audio encoder hears (E18: wav2vec2-large-english)
     mesh: bool = False                             # P18 (D84): image → mesh (the Pixal3D graph)
+    mesh_sides: bool = False                       # D282: … from the object's sides, a quarter turn apart (the multi-view graph)
+    mesh_side_seconds: float | None = None         # … E-W2's seconds each side adds; base_seconds is all four
     set: bool = False                              # SC3 (D120): image → set (MoGe's relief of a picture of a place)
     panorama_lora: str | None = None               # D279 (E-W1): the 360° LoRA's roster id — the model paints a place all round
     panorama_seconds: float | None = None          # … E-W1's measured seconds for one 2048×1024 picture

@@ -22,7 +22,7 @@ from .engine.follow import EngineFollower, GpuFault, gpu_fault
 from .engine.finishers import finisher_for, run_cpu
 from .engine.graphs import CompileError, estimate_vram_gb, recipe_te_id, recipe_weights, ref_load
 from .models import registry
-from .engine.pipeline import JobCancelled, finalize, plan
+from .engine.pipeline import JobCancelled, finalize, plan, quiet_nodes
 from .engine.supervisor import EngineSupervisor
 from .events import EventHub
 from .fsio import StateError, atomic_write_json, free_space_gb, new_id, read_json_or, utc_now
@@ -948,7 +948,7 @@ class JobQueue:
                 except Exception as e:  # noqa: BLE001
                     log.warning("interrupt failed: %s", e)
             self.progress(job, "queued on engine")
-            ok = await self.follower.follow(job)
+            ok = await self.follower.follow(job, quiet=quiet_nodes(recipe, sub.compiled.graph))
             if job.id in self._cancel_requested or not ok and job.error == "interrupted":
                 self._finish_cancelled(job)
                 return

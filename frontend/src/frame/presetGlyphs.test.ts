@@ -18,7 +18,7 @@ describe('preset glyphs', () => {
       for (const v of words(f)) expect(glyphFor(f, v), `${f}: ${v}`).not.toBeNull()
   })
   it('draws the five angle moves, aspects and tiers', () => {
-    for (const m of ['topdown', 'left45', 'right45', 'closeup', 'wide']) expect(glyphFor('move', m)).not.toBeNull()
+    for (const m of ['topdown', 'left45', 'right45', 'left90', 'right90', 'closeup', 'wide']) expect(glyphFor('move', m)).not.toBeNull()
     expect(aspectGlyph(16, 9)).toBeTruthy()
     for (const t of ['thumb', 'draft', 'full', 'custom'] as const) expect(tierGlyph(t)).toBeTruthy()
   })

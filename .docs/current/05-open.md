@@ -6,9 +6,8 @@ As of 2026-12-27, `e7121de0`. When something here is done, it leaves this page a
 
 Each of these ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
-1. **A prop from four views** (D277). A slow option beside today's one picture: 12–13 minutes, a better shape, colours that can drift.
-2. **H3 in *From keys*** (D278, KY6). A third model beside the two LTX ones.
-3. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
+1. **H3 in *From keys*** (D278, KY6). A third model beside the two LTX ones.
+2. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
 
 The details proposed for these are in [proto04_world 06](../proto04_world/06-answers-and-plan.md) and [proto04_keys 04](../proto04_keys/04-plan.md).
 
@@ -16,6 +15,7 @@ The details proposed for these are in [proto04_world 06](../proto04_world/06-ans
 
 - A picture cast onto a 3D model or onto shaped ground. Today it works on blocks.
 - A path's points dragged in the view.
+- Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
 - Scattered figures that follow uneven ground.
 - An imported film clip as a shot's clip. Today only clips loom2 made can be one; an imported clip can go into Post and the cut.
 

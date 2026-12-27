@@ -8,6 +8,7 @@ import { markUsed, runCommand } from '../../frame/commands'
 import { showMenu } from '../../frame/ContextMenu'
 import { Help } from '../../frame/Help'
 import { AnimRef } from '../../suites/story/CastParts'
+import { pictureOf, SIDES } from '../../suites/story/sidesStore'
 import { useWorld } from './worldStore'
 import '../../suites/story/story.css'
 
@@ -17,10 +18,10 @@ type Version = Profile['versions'][number]
  *  (its verbs are World's commands on the creation, which a button selects first). */
 export function Candidates({ p, v }: { p: Profile; v: Version }) {
   const bin = useWorld((s) => s.bin)
-  const picked = new Set([v.anim_ref_asset_id, v.anim_ref_back_asset_id, v.anim_ref_side_asset_id, v.hand_ref_asset_id, v.feet_ref_asset_id, v.pano?.sky_asset_id].filter(Boolean))
+  const picked = new Set([v.anim_ref_asset_id, v.anim_ref_back_asset_id, v.anim_ref_side_asset_id, v.hand_ref_asset_id, v.feet_ref_asset_id, v.pano?.sky_asset_id, ...SIDES.flatMap((s) => { const x = pictureOf(v, s.id); return x ? [x.asset_id, x.from_asset_id] : [] })].filter(Boolean))   // D282
   const items = (bin?.items ?? []).filter((x) => x.asset.origin?.surface === 'anim_ref' && !picked.has(x.asset.id))
   const place = p.cls === 'place'
-  const verbs = place ? ['world.creation.setPicture', 'world.creation.sky'] : p.cls === 'character' ? ['world.creation.aposeFront', 'world.creation.aposeBack', 'world.creation.aposeSide'] : ['world.creation.aposeFront']
+  const verbs = place ? ['world.creation.setPicture', 'world.creation.sky'] : p.cls === 'character' ? ['world.creation.aposeFront', 'world.creation.aposeBack', 'world.creation.aposeSide'] : ['world.creation.aposeFront', ...SIDES.map((s) => `world.creation.side.${s.id}`)]
   const PART: Record<string, string> = {}                                     // D230 (SB5): the hand and feet pictures retired — such a candidate is only discarded
   const run = (id: string, cmd: string) => { useWorld.getState().select(id, 'form'); runCommand(cmd) }   // K9c: the form's verb, not a pick (the form stays)
   for (const c of [...verbs, ...Object.values(PART), 'world.creation.trash']) markUsed(c)
@@ -32,12 +33,14 @@ export function Candidates({ p, v }: { p: Profile; v: Version }) {
       {items.map((it) => {
         const side = (it.asset.origin?.payload as { side?: string } | undefined)?.side
         const part = side ? PART[side] : undefined
+        const own = SIDES.find((s) => side === `side_${s.id}`)                 // D282: made as one of a prop's sides
         return (
           <div key={it.asset.id} className="anim-ref-cand" data-id={it.asset.id} data-side={side ?? 'front'}
             onContextMenu={(e) => { useWorld.getState().select(it.asset.id, 'form'); showMenu(e, [...(part ? [part] : verbs).map((cmd) => ({ cmd })), { sep: true }, { cmd: 'world.creation.trash', label: 'Discard' }]) }}>
             <img src={api.thumbUrl(it.asset.id, 256)} alt="" draggable={false} />
             <span className="anim-ref-cand-verbs">
               {part ? <button type="button" onClick={() => run(it.asset.id, part)}>{side === 'hand' ? 'Hand' : 'Feet'}</button>
+                : own ? <button type="button" onClick={() => run(it.asset.id, `world.creation.side.${own.id}`)}>Use as the {own.id}</button>
                 : side === 'sky' ? <button type="button" onClick={() => run(it.asset.id, 'world.creation.sky')}>Use as the sky</button>
                 : place ? <button type="button" onClick={() => run(it.asset.id, 'world.creation.setPicture')}>Use as the set picture</button> : <>
                 <button type="button" onClick={() => run(it.asset.id, 'world.creation.aposeFront')}>{p.cls === 'prop' ? 'Use' : 'Front'}</button>

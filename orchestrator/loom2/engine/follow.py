@@ -131,14 +131,16 @@ class EngineFollower:
             return f"cache not dropped: {e}"
         return "cache dropped, the models unloaded (the finisher insists)" if force else f"cache dropped, the models unloaded ({free:.1f} GB free, under {limit:g})"
 
-    async def follow(self, job: JobRecord, idle_timeout_s: float | None = None) -> bool:
+    async def follow(self, job: JobRecord, idle_timeout_s: float | None = None, quiet: dict[str, tuple[float, str]] | None = None) -> bool:
         """Consume engine events for this prompt until success / error / interrupt; poll history as a fallback.
         No event at all for `stall_timeout_s` (cold model loads take ≈ 2–3 min, a hung GPU never speaks again) fails
-        the job and restarts the engine."""
+        the job and restarts the engine. D282: `quiet` names the nodes known to work long without a word — how long each may, and what the job
+        says meanwhile; the limit is theirs only while they run."""
         node_t0: dict[str, float] = {}
         last_node: str | None = None
         t_last = time.time()
         stall_s = float(idle_timeout_s or getattr(self.settings().engine, "stall_timeout_s", 420) or 420)
+        usual_s = stall_s
         poll_s = max(0.5, min(5.0, stall_s / 4))
         while True:
             try:
@@ -188,7 +190,11 @@ class EngineFollower:
                 else:
                     node_t0[node] = now
                     last_node = node
-                    job.progress_text = f"node {node}"
+                    longest, says = (quiet or {}).get(str(node), (0.0, ""))
+                    stall_s = max(usual_s, longest)
+                    job.progress_text = says or f"node {node}"
+                    if says:
+                        self.hub.broadcast("job.progress", {"id": job.id, "progress": job.progress, "text": says, "node": node})
             elif ev.type == "progress":
                 v, m = d.get("value", 0), d.get("max", 1) or 1
                 job.progress = round(min(1.0, v / m), 3)

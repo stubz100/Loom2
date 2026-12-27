@@ -21,16 +21,18 @@ export const ONE: Record<ProfileClass, string> = { character: 'character', prop:
 
 /** RS1 (D197, proto02 01 §4.2): the parts of World's Clay mode — the entity's builder (a character's figure and shell, a prop's model, a
  *  place's set), a character's skeleton and its poses, and the bench's own things (its light, its camera). */
-export type ClayTab = 'build' | 'skeleton' | 'poses' | 'bench' | 'round' | 'sky'
+export type ClayTab = 'build' | 'skeleton' | 'poses' | 'bench' | 'round' | 'sky' | 'sides'
 export const CLAY_TABS: Record<ProfileClass, { id: ClayTab; label: string; hint: string }[]> = {
   character: [{ id: 'build', label: 'Figure', hint: 'its sizes, the fit to the A-pose, the shell' }, { id: 'skeleton', label: 'Skeleton', hint: "the body's joints on the A-pose and the shell, its hands, its feet & legs" },
     { id: 'poses', label: 'Poses', hint: 'its own poses: pose the figure on the bench, pin what must stay, Save for the character' }],
-  prop: [{ id: 'build', label: 'Model', hint: 'its 3D model in the centre, its height' }],                     // D270: the Bench tab gone — the model is drawn here
+  prop: [{ id: 'build', label: 'Model', hint: 'its 3D model in the centre, its height' },
+    { id: 'sides', label: 'Four sides', hint: 'pictures of its front, left, back and right, for a model built from all of them' }],   // D282
+                        // D270: the Bench tab gone — the model is drawn here
   place: [{ id: 'build', label: 'Set', hint: 'the set in 3D in the centre, fitted from the set picture: its faces, its things, its life' },
     { id: 'round', label: 'All round', hint: 'a picture all round the place — from words, or painted round a photograph — its seam, its depth, and the surface it stands as' },
     { id: 'sky', label: 'Sky', hint: 'the sky behind it: made all round or wide, put on the place as a dome or a band' }],   // D270; D279; D281
 }
-const isTab = (x: string | undefined): x is ClayTab => x === 'build' || x === 'skeleton' || x === 'poses' || x === 'bench' || x === 'round' || x === 'sky'
+const isTab = (x: string | undefined): x is ClayTab => x === 'build' || x === 'skeleton' || x === 'poses' || x === 'bench' || x === 'round' || x === 'sky' || x === 'sides'
 const hasTab = (cls: ProfileClass, tab: ClayTab): boolean => CLAY_TABS[cls].some((t) => t.id === tab)
 
 /** The hash's World place: #world/<rail>/<profile>/<version>[/clay[/<part>]] (its parts optional). K74: a bare #world names no rail (null)
@@ -54,7 +56,7 @@ export function binKey(p: Profile | undefined, vid: string | null): string {
   const v = p?.versions.find((x) => x.id === vid)
   if (!p || !v) return ''
   return JSON.stringify([p.id, p.cls, v.id, v.group_id, v.candidates_group_id, v.hero_asset_id, v.anim_ref_asset_id, v.anim_ref_back_asset_id, v.anim_ref_side_asset_id,
-    v.hand_ref_asset_id, v.feet_ref_asset_id, v.shell_asset_id, v.model_asset_id, (v.place_set?.sources ?? []).map((x) => x.asset_id), v.mouth ?? {}])   // FB5: the mouth chart's roles
+    v.hand_ref_asset_id, v.feet_ref_asset_id, v.shell_asset_id, v.model_asset_id, (v.place_set?.sources ?? []).map((x) => x.asset_id), v.mouth ?? {}, v.sides ?? null])   // FB5: the mouth chart's roles
 }
 const pageKey = (g: GroupPage | null): string => (g ? `${g.group.id}:${g.group.revision}:${g.group.updated_at}` : '')
 

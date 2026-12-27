@@ -111,8 +111,14 @@ export function latestModelJob(jobs: Record<string, Job>, profileId: string, ver
 }
 /** D110: the image a prop's model is made from (its animation reference, else its hero); the model is stale when made from another. */
 export const modelSource = (v: Pick<ProfileVersion, 'anim_ref_asset_id' | 'hero_asset_id'>): string | null => v.anim_ref_asset_id || v.hero_asset_id || null
-export const modelStale = (v: Pick<ProfileVersion, 'anim_ref_asset_id' | 'hero_asset_id' | 'model_asset_id' | 'model_from'>): boolean =>
-  !!v.model_asset_id && !!v.model_from && v.model_from !== modelSource(v)
+type OfModel = Pick<ProfileVersion, 'anim_ref_asset_id' | 'hero_asset_id' | 'model_asset_id' | 'model_from'> & Partial<Pick<ProfileVersion, 'model_sides' | 'sides'>>
+export const modelStale = (v: OfModel): boolean => {
+  if (!v.model_asset_id || !v.model_from) return false
+  const built = Object.entries(v.model_sides ?? {})                         // D282: built from its sides — another picture in one of them, one more or one less
+  if (!built.length) return v.model_from !== modelSource(v)
+  const now = (['front', 'left', 'back', 'right'] as const).filter((k) => v.sides?.[k])
+  return now.length !== built.length || built.some(([k, id]) => v.sides?.[k as 'front']?.asset_id !== id)
+}
 
 export interface StoryState {
   world: World | null; loading: boolean; saving: boolean

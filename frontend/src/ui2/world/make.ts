@@ -24,11 +24,12 @@ export const FRAMINGS: Record<ProfileClass, { id: string; label: string; tree: P
 
 /** D162: a class's reference framing — the words its reference is made with (the server's sentence, `/capabilities.story.references`):
  *  a character's A-pose front and back, a prop's reference view, a place's set picture. With one on, the run is that reference's make. */
-export type RefSide = 'front' | 'back' | 'side' | 'hand' | 'feet' | 'sky'
+export type RefSide = 'front' | 'back' | 'side' | 'hand' | 'feet' | 'sky' | 'side_front' | 'side_left' | 'side_back' | 'side_right'
 export interface RefFraming { id: string; label: string; side: RefSide }
 export const REF_FRAMINGS: Record<ProfileClass, RefFraming[]> = {
   character: [{ id: 'apose_front', label: 'A-pose front', side: 'front' }, { id: 'apose_back', label: 'A-pose back', side: 'back' }, { id: 'apose_side', label: 'A-pose side', side: 'side' }],   // D175; D230 (SB5): the hand and feet pictures retired
-  prop: [{ id: 'reference', label: 'reference view', side: 'front' }],
+  prop: [{ id: 'reference', label: 'reference view', side: 'front' }, { id: 'side_front', label: 'front side', side: 'side_front' }, { id: 'side_left', label: 'left side', side: 'side_left' },
+    { id: 'side_back', label: 'back side', side: 'side_back' }, { id: 'side_right', label: 'right side', side: 'side_right' }],   // D282
   place: [{ id: 'set_picture', label: 'set picture', side: 'front' }, { id: 'sky', label: 'wide sky', side: 'sky' }],   // D281
 }
 export type References = Partial<Record<string, Partial<Record<RefSide, string>>>>
@@ -36,13 +37,15 @@ export type References = Partial<Record<string, Partial<Record<RefSide, string>>
 export const partOf = (framing: string | null | undefined): 'hand' | 'feet' | null => (framing === 'hand' || framing === 'feet' ? framing : null)
 /** RG1 (E62 a): a hand or feet picture is square at 1024² — where E62 measured its read. */
 export const PART_PX = 1024
+/** D282: a framing of one of a prop's four sides — its words are its own, its picture square. */
+export const isSide = (side: RefSide | undefined): boolean => !!side?.startsWith('side_')
 /** D281: a wide sky's frame — about as wide as a band of 120° over the height a camera sees. */
 export const SKY_FRAME: [number, number] = [1536, 640]
 
 /** The tree a reference framing writes: its sentence as the framing words, the camera's distance (a place: wide, at eye level). RG1: a hand
  *  or feet picture's camera is its sentence's (the run sends the words alone). */
 export function refTree(cls: ProfileClass, sentence: string, camera: Tree['camera'], side?: RefSide): Partial<Tree> {
-  if (side === 'hand' || side === 'feet' || side === 'sky') return { composition: sentence }
+  if (side === 'hand' || side === 'feet' || side === 'sky' || isSide(side)) return { composition: sentence }
   return { composition: sentence, camera: { ...camera, ...(cls === 'place' ? { distance: 'wide shot', angle: 'eye level' } : { distance: 'full shot' }) } }
 }
 
@@ -70,7 +73,7 @@ export function to23(width: number, height: number): [number, number] {
 /** D177: the frame a reference framing sets — a character's A-pose a 2:3 portrait, a prop's view and a set picture 16:9; RG1: a hand or
  *  feet picture square at 1024². */
 export const refFrame = (cls: ProfileClass, width: number, height: number, side?: RefSide): [number, number] =>
-  (side === 'sky' ? SKY_FRAME : side === 'hand' || side === 'feet' ? [PART_PX, PART_PX] : cls === 'character' ? to23(width, height) : to169(width, height))
+  (side === 'sky' ? SKY_FRAME : side === 'hand' || side === 'feet' || isSide(side) ? [PART_PX, PART_PX] : cls === 'character' ? to23(width, height) : to169(width, height))
 
 /** The size at 16:9 with about the same pixels (a reference is 16:9), each side a multiple of 16. */
 export function to169(width: number, height: number): [number, number] {

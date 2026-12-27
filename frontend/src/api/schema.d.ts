@@ -5302,6 +5302,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/profiles/{pid}/versions/{vid}/sides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sides Put */
+        put: operations["sides_put_story_profiles__pid__versions__vid__sides_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/story/profiles/{pid}/versions/{vid}/sides/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sides Frame
+         * @description The pictures cut out and framed alike with the settings the prop keeps — each from the picture it first was, so framing again with
+         *     other values never frames a framed one.
+         */
+        post: operations["sides_frame_story_profiles__pid__versions__vid__sides_frame_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/recipe-templates": {
         parameters: {
             query?: never;
@@ -11626,6 +11664,38 @@ export interface components {
             on?: boolean;
         };
         /**
+         * FrameFields
+         * @description D282: how a prop's four pictures are cut out and framed alike before a model is built from them (loom2/sides.py).
+         */
+        FrameFields: {
+            /**
+             * Cut
+             * @description How sure the cut-out must be that a point is the object before it counts in the object's box. Lower: thin or see-through parts count; higher: a shadow or a halo does not.
+             * @default 0.5
+             */
+            cut?: number;
+            /**
+             * Edge
+             * @description Soft keeps the cut-out's own fading edge; hard drops everything below the cut-out value, for a halo or a shadow that stays.
+             * @default soft
+             * @enum {string}
+             */
+            edge?: "soft" | "hard";
+            /**
+             * Pad
+             * @description The room round the object: its widest side fills the picture divided by this. 1.1 is what the four-sided model expects; with another value it builds the object smaller or cut off.
+             * @default 1.1
+             */
+            pad?: number;
+            /**
+             * Scale
+             * @description How the pictures are sized to each other: one height in every picture (an object is equally tall from each side), or each as it was drawn (when all four came from the same distance and one shows the object tipped or cut).
+             * @default height
+             * @enum {string}
+             */
+            scale?: "height" | "drawn";
+        };
+        /**
          * FrameOpBody
          * @description FB2: an operation on the frames of a range (before any paint).
          */
@@ -15680,6 +15750,11 @@ export interface components {
              */
             shape_steps?: number;
             /**
+             * Sides Lens Deg
+             * @default 20
+             */
+            sides_lens_deg?: number;
+            /**
              * Structure Cfg
              * @default 7.5
              */
@@ -15765,6 +15840,11 @@ export interface components {
              * @default 20
              */
             shape_steps: number;
+            /**
+             * Sides Lens Deg
+             * @default 20
+             */
+            sides_lens_deg: number;
             /**
              * Structure Cfg
              * @default 7.5
@@ -18240,6 +18320,10 @@ export interface components {
             model_asset_id: string | null;
             /** Model From */
             model_from: string | null;
+            /** Model Sides */
+            model_sides: {
+                [key: string]: string;
+            };
             /** Mouth */
             mouth: {
                 [key: string]: string;
@@ -18262,6 +18346,7 @@ export interface components {
             shell_asset_id: string | null;
             /** Shell From */
             shell_from: string | null;
+            sides: components["schemas"]["PropSides"] | null;
             /**
              * State
              * @default open
@@ -18443,6 +18528,14 @@ export interface components {
             model_id: string;
             /** Source Asset Id */
             source_asset_id: string;
+        };
+        /** PropSides */
+        PropSides: {
+            back: components["schemas"]["SidePicture"] | null;
+            framing: components["schemas"]["FrameFields"];
+            front: components["schemas"]["SidePicture"] | null;
+            left: components["schemas"]["SidePicture"] | null;
+            right: components["schemas"]["SidePicture"] | null;
         };
         /** PurgeRequest */
         PurgeRequest: {
@@ -18856,6 +18949,13 @@ export interface components {
              * @default false
              */
             mesh?: boolean;
+            /** Mesh Side Seconds */
+            mesh_side_seconds?: number | null;
+            /**
+             * Mesh Sides
+             * @default false
+             */
+            mesh_sides?: boolean;
             /**
              * Multishot
              * @default false
@@ -21538,6 +21638,47 @@ export interface components {
         ShuttingDown: {
             /** Shutting Down */
             shutting_down: boolean;
+        };
+        /**
+         * SidePicture
+         * @description One side's picture; `from_asset_id` the picture it was framed from (None: picked as it is, not framed here).
+         */
+        SidePicture: {
+            /** Asset Id */
+            asset_id: string;
+            /** From Asset Id */
+            from_asset_id: string | null;
+        };
+        /**
+         * SidesAsk
+         * @description Which sides are framed; none named: all that have a picture.
+         */
+        SidesAsk: {
+            /**
+             * Only
+             * @default []
+             */
+            only?: ("front" | "left" | "back" | "right")[];
+        };
+        /**
+         * SidesPatch
+         * @description Only what is named changes: a side's picture (null clears it), or how they are framed.
+         */
+        SidesPatch: {
+            /** Back */
+            back?: string | null;
+            framing?: components["schemas"]["FrameFields"] | null;
+            /** Front */
+            front?: string | null;
+            /** Left */
+            left?: string | null;
+            /** Right */
+            right?: string | null;
+        };
+        /** SidesQueued */
+        SidesQueued: {
+            /** Job Id */
+            job_id: string;
         };
         /**
          * SketchKey
@@ -34903,6 +35044,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShellRig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sides_put_story_profiles__pid__versions__vid__sides_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SidesPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sides_frame_story_profiles__pid__versions__vid__sides_frame_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SidesAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SidesQueued"];
                 };
             };
             /** @description Validation Error */

@@ -5,6 +5,7 @@ import { command, isEnabled, registerCommands, runCommand, sep, type Command, ty
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice } from './episodeVerbs'
 import { bandHere, panoOf, roundBusy, runRound, skyOf, skyToRound, standRound, turnRound, whyNot } from './roundStore'
+import { builtFromSides, frameSides, framing, pictureOf, picturesOf, putSide, SIDES, sideInMake, sidesModel, sidesSeconds, sidesWhy, toModel, turnSide } from './sidesStore'
 import { goBack, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
@@ -41,6 +42,9 @@ const profile = () => sy().profile()
 const version = () => sy().version()
 const openVersion = () => version()?.state === 'open'
 const animRefable = () => { const c = profile()?.cls; return c === 'character' || c === 'prop' }   // CA0: a place has its set picture instead (CW6)
+const isProp = (): boolean => profile()?.cls === 'prop' && !!version()                         // D282
+const fromSides = (): boolean => { const p = profile(), v = version(); return !!p && !!v && builtFromSides(useSession.getState().capabilities, p.id, v) }
+const framingHere = (): boolean => { const p = profile(), v = version(); return !!p && !!v && framing(useSession.getState().jobs, p.id, v.id) }
 const isPlace = () => profile()?.cls === 'place'
 const setBusy = () => { const p = profile(), v = version(); return !!p && !!v && setBusyFor(p.id, v.id) }   // JF4: one check, the foot's redo's too
 const roundWhy = (step: Parameters<typeof whyNot>[0] | 'band'): string | null => { const p = profile(), v = version(), s = useSession.getState()
@@ -435,11 +439,37 @@ const cmds: Command[] = [
   // D110 (PS2): a prop is made like a character — its images, then its 3D model (image → mesh, stood upright), which Animate places
   { id: 'story.cast.makeModel', scope: 'story', label: 'Make the 3D model…', icon: Box, hint: 'from the animation reference (else the hero): a textured model, stood upright — a background job of some minutes',
     placement: ['panel', 'inspector', 'context'],
-    when: () => profile()?.cls === 'prop' && !!version() && !!modelSource(version()!) && !!useSession.getState().capabilities?.mesh?.model_id && !modelBusy(),
+    when: () => profile()?.cls === 'prop' && !!version() && (fromSides() ? !sidesWhy(version()) : !!modelSource(version()!)) && !!useSession.getState().capabilities?.mesh?.model_id && !modelBusy(),
+    why: () => (fromSides() ? sidesWhy(version()) : null),
     run: () => { const p = profile(); const v = version(); const mc = useSession.getState().capabilities?.mesh; if (!p || !v || !mc?.model_id) return
+      if (fromSides()) {                                                       // D282: from its sides, as framed
+        const m = sidesModel(useSession.getState().capabilities)!, got = Object.keys(picturesOf(v))
+        void askConfirm({ title: `${v.model_asset_id ? 'Remake' : 'Make'} ${p.name}'s 3D model from its sides?`, okLabel: 'Queue it',
+          text: `${m.label} builds a textured model from the ${got.join(', ')} as they are in Four sides. About ${mins(sidesSeconds(m, got.length))}, in the background${m.health === 'missing' ? ' — its weights are missing (Models › Fetch)' : ''}.${v.model_asset_id ? ' The old model stays in the Bin.' : ''}` })
+          .then((ok) => { if (ok) void sy().makeModel() })
+        return
+      }
       void askConfirm({ title: `${v.model_asset_id ? 'Remake' : 'Make'} ${p.name}'s 3D model?`, okLabel: 'Queue it',
         text: `${mc.label} builds a textured model from ${v.anim_ref_asset_id ? 'the animation reference' : 'the hero'} and stands it upright. About ${mins(mc.seconds)} with the model loaded, ${mins(mc.cold_seconds)} from cold, in the background${mc.health === 'missing' ? ' — its weights are missing (Models › Fetch)' : ''}.${v.model_asset_id ? ' The old model stays in the Bin.' : ''}` })
         .then((ok) => { if (ok) void sy().makeModel() }) } },
+  // D282 (D277): a prop's four side pictures — each side's ways in, the framing, and the way to Model; none starts another (D269)
+  ...SIDES.flatMap((s): Command[] => [
+    { id: `cast.prop.side.${s.id}.bin`, scope: 'story', label: 'From the Bin…', icon: ImagePlus, placement: ['panel', 'context'], when: isProp, hint: `any picture as the ${s.id}: ${s.shows}`,
+      run: () => { const p = profile(), v = version(); if (p && v) void import('../stage/surfacePick').then((m) => m.askPicture(`${p.name}: the ${s.id}`, (id) => void putSide(p.id, v.id, s.id, id), `it is the prop's ${s.id}`)) } },
+    { id: `cast.prop.side.${s.id}.make`, scope: 'story', label: 'Frame it in Make ▸', icon: Sparkles, placement: ['panel', 'context'], when: isProp,
+      hint: `Make's framing set to the ${s.id}${s.id === 'front' ? '' : ', the front beside it as a reference'}; its pictures land here to pick from`, run: () => void sideInMake(s.id) },
+    ...(s.turn ? ([{ id: `cast.prop.side.${s.id}.turn`, scope: 'story', label: `Turn the ${s.turn.from} ▸`, icon: RotateCw, placement: ['panel', 'context'],
+      when: () => isProp() && !!pictureOf(version(), s.turn!.from), why: () => (pictureOf(version(), s.turn!.from) ? null : `pick the ${s.turn!.from} first`),
+      hint: `New angle on the ${s.turn.from}, a quarter turn: its model, words and count are there; its pictures land here to pick from`, run: () => void turnSide(s.id) }] satisfies Command[]) : []),
+    { id: `cast.prop.side.${s.id}.edit`, scope: 'story', label: 'Edit ▸', icon: Pencil, placement: ['panel', 'context'], when: () => isProp() && !!pictureOf(version(), s.id),
+      hint: 'the picture in the Edit tab; save it, then pick the saved one here', run: () => { const x = pictureOf(version(), s.id); if (x) void import('../../frame/openWith').then((m) => m.openWith(x.asset_id, { suite: 'edit' })) } },
+    { id: `cast.prop.side.${s.id}.clear`, scope: 'story', label: `Clear the ${s.id}`, icon: X, placement: ['panel', 'context'], when: () => isProp() && !!pictureOf(version(), s.id), hint: 'the slot is empty; the picture stays in the Bin',
+      run: () => { const p = profile(), v = version(); if (p && v) void putSide(p.id, v.id, s.id, null) } },
+  ]),
+  { id: 'cast.prop.sides.frame', scope: 'story', label: 'Cut out and frame ▶', icon: Crosshair, placement: ['panel'],
+    when: () => isProp() && Object.keys(picturesOf(version())).length > 0 && !framingHere(), why: () => (framingHere() ? 'on its way' : 'pick a picture for a side first'), run: () => void frameSides() },
+  { id: 'cast.prop.sides.model', scope: 'story', label: 'To Model, from these ▸', icon: Box, placement: ['panel'], when: () => isProp() && !sidesWhy(version()) && !!sidesModel(useSession.getState().capabilities), why: () => sidesWhy(version()),
+    run: () => void toModel() },
   { id: 'story.cast.importModel', scope: 'story', label: 'Import a 3D model (GLB)…', icon: Box, placement: ['panel', 'inspector', 'context'],
     hint: 'a .glb of your own (or one whose licence you vouch for) becomes this version\'s model, as it is — every prop has a 3D model (D128)',
     when: () => profile()?.cls === 'prop' && !!version() && !modelBusy(),

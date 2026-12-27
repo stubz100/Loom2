@@ -12,3 +12,19 @@ graph = "pixal3d"
 roles.extra = { shape_vae = "trellis2-shape-vae", texture_vae = "trellis2-texture-vae", dino = "dinov3-l", moge = "moge2-vitl", matte = "birefnet" }
 recipes = { mesh = true, default_for = ["mesh"] }
 estimates = { vram_gb = 14.0, base_seconds = 243.0, cold_seconds = 361.0 }
+
+# D282 (E-W2, journal 2026-12-26): the same family's multi-view transformer — the object's front and its left, back and right as framed (no
+# cut-out, no lens read). Shapes nearer the object than from one picture (0.94-0.99 against its real silhouettes), colours drift, and a wrong side
+# spoils the model: a slow option. 702-785 s from four pictures, 401-441 s from two (no cold run of four: the longest
+# stands for it).
+[[model]]
+id = "pixal3d-sides-int8"
+family = "pixal3d"
+label = "Pixal3D · four sides → mesh"
+short = "Pixal3D 4 sides"
+hint = "a textured GLB prop from pictures of its sides — truer from behind, about three times as long"
+order = 61
+graph = "pixal3d"
+roles.extra = { shape_vae = "trellis2-shape-vae", texture_vae = "trellis2-texture-vae", dino = "dinov3-l" }
+recipes = { mesh = true, mesh_sides = true, mesh_side_seconds = 165.0 }
+estimates = { vram_gb = 14.0, base_seconds = 750.0, cold_seconds = 790.0 }

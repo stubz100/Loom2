@@ -36,7 +36,7 @@ id = "birefnet"
 family = "tools"
 label = "Subject · BiRefNet"
 graph = "matte"
-recipes = { default_for = ["segment"], segment = ["subject"] }
+recipes = { default_for = ["segment", "frame_sides"], segment = ["subject"] }
 estimates = { vram_gb = 2.5, doc_seconds = 2.5 }
 
 [[model]]

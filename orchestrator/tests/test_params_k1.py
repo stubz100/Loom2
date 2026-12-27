@@ -15,7 +15,7 @@ from loom2.recipes import ImageToMesh
 
 def test_every_kind_declares_and_marks_its_roles():
     kinds = recipe_models()
-    assert len(kinds) == 23 and "panorama" in kinds and "frames_open" in kinds and "frames_words" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
+    assert len(kinds) == 24 and "panorama" in kinds and "frame_sides" in kinds and "frames_open" in kinds and "frames_words" in kinds and "image_to_mesh" in kinds and "i2v" in kinds
     for k in kinds:
         ps = declare(k)
         assert ps and all(x.key != "kind" for x in ps)
@@ -69,7 +69,7 @@ def test_served_in_capabilities_and_by_kind(tmp_path: Path):
         assert (faces["default"], faces["min"], faces["max"], faces["step"], faces["declared"]) == (50000, 2000, 700000, 1000, True)
         assert not {"faces", "faces_min", "faces_max", "resolutions"} & set(caps["mesh"])      # K1b: no copy of ImageToMesh's numbers
         r = cl.get("/params/image_to_mesh")
-        assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds", "texture", "structure_steps", "structure_cfg", "shape_steps", "shape_cfg", "detail_steps", "detail_cfg", "texture_steps", "texture_cfg", "remesh", "pad", "refine"]
+        assert r.status_code == 200 and [x["key"] for x in r.json()] == ["asset_id", "model_id", "resolution", "faces", "seeds", "texture", "structure_steps", "structure_cfg", "shape_steps", "shape_cfg", "detail_steps", "detail_cfg", "texture_steps", "texture_cfg", "remesh", "pad", "refine", "sides", "sides_lens_deg"]
         assert r.json()[0]["role"] == "structural"
         assert cl.get("/params/no_such_kind").status_code == 404
 

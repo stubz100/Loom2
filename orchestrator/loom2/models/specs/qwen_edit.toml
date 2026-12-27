@@ -15,6 +15,6 @@ roles.te = { default = "qwen25vl-7b-fp8" }
 roles.vae = "qwen-image-vae"
 roles.extra = { lightning = "qwen-edit-2509-lightning-4", angles = "qwen-edit-2509-angles" }
 sampling = { steps = 4, guidance = 1.0, cfg = 1.0, weight_dtype = "default", distilled = true, json_prompt = false, model_shift = 3.0 }
-recipes = { reangle = "angles_lora", reangle_moves = ["left45", "right45", "topdown", "closeup"], instruct = true, default_for = ["instruct"] }
+recipes = { reangle = "angles_lora", reangle_moves = ["left45", "right45", "left90", "right90", "topdown", "closeup"], instruct = true, default_for = ["instruct"] }
 geometry = { size_mult = 8 }
 estimates = { vram_gb = 15.0, base_seconds = 32.0 }

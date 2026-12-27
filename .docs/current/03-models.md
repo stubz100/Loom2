@@ -14,7 +14,7 @@ the automatic checks. Licences are read for use in the EU (D17).
 | Klein 9B base | the default for refining; a place all round, painted round a photograph (D279) | FLUX non-commercial | full |
 | Klein 9B KV | words to picture, fills | FLUX non-commercial | full |
 | **Klein 4B**, 4B base | the same jobs in `open`; quick samples | Apache 2.0 | both |
-| **Qwen-Image-Edit 2509** | changes by instruction; another angle | Apache 2.0 | both |
+| **Qwen-Image-Edit 2509** | changes by instruction; another angle, quarter turns for a prop's sides among them (D282) | Apache 2.0 | both |
 | Krea 2 Turbo, Krea 2 Raw | more inventive pictures, styles | Krea community | full |
 | Z-Image, Chroma1-HD | more inventive pictures | Apache 2.0 | both |
 | Lumina 2 | words to picture, style samples | Apache 2.0 | both |
@@ -41,9 +41,10 @@ Clips from keys, measured on the same three shots: LTX-2.3 132–161 s, LTX-2.5 
 | Model | Used for | Licence | Builds |
 | --- | --- | --- | --- |
 | Pixal3D | a prop's model or a character's shell from a picture | MIT, but it needs DINOv3, whose licence keeps it out of `open` | full (`open` can only import a model file) |
+| Pixal3D 4 sides | a prop's model from two to four pictures of its sides; about 12 to 13 minutes from four, most of it reading the pictures (D282). The pictures must stand level and agree with one another; for a simple thing one picture can do as well | the same | full |
 | MoGe-2 | the depth of a picture: a place's set, a relief | recorded as MIT; see below | both |
 | SAM 3 | select by words, points or a box | Meta's SAM licence | full |
-| BiRefNet | cut out the subject | MIT | both |
+| BiRefNet | cut out the subject; a prop's sides (D282) | MIT | both |
 | SDPose | read a body's pose | MIT | both |
 | SeedVR2 3B, Real-ESRGAN | enlarge: SeedVR2 adds detail, Real-ESRGAN is cheap | Apache 2.0; BSD | both |
 | Gemma-4 E2B | rewrite a clip's words (*Enhance*), in an engine of its own | Apache 2.0 | both |
@@ -62,7 +63,6 @@ Kept on the author's word (2026-12-27). Do not delete them as unused.
 | Files | Why |
 | --- | --- |
 | H3's reference model and its 4-step LoRA | *Clip from references* (D278) |
-| Pixal3D for four views | a slow option for props (D277) |
 | InfiniteTalk, with Wan 2.1 I2V | a speaking figure |
 | Wan 2.2 Fun Control, Wan Move | clips led by control pictures or by paths |
 | LTX-2.5's second picture decoder and its upscaler in time | kept for later |

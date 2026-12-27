@@ -230,7 +230,7 @@ def _story(svc: Services, variant: str) -> dict:
     references = {"character": {"front": anim_ref_sentence("character", "front"), "back": anim_ref_sentence("character", "back"),
                                 "side": anim_ref_sentence("character", "side"),                        # D175
                                 "hand": anim_ref_sentence("character", "hand"), "feet": anim_ref_sentence("character", "feet")},   # RG1 (D187, D188)
-                  "prop": {"front": anim_ref_sentence("prop", "front")}, "place": {"front": anim_ref_sentence("place", "front"), "sky": anim_ref_sentence("place", "sky")}}   # D281
+                  "prop": {k: anim_ref_sentence("prop", k) for k in ("front", "side_front", "side_left", "side_back", "side_right")}, "place": {"front": anim_ref_sentence("place", "front"), "sky": anim_ref_sentence("place", "sky")}}   # D281
     spec = expand_spec(variant)
     if spec is None:
         return {"model_id": None, "label": None, "short": None, "health": "unavailable", "missing": [], "seconds": None, "presets": presets, "coverage": coverage,
@@ -350,6 +350,13 @@ def _keypoints(variant: str) -> dict:
                                             for x in sorted(specs, key=lambda x: x.id != default)]}
 
 
+def _health_of(svc: Services, spec: ModelSpec) -> tuple[str, list[str]]:
+    """A spec's weights together: missing when one is, verified when all are; and the names of what is missing."""
+    healths = {x: svc.roster.resolve(x).health for x in spec.weights()}
+    missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
+    return "missing" if missing else "verified" if all(h == "verified" for h in healths.values()) else "present", missing
+
+
 def _mesh(svc: Services, variant: str) -> dict:
     """Image → mesh (P18): the model that makes props in this build (none under `open` while DINOv3 keeps it full-only), its health, E14's warm
     and cold seconds — shown before the job is queued — the resolutions and the face count."""
@@ -359,7 +366,8 @@ def _mesh(svc: Services, variant: str) -> dict:
         needs = spec.weights()
         healths = {x: svc.roster.resolve(x).health for x in needs}
         missing = [ROSTER_BY_ID[x].name for x, hh in healths.items() if hh in ("missing", "retired")]
-        offered = [{"id": x.id, "label": x.label, "short": x.short or x.label, "hint": x.hint, "seconds": x.estimates.base_seconds} for x in registry.mesh_specs() if _offered(x, variant)]
+        offered = [{"id": x.id, "label": x.label, "short": x.short or x.label, "hint": x.hint, "seconds": x.estimates.base_seconds,
+                    "sides": x.recipes.mesh_sides, "side_seconds": x.recipes.mesh_side_seconds, "health": _health_of(svc, x)[0], "missing": _health_of(svc, x)[1]} for x in registry.mesh_specs() if _offered(x, variant)]
         return {"model_id": spec.id, "label": spec.label, "short": spec.short or spec.label, "hint": spec.hint, "models": offered,   # RS2 (G2): the run form's tiles
                 "health": "missing" if missing else ("verified" if all(h == "verified" for h in healths.values()) else "present"), "missing": missing,
                 "seconds": spec.estimates.base_seconds, "cold_seconds": spec.estimates.cold_seconds,   # K1b: the resolutions, faces and seed are params.image_to_mesh

@@ -64,6 +64,8 @@ Recipes are pydantic models in `orchestrator/loom2/recipes.py`; weights in `orch
 
 ## Footguns
 
+- A node that works for minutes without a progress event looks like a hung GPU to the 420 s watchdog. Name it in `pipeline.quiet_nodes` with the time it was
+  measured at and what the job says meanwhile (D282: Pixal3D reads four pictures in one node, about 11 min). A spike run by hand has no watchdog: it will not show this.
 - ComfyUI-GGUF rebuilds the tekken tokenizer for the Mistral encoder; core 0.38+ needed the special-token patch in
   `engine/patches/comfyui-gguf-pr479-tekken-special-tokens.patch`.
 - DynamicVRAM streams a model's first job when the transformer and text encoder together exceed 16 GB (Klein 9B with the fp8 encoder:

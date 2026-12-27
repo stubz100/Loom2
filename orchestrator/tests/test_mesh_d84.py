@@ -23,7 +23,7 @@ IMG = "alley-rain_s20261004.png"
 def test_recipe_and_registry():
     r = parse_recipe({"kind": "image_to_mesh", "asset_id": "ast_src"})
     assert isinstance(r, ImageToMesh) and r.model_id == "pixal3d-int8" and r.resolution == 1024 and r.faces == 50000
-    assert registry.default_model("mesh") == "pixal3d-int8" and [s.id for s in registry.mesh_specs()] == ["pixal3d-int8"]
+    assert registry.default_model("mesh") == "pixal3d-int8" and [s.id for s in registry.mesh_specs()] == ["pixal3d-int8", "pixal3d-sides-int8"]
     assert warm_group(r) == "pixal3d-int8"
     with pytest.raises(ValueError):
         parse_recipe({"kind": "image_to_mesh", "asset_id": "a", "resolution": 512})

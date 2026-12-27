@@ -8103,6 +8103,93 @@ test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by 
   expect(await jobsNaming(shot, stage)).toBe(0)                                                            // no job of this shot's or its scene's
 })
 
+test("a prop's four sides (D282): each side's picture from the Bin, a turn of its neighbour or Make's framing, cut out and framed alike as a job of its own, and the model built from them in Model when asked", async ({ page }) => {
+  test.setTimeout(180_000)
+  type Pic = { asset_id: string; from_asset_id: string | null }
+  type Ver = { sides: (Record<string, Pic | null> & { framing: { pad: number } }) | null; model_asset_id: string | null; model_sides: Record<string, string>; mesh: { model_id: string | null } | null }
+  type Job = { status: string; origin: { ref: string | null } | null; recipe: { kind: string; move?: string; model_id?: string; asset_id?: string; sides?: Record<string, string>; pad?: number; width?: number; height?: number; prompt_text?: string } }
+  const pics = { front: await freePicture('front'), left: await freePicture('left'), right: await freePicture('right') }
+  const name = `Kiosk ${Date.now().toString(36)}`
+  const prop = await api<{ id: string }>('POST', '/story/profiles', { name, cls: 'prop', appearance: 'a green newspaper kiosk' })
+  const ver = async () => (await api<{ versions: Ver[] }>('GET', `/story/profiles/${prop.id}`)).versions[0]
+  const mine = async () => (await api<{ items: Job[] }>('GET', '/jobs')).items.filter((j) => j.origin?.ref === prop.id)
+  await openShell(page, `world/prop/${prop.id}/v1/clay/sides`)
+  await expect(page.locator('[data-testid="world-clay-tabs"] button.active')).toHaveText('Four sides')
+  const form = page.locator('[data-testid="prop-sides"]'), slot = (id: string) => page.locator(`[data-testid="sides-centre"] .side-slot[data-side="${id}"]`)
+  const frame = form.getByRole('button', { name: /Cut out and frame/ })
+  await expect(page.locator('[data-testid="sides-centre"] .side-slot')).toHaveCount(4)
+  await expect(frame).toBeDisabled()
+  await expect(slot('back').getByRole('button', { name: /Turn the left/ })).toBeDisabled()                              // no left yet
+  // from the Bin: the drawer's pick lands on the side it was started for
+  const bin = page.locator('.dock .bin')
+  await slot('front').getByRole('button', { name: /From the Bin/ }).click()
+  await expect(bin).toBeVisible()
+  await drawerHome(page, 'imports')
+  await expect(bin.locator('.bin-bar .picking')).toContainText(`picking for: ${name}: the front`)
+  await bin.locator(`.bin-grid .w-tile[data-id="${pics.front}"]`).locator(`.b-corner[aria-label="${name}: the front"]`).click()
+  await expect.poll(async () => (await ver()).sides?.front?.asset_id).toBe(pics.front)
+  await expect(slot('front').locator('img')).toBeVisible()
+  for (const k of ['left', 'right'] as const) await api('PUT', `/story/profiles/${prop.id}/versions/v1/sides`, { [k]: pics[k] })
+  await expect(slot('right').locator('img')).toBeVisible()
+  // a quarter turn of its neighbour: New angle's own sheet, its picture a candidate until it is taken
+  await slot('back').getByRole('button', { name: /Turn the left/ }).click()
+  const sheet = page.locator('.modal.angle-sheet')
+  await expect(sheet.locator('.angle-tab .ref-slot.source img')).toBeVisible()
+  expect((await mine()).length).toBe(0)
+  await sheet.locator('.foot button.primary', { hasText: /^New angle/ }).click()
+  const back = page.locator('[data-testid="sides-pictures"] .anim-ref-cand[data-side="side_back"]').first()
+  await expect(back).toBeVisible({ timeout: 45_000 })
+  expect((await mine()).map((j) => `${j.recipe.kind} ${j.recipe.move} ${j.recipe.asset_id === pics.left}`)).toEqual(['reangle right90 true'])
+  expect((await ver()).sides?.back ?? null).toBeNull()                                                                    // made, not taken
+  const turned = (await back.getAttribute('data-id'))!
+  await back.getByRole('button', { name: 'Use as the back' }).click()
+  await expect.poll(async () => (await ver()).sides?.back?.asset_id).toBe(turned)
+  // framed alike: the setting typed is what runs, each picture from the one it first was
+  await form.locator('.run-row[data-field="pad"] input').first().fill('1.3'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await ver()).sides?.framing.pad).toBe(1.3)
+  await page.screenshot({ path: 'node_modules/.e2e/d282-sides.png' })
+  await frame.click()
+  await expect.poll(async () => Object.values((await ver()).sides ?? {}).filter((x) => (x as Pic | null)?.from_asset_id).length, { timeout: 45_000 }).toBe(4)
+  const first = (await ver()).sides!
+  expect(['front', 'left', 'back', 'right'].map((k) => first[k]!.from_asset_id)).toEqual([pics.front, pics.left, turned, pics.right])
+  const square = await api<{ w: number; h: number; lineage_kind: string }>('GET', `/assets/${first.front!.asset_id}`)
+  expect([square.w, square.h, square.lineage_kind]).toEqual([1024, 1024, 'prop-side'])
+  await expect(frame).toBeEnabled()
+  await frame.click()                                                                                                     // again: never a framed one framed
+  await expect.poll(async () => (await mine()).filter((j) => j.recipe.kind === 'frame_sides' && j.status === 'done').length, { timeout: 45_000 }).toBe(2)
+  for (const j of (await mine()).filter((x) => x.recipe.kind === 'frame_sides')) expect([j.recipe.pad, j.recipe.sides!.front, j.recipe.sides!.back]).toEqual([1.3, pics.front, turned])
+  await expect(slot('front')).toHaveAttribute('data-framed', 'yes')
+  await page.screenshot({ path: 'node_modules/.e2e/d282-framed.png' })
+  // Make on a side's framing: square, its own words, nothing queued by it
+  const n = (await mine()).length
+  await slot('left').getByRole('button', { name: /Frame it in Make/ }).click()
+  const makeCol = page.locator('[data-testid="world-make"]')
+  await expect(makeCol.locator('.w-framing button.active')).toHaveText('left side')
+  await page.screenshot({ path: 'node_modules/.e2e/d282-make.png' })
+  expect((await mine()).length).toBe(n)
+  await page.evaluate((id) => { location.hash = `#world/prop/${id}/v1/clay/sides` }, prop.id)
+  // the model: under open no model reads sides, and the screen says so
+  if (JSON.parse(process.env.LOOM2_E2E ?? '{}').variant === 'open') { await expect(form).toContainText("No model in this build reads an object's sides"); return }
+  await form.getByRole('button', { name: /To Model, from these/ }).click()
+  await expect(page.locator('[data-testid="world-clay-tabs"] button.active')).toHaveText('Model')
+  const model = page.locator('[data-testid="world-clay-builder"] .prop-model'), mform = model.locator('[data-testid="model-run-form"]')
+  await expect(mform.locator('.model-card')).toHaveCount(2)
+  await expect(mform).toContainText(/≈ \d+ min from 4 sides/)
+  expect((await mine()).length).toBe(n)                                                                                   // picked, not started
+  await page.screenshot({ path: 'node_modules/.e2e/d282-model.png' })
+  await model.getByRole('button', { name: 'Make the 3D model' }).click()
+  await page.locator('.modal.ask button.primary').click()
+  await expect.poll(async () => (await ver()).model_asset_id, { timeout: 90_000 }).not.toBeNull()
+  const built = await ver(), now = Object.fromEntries(['front', 'left', 'back', 'right'].map((k) => [k, built.sides![k]!.asset_id]))
+  expect(built.model_sides).toEqual(now)
+  const run = (await mine()).find((j) => j.recipe.kind === 'image_to_mesh')!
+  expect([run.recipe.asset_id, run.recipe.sides]).toEqual([now.front, { left: now.left, back: now.back, right: now.right }])
+  await expect(model.locator('[data-status]')).toContainText('built from 4 sides')
+  // another picture for a side: the model says what it was made from
+  await api('PUT', `/story/profiles/${prop.id}/versions/v1/sides`, { right: null })
+  await expect(model.locator('[data-status]')).toContainText('made from other side pictures')
+})
+
 test("a place's sky (D281): painted all round from its own words, a wide one made in Make by its framing and taken, each put on the place by its button and its values changed; the scene that shows the place follows", async ({ page }) => {
   test.setTimeout(150_000)
   type Sky = { kind: string; asset_id: string | null; horizon: number; brightness: number }

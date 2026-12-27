@@ -41,6 +41,7 @@ SURFACE: dict[str, list[str]] = {
     "Reangle": ["suites/generate/generateStore.ts"],
     "StageShot": ["suites/stage/stageStore.ts"],
     "ImageToMesh": ["suites/story/MeshRunForm.tsx", "suites/story/storyStore.ts", "ui2/bin/MeshSheet.tsx"],   # RS9: the Bin's Make a 3D prop
+    "FrameSides": ["suites/story/PropSides.tsx", "suites/story/sidesStore.ts"],                                 # D282: World › a prop › Clay › Four sides
     "ImageToSet": ["suites/story/SetRunForms.tsx", "suites/stage/stageStore.ts", "suites/story/setBuilder.ts"],   # RS2b: the fit's form
     "Panorama": ["suites/story/PlaceRound.tsx"],                                  # D279: World › a place › Clay › All round
     "Render": ["suites/story/episode/sequenceStore.ts", "suites/story/episode/SequencePanel.tsx"],

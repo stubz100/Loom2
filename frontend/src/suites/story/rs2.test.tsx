@@ -24,7 +24,7 @@ const MESH_PARAMS = [
   { key: 'faces', label: 'faces', help: 'How many triangles the mesh is reduced to.', kind: 'number', default: 50000, min: 2000, max: 700000, step: 1000, role: 'setting', declared: true },
   { key: 'seeds', label: 'seed', help: 'The seed of the shape and texture stages.', kind: 'seed', default: 0, role: 'setting', declared: true },
   ...([['texture', true, 'toggle'], ['structure_steps', 12], ['structure_cfg', 7.5], ['shape_steps', 20], ['shape_cfg', 7.5], ['detail_steps', 12], ['detail_cfg', 7.5],
-  ['texture_steps', 12], ['texture_cfg', 1], ['remesh', 768], ['pad', 1.1], ['refine', 3]] as [string, number | boolean, string?][]).map(([key, d, kind]) => ({ key, label: key.replace('_', ' '), help: 'D232', kind: kind ?? 'number', default: d, role: 'setting', declared: true, more: true })),   // D232: the graph's own
+  ['texture_steps', 12], ['texture_cfg', 1], ['remesh', 768], ['pad', 1.1], ['refine', 3], ['sides_lens_deg', 20]] as [string, number | boolean, string?][]).map(([key, d, kind]) => ({ key, label: key.replace('_', ' '), help: 'D232', kind: kind ?? 'number', default: d, role: 'setting', declared: true, more: true })),   // D232: the graph's own
 ]
 
 let host: HTMLDivElement | null = null

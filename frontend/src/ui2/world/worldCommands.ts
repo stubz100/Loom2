@@ -2,9 +2,10 @@
 // entity and version the header shows (the Story store's selection) and on the creation selected in the bin.
 import { ArrowLeft, Box, CloudSun, Smile, CopyPlus, Hammer, ImagePlus, Lock, Pencil, PersonStanding, Plus, Sparkles, Star, Trash2, UserRoundPlus, Users } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
-import { registerCommands } from '../../frame/commands'
+import { registerCommands, type Command } from '../../frame/commands'
 import { navigate } from '../../frame/router'
 import { askConfirm, askText, useSession } from '../../store/session'
+import { putSide, SIDES } from '../../suites/story/sidesStore'
 import { useStory } from '../../suites/story/storyStore'
 import { ONE, useWorld } from './worldStore'
 import { carriedThings } from './readiness'
@@ -34,6 +35,9 @@ registerCommands([
   { id: 'world.creation.sky', scope: 'world', label: 'Use as the sky', icon: CloudSun, placement: ['inspector', 'context'],   // D281
     hint: "the picture of the place's sky; Clay › Sky puts it on the place, as a dome or a wide band", when: () => !!selected() && open() && sy().profile()?.cls === 'place',
     run: () => { const s = selected(), p = sy().profile(), v = sy().version(); if (s && p && v) void import('../../suites/story/roundStore').then((m) => m.patchPano(p.id, v.id, { sky_asset_id: s.asset.id })) } },
+  ...SIDES.map((s): Command => ({ id: `world.creation.side.${s.id}`, scope: 'world', label: `Use as the ${s.id} side`, icon: Box, placement: ['inspector', 'context'],   // D282
+    hint: `the prop's ${s.id} in Clay › Four sides: ${s.shows}`, when: () => !!selected() && sy().profile()?.cls === 'prop',
+    run: () => { const x = selected(), p = sy().profile(), v = sy().version(); if (x && p && v) void putSide(p.id, v.id, s.id, x.asset.id) } })),
   { id: 'world.creation.aposeBack', scope: 'world', label: 'Use as the A-pose back', icon: PersonStanding, placement: ['inspector', 'context'],
     hint: 'its optional back view (a shot that starts turned away)', when: () => !!selected() && sy().profile()?.cls === 'character',
     run: () => { const s = selected(); if (s) void sy().setAnimRef('back', s.asset.id) } },

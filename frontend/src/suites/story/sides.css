@@ -1,0 +1,10 @@
+.prop-sides { display: grid; gap: 6px; min-width: 0; }
+.prop-sides h4 { margin: 8px 0 0; }
+.sides-centre { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 12px; height: 100%; min-height: 0; padding: 12px; box-sizing: border-box; }
+.side-slot { display: flex; flex-direction: column; gap: 6px; margin: 0; min-height: 0; min-width: 0; }
+.side-slot figcaption { display: flex; align-items: center; gap: 6px; }
+.side-slot figcaption .spacer { flex: 1; }
+.side-pic { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--bg2, #202024); border: 1px solid var(--line, #333); border-radius: 6px; overflow: hidden; text-align: center; padding: 4px; }
+.side-pic img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.side-slot .verbs { display: flex; flex-wrap: wrap; gap: 4px; }
+.sides-pictures { padding: 8px; }

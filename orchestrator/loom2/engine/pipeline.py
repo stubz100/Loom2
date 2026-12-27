@@ -25,7 +25,7 @@ from PIL import Image
 from .. import native, panorama
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
@@ -86,6 +86,8 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
     if isinstance(recipe, StageShot):
         needs.append("passes")
     if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints)):
+        needs.append("source")
+    if isinstance(recipe, FrameSides):
         needs.append("source")
     if isinstance(recipe, Panorama) and recipe.step != "words":
         needs.append("source")
@@ -179,6 +181,16 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
             raise CompileError(f"{recipe.model_id!r} is not an image → mesh model")
         params = {"model_id": spec.id, "label": spec.label, "resolution": recipe.resolution, "faces": recipe.faces, "cold_seconds": spec.estimates.cold_seconds}
         est = {"seconds": spec.estimates.base_seconds, "cold_seconds": spec.estimates.cold_seconds, "source": "baseline (E14 2026-10-12, warm; the cold figure beside it)"}
+        if spec.recipes.mesh_sides:                                    # D282: by how many sides it reads
+            less = (3 - len(recipe.sides)) * (spec.recipes.mesh_side_seconds or 0)
+            params |= {"sides": ["front", *recipe.sides], "cold_seconds": (spec.estimates.cold_seconds or 0) - less}
+            est = {"seconds": (spec.estimates.base_seconds or 0) - less, "cold_seconds": params["cold_seconds"], "source": "baseline (E-W2 2026-12-26: 702–785 s from four pictures, 401–441 s from two)"}
+    elif isinstance(recipe, FrameSides):                              # D282: the cut-out's seconds a picture; the framing is the CPU's
+        spec = registry.get(recipe.model_id)
+        if spec is None or "subject" not in (spec.recipes.segment or []):
+            raise CompileError(f"{recipe.model_id!r} does not cut an object out")
+        params = {"model_id": spec.id, "label": spec.label, "sides": list(recipe.sides)}
+        est = {"seconds": (spec.estimates.doc_seconds or 2.5) * len(recipe.sides), "source": "baseline (BiRefNet, warm, a picture)"}
     elif isinstance(recipe, ImageToSet):                              # SC3 (D120): E30's seconds — the load first, under a second a picture after
         spec = registry.get(recipe.model_id)
         if spec is None or not spec.recipes.set:
@@ -283,6 +295,10 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
                 **({"audio": _placeholder_audio(object_info)} if recipe.audio else {})}
     if isinstance(recipe, DOCUMENT_KINDS):
         return {"image": img, "mask": img, "w": 1024, "h": 576, "points": [], "box": None}
+    if isinstance(recipe, ImageToMesh):
+        return {"image": img, "sides": {k: img for k in recipe.sides}}
+    if isinstance(recipe, FrameSides):
+        return {"sides": {k: img for k in recipe.sides}}
     if isinstance(recipe, Panorama):
         return {} if recipe.step == "words" else {"image": img, "mask_name": img}
     if isinstance(recipe, Reangle):
@@ -329,6 +345,18 @@ def preview_problems(recipe: AnyRecipe, roster: Roster, object_info: dict | None
 class Submission:
     compiled: Compiled
     inputs: dict[str, Any] = field(default_factory=dict)     # the document region plan, the uploaded names, the alpha / context arrays
+
+
+def quiet_nodes(recipe: AnyRecipe, graph: dict[str, Any]) -> dict[str, tuple[float, str]]:
+    """D282: the nodes of this graph that work for minutes without a progress event — how long each may stay quiet before it counts as hung, and
+    what the job says meanwhile. Pixal3D reads all of an object's sides in one node (about 11 minutes for four): half as long again is allowed."""
+    spec = registry.get(recipe.model_id) if isinstance(recipe, ImageToMesh) and recipe.sides else None
+    if spec is None or not spec.recipes.mesh_side_seconds:
+        return {}
+    n = 1 + len(recipe.sides)                                          # type: ignore[union-attr, arg-type]
+    s = n * spec.recipes.mesh_side_seconds
+    return {k: (1.5 * s, f"reading the {n} pictures, about {round(s / 60)} min with no steps to count")
+            for k, x in graph.items() if x.get("class_type") == "Pixal3DMultiViewConditioning"}
 
 
 async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission:
@@ -406,6 +434,11 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
     if isinstance(recipe, ImageToMesh):                                # P18: the source photo goes in through /upload/image
         q.progress(job, "uploading source")
         inputs = await prepare_mesh(job, recipe, q)
+        object_info = await q.object_info_refresh()
+        q.check_cancel(job)
+    if isinstance(recipe, FrameSides):                                 # D282: the side pictures, whole
+        q.progress(job, "uploading the pictures")
+        inputs = {"sides": await upload_sides(recipe.sides, q)}
         object_info = await q.object_info_refresh()
         q.check_cancel(job)
     if isinstance(recipe, ImageToSet):                                 # SC3: the picture goes in whole (MoGe reads it at its own size)
@@ -1256,6 +1289,18 @@ def inset_image(src: Path, inset: float) -> Path:
     return out
 
 
+async def upload_sides(sides: dict[str, str], q: JobQueue) -> dict[str, str]:
+    """D282: each side's picture uploaded as PNG (≤ 2048 px) → {side: the engine's name}."""
+    out: dict[str, str] = {}
+    for k, aid in sides.items():
+        a = q.catalogue.get(aid)
+        src = q.catalogue.abs_path(a) if a else None
+        if a is None or not src or not Path(src).is_file() or a.kind != "image":
+            raise ValueError(f"the {k} picture ({aid}) is missing from the Bin")
+        out[k] = await q.engine.client.upload_image(await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"side-{aid}"))
+    return out
+
+
 async def prepare_mesh(job: JobRecord, recipe: ImageToMesh, q: JobQueue) -> dict[str, Any]:
     """Upload the source photo as PNG (≤ 2048 px; the graph crops to the cut-out at 1024 itself)."""
     a = q.catalogue.get(recipe.asset_id)
@@ -1265,7 +1310,7 @@ async def prepare_mesh(job: JobRecord, recipe: ImageToMesh, q: JobQueue) -> dict
     fitted = await asyncio.to_thread(fit_reference, q, Path(src), 2048, f"mesh-{recipe.asset_id}")
     name = await q.engine.client.upload_image(fitted)
     job.log_tail.append(f"source uploaded: {a.w}×{a.h}, {recipe.resolution} / {recipe.faces} faces")
-    return {"image": name}
+    return {"image": name, "sides": await upload_sides(recipe.sides, q)}      # type: ignore[arg-type]
 
 
 async def prepare_panorama(job: JobRecord, recipe: Panorama, q: JobQueue) -> dict[str, Any]:

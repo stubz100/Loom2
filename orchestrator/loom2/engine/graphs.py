@@ -12,7 +12,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, FramesOpen, FramesWords, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
+from ..recipes import (FLUX2_SCHEDULE, EnhanceWords, SAMPLERS, SCHEDULERS, TE_DEVICES, WEIGHT_DTYPES, T2I, I2I, ImageToMesh, FrameSides, ImageToSet, Panorama, RefImage, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, AssembleFinal, CompRender, FramesOpen, FramesWords, I2V, LoraRef, Reangle, RefImage, Render, Segment, StageShot, TrainLora, TTS, Upscale,
                        inpaint_model_id, reangle_method, reangle_model_id, segment_model_id, stage_model_id)
 from ..edit_ai import plan_tiles
 from .. import panorama
@@ -1019,11 +1019,14 @@ def build_i2i(recipe: I2I, roster: Roster, seed: int, out_prefix: str, image_nam
 # ---- P14 (D82): a new viewpoint of an asset — the E12 pair (D77), ported from engine/spikes/e12_angles.py --------------------
 # The angles LoRA's own instructions (dx8152; Chinese, no trigger word) and the Klein prompt shape that kept identity in E12 (C2).
 ANGLE_INSTRUCTIONS: dict[str, str] = {
-    "left45": "将镜头向左旋转45度", "right45": "将镜头向右旋转45度", "topdown": "将镜头转为俯视", "closeup": "将镜头转为特写镜头", "wide": "将镜头转为广角镜头",
+    "left45": "将镜头向左旋转45度", "right45": "将镜头向右旋转45度", "left90": "将镜头向左旋转90度", "right90": "将镜头向右旋转90度",   # E-W2: a quarter turn
+    "topdown": "将镜头转为俯视", "closeup": "将镜头转为特写镜头", "wide": "将镜头转为广角镜头",
 }
 KLEIN_VIEWS: dict[str, tuple[str, str]] = {
     "left45": ("a 45-degree front three-quarter view from the subject's left", "a front three-quarter angle 45 degrees to the left, eye-level"),
     "right45": ("a 45-degree front three-quarter view from the subject's right", "a front three-quarter angle 45 degrees to the right, eye-level"),
+    "left90": ("a side view in exact profile", "a quarter turn round it to the left, eye-level: what is at the left of the input image now faces the camera"),
+    "right90": ("a side view in exact profile", "a quarter turn round it to the right, eye-level: what is at the right of the input image now faces the camera"),
     "topdown": ("a high-angle top-down view", "directly above, looking straight down"),
     "closeup": ("a close-up detail view of the main subject's face and shoulders", "close up"),
     "wide": ("a wide shot showing the whole scene around the subject", "far back, a wide angle"),
@@ -1312,24 +1315,32 @@ def _reached(g: dict[str, Any], out: str) -> set[str]:
     return seen
 
 
-def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, image_name: str) -> Compiled:
+def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, image_name: str, sides: dict[str, str] | None = None) -> Compiled:
     """The frozen graph with the roster's file names in its loaders, the source image, one seed in every sampler, the face count, the
-    upsample resolution and the output prefix; a `RenderMesh` view of the final mesh saved beside the GLB for the thumbnail."""
+    upsample resolution and the output prefix; a `RenderMesh` view of the final mesh saved beside the GLB for the thumbnail. D282: a model
+    that reads an object's sides takes the uploaded `sides` beside the front, as they are — no cut-out, no lens read (E-W2)."""
     spec = registry.get(recipe.model_id)
     if spec is None or not spec.recipes.mesh or spec.graph != "pixal3d":
         raise CompileError(f"{recipe.model_id!r} is not an image → mesh model")
+    many = spec.recipes.mesh_sides
+    if many and not sides:
+        raise CompileError(f"{spec.label} reads an object's sides: the front and at least one of the left, the back and the right")
+    if sides and not many:
+        raise CompileError(f"{spec.label} reads one picture, not an object's sides")
     fx = mesh_graph_fixture()
     g: dict[str, Any] = copy.deepcopy(fx["graph"])
     roles: dict[str, str] = fx["roles"]
     by_role = {r: k for k, r in roles.items()}
     files = {"model": roster.require(spec.id)[1]}
-    for role in ("shape_vae", "texture_vae", "dino", "moge", "matte"):
+    for role in ("shape_vae", "texture_vae", "dino") if many else ("shape_vae", "texture_vae", "dino", "moge", "matte"):
         rid = spec.roles.extra.get(role)
         if not rid:
             raise CompileError(f"the {spec.label} spec names no {role}")
         files[role] = roster.require(rid)[1]
     for k, role in roles.items():
         node = g[k]
+        if role in ("moge", "matte") and many:                          # the lens and the cut-out of one picture: unreached below
+            continue
         if role == "model":
             node["inputs"]["unet_name"] = files["model"]
         elif role in ("shape_vae", "texture_vae"):
@@ -1371,14 +1382,41 @@ def build_mesh(recipe: ImageToMesh, roster: Roster, seed: int, out_prefix: str, 
     if final:
         g["900"] = {"class_type": "RenderMesh", "inputs": {"mesh": [final, 0], "mode": "auto", "width": 512, "height": 512, "background": "#2a2a2e"}}
         g["901"] = {"class_type": "SaveImage", "inputs": {"images": ["900", 0], "filename_prefix": out_prefix + "_view"}}
+    if many:                                                            # D282: the four-sided rig in the one picture's place (E-W2's graph)
+        cond: dict[str, Any] = {"clip_vision_model": at("298", "Pixal3DConditioning")["clip_vision_model"], "fov": _num(recipe.sides_lens_deg)}
+        for i, (side, name) in enumerate({"front": image_name, **(sides or {})}.items()):
+            g[f"95{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
+            cond[side] = [f"95{i}", 0]
+        g["298"] = {"class_type": "Pixal3DMultiViewConditioning", "inputs": cond}
+        keep = _reached(g, by_role.get("save", "322")) | (_reached(g, "901") if "901" in g else set())
+        for nid in [k for k in g if k not in keep]:
+            g.pop(nid)
     cut = next((k for k, n in g.items() if n["class_type"] == "RemoveBackground"), None)
     if cut:                                                             # CS2 (E36): the cut-out Pixal3D is given — the figure's box in its picture
         g["902"] = {"class_type": "MaskToImage", "inputs": {"mask": [cut, 0]}}
         g["903"] = {"class_type": "SaveImage", "inputs": {"images": ["902", 0], "filename_prefix": out_prefix + "_matte"}}
     summary = {"model_id": spec.id, "resolution": recipe.resolution, "faces": recipe.faces, "seed": int(seed), "nodes": len(g), "template": fx.get("source"),
                "texture": recipe.texture, "steps": [recipe.structure_steps, recipe.shape_steps, recipe.detail_steps, recipe.texture_steps],
-               "cfg": [recipe.structure_cfg, recipe.shape_cfg, recipe.detail_cfg, recipe.texture_cfg], "remesh": recipe.remesh, "pad": recipe.pad, "refine": recipe.refine}
+               "cfg": [recipe.structure_cfg, recipe.shape_cfg, recipe.detail_cfg, recipe.texture_cfg], "remesh": recipe.remesh,
+               **({"sides": ["front", *(sides or {})], "lens_deg": recipe.sides_lens_deg} if many else {"pad": recipe.pad, "refine": recipe.refine})}
     return Compiled(graph=g, output_node=by_role.get("save", "322"), summary=summary, serialized_prompt="")
+
+
+def build_frame_sides(recipe: FrameSides, roster: Roster, out_prefix: str, sides: dict[str, str]) -> Compiled:
+    """D282: the cut-out of each side's picture, one model load for all; the framing is the finisher's (sides.framed)."""
+    spec = registry.get(recipe.model_id)
+    if spec is None or "subject" not in (spec.recipes.segment or []):
+        raise CompileError(f"{recipe.model_id!r} does not cut an object out")
+    g: dict[str, Any] = {"1": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": roster.require(spec.id)[1]}}}
+    out = ""
+    for i, (side, name) in enumerate(sides.items(), 1):
+        g[f"{i}0"] = {"class_type": "LoadImage", "inputs": {"image": name}}
+        g[f"{i}1"] = {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["1", 0], "image": [f"{i}0", 0]}}
+        g[f"{i}2"] = {"class_type": "MaskToImage", "inputs": {"mask": [f"{i}1", 0]}}
+        out = f"{i}3"
+        g[out] = {"class_type": "SaveImage", "inputs": {"images": [f"{i}2", 0], "filename_prefix": f"{out_prefix}_{side}"}}
+    summary = {"model_id": spec.id, "sides": list(sides), "pad": recipe.pad, "scale": recipe.scale, "cut": recipe.cut, "edge": recipe.edge}
+    return Compiled(graph=g, output_node=out, summary=summary, serialized_prompt="")
 
 
 # ---- SC3 (D120): a set from an image — E30's graph ----------------------------------------------------------------------------------------
@@ -2130,7 +2168,12 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         i = inputs or {}
         if "image" not in i:
             raise CompileError("image_to_mesh needs the uploaded source (pipeline.prepare_mesh)")
-        c = build_mesh(recipe, roster, seed, out_prefix, i["image"])
+        c = build_mesh(recipe, roster, seed, out_prefix, i["image"], i.get("sides"))
+    elif isinstance(recipe, FrameSides):
+        i = inputs or {}
+        if not i.get("sides"):
+            raise CompileError("frame_sides needs the uploaded pictures (pipeline.upload_sides)")
+        c = build_frame_sides(recipe, roster, out_prefix, i["sides"])
     elif isinstance(recipe, ImageToSet):
         i = inputs or {}
         if "image" not in i:
@@ -2201,7 +2244,7 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
         return [recipe.model_id]                                      # LT2: the base's transformer (its encoder comes from HF_HOME, its VAE from the hub)
     if isinstance(recipe, TTS):
         return []                                                     # CN2: the TTS models live in HF_HOME, not the roster
-    if isinstance(recipe, (ImageToMesh, ImageToSet, Keypoints, MatteSequence)):
+    if isinstance(recipe, (ImageToMesh, FrameSides, ImageToSet, Keypoints, MatteSequence)):
         spec = registry.get(recipe.model_id)
         ids = spec.weights() if spec else [recipe.model_id]            # P18: the transformer, both VAEs, DINOv3, MoGe, BiRefNet; CA1b: SDPose + RT-DETR
         if isinstance(recipe, Keypoints) and recipe.matte:             # RG1: the subject matte beside the read

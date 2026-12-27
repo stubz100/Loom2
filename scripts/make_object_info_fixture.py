@@ -67,6 +67,8 @@ CLASSES = [
     "SDPoseDrawKeypoints", "WanVaceToVideo",
     # D279: a place all round — the depth of a panorama, the band or the ground round a photograph painted (merged from the v0.39.0 capture 2026-12-27)
     "MoGePanoramaInference", "SetLatentNoiseMask",
+    # D282: a prop's model from its sides (merged from the v0.39.0 capture 2026-12-27)
+    "Pixal3DMultiViewConditioning",
 ]
 
 

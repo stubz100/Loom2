@@ -160,6 +160,19 @@ class FakeComfy:
                     return im.size if im.width == 2 * im.height else None
         return None
 
+    def _side_cutouts(self, graph: dict) -> dict[str, tuple[str, tuple[int, int]]]:
+        """D282: a framing's graph — {save node: (its prefix, the uploaded picture's size)}, empty for any other."""
+        out = {}
+        for k, n in graph.items():
+            prefix = str(n.get("inputs", {}).get("filename_prefix", "")) if n.get("class_type") == "SaveImage" else ""
+            if prefix.rpartition("_")[2] not in ("front", "left", "back", "right"):
+                continue
+            cut = graph[graph[n["inputs"]["images"][0]]["inputs"]["mask"][0]]
+            data = self.uploaded(graph[cut["inputs"]["image"][0]]["inputs"]["image"])
+            with Image.open(io.BytesIO(data[-1])) as im:
+                out[k] = (prefix, im.size)
+        return out
+
     def _loaded_video(self, graph: dict) -> tuple[int, int, int] | None:
         """D118: a graph that VAE-encodes a LoadVideo (the layer passes) — the uploaded video's size and frame count, else None."""
         if not any(n.get("class_type") in ("VAEEncode", "WanVaceToVideo", "SDPoseDrawKeypoints") for n in graph.values()):   # D207: VACE encodes its control video itself; D208: the take's pose drawn
@@ -223,6 +236,17 @@ class FakeComfy:
                 Image.new("RGBA", (w, h), col).save(out_dir / fname)
             images.append({"filename": fname, "subfolder": subfolder, "type": "output"})
         outputs: dict = {"99": {"images": images}}
+        if (cuts := self._side_cutouts(graph)):                         # D282: one cut-out a side, each under its own name
+            for i in images:
+                (out_dir / i["filename"]).unlink()
+            outputs = {}
+            for k, (cprefix, (cw, ch)) in cuts.items():
+                csub, _, cbase = cprefix.rpartition("/")
+                cut = Image.new("RGB", (cw, ch), (0, 0, 0))
+                cut.paste((255, 255, 255), (cw // 4, ch // 8, cw * 3 // 4, ch * 7 // 8))
+                cname = f"{cbase}_00001_.png"
+                cut.save(self.output_dir / csub / cname)
+                outputs[k] = {"images": [{"filename": cname, "subfolder": csub, "type": "output"}]}
         save3d = next((k for k, n in graph.items() if n.get("class_type") in ("Save3DAdvanced", "SaveGLB")), None)   # SC3: the relief's SaveGLB too
         if save3d:                                                      # P18: a mesh graph writes one GLB (a real, minimal one — the browser's loader reads it)
             gprefix = graph[save3d]["inputs"].get("filename_prefix", "loom2/mesh")

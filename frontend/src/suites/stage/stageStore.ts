@@ -545,6 +545,15 @@ function save(get: () => StageState, set: (p: Partial<StageState>) => void): Pro
   return run
 }
 
+/** The bench asked for. The server moves a place's camera with its set (D270), a revision of its own: the bench that is open takes both at once, so
+ *  the next save of an edit made meanwhile neither brings the old camera back nor is refused. */
+async function askBench(get: () => StageState, set: (p: Partial<StageState>) => void, profileId: string, version: string | null) {
+  const r = await unwrap(http.POST('/stages/bench', { body: { profile_id: profileId, version } }))
+  const cur = get().current
+  if (cur?.id === r.stage.id && cur.revision !== r.stage.revision) set({ current: { ...cur, revision: r.stage.revision, cameras: r.stage.cameras, active_camera: r.stage.active_camera } })
+  return r
+}
+
 /** A stage read and made the open one (null: none) — the undo history, the selection and the shot's picks start afresh. review K93: no save
  *  waits here (open() flushes first; a save's own 409 reloads through this). */
 async function openStage(get: () => StageState, set: (p: Partial<StageState>) => void, id: string | null): Promise<void> {
@@ -1741,7 +1750,10 @@ export const useStage = create<StageState>()((set, get) => ({
   activeCamera: () => { const c = get().current; return c?.cameras.find((x) => x.id === c.active_camera) ?? c?.cameras[0] },
   openBench: async (profileId, version = null, layer, back) => {
     try {
-      const r = await unwrap(http.POST('/stages/bench', { body: { profile_id: profileId, version } }))
+      await flushSave(get, set)                                                      // the open bench's own edits first …
+      const ask = saveChain.then(() => askBench(get, set, profileId, version))       // … and none beside it: a save started meanwhile waits
+      saveChain = ask.then(() => undefined, () => undefined)
+      const r = await ask
       await get().open(r.stage.id)
       benchBack = back ?? (() => libraryOf(profileId, r.stage.bound?.version ?? version))              // C0 (D181): the Library's page
       navigate({ suite: 'stage', ...(layer ? { layer } : {}) })                     // U3f: World's See in clay stays on the World layer

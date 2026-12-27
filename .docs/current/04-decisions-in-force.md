@@ -54,6 +54,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | Skeletons are read from an A-pose picture; hands, feet and shell weights can be corrected by hand | D140, D187–D191, D227–D234 | |
 | Poses and clips fit a character by contacts, without a model | D141 | |
 | Every prop is a 3D model, and stays its own thing in a hand | D109, D128, D129 | props as cut-outs |
+| A prop can be built from pictures of its four sides: each picked by hand, framed by one tool, built by another; one picture stays the default | D282 | — |
 | A place is background only | D271 | D108–D110 in part |
 | A place's set is made of blocks; a place may be several pieces | D215, D275 | D143's fixed sets |
 | A place all round is five tools, each its own button and form; its surface is a piece of the place | D279 | — |

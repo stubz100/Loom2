@@ -16,6 +16,8 @@ registerCommands([
     run: () => void useGenerate.getState().generateAngle().then((jobs) => { if (jobs) useGenerate.setState({ angleOpen: false }) }) },   // D90: the sheet closes once queued
   { id: 'gen.angle.left45', scope: 'generate', label: 'Rotate left 45°', icon: RotateCcw, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'left45' }) },
   { id: 'gen.angle.right45', scope: 'generate', label: 'Rotate right 45°', icon: RotateCw, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'right45' }) },
+  { id: 'gen.angle.left90', scope: 'generate', label: 'Rotate left 90°', icon: RotateCcw, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'left90' }) },
+  { id: 'gen.angle.right90', scope: 'generate', label: 'Rotate right 90°', icon: RotateCw, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'right90' }) },
   { id: 'gen.angle.topdown', scope: 'generate', label: 'Top-down', icon: ArrowDownFromLine, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'topdown' }) },
   { id: 'gen.angle.closeup', scope: 'generate', label: 'Close-up', icon: ZoomIn, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'closeup' }) },
   { id: 'gen.angle.wide', scope: 'generate', label: 'Wide', icon: ZoomOut, placement: ['panel'], run: () => useGenerate.getState().setAngle({ move: 'wide' }) },

@@ -34,6 +34,7 @@ from .body import Body
 from .origin import JobOrigin
 from .panorama import PlacePano
 from .recipes import LoraRef
+from .sides import PropSides
 from .stages import PlaceSet, Pose, StageObject, check_pieces
 from .shot_recipe import RecipeRun, ShotRecipe, add_run, default_template, stamps_for, step_of
 from .params import p
@@ -177,7 +178,7 @@ MOUTH_SHAPES = ("rest", "MBP", "AI", "E", "O", "UW", "FV", "LTh", "CDG")   # FB5
 MOUTH_KEYS = ("closeup", *MOUTH_SHAPES)
 VERSION_CARRIED = ("anim_ref_asset_id", "anim_ref_back_asset_id", "anim_ref_side_asset_id", "anim_ref_note", "hand_ref_asset_id", "feet_ref_asset_id",
                    "hand_words", "feet_words", "hand_points", "feet_points", "hand_note", "feet_note", "body_fit_from", "body_points",
-                   "shell_asset_id", "shell_from", "model_asset_id", "model_from", "mouth")
+                   "shell_asset_id", "shell_from", "model_asset_id", "model_from", "model_sides", "sides", "mouth")
 PART_WORDS = ("hand_words", "feet_words")       # RG1 (Q4): the hand and feet pictures' own words, patched like the sheet
 
 
@@ -208,6 +209,7 @@ class MeshSettings(BaseModel):
     remesh: int = Field(768, ge=256, le=1536)
     pad: float = Field(1.1, ge=1.0, le=1.6)
     refine: int = Field(3, ge=0, le=10)
+    sides_lens_deg: float = Field(20.0, ge=1.0, le=120.0)   # D282: the four-sided model's
 
 
 class FitSettings(BaseModel):
@@ -520,20 +522,25 @@ class AnimTestSettings(BaseModel):
 
 
 MESH_GRAPH_FIELDS = ("texture", "structure_steps", "structure_cfg", "shape_steps", "shape_cfg", "detail_steps", "detail_cfg", "texture_steps",
-                     "texture_cfg", "remesh", "pad", "refine")
+                     "texture_cfg", "remesh", "pad", "refine", "sides_lens_deg")
 
 
-def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None) -> dict[str, Any]:
+def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None, sides: dict[str, str] | None = None) -> dict[str, Any]:
     """RS2: the image → 3D recipe of a version's shell or model — its kept settings (`MeshSettings`, the defaults when it has none) on the
-    model it names, else the build's first offered one. ValueError when the build offers none, or not the one named."""
+    model it names, else the build's first offered one. ValueError when the build offers none, or not the one named. D282: a model that reads
+    an object's sides is offered only where they are given (a prop's own build: `sides`, the front among them)."""
     m = v.mesh or MeshSettings()
-    offered = [s for s in registry.mesh_specs() if registry.offered(s, variant)]
+    offered = [s for s in registry.mesh_specs() if registry.offered(s, variant) and (sides is not None or not s.recipes.mesh_sides)]
     if not offered:
         raise ValueError("no image → 3D model is offered in this build (Pixal3D needs DINOv3, full only)")
     spec = next((s for s in offered if s.id == m.model_id), None) if m.model_id else offered[0]
     if spec is None:
         raise ValueError(f"{m.model_id!r} makes no 3D model in this build — one of: {', '.join(s.id for s in offered)}")
-    return {"kind": "image_to_mesh", "asset_id": asset_id, "model_id": spec.id, "resolution": m.resolution, "faces": m.faces, "seeds": [m.seed],
+    if spec.recipes.mesh_sides:
+        asset_id, own = sides["front"], {k: x for k, x in sides.items() if k != "front"}   # type: ignore[index]
+    else:
+        own = {}
+    return {"kind": "image_to_mesh", "asset_id": asset_id, "sides": own, "model_id": spec.id, "resolution": m.resolution, "faces": m.faces, "seeds": [m.seed],
             **{k: getattr(m, k) for k in MESH_GRAPH_FIELDS}}             # D232: the graph's own values
 
 
@@ -587,6 +594,8 @@ class ProfileVersion(BaseModel):
                                                   # by name; one named as a starter pose ("crouch") stands in for it on this character's figures
     model_asset_id: str | None = None             # D110 (PS2): a prop version's 3D model (a Catalogue mesh, image → mesh, stood upright)
     model_from: str | None = None                 # D110: the image it was made from (an asset id); another reference now marks it stale
+    model_sides: dict[str, str] = Field(default_factory=dict)   # D282: the side pictures it was built from (empty: from one picture); others now mark it stale
+    sides: PropSides | None = None                # D282: a prop version's four side pictures and how they are framed (sides.py)
     height_m: float | None = Field(None, gt=0.0, le=100.0)   # CW4 (03 §4): a prop's height in metres — its model is scaled to it in Stage (prefilled from its words)
     place_set: PlaceSet | None = None             # CW6 (04 §2; D143): a place version's set — fitted to its set picture, baked, filled (place_sets.py)
     pieces: list[StageObject] = Field(default_factory=list, max_length=200)   # PW3 (D275): what stands with the set (or makes the place alone), each in the place's frame
@@ -684,6 +693,8 @@ def check_profile(p: Profile) -> None:
         raise ValueError("only a character has a body (CA0) — a place or a prop has none")
     if p.cls != "prop" and any(v.model_asset_id is not None for v in p.versions):
         raise ValueError("only a prop has a 3D model (D110) — a character has its body, a place its set")
+    if p.cls != "prop" and any(v.sides is not None for v in p.versions):
+        raise ValueError("only a prop has side pictures (D282)")
     if p.cls != "place" and any(v.pieces for v in p.versions):
         raise ValueError("only a place has pieces (D275)")
     if p.cls != "place" and any(v.place_set is not None for v in p.versions):
@@ -1597,6 +1608,16 @@ def anim_ref_frame(cls: str, side: str, fmt_width: int, fmt_height: int) -> tupl
     return _snap16(tall * 2 / 3), tall
 
 
+PROP_SIDE_LOOK = ("The very same object, the same shape, proportions, materials, colours, wear and parts, on a plain light grey background, soft even "
+                  "studio light, a long lens at the object's middle height, the whole object in frame, centred, no perspective distortion.")
+PROP_SIDE_SENTENCES: dict[str, str] = {
+    "side_front": "This object seen exactly from the front, square on. ",
+    "side_left": "This object seen exactly from its side: the camera has gone a quarter turn round it to the right, so the side at the right of the front view now faces the camera. ",
+    "side_back": "This object seen exactly from behind, square on: the camera has gone half a turn round it, only its back is visible. ",
+    "side_right": "This object seen exactly from its side: the camera has gone a quarter turn round it to the left, so the side at the left of the front view now faces the camera. ",
+}
+
+
 def anim_ref_sentence(cls: str, side: str) -> str:
     """CA0 (01 step 2, §10): what an animation reference shows — for a character the whole figure in a neutral A-pose (arms a little away
     from the body, so they do not merge with the torso; D140: the fingers straight and spread, so the fit reads the whole hand), centred and
@@ -1617,6 +1638,8 @@ def anim_ref_sentence(cls: str, side: str) -> str:
                 "straight a little away from the body, the feet slightly apart, the whole figure from the top of the head to the feet visible and "
                 "centred with space around it, the hair and anything that hangs behind fully visible, on a plain light grey studio background, "
                 "soft even light, no props, no other people, no text.")
+    if side in PROP_SIDE_SENTENCES:                                          # D282: a prop's side pictures (E-W2's words), the front as a reference
+        return PROP_SIDE_SENTENCES[side] + PROP_SIDE_LOOK
     if cls == "prop":
         return ("The object alone, a three-quarter view, the whole object visible and centred with space around it, "
                 "on a plain light grey studio background, soft even light, no other objects, no text.")
@@ -3345,13 +3368,14 @@ class StoryStore(_ShotMixin, _FlowMixin):
             v.mouth = m
         return self._change_version(pid, vid, apply)
 
-    def set_model(self, pid: str, vid: str, asset_id: str | None, source: str | None) -> Profile:
+    def set_model(self, pid: str, vid: str, asset_id: str | None, source: str | None, sides: dict[str, str] | None = None) -> Profile:
         """D110 (PS2): a prop version's 3D model and the image it was made from (None clears both). A product of the version like its
         animation reference: no revision guard, a final version takes it too."""
         def apply(v: ProfileVersion, cur: Profile) -> None:
             if cur.cls != "prop":
                 raise ValueError("only a prop has a 3D model")
             v.model_asset_id, v.model_from = asset_id, (source if asset_id else None)
+            v.model_sides = dict(sides or {}) if asset_id else {}                    # D282
         return self._change_version(pid, vid, apply)
 
     def set_place_set(self, pid: str, vid: str, ps: PlaceSet | None, revision: int | None = None) -> Profile:
@@ -3391,6 +3415,15 @@ class StoryStore(_ShotMixin, _FlowMixin):
             def apply(v: ProfileVersion, _cur: Profile) -> None:
                 v.pieces = pieces
             return self._change_version(pid, vid, apply)
+
+    def change_sides(self, pid: str, vid: str, fn: Any) -> Profile:
+        """D282: a prop version's side pictures changed under the lock — `fn(sides)` returns the changed ones. A product of the version like
+        its model: a final version takes it too."""
+        def apply(v: ProfileVersion, cur: Profile) -> None:
+            if cur.cls != "prop":
+                raise ValueError("only a prop has side pictures (D282)")
+            v.sides = PropSides.model_validate(fn(v.sides or PropSides()).model_dump())
+        return self._change_version(pid, vid, apply)
 
     def change_pano(self, pid: str, vid: str, fn: Any) -> Profile:
         """D279: a place version's panorama record changed under the lock — `fn(pano)` returns the changed one (a landing, a setting, a pick)."""

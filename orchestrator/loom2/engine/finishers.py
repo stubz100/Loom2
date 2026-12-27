@@ -30,12 +30,12 @@ from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mas
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import ideas, panorama, place_sets, place_things, surface_paint
+from .. import ideas, panorama, sides, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -839,7 +839,9 @@ class MeshFinisher:
         upright = None
         shell = bool(job.origin and (job.origin.surface == SHELL_SURFACE or job.origin.surface == IDEA_CLAY_SURFACE))   # CS2 (E36): a character's shell stays front-on as made
         try:                                                                                    # D109: stood upright (the reference camera's tilt off)
-            if not shell:
+            if recipe.sides:                                                                    # D282: its pictures are level and square on: kept as built
+                job.log_tail.append("kept as built: the front picture faces forward")
+            elif not shell:
                 upright = await asyncio.to_thread(stand_upright, glb)
                 job.log_tail.append(f"stood upright: turned {upright[0]}° / {upright[1]}° / {upright[2]}° about x / y / z")
         except Exception as e:  # noqa: BLE001  (an unusual GLB is kept as it came)
@@ -850,14 +852,14 @@ class MeshFinisher:
                                       model_id=recipe.model_id, seed=job.seed, prompt_text=None,
                                       params=compiled.summary | {"recipe": recipe.model_dump(), "licences": licences, "format": "glb", "upright_deg": upright, "figure_box": box},
                                       timings={"wall_s": q.wall_s(), "node_s": job.node_times}, compiled_graph_hash=compiled.graph_hash, variant=job.variant,
-                                      parents=[recipe.asset_id], lineage_kind="image-to-mesh", origin=job.origin)
+                                      parents=[recipe.asset_id, *recipe.sides.values()], lineage_kind="image-to-mesh", origin=job.origin)
         if view is not None:
             rec = await asyncio.to_thread(q.catalogue.make_thumbs, rec, view)
         q.hub.broadcast("asset.created", rec.model_dump())
         job.result["asset_ids"] = [rec.id]
         job.log_tail.append(f"mesh {rec.id}: {glb.name} ({(rec.bytes or 0) / 2**20:.1f} MiB)" + (" with its view" if view else ", no view for the thumbnail"))
         if job.origin and job.origin.surface == PROP_MODEL_SURFACE:                            # D110 (PS2): a Cast prop version's own model
-            await asyncio.to_thread(_prop_model_result, q, job, rec.id)
+            await asyncio.to_thread(_prop_model_result, q, job, rec.id, {"front": recipe.asset_id, **recipe.sides} if recipe.sides else None)
         if job.origin and job.origin.surface == SHELL_SURFACE:                                 # CS2: a Cast character version's shell
             await asyncio.to_thread(_shell_result, q, job, rec.id, box)                       # D196: its soles under the ankles
         if job.origin and job.origin.surface == IDEA_CLAY_SURFACE:                             # CW1: an idea variant's shell
@@ -868,6 +870,55 @@ class MeshFinisher:
             p = await asyncio.to_thread(place_things.model_landed, q, job, rec.id)
             if p is not None:
                 q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
+
+
+class SidesFinisher:
+    """D282: the cut-outs become framed pictures — one Bin thing a side (lineage `prop-side` ← the picture it was framed from) — and take
+    the prop's slots."""
+    frees_cache = False
+    free_force = False
+
+    async def finish(self, job: JobRecord, recipe: FrameSides, files: list[dict], sub: Submission, q: JobQueue) -> None:
+        paths = [output_path(q, f) for f in files]
+        mattes = {k: next((x for x in paths if f"_{k}_" in x.name and x.is_file()), None) for k in recipe.sides}
+        lost = [k for k, x in mattes.items() if x is None]
+        if lost:
+            raise ValueError(f"the engine finished but gave no cut-out of: {', '.join(lost)}")
+        tmp = q.ws.temp_dir / "sides"
+
+        def frame() -> dict[str, Path]:
+            raw = {}
+            for k, aid in recipe.sides.items():
+                a = q.catalogue.get(aid)
+                if a is None:
+                    raise ValueError(f"the {k} picture ({aid}) is gone from the Bin")
+                with Image.open(q.catalogue.abs_path(a)) as im, Image.open(mattes[k]) as m:      # type: ignore[arg-type]
+                    raw[k] = (im.convert("RGB"), m.convert("L"))
+            tmp.mkdir(parents=True, exist_ok=True)
+            out = {}
+            for k, im in sides.framed(raw, recipe).items():
+                out[k] = tmp / f"{job.id}-{k}.png"
+                im.save(out[k], "PNG")
+            return out
+        q.progress(job, "framing them alike")
+        try:
+            done = await asyncio.to_thread(frame)
+        finally:
+            for x in paths:
+                x.unlink(missing_ok=True)
+        made: dict[str, str] = {}
+        for k, path in done.items():
+            rec = await asyncio.to_thread(q.catalogue.ingest_file, path, kind="image", move=True, job_id=job.id, batch_id=job.batch_id, suite="story", model_id=recipe.model_id, seed=job.seed,
+                                          prompt_text=None, params=sub.compiled.summary | {"recipe": recipe.model_dump(), "side": k},
+                                          timings={"wall_s": q.wall_s(), "node_s": job.node_times}, compiled_graph_hash=sub.compiled.graph_hash, variant=job.variant,
+                                          parents=[recipe.sides[k]], lineage_kind=sides.LINEAGE, origin=job.origin)
+            q.hub.broadcast("asset.created", rec.model_dump())
+            rec = await asyncio.to_thread(q.catalogue.make_thumbs, rec)
+            q.hub.broadcast("asset.updated", rec.model_dump())
+            made[k] = rec.id
+        job.result["asset_ids"] = list(made.values())
+        if job.origin and job.origin.surface == sides.FRAME_SURFACE:
+            await asyncio.to_thread(sides.landed, q, job, made, dict(recipe.sides))
 
 
 class SetFinisher:
@@ -960,13 +1011,13 @@ class SetFinisher:
             await asyncio.to_thread(panorama.landed, q, job, relief_asset_id=rec.id, relief_from=recipe.asset_id)
 
 
-def _prop_model_result(q: JobQueue, job: JobRecord, asset_id: str) -> None:
+def _prop_model_result(q: JobQueue, job: JobRecord, asset_id: str, built: dict[str, str] | None = None) -> None:
     """D110 (PS2): the model becomes its prop version's, with the reference it was made from (a newer reference marks it stale). Never the
     job's failure: the mesh stays in the Catalogue and the Stage library either way."""
     from ..story import StoryStore
     pid, payload = str(job.origin.ref or ""), job.origin.payload or {}
     try:
-        p = StoryStore(q.ws).set_model(pid, str(payload.get("version") or ""), asset_id, str(payload.get("from") or "") or None)
+        p = StoryStore(q.ws).set_model(pid, str(payload.get("version") or ""), asset_id, str(payload.get("from") or "") or None, built)
         q.hub.broadcast("story.changed", {"kind": "profile", "id": p.id, "revision": p.revision})
     except Exception as e:  # noqa: BLE001
         job.log_tail.append(f"the model was not set on the prop: {e}")
@@ -1823,6 +1874,8 @@ def finisher_for(recipe: AnyRecipe) -> Finisher:
         return KeypointsFinisher()
     if isinstance(recipe, ImageToSet):
         return SetFinisher()
+    if isinstance(recipe, FrameSides):
+        return SidesFinisher()
     if isinstance(recipe, Panorama):
         return PanoramaFinisher()
     if isinstance(recipe, ImageToMesh):

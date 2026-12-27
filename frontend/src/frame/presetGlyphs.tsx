@@ -106,6 +106,8 @@ const MOVES: Record<string, ReactNode> = {
   topdown: <>{cam(16, 4, 90)}<ellipse cx="16" cy="24" rx="9" ry="3" {...S} /><path d="M16 9 L16 18 M13.5 15.5 L16 18 L18.5 15.5" {...S} /></>,
   left45: <><circle cx="16" cy="17" r="4" {...S} /><path d="M27 17 A11 11 0 0 0 8.2 9.2 M8.2 9.2 L8.6 13 M8.2 9.2 L12 9.4" {...S} /></>,
   right45: <><circle cx="16" cy="17" r="4" {...S} /><path d="M5 17 A11 11 0 0 1 23.8 9.2 M23.8 9.2 L23.4 13 M23.8 9.2 L20 9.4" {...S} /></>,
+  left90: <><circle cx="16" cy="16" r="4" {...S} /><path d="M16 28 A12 12 0 0 1 4 16 M4 16 L1.8 19 M4 16 L6.6 18.6" {...S} /></>,
+  right90: <><circle cx="16" cy="16" r="4" {...S} /><path d="M16 28 A12 12 0 0 0 28 16 M28 16 L30.2 19 M28 16 L25.4 18.6" {...S} /></>,
   closeup: <>{frame}<rect x="11" y="11" width="10" height="10" {...S} strokeDasharray="1.6 1.4" /><path d="M7 9 L11 11 M25 9 L21 11 M7 23 L11 21 M25 23 L21 21" {...S} strokeWidth={1} /></>,
   wide: <><rect x="10" y="11" width="12" height="10" {...S} /><rect x="3" y="6" width="26" height="20" rx="1.5" {...S} strokeDasharray="1.6 1.4" /><path d="M10 11 L5 8 M22 11 L27 8 M10 21 L5 24 M22 21 L27 24" {...S} strokeWidth={1} /></>,
 }

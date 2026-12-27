@@ -44,7 +44,8 @@ def test_the_routes_keep_and_run_the_forms_settings(tmp_path: Path):
     with TestClient(app, headers={"X-Loom-Token": app.state.services.app.token}) as cl:
         assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
         caps = cl.get("/capabilities").json()["mesh"]
-        assert [m["id"] for m in caps["models"]] == [caps["model_id"]] and "faces_min" not in caps        # one model today: one tile; K1b: the range is the declaration's
+        assert caps["models"][0]["id"] == caps["model_id"] and not caps["models"][0]["sides"] and "faces_min" not in caps   # the default reads one picture; K1b: the range is the declaration's
+        assert [m["sides"] for m in caps["models"][1:]] == [True]                                         # D282: the other reads an object's sides
         hero = app.state.services.catalogue.ingest_file(_png(tmp_path / "h.png")).id
         recipe = lambda jid: next(j for j in cl.get("/jobs").json()["items"] if j["id"] == jid)["recipe"]  # noqa: E731
         prop = cl.post("/story/profiles", json={"name": "Crate", "cls": "prop", "hero_asset_id": hero}).json()

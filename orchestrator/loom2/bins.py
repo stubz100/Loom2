@@ -93,7 +93,7 @@ def version_bin(groups: GroupStore, profile: Any, vid: str) -> dict[str, Any]:
                    (v.hand_ref_asset_id, "hand_picture"), (v.feet_ref_asset_id, "feet_picture"),                                        # RG1
                    (v.shell_asset_id, "model"), *[(aid, f"mouth_{k}") for k, aid in v.mouth.items()]]                                  # FB5: the mouth chart
     elif profile.cls == "prop":
-        ranked += [(v.model_asset_id, "model")]
+        ranked += [(v.model_asset_id, "model"), *side_roles(v)]                                                # D282
     elif v.place_set is not None:
         ranked += [(src.asset_id, "set_picture") for src in v.place_set.sources]
     special: dict[str, list[str]] = {}
@@ -298,6 +298,8 @@ def _record_roles(ws: Any, path: str, rec: _Records | None = None) -> tuple[dict
                 add(aid, f"mouth_{k}")
         elif prof.cls == "prop":
             add(v.model_asset_id, "model")
+            for aid, role in side_roles(v):                                     # D282: its side pictures
+                add(aid, role)
         elif v.place_set is not None:
             for src in v.place_set.sources:
                 add(src.asset_id, "set_picture")
@@ -509,6 +511,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      ("hand_picture", v.hand_ref_asset_id), ("feet_picture", v.feet_ref_asset_id),                                        # RG1
                      *[(f"mouth_{k}", x) for k, x in v.mouth.items()],                                                                     # FB5
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
+                     *[(role, x) for x, role in side_roles(v)],                                                                         # D282
                      *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
                      *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])],   # PW2a
                      *([("panorama", v.pano.picture_asset_id), ("panorama", v.pano.relief_asset_id), ("panorama", v.pano.photo_asset_id), ("sky", v.pano.sky_asset_id)] if v.pano is not None else []),   # D279
@@ -640,6 +643,11 @@ def _version_locked(st: Any, path: str) -> bool:
     return v is not None and v.state != "open"
 
 
+def side_roles(v: Any) -> list[tuple[str, str]]:
+    """D282: a prop version's side pictures with their roles (side_front, side_left, side_back, side_right)."""
+    return [(s.asset_id, f"side_{k}") for k, s in v.sides.pictures().items()] if getattr(v, "sides", None) is not None else []
+
+
 def _drop_role(st: Any, path: str, aid: str, role: str) -> None:
     """The record lets go of a thing that left its home (B0, D159 Q5)."""
     parts = path.split("/")
@@ -651,6 +659,8 @@ def _drop_role(st: Any, path: str, aid: str, role: str) -> None:
             st.patch_profile(prof.id, {"versions": [{"id": parts[3], "hero_asset_id": None}]})
         elif role in ("a_pose_front", "a_pose_back", "a_pose_side", "hand_picture", "feet_picture"):   # RG1: the hand and feet pictures too
             st.set_anim_ref(prof.id, parts[3], {"a_pose_back": "back", "a_pose_side": "side", "hand_picture": "hand", "feet_picture": "feet"}.get(role, "front"), None)
+        elif role.startswith("side_"):                                     # D282: a prop's side picture
+            st.change_sides(prof.id, parts[3], lambda s: s.model_copy(update={role[len("side_"):]: None}))
         elif role.startswith("mouth_"):                                    # FB5: a mouth chart's picture
             st.set_mouth(prof.id, parts[3], role[len("mouth_"):], None)
     elif parts[0] == "shots" and len(parts) in (2, 3) and role == "frame":

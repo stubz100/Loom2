@@ -21069,3 +21069,29 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Server 1269, Vitest 1069, browser 157 of 157 in four groups (289 s), build, lint, audits, CSP clean. One full run before it had one failure: the new
   address missing from the route list.
 - Next: a prop from four views (D277).
+
+### 2026-12-27 22:35 — A prop from its four sides (D282, D277's third part): built and measured; the author's look owed
+
+- World › a prop › Clay › *Four sides*: front, left, back, right, each picked from the Bin, made in *Make* or a quarter turn of its neighbour; *Cut out
+  and frame alike*; the model built in *Model* with *Pixal3D 4 sides*. Each its own button and form; one picture stays the default.
+- **Rig** (`scripts/d282_rig.py`, the scratch copy; no GPU fault):
+
+| | Pump, made here | Chest, four right pictures at four sizes |
+| --- | --- | --- |
+| Pictures | two in Make 101 and 76 s (mark 180), three turns 17–39 s (120) | — |
+| Framed | 19 s (60), one height | 4 s, one height |
+| Model | 719 s (900), 49 756 triangles | 751 s, 49 656 |
+| Silhouettes | 0.915 against its own four pictures (0.85) | 0.939 against the real chest from eight sides (0.90) |
+
+- **The first build was stopped by loom2's own watchdog** at 420 s: the engine reads the four pictures in one node, about 11 min, without a word; the
+  trial (E-W2) had no watchdog. That node alone may now be quiet for 990 s, and the job says what it does. The second run went through.
+- **What it is not:** the chest came out better from one picture in E-W2 (0.976). It stands tilted in its pictures, so its sides differ in height by up to
+  5 % and *One height* evens them; likely the cause, not proven. The pump's front and back dials blended into one: its pictures disagreed. Klein's own
+  back had the hose on the wrong side; the turned one was right.
+- The chest was called a boat in the rig until its pictures were seen (E-W2's 03); the bar was not moved. It still says *Rowing boat* on the Clay picture.
+- **A fault of D270's found by a browser run and mended:** a wall dragged in a place's set moves the 3D view's camera; the server wrote that without the
+  stage's lock, and a save of the open view 6 ms later put the old camera back. The server takes the lock now, and the view's own saves wait their
+  turn; a test on each side, both failing without the mend.
+- *Frame it in Make* first opened Make without its framing (found by the new scenario); mended.
+- Server 1283, Vitest 1080, browser 158 of 158 in four groups (297 s), build, lint, audits, CSP clean. The run before it had the one failure above.
+- Next: H3 through keys (D278, KY6).

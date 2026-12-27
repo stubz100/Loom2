@@ -20943,3 +20943,18 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - **e2e:** 154 of 155 in 893 s, alone on the machine. The one failure, *ground, paths, a sky …* (PW4), was the test's: it clicked the Bin's first tile for
   the sky's picture, and the two newest things there were clips an earlier scenario had left — a clip cannot be a sky, so it has no ＋. It
   now clicks the first tile that has one. Not run again yet: the GPU is at work (E91, H3), and the e2e runs alone.
+
+### 2026-12-27 11:07 — E91: H3 passes as From keys' third model; its reference model keeps a face turned to the camera
+
+- On E85's nine keys H3 hits every pose (1.0), 204–253 s at 1024×576, 9.2 GB at most, and by eye moves between them more steadily than LTX-2.3 or LTX-2.5; ten seconds on
+  four keys holds (316 s). References: her face 0.66 to her portrait on the quay (E68a 0.23 from the side), 95 s a clip; with a place's picture the place is
+  kept, but she enters from behind — the face bar missed there (0.34, 10 of 16 frames). `.docs/proto04_keys/09`; nothing built.
+- PW4's scenario with its fixed pick passes on its own (17 s).
+
+### 2026-12-27 11:47 — A draft's edit stays on the graph it was made on
+
+- Found by running the browser scenarios in groups: a group saved to the Library, another shot opened before the answer came back, and the last step (the group
+  marked as the Library's copy) ran on the shot now open — "Draft: no node crowd", or, where that shot had a group of the same id, that group marked with no
+  message. `draftStore.edit` now holds the graph and the level it was made on, through a 409's second read too; one that is no longer open is read and saved by
+  itself, the open one neither edited nor replaced. The Library's save, From the Library, Copy again and Group… use it.
+- A unit test for it fails on the old code and passes on the new; Vitest 1048, `tsc -b` and lint clean (known warnings only); the K8b scenario passes on the new build.

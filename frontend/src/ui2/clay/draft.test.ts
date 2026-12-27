@@ -137,6 +137,35 @@ describe('K6a: an edit made again when a run moved the graph', () => {
   })
 })
 
+describe('an edit stays on the graph it was made on (found by the browser groups, 2026-12-27)', () => {
+  const B = { host: '127.0.0.1', port: 8766, token: 't' }
+  afterEach(() => vi.unstubAllGlobals())
+  it("another shot opened while the Library answers: the copy's stamp goes to its own graph, the open one is left alone", async () => {
+    const { setBackend } = await import('../../api/client')
+    const { useSession } = await import('../../store/session')
+    const { useDraft } = await import('./draftStore')
+    const g = (id: string) => ({ schema_version: 1, id, name: 'd', revision: 4, output: null, nodes: [{ id: 'group', kind: 'group', label: 'x', props: {}, inputs: {}, takes: [], picked: null, at: null, keys: {}, source: null, graph: { nodes: [] } }] })
+    const puts: { path: string; id: string; source: unknown }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input))
+      const method = input instanceof Request ? input.method : init?.method ?? 'GET'
+      const body = method === 'GET' ? null : input instanceof Request ? await input.json() : JSON.parse(String(init?.body))
+      if (method === 'PUT') { puts.push({ path: url.pathname, id: body.graph.id, source: body.graph.nodes[0].source }); return Response.json(body.graph) }
+      if (method === 'POST') { useDraft.setState({ gid: 'grf_b', graph: g('grf_b') as never, path: [] }); return Response.json({ id: 'lib_1', revision: 2, name: 'n' }) }   // the author moves on meanwhile
+      if (url.pathname.endsWith('/library')) return Response.json([])
+      return Response.json(g(url.pathname.split('/').pop()!))
+    }))
+    setBackend(B); useSession.setState({ backend: B })
+    useDraft.setState({ gid: 'grf_a', graph: g('grf_a') as never, path: [], library: [] })
+    const saved = useDraft.getState().saveToLibrary('group')
+    await vi.waitFor(() => expect(useSession.getState().ask).toBeTruthy())
+    useSession.getState().ask!.resolve('n' as never)
+    expect(await saved).toBe(true)
+    expect(puts).toEqual([{ path: '/graphs/grf_a', id: 'grf_a', source: { library_id: 'lib_1', revision: 2 } }])
+    expect(useDraft.getState().graph?.id).toBe('grf_b')
+  })
+})
+
 describe('JF2 (review J10, rule 10): a new draft renders only when the author asks, and only its own scene', () => {
   const B = { host: '127.0.0.1', port: 8766, token: 't' }
   afterEach(() => vi.unstubAllGlobals())

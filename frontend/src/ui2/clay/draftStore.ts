@@ -46,7 +46,7 @@ export interface DraftState {
   newDraft: (starter?: Starter, quiet?: boolean, add?: boolean) => Promise<void>   // K3d: from a starter (`own`: the version's method's, filled from what it ran); D260: `add` — beside the draft's nodes
   onGraphUpdated: (d: { id?: string; event?: string }) => void
   // K3c: the edits (true when the server took them)
-  edit: (f: (nodes: GraphNode[], g: Graph) => void, path?: string[]) => Promise<boolean>   // at the editor's level, or `path`'s
+  edit: (f: (nodes: GraphNode[], g: Graph) => void, path?: string[], on?: string | null) => Promise<boolean>   // at the editor's level, or `path`'s
   addNode: (kind: string, at?: Pos, wire?: { node: string; socket: string; from: 'out' | 'in'; mine: string | null }) => Promise<string | null>
   connect: (source: string, out: string, target: string, input: string) => Promise<boolean>
   unwire: (node: string, input: string) => Promise<boolean>
@@ -179,22 +179,29 @@ function makeGraphStore(role: 'draft' | 'post') {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
     },
-    edit: async (f, where) => {
+    edit: async (f, where, on) => {
+      // the edit belongs to the graph it was made on: another shot may be open by the time an answer is back (the Library's save, a 409's
+      // second read), and that shot's graph is neither edited nor replaced by this one
+      const its = on ?? get().gid, level = where ?? get().path
+      if (!its) return false
+      const here = () => get().gid === its
       // K6a (the K3c flake, three times): a run's save can move the graph between the author's read and the edit's PUT (409) — the edit is
       // made again, once, on the record as it stands now, instead of being lost behind an error
       for (let attempt = 0; ; attempt++) {
-        const { gid, graph, path } = get()
-        if (!gid || !graph) return false
-        const copy = structuredClone(graph) as Graph
-        try { f(levelOf(copy, where ?? path), copy) } catch (e) { toast(`${what}: ${msg(e)}`); return false }
+        let copy: Graph
         try {
-          const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid } }, body: { graph: copy as never, base: graph.revision } }))
-          set({ graph: g })
-          void get().refresh()
+          const graph = here() ? get().graph : await unwrap(http.GET('/graphs/{gid}', { params: { path: { gid: its } } }))
+          if (!graph) return false
+          copy = structuredClone(graph) as Graph
+          f(levelOf(copy, level), copy)
+        } catch (e) { toast(`${what}: ${msg(e)}`); return false }
+        try {
+          const g = await unwrap(http.PUT('/graphs/{gid}', { params: { path: { gid: its } }, body: { graph: copy as never, base: copy.revision } }))
+          if (here()) { set({ graph: g }); void get().refresh() }
           return true
         } catch (e) {
-          if (attempt === 0 && e instanceof ApiError && e.status === 409) { await get().refresh(); continue }
-          toast(`${what}: ${msg(e)}`); void get().refresh(); return false
+          if (attempt === 0 && e instanceof ApiError && e.status === 409) { if (here()) await get().refresh(); continue }
+          toast(`${what}: ${msg(e)}`); if (here()) void get().refresh(); return false
         }
       }
     },
@@ -246,8 +253,7 @@ function makeGraphStore(role: 'draft' | 'post') {
       if (!name?.trim()) return false
       try {
         const g = await unwrap(http.POST('/graphs/{gid}/pack', { params: { path: { gid } }, body: { base: graph.revision, path, nodes: ids, name: name.trim() } }))
-        set({ graph: g, chosen: [] })
-        void get().refresh()
+        if (get().gid === gid) { set({ graph: g, chosen: [] }); void get().refresh() }
         return true
       } catch (e) { toast(`Group: ${msg(e)}`); void get().refresh(); return false }
     },
@@ -275,10 +281,11 @@ function makeGraphStore(role: 'draft' | 'post') {
         const item = await unwrap(http.POST('/graphs/library', { body: { graph_id: gid, node: flat, name: name.trim(), item: mine?.id ?? null } }))
         await get().loadLibrary()
         const { path, id } = split(flat)
-        return get().edit((nodes) => { at(nodes, id).source = { library_id: item.id, revision: item.revision } }, path)   // this group is now a copy of it
+        return get().edit((nodes) => { at(nodes, id).source = { library_id: item.id, revision: item.revision } }, path, gid)   // this group is now a copy of it
       } catch (e) { toast(`Save to the Library: ${msg(e)}`); return false }
     },
     addFromLibrary: async (lid, pos) => {
+      const { gid, path: into } = get()
       let item
       try { item = await unwrap(http.GET('/graphs/library/{lid}', { params: { path: { lid } } })) } catch (e) { toast(`From the Library: ${msg(e)}`); return null }
       let id: string | null = null
@@ -286,11 +293,12 @@ function makeGraphStore(role: 'draft' | 'post') {
         id = freeId(nodes, GROUP)
         nodes.push({ id, kind: GROUP, label: item.name, props: {}, inputs: {}, takes: [], graph: item.graph, picked: null, at: pos ? [Math.round(pos.x), Math.round(pos.y)] : null, keys: {},
           source: { library_id: item.id, revision: item.revision } })
-      })
-      if (ok && id) set({ selected: flatOf(get().path, id) })
+      }, into, gid)
+      if (ok && id && get().gid === gid) set({ selected: flatOf(into, id) })
       return ok ? id : null
     },
     copyAgain: async (flat) => {
+      const gid = get().gid
       const n = nodeAt(get().graph, flat)
       const lid = n?.source?.library_id
       if (!n || !lid) return false
@@ -303,7 +311,7 @@ function makeGraphStore(role: 'draft' | 'post') {
         x.graph = item.graph                                                           // the item as it is now; this shot's takes inside go with the old copy
         x.inputs = Object.fromEntries(Object.entries(x.inputs).filter(([p]) => ports.includes(p)))   // its wires kept by port name
         x.source = { library_id: item.id, revision: item.revision }
-      }, path)
+      }, path, gid)
     },
   }
   })

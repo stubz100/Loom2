@@ -30,7 +30,7 @@ a clip from several pictures on LTX; "H3 could be included there". Script and ba
 By eye (`img/e91-h3-references.jpg`) the bookshop is the picture's own — its shelves, desk, lamp and window — and she is herself once she turns. The words
 asked for her facing the camera from the start; the model did not follow that. One seed each.
 
-## Proposed (to be decided)
+## Decided: D278 (the author, 2026-12-27), built after D277 — KY6 and KY7 of 04
 
 1. **H3 as From keys' third model**, its form without the strengths, its limits shown.
 2. **A node of its own, *Clip from references*:** up to nine pictures — a character's, a place's — each named in the words, no start picture. `full` only, behind H3's

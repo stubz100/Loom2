@@ -20958,3 +20958,7 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   message. `draftStore.edit` now holds the graph and the level it was made on, through a 409's second read too; one that is no longer open is read and saved by
   itself, the open one neither edited nor replaced. The Library's save, From the Library, Copy again and Group… use it.
 - A unit test for it fails on the old code and passes on the new; Vitest 1048, `tsc -b` and lint clean (known warnings only); the K8b scenario passes on the new build.
+
+### 2026-12-27 11:50 — D278 recorded: H3 through keys, and a clip from references
+
+- The author took both of E91's proposals. Planned as KY6 and KY7 (proto04_keys 04), after D277's build; the order is in proto04_world 06. Nothing built yet.

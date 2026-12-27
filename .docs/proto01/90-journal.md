@@ -20962,3 +20962,12 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 ### 2026-12-27 11:50 — D278 recorded: H3 through keys, and a clip from references
 
 - The author took both of E91's proposals. Planned as KY6 and KY7 (proto04_keys 04), after D277's build; the order is in proto04_world 06. Nothing built yet.
+
+### 2026-12-27 13:07 — The newest link wins while Clay or World loads; a cut read during a save is read again
+
+- Traced from a browser scenario that failed once in 40: an old link to a shot's Final arrived 6 ms before Clay's records had loaded; Clay then opened the place it
+  had read at its start and wrote over the new address before `hashchange` was told of it. Clay and World (the same gap) now read the address again after the
+  load; Shots already had its guard. Two tests, failing on the old code (`linkWhileLoading.test.ts`); the scenario passes 80 of 80.
+- `cuts.read` waits and reads again when Windows refuses the file for a moment, as `fsio.read_json` does for loom2's records: FilmCraft saves a cut by renaming a
+  new file over it. Not seen in use; found while tracing a server error on a cut's tracks, whose own cause is not proven (that run's server log was lost).
+- Vitest 1051, offline 1256, `tsc -b` clean; no GPU job.

@@ -223,11 +223,13 @@ export function startClay(): () => void {
     const path = pj?.open ? (pj as { path?: string }).path ?? 'open' : null
     if (!path || path === opened) return
     opened = path
-    const from = placeOfHash(location.hash), n0 = opening
+    const read = placeOfHash(location.hash), n0 = opening
     void useStory.getState().loadProfiles().then(() => {
       if (useLayer.getState().layer !== 'clay') return                    // RS6a: the author left Clay while the profiles loaded — the link's place no longer wanted
       if (opening !== n0) return                                          // a shot opened meanwhile (the rail's pick while the profiles loaded under load): the
                                                                           //   link read at the start is stale — the e2e's intermittent Story re-pick (traced 2026-12-21)
+      const from = placeOfHash(location.hash) ?? read                      // a link followed while the profiles loaded wins: opening the one read first wrote over its
+                                                                          //   address before `hashchange` was told of it (traced 2026-12-27, an old Final link lost)
       const c = useClay.getState()
       if (from?.rail === 'shot') {                                         // RS4: the shot (or the scene's owner); else the open shot, else the rail to pick from
       if (from.shot && from.post) { void import('../post/postStore').then((m) => m.openPost(from.shot!)); return }   // PO0: the old Final mode's link

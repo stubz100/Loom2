@@ -46,6 +46,7 @@ from __future__ import annotations
 import functools
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable, Literal
 
@@ -103,11 +104,18 @@ class CutError(ValueError):
 
 
 def read(path: Path) -> dict:
-    """The project's JSON (FilmCraft's envelope), refusing anything else."""
-    try:
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
-        raise CutError(f"the cut's project {path} cannot be read: {e}") from e
+    """The project's JSON (FilmCraft's envelope), refusing anything else. A `PermissionError` is retried briefly, as `fsio.read_json` does: on
+    Windows a reader can meet FilmCraft's save (a new file renamed over this one)."""
+    for attempt in range(6):
+        try:
+            doc = json.loads(Path(path).read_text(encoding="utf-8"))
+            break
+        except PermissionError as e:
+            if attempt == 5:
+                raise CutError(f"the cut's project {path} cannot be read: {e}") from e
+            time.sleep(0.03 * (attempt + 1))
+        except (OSError, json.JSONDecodeError) as e:
+            raise CutError(f"the cut's project {path} cannot be read: {e}") from e
     if doc.get("format") != FORMAT:
         raise CutError(f"{path} is not a FilmCraft project")
     return doc

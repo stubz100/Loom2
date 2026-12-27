@@ -232,10 +232,11 @@ export function startWorld(): () => void {
     const path = pj?.open ? (pj as { path?: string }).path ?? 'open' : null
     if (!path || path === opened) return
     opened = path
-    const from = placeOfHash(location.hash)
+    const read = placeOfHash(location.hash)
     void useStory.getState().load()                                         // the world record: the Look's styles
     void useStory.getState().loadProfiles().then(() => {
       const w = useWorld.getState()
+      const from = placeOfHash(location.hash) ?? read                       // the address as it is now: a link followed while they loaded wins (as Clay's, 2026-12-27)
       if (from?.entity && from.clay) w.openClay(from.entity, from.version, from.clay)   // RS1: a link into the entity's 3D
       else if (from?.entity) w.pick(from.entity, from.version)
       else if (from?.rail && from.rail !== w.rail) w.setRail(from.rail)

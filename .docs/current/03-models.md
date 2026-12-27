@@ -1,0 +1,79 @@
+# 03 · The models
+
+Checked against `orchestrator/loom2/models/specs/` and the roster at `e7121de0`, 2026-12-27. Times are the author's card, from the journal.
+
+**Builds** (D26): `full` is what the author uses. `open` may hold only weights under open licences (Apache, MIT, BSD) and is kept working by
+the automatic checks. Licences are read for use in the EU (D17).
+
+## Pictures
+
+| Model | Used for | Licence | Builds |
+| --- | --- | --- | --- |
+| **FLUX.2 dev** | the most faithful pictures from words; hero fills; reads JSON prompts | FLUX non-commercial | full |
+| **Klein 9B** | the default fill; a still or key drawn over the clay | FLUX non-commercial | full |
+| Klein 9B base | the default for refining | FLUX non-commercial | full |
+| Klein 9B KV | words to picture, fills | FLUX non-commercial | full |
+| **Klein 4B**, 4B base | the same jobs in `open`; quick samples | Apache 2.0 | both |
+| **Qwen-Image-Edit 2509** | changes by instruction; another angle | Apache 2.0 | both |
+| Krea 2 Turbo, Krea 2 Raw | more inventive pictures, styles | Krea community | full |
+| Z-Image, Chroma1-HD | more inventive pictures | Apache 2.0 | both |
+| Lumina 2 | words to picture, style samples | Apache 2.0 | both |
+| SD 3.5 Large, SD 3.5 Medium | Large refines only; Medium also from words | Stability community | full |
+
+## Video
+
+| Model | Used for | Licence | Builds |
+| --- | --- | --- | --- |
+| **Wan 2.2 I2V** | the default from a still, or from a first and last frame | Apache 2.0 | both |
+| Wan 2.2 Fun-Camera | a still with a chosen camera move | Apache 2.0 | both |
+| **Wan 2.2 Animate** | one figure performed from its skeleton (*Layered*) | Apache 2.0 | both |
+| Wan 2.2 Fun VACE | *Repair* and *Widen* in Post | Apache 2.0 | both |
+| Wan 2.2 S2V | *Speaking* (experimental) | Apache 2.0 | both |
+| **LTX-2.3** | the clip on the clay's depth (*One pass*); from keys | LTX community | full |
+| **LTX-2.5** | from keys; several shots in one pass; *Detail* in Post | LTX community | full |
+| **MiniMax H3** | from a still, or first and last frame, with sound | MiniMax community, for the author as a private individual (D192); offered once ticked in Settings › Licences | full |
+
+Clips from keys, measured on the same three shots: LTX-2.3 132–161 s, LTX-2.5 325–389 s, H3 204–253 s
+([proto04_keys 09](../proto04_keys/09-h3-keys-and-references.md)). H3 is not yet offered there; it is [planned](05-open.md).
+
+## 3D, masks and helpers
+
+| Model | Used for | Licence | Builds |
+| --- | --- | --- | --- |
+| Pixal3D | a prop's model or a character's shell from a picture | MIT, but it needs DINOv3, whose licence keeps it out of `open` | full (`open` can only import a model file) |
+| MoGe-2 | the depth of a picture: a place's set, a relief | recorded as MIT; see below | both |
+| SAM 3 | select by words, points or a box | Meta's SAM licence | full |
+| BiRefNet | cut out the subject | MIT | both |
+| SDPose | read a body's pose | MIT | both |
+| SeedVR2 3B, Real-ESRGAN | enlarge: SeedVR2 adds detail, Real-ESRGAN is cheap | Apache 2.0; BSD | both |
+| Gemma-4 E2B | rewrite a clip's words (*Enhance*), in an engine of its own | Apache 2.0 | both |
+| RIFE | 16 to 24 frames a second | runs outside the engine | both |
+| LatentSync 1.5 | the mouth in Post and Frames | OpenRAIL++ weights | full |
+| Kokoro | a drafted voice for a line, on the processor | Apache 2.0 | both |
+| Qwen3-TTS | a cloned voice | Apache 2.0 | both |
+
+**MoGe-2's licence is a question for `open`.** Its authors now publish it for non-commercial use only; the copy loom2 fetched was marked MIT, and
+that page still says so. `full` is not affected. Depth Anything 3 (Apache 2.0) is the likely replacement, not tested.
+
+## On disk, not used yet
+
+Kept on the author's word (2026-12-27). Do not delete them as unused.
+
+| Files | Why |
+| --- | --- |
+| H3's reference model and its 4-step LoRA | *Clip from references* (D278) |
+| Pixal3D for four views | a slow option for props (D277) |
+| InfiniteTalk, with Wan 2.1 I2V | a speaking figure |
+| Wan 2.2 Fun Control, Wan Move | clips led by control pictures or by paths |
+| LTX-2.5's second picture decoder and its upscaler in time | kept for later |
+
+## Rules for models
+
+- A model is measured on the card before it is called done, and its numbers go in the journal.
+- 8-bit files streamed from memory beat smaller compressed ones for the big models here (D30). The exception is Klein 9B's text reader (D31).
+- What is known about a model lives in its spec file, nowhere else (D65). A check fails on a model's name in the code.
+- The engine stays at ComfyUI v0.39.0. Two newer versions were tried, and both broke Wan Animate's following of a pose (D150, D219).
+- Motion data has licences too: nothing trained on AMASS-derived motion ships (D185).
+- Excluded: Hunyuan3D, whose licence leaves out the EU.
+
+How to add one: [the engine's notes](../../orchestrator/loom2/engine/AGENTS.md).

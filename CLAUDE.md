@@ -1,6 +1,6 @@
 # loom2 — notes for coding agents
 
-Verified at e66a779 on 2026-10-27.
+Verified at e7121de0 on 2026-12-27.
 
 loom2 is a local AI image and video studio for storyboard pre-production, running on one Windows machine with an AMD RX 9070 XT
 (16 GB, ROCm). It has a Tauri 2 shell, a React/TS frontend, a Python orchestrator (FastAPI) and a pinned ComfyUI used headless as
@@ -8,13 +8,13 @@ the engine. The author works mouse-first and is EU-based.
 
 ## Where the truth lives
 
-- **Specs:** `.docs/proto01/00-README.md` (read 01 → 15 in order). The decision log is `.docs/proto01/13-decision-log-and-open-questions.md`;
-  a change in direction is a new D-number there, recorded *before* the work.
+- **What is true now:** `.docs/current/00-README.md` (six short pages: what loom2 does, how it is built, the models, the decisions in force,
+  what is open). A change that makes a page wrong updates that page in the same commit.
+- **Decisions:** `.docs/proto01/13-decision-log-and-open-questions.md`; a change in direction is a new D-number there, recorded *before* the work.
 - **Journal:** `.docs/proto01/90-journal.md`, append-only, real timestamps (`date '+%Y-%m-%d %H:%M'`). Measurements and rig runs go
   there; never rewrite old entries.
-- **Proposals in flight:** `.docs/artcraft/08-delivery-plans.md` (waves H1–H4, X1, spikes E10–E14). The UI is the shell of
-  `.docs/proto01_UI2` (D157); the old shell and the Catalogue are gone (D159, `.docs/proto01_UI2/11-retiring-the-catalogue.md`), the Bin holds
-  every creation.
+- **The plan:** `.docs/current/05-open.md`, in order. The older `.docs` folders are the studies behind it: never moved or rewritten;
+  `.docs/current/00-README.md` says which still hold.
 - **Subsystem notes:** `orchestrator/AGENTS.md`, `orchestrator/loom2/engine/AGENTS.md`, `frontend/src/frame/AGENTS.md`,
   `frontend/src/suites/edit/AGENTS.md`.
 
@@ -22,12 +22,12 @@ the engine. The author works mouse-first and is EU-based.
 
 | What | Command |
 | --- | --- |
-| Offline tests (660+, ~3.5 min) | `orchestrator/.venv/Scripts/python.exe -m pytest orchestrator -q` |
+| Offline tests (1256, ≈ 6 min) | `orchestrator/.venv/Scripts/python.exe -m pytest orchestrator -q` |
 | The same tests side by side | `orchestrator/.venv/Scripts/python.exe scripts/tests_fast.py everyday` (the offline tests under a second, ≈ 30 s; says what it left out) · `… server` (all of them, ≈ 1 min) · `… browser` (every e2e scenario in four groups on the processor, ≈ 5 min; needs `npm run build:e2e` and 1420 free). Each counts its tests and fails when one did not run. While working: `everyday`; before a commit: `server` and `browser`; the plain commands stay, and `npm run test:e2e` is the only run that draws on the graphics card (before a release) |
 | Photoshop oracle (D40) | `python scripts/fetch_corpus.py` once, then `… -m pytest orchestrator -m corpus -s` (needs `--extra oracle`); floor in `bench/corpus/psd-tools.floor.json` |
 | Frontend typecheck + build | `cd frontend; npm run build` (`tsc -b` + `vite build`) |
 | Lint (frontend) | `cd frontend; npm run lint` (oxlint) |
-| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 560+ tests, ≈ 8 s) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 74 scenarios, ≈ 6 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
+| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1051 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 155 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
 | Token filter (rtk) | The project's .claude/settings.json hooks Bash through `rtk hook claude` (`git`, `ls`, `cat`, `grep`, `find`, `npm run build` … come back compacted; the PowerShell tool is untouched). Raw output: `rtk proxy <cmd>`; savings: `rtk gain`. `npm run lint` is excluded in `%APPDATA%\rtk\config.toml` (`rtk lint` reads ESLint JSON and hides oxlint's output) |
 | Agent-doc path check | `orchestrator/.venv/Scripts/python.exe scripts/agents_check.py` |
 | Settings audit (D60) | `orchestrator/.venv/Scripts/python.exe scripts/settings_audit.py` — every Settings field, recipe field and `/capabilities` parameter must reach the code that runs (allow-list with reasons) |
@@ -74,7 +74,8 @@ installers (they need a checkout prepared by `scripts/setup.ps1` beside them, C2
 ## Layout
 
 ```
-.docs/proto01/      specs 00–15, decision log 13, journal 90
+.docs/current/      the current documentation
+.docs/proto01/      the first specification, decision log 13, journal 90
 bench/              frozen benchmark prompts and tasks (t2i / inpaint / i2v)
 engine/             comfyui (submodule, v0.39.0), nodes.lock, patches/, extra_model_paths.yaml, constraints.txt, spikes/
 orchestrator/       Python package loom2 (uv, Python 3.13) + tests/

@@ -1,0 +1,89 @@
+# 01 · What loom2 does
+
+Checked against the code at `e7121de0`, 2026-12-27.
+
+loom2 makes storyboards, animatics and finished shots on one Windows machine with a 16 GB graphics card. Everything runs locally. A project
+holds the **entities** (characters, props, places), the **story** (shots in an order, with their lines), each shot's **scene** in 3D, its
+**clip**, the **finishing** of that clip, and the **cut** they end up in.
+
+## The places
+
+Eight tabs, in the order of the work (D261, D265). Every place has the same right column, **Properties**: tabs for what is picked, and the
+Bin as a tree at the end (D217, D268).
+
+| Tab | What it is for |
+| --- | --- |
+| **World** (Ctrl+1) | Characters, props and places, each with three parts: *Make* (pictures from words), *Edit*, and *Clay* (the 3D: a character's body, shell, skeleton and poses; a prop's model; a place's set). Also the project's *Look* and free *Sketches* |
+| **Story** (Ctrl+2) | The shots in order, as a storyboard and as a flow with choices and jumps; each shot's description, lines and voices |
+| **Clay** (Ctrl+3) | One shot at a time. *Scene*: figures, props, places, lights and cameras, keyed on a timeline. *Draft*: a node graph, also shown as a stack, that makes the shot's clip |
+| **Post** (Ctrl+4) | Finishing that clip in layers, or as a graph; the finished render |
+| **Frames** (Ctrl+5) | Repairs frame by frame: paint, clone, hold or replace frames, make a stretch again, correct the mouth; written back where the clip came from |
+| **Episode** (Ctrl+6) | The cut: tracks, transitions, captions, sound, colour; the movie; exports for an editing program |
+| **Bin** (Ctrl+7) | Every picture, clip, sound and model, filed under what it belongs to |
+| **Edit** (Ctrl+8) | The layered image editor, for any picture |
+
+Around them: ☰ (models, settings, commands), *Project ▾* (with *Start…*, a sheet of ways to begin), the command search (Ctrl+K), and a dock
+with the queue and the Bin's drawer.
+
+## The ways to each result
+
+More than one way to a result is the design, not an accident (D259, D260).
+
+### A picture
+
+- from words: World › Sketches, or an entity's *Make*;
+- from another picture: Edit (fill, remove, extend, change by instruction, refine, enlarge, paint by hand), *The picture from another angle…*, variations;
+- from the 3D scene: a still of the shot, or a drawn shot key;
+- from a clip: a frame opened from Frames.
+
+### An entity ready for Clay
+
+- **A character:** a sheet of words → a hero picture and references → an A-pose picture → a 3D shell with a fitted skeleton. Poses and
+  animations come from the library, from recording with the mouse, or from the author's own files.
+- **A prop:** a picture → a 3D model, or a model file brought in.
+- **A place:** a picture → a set built to match it, or several 3D pieces put together in Clay and kept as one place (D275). A place is
+  background only: what stands in it is a prop or a character (D271).
+
+### A shot
+
+From Story, from Clay's shot rail, from a picture, from several pictures at once (one shot each, in order), or from a clip.
+
+### A scene in 3D
+
+Clay's left column is the toolbox (D272): World's characters, props and places, simple shapes, pictures and lights, dragged onto any
+surface. Arranging tools line things up, spread, repeat, snap and group them. Ground with a shape, paths, a sky and scattered things
+are scene things too (D276). Any face of a shape takes a colour, a tiled picture, a picture cast from a camera, or a surface painted from words.
+
+### A shot's clip
+
+Draft offers these ways as tiles. A draft can hold several side by side; the author picks which one counts (D260).
+
+| Way | From | Good for |
+| --- | --- | --- |
+| *One pass* | the 3D scene | the main road: the scene's movement drives the clip |
+| *From a still* | any picture | a picture that should move |
+| *From a sketch* | strokes over the scene | drawing what happens |
+| *From keys* | several pictures, each at its moment | exact poses; also with the clay's depth between them |
+| *Layered* | the scene split into layers | each figure performed on its own, then put together |
+| *Speaking* (experimental) | a still and a voiced line | a talking figure, one short window, English |
+| *Empty* | nothing | building the graph by hand |
+
+Two more ways: any clip in the Bin that loom2 made can be made a shot's clip, and **several shots in one pass** (Episode › *Make in one
+pass…*) makes neighbouring shots together from their keys and cuts them apart again.
+
+### A finished shot
+
+Post works on the draft without changing it. Steps lie over it as layers, and hiding one takes it back: *Face*, *Lip-sync*, *Detail*, *Repair*,
+*Widen*, *Clean up*, *Creative*, plus adjustment layers, masks and keys. When Clay's draft changes, the bottom layers are refreshed and the
+steps above are kept (D204).
+
+### The movie
+
+Episode assembles a cut from the story's order or from clips dragged in, then renders an MP4 or writes EDL, FCPXML and subtitle files, or a
+package for DaVinci Resolve. Sound has tracks with gain, effects (VST3), width, volume and pan, and one loudness target (D127).
+
+## What it does not do
+
+- No cloud: no picture or word leaves the machine.
+- No ready-made scenes or one-click results (D269): tools, with their settings in reach.
+- No training on screen: the server can still train a LoRA, but the interface lost its door to it with the new shell (D157). LoRA files can be used.

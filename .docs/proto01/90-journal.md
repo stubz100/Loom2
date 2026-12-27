@@ -20987,3 +20987,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Steadiness: nine of the thirteen four-group runs before the last fix were clean; after it four of four (620 scenarios). One `ERR_NO_BUFFER_SPACE` in the first
   two-group run was never seen again and is not explained.
 - loom2's own project list: six entries whose folders no longer exist taken out (the author's go).
+
+### 2026-12-27 14:08 — The documentation consolidated: a short current set beside the old files
+
+- The author asked (2026-12-27) for the documentation to be consolidated "in a careful way and keeping the old files besides the new ones". `.docs/current/` 00–05,
+  about 5,200 words: what loom2 does, how it is built, the models, the decisions in force (of D1–D278, with what each replaced), what is open. 00 says for
+  every older folder whether it holds, partly holds or is history. No older file was moved or rewritten; the journal and the decision log carry on.
+- Written from the code (tabs, Draft's starters, Post's passes, the model specs and the roster, a project's folders) and the decision log; every link, code
+  path and D-number in it checked by a script.
+- Entry pages brought up to date: README.md (it stood at 2026-10-06; its quickstart ran the setup before the clone), CLAUDE.md (where the truth lives, the test
+  counts), and one pointer line at the top of proto01's 00.
+- Rule from here: a change that makes a page of `.docs/current/` wrong updates that page in the same commit.
+- Noted on the way: D263 and D267 still read *proposed* in the log though both are built; training a LoRA has a route but no door on screen since D157.
+- Documents only: no code changed, no test run needed beyond `agents_check`; no GPU job. Next: D277, the place all round.

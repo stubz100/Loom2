@@ -1,23 +1,22 @@
 # loom2
 
 A local AI image and video studio for storyboard pre-production on a single Windows machine with an AMD
-Radeon RX 9070 XT (16 GB): FLUX.2 generation with BFL JSON prompting, a layered inpaint/refine editor,
-image-to-video, and a catalogue with full provenance. Successor to the author's "loom" / Loreweave Studio.
+Radeon RX 9070 XT (16 GB). Characters, props and places are made from words and pictures, shots are blocked in 3D, turned into
+clips, finished in layers and cut into an episode. Nothing leaves the machine. Successor to the author's "loom" / Loreweave Studio.
 
-**Status (2026-10-06):** M0 spikes closed; M1 foundation, M2 Catalogue, M3 Generate (dev fp8mixed, 17/17), M4 Edit core
-(PixiJS editor, 12/12) and **M5 Edit AI** (inpaint / refine / outpaint / upscale + tiled refine, AI Select with SAM 3 and BiRefNet,
-24/24), **M6 Animate** (Wan 2.2 / LTX-2.3 clips through the Animate suite, all five i2v bench tasks, FaceSim advisory, E9 fps
-conform decided) closed on the rig. Now: M7 hardening (durability suite, performance passes, pin review, installers, docs). The 2026-10-06 code review's bug register (B1–B24) is in the
-journal and fixed.
+**Status (2026-12-27):** the whole road from an idea to a rendered movie works. What comes next is in
+[`.docs/current/05-open.md`](.docs/current/05-open.md).
 
-- Plan and decisions: [`.docs/proto01/00-README.md`](.docs/proto01/00-README.md) (read in order 01 → 14)
-- Implementation journal: [`.docs/proto01/90-journal.md`](.docs/proto01/90-journal.md)
+- **What is true now:** [`.docs/current/`](.docs/current/00-README.md) — what loom2 does, how it is built, the models, the decisions in force
+- Every decision, numbered: [the decision log](.docs/proto01/13-decision-log-and-open-questions.md)
+- What was built and measured, with times: [the journal](.docs/proto01/90-journal.md)
 - Benchmarks that gate every milestone: [`bench/`](bench/README.md)
 
 ## Layout
 
 ```
-.docs/proto01/   plan (01–14), decision log (13), journal (90)
+.docs/current/   the current documentation; the other .docs folders hold the studies behind it
+.docs/proto01/   the first specification, decision log (13), journal (90)
 bench/           t2i JSON prompts, inpaint tasks + masks (frozen source), i2v tasks + frames
 engine/
   comfyui/       pinned Comfy-Org/ComfyUI submodule (v0.39.0 since 2026-10-07) — model and inference management only
@@ -34,17 +33,15 @@ scripts/         engine-setup/start/stop · fetch_weights · prune_weights · ma
 ## Quickstart (Windows 11, ROCm 10.0, Python 3.13 via uv, Node 22, Rust 1.90)
 
 ```powershell
-scripts/setup.ps1              # both venvs, frontend, engine checkout + ROCm torch, FaceSim weights (-SkipEngine without the GPU)
 git clone --recurse-submodules https://github.com/stubz100/Loom2
-.\scripts\engine-setup.ps1                                  # engine venv + torch 2.13.0+rocm10.0.0 + ComfyUI deps + nodes
-uv sync --project orchestrator --extra dev --extra native                  # orchestrator venv
-cd frontend; npm install; cd ..
+cd Loom2
+.\scripts\setup.ps1              # both venvs, frontend, engine checkout + ROCm torch, FaceSim weights (-SkipEngine without the GPU)
 engine\.venv\Scripts\python.exe scripts\fetch_weights.py    # weights into F:\loom2-models (ComfyUI layout, sha256 ledger)
-.\scripts\dev.ps1                                           # Vite + shell + orchestrator (engine starts on the first job)
+.\scripts\dev.ps1                # Vite + shell + orchestrator (engine starts on the first job)
 ```
 
-Tests: `orchestrator\.venv\Scripts\python.exe -m pytest` (offline, against a captured `/object_info` fixture) and
-`orchestrator\.venv\Scripts\python.exe scripts\m1_acceptance.py` (rig: real generation, kill/resume/cancel).
+Tests: `orchestrator\.venv\Scripts\python.exe scripts\tests_fast.py everyday` (about 30 s); before a commit `… server` and `… browser`.
+All of them, with what each needs, are in [`.docs/current/02-how-it-is-built.md`](.docs/current/02-how-it-is-built.md) and [`CLAUDE.md`](CLAUDE.md).
 
 **Installers (CI).** The `loom2-full-*` / `loom2-open-*` bundles contain the shell only — no orchestrator venv, no engine.
 On a machine other than the one that built them, prepare a checkout with `scripts/setup.ps1`; the shell finds it through

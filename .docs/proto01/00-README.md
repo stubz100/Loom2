@@ -1,5 +1,7 @@
 # loom2 · proto01 planning documents
 
+> **What loom2 is today is in [`.docs/current/`](../current/00-README.md)**; this folder is the first specification, with the decision log and the journal.
+
 Written 2026-10-04 from (1) the loom / Loreweave Studio source and `.docs` at
 `F:\source\repos\stubz-002-tripo-sf\loom\loom-loreweave-studio\`, (2) an inventory of this machine, and
 (3) web research on the 2026 model and frontend-engine landscape. Everything here is a **proposal** until the

@@ -2,7 +2,9 @@
 // step cannot run yet.
 import { describe, expect, it } from 'vitest'
 import type { Capabilities } from '../../api/types'
-import { allRound, panoCaps, roundBusy, stripAt, whyNot, wrap, type PlacePano } from './roundStore'
+import type { StageObject } from '../../api/types'
+import { SKY_HORIZON, withSky } from './skyPiece'
+import { allRound, isSkyPicture, panoCaps, roundBusy, stripAt, whyNot, wrap, type PlacePano } from './roundStore'
 
 const pano = (o: object = {}) => ({ photo_asset_id: null, picture_asset_id: null, relief_asset_id: null, relief_from: null, piece_id: null, around: { lens_deg: null }, words: {}, seam: {}, depth: {}, stand: {}, ...o }) as unknown as PlacePano
 const caps = { panorama: { models: [{ id: 'm', seconds: 24 }], default_model: { words: 'm' }, defaults: pano(), depth_model: null } } as unknown as Capabilities
@@ -25,7 +27,22 @@ describe('a place all round', () => {
       job('d', 'panorama_lens', { version: 'v1' }, 'done'), job('e', 'panorama', { version: 'v1', step: 'words' }, 'queued', 'other'), job('f', 'set_fit', { version: 'v1' })]) as never
     expect(roundBusy(jobs, 'p', 'v1').sort()).toEqual(['depth', 'seam'])
   })
+  it('puts a picture on as the one sky of the place, keeping its values (D281)', () => {
+    const wide = { id: 'w', origin: { payload: { side: 'sky' } } }, dome = { id: 'd', origin: { payload: { step: 'sky' } } }, other = { id: 'o', origin: null }
+    expect([wide, dome, other].map(isSkyPicture)).toEqual([true, true, false])
+    const wall = { id: 'wall', kind: 'prop', sky: null } as unknown as StageObject
+    const a = withSky([wall], wide, 'band')
+    expect([a.length, a[0], a[1].kind, a[1].preset, a[1].sky?.kind, a[1].sky?.asset_id, a[1].sky?.horizon]).toEqual([2, wall, 'set', 'sky', 'band', 'w', SKY_HORIZON])
+    const set = a.map((o) => (o.sky ? { ...o, sky: { ...o.sky, brightness: 0.4, horizon: 0.6 } } : o))
+    const again = withSky(set, wide, 'band')                                 // the same picture again: the horizon set by hand stays
+    expect([again[1].id, again[1].sky?.brightness, again[1].sky?.horizon]).toEqual([a[1].id, 0.4, 0.6])
+    const b = withSky(set, dome, 'dome')
+    expect([b.length, b[1].id, b[1].sky?.kind, b[1].sky?.asset_id, b[1].sky?.brightness]).toEqual([2, a[1].id, 'dome', 'd', 0.4])
+    expect(withSky([], other, 'band')[0].sky?.horizon).toBe(0.5)             // a picture of one's own that shows none
+    expect([withSky([], other, 'band', 0.86)[0].sky?.horizon, withSky(set, dome, 'band', 0.96)[1].sky?.horizon, withSky(set, wide, 'band', 0.96)[1].sky?.horizon]).toEqual([0.86, 0.96, 0.6])   // read from a new picture
+  })
   it('says why a step cannot run', () => {
+    expect(whyNot('sky', v({ sky: { prompt_text: ' ' } }), caps, [])).toMatch(/sky/); expect(whyNot('sky', v({ sky: { prompt_text: 'rain' } }), caps, [])).toBeNull()
     expect(panoCaps({} as Capabilities)).toBeNull()
     expect(whyNot('words', v(), caps, [])).toBeNull()
     expect(whyNot('words', v(), {} as Capabilities, [])).toBeNull()          // a kept record still shows what it is

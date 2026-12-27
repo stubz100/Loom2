@@ -43,7 +43,9 @@ More than one way to a result is the design, not an accident (D259, D260).
 - **A prop:** a picture → a 3D model, or a model file brought in.
 - **A place:** a picture → a set built to match it, or several 3D pieces put together in Clay and kept as one place (D275),
   or a picture all round, from words or painted round a photograph, whose depth becomes a 3D surface (D279). That one looks right from near
-  its middle; a button puts the shot's camera there. A place is background only: what stands in it is a prop or a character (D271).
+  its middle; a button puts the shot's camera there. A place's sky is made in its own tab: a picture all round from words, worn as a dome, or a
+  wide one from any picture model, worn as a band; every scene that shows the place shows it (D281). A place is background only: what stands in
+  it is a prop or a character (D271).
 
 ### A shot
 

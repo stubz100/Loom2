@@ -3,13 +3,13 @@
 import { create } from 'zustand'
 import { http, unwrap, type ApiError } from '../../api/client'
 import type { components } from '../../api/schema'
-import type { Capabilities, Profile } from '../../api/types'
+import type { Capabilities, Profile, StageObject } from '../../api/types'
 import { useSession } from '../../store/session'
 import { storeProfile, useStory } from './storyStore'
 
 export type PlacePano = components['schemas']['PlacePano']
 export type PanoRun = components['schemas']['PanoRun-Output']
-export type PanoStep = 'words' | 'around' | 'seam'
+export type PanoStep = 'words' | 'around' | 'seam' | 'sky'
 export type PanoJob = PanoStep | 'depth' | 'lens'
 type Version = Profile['versions'][number]
 
@@ -54,6 +54,8 @@ const fault = (what: string, e: unknown) => say(`${what}: ${(e as ApiError).deta
 const URL = '/story/profiles/{pid}/versions/{vid}/panorama' as const
 
 let chain: Promise<unknown> = Promise.resolve()
+/** What is being written has landed: the settings shown are the ones kept. */
+export const settled = (): Promise<unknown> => chain
 /** Settings and picks written one after another; only what is named changes (a landing between two edits stays). */
 export function patchPano(pid: string, vid: string, body: components['schemas']['PanoPatch']): Promise<boolean> {
   const run = chain.then(async () => {
@@ -64,7 +66,7 @@ export function patchPano(pid: string, vid: string, body: components['schemas'][
   return run
 }
 /** One step's setting — written over the step as it is when its turn comes. */
-export function patchStep(pid: string, vid: string, step: 'words' | 'around' | 'seam' | 'depth' | 'stand', patch: Record<string, unknown>): Promise<boolean> {
+export function patchStep(pid: string, vid: string, step: PanoStep | 'depth' | 'stand', patch: Record<string, unknown>): Promise<boolean> {
   const run = chain.then(async () => {
     const v = useStory.getState().profiles.find((x) => x.id === pid)?.versions.find((x) => x.id === vid)
     const cur = panoOf(v, useSession.getState().capabilities)
@@ -76,7 +78,7 @@ export function patchStep(pid: string, vid: string, step: 'words' | 'around' | '
   return run
 }
 
-const SAID: Record<PanoJob, string> = { words: 'Making the picture all round from words', around: 'Painting round the photograph', seam: 'Painting the band again', depth: "Reading the picture's depth", lens: "Reading the photograph's lens" }
+const SAID: Record<PanoJob, string> = { words: 'Making the picture all round from words', around: 'Painting round the photograph', seam: 'Painting the band again', sky: 'Painting the sky', depth: "Reading the picture's depth", lens: "Reading the photograph's lens" }
 export async function runRound(step: PanoJob): Promise<void> {
   const at = here(); if (!at) return
   await chain                                                                // the setting just typed is written first: what is shown is what runs
@@ -100,6 +102,18 @@ export async function standRound(): Promise<void> {
     useRound.setState({ view: 'look' })
   } catch (e) { fault('Standing it', e) }
 }
+/** D281: the place's sky among its pieces. */
+export const skyOf = (v: Pick<Version, 'pieces'> | undefined): StageObject | undefined => (v?.pieces as StageObject[] | undefined)?.find((o) => !!o.sky)
+export type Made = { origin?: { payload?: unknown } | null }
+/** Made as a sky: Make's sky framing, or the Sky part's picture all round. */
+export const isSkyPicture = (a: Made): boolean => { const o = a.origin?.payload as { side?: string; step?: string } | null | undefined; return o?.side === 'sky' || o?.step === 'sky' }
+/** The sky's picture as All round's: its band painted again, turned, edited there. */
+export async function skyToRound(): Promise<boolean> {
+  const at = here(), id = panoOf(at?.v, useSession.getState().capabilities)?.sky_asset_id
+  if (!at || !id || !(await patchPano(at.pid, at.vid, { picture_asset_id: id }))) return false
+  useRound.setState({ view: 'picture', heading: 180 })
+  return true
+}
 /** The band taken where the picture is dragged to. */
 export const bandHere = (): void => { const at = here(); if (at) void patchStep(at.pid, at.vid, 'seam', { band_at_deg: useRound.getState().heading }) }
 
@@ -109,7 +123,8 @@ export function whyNot(step: PanoJob | 'turn' | 'stand' | 'edit', v: Version | u
   if (!v || !pano) return 'no model in this build makes a picture all round'
   if (v.state !== 'open' && step !== 'edit') return 'the version is final — make a new version to change it'
   if (step === 'stand') return pano.relief_asset_id ? null : 'read the depth first'
-  if (step === 'around' || step === 'lens') { if (!pano.photo_asset_id) return 'pick a photograph first' }
+  if (step === 'sky') { if (!pano.sky.prompt_text.trim()) return 'write what the sky is like first' }
+  else if (step === 'around' || step === 'lens') { if (!pano.photo_asset_id) return 'pick a photograph first' }
   else if (step !== 'words' && !pano.picture_asset_id) return 'make a picture all round first, or pick one'
   if (step === 'around' && pano.around.lens_deg == null) return "the photograph's lens is not known: type it, or read it"
   if (step !== 'turn' && step !== 'edit' && busy.includes(step)) return 'it is on its way'

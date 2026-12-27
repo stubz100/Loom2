@@ -10,7 +10,7 @@ the automatic checks. Licences are read for use in the EU (D17).
 | Model | Used for | Licence | Builds |
 | --- | --- | --- | --- |
 | **FLUX.2 dev** | the most faithful pictures from words; hero fills; reads JSON prompts | FLUX non-commercial | full |
-| **Klein 9B** | the default fill; a still or key drawn over the clay; a place all round, from words (D279) | FLUX non-commercial | full |
+| **Klein 9B** | the default fill; a still or key drawn over the clay; a place or a sky all round, from words (D279, D281) | FLUX non-commercial | full |
 | Klein 9B base | the default for refining; a place all round, painted round a photograph (D279) | FLUX non-commercial | full |
 | Klein 9B KV | words to picture, fills | FLUX non-commercial | full |
 | **Klein 4B**, 4B base | the same jobs in `open`; quick samples | Apache 2.0 | both |

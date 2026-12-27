@@ -57,6 +57,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | A place is background only | D271 | D108–D110 in part |
 | A place's set is made of blocks; a place may be several pieces | D215, D275 | D143's fixed sets |
 | A place all round is five tools, each its own button and form; its surface is a piece of the place | D279 | — |
+| A place has one sky, a piece of it: a dome or a band, from a picture made for it or any other | D281 | — |
 | A place's set and a prop's model show in 3D in World; the Bench is gone | D270 | D142 |
 | Faces take a colour, a picture, a cast picture or painted words | D273 | |
 | Ground, paths, sky and scattered things belong to the scene and use no graphics card | D276 | D173, D174 (the old crowds) |

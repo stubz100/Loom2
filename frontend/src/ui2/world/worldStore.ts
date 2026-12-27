@@ -21,15 +21,16 @@ export const ONE: Record<ProfileClass, string> = { character: 'character', prop:
 
 /** RS1 (D197, proto02 01 §4.2): the parts of World's Clay mode — the entity's builder (a character's figure and shell, a prop's model, a
  *  place's set), a character's skeleton and its poses, and the bench's own things (its light, its camera). */
-export type ClayTab = 'build' | 'skeleton' | 'poses' | 'bench' | 'round'
+export type ClayTab = 'build' | 'skeleton' | 'poses' | 'bench' | 'round' | 'sky'
 export const CLAY_TABS: Record<ProfileClass, { id: ClayTab; label: string; hint: string }[]> = {
   character: [{ id: 'build', label: 'Figure', hint: 'its sizes, the fit to the A-pose, the shell' }, { id: 'skeleton', label: 'Skeleton', hint: "the body's joints on the A-pose and the shell, its hands, its feet & legs" },
     { id: 'poses', label: 'Poses', hint: 'its own poses: pose the figure on the bench, pin what must stay, Save for the character' }],
   prop: [{ id: 'build', label: 'Model', hint: 'its 3D model in the centre, its height' }],                     // D270: the Bench tab gone — the model is drawn here
   place: [{ id: 'build', label: 'Set', hint: 'the set in 3D in the centre, fitted from the set picture: its faces, its things, its life' },
-    { id: 'round', label: 'All round', hint: 'a picture all round the place — from words, or painted round a photograph — its seam, its depth, and the surface it stands as' }],   // D270; D279
+    { id: 'round', label: 'All round', hint: 'a picture all round the place — from words, or painted round a photograph — its seam, its depth, and the surface it stands as' },
+    { id: 'sky', label: 'Sky', hint: 'the sky behind it: made all round or wide, put on the place as a dome or a band' }],   // D270; D279; D281
 }
-const isTab = (x: string | undefined): x is ClayTab => x === 'build' || x === 'skeleton' || x === 'poses' || x === 'bench' || x === 'round'
+const isTab = (x: string | undefined): x is ClayTab => x === 'build' || x === 'skeleton' || x === 'poses' || x === 'bench' || x === 'round' || x === 'sky'
 const hasTab = (cls: ProfileClass, tab: ClayTab): boolean => CLAY_TABS[cls].some((t) => t.id === tab)
 
 /** The hash's World place: #world/<rail>/<profile>/<version>[/clay[/<part>]] (its parts optional). K74: a bare #world names no rail (null)

@@ -33,6 +33,9 @@ const PropModel = lazy(() => import('../../suites/story/CastParts').then((m) => 
 const AnimTestForm = lazy(() => import('../../suites/story/AnimTestForm').then((m) => ({ default: m.AnimTestForm })))   // RS2c: the turn test's run form
 const MeshRunForm = lazy(() => import('../../suites/story/MeshRunForm').then((m) => ({ default: m.MeshRunForm })))   // RS2: the shell's run form
 const PlaceRound = lazy(() => import('../../suites/story/PlaceRound').then((m) => ({ default: m.PlaceRound })))   // D279: a place all round
+const PlaceSky = lazy(() => import('../../suites/story/PlaceSky').then((m) => ({ default: m.PlaceSky })))   // D281: its sky
+const SkyPictures = lazy(() => import('../../suites/story/PlaceSky').then((m) => ({ default: m.SkyPictures })))
+const SkyCentre = lazy(() => import('../../suites/story/PlaceSky').then((m) => ({ default: m.SkyCentre })))
 const RoundPictures = lazy(() => import('../../suites/story/PlaceRound').then((m) => ({ default: m.RoundPictures })))
 const RoundCentre = lazy(() => import('../../suites/story/RoundView').then((m) => ({ default: m.RoundCentre })))
 const PlaceSetSection = lazy(() => import('../../suites/story/CastSet').then((m) => ({ default: m.PlaceSetSection })))
@@ -114,7 +117,8 @@ function Builder({ p, v }: { p: Profile; v: Version }) {
         <AnimTestForm p={p} v={v}><CommandButton id="story.cast.testAnimRef" text /></AnimTestForm></section></Part>}
       {p.cls === 'prop' && <Part label="The model" quiet="line"><PropModel p={p} v={v} /></Part>}
       {p.cls === 'place' && tab === 'round' && <Part label="All round" quiet="line" fallback={<section className="place-round" />}><PlaceRound p={p} v={v} /></Part>}
-      {p.cls === 'place' && tab !== 'round' && <Part label="The set" quiet="line" fallback={<section className="place-set" />}><PlaceSetSection p={p} v={v} /></Part>}
+      {p.cls === 'place' && tab === 'sky' && <Part label="Sky" quiet="line" fallback={<section className="place-round" />}><PlaceSky p={p} v={v} /></Part>}
+      {p.cls === 'place' && tab !== 'round' && tab !== 'sky' && <Part label="The set" quiet="line" fallback={<section className="place-set" />}><PlaceSetSection p={p} v={v} /></Part>}
     </div>
   )
 }
@@ -129,6 +133,7 @@ export function WorldClayColumn() {
   if (tab === 'skeleton' && p.cls === 'character') return <Part label="The skeleton panel" fallback={<div className="w-empty">Loading…</div>}><RigPanel /></Part>
   if (tab === 'poses' || tab === 'bench') return <Suspense fallback={null}><ClayColumn tab={tab === 'poses' ? 'motion' : 'scene'} /></Suspense>   // 'bench': the line-up's
   if (tab === 'round') return <Suspense fallback={null}><RoundPictures p={p} v={v} />{look && benchShown(p, v, tab) ? <LookFold /> : null}</Suspense>   // D279
+  if (tab === 'sky') return <Suspense fallback={null}><SkyPictures p={p} v={v} />{look && benchShown(p, v, tab) ? <LookFold /> : null}</Suspense>   // D281
   if (tab === 'build' && benchShown(p, v, tab)) return <Suspense fallback={null}><LookFold /></Suspense>                // D270: the 3D view's settings
   return null
 }
@@ -140,13 +145,14 @@ export function WorldClayCentre({ empty }: { empty: React.ReactNode }) {
   const benchFor = useWorld((s) => s.benchFor)
   const { p, v } = useEntity()
   const look = useRound((s) => s.view === 'look')
-  const can = benchShown(p, v, tab) && (tab !== 'round' || look)            // D279: the picture first; its 3D view when asked for
+  const can = benchShown(p, v, tab) && ((tab !== 'round' && tab !== 'sky') || look)            // D279: the picture first; its 3D view when asked for
   const key = p && v ? `${p.id}/${v.id}` : null
   const camKey = p?.cls === 'place' ? JSON.stringify([v?.place_set?.sources[0]?.camera ?? null, v?.pieces?.find((x) => x.id === v.pano?.piece_id)?.transform ?? null]) : ''   // D270: the set built again moves the look's camera
   useEffect(() => { if (tab !== 'skeleton' && !lineup && can) void useWorld.getState().ensureBench() }, [key, tab, lineup, can])
-  useEffect(() => { if (camKey && (tab === 'build' || tab === 'round') && !lineup && can) void useWorld.getState().ensureBench(true) }, [camKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (camKey && (tab === 'build' || tab === 'round' || tab === 'sky') && !lineup && can) void useWorld.getState().ensureBench(true) }, [camKey])   // eslint-disable-line react-hooks/exhaustive-deps
   if (tab === 'skeleton' && p?.cls === 'character') return <Part label="The skeleton bench" fallback={<div className="w-empty">Loading the bench…</div>}><div className="w-skeleton" data-testid="world-skeleton"><SkeletonBench /></div><Suspense fallback={null}><ClayPickReporter skeleton /></Suspense></Part>
   if (!lineup && tab === 'round' && p && v) return <Suspense fallback={<div className="w-empty">Loading…</div>}><RoundCentre p={p} v={v} look={can ? (benchFor === key ? <StageLook within /> : <div className="w-empty">Opening the 3D view…</div>) : null} /></Suspense>
+  if (!lineup && tab === 'sky' && v) return <Suspense fallback={<div className="w-empty">Loading…</div>}><SkyCentre v={v} look={can ? (benchFor === key ? <StageLook within /> : <div className="w-empty">Opening the 3D view…</div>) : null} /></Suspense>
   if (!lineup && !can) return <>{empty}</>
   if (!lineup && benchFor !== key) return <div className="w-empty">Opening the 3D view…</div>
   if (!lineup && tab === 'build') return <Suspense fallback={<div className="w-empty">Loading the 3D view…</div>}><div className="w-edit-stage w-look" data-testid="world-clay"><StageLook /></div></Suspense>   // D270: a look, not a second scene editor

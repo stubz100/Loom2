@@ -29,7 +29,8 @@ PANO_DEPTH_SURFACE = "panorama_depth"            # … of its depth (image_to_se
 PANO_LENS_SURFACE = "panorama_lens"              # … of a photograph's lens being read (image_to_set; the relief is not kept)
 LINEAGE = "panorama"
 PIECE_NAME = "All round"
-STEPS = ("words", "around", "seam")
+STEPS = ("words", "around", "seam", "sky")          # sky (D281): `words` with words and settings of its own, for a sky
+SKY_LEAD = "Equirectangular 360 panorama of an open sky over bare, level land, the horizon low and straight, {words}"
 FLAT = 127.0                                     # what is laid where nothing is yet (E-W1)
 LYING = math.sqrt(0.5)                           # a face within 45° of level lies, a steeper one stands
 DOWN = 0.5                                       # the ground under the camera is read from rays more than 30° down (sin 30°)
@@ -55,9 +56,11 @@ class PlacePano(BaseModel):
     relief_asset_id: str | None = None
     relief_from: str | None = None
     piece_id: str | None = None
+    sky_asset_id: str | None = None                                              # D281: the picture picked for its sky — all round, or a wide one
     words: PanoRun = Field(default_factory=PanoRun)
     around: PanoRun = Field(default_factory=lambda: PanoRun(source_ref=True))
     seam: PanoRun = Field(default_factory=PanoRun)
+    sky: PanoRun = Field(default_factory=lambda: PanoRun(lead=SKY_LEAD))
     depth: PanoDepth = Field(default_factory=PanoDepth)
     stand: PanoStand = Field(default_factory=PanoStand)
 
@@ -81,7 +84,7 @@ def model_of(run: PanoRun, step: str, variant: str) -> str:
 def recipe_of(run: PanoRun, step: str, asset_id: str | None, words: str, seed: int, variant: str) -> dict[str, Any]:
     """The step's recipe — every field from its form; the place's own words where it names none."""
     d = run.model_dump(exclude={"model_id", "seed"})
-    return {**d, "kind": "panorama", "step": step, "asset_id": asset_id, "model_id": model_of(run, step, variant), "prompt_text": run.prompt_text.strip() or words, "seeds": [seed]}
+    return {**d, "kind": "panorama", "step": "words" if step == "sky" else step, "asset_id": asset_id, "model_id": model_of(run, step, variant), "prompt_text": run.prompt_text.strip() or words, "seeds": [seed]}
 
 
 def prompt_of(recipe: Panorama) -> str:
@@ -162,6 +165,22 @@ def closes(pano: np.ndarray) -> float:
     """The step from the last column to the first against the usual step between neighbours — near 1 the picture closes (E-W1: up to 2)."""
     s = pano.astype(np.float32).mean(-1)
     return round(float(np.abs(s[:, 0] - s[:, -1]).mean() / max(1e-6, float(np.median(np.abs(np.diff(s, axis=1)).mean(0))))), 2)
+
+
+def horizon_of(im: Image.Image) -> float | None:
+    """D281: where a wide picture's horizon is, as a part of its height — in every column the strongest step from light above to dark below, where
+    the columns agree on it (E-D281: 0.86 and 0.96 where the words asked for 0.75). None where they do not: a room, a street, clouds alone."""
+    w = 512
+    g = np.asarray(im.convert("L").resize((w, max(40, round(w * im.height / im.width)))), np.float32)
+    h, k = g.shape[0], max(3, g.shape[0] // 40)
+    c = np.cumsum(np.vstack([np.zeros((1, w), np.float32), g]), 0)
+    rows = np.arange(max(k, h // 5), h - k)
+    step = (2 * c[rows] - c[rows - k] - c[rows + k]) / k
+    at = rows[step.argmax(0)]
+    mid = float(np.median(at))
+    if float((np.abs(at - mid) <= 0.03 * h).mean()) < 0.8 or float(np.median(step.max(0))) < 12:
+        return None
+    return round(mid / h, 3)
 
 
 def prepared(recipe: Panorama, src: Path) -> dict[str, Any]:

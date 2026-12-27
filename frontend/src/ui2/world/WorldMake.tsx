@@ -52,6 +52,7 @@ export function WorldMake() {
     if (active?.id === f.id) { g.set({ ref_framing: null }); return }  // D169: a second click turns it off, the words stay
     frameReference(p.cls, f.side)                                       // RS2: one way in (the commands' too)
   }
+  const sky = reference?.id === 'sky'                                  // D281
   const part = reference ? partOf(reference.id) : null                 // RG1 (D187, D188): a hand or feet picture — its own words, not the sheet's
   const partField = part === 'hand' ? 'hand_words' : 'feet_words'
   const ownWords = v && part ? (v[partField] ?? '') : ''
@@ -75,8 +76,8 @@ export function WorldMake() {
         : "The feet picture's own words: the shoes or boots, the heels, the hems, bare feet. The sheet and the references are not sent. Blank: the sheet's words about the feet, shown greyed."} /></span>
         <textarea rows={2} value={ownWords} aria-label={`${part} words`} disabled={!open} placeholder={fromSheet || (part === 'hand' ? 'long bony grey fingers with black claws' : 'black riding boots with a 5 cm heel')}
           onChange={(e) => useStory.getState().setSheet({ [partField]: e.target.value })} /></label>
-      : <label className="w-field"><span>this picture <Help text={`Words for this run only, after the sheet above (${NOTE_EG[p.cls]}).`} /></span>
-        <textarea rows={2} value={note} aria-label="this picture only" placeholder={NOTE_EG[p.cls]} onChange={(e) => setNote(e.target.value)} /></label>}
+      : <label className="w-field"><span>{sky ? 'the sky' : 'this picture'} <Help text={sky ? "What the sky is like. The place's sheet, its pictures and the look of its name are not sent: they would draw the place." : `Words for this run only, after the sheet above (${NOTE_EG[p.cls]}).`} /></span>
+        <textarea rows={2} value={note} aria-label="this picture only" placeholder={sky ? 'low grey rain clouds, a break of light on the left' : NOTE_EG[p.cls]} onChange={(e) => setNote(e.target.value)} /></label>}
       <div className="w-field"><span>framing <Help text="A chip fills the framing words; write your own instead. Nothing is queued here. An A-pose (or a prop's reference view, a place's set picture) is a switch: on, the next run makes that reference, 16:9, its pictures landing below the sheet to pick from. Its words may be edited and it stays on; click it again to turn it off. A set picture looks down the place (its set is fitted to the floor and the walls receding); the side a shot faces is painted in Clay's Library." /></span>
         <div className="w-framing"><div className="w-chips left">
           {FRAMINGS[p.cls].map((f) => <button key={f.id} className={active?.id === f.id ? 'active' : ''} aria-pressed={active?.id === f.id} onClick={() => { g.set({ ref_framing: null }); g.setTree({ ...f.tree, camera: { ...panel.tree.camera, ...(f.tree.camera ?? {}) } }) }}>{f.label}</button>)}

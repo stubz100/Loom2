@@ -16157,6 +16157,27 @@
         "title": "HomeAsk",
         "type": "object"
       },
+      "Horizon": {
+        "description": "Where a picture's horizon is, from its top (0) to its bottom (1); null where none is found.",
+        "properties": {
+          "horizon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon"
+          }
+        },
+        "required": [
+          "horizon"
+        ],
+        "title": "Horizon",
+        "type": "object"
+      },
       "I2I": {
         "description": "Refine (10 §4): partial-denoise img2img over the visible composite, the active layer or the selection crop.\nDistilled Klein cannot partial-denoise (04 §4), so the model is Klein base or dev.",
         "properties": {
@@ -23784,6 +23805,7 @@
               "words",
               "around",
               "seam",
+              "sky",
               "depth",
               "lens"
             ],
@@ -24105,6 +24127,27 @@
                 "type": "null"
               }
             ]
+          },
+          "sky": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanoRun-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sky_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sky Asset Id"
           },
           "stand": {
             "anyOf": [
@@ -26095,6 +26138,20 @@
           "seam": {
             "$ref": "#/components/schemas/PanoRun-Output"
           },
+          "sky": {
+            "$ref": "#/components/schemas/PanoRun-Output"
+          },
+          "sky_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sky Asset Id"
+          },
           "stand": {
             "$ref": "#/components/schemas/PanoStand-Output"
           },
@@ -26108,9 +26165,11 @@
           "relief_asset_id",
           "relief_from",
           "piece_id",
+          "sky_asset_id",
           "words",
           "around",
           "seam",
+          "sky",
           "depth",
           "stand"
         ],
@@ -62833,6 +62892,49 @@
           }
         },
         "summary": "Shot Template",
+        "tags": [
+          "story"
+        ]
+      }
+    },
+    "/story/skies/{asset_id}/horizon": {
+      "get": {
+        "description": "D281: read from the picture's lightness, no model and no job — the value a wide sky is put on with.",
+        "operationId": "sky_horizon_story_skies__asset_id__horizon_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Horizon"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sky Horizon",
         "tags": [
           "story"
         ]

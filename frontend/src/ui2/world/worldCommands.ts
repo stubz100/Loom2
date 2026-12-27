@@ -1,6 +1,6 @@
 // U3 (D157, proto01_UI2 03 §8): World's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // entity and version the header shows (the Story store's selection) and on the creation selected in the bin.
-import { ArrowLeft, Box, Smile, CopyPlus, Hammer, ImagePlus, Lock, Pencil, PersonStanding, Plus, Sparkles, Star, Trash2, UserRoundPlus, Users } from 'lucide-react'
+import { ArrowLeft, Box, CloudSun, Smile, CopyPlus, Hammer, ImagePlus, Lock, Pencil, PersonStanding, Plus, Sparkles, Star, Trash2, UserRoundPlus, Users } from 'lucide-react'
 import { http, unwrap } from '../../api/client'
 import { registerCommands } from '../../frame/commands'
 import { navigate } from '../../frame/router'
@@ -31,6 +31,9 @@ registerCommands([
   { id: 'world.creation.setPicture', scope: 'world', label: 'Use as the set picture', icon: ImagePlus, placement: ['inspector', 'context'],   // D161: picked, not the first result
     hint: "the place's set picture: what Build the set ▶ fits a room, a corridor or a street to", when: () => !!selected() && open() && sy().profile()?.cls === 'place',
     run: () => { const s = selected(); if (s) void sy().setAnimRef('front', s.asset.id) } },
+  { id: 'world.creation.sky', scope: 'world', label: 'Use as the sky', icon: CloudSun, placement: ['inspector', 'context'],   // D281
+    hint: "the picture of the place's sky; Clay › Sky puts it on the place, as a dome or a wide band", when: () => !!selected() && open() && sy().profile()?.cls === 'place',
+    run: () => { const s = selected(), p = sy().profile(), v = sy().version(); if (s && p && v) void import('../../suites/story/roundStore').then((m) => m.patchPano(p.id, v.id, { sky_asset_id: s.asset.id })) } },
   { id: 'world.creation.aposeBack', scope: 'world', label: 'Use as the A-pose back', icon: PersonStanding, placement: ['inspector', 'context'],
     hint: 'its optional back view (a shot that starts turned away)', when: () => !!selected() && sy().profile()?.cls === 'character',
     run: () => { const s = selected(); if (s) void sy().setAnimRef('back', s.asset.id) } },

@@ -1602,6 +1602,9 @@ def anim_ref_sentence(cls: str, side: str) -> str:
     from the body, so they do not merge with the torso; D140: the fingers straight and spread, so the fit reads the whole hand), centred and
     padded in the 16:9 frame on a plain ground, the back view the same from behind; for a prop the object alone in a three-quarter view;
     CW6 (D143): for a place its set picture — the place empty, from eye level, its floor and walls in view (people would bake onto the walls)."""
+    if side == "sky":                                                       # D281: a wide sky, with the picture's own words after it — never the place's
+        return ("The sky alone over a low, straight, level horizon: a very wide view from eye level with the camera level, the horizon a quarter "
+                "of the picture's height above its bottom edge, only bare distant land below it, no buildings, no trees, no people, no frame, no text.")
     if cls == "place":
         return ("The place itself, empty: a wide view from eye level, the camera level and about 1.6 m above the ground, the floor and the walls "
                 "(or the ground and the buildings' fronts) in view from side to side, nobody in it, no animals, nothing moving, nothing standing in "

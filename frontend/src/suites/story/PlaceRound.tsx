@@ -24,6 +24,7 @@ const OWN: Record<PanoStep, readonly string[]> = {
   words: [],
   around: ['lens_deg', 'heading_deg', 'tilt_deg', 'edge_px', 'source_ref'],
   seam: ['band_at_deg', 'band_px', 'band_soft_px', 'source_ref'],
+  sky: [],                                                                   // D281: as from words
 }
 const EVERY = ['width', 'steps', 'cfg', 'pano_strength', 'seed', 'negative', 'ref_max_px', 'te_device'] as const
 const NONE_AS_0 = ['steps', 'cfg', 'lens_deg', 'scale']
@@ -34,7 +35,7 @@ type Values = Record<string, number | string | boolean>
 const shown = (rec: object, keys: readonly string[]): Values => Object.fromEntries(keys.map((k) => [k, (rec as Record<string, unknown>)[k] ?? (k === 'te_device' ? 'default' : 0)])) as Values
 const kept = (k: string, v: number | string | boolean) => (NONE_AS_0.includes(k) && Number(v) === 0 ? null : k === 'te_device' && v === 'default' ? null : v)
 
-function Fold({ id, title, note, help, open = false, children }: { id: string; title: string; note?: string; help: string; open?: boolean; children: ReactNode }) {
+export function Fold({ id, title, note, help, open = false, children }: { id: string; title: string; note?: string; help: string; open?: boolean; children: ReactNode }) {
   const [on, setOn] = useState(open)                                       // its form (and the LoRAs it asks the server for) only once it is opened
   return (
     <details className="round-fold" data-testid={`round-${id}`} open={open} onToggle={(e) => { if (e.target === e.currentTarget) setOn(e.currentTarget.open) }}>
@@ -97,7 +98,7 @@ export function PlaceRound({ p, v }: { p: Profile; v: Version }) {
 }
 
 /** One painting step's form: the words, its rows, then the sentence, the references, the sampler, the LoRAs and the encoder. */
-function PanoForm({ p, v, pano, step, children }: { p: Profile; v: Version; pano: PlacePano; step: PanoStep; children: ReactNode }) {
+export function PanoForm({ p, v, pano, step, children }: { p: Profile; v: Version; pano: PlacePano; step: PanoStep; children: ReactNode }) {
   const caps = useSession((s) => s.capabilities)
   const known = panoCaps(caps)!
   const params = caps?.params?.pano
@@ -127,7 +128,7 @@ function PanoForm({ p, v, pano, step, children }: { p: Profile; v: Version; pano
   const cost = known.models.find((m) => m.id === model)?.seconds
   return (
     <fieldset className="round-form" disabled={v.state !== 'open'}>
-      {text('prompt_text', 3, step === 'seam' ? 'what runs through the band: the same shelves, the same floor' : `the place's own words, unless you write some here`)}
+      {text('prompt_text', 3, step === 'seam' ? 'what runs through the band: the same shelves, the same floor' : step === 'sky' ? 'towering storm clouds at dusk, a red line of light in the west' : `the place's own words, unless you write some here`)}
       <RunForm testId={`round-${step}-form`} models={items} model={model} onModel={(id) => put({ model_id: id === def ? null : id })} fields={paramFields(params, keys, over)} values={shown(run, keys)}
         onChange={(k, x) => put({ [k]: kept(k, x) } as Partial<PanoRun>)} cost={cost ? `≈ ${cost < 90 ? `${Math.round(cost)} s` : `${Math.round(cost / 60)} min`} at its own steps` : undefined}>{children}</RunForm>
       <details className="round-more"><summary>Sentence, references, sampler, LoRAs</summary>

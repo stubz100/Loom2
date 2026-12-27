@@ -3,8 +3,10 @@ import type { StageObject } from '../../api/types'
 import { api } from '../../api/client'
 import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
+import { useSession } from '../../store/session'
 import { pathLine, type GroundPath, type GroundSpec, type SkySpec } from './ground'
 import { SurfaceEditor } from './SurfaceFields'
+import { readHorizon } from './skyHorizon'
 import { useStage } from './stageStore'
 import { SURFACE_START, surfaceLine } from './surface'
 import { askPicture } from './surfacePick'
@@ -77,19 +79,30 @@ function PathRow({ o, p, drawing }: { o: StageObject; p: GroundPath; drawing: bo
   )
 }
 
+/** A scene's sky: the thing's own. */
 export function SkyFields({ o }: { o: StageObject }) {
-  const s = o.sky!, set = (p: Partial<SkySpec>) => useStage.getState().updateObject(o.id, { sky: { ...s, ...p } })
-  const pick = (kind: 'dome' | 'band') => askPicture(`${o.name} · ${kind}`, (id) => useStage.getState().updateObject(o.id, { sky: { ...(useStage.getState().object(o.id)?.sky ?? s), kind, asset_id: id } }), 'it is the sky')
+  return <SkyForm sky={o.sky!} turn={o.transform.rot[1]} pickLabel={o.name} onSky={(p) => useStage.getState().updateObject(o.id, { sky: { ...(useStage.getState().object(o.id)?.sky ?? o.sky!), ...p } })}
+    onTurn={(v) => useStage.getState().setTransform(o.id, { ...o.transform, rot: [0, v, 0] })} />
+}
+
+/** A sky's values, wherever it is kept: a scene's thing, or a place's piece in World (D281). */
+export function SkyForm({ sky: s, turn, onSky: set, onTurn, pickLabel }: { sky: SkySpec; turn: number; onSky: (p: Partial<SkySpec>) => void; onTurn: (deg: number) => void; pickLabel: string }) {
+  const horizonOf = (id: string) => readHorizon(id).then((horizon) => {
+    if (horizon !== null) set({ horizon })
+    else useSession.getState().toast('No clear horizon in this picture: type where it is', 'info')
+  }).catch((e) => useSession.getState().toast(`Its horizon: ${(e as { detail?: string }).detail ?? e}`, 'error'))
+  const pick = (kind: 'dome' | 'band') => askPicture(`${pickLabel} · ${kind}`, (id) => set({ kind, asset_id: id }), 'it is the sky')
   return (<>
     <details className="arrange-fold sky-fold" open data-testid="sky-fold">
       <summary>Sky <Help text="Behind everything, in the viewport and wherever things show as they look (the animatic, a final's rendered props, a place's own set as the plate). The clay, depth and pose passes have none, so a still or a plate painted from them still paints its own sky from the words." /></summary>
       <label className="kv"><span>shows</span><select data-land="kind" value={s.kind} onChange={(e) => { const k = e.target.value as SkySpec['kind']; if (k === 'colours' || s.asset_id) set({ kind: k }); else pick(k) }}>
         <option value="colours">colours</option><option value="dome">a picture all round (360°, 2 : 1)</option><option value="band">a wide picture</option></select></label>
       {s.kind !== 'colours' && <div className="kv"><span>picture</span><span className="surface-pic">{s.asset_id && <img src={api.thumbUrl(s.asset_id, 256)} alt="" />}<button type="button" className="cmd-btn text" onClick={() => pick(s.kind as 'dome' | 'band')}>Picture…</button></span></div>}
-      <Num k="turn" label="turn °" value={o.transform.rot[1]} min={-360} max={360} step={1} onSet={(v) => useStage.getState().setTransform(o.id, { ...o.transform, rot: [0, v, 0] })} />
+      <Num k="turn" label="turn °" value={turn} min={-360} max={360} step={1} onSet={onTurn} />
       {s.kind === 'band' && <>
         <Num k="span_deg" label="wide °" help="How much of the view round the picture fills." value={s.span_deg} min={10} max={360} step={5} onSet={(span_deg) => set({ span_deg })} />
         <Num k="horizon" label="its horizon" help="Where the picture's horizon is, from its top (0) to its bottom (1): that line is put at eye level." value={s.horizon} min={0} max={1} step={0.01} onSet={(horizon) => set({ horizon })} />
+        {s.asset_id && <div className="verbs"><button type="button" className="cmd-btn text" title="its horizon taken from the picture itself; no model, no job" onClick={() => void horizonOf(s.asset_id!)}>Read its horizon</button></div>}
         <Num k="blend_deg" label="edges °" help="The picture's edges fading into the colours." value={s.blend_deg} min={0} max={60} step={1} onSet={(blend_deg) => set({ blend_deg })} /></>}
       {s.kind !== 'dome' && <><Colour k="top" label="above" value={s.top} onSet={(top) => set({ top })} /><Colour k="horizon_colour" label="horizon" value={s.horizon_colour} onSet={(horizon_colour) => set({ horizon_colour })} />
         <Colour k="below" label="below" value={s.below} onSet={(below) => set({ below })} /></>}

@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import type { StageObject } from '../../api/types'
 import { copiesOf } from './repeat'
+import { plainTurn } from './turn'
 
 type T = StageObject['transform']
 export const PIECE_KINDS: readonly StageObject['kind'][] = ['set', 'prop', 'mesh', 'plane']
@@ -21,7 +22,7 @@ function transformOf(m: THREE.Matrix4): T {
   const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
   m.decompose(p, q, s)
   const e = new THREE.Euler().setFromQuaternion(q)
-  return { pos: p.toArray().map(r4), rot: [e.x, e.y, e.z].map((r) => r4((r * 180) / Math.PI)), scale: s.toArray().map(r4) } as T
+  return { pos: p.toArray().map(r4), rot: plainTurn([e.x, e.y, e.z].map((r) => (r * 180) / Math.PI)).map(r4), scale: s.toArray().map(r4) } as T
 }
 /** A piece's place in the scene, its set standing at `set`; and the other way round, a thing's place in the set's frame. */
 export const inScene = (set: T, piece: T): T => transformOf(matrix(set).multiply(matrix(piece)))

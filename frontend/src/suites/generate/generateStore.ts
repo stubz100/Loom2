@@ -230,8 +230,10 @@ export function recipeFromPanel(p: Panel, seeds?: number[]): T2IRecipe {
       const sc = sceneOf(p, m.profile_id) ? p.tree.scene_link : undefined                    // D93 (C6): the place of the scene, its version and this shot's line
       if (sc) return { ...base, scene: true, ...(sc.version ? { version: sc.version } : {}), ...(sc.note?.trim() ? { shot: { outfit: '', note: sc.note.trim() } } : {}) }
       return base }),
-    style_id: p.ref_framing && p.ref_framing !== 'set_picture' ? null : styleFor(p.style_id),            // D85: resolved to its fragment by the server at preview and submit; D176: a reference make leaves the Look out (a set picture keeps it)
+    style_id: p.ref_framing && p.ref_framing !== 'set_picture' && p.ref_framing !== 'sky' ? null : styleFor(p.style_id),            // D85: resolved to its fragment by the server at preview and submit; D176: a reference make leaves the Look out (a set picture keeps it)
   }
+  // D281: a wide sky is its framing's sentence and this picture's words — not the place (its sheet and its pictures would draw it); the Look stays
+  if (p.prompt_mode === 'tree' && p.ref_framing === 'sky') return { ...base, prompt_mode: 'text', prompt_json: undefined, prompt_text: partPrompt(p.tree.composition ?? '', p.tree.scene_link?.note ?? ''), mentions: [] }
   if (!part) return base
   // RG1 (D187, D188; E62 a): a hand or feet picture is the framing's sentence and the picture's own words (the linked version's, else its
   // sheet's clauses about the hand or the feet) — no subject, no mention (its references drew the whole person), no Look

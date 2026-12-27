@@ -143,6 +143,19 @@ def test_the_picture_goes_with_the_closed_surface(tmp_path: Path):
     assert binary[bv["byteOffset"]: bv["byteOffset"] + bv["byteLength"]] == png.read_bytes() and doc["samplers"][0]["wrapS"] == 10497
 
 
+def test_a_wide_skys_horizon_is_read_where_its_columns_agree(tmp_path: Path):
+    """D281: light above, dark below, whatever the clouds over it; nothing where the columns do not agree, or the picture is flat."""
+    a = np.full((640, 1536, 3), 190, np.uint8)
+    a[200:260, 300:900] = 120                                                         # a cloud over a part of it
+    a[550:] = 60
+    assert pa.horizon_of(Image.fromarray(a)) == pytest.approx(550 / 640, abs=0.01)
+    a[:] = 190
+    for i in range(12):                                                              # roofs, each at its own height
+        a[250 + 30 * ((i * 5) % 12):, i * 128:(i + 1) * 128] = 60
+    assert pa.horizon_of(Image.fromarray(a)) is None
+    assert pa.horizon_of(Image.new("RGB", (1536, 640), (120, 140, 160))) is None
+
+
 def test_the_piece_stands_by_the_eye_height():
     rel = {"drop": 0.8, "front_deg": 10.0, "low": -0.8}
     o = pa.piece(rel, "ast_r", pa.PanoStand(eye_m=1.6, turn_deg=30), "set_1")
@@ -246,6 +259,11 @@ async def test_every_step_lands_on_its_place(tmp_path: Path, object_info: dict, 
         seam = await run(pa.recipe_of(PanoRun(width=512, band_px=64, band_soft_px=0), "seam", b.id, "a quay", 3, "full"), pa.PANO_SURFACE, step="seam")
         c = rig.catalogue.get(seam.result["asset_ids"][0])
         assert c.parents == [b.id] and pano().picture_asset_id == c.id
+        # a sky (D281): the place's sky picture, its own picture all round left
+        r = pa.recipe_of(pano().sky.model_copy(update={"width": 512, "prompt_text": "storm clouds"}), "sky", None, "a quay", 3, "full")
+        assert r["step"] == "words" and pa.prompt_of(parse_recipe(r)) == pa.SKY_LEAD.replace("{words}", "storm clouds")
+        sky = await run(r, pa.PANO_SURFACE, step="sky")
+        assert pano().sky_asset_id == sky.result["asset_ids"][0] and pano().picture_asset_id == c.id
         # the depth, closed; and stood
         depth = await run({"kind": "image_to_set", "asset_id": c.id, "pano": PanoDepth().model_dump()}, pa.PANO_DEPTH_SURFACE, **{"from": c.id})
         m = rig.catalogue.get(depth.result["asset_ids"][0])
@@ -291,6 +309,17 @@ def test_the_routes(tmp_path: Path):
         assert cl.put(url, json={"photo_asset_id": photo2}).status_code == 200 and now()["pano"]["around"]["lens_deg"] is None        # another photograph
         r = cl.post(url + "/run", json={"step": "words"})
         assert r.status_code == 200 and "Quay" in cl.get(f"/jobs/{r.json()['job_id']}").json()["recipe"]["prompt_text"]               # the place's own words
+        r = cl.post(url + "/run", json={"step": "sky"})                                                                               # D281: never the place's words
+        assert r.status_code == 422 and "sky" in r.json()["detail"]
+        assert cl.put(url, json={"sky": {**now()["pano"]["sky"], "prompt_text": "low rain clouds"}, "sky_asset_id": photo}).status_code == 200   # any picture may be its sky
+        r = cl.post(url + "/run", json={"step": "sky"})
+        rec = cl.get(f"/jobs/{r.json()['job_id']}").json()
+        assert rec["recipe"]["step"] == "words" and rec["recipe"]["prompt_text"] == "low rain clouds" and rec["origin"]["payload"]["step"] == "sky" and now()["pano"]["sky_asset_id"] == photo
+        f = tmp_path / "sky.png"
+        Image.fromarray(np.vstack([np.full((86, 240, 3), 200, np.uint8), np.full((14, 240, 3), 50, np.uint8)])).save(f)
+        sky = cat.ingest_file(f, kind="image", move=True, suite="generate").id
+        assert cl.get(f"/story/skies/{sky}/horizon").json()["horizon"] == pytest.approx(0.86, abs=0.01) and cl.get(f"/story/skies/{wide}/horizon").json() == {"horizon": None}
+        assert cl.get("/story/skies/ast_nope/horizon").status_code == 422
         assert cl.put(url, json={"picture_asset_id": wide}).status_code == 200
         assert cl.post(url + "/turn", json={"heading_deg": 0}).status_code == 422
         p = cl.post(url + "/turn", json={"heading_deg": 90}).json()["versions"][0]["pano"]
@@ -311,7 +340,7 @@ def test_the_routes(tmp_path: Path):
         assert cl.put(url, json={"stand": {"eye_m": 3.2, "turn_deg": 0, "scale": None}}).status_code == 200
         v = cl.post(url + "/stand").json()["versions"][0]
         assert len(v["pieces"]) == 1 and v["pieces"][0]["transform"]["scale"][0] == pytest.approx(4.0, abs=0.1)
-        assert cl.get("/capabilities").json()["panorama"]["default_model"] == {"words": "klein-9b", "around": "klein-base-9b", "seam": "klein-9b"}
+        assert cl.get("/capabilities").json()["panorama"]["default_model"] == {"words": "klein-9b", "around": "klein-base-9b", "seam": "klein-9b", "sky": "klein-9b"}
         # seen from its middle, at the eye height it stands by: its bench and a new scene
         svc_st = StageStore(svc_ws)
         prof = StoryStore(svc_ws).profile(place["id"])

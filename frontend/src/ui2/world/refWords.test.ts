@@ -34,6 +34,18 @@ describe('RG1: the pictures\' words', () => {
   })
 })
 
+describe('D281: the wide sky framing in a place\'s Make', () => {
+  it('is its own wide frame, and the run sends the sky alone — the place not, the Look kept', () => {
+    const SKY = 'The sky alone over a level horizon.'
+    expect(refFrame('place', 960, 544, 'sky')).toEqual([1536, 640])
+    expect(refTree('place', SKY, DEFAULT_PANEL.tree.camera, 'sky')).toEqual({ composition: SKY })
+    const panel: Panel = { ...DEFAULT_PANEL, prompt_mode: 'tree', ref_framing: 'sky', tree: { ...DEFAULT_PANEL.tree, composition: SKY, scene_link: { profile_id: 'prf_q', version: 'v1', note: 'low rain clouds' } as never } }
+    const r = recipeFromPanel(panel)
+    expect([r.prompt_mode, r.prompt_text, r.prompt_json, r.mentions]).toEqual(['text', 'The sky alone over a level horizon: low rain clouds.', undefined, []])
+    expect(recipeFromPanel({ ...panel, ref_framing: null }).prompt_mode).toBe('tree')
+  })
+})
+
 describe('RG1: the hand and feet framings in World\'s Make', () => {
   it('a square 1024 frame, the sentence alone as the framing words (no camera)', () => {
     expect(partOf('hand')).toBe('hand'); expect(partOf('apose_front')).toBeNull(); expect(partOf(null)).toBeNull()

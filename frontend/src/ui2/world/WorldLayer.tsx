@@ -151,7 +151,7 @@ const Tile = memo(function Tile({ it }: { it: BinItem }) {
   // WD1 (WF4): the entity's picks first, then the Bin's verbs for the picture (Upscale, New angle, Variations, For a shot ▸, Move to …) — the
   // same as anywhere; its Edit and its Trash stay the entity's (World › Edit; the hero is not trashed)
   const menu = (): MenuItem[] => thingMenu(asBinThing(it.asset, it.roles), [{ cmd: 'world.mode.edit' }, { sep: true }, { cmd: 'world.creation.hero' }, { cmd: 'world.creation.reference' }, { cmd: 'world.creation.candidate' },
-    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { cmd: 'world.creation.handPicture' }, { cmd: 'world.creation.feetPicture' }, { cmd: 'world.creation.setPicture' }, MOUTH_MENU, { sep: true }, { cmd: 'world.creation.trash' }, { cmd: 'world.creation.back' }], ['bin.item.edit', 'bin.item.trash'])
+    { cmd: 'world.creation.aposeFront' }, { cmd: 'world.creation.aposeBack' }, { cmd: 'world.creation.aposeSide' }, { cmd: 'world.creation.handPicture' }, { cmd: 'world.creation.feetPicture' }, { cmd: 'world.creation.setPicture' }, { cmd: 'world.creation.sky' }, MOUTH_MENU, { sep: true }, { cmd: 'world.creation.trash' }, { cmd: 'world.creation.back' }], ['bin.item.edit', 'bin.item.trash'])
   return (
     <button className={`w-tile${sel ? ' selected' : ''}`} data-id={it.asset.id} title={it.asset.prompt_text ?? ''} onClick={() => useWorld.getState().select(sel ? null : it.asset.id)}
       onContextMenu={(e) => { useWorld.getState().select(it.asset.id); showMenu(e, menu()) }}>
@@ -237,7 +237,7 @@ function WorldProperties({ clay }: { clay: boolean }) {
   if (!p) return <Properties place="world" tabs={[]} />
   const facts = <EntityFacts p={p} binCount={bin?.items.length ?? 0} />
   const it = !clay && selected ? bin?.items.find((x) => x.asset.id === selected) : undefined
-  const entity = { id: 'entity' as const, body: <Pane className="w-entity" testId="world-entity">{clay ? (clayTab === 'build' || clayTab === 'round' ? <WorldBuilder /> : null) : <WorldMake />}{facts}</Pane> }
+  const entity = { id: 'entity' as const, body: <Pane className="w-entity" testId="world-entity">{clay ? (clayTab === 'build' || clayTab === 'round' || clayTab === 'sky' ? <WorldBuilder /> : null) : <WorldMake />}{facts}</Pane> }
   const tabs = clay
     ? [...(worldClayObject(clayTab, p.cls, lineup) ? [{ id: 'object' as const, body: <WorldClayInspector /> }] : []), entity]
     : [entity, ...(it ? [{ id: 'asset' as const, body: <Creation /> }] : [])]
@@ -267,7 +267,7 @@ export function WorldLayer() {
   if (!project?.open) return <div className="w-layer"><Rail /><section className="w-centre wide"><NoProject /></section></div>   // nothing reads before there is one
   const classRail = rail !== 'look' && rail !== 'sketches'
   const freeEdit = !classRail && mode === 'edit'                                    // B2a: a picture that is no entity's, in the editor
-  const formsRight = classRail && (mode === 'make' || (mode === 'clay' && (clayTab === 'build' || clayTab === 'round')))   // K9c (D217): the forms are Properties' — it takes the width
+  const formsRight = classRail && (mode === 'make' || (mode === 'clay' && (clayTab === 'build' || clayTab === 'round' || clayTab === 'sky')))   // K9c (D217): the forms are Properties' — it takes the width
   return (
     <div className={`w-layer${formsRight ? ' w-props-wide' : ''}`} data-testid="world-layer">
       <Rail />

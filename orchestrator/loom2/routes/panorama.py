@@ -27,15 +27,17 @@ class PanoPatch(BaseModel):
     """What the author changed: only what is named is written (an id sent as null is cleared), so a landing between two edits stays."""
     photo_asset_id: str | None = None
     picture_asset_id: str | None = None
+    sky_asset_id: str | None = None
     words: PanoRun | None = None
     around: PanoRun | None = None
     seam: PanoRun | None = None
+    sky: PanoRun | None = None
     depth: PanoDepth | None = None
     stand: PanoStand | None = None
 
 
 class PanoAsk(BaseModel):
-    step: Literal["words", "around", "seam", "depth", "lens"]
+    step: Literal["words", "around", "seam", "sky", "depth", "lens"]
 
 
 class PanoQueued(BaseModel):
@@ -65,6 +67,22 @@ def _two_to_one(rec: Any) -> None:
         raise HTTPException(422, f"a picture all round is twice as wide as it is high (this one is {rec.w}×{rec.h}): make one, or pick another")
 
 
+class Horizon(BaseModel):
+    """Where a picture's horizon is, from its top (0) to its bottom (1); null where none is found."""
+    horizon: float | None
+
+
+@router.get("/story/skies/{asset_id}/horizon", response_model=Horizon)
+async def sky_horizon(svc: Svc, asset_id: str):
+    """D281: read from the picture's lightness, no model and no job — the value a wide sky is put on with."""
+    rec = await _picture(svc, asset_id, "the sky's picture")
+
+    def read() -> float | None:
+        with Image.open(svc.catalogue.abs_path(rec)) as im:
+            return panorama.horizon_of(im)
+    return Horizon(horizon=await asyncio.to_thread(read))
+
+
 @router.put(BASE, response_model=Profile)
 async def panorama_put(svc: Svc, pid: str, vid: str, body: PanoPatch):
     ws, _, _ = svc.require_project()
@@ -75,6 +93,8 @@ async def panorama_put(svc: Svc, pid: str, vid: str, body: PanoPatch):
         await _picture(svc, body.photo_asset_id, "a photograph")
     if body.picture_asset_id:
         _two_to_one(await _picture(svc, body.picture_asset_id, "a picture all round"))
+    if body.sky_asset_id:
+        await _picture(svc, body.sky_asset_id, "a picture for the sky")
     upd: dict[str, Any] = {k: getattr(body, k) for k in named if getattr(body, k) is not None or k.endswith("_asset_id")}
 
     def change(pano: PlacePano) -> PlacePano:
@@ -113,12 +133,14 @@ async def panorama_run(svc: Svc, pid: str, vid: str, body: PanoAsk):
                 recipe = {"kind": "image_to_set", "asset_id": src, "relief": "sheet", "decimation": 4}
             origin = panorama.origin(panorama.PANO_DEPTH_SURFACE if step == "depth" else panorama.PANO_LENS_SURFACE, p.id, v.id, **{"from": src})
         else:
-            src = {"words": None, "around": pano.photo_asset_id, "seam": pano.picture_asset_id}[step]
-            if step != "words":
+            src = {"words": None, "sky": None, "around": pano.photo_asset_id, "seam": pano.picture_asset_id}[step]
+            if src is not None or step in ("around", "seam"):
                 rec = await _picture(svc, src, "a photograph" if step == "around" else "a picture all round")
                 if step == "seam":
                     _two_to_one(rec)
             run: PanoRun = getattr(pano, step)
+            if step == "sky" and not run.prompt_text.strip():              # D281: the place's own words would draw the place
+                raise HTTPException(422, "write what the sky is like first")
             _, gid, made = await asyncio.to_thread(StoryStore(ws).ensure_candidates, pid, v.id, groups)
             if made:
                 svc.group_changed([gid, groups.parent.get(("group", gid), "root")])

@@ -21046,3 +21046,26 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   tops smear a little; the alley's band opened onto a street its words had not meant.
 - Offline 1268, Vitest 1064, build, lint, audits clean; browser 156 of 156 in four groups (282 s). The author's own look in the app is owed.
 - Next: skies made with the picture models (D277).
+
+### 2026-12-27 20:43 — Skies made in World (D281, D277's second part): built and measured; the author's look owed
+
+- World › a place › Clay › *Sky*: a sky all round painted from its own words; a wide one from *Make*'s framing with any image model; the picture put
+  on the place as a dome or a wide band, every value edited there. Each its own button; every scene that shows the place shows it.
+- **Rig** (`scripts/d281_rig.py`, the scratch copy, 198 s, no fault, no job error):
+
+| | Time | Measured |
+| --- | --- | --- |
+| Evening sky all round, Klein 9B | 51 s (mark 120) | its ends 6.5 as made |
+| Its ends painted again, band 192 px | 22 s (60) | 0.95 (2.0), but an upright edge shows by eye: blue meets orange |
+| The same, band 640 px, soft 128 (second run) | 44 s | 0.93, no edge seen |
+| Wide rain sky, Klein 9B | 12 s (180) | horizon at 0.86, **missed** (0.65–0.85 asked) |
+| Wide rain sky, Z-Image | 50 s (180) | horizon at 0.96, **missed** |
+
+- **After the misses** a band takes its horizon from the picture itself (lightness, no model; none found in rooms and streets), with *Read its
+  horizon* beside the value. A mark added for it, after the first run: within 0.02 of the picture's — 0.859 / 0.861 and 0.958 / 0.956.
+- **A fault of PW4 found by the rig**: a sky turned past 90° was drawn at another angle (180° as none), in World and Clay. Turns are read back
+  in their plain form now (`turn.ts`), a drag of the gizmo's too. Seen turned 0° and 180° in both (`--look`, no job).
+- By eye: 2048 px all the way round is soft at 35 mm; a wide sky is sharper.
+- Server 1269, Vitest 1069, browser 157 of 157 in four groups (289 s), build, lint, audits, CSP clean. One full run before it had one failure: the new
+  address missing from the route list.
+- Next: a prop from four views (D277).

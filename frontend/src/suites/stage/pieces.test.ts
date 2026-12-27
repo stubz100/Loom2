@@ -1,4 +1,5 @@
 // PW3 (D275): a place's pieces in a scene — stood with the set that carries them, one thing to pick, taken apart and put back unchanged
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { StageDoc, StageObject } from '../../api/types'
 import { asPiece, canBePiece, inScene, inSet, isPieceId, originOf, piecesOf } from './pieces'
@@ -6,6 +7,7 @@ import { useStory } from '../story/storyStore'
 import { middleOfPlace, named } from './placePieces'
 import { REPEAT_START } from './repeat'
 import { expanded } from './scatter'
+import { plainTurn, yawOf } from './turn'
 
 const thing = (id: string, extra: Partial<StageObject> = {}): StageObject => ({ id, kind: 'prop', name: id, preset: 'block', asset_id: null, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] },
   visible: true, locked: false, parent: null, parent_joint: null, view_layer: null, repeat: null, surfaces: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null, ...extra }) as unknown as StageObject
@@ -61,5 +63,28 @@ describe('a place of several pieces (PW3)', () => {
     expect(canBePiece(thing('cup', { parent_joint: 'r_hand' as never }))).toBe(false)
     expect(canBePiece(thing('town', { kind: 'set', pieces: [thing('a')] }))).toBe(false)
     expect(originOf([thing('a', { transform: at([2, 1, -4]) as never }), thing('b', { transform: at([6, 0, -8]) as never })]).pos).toEqual([4, 0, -6])
+  })
+})
+
+describe('D281: a turn past 90°', () => {
+  const at = (rot: number[]) => ({ pos: [0, 0, 0], rot, scale: [1, 1, 1] }) as unknown as StageObject['transform']
+  const drawn = (rot: number[]) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot.map((d) => (d * Math.PI) / 180) as [number, number, number]))
+  it('stays the turn it is on a piece in a scene, and in its set', () => {
+    for (const y of [0, 40, 89, 91, 120, 180, -91, -135]) {
+      const seen = inScene(at([0, 0, 0]), at([0, y, 0])).rot, back = inSet(at([0, 30, 0]), at([0, y, 0])).rot
+      expect([seen[0], ((seen[1] - y + 540) % 360) - 180, seen[2]].map((v) => Math.abs(v))).toEqual([0, 0, 0].map((v) => expect.closeTo(v, 3)))
+      expect([back[0], back[2]].map((v) => Math.abs(v))).toEqual([expect.closeTo(0, 3), expect.closeTo(0, 3)])
+    }
+  })
+  it('is the same turn in its plainer form, and a leaning one is left', () => {
+    for (const r of [[180, 60, 180], [-180, -45, 180], [170, 20, -175], [10, 20, 30], [90, 0, 0]]) {
+      const p = plainTurn(r)
+      drawn(p).elements.forEach((v, i) => expect(v).toBeCloseTo(drawn(r).elements[i], 6))
+    }
+    expect([plainTurn([180, 60, 180]), plainTurn([10, 20, 30])]).toEqual([[0, 120, 0], [10, 20, 30]])
+  })
+  it("turns the sky all the way round, whichever angles say it", () => {
+    for (const y of [0, 40, 120, 180, -135]) expect(Math.cos(yawOf(drawn([0, y, 0])) - (y * Math.PI) / 180)).toBeCloseTo(1, 6)
+    expect(yawOf(drawn([180, 0, 180]))).toBeCloseTo(Math.PI, 6)
   })
 })

@@ -29,3 +29,4 @@
 .round-band { position: absolute; top: 0; bottom: 0; background: rgba(255, 170, 60, .18); border-inline: 1px dashed rgba(255, 170, 60, .9); pointer-events: none; }
 .round-read { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .round-read input { flex: 1; }
+.sky-picture { flex: 1; min-height: 0; min-width: 0; object-fit: contain; }

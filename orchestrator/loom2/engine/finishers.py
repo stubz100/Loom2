@@ -1810,7 +1810,8 @@ class PanoramaFinisher:
             except Exception as e:  # noqa: BLE001 — a locked or deleted page: the picture stays where the Bin puts it
                 job.log_tail.append(f"not placed on {place}: {e}")
         if job.origin and job.origin.surface == panorama.PANO_SURFACE:
-            await asyncio.to_thread(panorama.landed, q, job, picture_asset_id=rec.id)
+            sky = (job.origin.payload or {}).get("step") == "sky"                             # D281: the place's sky picture, not its own
+            await asyncio.to_thread(panorama.landed, q, job, **({"sky_asset_id": rec.id} if sky else {"picture_asset_id": rec.id}))
 
 
 def finisher_for(recipe: AnyRecipe) -> Finisher:

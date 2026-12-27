@@ -6,10 +6,9 @@ As of 2026-12-27, `e7121de0`. When something here is done, it leaves this page a
 
 Each of these ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
-1. **Skies** (D277). Made in a place's *Make* with the picture models, then put on a place's or a scene's sky.
-2. **A prop from four views** (D277). A slow option beside today's one picture: 12–13 minutes, a better shape, colours that can drift.
-3. **H3 in *From keys*** (D278, KY6). A third model beside the two LTX ones.
-4. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
+1. **A prop from four views** (D277). A slow option beside today's one picture: 12–13 minutes, a better shape, colours that can drift.
+2. **H3 in *From keys*** (D278, KY6). A third model beside the two LTX ones.
+3. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
 
 The details proposed for these are in [proto04_world 06](../proto04_world/06-answers-and-plan.md) and [proto04_keys 04](../proto04_keys/04-plan.md).
 

@@ -8103,6 +8103,72 @@ test("ground, paths, a sky and things scattered (PW4, D276): a ground shaped by 
   expect(await jobsNaming(shot, stage)).toBe(0)                                                            // no job of this shot's or its scene's
 })
 
+test("a place's sky (D281): painted all round from its own words, a wide one made in Make by its framing and taken, each put on the place by its button and its values changed; the scene that shows the place follows", async ({ page }) => {
+  test.setTimeout(150_000)
+  type Sky = { kind: string; asset_id: string | null; horizon: number; brightness: number }
+  type Ver = { pano: { sky_asset_id: string | null; picture_asset_id: string | null } | null; pieces: { id: string; preset: string; sky: Sky | null; transform: { rot: number[] } }[] }
+  const place = await api<{ id: string }>('POST', '/story/profiles', { name: `Moor ${Date.now().toString(36)}`, cls: 'place', appearance: 'a stone cottage on a moor' })
+  const ver = async () => (await api<{ versions: Ver[] }>('GET', `/story/profiles/${place.id}`)).versions[0]
+  const sky = async () => (await ver()).pieces.find((x) => x.sky)?.sky ?? null
+  const mine = async () => (await api<{ items: { origin: { ref: string | null; surface: string; payload: { side?: string; step?: string } | null } | null; recipe: { kind: string; prompt_text?: string; width?: number; height?: number; mentions?: unknown[] } }[] }>('GET', '/jobs')).items.filter((j) => j.origin?.ref === place.id)
+  await openShell(page, `world/place/${place.id}/v1/clay/sky`)
+  const form = page.locator('[data-testid="place-sky"]'), fold = (id: string) => page.locator(`[data-testid="round-${id}"]`)
+  await expect(page.locator('[data-testid="world-clay-tabs"] button.active')).toHaveText('Sky')
+  await expect(form.getByRole('button', { name: 'As a dome' })).toBeDisabled()
+  // all round: its own words, never the place's
+  const make = fold('sky').getByRole('button', { name: 'Make the sky' })
+  await expect(make).toBeDisabled()
+  await fold('sky').locator('.round-words[data-word="prompt_text"] textarea').fill('storm clouds at dusk'); await page.keyboard.press('Tab')
+  await expect(make).toBeEnabled()
+  await make.click()
+  await expect.poll(async () => !!(await ver()).pano?.sky_asset_id, { timeout: 30_000 }).toBe(true)
+  const dome = (await ver()).pano!.sky_asset_id
+  expect([(await ver()).pano!.picture_asset_id, (await ver()).pieces.length]).toEqual([null, 0])                             // not the place's picture, nor on it yet
+  expect((await mine()).map((j) => `${j.recipe.kind} ${j.origin!.payload!.step} ${j.recipe.prompt_text}`)).toEqual(['panorama sky storm clouds at dusk'])
+  await form.getByRole('button', { name: 'As a dome' }).click()
+  await expect.poll(async () => { const s = await sky(); return `${s?.kind} ${s?.asset_id}` }).toBe(`dome ${dome}`)
+  await expect(form.getByRole('button', { name: 'As a dome' })).toHaveClass(/active/); await expect(form.getByRole('button', { name: 'As a wide band' })).not.toHaveClass(/active/)
+  await expect(page.locator('[data-testid="sky-centre"] [data-testid="stage-look"] canvas')).toBeVisible({ timeout: 20_000 })
+  await form.locator('input[data-land="turn"]').fill('40'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await ver()).pieces.find((x) => x.sky)?.transform.rot[1]).toBe(40)
+  await page.waitForTimeout(1500)
+  await page.screenshot({ path: 'node_modules/.e2e/d281-dome.png' })
+  // a wide one: Make on its framing, nothing queued by that; its words the sky's alone
+  await form.getByRole('button', { name: /A wide sky in Make/ }).click()
+  const makeCol = page.locator('[data-testid="world-make"]')
+  await expect(makeCol.locator('.w-framing button.active')).toHaveText('wide sky')
+  await makeCol.getByLabel('this picture only').fill('low rain clouds')
+  await page.screenshot({ path: 'node_modules/.e2e/d281-make.png' })
+  expect((await mine()).length).toBe(1)
+  await makeCol.getByRole('button', { name: /'s wide sky ▶/ }).click()
+  const cand = page.locator('[data-testid="anim-ref-candidates"] .anim-ref-cand[data-side="sky"]').first()
+  await expect(cand).toBeVisible({ timeout: 40_000 })
+  const job = (await mine()).find((j) => j.origin!.payload!.side === 'sky')!
+  expect([job.recipe.width, job.recipe.height, job.recipe.mentions?.length ?? 0, /low rain clouds\.$/.test(job.recipe.prompt_text!), /cottage|Moor/.test(job.recipe.prompt_text!)]).toEqual([1536, 640, 0, true, false])
+  const wide = (await cand.getAttribute('data-id'))!
+  await cand.getByRole('button', { name: 'Use as the sky' }).click()
+  await expect.poll(async () => (await ver()).pano?.sky_asset_id).toBe(wide)
+  expect((await sky())?.asset_id).toBe(dome)                                                                                // taken, not put on
+  await page.evaluate((id) => { location.hash = `#world/place/${id}/v1/clay/sky` }, place.id)
+  await form.getByRole('button', { name: 'As a wide band' }).click()
+  await expect.poll(async () => { const s = await sky(); return `${s?.kind} ${s?.asset_id} ${s?.horizon}` }).toBe(`band ${wide} 0.75`)
+  await form.getByRole('button', { name: 'Read its horizon' }).click()                                                      // the stand-in engine's picture is one flat colour
+  await expect(page.getByText(/No clear horizon in this picture/)).toBeVisible()
+  await form.locator('input[data-land="brightness"]').fill('0.6'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await sky())?.brightness).toBe(0.6)
+  expect((await ver()).pieces.length).toBe(1)
+  // its ends: the picture as All round's
+  await page.locator('[data-testid="sky-pictures"] .round-tile').and(page.locator(`[data-asset="${dome}"]`)).click()
+  await expect.poll(async () => (await ver()).pano?.sky_asset_id).toBe(dome)
+  await form.getByRole('button', { name: /Repaint its ends/ }).click()
+  await expect(page.locator('[data-testid="round-strip"]')).toHaveAttribute('data-heading', '180')
+  expect((await ver()).pano?.picture_asset_id).toBe(dome)
+  // off
+  await page.locator('[data-testid="world-clay-tabs"] button[data-tab="sky"]').click()
+  await form.getByRole('button', { name: 'Take the sky off' }).click()
+  await expect.poll(async () => (await ver()).pieces.length).toBe(0)
+})
+
 test("a place all round (D279): made from words with the settings shown, painted round a photograph whose lens is typed, dragged round and its band painted, turned, its depth read and stood, seen in 3D from its middle; each tool its own button, none starting another", async ({ page }) => {
   test.setTimeout(150_000)
   type Pano = { photo_asset_id: string | null; picture_asset_id: string | null; relief_asset_id: string | null; relief_from: string | null; piece_id: string | null; words: { prompt_text: string; seed: number }; around: { lens_deg: number | null }; seam: { band_at_deg: number; band_px: number }; stand: { eye_m: number } }

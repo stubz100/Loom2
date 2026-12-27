@@ -230,7 +230,7 @@ def _story(svc: Services, variant: str) -> dict:
     references = {"character": {"front": anim_ref_sentence("character", "front"), "back": anim_ref_sentence("character", "back"),
                                 "side": anim_ref_sentence("character", "side"),                        # D175
                                 "hand": anim_ref_sentence("character", "hand"), "feet": anim_ref_sentence("character", "feet")},   # RG1 (D187, D188)
-                  "prop": {"front": anim_ref_sentence("prop", "front")}, "place": {"front": anim_ref_sentence("place", "front")}}
+                  "prop": {"front": anim_ref_sentence("prop", "front")}, "place": {"front": anim_ref_sentence("place", "front"), "sky": anim_ref_sentence("place", "sky")}}   # D281
     spec = expand_spec(variant)
     if spec is None:
         return {"model_id": None, "label": None, "short": None, "health": "unavailable", "missing": [], "seconds": None, "presets": presets, "coverage": coverage,

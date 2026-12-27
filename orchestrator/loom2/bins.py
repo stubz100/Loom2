@@ -511,7 +511,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                      ("model", getattr(v, "shell_asset_id", None)), ("model", getattr(v, "model_asset_id", None)),
                      *[("set_picture", src.asset_id) for src in (v.place_set.sources if v.place_set is not None else [])],
                      *[("set_surface", s.asset_id) for s in (v.place_set.surfaces.values() if v.place_set is not None else [])],   # PW2a
-                     *([("panorama", v.pano.picture_asset_id), ("panorama", v.pano.relief_asset_id), ("panorama", v.pano.photo_asset_id)] if v.pano is not None else []),   # D279
+                     *([("panorama", v.pano.picture_asset_id), ("panorama", v.pano.relief_asset_id), ("panorama", v.pano.photo_asset_id), ("sky", v.pano.sky_asset_id)] if v.pano is not None else []),   # D279
                      *[("piece", x) for o in v.pieces for x in pictures_of(o)]]   # PW3
             for role, x in named:
                 if x == aid:

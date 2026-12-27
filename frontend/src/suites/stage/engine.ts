@@ -30,6 +30,7 @@ import { bindProxy, FACE_LANDMARKS, FEET_LANDMARKS, shellPoints, shellStance, ty
 import { depthMaterial, depthRangeFor, drawPose, maskColour, projectMarkers, toBlob, type Keypoint, type PassName, type WholeBody } from './passes'
 import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageStore'
 import { sizedExtent } from './meshSize'
+import { plainTurn, yawOf } from './turn'
 import { distToLine, drawingAt, onPlane, rounded, simplify, type Pt, type SketchLayer } from './sketch'
 import { disposeObject } from './gpu'
 
@@ -454,7 +455,7 @@ export class StageEngine {
     const hand = this.handOf(this.entries.get(id)!.doc)
     if (hand) { o.updateMatrix(); this.hooks.onTransformed(id, onHand(hand, o.matrix)); return }        // D129: a held thing moves on its hand
     const r = o.rotation
-    this.hooks.onTransformed(id, { pos: [o.position.x, o.position.y, o.position.z].map((v) => +v.toFixed(4)), rot: [deg(r.x), deg(r.y), deg(r.z)].map((v) => +v.toFixed(2)), scale: [o.scale.x, o.scale.y, o.scale.z].map((v) => +v.toFixed(4)) })
+    this.hooks.onTransformed(id, { pos: [o.position.x, o.position.y, o.position.z].map((v) => +v.toFixed(4)), rot: plainTurn([deg(r.x), deg(r.y), deg(r.z)]).map((v) => +v.toFixed(2)), scale: [o.scale.x, o.scale.y, o.scale.z].map((v) => +v.toFixed(4)) })
   }
 
   // ---- ST2: posing ----------------------------------------------------------------------------------------------------------------
@@ -995,7 +996,7 @@ export class StageEngine {
         m.position.set(0, -figureChain(figure.limbs, chain as Chain).b, 0); m.userData.ik = chain; m.renderOrder = 11; m.visible = false
         figure.joints[c.lower].add(m); pickers.push(m)
       }
-    } else if (o.sky) body = this.buildSky(o.sky, holder)                                           // PW4 (D276): before the sets
+    } else if (o.sky) body = this.buildSky(o.sky)                                           // PW4 (D276): before the sets
     else if (o.kind === 'set' && o.preset === 'image' && o.asset_id) body = this.buildImageSet(o)
     else if (o.kind === 'set' && o.preset === 'built' && o.place_set) body = this.buildPlaceSet(o.place_set)   // CW6: a place's set
     else if (o.kind === 'set' && o.preset === 'built') body = new THREE.Group() as THREE.Object3D                      // PW3 (D275): a place of pieces alone — they stand beside it (pieces.ts)
@@ -1484,7 +1485,7 @@ export class StageEngine {
   }
   /** PW4 (D276): a sky — drawn by direction, behind everything, whatever the camera's place; its turn is the object's. A backdrop: in the
    *  viewport and the beauty pass only, never picked nor measured. */
-  private buildSky(s: SkySpec, holder: THREE.Object3D): THREE.Object3D {
+  private buildSky(s: SkySpec): THREE.Object3D {
     const c = (v: string) => ({ value: new THREE.Color(v) }), rad1 = (v: number) => ({ value: rad(v) })
     const u = { map: { value: null as THREE.Texture | null }, kind: { value: s.kind === 'colours' || !s.asset_id ? 0 : s.kind === 'dome' ? 1 : 2 }, ready: { value: 0 }, top: c(s.top), hor: c(s.horizon_colour), below: c(s.below),
       yaw: { value: 0 }, span: rad1(s.span_deg), high: rad1(s.span_deg), horizon: { value: 1 - s.horizon }, edge: rad1(Math.max(0.01, s.blend_deg)), bright: { value: s.brightness }, haze: { value: s.haze ? 1 : 0 }, hazeC: c(s.haze_colour) }
@@ -1493,7 +1494,7 @@ export class StageEngine {
     geo.boundingBox = new THREE.Box3(); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1)
     const m = new THREE.Mesh(geo, mat)
     m.frustumCulled = false; m.renderOrder = -1000; m.raycast = () => undefined; m.userData.backdrop = true
-    m.onBeforeRender = () => { u.yaw.value = holder.rotation.y }
+    m.onBeforeRender = () => { u.yaw.value = yawOf(m.matrixWorld) }
     if (u.kind.value) this.track(this.texLoader.loadAsync(api.assetUrl(s.asset_id!)).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter
       if (s.kind === 'dome') t.wrapS = THREE.RepeatWrapping

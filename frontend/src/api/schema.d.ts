@@ -6063,6 +6063,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/story/skies/{asset_id}/horizon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sky Horizon
+         * @description D281: read from the picture's lightness, no model and no job — the value a wide sky is put on with.
+         */
+        get: operations["sky_horizon_story_skies__asset_id__horizon_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/story/voices": {
         parameters: {
             query?: never;
@@ -13248,6 +13268,14 @@ export interface components {
             path: "world/look" | "world/sketches" | "imports";
         };
         /**
+         * Horizon
+         * @description Where a picture's horizon is, from its top (0) to its bottom (1); null where none is found.
+         */
+        Horizon: {
+            /** Horizon */
+            horizon: number | null;
+        };
+        /**
          * I2I
          * @description Refine (10 §4): partial-denoise img2img over the visible composite, the active layer or the selection crop.
          *     Distilled Klein cannot partial-denoise (04 §4), so the model is Klein base or dev.
@@ -16364,7 +16392,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "words" | "around" | "seam" | "depth" | "lens";
+            step: "words" | "around" | "seam" | "sky" | "depth" | "lens";
         };
         /**
          * PanoDepth
@@ -16488,6 +16516,9 @@ export interface components {
             /** Picture Asset Id */
             picture_asset_id?: string | null;
             seam?: components["schemas"]["PanoRun-Input"] | null;
+            sky?: components["schemas"]["PanoRun-Input"] | null;
+            /** Sky Asset Id */
+            sky_asset_id?: string | null;
             stand?: components["schemas"]["PanoStand-Input"] | null;
             words?: components["schemas"]["PanoRun-Input"] | null;
         };
@@ -17235,6 +17266,9 @@ export interface components {
             /** Relief From */
             relief_from: string | null;
             seam: components["schemas"]["PanoRun-Output"];
+            sky: components["schemas"]["PanoRun-Output"];
+            /** Sky Asset Id */
+            sky_asset_id: string | null;
             stand: components["schemas"]["PanoStand-Output"];
             words: components["schemas"]["PanoRun-Output"];
         };
@@ -36303,6 +36337,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Shot"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sky_horizon_story_skies__asset_id__horizon_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Horizon"];
                 };
             };
             /** @description Validation Error */

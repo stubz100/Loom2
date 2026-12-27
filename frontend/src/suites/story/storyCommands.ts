@@ -1,10 +1,10 @@
 // 17 (D85): the Story suite's verbs — every one has a mouse home (the panel's buttons, the editor rows' tools, the Inspector, right-click
 // menus) per D32; Delete and the arrows are accelerators. SY1 adds the Cast tab's verbs (new profile, expand, add to the reference set, lock, copy, open).
-import { Globe, Crosshair, Mountain, RotateCw, Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, ArrowLeft, Box, Ruler, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitFork, ImageOff, ImagePlus, Link, ListChecks, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { CloudOff, CloudSun, Rainbow, Globe, Crosshair, Mountain, RotateCw, Footprints, Hand, ScanSearch, Paintbrush, RefreshCw, Eraser, CopyPlus, Hammer, Group, Ungroup, ArrowLeft, Box, Ruler, BookOpen, BookPlus, ChevronLeft, ChevronRight, Pencil, UserRoundPlus, Users, CircleHelp, Clapperboard, Copy, CornerDownRight, Film, FolderOpen, GitFork, ImageOff, ImagePlus, Link, ListChecks, Lock, Maximize, Mic, Palette, PersonStanding, Play, Plus, RotateCcw, Shapes, Sparkles, Square, Star, StickyNote, ToggleLeft, Trash2, Unlink, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { command, isEnabled, registerCommands, runCommand, sep, type Command, type MenuItem, type OnItem } from '../../frame/commands'
 import { nextOwed, readinessOf, type ReadyCell, type ReadyItem } from './castReady'
 import { linesToVoice } from './episodeVerbs'
-import { bandHere, panoOf, roundBusy, runRound, standRound, turnRound, whyNot } from './roundStore'
+import { bandHere, panoOf, roundBusy, runRound, skyOf, skyToRound, standRound, turnRound, whyNot } from './roundStore'
 import { goBack, useMakeFor } from '../../store/origin'
 import { bareNode, cellsOf, hasWork, nextStep, routeOf, staleFrom, type Cell, type Step } from './board'
 import { askConfirm, askConfirmCheck, askText, useSession } from '../../store/session'
@@ -45,6 +45,7 @@ const isPlace = () => profile()?.cls === 'place'
 const setBusy = () => { const p = profile(), v = version(); return !!p && !!v && setBusyFor(p.id, v.id) }   // JF4: one check, the foot's redo's too
 const roundWhy = (step: Parameters<typeof whyNot>[0] | 'band'): string | null => { const p = profile(), v = version(), s = useSession.getState()
   return p && v ? whyNot(step === 'band' ? 'turn' : step, v, s.capabilities, roundBusy(s.jobs, p.id, v.id)) : 'no place' }
+const skyPicture = () => panoOf(version(), useSession.getState().capabilities)?.sky_asset_id ?? null
 /** D279: the tools of a place all round, as World › Clay › All round offers them. */
 const ROUND = [
   { id: 'words', label: 'Make the picture ▶', icon: Sparkles, hint: 'the whole circle painted from the words, with the settings shown — a new picture beside the others', run: () => void runRound('words') },
@@ -461,6 +462,21 @@ const cmds: Command[] = [
   // D277, D279: a place all round — each step its own button in World › Clay › All round, none starting another
   ...ROUND.map((c) => ({ id: `cast.place.round.${c.id}`, scope: 'story' as const, label: c.label, icon: c.icon, hint: c.hint, placement: ['panel'] as ['panel'],
     when: () => isPlace() && !roundWhy(c.id), run: c.run })),
+  // D281: the place's sky — each its own button in World › Clay › Sky, none starting another
+  { id: 'cast.place.sky.make', scope: 'story', label: 'Make the sky ▶', icon: Sparkles, placement: ['panel'], when: () => isPlace() && !roundWhy('sky'), why: () => roundWhy('sky'),
+    hint: 'a picture all round painted from the words, with the settings shown — the sky\'s picture, not yet on the place', run: () => void runRound('sky') },
+  { id: 'cast.place.sky.wide', scope: 'story', label: 'A wide sky in Make ▸', icon: CloudSun, placement: ['panel'], when: () => isPlace() && openVersion(),
+    hint: 'Make on its wide sky framing: any image model, its words, size and settings yours; nothing is queued',
+    run: () => { void Promise.all([import('../../ui2/world/worldStore'), import('../../ui2/world/make'), import('../../ui2/world/refFraming')]).then(([w, m, f]) => { const p = profile(), v = version(); if (!p || !v) return
+      w.useWorld.getState().setMode('make'); m.enterMake('place', p.id, v.id); f.frameReference('place', 'sky') }) } },
+  { id: 'cast.place.sky.seam', scope: 'story', label: 'Repaint its ends in All round ▸', icon: Paintbrush, placement: ['panel'], when: () => isPlace() && openVersion() && !!skyPicture(),
+    hint: 'the picture as All round\'s, turned to where its two ends meet: paint the band there, then take the new picture as the sky',
+    run: () => void skyToRound().then((ok) => { const p = profile(); if (ok && p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, version()?.id, 'round')) }) },
+  { id: 'cast.place.sky.dome', scope: 'story', label: 'As a dome', icon: Globe, placement: ['panel'], when: () => isPlace() && openVersion() && !!skyPicture(), why: () => (skyPicture() ? null : 'make a picture first, or pick one'),
+    hint: 'the whole sphere, from a picture twice as wide as high; every scene that shows the place shows it', run: () => void import('./skyPiece').then((m) => m.putSky('dome')) },
+  { id: 'cast.place.sky.band', scope: 'story', label: 'As a wide band', icon: Rainbow, placement: ['panel'], when: () => isPlace() && openVersion() && !!skyPicture(), why: () => (skyPicture() ? null : 'make a picture first, or pick one'),
+    hint: 'a part of the circle, its edges fading into three colours; its width and horizon are values below', run: () => void import('./skyPiece').then((m) => m.putSky('band')) },
+  { id: 'cast.place.sky.off', scope: 'story', label: 'Take the sky off', icon: CloudOff, placement: ['panel'], when: () => isPlace() && openVersion() && !!skyOf(version()), hint: 'the place has no sky of its own; its pictures stay', run: () => void import('./skyPiece').then((m) => m.skyOff()) },
   { id: 'cast.place.round.open', scope: 'story', label: 'A picture all round ▸', icon: Globe, placement: ['panel'], when: () => isPlace(),
     hint: 'World › Clay › All round: the place as one picture all round — from words or round a photograph — then its depth, and the surface it stands as',
     run: () => { const p = profile(); if (p) void import('../../ui2/world/worldStore').then((m) => m.useWorld.getState().openClay(p.id, version()?.id, 'round')) } },

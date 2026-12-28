@@ -18,6 +18,7 @@ from ..models import registry
 from ..clips import ClipStore
 from ..loras import LoraRegistry, publish, unpublish
 from ..library import Library, LibraryStore, StaleLibrary
+from ..material import MaterialItem, shots_from
 from ..schemas import Deleted, VersionBin, ProfileAdded, LibraryChange, LibraryRemoved, Expanded, FlowOut, FlowProblems, LipsyncQueued, LoraRecordList, LoraRecordOut, NodeShot, ProfileList, SceneList, SceneOut, ShotCards, ShotList, ShotTemplateList, TrainQueued, TtsQueued, VoiceList, VoiceRecordOut
 from ..stages import PlaceSet, Pose, SetFace, StageObject, StageStore, encode_guide
 from ..shot_recipe import TEMPLATES, StampReader, Template, recipe_state, rerun_recipe, stale_plan, used_run
@@ -2846,11 +2847,6 @@ async def flow_shot_create(svc: Svc, body: ShotNodeCreate):
     return n.model_dump()
 
 
-class MaterialItem(BaseModel):
-    kind: Literal["image", "clip"]
-    id: str
-
-
 class ShotsFromBody(BaseModel):
     """D259 (proto04_UI UQ2, 04 §2.3): *Shots from these, in order* — one new shot per picture or clip, each in a scene of its own (as
     *New shot*), the picture its still or the clip its clip, marked as brought from the Bin."""
@@ -2871,35 +2867,6 @@ def _check_material(ws: Any, cat: Any, items: list[MaterialItem]) -> None:
             rec = cat.get(it.id)
             if rec is None or rec.trashed_at is not None or rec.kind != "image":
                 raise HTTPException(422, f"{it.id} is not a picture of the project")
-
-
-def route_end(store: Any) -> str | None:
-    """D259: the last node of the route from the Flow's Start (each node's first way out, as the storyboard walks it), None without a Start."""
-    g = store.flow_graph()
-    at, seen = g.start, set()
-    if not at:
-        return None
-    while at and at not in seen:
-        seen.add(at)
-        nxt = next((e.to for e in g.edges if e.from_ == at), None)
-        if nxt is None:
-            return at
-        at = nxt
-    return at
-
-
-def shots_from(ws: Any, items: list[MaterialItem], after: str | None) -> list[Any]:
-    """D259: each item a new shot after the one before (`make_shot`), its still or clip the item, used, marked "bin". With no `after` they
-    join the end of the route, so the storyboard shows and plays them."""
-    store = StoryStore(ws)
-    out, prev = [], after if after is not None else route_end(store)
-    for it in items:
-        n = store.make_shot("", after=prev)
-        if n.shot_id:
-            store.add_take(n.shot_id, "v1", it.kind, it.id, use=True, source="bin")
-        out.append(store.flow_node(n.id) or n)                              # the node as it is now (its shot holds the take)
-        prev = n.id
-    return out
 
 
 @router.post("/story/flow/shots/from", response_model=ShotsFromOut)

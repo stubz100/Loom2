@@ -39,6 +39,12 @@ Folder = Literal["all", "unprocessed", "today", "last_session", "images", "clips
 Sort = Literal["created_desc", "created_asc", "model", "size_desc"]                  # D122: no rating sort
 
 
+def film_picture(path: Path) -> Image.Image:
+    """D287: an imported film's own thumbnail — the picture it shows a second in (the first ones are often black)."""
+    from .film_clip import picture_at
+    return picture_at(path, 1.0)
+
+
 class AssetRecord(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)   # D38: present in every reply → required in the schema
     schema_version: int = ASSET_SCHEMA_VERSION
@@ -381,7 +387,8 @@ class Catalogue:
             if poster and poster.is_file():
                 src = poster
         try:
-            with (waveform_image(src) if rec.kind == "audio" else Image.open(src)) as im:          # CN2: an audio asset's thumbnail is its waveform
+            film = rec.kind == "video" and src == self.abs_path(rec)      # D287: an imported film, no master of its own
+            with (waveform_image(src) if rec.kind == "audio" else film_picture(src) if film else Image.open(src)) as im:          # CN2: an audio asset's thumbnail is its waveform
                 # B11: transparent sources (edit flattens) keep their alpha in WebP; opaque ones stay RGB (smaller)
                 im = im.convert("RGBA" if im.mode in ("RGBA", "LA") or "transparency" in im.info else "RGB")
                 for size in self.thumb_sizes:

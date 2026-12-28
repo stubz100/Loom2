@@ -17,6 +17,8 @@ import { navigate } from '../../frame/router'
 import { isTauri, pickFiles, revealPath } from '../../shell/tauri'
 import { askConfirm, askText, useSession } from '../../store/session'
 import { castTarget } from '../../suites/story/addToCast'
+import { isFilm } from '../forShot'
+import { useFilmClip } from './filmClipStore'
 import { useMeshSheet } from './MeshSheet'
 import { useStory } from '../../suites/story/storyStore'
 import type { OpenWith } from '../../frame/openWith'
@@ -183,9 +185,11 @@ registerCommands([
     run: () => { const it = selectedItem(); if (it) belongs(it.path)?.open() } },
   { id: 'bin.item.view', scope: 'bin', label: 'See it large', icon: Maximize2, keys: 'Space', placement: ['inspector', 'context'], when: () => !!selectedItem(),
     hint: 'over the grid — Ctrl+wheel zooms, a drag pans, ← → the next; Esc closes it. A double-click on a tile too', run: () => b().view(!b().viewing) },
-  { id: 'bin.item.frames', scope: 'bin', label: 'Open in Frames', icon: Film, placement: ['inspector', 'context'], when: () => selectedItem()?.asset.kind === 'video',   // FB6 (D222)
+  { id: 'bin.item.frames', scope: 'bin', label: 'Open in Frames', icon: Film, placement: ['inspector', 'context'], when: () => { const a = selectedItem()?.asset; return a?.kind === 'video' && !isFilm(a) },   // FB6 (D222)
     hint: 'the clip frame by frame on the Frames bench; written back as a clip beside it (a shot\'s take: a new take of the shot)',
     run: () => { const it = selectedItem(); if (it) void import('../frames/framesStore').then(async ({ useFrames }) => { if (await useFrames.getState().openOther({ source: 'bin_clip', asset_id: it.asset.id })) navigate({ suite: 'frames' }) }) } },
+  { id: 'bin.item.filmClip', scope: 'bin', label: 'Make a clip of it…', icon: Film, placement: ['inspector', 'context'], when: () => { const a = selectedItem()?.asset; return !!a && isFilm(a) },   // D287
+    hint: 'a stretch of the film as a clip: for the open shot, a new shot, or the Bin', run: () => { const it = selectedItem(); if (it) useFilmClip.getState().open(it.asset.id, 'bin') } },
   { id: 'bin.item.detach', scope: 'bin', label: 'Detach ↗', icon: ExternalLink, placement: ['inspector'], when: () => !!selectedItem(),
     hint: 'a second window that follows what the Bin selects — for another monitor (D155)', run: () => { void openDetached(b().selected) } },
   { id: 'bin.item.move', scope: 'bin', label: 'Move to…', icon: FolderInput, placement: ['inspector'], when: live,
@@ -199,7 +203,7 @@ registerCommands([
   { id: 'bin.item.rerun', scope: 'bin', label: 'Re-run (same seed)', icon: RotateCcw, keys: 'Ctrl+R', placement: ['inspector', 'context'], hint: 'its recipe again; the new one lands beside it',
     when: () => !inTrash() && !!selectedItem()?.asset.params?.recipe, run: () => again('rerun') },
   { id: 'bin.item.variations', scope: 'bin', label: 'Variations (new seeds)', icon: Shuffle, keys: 'V', placement: ['inspector', 'context'], hint: 'four more with new seeds, beside it',
-    when: () => !inTrash() && !!selectedItem()?.asset.params?.recipe, run: () => again('variations') },
+    when: () => !inTrash() && !!selectedItem()?.asset.params?.recipe && (selectedItem()!.asset.params!.recipe as { kind?: string }).kind !== 'film_clip', run: () => again('variations') },
   { id: 'bin.item.edit', scope: 'bin', label: 'Open in Edit', icon: Pencil, keys: 'E', placement: ['inspector', 'context'], when: () => !!picture(),
     hint: "in World's Edit: in its version when it is an entity's, else saved beside it", run: () => editWith() },
   { id: 'bin.item.selectSubject', scope: 'bin', label: 'Select subject…', icon: Eraser, placement: ['inspector', 'context'], when: () => !!picture(),

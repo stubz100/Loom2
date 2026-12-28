@@ -8076,6 +8076,10 @@ export interface components {
             };
             experimental?: components["schemas"]["ExperimentalCaps"] | null;
             facesim: components["schemas"]["FaceSimCaps"];
+            /** Film Clip */
+            film_clip?: {
+                [key: string]: unknown;
+            };
             i2v: components["schemas"]["I2vCaps"];
             instruct: components["schemas"]["InstructCaps"];
             /**

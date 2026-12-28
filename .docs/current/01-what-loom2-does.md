@@ -74,7 +74,8 @@ Draft offers these ways as tiles. A draft can hold several side by side; the aut
 | *Speaking* (experimental) | a still and a voiced line | a talking figure, one short window, English |
 | *Empty* | nothing | building the graph by hand |
 
-Two more ways: any clip in the Bin that loom2 made can be made a shot's clip, and **several shots in one pass** (Episode › *Make in one
+More ways: any clip in the Bin that loom2 made can be made a shot's clip; an imported film too — *Make a clip of it…*, or *For a shot ▸*, asks
+which stretch, the rate, the frame and the sound, and makes the open shot's clip, a new shot, or a clip in the Bin (D287); and **several shots in one pass** (Episode › *Make in one
 pass…*) makes neighbouring shots together from their keys and cuts them apart again.
 
 ### A finished shot

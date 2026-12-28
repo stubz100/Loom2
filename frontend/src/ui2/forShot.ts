@@ -7,6 +7,7 @@ import type { Asset, Shot, ShotVersion } from '../api/types'
 import type { MenuItem } from '../frame/commands'
 import { useSession } from '../store/session'
 import { useStory } from '../suites/story/storyStore'
+import { useFilmClip } from './bin/filmClipStore'
 
 const toast = (text: string, kind: 'info' | 'success' | 'error' = 'info') => useSession.getState().toast(text, kind)
 const fail = (what: string) => (e: unknown) => toast(`${what}: ${(e as ApiError).detail ?? String(e)}`, 'error')
@@ -14,6 +15,9 @@ const fail = (what: string) => (e: unknown) => toast(`${what}: ${(e as ApiError)
 /** A Bin video's clip of the project (one loom2 made has one; imported footage has none yet). */
 export const clipOf = (a: Pick<Asset, 'kind' | 'params'>): string | null =>
   a.kind === 'video' ? ((a.params as { clip_id?: string } | undefined)?.clip_id ?? null) : null
+
+/** D287: an imported film — no clip of the project yet; a stretch of it becomes one (`FilmClipSheet`). */
+export const isFilm = (a: Pick<Asset, 'kind' | 'params' | 'trashed_at'>): boolean => a.kind === 'video' && !a.trashed_at && !clipOf(a)
 
 /** The material a selection gives a shot, in order: pictures, and videos that are clips; anything else is left out. */
 export function material(assets: Pick<Asset, 'id' | 'kind' | 'params' | 'trashed_at'>[]): { kind: 'image' | 'clip'; id: string }[] {
@@ -87,6 +91,12 @@ const short = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 /** *For a shot ▸* for a selection of the Bin (one or several things): null when nothing in it can go to a shot. */
 export function forShotMenu(assets: Pick<Asset, 'id' | 'kind' | 'params' | 'trashed_at'>[]): MenuItem | null {
   const mat = material(assets)
+  if (assets.length === 1 && isFilm(assets[0])) {                          // D287: the sheet first (which stretch, how); what it is for is picked here
+    const o = openShot(), film = assets[0]
+    const sheet = (use: 'shot' | 'new') => () => useFilmClip.getState().open(film.id, use)
+    return { label: 'For a shot', items: [...(o ? [{ label: `The clip of ${short(o.shot.name)}…`, run: sheet('shot') }] : []),
+      { label: o ? `A new shot from it, after ${short(o.shot.name)}…` : 'A new shot from it…', run: sheet('new') }] }
+  }
   if (!mat.length) return null
   const items: MenuItem[] = []
   const open = openShot()

@@ -21194,3 +21194,20 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Not done: feet do not roll to a slope across their way, no lean into a climb, a figure on a parent plays level.
 - Server 1298, Vitest 1118 (4 opt-in ones skipped), browser 164 of 164 in four groups, build, lint, audits, CSP clean. No model ran. The author's look owed.
 - Next: an imported film clip as a shot's clip.
+
+## 2026-12-28 15:37 — An imported film as a shot's clip (D287)
+
+- The fourth of the small things owed. A job of its own on the processor, `film_clip` (`film_clip.py`): the stretch, the rate (the film's speed stays), the
+  frame (its own, filled, whole with bars), the sound; the clip goes to the open shot, a new shot or the Bin beside the film. One sheet, from *For a shot ▸*,
+  *Make a clip of it…*, and the drawer's double-click; the ends set on its player or typed.
+- Measured on a drawn 1920×1080 film, 30 to 24 frames a second: 144 frames in 3.3 s (23 ms each), 1.5 bytes a pixel on the disk; half a second from 5 s in, 0.4 s.
+- Found on the way: an h264 of loom2's own named no colour matrix and was written as BT.601, which players read as BT.709 from 720 lines on — 200, 40, 60 was
+  shown as 213, 56, 58 in Edge. HD proxies and draft movies are BT.709 now, and say so (199, 40, 61). The clips' frames were never touched by it; proxies
+  written before stay as they are.
+- Seen on the pictures and mended: an imported film had a broken tile (it has a thumbnail now); a shot with a clip and no draft showed an empty Draft.
+- Not done: several films at once; high-dynamic-range films are not tone-mapped. Only drawn films were read: no camera's or telephone's film yet (the turn a
+  telephone writes is tested on a made-up frame).
+- Server 1311 of 1311, browser 165 of 165 in four groups; Vitest 1122 with one failure of this work's own (the menu check could not read two commands named in
+  one expression), written out, then 1123 with 4 opt-in ones skipped. After that fix the browser set was not run whole again: the film's, the drawer's and the
+  Trash's scenarios, passed. Build, lint, audits, CSP clean. No model ran. The author's look owed.
+- Next: a picture made by another node of the draft in *Clip from references*.

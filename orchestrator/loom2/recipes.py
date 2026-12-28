@@ -842,6 +842,30 @@ class FramesWords(BaseModel):
     seeds: list[int] = Field(default_factory=lambda: [0])
 
 
+class FilmClip(BaseModel):
+    """D287: an imported film as a clip of the project — the frames between two times at a rate and a size, a master of their own, with the
+    film's sound. The processor's work: no model, no engine (`film_clip.py`)."""
+    kind: Literal["film_clip"] = "film_clip"
+    asset_id: str
+    start_s: float = Field(0.0, ge=0.0, le=36000.0, description="Where in the film the clip starts.", json_schema_extra=p("from", step=0.1, unit="s"))
+    end_s: float = Field(0.0, ge=0.0, le=36000.0, description="Where in the film it ends. 0: at the film's end.", json_schema_extra=p("to", step=0.1, unit="s"))
+    fps: int = Field(24, ge=1, le=60, description="The clip's frames a second. The film's speed stays: at each moment the picture the film shows then "
+                     "— a frame twice where the film has fewer, left out where it has more. 24 is what an episode plays at.", json_schema_extra=p("rate", step=1, unit="fps"))
+    size: Literal["own", "fill", "fit"] = Field("own", description="The clip's frame.", json_schema_extra=p("frame", choices={
+        "own": ("the film's", "its own size, nothing cut"), "fill": ("filled", "the size below, what stands over its edges cut off"),
+        "fit": ("whole", "the size below, the whole picture in it, black bars where it is another shape")}))
+    w: int = Field(1920, ge=64, le=4096, description="The frame's width when it is not the film's own.", json_schema_extra=p("width", step=2, unit="px"))
+    h: int = Field(1080, ge=64, le=4096, description="The frame's height when it is not the film's own.", json_schema_extra=p("height", step=2, unit="px"))
+    sound: bool = Field(True, description="The film's sound with the clip.", json_schema_extra=p("sound"))
+    seeds: list[int] = Field(default_factory=lambda: [0])
+
+    @model_validator(mode="after")
+    def _stretch(self) -> "FilmClip":
+        if self.end_s and self.end_s <= self.start_s:
+            raise ValueError(f"the clip ends at {self.end_s:g} s, before it starts at {self.start_s:g} s")
+        return self
+
+
 LayerPassPreset = Literal["cleanup", "creative", "face", "lipsync", "detail", "repair", "widen"]   # D206 (PO3): Detail; D207 (PO4a): Repair; D224 (PO4b): Widen
 
 
@@ -985,9 +1009,9 @@ class EnhanceWords(BaseModel):
     max_tokens: int = Field(512, ge=64, le=1024)  # E68h: 160–280 words came back; the node stops on its own before this
 
 
-Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords],
+Recipe = Annotated[Union[T2I, I2I, Inpaint, Upscale, Segment, I2V, Reangle, Instruct, Render, StageShot, ImageToMesh, FrameSides, ImageToSet, Panorama, TrainLora, TTS, Keypoints, MatteSequence, AssembleFinal, CompRender, LayerPass, EnhanceWords, FramesOpen, FramesWords, FilmClip],
                    Field(discriminator="kind")]
-AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords
+AnyRecipe = T2I | I2I | Inpaint | Upscale | Segment | I2V | Reangle | Instruct | Render | StageShot | ImageToMesh | FrameSides | ImageToSet | Panorama | TrainLora | TTS | Keypoints | MatteSequence | AssembleFinal | CompRender | LayerPass | EnhanceWords | FramesOpen | FramesWords | FilmClip
 
 
 class RecipeEnvelope(BaseModel):
@@ -1031,7 +1055,7 @@ def warm_group(recipe: AnyRecipe, variant: str = "full") -> str:
         return stage_model_id(recipe, variant)     # ST3: the model the Stage method runs in this build
     if isinstance(recipe, Segment):
         return segment_model_id(recipe)            # K5: SAM 3 for points / text / box
-    if isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen, FramesWords)):
+    if isinstance(recipe, (Render, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip)):
         return "cpu"                               # P17: the draft render never touches the engine; D111: nor the final's assembly
     if isinstance(recipe, TrainLora):
         return "trainer"                           # LT2: the engine is stopped for it; no weights of the engine's stay warm

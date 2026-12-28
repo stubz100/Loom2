@@ -68,3 +68,15 @@
 .bp-audio { display: inline-flex; align-items: center; justify-content: center; color: var(--fg2); }
 .bp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg2); }
 .bp-more { align-self: flex-start; font-size: 11px; padding: 2px 4px; }
+
+/* D287: Make a clip of it… — an imported film's stretch */
+.modal.ask.film-sheet { width: 540px; }
+.film-sheet .film-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px; }
+.film-sheet video { width: 100%; max-height: 38vh; background: var(--bg0); border-radius: var(--radius); }
+.film-range { position: relative; height: 6px; border-radius: 3px; background: var(--bg3); }
+.film-range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+.film-ends { display: flex; flex-wrap: wrap; gap: 6px; }
+.film-use { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; font-size: 12px; }
+.film-use > span:first-child { color: var(--fg3); }
+.film-use .segmented { flex-wrap: wrap; min-width: 0; }
+.film-sheet .film-why { flex: 1; align-self: center; font-size: 12px; color: var(--fg2); }

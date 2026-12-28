@@ -13,6 +13,7 @@ import { ErrorBoundary } from '../frame/ErrorBoundary'
 import { HelpOverlay } from '../frame/HelpOverlay'
 import { ModelsSheet } from '../frame/ModelsSheet'
 import { CopyShotsSheet } from './shots/CopyShotsSheet'
+import { FilmClipSheet } from './bin/FilmClipSheet'
 import { MeshSheet } from './bin/MeshSheet'
 import { SetImageSheet } from '../suites/stage/SetImageSheet'
 import { ProjectDialog } from '../frame/ProjectDialog'
@@ -98,6 +99,7 @@ export function Shell() {
       <AngleSheet />{/* B2a (D82): New angle… from the Bin */}
       <CopyShotsSheet />{/* RS7d (D225): Copy to other shots… */}
       <MultishotSheet />{/* KY5 (D251): Make in one pass… from Episode's Finals */}
+      <FilmClipSheet />{/* D287: Make a clip of it… of an imported film */}
       <MeshSheet />{/* RS9 (A13): the Bin's Make a 3D prop… */}
       <SetImageSheet onMake={(a, b) => void import('../suites/stage/stageStore').then((m) => m.useStage.getState().makeImageSet(a, b))} />{/* RS9 (A18) */}
       <AskDialog />

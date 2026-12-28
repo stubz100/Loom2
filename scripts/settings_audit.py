@@ -25,7 +25,7 @@ from pydantic import BaseModel  # noqa: E402
 from loom2 import config, recipes  # noqa: E402
 
 # the code path that runs jobs (recipe fields must be read here)
-JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "mentions.py", "edit_ai.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py"]
+JOB_CODE = ["queue.py", "engine/pipeline.py", "engine/finishers.py", "engine/graphs.py", "engine/client.py", "engine/supervisor.py", "trainer.py", "loras.py", "voices.py", "film_clip.py", "mentions.py", "edit_ai.py", "matting.py", "poisson.py", "tone.py", "maskops.py", "clips.py", "mentions.py", "frames_bench.py", "panorama.py"]
 
 # /capabilities keys → what they parameterise ("recipe:Model.field", "settings:field") or None for informational keys
 CAPABILITIES: dict[str, list[str] | None] = {
@@ -49,6 +49,7 @@ CAPABILITIES: dict[str, list[str] | None] = {
     "instruct": ["recipe:Instruct.model_id", "recipe:Instruct.source", "recipe:Instruct.max_pixels"],   # D151: the AI tab's edit by instruction — the model, what it edits, the engine size
     "stage": ["recipe:StageShot.method", "recipe:StageShot.passes", "recipe:StageShot.refs", "recipe:StageShot.te_id", "recipe:I2V.guide"],   # P13 ST3 / ST4: the Shot tab's methods, passes and the clip's guide
     "set": ["recipe:ImageToSet.model_id", "recipe:I2V.model_id", "recipe:I2V.preset"],   # RS2b: the set's run forms' tiles (the fit's model, the loop's models and presets)
+    "film_clip": ["recipe:FilmClip.start_s", "recipe:FilmClip.end_s", "recipe:FilmClip.fps"],   # D287: the most frames a clip holds
     "panorama": ["recipe:Panorama.model_id"],              # D279: a place all round — its models, each step's default and settings
     "mesh": ["recipe:ImageToMesh.model_id", "recipe:ImageToMesh.resolution", "recipe:ImageToMesh.faces"],   # P18 (D84): image → mesh props
     "keypoints": ["recipe:Keypoints.model_id"],          # D232: the body fit's model tiles
@@ -110,7 +111,7 @@ RECEIVERS: dict[str, tuple[tuple[str, ...], list[str] | None]] = {
     "SubjectShot": (("shot",), ["story.py"]),                       # D93 (B4): story.compose_sheet reads the linked card's per-shot words
     # D45: matting.params_from copies the fields by name (getattr) into matting.RefineParams; the kernels read them there
     "RefineEdge": (("params", "self"), ["matting.py"]),
-    "TtsItem": (("it",), ["voices.py", "engine/pipeline.py"]),      # CN2: `for it in recipe.items`
+    "TtsItem": (("it",), ["voices.py", "film_clip.py", "engine/pipeline.py"]),      # CN2: `for it in recipe.items`
     "ExtendFrom": (("ext",), ["queue.py"]),                        # D88 XE: `ext = recipe.extend_from` in _check_extend
     "AnimateChain": (("chain",), None),                             # D111 (PS5c): `chain = recipe.chain` in the Wan Animate graph and prepare_i2v
     "PassStep": (("step",), None),                                  # D118 (AE4c): `step = recipe.step` in prepare_face_pass, build_face_pass and the face finisher

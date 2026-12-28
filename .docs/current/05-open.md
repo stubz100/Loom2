@@ -1,13 +1,12 @@
 # 05 · What is open
 
-As of 2026-12-28, after D286. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after D287. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: small things owed
 
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
-- An imported film clip as a shot's clip. Today only clips loom2 made can be one; an imported clip can go into Post and the cut.
 - A picture made by another node of the draft as one of *Clip from references*' pictures. Today they are picked from the Bin or World.
 
 ## To decide

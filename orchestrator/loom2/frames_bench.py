@@ -1314,7 +1314,7 @@ def clip_of_asset(ws: Any, asset_id: str) -> Any:
     cid = (rec.params or {}).get("clip_id")
     c = cs.get(cid) if cid else next((x for x in cs.list() if x.asset_id == asset_id), None)
     if c is None:
-        raise ValueError("that video has no frames of loom2's own (a clip's master) to open")
+        raise ValueError("that is a film, not a clip yet — Make a clip of it… (its right-click in the Bin) reads its frames")
     return c
 
 

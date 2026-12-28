@@ -3384,6 +3384,11 @@
           "facesim": {
             "$ref": "#/components/schemas/FaceSimCaps"
           },
+          "film_clip": {
+            "additionalProperties": true,
+            "title": "Film Clip",
+            "type": "object"
+          },
           "i2v": {
             "$ref": "#/components/schemas/I2vCaps"
           },

@@ -5,6 +5,7 @@
 // set, their bench and the line-up — is World's Clay mode (ui2/world/WorldClay.tsx); the Library's Figures / Props / Sets are gone.
 import { Clapperboard, Film } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { api } from '../../api/client'
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { DraftCentre, DraftFoot, DraftProperties, DraftStack } from './DraftView'
 import { StarterTiles } from './StarterTiles'
@@ -300,6 +301,14 @@ function NoShotOpen() {
   )
 }
 
+/** D287: a shot with no draft shows the clip it has (brought from the Bin, an imported film's), so Draft is not empty for it. */
+function NoDraft() {
+  const clip = useStory((st) => st.shotVersion()?.clip_id ?? null)
+  if (!clip) return <div className="w-empty">No draft yet — start it from a tile on the left</div>
+  return <div className="d-own-clip"><video key={clip} src={api.fileUrl(`/clips/${clip}/proxy.mp4`)} controls loop muted data-testid="shot-clip" />
+    <small>The shot's clip — no draft yet</small></div>
+}
+
 /** K3b (D210, proto03 13): Draft — the stack and its foot in the left column, the viewer over the node editor in the centre. */
 function DraftBench() {
   const gid = useDraftOfShot()
@@ -313,7 +322,7 @@ function DraftBench() {
     <section className="w-left" data-testid="clay-shot"><ShotBenchHeader />
       <div className="w-panel">{gid ? <DraftStack /> : <StarterTiles testId="draft-none" />}</div>
       {gid && <DraftFoot />}</section>
-    <section className="w-centre">{gid ? <DraftCentre /> : <div className="w-empty">No draft yet — start it from a tile on the left</div>}</section>
+    <section className="w-centre">{gid ? <DraftCentre /> : <NoDraft />}</section>
     {gid ? <DraftProperties place="clay.draft" tabs={[{ id: 'shot', body: <ShotProps /> }, takesTab, ...finalTab]} /> : <Properties place="clay.draft" tabs={[{ id: 'node', body: <Pane testId="draft-inspector" /> }, { id: 'shot', body: <ShotProps /> }, takesTab, ...finalTab]} />}{/* K3c: the picked node's settings, from their declarations; K9a: Properties */}
   </>
 }

@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Locator } from '@playwright/test'
 import { api, appUrl, binTiles, centre, contextChoose, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
 
@@ -8725,4 +8726,63 @@ test("figures on uneven ground (D286): a scatter's figures go up a slope as they
   await page.locator('.ctx-menu button', { hasText: "Follow the ground's shape" }).click()
   await expect.poll(async () => (await over(24)).own).toBeLessThan(-0.15)
   expect((await over(24)).crowd.every((h) => Math.abs(h) < 0.15)).toBe(true)
+})
+
+test("an imported film as a shot's clip (D287): For a shot ▸ The clip of … on a film opens its sheet; From here and To here set the stretch on the player, the line says what it will be, the job makes the clip the shot's own with its sound; from the Bin the same sheet makes a new shot in a frame of its own", async ({ page }) => {
+  test.setTimeout(90_000)
+  type V = { clip_id: string | null; takes: { kind: string; id: string; source: string }[] }
+  type S = { id: string; name: string; versions: V[] }
+  type C = { frames: number; fps: number; w: number; h: number; sound_path: string | null; asset_id: string }
+  const film = (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: [fileURLToPath(new URL('quay.mp4', import.meta.url))], suite: 'import' })).items[0].id
+  const node = await api<{ id: string; shot_id: string }>('POST', '/story/flow/shots', { title: 'Quay', scene: 'new' })
+  await page.goto(`${appUrl()}#clay/shot/${node.shot_id}/draft`)
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
+  await page.locator('.dock .dock-tabs button', { hasText: 'Bin' }).click()
+  await drawerHome(page, 'imports')
+  await thumbsLoaded(page, 1, `.dock .bin-grid .w-tile[data-id="${film}"] img`)                          // a film has a picture of its own
+  await page.locator(`.dock .bin-grid .w-tile[data-id="${film}"]`).click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub', { hasText: 'For a shot' }).hover()
+  await page.locator('.ctx-menu .ctx-menu button.item', { hasText: /^The clip of / }).click()
+  const sheet = page.locator('[data-testid="film-sheet"]')
+  await expect(sheet.locator('.film-name')).toHaveText('A clip of quay.mp4')
+  const cost = sheet.locator('.run-cost')
+  await expect(cost).toContainText('96 frames · 4.0 s · 640×360')                                       // all of it, before anything is set
+  const player = sheet.locator('[data-testid="film-player"]')
+  const seek = (s: number) => player.evaluate((el: HTMLVideoElement, t) => new Promise<void>((r) => { el.addEventListener('seeked', () => r(), { once: true }); el.currentTime = t }), s)
+  await seek(1); await sheet.locator('[data-testid="film-from"]').click()
+  await seek(3); await sheet.locator('[data-testid="film-to"]').click()
+  await expect(cost).toContainText('48 frames · 2.0 s')
+  await expect(sheet.locator('.film-use button.active')).toHaveText(/^the clip of /)
+  await page.screenshot({ path: 'node_modules/.e2e/film-sheet.png' })
+  await sheet.locator('[data-testid="film-go"]').click()
+  await expect(sheet).toHaveCount(0)
+  const shot = () => api<S>('GET', `/story/shots/${node.shot_id}`)
+  await expect.poll(async () => (await shot()).versions[0].clip_id, { timeout: 30_000 }).toBeTruthy()
+  const v = (await shot()).versions[0]
+  expect(v.takes.at(-1)).toMatchObject({ kind: 'clip', id: v.clip_id, source: 'bin' })
+  const clip = await api<C>('GET', `/clips/${v.clip_id}`)
+  expect([clip.frames, clip.fps, clip.w, clip.h, !!clip.sound_path]).toEqual([48, 24, 640, 360, true])
+  await expect(page.locator('.toast', { hasText: 'The clip of quay.mp4 is ready' })).toBeVisible()
+  await expect(page.locator('[data-testid="shot-clip"]')).toHaveAttribute('src', new RegExp(v.clip_id!))         // no draft: Draft shows the clip the shot has
+  await page.screenshot({ path: 'node_modules/.e2e/film-shot.png' })
+  // the Bin's own way: a new shot of it, in a frame of another shape
+  const before = new Set((await api<{ items: S[] }>('GET', '/story/shots')).items.map((s) => s.id))
+  await page.locator('nav.tabs button.tab', { hasText: 'Bin' }).click()
+  await openHome(page, 'imports')
+  await contextChoose(page, page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${film}"]`), 'Make a clip of it…')
+  await expect(sheet.locator('[data-field="w"]')).toHaveCount(0)                                        // the film's own frame: no size to set
+  await sheet.locator('[data-field="size"] button', { hasText: 'whole' }).click()
+  for (const [k, n] of [['w', '480'], ['h', '480'], ['end_s', '1']] as const) { const f = sheet.locator(`[data-field="${k}"] input`); await f.fill(n); await f.press('Enter') }
+  await sheet.locator('[data-field="sound"] button').click()
+  await expect(cost).toContainText('24 frames · 1.0 s · 480×480')
+  await sheet.locator('.film-use button', { hasText: 'a new shot' }).click()
+  await page.screenshot({ path: 'node_modules/.e2e/film-new.png' })
+  await sheet.locator('[data-testid="film-go"]').click()
+  let made: S | undefined
+  await expect.poll(async () => { made = (await api<{ items: S[] }>('GET', '/story/shots')).items.find((s) => !before.has(s.id)); return made?.versions[0].clip_id }, { timeout: 30_000 }).toBeTruthy()
+  const second = await api<C>('GET', `/clips/${made!.versions[0].clip_id}`)
+  expect([second.frames, second.w, second.h, second.sound_path]).toEqual([24, 480, 480, null])
+  await page.locator('.toast', { hasText: 'The clip of quay.mp4 is ready' }).last().locator('button', { hasText: 'Open the shot' }).click()
+  await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
+  await expect(page).toHaveURL(new RegExp(made!.id))
 })

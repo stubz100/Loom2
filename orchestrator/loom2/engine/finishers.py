@@ -24,13 +24,13 @@ import numpy as np
 from PIL import Image
 
 from .. import matting, native, preset_icons, set_things
-from ..clips import ClipStore, compute_identity
+from ..clips import ClipStore, compute_identity, name_colours
 from ..documents import GroupLayer, RasterLayer
 from ..edit_ai import RegionPlan, assemble_layer, combine_selection, dilate, mask_from_engine, plan_region
 from ..fsio import StateError, new_id
 from ..models import registry
 from ..origin import JobOrigin
-from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
+from ..recipes import I2I, I2V, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, TrainLora, Upscale, node_folder, stage_model_id
 from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
@@ -1928,6 +1928,9 @@ async def run_cpu(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> bool:
     if isinstance(recipe, FramesWords):                               # FB5 (E82): a line's words placed for the Frames bench's lip-sync lane
         from ..frames_bench import run_words
         return await run_words(job, recipe, q)
+    if isinstance(recipe, FilmClip):                                  # D287: an imported film's stretch as a clip
+        from ..film_clip import run_film_clip
+        return await run_film_clip(job, recipe, q)
     if isinstance(recipe, TrainLora):                                 # LT2: ai-toolkit in its venv, the engine stopped by the queue
         from ..trainer import run_train
         return await run_train(job, recipe, q)
@@ -2376,6 +2379,7 @@ async def run_movie(job: JobRecord, recipe: Render, q: JobQueue) -> bool:
             vs = container.add_stream("libx264", rate=tl.fps)
             vs.width, vs.height, vs.pix_fmt = W, H, "yuv420p"
             vs.options = {"crf": "18", "preset": "medium"}
+            colours = name_colours(vs, H)                                 # D287: an HD movie names its colours as players read them
             ast = None
             if placed:
                 ast = container.add_stream("aac", rate=MOVIE_SR)
@@ -2388,7 +2392,7 @@ async def run_movie(job: JobRecord, recipe: Render, q: JobQueue) -> bool:
                 arr = frame_at(f)
                 if f == 0:
                     Image.fromarray(arr).save(first_png)
-                for pkt in vs.encode(av.VideoFrame.from_ndarray(arr, format="rgb24")):
+                for pkt in vs.encode(av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p", **colours)):
                     container.mux(pkt)
             for pkt in vs.encode():
                 container.mux(pkt)

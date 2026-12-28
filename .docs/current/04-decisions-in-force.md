@@ -9,7 +9,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | --- | --- |
 | **Every setting in reach** (D269, after D197, D221, D233) | nothing is baked in, and no chain of models hides under one button |
 | **Tools, not solutions** (D269, D221) | no templates, no one-click scenes; a model's fault gets a tool to correct it, not words tuned to one case |
-| **More than one way to a result** (D259, D260) | a shot may start from words, a picture, a clip, a drawing, keys or a 3D scene |
+| **More than one way to a result** (D259, D260, D287) | a shot may start from words, a picture, a clip, an imported film, a drawing, keys or a 3D scene |
 | **Mouse first** (D19, D32) | every action can be clicked; keys are shortcuts, and can be changed (D72) |
 | **One job on the graphics card at a time** (D97) | no exceptions without a decision |
 | **Local only** | the cloud study was shelved |

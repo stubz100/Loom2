@@ -62,6 +62,20 @@ class ClipRecord(BaseModel):
 _LOCK = threading.RLock()                          # review K86: clip.json's read-modify-writes (identity, extract, the FaceSim side task) take turns
 
 
+HD_LINES = 720
+
+
+def name_colours(stream: Any, h: int) -> dict[str, str]:
+    """D287: the colour matrix an h264 of ours is written with. Players read a film that names none as BT.709 from 720 lines on and BT.601 below;
+    ours was always written as BT.601, so an HD clip's proxy showed shifted colours (200, 40, 60 as 213, 56, 58). HD: written as BT.709 and
+    named so. Returns what `VideoFrame.reformat` takes; below HD nothing changes."""
+    if h < HD_LINES:
+        return {}
+    c = stream.codec_context
+    c.colorspace = c.color_primaries = c.color_trc = c.color_range = 1       # BT.709, limited range
+    return {"dst_colorspace": "ITU709"}
+
+
 class ClipStore:
     def __init__(self, ws: Workspace) -> None:
         self.ws = ws
@@ -167,6 +181,7 @@ class ClipStore:
             stream = container.add_stream("libx264", rate=rec.fps)
             stream.width, stream.height, stream.pix_fmt = w, h, "yuv420p"
             stream.options = {"crf": str(crf), "preset": "medium", "g": str(gop), "keyint_min": str(gop), "sc_threshold": "0"}
+            colours = name_colours(stream, h)
             astream, data, sr = None, None, 0
             layout = "mono"
             if audio is not None and Path(audio).is_file():               # D88 XL: the line, AAC, cut to the clip's length (both streams before any packet)
@@ -182,7 +197,7 @@ class ClipStore:
             for i in range(rec.frames):
                 with Image.open(self.frame_path(rec.id, i)) as im:
                     arr = np.ascontiguousarray(np.asarray(im.convert("RGB"))[:h, :w])
-                for pkt in stream.encode(av.VideoFrame.from_ndarray(arr, format="rgb24")):
+                for pkt in stream.encode(av.VideoFrame.from_ndarray(arr, format="rgb24").reformat(format="yuv420p", **colours)):
                     container.mux(pkt)
             for pkt in stream.encode():
                 container.mux(pkt)

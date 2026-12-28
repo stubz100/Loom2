@@ -50,6 +50,7 @@ SURFACE: dict[str, list[str]] = {
     "LayerPass": ["suites/animate/compositionStore.ts", "suites/animate/FinalEditor.tsx"],
     "MatteSequence": ["suites/stage/finalShot.ts", "suites/stage/FinalPanel.tsx"],   # RS6g: the layer's matte fields
     "EnhanceWords": ["frame/enhanceWords.ts"],                                    # D201: the words field's Enhance words button
+    "FilmClip": ["ui2/bin/filmClip.ts"],                                    # D287: an imported film as a clip
     "FramesOpen": ["ui2/frames/framesStore.ts"],
     "FramesWords": ["ui2/frames/framesStore.ts"],                                 # FB5: a laid line's words placed for the lip-sync lane                                  # FB0 (D222): the Frames bench opens the stack at a layer
     "Keypoints": ["suites/stage/FitRunForm.tsx", "suites/stage/benchState.ts"],   # D232: the body fit's run form; D234: Read the hands closer (crop_px)

@@ -294,6 +294,7 @@ const SURFACE_LABEL: Record<string, string> = {
   body_fit: 'The body fit', anim_ref: 'A reference make', character_shell: 'The shell', prop_model: 'The 3D model', set_fit: 'The set fit',
   set_fill: 'A set fill',
   panorama: 'The picture all round', panorama_depth: 'Its depth', panorama_lens: "The photograph's lens",   // D279
+  film_clip: 'The clip of a film',                                      // D287
   prop_sides: 'The framing',                                            // D282
   final_plate: 'The plate', final_layer: "A layer's performance",
   enhance_words: 'The enhanced words',                                  // D201

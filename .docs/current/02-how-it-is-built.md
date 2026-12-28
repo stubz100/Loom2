@@ -97,9 +97,9 @@ The installers hold only the window; the rest comes from a prepared checkout (D1
 | When | Command (Python is `orchestrator/.venv/Scripts/python.exe`) | Time |
 | --- | --- | --- |
 | while working | `scripts/tests_fast.py everyday` | about 30 s |
-| before a commit | `scripts/tests_fast.py server` (1298 tests) | about 1 min |
-| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (164 scenarios, the whole app against a stand-in engine) | about 5 min |
-| before a commit | `scripts/tests_fast.py unit` (1118 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
+| before a commit | `scripts/tests_fast.py server` (1311 tests) | about 1 min |
+| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (165 scenarios, the whole app against a stand-in engine) | about 5 min |
+| before a commit | `scripts/tests_fast.py unit` (1123 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
 | before a release | `npm run test:e2e`: the same scenarios one after another, on the graphics card | about 14 min |
 
 None of these runs a model. A model path is done only after a **rig run** on the real card, written in the journal. Rig runs use a copy of a

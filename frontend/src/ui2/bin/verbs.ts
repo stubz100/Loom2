@@ -10,7 +10,8 @@ import { askText, useSession } from '../../store/session'
 import { addToCastMenu, madeFor } from '../../suites/story/addToCast'
 import { castPropMenu } from '../../suites/story/castProp'
 import { profilesForMentions } from '../../suites/story/storyStore'
-import { clipOf, giveToShot, keyPicture, material, openShot, shotsFrom } from '../forShot'
+import { clipOf, giveToShot, isFilm, keyPicture, material, openShot, shotsFrom } from '../forShot'
+import { useFilmClip } from './filmClipStore'
 import { pendingPicture, SURFACE_PICK, takePicture } from '../../suites/stage/surfacePick'
 
 /** A verb of where you are: a menu entry that is also the double-click; a pick names one by `id` (session.ui.pick). */
@@ -33,6 +34,7 @@ function onStage(kind: 'plane' | 'set' | 'mesh', id: string): void {
 export function verbsHere(a: Asset, suite: string): Verb[] {
   if (a.trashed_at) return []
   const open = openShot(), name = open?.shot.name ?? ''
+  if (isFilm(a)) return [{ id: 'film.clip', label: open ? `A stretch of it as the clip of ${name}…` : 'Make a clip of it…', run: () => useFilmClip.getState().open(a.id, open ? 'shot' : 'bin') }]   // D287
   if (a.kind === 'video') {
     const clip = clipOf(a)
     return open && clip ? [{ id: 'shot.clip', label: `The clip of ${name}`, run: () => void giveToShot(open.shot.id, open.version.id, 'clip', clip, name) }] : []   // D259
@@ -55,6 +57,7 @@ export function verbsHere(a: Asset, suite: string): Verb[] {
 export function pickVerbs(a: Asset): Verb[] {
   const face = !a.trashed_at ? pendingPicture(a.kind) : null             // PW2a (D273): a face's picture (surfacePick.ts)
   const surface: Verb[] = face ? [{ id: SURFACE_PICK, label: face, run: () => takePicture(a.id) }] : []
+  if (isFilm(a)) return [{ id: 'shot.new', label: 'A new shot from it…', run: () => useFilmClip.getState().open(a.id, 'new') }, ...surface]
   const m = material([a])[0]
   if (!m) return surface
   const open = openShot()

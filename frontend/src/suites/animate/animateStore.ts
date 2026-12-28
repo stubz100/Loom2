@@ -364,6 +364,13 @@ export const useAnimate = create<AnimateState>()(
             return
           }
           const c = r.items.find((x) => x.id === d.clip_id)
+          const p = (o?.payload ?? {}) as { shot_id?: string; left_in_bin?: string }
+          if (c?.params?.film) {                                            // D287: an imported film's stretch — its shot, or the Bin
+            const shot = p.left_in_bin ? undefined : p.shot_id
+            s.toast(p.left_in_bin ? `The clip of ${c.prompt} is in the Bin: ${p.left_in_bin}` : `The clip of ${c.prompt} is ready`, p.left_in_bin ? 'info' : 'success',
+              shot ? { label: 'Open the shot', run: () => void import('../../ui2/clay/clayStore').then((m) => m.useClay.getState().openShot(shot, 'draft')) } : undefined)
+            return
+          }
           s.toast(`Clip ready${c ? ` — seed ${c.seed}` : ''}`, 'success', { label: 'Play', run: () => {
             navigate({ suite: 'animate' }); get().select(d.clip_id); get().togglePlay(true)
           } })

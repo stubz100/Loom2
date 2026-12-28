@@ -35,6 +35,7 @@ ALLOW: dict[str, str] = {
     "LayerPass.model_id": "RS6f — one model per pass, picked by the route (Clean up: Wan 2.2's low-noise expert; Creative: LTX-2.3 with its depth IC-LoRA; Face / Lip-sync: Wan Animate); the Passes form says which",
     "LayerPass.seeds": "RS6f — the Passes form's `seed` (one run, one seed; none: the layer's) — the route's PassBody.seed sets it",
     "FramesOpen.seeds": "FB0 — a render has no seed: the queue's batch seam",
+    "FilmClip.seeds": "D287 — a film is read as it is: the queue's batch seam",
     "FramesWords.seeds": "FB5 — the aligner draws nothing: the queue's batch seam",
     "LayerPass.frames": "K4c (proto03 14) — the Post graph's frames (a node's input), set by the node, not a setting",
     "LayerPass.rate": "K4c — the frames' own rate, set by the node from its input",

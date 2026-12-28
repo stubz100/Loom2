@@ -21211,3 +21211,14 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   one expression), written out, then 1123 with 4 opt-in ones skipped. After that fix the browser set was not run whole again: the film's, the drawer's and the
   Trash's scenarios, passed. Build, lint, audits, CSP clean. No model ran. The author's look owed.
 - Next: a picture made by another node of the draft in *Clip from references*.
+
+## 2026-12-28 18:48 — proto05: a new version, storyboard first, answered by the author (D288–D292)
+
+- The author, the same day: "I get lost very early on when I'm trying to create something." A study in `.docs/proto05`: a review of the app from an empty project towards a first storyboard
+  picture (on the stand-in engine), three rooms in place of eight tabs, the features kept and left out, a plan in seven waves, mock-ups. Then BQ1–BQ10 answered, and the study revised.
+- What the answers changed: the *panel* with a clay behind each became free *sketches* and the few *keyframes* kept from them; pictures of any shape with a 16:9 *framing*; clay on demand; the Bin,
+  the node editors and *Layered* stay; `open` dropped; licence ticks taken as given until the alpha. A dictionary (08) and a page on consistency (09).
+- Consistency, read again from old runs, nothing new measured: FLUX.2 dev kept both faces in 6 of 6 and the sides in 4 of 6 (10-17 18:03), over the grey clay it drew five people for three (11-04
+  13:56); Klein over the clay kept the arrangement in 10 of 10 (10-12 16:59). No way keeps both yet, so the trial T2 compares five, one of them new: the clay in its own colours as the guide.
+- No code changed, no model ran, no GPU job.
+- Next: wave 1, the storyboard, with T2 beside it, on the author's word.

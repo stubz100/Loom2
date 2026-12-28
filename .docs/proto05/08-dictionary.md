@@ -1,0 +1,86 @@
+<!-- markdownlint-disable MD013 -->
+# 08 · The dictionary
+
+What each word means in the new version, on screen, in tooltips and in these documents. The author asked for it (2026-12-28). **One word for one thing, one
+thing for one word.** A test refuses the retired words in labels ([03 §1](03-the-rooms.md), rule 7).
+
+Three words are the author's own, taken from how they describe the work: *keyframe*, *basis*, *Bin*.
+
+## 1. Pictures and the story
+
+| Word | Means | Not |
+| --- | --- | --- |
+| **Picture** | any still image, of any shape and size, with its layers | |
+| **Sketch** | a picture that is not on the board. Made fast, many of them, most never used. It owes nothing: no name, no home | a rough drawing only: a finished picture is a sketch too, until it is kept |
+| **Keyframe** | a picture **kept for the story**. It has a place on the board, a framing, what happens, its lines, and how long it holds | a mark on an animation track: that is a *key* |
+| **Keep** / **Take off** | a sketch becomes a keyframe / goes back to being a sketch. Nothing is lost either way | |
+| **Framing** | the part of a keyframe's picture that the film shows, always in the project's format (16:9). Moved and sized by hand | the picture itself, which keeps its own shape |
+| **Board** | the keyframes in the order of the story | |
+| **Chapter** | a named run of keyframes on the board | |
+| **Line** | words spoken in a keyframe, and who speaks them | |
+
+## 2. The cast, and what keeps it the same
+
+| Word | Means | Not |
+| --- | --- | --- |
+| **Cast** | the characters, props and places of the project | |
+| **Character · Prop · Place** | what is alive and moves · a thing · the background only (the author's rule, D271) | |
+| **Version** | one state of a member of the cast: *Mara, raincoat* | |
+| **Look** | the style of the whole board: words, a picture, LoRA files, a colour grade | the appearance of one character |
+| **Basis** | the few **accurate pictures** a member of the cast is drawn from. Chosen by hand | every picture the member is in |
+| **Guide** | a picture made from the clay that tells the model where things stand | |
+| **Side by side** | one member cut out of every keyframe they are in, in a row | |
+| **Redo** | make one member again inside its outline; the rest of the keyframe stays | |
+
+## 3. Clay
+
+| Word | Means | Not |
+| --- | --- | --- |
+| **Clay** | everything in 3D | a step everybody goes through |
+| **Body · Model · Set** | the clay of a character · of a prop · of a place. Together: *clay assets* | |
+| **Arrangement** | one camera, and where everybody stands and how, for one keyframe. It does not move | |
+
+## 4. Movement and film
+
+| Word | Means | Not |
+| --- | --- | --- |
+| **Shot** | one or more neighbouring keyframes with time | |
+| **Key** | a mark on a track: at this moment, this value | a picture |
+| **Track** | one line of the timeline: a camera, a figure, the clip, a finishing step | |
+| **Motion** | a recorded or drawn movement of a figure, such as a walk | |
+| **Clip** | moving pictures made for a shot, by a model or from a film | |
+| **Take** | one result of making a clip. Takes are kept, one is used | a result of making a picture: that is a sketch |
+| **Finishing** | tracks above the clip that change it: face, detail, lip-sync, colour | |
+| **Frame** | one single image of a clip | a storyboard picture; the *framing* |
+| **Frame fix** | a repair on one frame or a few | |
+| **Episode** | the shots in order with sound: the film | |
+| **Strip** | one piece on the Episode's timeline | |
+
+## 5. Around it
+
+| Word | Means |
+| --- | --- |
+| **Room** | Storyboard, Shot, Episode |
+| **Bin** | everything the project holds, in one place: pictures, clips, sounds, models |
+| **Make** | run a model. The button always shows the model and the time |
+| **Queue** | what waits for the graphics card, one job at a time |
+
+## 6. Words that go
+
+| Retired | Say instead |
+| --- | --- |
+| panel, still, frame (for a picture), shot key, storyboard card | keyframe |
+| try, scrap, candidate, variation, idea | sketch |
+| hero, reference, role, reference set | basis |
+| entity, profile, asset (on screen) | the thing's own name, or *member of the cast* |
+| stage, scene, blocking | clay, arrangement |
+| clay pass, depth pass, guide video | guide |
+| shell | body |
+| draft, composition, final, output | clip, take, finishing |
+| performance, process, Post, Frames | finishing, frame fix |
+| World, Flow | Storyboard, Cast |
+
+Inside the code and the files on disk the old names stay where changing them would only cost time. The dictionary is for what a person reads.
+
+**Two words to watch.** Other programs, EffectCraft and FilmCraft among them, say *keyframe* for a mark on a track. Here that is always a *key*. And today's app uses *Sketches* for a
+page and for a drawing over the 3D scene; the drawing is called *drawing* from now on.

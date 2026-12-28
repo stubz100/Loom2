@@ -2,19 +2,26 @@
 
 As of 2026-12-28, after D287. When something here is done, it leaves this page and its result goes into 01–04.
 
-## Next: small things owed
+## Next: the new version
+
+**Storyboard first** (D288–D292): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). First wave 1, the storyboard, and beside it the trial T2 on
+consistency; then a stop, so that the author can make six keyframes. Today's version gets repairs only.
+
+**For the alpha:** licence ticks ask again, and whether an `open` build is wanted (D290).
+
+## Small things owed
 
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
-- A picture made by another node of the draft as one of *Clip from references*' pictures. Today they are picked from the Bin or World.
+- A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 
 ## To decide
 
 | | When |
 | --- | --- |
 | Kits: ready sets of things for a place. Put off by the author until the World waves were done (D273) | after the list above |
-| MoGe-2 in the `open` build, after its licence changed ([03](03-models.md)) | not urgent; `full` is not affected |
+| MoGe-2 in the `open` build, after its licence changed ([03](03-models.md)) | only if `open` comes back (D290) |
 | Blender exchange, and workspaces the author can arrange (proto03's K10 and K11) | optional |
 
 ## Waiting on the author

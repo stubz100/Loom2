@@ -1,6 +1,6 @@
 # 05 · What is open
 
-As of 2026-12-28, after D283. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after D284. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: small things owed
 
@@ -24,12 +24,6 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 
 - **A walk through the app by hand** since the workflow review. Best after the World tools, so it is done once.
 - **A look at** the shell bench and its racks, and at a scene's groups and fingers (D230–D240); at the clips of H3 from keys and from references (KY6, KY7).
-
-## Known, not mended
-
-- Since 2026-10-29 the viewport's own frame renderer and depth range are not registered: a comment in `StageParts.tsx` swallows them, so guides, finals and the
-  animatic draw through the hidden second engine (`headless.ts`). What they draw is right; it holds the scene's models twice. Mending it changes what draws every
-  final, so it needs a run of its own.
 
 ## Known, not explained
 

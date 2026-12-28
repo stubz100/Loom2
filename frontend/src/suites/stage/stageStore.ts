@@ -274,7 +274,7 @@ interface StageState {
   shotPreviewError: string | null
   rendering: boolean
   shots: Asset[]                                            // this stage's stage-shot results, newest first
-  passRenderer: ((cam: StageCamera, w: number, h: number) => Promise<RenderedPasses>) | null   // the mounted viewport registers it
+  passRenderer: ((cam: StageCamera, w: number, h: number) => Promise<RenderedPasses>) | null   // headless.ts registers it, and the three below (D284)
   setShot: (patch: Partial<ShotState>) => void
   /** RS6j: the model the Still runs — the card's, else the method's measured default. */
   stillModel: () => string | null
@@ -312,8 +312,8 @@ interface StageState {
   clipMethod: ClipMethod
   shotStart: string | null                                  // the shot (a stage-shot image) the clip starts from
   rendered: { done: number; total: number } | null         // sequence progress
-  sequenceRenderer: SequenceRenderer | null                 // the mounted viewport registers it
-  depthRanger: DepthRanger | null                           // D167: so does it
+  sequenceRenderer: SequenceRenderer | null                 // headless.ts registers it (D284)
+  depthRanger: DepthRanger | null                           // D167
   plateProjector: PlateProjector | null                     // D111 (PS5b): registered with the sequence renderer
   keys: () => Keyframes
   keyedFrames: () => number[]

@@ -65,6 +65,7 @@ JS = """(async () => { try {
   }
   st().setRange(0, 72); st().setFrame(0)
   await new Promise((r) => setTimeout(r, 2500))
+  ;(await import('/src/suites/stage/headless.ts')).ensureHeadless()   // D284
   const doc = st().current, R = st().sequenceRenderer
   const out = {}
   for (const [id] of %FIGS%) {

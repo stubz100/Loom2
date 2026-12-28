@@ -19,7 +19,6 @@ import { CHAINS, eulerDeg, figureChain, solveTwoBone, type Chain } from './ik'
 import { aimHead, chainOf, holdPins, type Pins } from './motion/contact'
 import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from './motion/contacts'
 import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { groundGeometry, pathGeometry, type SkySpec } from './ground'
 import { onPatches, triangles } from './shapeParts'
 import { BOX_FACES, boxFaceSize, castShown, surfaceMaterial, surfaceOf, type Surface } from './surface'
@@ -33,6 +32,7 @@ import type { RenderedPasses, Tool, Transform, TrailEnd, View } from './stageSto
 import { sizedExtent } from './meshSize'
 import { plainTurn, yawOf } from './turn'
 import { distToLine, drawingAt, onPlane, rounded, simplify, type Pt, type SketchLayer } from './sketch'
+import { freeSharedGlbs, sharedGlb } from './glbCache'
 import { disposeObject } from './gpu'
 
 /** D240: a finger joint's picker, metres in the world (a knuckle is ≈ 2 cm across). */
@@ -226,9 +226,12 @@ export class StageEngine {
    *  viewport freed the engine under a Record or a Render sequence: the shells never attached, the wrong frames uploaded. */
   private busy = 0
   private disposeAfter = false
+  private turn: Promise<unknown> = Promise.resolve()
+  /** One render at a time: two that shared the scene between their frames (a still asked for during a final) would draw each other's. */
   private async working<T>(run: () => Promise<T>): Promise<T> {
-    this.busy++
-    try { return await run() } finally { this.busy--; if (!this.busy && this.disposeAfter) this.dispose() }
+    const mine = this.busy++ ? this.turn.then(run) : (async () => run())()
+    this.turn = mine.catch(() => undefined)
+    try { return await mine } finally { this.busy--; if (!this.busy && this.disposeAfter) this.dispose() }
   }
   /** The engine's end — deferred while a render runs on it (review K62): the viewport stops drawing now, the GPU goes when the render ends. */
   dispose(): void {
@@ -238,7 +241,7 @@ export class StageEngine {
   }
   private release(): void {
     this.disposed = true
-    this.freeGlbs()
+    freeSharedGlbs(this)
     this.stop()
     this.gizmo.dispose(); this.orbit.dispose()
     disposeObject(this.scene)                                                            // V82: textures too, the shared materials with them
@@ -1085,10 +1088,9 @@ export class StageEngine {
     stub.position.set(0, 0.01, -3)
     group.add(stub)
     const id = o.id
-    this.track(new GLTFLoader().loadAsync(api.assetUrl(o.asset_id!)).then((gltf) => {
+    this.track(this.glb(o.asset_id!).then((model) => {
       const e = this.entries.get(id)
-      if (!e || e.body !== group || this.disposed) { disposeObject(gltf.scene); return }   // V78
-      const model = gltf.scene
+      if (!e || e.body !== group || this.disposed) return
       model.position.y = lift
       const surfaces: THREE.Mesh[] = []
       model.traverse((m) => {
@@ -1454,28 +1456,9 @@ export class StageEngine {
     })
     return g
   }
-  /** PW4 (D276): a 3D model of the Bin, parsed once — each thing that shows it gets a clone sharing its geometry and materials (a Repeat's
-   *  copies, a scatter's trees), which only the engine's end frees. */
-  private glbs = new Map<string, Promise<THREE.Object3D>>()
-  private glb(assetId: string): Promise<THREE.Object3D> {
-    let p = this.glbs.get(assetId)
-    if (!p) {
-      p = new GLTFLoader().loadAsync(api.assetUrl(assetId)).then((g) => {
-        g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = true; for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.userData.shared = true })
-        return g.scene
-      })
-      p.catch(() => this.glbs.delete(assetId))                                         // a failed load is tried again
-      this.glbs.set(assetId, p)
-    }
-    return p.then((scene) => cloneSkinned(scene))
-  }
-  private freeGlbs(): void {
-    for (const p of this.glbs.values()) void p.then((scene) => {
-      scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.userData.shared = false; for (const x of Array.isArray(m.material) ? m.material : [m.material]) x.userData.shared = false })
-      disposeObject(scene)
-    }).catch(() => undefined)
-    this.glbs.clear()
-  }
+  /** PW4 (D276): a 3D model of the Bin, parsed once for every engine (glbCache.ts) — each thing that shows it gets a clone sharing its
+   *  geometry and materials (a Repeat's copies, a scatter's trees). */
+  private glb(assetId: string): Promise<THREE.Object3D> { return sharedGlb(this, assetId) }
   /** PW4 (D276): a ground — its shape (ground.ts) in what its surface shows, and its paths lying on it, each in its own. */
   private buildGround(o: StageObject): THREE.Object3D {
     const g = new THREE.Group(), s = o.ground!, [w, k, d] = o.transform.scale
@@ -1627,7 +1610,7 @@ export class StageEngine {
    *  Lambert — image planes become grey cards, D81), depth (linear disparity around the subject), normals, the object-ID masks (a flat
    *  colour per object, the legend returned) and the pose (every figure's COCO-18 in OpenPose colours). Helpers, pickers and the gizmo
    *  stay out; hidden objects too. The viewport's own renderer and state are untouched. */
-  renderPasses(cam: StageCamera, w: number, h: number, frame?: number): Promise<RenderedPasses> { return this.working(() => this.passesNow(cam, w, h, frame ?? this.viewFrame)) }   // review K62
+  renderPasses(cam: StageCamera, w: number, h: number, doc: StageDoc, frame: number): Promise<RenderedPasses> { return this.working(() => { this.sync(doc); return this.passesNow(cam, w, h, frame) }) }   // review K62
   private async passesNow(cam: StageCamera, w: number, h: number, frame: number): Promise<RenderedPasses> {
     await this.settled()                                                            // SC3e: no stand-in in a pass
     const r = this.passRenderer(w, h)

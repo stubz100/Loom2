@@ -103,6 +103,7 @@ function devHook(): Record<string, unknown> {
     bindFigure: (id: string, pid: string | null, v?: string | null) => st().bindFigure(id, pid, v ?? null), select: (id: string | null) => st().select(id),   // D93 (C8)
     selectCamera: (id: string | null) => st().selectCamera(id),   // D119 (SC1)
     apply: (f: (d: StageDoc) => StageDoc, label: string) => st().apply(f, label),   // D283: a scene laid out as a scenario needs it, and its beauty frame
+    renderers: async () => { (await import('./headless')).ensureHeadless(); const { passRenderer, sequenceRenderer, depthRanger } = useStage.getState(); return { passRenderer, sequenceRenderer, depthRanger } },   // D284
     beauty: async (w: number, h: number) => { (await import('./headless')).ensureHeadless(); const d = st().current, cam = st().activeCamera(), r = useStage.getState().sequenceRenderer; return d && cam && r ? (await r([{ cam, doc: d }], w, h, 'beauty', d)).blobs[0] : null },
     applyPose: (id: string, preset: string) => st().applyPose(id, preset), keyObject: (id: string) => st().keyObject(id) }   // E85: keys posed by the spike's driver
   return w.__loom2Stage
@@ -1636,8 +1637,6 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     engineRef.current = engine
     viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which); viewport.drawnModel = (id) => engine.drawnModel(id)
     viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
-    useStage.setState({ passRenderer: (cam, w, h) => { const s = st(); if (s.current) engine.sync(sampleDoc(s.current, s.frame)); return engine.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // U5: the document at the playhead, its blocks evaluated sequenceRenderer: (fr, w, h, kind, restore, on, depth) => engine.renderSequence(fr, w, h, kind, restore, on, depth), depthRanger: (fr, restore) => engine.depthRangeOf(fr, restore),
-      plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => engine.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage) })   // ST3 / ST4, D111; D132: coverage
     viewport.handPreset = (id, side, preset) => engine.handPreset(id, side, preset)                                   // CA1
     viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
     if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240
@@ -1647,7 +1646,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
     ro.observe(host)
     engine.start()
-    return () => { ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }); useStage.setState({ passRenderer: null, sequenceRenderer: null, depthRanger: null, plateProjector: null }) }
+    return () => { ro.disconnect(); engine.dispose(); canvas.remove(); engineRef.current = null; viewport.centre = undefined; viewport.freePose = undefined; viewport.freeTo = undefined; viewport.frame = undefined; viewport.handPreset = undefined; viewport.snapshot = undefined; useStage.setState({ worldOf: null }) }
   }, [])
   useEffect(() => { const e = engineRef.current; if (!e) return; if (active) e.start(); else e.stop() }, [active])
   const frame = useStage((s) => s.frame)

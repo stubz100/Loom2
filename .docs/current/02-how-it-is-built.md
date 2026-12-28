@@ -48,6 +48,10 @@ The full map is in [orchestrator/AGENTS.md](../../orchestrator/AGENTS.md).
 | `frontend/src/frame/` | what every place shares: commands, menus, keys, drags, Properties, run forms, the queue |
 | `frontend/src/api/` | types generated from the orchestrator, never written by hand (D38) |
 
+**Clay's 3D scene has two engines** (`suites/stage/engine.ts`, D284): the view's, which the author turns and edits, and a hidden one (`headless.ts`) that draws every
+still, guide, final, plate and animatic, so the view is never taken for a render. They share the loaded 3D models (`glbCache.ts`); the hidden one ends after a
+minute without work.
+
 Some old names live on in the code: the `generate` suite is World's *Make*, `stage` is Clay's *Scene*, `shots` is Story, `final` is Post,
 `catalogue` is the Bin.
 
@@ -94,8 +98,8 @@ The installers hold only the window; the rest comes from a prepared checkout (D1
 | --- | --- | --- |
 | while working | `scripts/tests_fast.py everyday` | about 30 s |
 | before a commit | `scripts/tests_fast.py server` (1297 tests) | about 1 min |
-| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (161 scenarios, the whole app against a stand-in engine) | about 5 min |
-| before a commit | `scripts/tests_fast.py unit` (1102 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
+| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (162 scenarios, the whole app against a stand-in engine) | about 5 min |
+| before a commit | `scripts/tests_fast.py unit` (1106 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
 | before a release | `npm run test:e2e`: the same scenarios one after another, on the graphics card | about 14 min |
 
 None of these runs a model. A model path is done only after a **rig run** on the real card, written in the journal. Rig runs use a copy of a

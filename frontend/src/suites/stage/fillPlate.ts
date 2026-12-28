@@ -102,6 +102,7 @@ async function upload(blob: Blob): Promise<string> {
 interface Made { colours: Uint8ClampedArray[][]; covers: Uint8ClampedArray[][]; selves: Uint8ClampedArray[] }
 /** The stack's keyframes projected into the frames: per layer its colour (unless only probing) and coverage; each frame's own coverage. */
 async function project(frames: Frame[], idx: number[], w: number, h: number, stack: { asset: string; frame: number }[], restore: StageDoc, colour: boolean, own = true): Promise<Made> {
+  if (!st().plateProjector) (await import('./headless')).ensureHeadless()
   const project = st().plateProjector
   if (!project) throw new Error('the stage is not ready to render')
   const sel = idx.map((i) => frames[i])

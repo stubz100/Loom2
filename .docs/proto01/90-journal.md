@@ -21149,3 +21149,19 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   hidden second engine. What they draw is right. Written down in 05-open.
 - Server 1297, Vitest 1102, browser 161 of 161 in four groups, build, lint, audits, CSP clean.
 - Next: a path's points dragged in the view.
+
+## 2026-12-28 14:32 — Renders have an engine of their own, on purpose (D284)
+
+- The author asked what the hidden second engine is, and to mend it before going on ("yes, fix before we go further"). It is Clay's own engine run a second time
+  (D95), nothing of EffectCraft's. A comment of 017faf00 (2026-10-29) had cut the view's registration, so guides, finals and the animatic went to it by accident.
+- **Measured first** (Edge on the graphics card, loom2's own drawing, no model; four real 3D models of 20–27 MB and a figure, 1024×576, 24 frames a pass): depth,
+  pose, clay, beauty and proxy mask from both engines, three frames of each compared: no value differs, the keypoints are the same. 33–42 ms a frame in either. The hidden one's first frame
+  466 ms, its copies 52 MB of script memory (decoded pictures are not in that number).
+- **The way changed by that:** the view drawing the frames again, as first told to the author, would take the view from them for every render. So all renders go to
+  the hidden engine, the plate and the stills too, and the waste goes: a model is read once for all engines (`glbCache.ts`), first frame 246 ms (a second one 229),
+  about 1 MB; it is made by the first render and ends after a minute without one; one render at a time, so a still asked for during a final takes its turn.
+  Told to the author wrongly before and corrected: the copy did not lie on the graphics card between renders.
+- Not shared: a character's body and shell are bound in each engine; surfaces' pictures are read by each.
+- `ca1b_skeleton_check.py` asked the view for the renderer; it asks `headless.ts` now, not run.
+- Server 1297, Vitest 1106, browser 162 of 162 in four groups, build, lint, audits, CSP clean.
+- Next: a path's points dragged in the view.

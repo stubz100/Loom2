@@ -8586,3 +8586,37 @@ test("a picture cast onto a 3D model and a ground (D283): what the camera sees t
   // kept with the scene
   await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === 'obj_bare' && o.surfaces.all?.model_asset_id === bare)), { timeout: 10_000 }).toBe(true)
 })
+
+test("renders for a job leave Clay's view alone (D284): a guide drawn while the view stands at its frame, the 3D model read once for both, a still asked for meanwhile right, and a render with Clay closed", async ({ page }) => {
+  const file = join(tmpdir(), `loom2-e2e-two-${Date.now().toString(36)}.glb`)
+  writeFileSync(file, panelsGlb([{ w: 0.8, y: [0, 1.4], z: 0 }], true))
+  const mesh = (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: [file] })).items[0].id
+  let reads = 0
+  page.on('request', (r) => { if (r.method() === 'GET' && r.url().includes(`/assets/${mesh}/file`)) reads++ })
+  await clayShot(page, `Two ${Date.now().toString(36)}`)
+  type Doc = { objects: object[]; cameras: { id: string }[]; active_camera: string; range: { start: number; end: number } }
+  type Blobs = { blobs: Blob[] }
+  type Hook = { state: () => { current: Doc; frame: number }; apply: (f: (d: Doc) => Doc, label: string) => void; meshes: () => { loaded: string[] }; worldOf: (id: string) => { pos: number[] } | null
+    renderers: () => Promise<{ sequenceRenderer: (f: object[], w: number, h: number, kind: string, restore: Doc) => Promise<Blobs>; passRenderer: (cam: object, w: number, h: number) => Promise<{ blobs: { clay: Blob } }> }> }
+  await page.evaluate((mesh) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.apply((d) => ({ ...d, range: { start: 0, end: 11 }, objects: [{ id: 'obj_two', name: 'Panel', kind: 'mesh', preset: null, asset_id: mesh, parent: null, parent_joint: null,
+    locked: false, visible: true, colour_id: 0, surfaces: {}, pieces: [], transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] } }],
+    cameras: d.cameras.map((c, i) => (i ? c : { ...c, pos: [0, 0.7, 5], target: [0, 0.7, 0], roll: 0, focal_mm: 35, sensor_mm: 36 })), active_camera: d.cameras[0].id }), 'the scene'), mesh)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.meshes().loaded.length)).toBe(1)
+  const out = await page.evaluate(async () => {
+    const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage, d = s.state().current, cam = d.cameras[0], r = await s.renderers()
+    const at = (x: number): Doc => ({ ...d, objects: d.objects.map((o) => ({ ...o, transform: { pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] } })) })
+    const text = async (b: Blob) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].join()
+    const frames = Array.from({ length: 12 }, (_, i) => ({ cam, doc: at(i * 0.15 - 0.8) }))                               // the panel walks across
+    const alone = await text((await r.passRenderer(cam, 160, 90)).blobs.clay), walk = await Promise.all((await r.sequenceRenderer(frames, 160, 90, 'clay', d)).blobs.map(text))
+    const seen = new Set<string>(); let going = true
+    const watch = (async () => { while (going) { seen.add(JSON.stringify(s.worldOf('obj_two'))); await new Promise((ok) => setTimeout(ok, 0)) } })()
+    const [again, still] = await Promise.all([r.sequenceRenderer(frames, 160, 90, 'clay', d), r.passRenderer(cam, 160, 90)])
+    going = false; await watch
+    return { places: seen.size, still: (await text(still.blobs.clay)) === alone, same: JSON.stringify(await Promise.all(again.blobs.map(text))) === JSON.stringify(walk), different: new Set(walk).size }
+  })
+  expect(out).toEqual({ places: 1, still: true, same: true, different: 12 })                                               // the view never moved; each render its own frames
+  expect(reads).toBe(1)
+  await page.locator('nav.tabs button.tab', { hasText: 'Bin' }).click()                                                    // no Clay on screen
+  await expect(page.locator('canvas.stage-canvas:visible')).toHaveCount(0)
+  expect(await page.evaluate(async () => { const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage, r = await s.renderers(); return (await r.passRenderer(s.state().current.cameras[0], 160, 90)).blobs.clay.size })).toBeGreaterThan(200)
+})

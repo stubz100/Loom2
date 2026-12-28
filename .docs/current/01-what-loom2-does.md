@@ -68,6 +68,7 @@ Draft offers these ways as tiles. A draft can hold several side by side; the aut
 | *From a still* | any picture | a picture that should move |
 | *From a sketch* | strokes over the scene | drawing what happens |
 | *From keys* | several pictures, each at its moment | exact poses, on LTX-2.3, LTX-2.5 or H3; also with the clay's depth between them (LTX-2.3) |
+| *From references* | up to nine pictures of who and what it shows, named in the words | a character in a place without a scene or a still; the clip starts on none of the pictures (H3, `full` only) |
 | *Layered* | the scene split into layers | each figure performed on its own, then put together |
 | *Speaking* (experimental) | a still and a voiced line | a talking figure, one short window, English |
 | *Empty* | nothing | building the graph by hand |

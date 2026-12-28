@@ -89,5 +89,9 @@ Recipes are pydantic models in `orchestrator/loom2/recipes.py`; weights in `orch
 - D278: `recipes.beat_strength = false` says a model holds a picture in full (H3); `geometry.long_note` is what a clip longer than `frames` was
   measured to do. *Picture to clip*'s plan says both, with the size, frames and rate that run (`kinds.clip_told`), and a clip whose length would
   snap down past its last key takes the next length up (`kinds.clip_frames`).
+- D278 (KY7): `recipes.references = 9` makes a spec a reference model (`registry.reference_specs()`): it is in no *Picture to clip* list, runs `I2V`
+  with `references` and no `start_asset`, and compiles to `MiniMaxH3ReferenceToVideo` with the pictures whole (no crop). The words count them
+  (`<Picture 1>` …); `kinds.reference_words` tells the named ones the words do not call. A clip is handed on at the rate and size it was made
+  (`kinds._clip_made`), not as asked.
 - A size or frame count off the grid is snapped **down** by default (D65 `size_policy`, D18): 950 × 540 runs at 944 × 528; `snap_up` or
   `error` (a 422 naming the field and the two values allowed) on request.

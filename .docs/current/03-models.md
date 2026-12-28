@@ -32,10 +32,17 @@ the automatic checks. Licences are read for use in the EU (D17).
 | **LTX-2.3** | the clip on the clay's depth (*One pass*); from keys | LTX community | full |
 | **LTX-2.5** | from keys; several shots in one pass; *Detail* in Post | LTX community | full |
 | **MiniMax H3** | from a still, first and last frame, or keys (each held in full, no strength), with sound | MiniMax community, for the author as a private individual (D192); offered once ticked in Settings › Licences | full |
+| MiniMax H3 references | *From references*: a clip of what up to nine pictures show, with sound | the same | full |
 
 Clips from keys, measured on the same three shots: LTX-2.3 132–161 s, LTX-2.5 325–389 s, H3 204–253 s
 ([proto04_keys 09](../proto04_keys/09-h3-keys-and-references.md)); through the app H3 took 289 s with the engine started cold (KY6). H3 is picked on the clip once its licence is ticked; *From keys* starts on LTX-2.3. It makes
 17n + 5 frames at 24 a second, up to 1024×576; past about 5 s small jumps between keys were seen (two in ten seconds).
+
+*From references* through the app (KY7, 5.2 s at 864×480, 4 steps): 132 s for a person from two pictures, 117 s in a place from three, both with the
+engine started cold. Warm: 91 s from two, 145 s at 1024×576, 173 s from nine; the pictures read at their full size cost 111 s from three and looked no
+better on the one case tried. The face held her portrait at 0.55–0.73. At 1024×576 the
+cloak's colour drifted and a smudge came in near the end (one seed). It does not follow every word: asked to face the camera throughout, she still turned
+to it in the first second.
 
 ## 3D, masks and helpers
 
@@ -63,7 +70,6 @@ Kept on the author's word (2026-12-27). Do not delete them as unused.
 
 | Files | Why |
 | --- | --- |
-| H3's reference model and its 4-step LoRA | *Clip from references* (D278) |
 | InfiniteTalk, with Wan 2.1 I2V | a speaking figure |
 | Wan 2.2 Fun Control, Wan Move | clips led by control pictures or by paths |
 | LTX-2.5's second picture decoder and its upscaler in time | kept for later |

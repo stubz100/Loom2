@@ -1,7 +1,7 @@
 // C0 (D181, propo02 04 §4.3): Clay's commands (rule 3: every action a command with a mouse home; keys are accelerators). They act on the
 // Library's animations and on the scene open in the editor. RS1 (D197): an entity's 3D, its bench and the line-up are World's Clay mode
 // (world.mode.clay, world.clay.*, world.lineup) — *Open in Clay ▸* and *Open in World ▸* are gone (one home per thing).
-import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Layers, Library, Mic, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpLeft, Box, Clapperboard, Copy, Diamond, FilePlus, Film, FolderOpen, Frame, Group, Hammer, Images, Layers, Library, Mic, Network, PenLine, Pencil, Pin, PinOff, Play, Plus, RefreshCw, Save, SaveAll, Square, SquarePlus, Trash2, Unlink, X } from 'lucide-react'
 import { activeGraph, flatOf, nodeAt, split, useDraftWindows } from './draftStore'
 import { GROUP } from './draftLayout'
 import { isKeyable, keysOf, nodeValueAt, whyNotKeyable } from './nodeKeys'
@@ -48,10 +48,16 @@ const shotFinal = () => { const s = useStory.getState().shot(), v = useStory.get
   return v?.stage_id ? newestFinal(useFinals.getState().finals, v.stage_id, s?.id) : undefined }
 export const layeredState = (): LayeredState => { const f = shotFinal()
   return { layers: !!f, plate: !!f?.layers.some((l) => l.kind === 'plate' && l.status === 'done') } }
-const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v, hasVoicedLine(shotLines()), layeredState()).find((t) => t.kind === kind) : undefined }
+const tileOf = (kind: StarterKind) => { const v = useStory.getState().shotVersion(); return v ? starterTiles(v, hasVoicedLine(shotLines()), layeredState(), useSession.getState().capabilities?.i2v?.references).find((t) => t.kind === kind) : undefined }
+/** KY7: a draft (or a way beside the draft's) made from pictures, its node picked — the pictures are put in its Properties. */
+async function fromReferences(add: boolean): Promise<void> {
+  await d().newDraft('from_references', false, add)
+  const mine = (d().graph?.nodes ?? []).filter((n) => n.kind === 'clip_from_references')
+  if (mine.length) d().select(mine[mine.length - 1].id)
+}
 const addWay = (kind: StarterKind, label: string, icon: typeof Network): Command => ({ id: `clay.draft.add.${kind}`, scope: 'clay', label, icon, placement: ['panel'],
   when: () => hasDraft() && !!tileOf(kind) && ready(tileOf(kind)!), hint: `${tileOf(kind)?.makes ?? ''} — beside the draft's nodes; Use as the graph's output picks the one Post reads`,
-  run: () => void (kind === 'from_keys' || kind === 'from_keys_depth' ? fromKeys(kind) : d().newDraft(kind, false, true)) })
+  run: () => void (kind === 'from_references' ? fromReferences(true) : kind === 'from_keys' || kind === 'from_keys_depth' ? fromKeys(kind) : d().newDraft(kind, false, true)) })
 
 registerCommands([
   { id: 'clay.rail.library', scope: 'clay', label: 'Animations', icon: Film, placement: ['rail'], when: open,
@@ -79,11 +85,15 @@ registerCommands([
   { id: 'clay.draft.new.fromKeysDepth', scope: 'clay', label: "From keys, with the clay's depth", icon: Frame, placement: ['panel', 'context'], when: () => open() && hasKeys(),
     hint: "the shot's keys → Clip from depth: LTX-2.3 holding each key at its frame and following the scene's depth sequence between them (rendered first when missing) — keeps a close framing (E85)",
     run: () => void fromKeys('from_keys_depth') },
+  // KY7 (D278): a clip from pictures of who and what it shows — no still, no scene
+  { id: 'clay.draft.new.fromReferences', scope: 'clay', label: 'From references', icon: Images, placement: ['panel'],
+    when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id && !!tileOf('from_references') && ready(tileOf('from_references')!),
+    hint: "up to nine pictures — a person, their clothes, a thing, a place — named in the words → a clip that shows them and starts on none of them (H3's reference model)", run: () => void fromReferences(false) },
   { id: 'clay.draft.new.layered', scope: 'clay', label: 'Layered', icon: Layers, placement: ['panel'], when: () => open() && !!useStory.getState().shotVersion() && !useStory.getState().shotVersion()?.draft_graph_id,
     hint: "the shot's final: its plate, and each figure performed on its pose in its window (Animate figure) — the scene's layers and the plate first, as its tile says (D267)", run: () => void d().newDraft('layered') },
   // D260: *＋ Add a way ▾* — each starter beside a draft that has nodes (Empty has nothing to add)
   addWay('one_pass', 'One pass', Network), addWay('from_still', 'From a still', Film), addWay('from_sketch', 'From a sketch', PenLine),
-  addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('layered', 'Layered', Layers),
+  addWay('from_keys', 'From keys', Frame), addWay('from_keys_depth', "From keys, with the clay's depth", Frame), addWay('from_references', 'From references', Images), addWay('layered', 'Layered', Layers),
   addWay('speaking', 'Speaking (experimental)', Mic),
   // D267 (proto04_UI 06, F1): Draft makes the Layered final shot — the scene's layers (Clay renders them, in place when the shot has a final
   // shot already), then its plate; the starter prepares each figure and its Animate figure nodes perform them

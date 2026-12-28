@@ -79,6 +79,7 @@ class Recipes(Strict):
     flf_holds: bool = False                        # D193 (E64): a large gap between the two frames does not morph mid-clip — the panel's morph hint is not shown
     beats: bool = False                            # keyframes in between
     beat_strength: bool = True                     # D278 (KY6): False — a held picture is held in full, its strength is not used (H3's guide node takes none)
+    references: int | None = None                  # D278 (KY7): a clip from reference pictures, no start picture — the most it takes (I2V.references; H3's Ref2VA: 9)
     multishot: bool = False                        # D251 (KY5): several consecutive shots in one pass, each shot's first key at its cut
     reangle: str | None = None                     # P14 (D82): the angles method this model implements — angles_lora | klein_prompt
     instruct: bool = False                         # D151: an edit by instruction (Qwen-Image-Edit: the source and the instruction, the whole image back)

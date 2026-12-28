@@ -3,6 +3,7 @@
 // a draft that has nodes.
 import { CommandButton, MenuButton } from '../../frame/CommandButton'
 import { command, isEnabled, runCommand, type MenuItem } from '../../frame/commands'
+import { useSession } from '../../store/session'
 import { useStory } from '../../suites/story/storyStore'
 import { hasVoicedLine, ready, starterTiles } from './starters'
 import { layeredState } from './clayCommands'
@@ -13,8 +14,9 @@ export function StarterTiles({ testId }: { testId: string }) {
   const voiced = useStory((s) => { const sh = s.shot(); return hasVoicedLine(sh?.owner_node ? s.flowNodes[sh.owner_node]?.lines : undefined) })
   useFinals((s) => s.finals); useFinals((s) => s.making)                     // D267: the Layered tile follows the shot's final shot
   useFinalsPoll(v?.stage_id ?? null)
+  const references = useSession((s) => s.capabilities?.i2v?.references)
   if (!v) return <div className="w-empty" data-testid={testId}>Pick a shot</div>
-  const tiles = starterTiles(v, voiced, layeredState())
+  const tiles = starterTiles(v, voiced, layeredState(), references)
   return (
     <div className="d-starters" data-testid={testId}>
       <div className="d-starters-head">No draft yet — start it one of these ways</div>
@@ -41,7 +43,7 @@ export function AddWayButton() {
   const v = useStory((s) => s.shotVersion())
   const voiced = useStory((s) => { const sh = s.shot(); return hasVoicedLine(sh?.owner_node ? s.flowNodes[sh.owner_node]?.lines : undefined) })
   if (!v?.draft_graph_id || v.state !== 'open') return null
-  const items = (): MenuItem[] => starterTiles(v, voiced, layeredState()).filter((t) => t.kind !== 'empty').map((t): MenuItem => {
+  const items = (): MenuItem[] => starterTiles(v, voiced, layeredState(), useSession.getState().capabilities?.i2v?.references).filter((t) => t.kind !== 'empty').map((t): MenuItem => {
     const missing = t.needs.filter((n) => !n.ok).map((n) => n.label)
     return missing.length ? { label: `${t.label} — needs ${missing.join(' and ')}`, run: () => undefined, disabled: true } : { cmd: t.addCmd }
   })

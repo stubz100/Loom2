@@ -227,6 +227,13 @@ ROSTER: list[RosterEntry] = [
                 repo="Comfy-Org/MiniMax-H3", file="loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", license="minimax-h3-community (D192)",
                 approx_gb=1.95, confirm="h3_licence_confirmed", base="minimax_h3", preset="turbo",
                 note="E64: 8 steps with it look as 20 without (258.6 s) at Draft"),
+    # D278 (KY7): H3's reference model and its turbo — a clip from up to nine pictures, no start picture (E68a, E91); the encoder and the VAEs are the ones above
+    RosterEntry(id="minimax-h3-ref2va-fp8", name="minimax_h3_ref2va_pruned_fp8_scaled.safetensors", folder="diffusion_models", family="minimax_h3", role="transformer",
+                repo="Comfy-Org/MiniMax-H3", file="diffusion_models/minimax_h3_ref2va_pruned_fp8_scaled.safetensors", license="minimax-h3-community (D192)",
+                approx_gb=20.96, confirm="h3_licence_confirmed", note="E91: 864×480 × 124 f @ 24 with sound from two or three pictures in 95–96 s (4 turbo steps), VRAM peak 8.8–9.8 GB"),
+    RosterEntry(id="minimax-h3-ref-turbo-4step", name="minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", folder="loras", family="minimax_h3", role="lora",
+                repo="Comfy-Org/MiniMax-H3", file="loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors", license="minimax-h3-community (D192)",
+                approx_gb=1.95, confirm="h3_licence_confirmed", base="minimax_h3", preset="turbo", note="for the reference model alone"),
     # ---- Qwen-Image-Edit 2509 (P14 / D82): E12's angles method — the fp8 transformer, its Qwen2.5-VL encoder and VAE, lightx2v's Lightning
     #      and dx8152's Multiple-angles LoRA; all Apache-2.0, so `full` and `open` ----
     RosterEntry(id="qwen-edit-2509-fp8", name="qwen_image_edit_2509_fp8_e4m3fn.safetensors", folder="diffusion_models", family="qwen_image", role="transformer",

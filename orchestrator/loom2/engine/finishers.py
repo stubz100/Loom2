@@ -340,7 +340,7 @@ class ClipFinisher:
         sound = q.catalogue.abs_path(line) if line else clips.sound_file(rec)
         rec = await asyncio.to_thread(clips.encode_proxy, rec, audio=sound)
         prev = clips.get(recipe.extend_from.clip_id) if recipe.extend_from else None
-        parents = [recipe.start_asset] + ([recipe.end_asset] if recipe.end_asset else []) + [b.asset_id for b in recipe.beats] + ([recipe.guide.asset_id] if recipe.guide else []) \
+        parents = ([recipe.start_asset] if recipe.start_asset else []) + [r.asset_id for r in recipe.references] + ([recipe.end_asset] if recipe.end_asset else []) + [b.asset_id for b in recipe.beats] + ([recipe.guide.asset_id] if recipe.guide else []) \
             + ([prev.asset_id] if prev and prev.asset_id else []) + ([recipe.audio.asset_id] if recipe.audio else [])
         parents = list(dict.fromkeys(parents))
         from_stage = bool(job.origin and job.origin.suite == "stage")
@@ -804,7 +804,8 @@ async def identity_task(q: JobQueue, clip_id: str) -> None:
     rec = clips.get(clip_id)
     if not rec:
         return
-    start = q.catalogue.get(rec.start_asset_id)
+    refs = ((rec.params or {}).get("recipe") or {}).get("references") or []      # KY7: a clip from references is compared with its first picture
+    start = q.catalogue.get(rec.start_asset_id or (refs[0]["asset_id"] if refs else ""))
     ref = q.catalogue.abs_path(start) if start else None
     try:
         result = await asyncio.wait_for(asyncio.to_thread(compute_identity, q.app.settings.models_root, clips, rec, ref), 240)

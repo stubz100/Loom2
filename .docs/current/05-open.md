@@ -1,22 +1,17 @@
 # 05 · What is open
 
-As of 2026-12-28, after KY6. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after KY7. When something here is done, it leaves this page and its result goes into 01–04.
 
-## Next, in this order
+## Next: small things owed
 
-It ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
-
-1. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
-
-The details proposed are in [proto04_keys 04](../proto04_keys/04-plan.md).
-
-## Then, small things owed
+What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
 - A picture cast onto a 3D model or onto shaped ground. Today it works on blocks.
 - A path's points dragged in the view.
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
 - Scattered figures that follow uneven ground.
 - An imported film clip as a shot's clip. Today only clips loom2 made can be one; an imported clip can go into Post and the cut.
+- A picture made by another node of the draft as one of *Clip from references*' pictures. Today they are picked from the Bin or World.
 
 ## To decide
 
@@ -29,7 +24,7 @@ The details proposed are in [proto04_keys 04](../proto04_keys/04-plan.md).
 ## Waiting on the author
 
 - **A walk through the app by hand** since the workflow review. Best after the World tools, so it is done once.
-- **A look at** the shell bench and its racks, and at a scene's groups and fingers (D230–D240).
+- **A look at** the shell bench and its racks, and at a scene's groups and fingers (D230–D240); at the clips of H3 from keys and from references (KY6, KY7).
 
 ## Known, not explained
 

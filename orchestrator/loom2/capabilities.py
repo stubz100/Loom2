@@ -63,7 +63,7 @@ def advanced() -> dict:
 def capabilities(svc: Services) -> dict:
     variant = svc.app.settings.variant
     live = svc.queue.engine_enum if svc.queue else (lambda cls, key: None)      # the running engine's own enums when it has answered
-    return {"recipes": RECIPES, "i2v": {"models": _i2v_models(svc, variant), **i2v_sizes()}, "models": _image_models(svc, variant),
+    return {"recipes": RECIPES, "i2v": {"models": _i2v_models(svc, variant), **i2v_sizes(), "references": _reference_clip(svc, variant)}, "models": _image_models(svc, variant),
             "tools": _tools(svc, variant),
             "defaults": {kind: registry.default_model(kind, variant) for kind in [*RECIPES, "swatch"]},   # D90 (02 §6.3): + the preset swatch pack's t2i model
             "sample_models": _sample_models(svc, variant),                       # D91: Settings › Samples › Sample model
@@ -431,6 +431,17 @@ def _image_models(svc: Services, variant: str) -> dict:
                                           for t in te_options(spec)],
                            **_blocks(spec)}
     return models
+
+
+def _reference_clip(svc: Services, variant: str) -> dict | None:
+    """D278 (KY7): the model *Clip from references* runs, how many pictures it reads, and what it still waits for (its licence's tick in
+    Settings, a weight) — None where this build has none."""
+    spec = next((s for s in registry.reference_specs() if _offered(s, variant)), None)
+    if spec is None:
+        return None
+    missing = [ROSTER_BY_ID[x].name for x in spec.weights() if svc.roster.resolve(x).health in ("missing", "retired")]
+    return {"model_id": spec.id, "label": spec.label, "short": spec.short or spec.label, "max": int(spec.recipes.references or 0),
+            "confirmed": not registry.unconfirmed(spec, svc.app.settings), "missing": missing}
 
 
 def _i2v_models(svc: Services, variant: str) -> dict:

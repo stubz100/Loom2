@@ -20,7 +20,7 @@ from .compile import fingerprints
 from .kinds import KINDS, PICTURE_TO_CLIP_EXCLUDED, Ctx, OTHER_PASSES, rel
 from .model import Graph, Node, Ref, Take, Value
 
-Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth", "speaking"]   # D263: speaking
+Starter = Literal["empty", "one_pass", "from_still", "layered", "from_sketch", "from_keys", "from_keys_depth", "from_references", "speaking"]   # D263: speaking; KY7: from_references
 STARTER_OF_METHOD: dict[str | None, Starter] = {"one_pass": "one_pass", "start_still": "from_still"}
 
 
@@ -326,6 +326,9 @@ def build(ws: Any, ctx: Ctx, v: Any, starter: Starter, words: str = "", final: A
             raise ValueError("the shot has no still to speak — make one (Clay › Still) or give it one from the Bin")
         nodes.append(Node(id="still", kind="picture_asset", label="the still", props={"asset_id": v.frame_asset_id}, at=[0.0, 0.0]))
         nodes.append(Node(id="clip", kind="speaking", label="the shot speaking", props={"line": 1}, inputs={"start": Ref(node="still")}, at=[260.0, 0.0]))
+        return _fingerprinted(ctx, nodes, takes, held)
+    if starter == "from_references":                                             # KY7 (D278): the shot's words; its pictures are the author's to pick
+        nodes.append(Node(id="clip", kind="clip_from_references", label="the clip from pictures", props=_props("clip_from_references", {"prompt_text": words}), at=[0.0, 0.0]))
         return _fingerprinted(ctx, nodes, takes, held)
     if starter in ("from_keys", "from_keys_depth"):                              # KY3 (D246, D241): a clip made from the shot's keys
         nodes.extend(_from_keys(ws, ctx, v, settings, words, entry, depth=starter == "from_keys_depth"))

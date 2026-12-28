@@ -578,6 +578,19 @@ class JobQueue:
         if a.duration_s and a.duration_s > cap + 0.05:
             raise ValueError(f"the line is {a.duration_s:.1f} s; {spec.label} makes one window of {cap:.1f} s (experimental) — split the line")
 
+    def _check_references(self, recipe: Any, spec: Any) -> None:
+        """D278 (KY7): one to `references` pictures, each an image of the Catalogue, and nothing the model has no place for."""
+        if not recipe.references:
+            raise ValueError(f"{spec.label} makes a clip from reference pictures — give it at least one")
+        if len(recipe.references) > spec.recipes.references:
+            raise ValueError(f"{spec.label} reads up to {spec.recipes.references} pictures, not {len(recipe.references)}")
+        if recipe.start_asset or recipe.end_asset or recipe.beats or recipe.guide or recipe.extend_from or recipe.audio or recipe.camera:
+            raise ValueError(f"{spec.label} takes reference pictures alone — no start or end picture, keys, guide, extension, line or camera move")
+        for i, r in enumerate(recipe.references, 1):
+            a = self.catalogue.get(r.asset_id)
+            if a is None or a.kind != "image":
+                raise ValueError(f"picture {i} ({r.asset_id}) is {'gone from the Bin' if a is None else f'a {a.kind}, not a picture'}")
+
     def _check_animate(self, recipe: Any, spec: Any) -> None:
         """CN4: Animate performs the Stage's pose sequence with the start image as the character — one figure per pass (E19's two small
         runners came back as hands over a face), no end frame, no beats."""
@@ -639,7 +652,11 @@ class JobQueue:
             self._check_lipsync(recipe, spec)
         elif isinstance(recipe, I2V) and spec is not None and spec.recipes.animate:   # CN4 (19 §3d, E19): the pose pass, one figure
             self._check_animate(recipe, spec)
+        elif isinstance(recipe, I2V) and spec is not None and spec.recipes.references:   # D278 (KY7): pictures of who and what, no start picture
+            self._check_references(recipe, spec)
         elif isinstance(recipe, I2V):
+            if recipe.references:
+                raise ValueError(f"{spec.label if spec else recipe.model_id} takes no reference pictures — that is a model of its own ({', '.join(s.label for s in registry.reference_specs()) or 'none in this build'})")
             if spec is None or not spec.recipes.i2v:
                 raise ValueError(f"{recipe.model_id!r} is not an image-to-video model ({registry.video_names()})")   # review K85
             if recipe.audio:

@@ -188,11 +188,22 @@ class ToolCaps(Open):
     order: int
 
 
+class ReferenceClipCaps(Open):
+    """D278 (KY7): what *Clip from references* runs on, and what it waits for."""
+    model_id: str
+    label: str
+    short: str
+    max: int                                       # the pictures it reads at most
+    confirmed: bool                                # its licence is ticked in Settings › Licences (D192)
+    missing: list[str]                             # weights not on disk
+
+
 class I2vCaps(Open):
     models: dict[str, I2vModelCaps]
     tiers: dict[str, dict[str, tuple[int, int]]]
     portrait: dict[str, tuple[int, int]]
     square: dict[str, tuple[int, int]]
+    references: ReferenceClipCaps | None = None
 
 
 class FaceSimCaps(Open):

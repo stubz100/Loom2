@@ -289,7 +289,7 @@ def placeholder_inputs(recipe: AnyRecipe, object_info: dict) -> dict[str, Any]:
     """Inputs shaped like finalize()'s for the preview's compile."""
     img = _placeholder_image(object_info)
     if isinstance(recipe, I2V):
-        return {"start": img, "end": img if recipe.end_asset else None, "beats": {b.asset_id: img for b in recipe.beats},
+        return {"start": img, "end": img if recipe.end_asset else None, "beats": {b.asset_id: img for b in recipe.beats}, "references": [img for _ in recipe.references],
                 **({"guide": _placeholder_video(object_info)} if recipe.guide else {}),
                 **({"lead": _placeholder_video(object_info)} if recipe.extend_from and recipe.extend_from.lead > 1 else {}),
                 **({"audio": _placeholder_audio(object_info)} if recipe.audio else {})}
@@ -1376,6 +1376,10 @@ async def prepare_i2v(job: JobRecord, recipe: I2V, q: JobQueue) -> dict[str, Any
         padded = await asyncio.to_thread(pad_reference, q, Path(src), w, h, f"anim-{recipe.start_asset}")
         names["start"] = await q.engine.client.upload_image(padded)
         job.log_tail.append(f"reference padded into {w}×{h}")
+    elif recipe.references:                                            # D278 (KY7): the pictures whole, in the order the words count them; no start
+        names["start"] = ""
+        names["references"] = [await up(r.asset_id, f"reference {i + 1}") for i, r in enumerate(recipe.references)]
+        job.log_tail.append(f"{len(recipe.references)} reference picture(s) uploaded")
     else:
         names["start"] = await up(recipe.start_asset, "start")
     names["end"] = await up(recipe.end_asset, "end") if recipe.end_asset else None
@@ -1415,7 +1419,8 @@ async def prepare_i2v(job: JobRecord, recipe: I2V, q: JobQueue) -> dict[str, Any
             raise ValueError(f"the line ({recipe.audio.asset_id}) is missing from the Catalogue")
         names["audio"] = await q.engine.client.upload_image(Path(src))
         job.log_tail.append(f"line uploaded: {a.duration_s} s")
-    job.log_tail.append("frames uploaded: start" + (", end" if names["end"] else "") + (f", {len(recipe.beats)} beat(s)" if recipe.beats else ""))
+    if recipe.start_asset:
+        job.log_tail.append("frames uploaded: start" + (", end" if names["end"] else "") + (f", {len(recipe.beats)} beat(s)" if recipe.beats else ""))
     return names
 
 

@@ -96,7 +96,7 @@ def _te_loader(te_name: str, te_device: str | None, clip_type: str = "flux2") ->
 # ---- image-to-video (M6; 11 §3b; D8 Wan 2.2, D9 LTX-2.3; recipes from the E4/E4b/E4c/E5b spikes) -------------
 def video_spec(model_id: str) -> ModelSpec:
     spec = registry.get(model_id)
-    if spec is None or not (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync) or spec.video is None:
+    if spec is None or not (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references) or spec.video is None:
         raise CompileError(f"{model_id!r} is not an image-to-video model ({registry.video_names()})")      # review K85: from the specs
     return spec
 
@@ -140,6 +140,10 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
     fps = geo.fps if geo.fps_fixed and geo.fps else recipe.fps
     out: dict[str, Any] = {"family": fam, "width": w, "height": h, "frames": frames, "fps": fps, "preset": recipe.preset,
                            "flf": bool(recipe.end_asset), "beats": len(recipe.beats)}
+    if recipe.turbo_strength is not None and spec.graph != "minimax_h3":   # KY7 (T8): never set and ignored
+        raise FieldError("turbo_strength", recipe.turbo_strength, [], f"{spec.short or spec.label} has no turbo LoRA to set (MiniMax H3's)")
+    if recipe.references:                                                # D278 (KY7)
+        out |= {"references": len(recipe.references), "reference_size": recipe.reference_size}
     p = presets[recipe.preset]
     if recipe.loras and spec.graph != "wan22":                         # D198 (T8): a slot no graph reads is refused, never ignored
         raise CompileError(f"{spec.short or spec.label} takes no LoRA slot — only Wan 2.2's image to video does (D198)")
@@ -159,8 +163,9 @@ def i2v_params(recipe: I2V) -> dict[str, Any]:
                 "label": p.label + (f" · {', '.join(own)} changed" if own else "") + (f" · {len(recipe.loras)} LoRA" if recipe.loras else "")}
     elif spec.graph == "minimax_h3":                                  # D193: no shift, no CFG — the turbo LoRA as the preset says
         steps = recipe.steps or p.steps
-        out |= {"steps": steps, "turbo": p.turbo, "sound": bool(spec.video and spec.video.sound),
-                "label": f"{spec.label.split(' · ')[0]} · {steps} steps{', turbo' if p.turbo else ''}"}
+        strength = (recipe.turbo_strength if recipe.turbo_strength is not None else 1.0) if p.turbo else 0.0   # KY7: the LoRA's strength; 0 leaves it out
+        out |= {"steps": steps, "turbo": strength > 0, "sound": bool(spec.video and spec.video.sound), **({"turbo_strength": strength} if recipe.turbo_strength is not None else {}),
+                "label": f"{spec.label.split(' · ')[0]} · {steps} steps{', turbo' if strength > 0 else ''}{f' at {strength:g}' if strength not in (0.0, 1.0) else ''}"}
     elif spec.graph == "ltx25":                                       # D249: its own schedule — the steps are its sigmas', not the form's
         steps = len([x for x in (spec.sampling.sigmas or "").split(",") if x.strip()]) - 1 or p.steps
         if recipe.steps is not None and recipe.steps != steps:
@@ -181,7 +186,7 @@ LTX_TILED_DECODE_FRAMES = 129                       # D257: past this an LTX cli
 
 def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_name: str, end_name: str | None = None,
               beat_names: dict[str, str] | None = None, guide_name: str | None = None, lead_name: str | None = None,
-              audio_name: str | None = None, carry_names: list[str] | None = None) -> Compiled:
+              audio_name: str | None = None, carry_names: list[str] | None = None, reference_names: list[str] | None = None) -> Compiled:
     """Wan: loaders → ModelSamplingSD3 ×2 → WanImageToVideo / WanFirstLastFrameToVideo → KSamplerAdvanced high → low → VAEDecode
     → SaveImage (one PNG per frame: the clip master; the proxy is encoded by the orchestrator). LTX: the E5 graph — joint
     audio-video latent, LTXVAddGuide for the end frame (frame_idx −1) and every beat — ending in SaveImage the same way. ST4 (D76): with
@@ -195,6 +200,15 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         raise CompileError(f"{spec.label} does not continue clips (extend)")
     if recipe.extend_from and recipe.extend_from.lead > 1 and not lead_name:
         raise CompileError("the lead-in frames were not uploaded to the engine (pipeline.prepare_i2v)")
+    if spec.recipes.references:                                       # D278 (KY7): pictures of who and what, no start picture
+        if not recipe.references:
+            raise CompileError(f"{spec.label} makes a clip from reference pictures — give it at least one")
+        if recipe.start_asset or recipe.end_asset or recipe.beats or recipe.guide or recipe.extend_from or recipe.audio or recipe.camera:
+            raise CompileError(f"{spec.label} takes reference pictures alone — no start or end picture, keys, guide, extension, line or camera move")
+        if len(reference_names or []) != len(recipe.references):
+            raise CompileError("the reference pictures were not uploaded to the engine (pipeline.prepare_i2v)")
+    elif recipe.references:
+        raise CompileError(f"{spec.label} takes no reference pictures — a clip from references is made by a model that reads them")
     if spec.graph == "wan_s2v":                                       # D88 XL: the line is the whole point
         if not recipe.audio or not audio_name:
             raise CompileError(f"{spec.label} follows a spoken line — give it the line's audio")
@@ -295,17 +309,24 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         h3_model: list = ["1", 0]
         if ep["turbo"]:
             _, turbo = roster.require(roles.extra["turbo_lora"])
-            g["1t"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": turbo, "strength_model": 1.0}}
+            g["1t"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": turbo, "strength_model": ep.get("turbo_strength", 1.0)}}
             h3_model = ["1t", 0]
         g["2"] = {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "minimax", "device": "default"}}
         g["3"] = {"class_type": "VAELoader", "inputs": {"vae_name": vvae}}
         g["99"] = {"class_type": "VAELoader", "inputs": {"vae_name": avae}}
-        # the frames scaled and centre-cropped to the canvas first (as for Wan and LTX): the node would stretch the first frame to it
-        h3_cond: dict[str, Any] = {"clip": ["2", 0], "vae": ["3", 0], "prompt": recipe.prompt_text, "width": w, "height": h, "length": frames,
-                                   "first_frame": load_scaled("100", start_name)}
-        if end_name and not recipe.beats:
-            h3_cond["last_frame"] = load_scaled("101", end_name)
-        g["7"] = {"class_type": "MiniMaxH3ImageToVideo", "inputs": h3_cond}
+        h3_cond: dict[str, Any] = {"clip": ["2", 0], "vae": ["3", 0], "prompt": recipe.prompt_text, "width": w, "height": h, "length": frames}
+        if spec.recipes.references:                                   # D278 (KY7, E91's graph): each picture whole — the node brings it to size, nothing is cut off
+            h3_cond |= {"audio_vae": ["99", 0], "ref_image_size": recipe.reference_size}
+            for i, name in enumerate(reference_names or []):
+                g[f"14{i}"] = {"class_type": "LoadImage", "inputs": {"image": name}}
+                h3_cond[f"ref_images.ref_image_{i}"] = [f"14{i}", 0]
+            g["7"] = {"class_type": "MiniMaxH3ReferenceToVideo", "inputs": h3_cond}
+        else:
+            # the frames scaled and centre-cropped to the canvas first (as for Wan and LTX): the node would stretch the first frame to it
+            h3_cond["first_frame"] = load_scaled("100", start_name)
+            if end_name and not recipe.beats:
+                h3_cond["last_frame"] = load_scaled("101", end_name)
+            g["7"] = {"class_type": "MiniMaxH3ImageToVideo", "inputs": h3_cond}
         # D278 (KY6, E91): every later picture an AddGuide at its frame, chained on the conditioning — the end picture among them when there are
         # keys, as E91's last key at the clip's last frame was; the node takes no strength
         h3_pos: list = ["7", 0]
@@ -2163,7 +2184,7 @@ def compile_recipe(recipe: T2I | I2I | Inpaint | Upscale | I2V | Reangle | Instr
         i = inputs or {}
         if "start" not in i:
             raise CompileError("i2v needs the uploaded start frame (queue._prepare_i2v_inputs)")
-        c = build_i2v(recipe, roster, seed, out_prefix, i["start"], i.get("end"), i.get("beats"), i.get("guide"), i.get("lead"), i.get("audio"), i.get("carry"))
+        c = build_i2v(recipe, roster, seed, out_prefix, i["start"], i.get("end"), i.get("beats"), i.get("guide"), i.get("lead"), i.get("audio"), i.get("carry"), i.get("references"))
     elif isinstance(recipe, Reangle):
         i = inputs or {}
         if "image" not in i:

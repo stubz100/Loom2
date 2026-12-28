@@ -37,7 +37,7 @@ SURFACE: dict[str, list[str]] = {
     "Upscale": ["suites/edit/aiRecipes.ts", "suites/edit/aiPanelStore.ts"],
     "Segment": ["suites/edit/aiRecipes.ts", "suites/edit/aiPanelStore.ts", "suites/edit/EditSuite.tsx"],
     "Instruct": ["suites/edit/aiRecipes.ts", "suites/edit/aiPanelStore.ts"],
-    "I2V": ["suites/animate/animateStore.ts", "suites/stage/stageStore.ts"],          # the panel; the stage clip (its guide)
+    "I2V": ["suites/animate/animateStore.ts", "suites/stage/stageStore.ts", "ui2/clay/refPictures.ts"],   # the panel; the stage clip (its guide); KY7: Clip from references' node
     "Reangle": ["suites/generate/generateStore.ts"],
     "StageShot": ["suites/stage/stageStore.ts"],
     "ImageToMesh": ["suites/story/MeshRunForm.tsx", "suites/story/storyStore.ts", "ui2/bin/MeshSheet.tsx"],   # RS9: the Bin's Make a 3D prop

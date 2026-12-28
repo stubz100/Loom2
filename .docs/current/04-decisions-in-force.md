@@ -42,6 +42,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | A shot is out of date only when something it reads has changed | D178 | |
 | Shot keys sit on their own lane, each drawn by its own job, all with one seed, each with a strength | D246, D248, D252 | |
 | Clips from keys: LTX-2.3, LTX-2.5 or H3, each with its full settings; what the model leaves alone is folded away, what runs is said | D241, D249, D278 | "Not with H3: beats" in D193 |
+| A clip from pictures of who and what it shows is a node of its own, *Clip from references*; the words count its pictures | D278 | — |
 | Several shots in one pass: chained, cut apart again, framing named in the words | D251, D253, D256, D258 | |
 | *Layered*: each figure performed in its own window, matted, put together | D163, D216, D267 | |
 | 16 frames a second made into 24, or 24 from the start, for each shot | D102 | |

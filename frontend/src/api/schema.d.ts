@@ -8389,6 +8389,19 @@ export interface components {
             w: number;
         };
         /**
+         * ClipReference
+         * @description D278 (KY7): a picture a clip is made from without starting on it — who or what it shows is said in the words, by its number (<Picture 1> …).
+         */
+        ClipReference: {
+            /** Asset Id */
+            asset_id: string;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
+        /**
          * ClipSettings
          * @description Process's stage clip: LTX's IC-LoRA on a pass (`guided`, depth or pose) or Wan Animate on the pose (`animate`), and its start frame.
          */
@@ -9629,7 +9642,7 @@ export interface components {
              * @default empty
              * @enum {string}
              */
-            starter?: "empty" | "one_pass" | "from_still" | "layered" | "from_sketch" | "from_keys" | "from_keys_depth" | "speaking" | "own";
+            starter?: "empty" | "one_pass" | "from_still" | "layered" | "from_sketch" | "from_keys" | "from_keys_depth" | "from_references" | "speaking" | "own";
         };
         /** DraftVoice */
         DraftVoice: {
@@ -13566,6 +13579,18 @@ export interface components {
              * @default
              */
             prompt_text?: string;
+            /**
+             * Reference Size
+             * @description The size the pictures are read at. Their detail is read again at every step, so larger is slower.
+             * @default match
+             * @enum {string}
+             */
+            reference_size?: "match" | "max";
+            /**
+             * References
+             * @description Pictures of who and what the clip shows — a person, their clothes, a thing, a place — in the order the words count them (<Picture 1> is the first). The clip does not start on any of them.
+             */
+            references?: components["schemas"]["ClipReference"][];
             /** Seeds */
             seeds?: number[];
             /**
@@ -13586,14 +13611,23 @@ export interface components {
              * @default null
              */
             split?: number | null;
-            /** Start Asset */
-            start_asset: string;
+            /**
+             * Start Asset
+             * @default
+             */
+            start_asset?: string;
             /**
              * Steps
              * @description The steps. Blank: the preset's (Wan's split between the experts scaled in the same ratio).
              * @default null
              */
             steps?: number | null;
+            /**
+             * Turbo Strength
+             * @description How strongly the model's few-step LoRA is applied. Blank: 1, as it was trained. 0 leaves it out, which wants many more steps.
+             * @default null
+             */
+            turbo_strength?: number | null;
             /**
              * Width
              * @description The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.
@@ -13775,6 +13809,7 @@ export interface components {
                     number
                 ];
             };
+            references?: components["schemas"]["ReferenceClipCaps"] | null;
             /** Square */
             square: {
                 [key: string]: [
@@ -18986,6 +19021,8 @@ export interface components {
              * @default []
              */
             reangle_moves?: string[];
+            /** References */
+            references?: number | null;
             /**
              * Repair
              * @default false
@@ -19088,6 +19125,26 @@ export interface components {
             mention: string | null;
             /** Note */
             note: string | null;
+        };
+        /**
+         * ReferenceClipCaps
+         * @description D278 (KY7): what *Clip from references* runs on, and what it waits for.
+         */
+        ReferenceClipCaps: {
+            /** Confirmed */
+            confirmed: boolean;
+            /** Label */
+            label: string;
+            /** Max */
+            max: number;
+            /** Missing */
+            missing: string[];
+            /** Model Id */
+            model_id: string;
+            /** Short */
+            short: string;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * RefineEdge

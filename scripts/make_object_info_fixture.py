@@ -71,6 +71,8 @@ CLASSES = [
     "Pixal3DMultiViewConditioning",
     # D278 (KY6): H3 in From keys — a picture held at its frame (merged from the v0.39.0 capture 2026-12-28)
     "MiniMaxH3AddGuide",
+    # D278 (KY7): a clip from reference pictures (merged from the v0.39.0 capture 2026-12-28)
+    "MiniMaxH3ReferenceToVideo",
 ]
 
 

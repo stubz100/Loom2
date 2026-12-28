@@ -57,6 +57,7 @@ def fake_models(root: Path) -> list[str]:
     specs += [s for s in registry.load().values() if s.recipes.detail]         # D206 (PO3): Post's Detail on LTX-2.5 (the fake engine answers any graph)
     specs += [s for s in registry.load().values() if s.recipes.repair]         # D207 (PO4a): Post's Repair on Wan 2.2 Fun VACE
     specs += [s for s in registry.video_specs() if s.recipes.beats]            # KY6 (D278): every model that holds a shot's keys — H3 among them (its confirmation still hides it)
+    specs += registry.reference_specs()                                        # KY7 (D278): a clip from reference pictures
     specs += [s for s in registry.load().values() if s.recipes.panorama_lora or s.recipes.set]   # D279: a place all round — its models with the 360° LoRA, MoGe for its depth
     for rid in dict.fromkeys(r for s in specs for r in [*s.weights(), *([s.recipes.stage_lora] if s.recipes.stage_lora else []), *([s.recipes.guide_lora] if s.recipes.guide_lora else []),
                                                         *([s.recipes.panorama_lora] if s.recipes.panorama_lora else []),

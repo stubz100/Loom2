@@ -21113,3 +21113,21 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - `tests_fast.py failures --cause` wrote over an older failure's cause of the same test; it fills empty ones first now. All 13 kept failures have a cause.
 - Server 1289, Vitest 1086, browser 159 of 159 in four groups (349 s), build, lint, audits, CSP clean.
 - Next: *Clip from references* (D278, KY7).
+
+## 2026-12-28 11:20 — KY7: Clip from references (D278)
+
+- **Built:** a Draft node and a starter of its own, *From references*: up to nine pictures of who and what the clip shows, no still, on H3's reference model and
+  its 4-step LoRA. The pictures are dropped in, picked from the Bin or added from World with their name; each can be named, put in the words
+  (`<Picture 1>`), moved or taken out, and the words' numbers follow. A named picture the words do not call is told before them; *What runs* shows the
+  words as the model reads them. Length, size, steps, the LoRA's strength, the size the pictures are read at and the seed are in the node's Properties.
+  `full` only, behind H3's licence; the tile leads to it.
+- **Rig** (scratch copy, `scripts/ky7_rig.py`, through the app, the bars set before it: ≤ 200 s, a face in ≥ 75 % of the frames, likeness ≥ 0.45): the woman alone
+  132 s, 16 of 16, 0.61; in the bookshop 117 s, 16 of 16, 0.57. Sound kept. No GPU fault. The bars are E91's; the bookshop's words were changed, because
+  E91's missed the likeness there (0.34). She still starts turned away and faces the camera within the first second. The author's look owed.
+- Measured besides: 1024×576 145 s (0.73; the cloak drifts from green to brown, a dark smudge near the end), the pictures at their full size 111 s, nine
+  pictures 173 s, pictures named in the list and not in the words 91 s. One seed each. The memory's peak was not recorded.
+- **A fault pushed with KY6 (e4af0739) and mended here:** a clip was handed to the next node at the rate and size asked for, not as made (H3 runs at 24). A test
+  covers it.
+- Server 1297, Vitest 1092, build, lint, audits, CSP clean. Browser 159 of 160 in four groups (301 s): the one that failed counted eight starter tiles, there are
+  nine; corrected, it and the new scenario pass on their own, the whole set was not run again.
+- Next: the small things owed (05-open).

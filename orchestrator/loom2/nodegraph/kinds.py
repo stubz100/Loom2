@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -584,34 +585,34 @@ def clip_from_depth_recipe(p: ClipFromDepthProps, inputs: dict[str, Value], prep
     return r
 
 
-def _clip_files(ctx: Ctx, clip_id: str) -> list[Path]:
+def _clip_made(ctx: Ctx, clip_id: str) -> tuple[list[Path], int, list[int]]:
+    """A clip's frames, and its rate and size as it was made — not as asked: a model runs at its own (KY7: H3's 24 fps was handed on as the
+    rate asked)."""
     from ..clips import ClipStore
     from ..workspace import Workspace
     store = ClipStore(Workspace(ctx.root))
     c = store.get(clip_id)
     if c is None:
         raise ValueError(f"no clip {clip_id}")
-    return [store.frame_path(clip_id, i) for i in range(c.frames)]
+    return [store.frame_path(clip_id, i) for i in range(c.frames)], int(c.fps), [int(c.w), int(c.h)]
+
+
+def _clip_files(ctx: Ctx, clip_id: str) -> list[Path]:
+    return _clip_made(ctx, clip_id)[0]
 
 
 def _clip_land_from(ctx: Ctx, p: Any, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
     """A clip landed: its frames, its rate and size as the job ran, the scene it came from (the guide's, else the start picture's)."""
     cid = job["result"]["clip_id"]
-    r = job["recipe"]
+    frames, rate, size = _clip_made(ctx, cid)
     src_meta = inputs["guide"].meta if "guide" in inputs else _source_meta(inputs)
-    meta = {**{k: v for k, v in src_meta.items() if k in ("final_id", "stage_id", "camera_id")},
-            "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
+    meta = {**{k: v for k, v in src_meta.items() if k in ("final_id", "stage_id", "camera_id")}, "rate": rate, "size": size, "seed": job["seed"]}
     aid = (job["result"].get("asset_ids") or [None])[0]                   # K3b: the clip's video asset — what Draft's viewer plays
-    return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
+    return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in frames], meta=meta)}, {}
 
 
 def _clip_land(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value], job: dict[str, Any], here: Path) -> tuple[Outputs, Info]:
-    cid = job["result"]["clip_id"]
-    r = job["recipe"]
-    meta = {**{k: v for k, v in inputs["guide"].meta.items() if k in ("final_id", "stage_id", "camera_id")},
-            "rate": r["fps"], "size": [r["width"], r["height"]], "seed": job["seed"]}
-    aid = (job["result"].get("asset_ids") or [None])[0]
-    return {"out": Value(type="clip", clip_id=cid, asset_id=aid, paths=[rel(ctx, x) for x in _clip_files(ctx, cid)], meta=meta)}, {}
+    return _clip_land_from(ctx, p, inputs, job, here)
 
 
 # ---- Animate figure (GPU, i2v on a pose guide, chained): a character performed on its pose, in its window — K3e -------------------------
@@ -1034,7 +1035,7 @@ def _sequence_asset(ctx: Ctx, p: AssetProps, inputs: dict[str, Value], here: Pat
 # ---- Picture to clip (GPU, i2v from a picture): a clip from a start picture, an end picture or pictures held at frames — K3a ------------
 # Its settings are the I2V recipe's own (one definition: the same fields, the same declarations — K1); the pictures are its inputs.
 
-PICTURE_TO_CLIP_EXCLUDED = {"kind", "start_asset", "end_asset", "beats", "guide", "extend_from", "audio", "chain", "size_policy"}   # size_policy: the server's (params.ALLOW)
+PICTURE_TO_CLIP_EXCLUDED = {"kind", "start_asset", "end_asset", "beats", "guide", "extend_from", "audio", "chain", "size_policy", "references", "reference_size", "turbo_strength"}   # size_policy: the server's (params.ALLOW)
 
 
 def _picture_to_clip_props() -> type[BaseModel]:
@@ -1111,7 +1112,7 @@ def clip_told(p: Any, r: dict[str, Any]) -> dict[str, Any]:
     notes = []
     if ep["frames"] != p.frames:
         notes.append(f"{ep['frames']} frames ({p.frames} asked): {name} makes {geo.frame_step}n + {geo.frame_base}")
-    if ep["fps"] != p.fps:
+    if ep["fps"] != getattr(p, "fps", ep["fps"]):                                    # KY7: a node whose model has one rate asks for none
         notes.append(f"{ep['fps']} fps ({p.fps} asked): {name} runs at its own rate")
     if (ep["width"], ep["height"]) != (p.width, p.height):
         notes.append(f"{ep['width']}×{ep['height']} ({p.width}×{p.height} asked): {name} works in steps of {geo.size_mult}")
@@ -1579,6 +1580,99 @@ def _dry_speaking(ctx: Ctx, p: SpeakingProps, inputs: dict[str, Value]) -> Outpu
     return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * n, meta={**meta, "rate": int(spec.geometry.fps or 16), "size": [w, h]})}
 
 
+# ---- KY7 (D278): Clip from references — a clip of who and what some pictures show, no start picture (MiniMax H3's reference model, E91) ----
+# Its settings are the I2V recipe's own where it has them. The words count the pictures (`<Picture 1>` …, the model's own way); a picture with a
+# name the words do not call is told in a line before them, so what the model reads is what the plan shows (T8).
+
+class ReferencePicture(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    asset_id: str
+    name: str = Field("", max_length=160)
+
+
+def reference_tag(i: int) -> str:
+    return f"<Picture {i}>"
+
+
+REFERENCE_TAG = re.compile(r"<\s*picture\s+(\d+)\s*>", re.I)
+REFERENCES_MAX = 9
+
+
+class ClipFromReferencesProps(_Props):
+    pictures: list[ReferencePicture] = Field(default_factory=list, max_length=REFERENCES_MAX, json_schema_extra=decl(same_as="i2v.references"))
+    prompt_text: str = Field("", description="What happens, where, and how the camera sees it. Name a picture where it belongs — “the woman from <Picture 1>” — "
+                             "or give it a name in the list above: it is then told before the words.", json_schema_extra=decl("prompt"))
+    frames: int = Field(124, ge=9, le=257, json_schema_extra=decl(same_as="i2v.frames"))
+    width: int = Field(864, ge=128, le=1920, json_schema_extra=decl(same_as="i2v.width"))
+    height: int = Field(480, ge=128, le=1920, json_schema_extra=decl(same_as="i2v.height"))
+    reference_size: Literal["match", "max"] = Field("match", json_schema_extra=decl(same_as="i2v.reference_size"))
+    steps: int | None = Field(None, ge=1, le=60, json_schema_extra=decl(same_as="i2v.steps"))
+    turbo_strength: float | None = Field(None, ge=0.0, le=1.5, json_schema_extra=decl(same_as="i2v.turbo_strength"))
+    seed: int = Field(0, json_schema_extra=decl(same_as="i2v.seeds"))
+
+
+def _references_spec(variant: str) -> Any:
+    from ..models import registry
+    spec = next((s for s in registry.reference_specs() if registry.offered(s, variant)), None)
+    if spec is None:
+        raise ValueError("no model in this build makes a clip from reference pictures")
+    return spec
+
+
+def reference_words(words: str, pictures: list[Any]) -> tuple[str, list[str]]:
+    """What the model reads — a line for each named picture the words do not call, then the words with the pictures' tags in the model's own
+    spelling — and a note for each picture nothing is said of. A number past the last picture is refused."""
+    text = REFERENCE_TAG.sub(lambda m: reference_tag(int(m.group(1))), (words or "").strip())
+    called = {int(m.group(1)) for m in REFERENCE_TAG.finditer(text)}
+    past = sorted(n for n in called if not 1 <= n <= len(pictures))
+    if past:
+        raise ValueError(f"the words call {reference_tag(past[0])}, there {'is' if len(pictures) == 1 else 'are'} {len(pictures) or 'no'} picture{'' if len(pictures) == 1 else 's'}")
+    told, notes = [], []
+    for i, x in enumerate(pictures, 1):
+        name = x.name.strip().rstrip(".")
+        if i in called:
+            continue
+        if name:
+            told.append(f"{reference_tag(i)} shows {name}.")
+        else:
+            notes.append(f"picture {i} has no name and the words do not call it — the model decides what to take from it")
+    return " ".join([*told, text]).strip(), notes
+
+
+def clip_from_references_recipe(p: ClipFromReferencesProps, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
+    spec = _references_spec(variant)
+    if not p.pictures:
+        raise ValueError("pick the pictures it is made from — a person, a thing, a place")
+    words, _ = reference_words(p.prompt_text, p.pictures)
+    return {"kind": "i2v", "model_id": spec.id, "references": [x.model_dump() for x in p.pictures], "reference_size": p.reference_size, "prompt_text": words,
+            "frames": p.frames, "fps": int(spec.geometry.fps or 24), "width": p.width, "height": p.height, "preset": "draft", "steps": p.steps,
+            "turbo_strength": p.turbo_strength, "seeds": [p.seed]}
+
+
+def references_told(p: ClipFromReferencesProps, r: dict[str, Any]) -> dict[str, Any]:
+    said = clip_told(p, r)
+    said["runs"]["words"] = r["prompt_text"]
+    said["notes"] += reference_words(p.prompt_text, p.pictures)[1]
+    if not r["prompt_text"].strip():
+        said["notes"].append("no words yet — say what happens")
+    if p.turbo_strength == 0 and (p.steps or 0) < 12:
+        said["notes"].append(f"without the turbo LoRA {said['runs']['steps']} steps are few")
+    return said
+
+
+def _references_prepare(ctx: Ctx, p: ClipFromReferencesProps, inputs: dict[str, Value], here: Path) -> dict[str, Any]:
+    for i, x in enumerate(p.pictures, 1):
+        rec, _ = _asset_record(ctx, x.asset_id)
+        if rec.get("kind") != "image":
+            raise ValueError(f"picture {i} is a {rec.get('kind')}, not a picture")
+    return {}
+
+
+def _dry_references(ctx: Ctx, p: ClipFromReferencesProps, inputs: dict[str, Value]) -> Outputs:
+    runs = references_told(p, clip_from_references_recipe(p, inputs, {}, ctx.variant))["runs"]
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * runs["frames"], meta={"rate": runs["fps"], "size": [runs["width"], runs["height"]]})}
+
+
 class ExtendProps(_Props):
     prompt_text: str = Field("", description="What happens next; blank: the clip's own words.", json_schema_extra=decl("words"))
 
@@ -1674,6 +1768,8 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
     NodeKind("speaking", "Speaking (experimental)", {"start": "picture"}, {"out": "clip"}, SpeakingProps, gpu=True, salt=_speaking_salt,   # D263
              prepare=_speaking_prepare, recipe=speaking_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_speaking,
              placeholders=lambda p, i: {"start": PLAN_ASSET, "audio": PLAN_ASSET, "secs": None}),
+    NodeKind("clip_from_references", "Clip from references", {}, {"out": "clip"}, ClipFromReferencesProps, gpu=True, prepare=_references_prepare,   # KY7 (D278)
+             recipe=clip_from_references_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_references, told=references_told),
     NodeKind("extend", "Extend a clip (experimental)", {"clip": "clip"}, {"out": "clip"}, ExtendProps, gpu=True,   # D263
              prepare=_extend_prepare, recipe=extend_recipe, land=lambda *a: _clip_land_from(*a), dry=_dry_extend, placeholders=_extend_placeholders),
     NodeKind("over", "Over", {"fg": "frames", "bg": "frames", "matte": "mask", "region": "mask"}, {"out": "frames", "cut": "frames"}, OverProps,

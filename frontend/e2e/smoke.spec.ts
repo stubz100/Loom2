@@ -7633,6 +7633,82 @@ test("H3 holds a shot's keys (KY6, D278): picked on the clip of From keys once i
   }
 })
 
+test("Clip from references (KY7, D278): a shot with no still starts from pictures once the model's licence is confirmed — picked from World, the Bin and a drop, named, put in the words, moved and taken out with the words following; what the model reads is said, and the clip is handed on at the rate it was made", async ({ page }) => {
+  type Settings = { h3_licence_confirmed: boolean }
+  const s0 = await api<Settings>('GET', '/settings')
+  const tag = Date.now().toString(36)
+  const pics = [await freePicture(`${tag}a`), await freePicture(`${tag}b`), await freePicture(`${tag}c`)]
+  const mara = await api<{ id: string }>('POST', '/story/profiles', { name: `Mara ${tag}`, cls: 'character', hero_asset_id: pics[0] })
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `References ${tag}`, scene: 'new' })
+  type Node = { id: string; kind: string; props: { pictures?: { asset_id: string; name: string }[]; prompt_text?: string }; takes: { outputs: Record<string, { clip_id: string; meta: { rate: number; size: number[] } }> }[] }
+  const gid = async () => (await api<{ versions: { draft_graph_id: string | null }[] }>('GET', `/story/shots/${a.shot_id}`)).versions[0].draft_graph_id
+  const node = async () => (await api<{ nodes: Node[] }>('GET', `/graphs/${await gid()}`)).nodes[0]
+  const said = async () => { const p = (await node()).props; return [(p.pictures ?? []).map((x) => pics.indexOf(x.asset_id)), p.prompt_text ?? ''] }
+  try {
+    await api('PUT', '/settings', { h3_licence_confirmed: false })
+    await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+    const tile = page.locator('[data-starter="from_references"]')
+    await expect(tile.locator('[data-need="its licence"]')).toContainText('tick it under Licences')
+    await expect(tile.locator('.d-starter-go')).toBeDisabled()
+    await tile.locator('[data-need="its licence"] button').click()                                            // the need's own way: Settings
+    await page.locator('.modal input[aria-label^="confirm"][aria-label*="H3"]').check()
+    await page.locator('.modal button', { hasText: /^Save/ }).click()
+    await expect(tile.locator('.d-starter-go')).toBeEnabled({ timeout: 10_000 })
+    await tile.locator('.d-starter-go').click()
+    // the node is picked, its pictures asked for
+    const insp = page.locator('[data-testid="draft-inspector"]'), refs = insp.locator('[data-testid="clip-references"]'), runs = insp.locator('[data-testid="draft-runs"]')
+    await expect(refs).toContainText('Drop pictures here', { timeout: 10_000 })
+    await expect(runs).toContainText('pick the pictures it is made from')
+    // from World, with its name
+    await refs.locator('button', { hasText: 'From World' }).click()
+    await page.locator('.ctx-menu button.item', { hasText: `Mara ${tag}` }).click()
+    await expect(refs.locator('.d-ref')).toHaveCount(1)
+    await expect(refs.locator('[aria-label="what picture 1 shows"]')).toHaveValue(`Mara ${tag}`)
+    // from the Bin's drawer
+    await refs.locator('button', { hasText: 'From the Bin' }).click()
+    await drawerHome(page, 'imports')
+    const tileOf = (id: string) => page.locator(`.b-drawer .bin-grid .w-tile[data-id="${id}"]`)
+    await tileOf(pics[1]).locator('.b-corner[aria-label="A picture the clip is made from"]').click()
+    await expect(refs.locator('.d-ref')).toHaveCount(2)
+    // dropped from it
+    const from = (await tileOf(pics[2]).boundingBox())!, to = (await refs.boundingBox())!
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 - 12, { steps: 3 }); await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 8 }); await page.mouse.up()
+    await expect(refs.locator('.d-ref')).toHaveCount(3)
+    // the words, a tag put at their end; a name typed and the picture moved at once: both hold, the tag follows
+    const words = insp.locator('textarea[data-prop="prompt_text"]')
+    await words.fill('She reads in the room of'); await words.press('End')
+    await refs.locator('[aria-label="Put <Picture 2> in the words — picture 2"]').click()
+    await expect.poll(said).toEqual([[0, 1, 2], 'She reads in the room of <Picture 2>'])
+    await expect(refs.locator('.d-ref[data-ref="2"]')).toHaveAttribute('data-called', 'true')
+    await refs.locator('[aria-label="what picture 3 shows"]').fill('a brass lamp')
+    await refs.locator('[aria-label="Move up — picture 3"]').click()
+    await expect.poll(said).toEqual([[0, 2, 1], 'She reads in the room of <Picture 3>'])
+    expect((await node()).props.pictures!.map((x) => x.name)).toEqual([`Mara ${tag}`, 'a brass lamp', ''])
+    await expect(insp.locator('[data-testid="draft-words"]')).toContainText(`<Picture 1> shows Mara ${tag}. <Picture 2> shows a brass lamp. She reads in the room of <Picture 3>`)
+    // one taken out from its right-click: the later one counts down
+    await refs.locator('.d-ref[data-ref="2"] img').click({ button: 'right' })
+    await page.locator('.ctx-menu button.item', { hasText: 'Take it out' }).click()
+    await expect.poll(said).toEqual([[0, 1], 'She reads in the room of <Picture 2>'])
+    await insp.locator('[data-prop="frames"]').fill('39'); await insp.locator('[data-prop="frames"]').press('Enter')
+    await expect(runs).toContainText('H3 references: 39 frames at 24 fps (1.6 s) · 864×480 · 4 steps')
+    for (const k of ['reference_size', 'steps', 'turbo_strength', 'seed', 'width', 'height']) await expect(insp.locator(`[data-prop="${k}"]`)).toBeVisible()
+    await page.screenshot({ path: 'node_modules/.e2e/ky7-references.png' })
+    await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+    await expect(page.locator('[data-testid="draft-stack"] .d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+    const out = (await node()).takes[0].outputs.out
+    expect(out.meta).toMatchObject({ rate: 24, size: [864, 480] })
+    type Clip = { frames: number; fps: number; asset_id: string; start_asset?: string | null }
+    const clip = await api<Clip>('GET', `/clips/${out.clip_id}`)
+    expect(clip).toMatchObject({ frames: 39, fps: 24 })
+    // it stands beside the draft's other ways too
+    await expect(page.locator('[data-testid="draft-foot"] button', { hasText: 'Add a way' })).toBeVisible()
+  } finally {
+    await api('PUT', '/settings', { h3_licence_confirmed: s0.h3_licence_confirmed })
+    await api('DELETE', `/story/profiles/${mara.id}`).catch(() => undefined)
+  }
+})
+
 test('sketch keys for the clip (KY4b, D250): a sketch layer\'s keys drawn for the clip from its lane, a Sketch keys node picks the layer in Draft and reads them; a stroke changed makes them owed again', async ({ page }) => {
   const { shot, stage } = await clayShot(page, 'Sketch keys test')
   const STROKE = { points: [[0, 1, 0], [0.6, 1.3, 0], [0.9, 1.0, 0]], width: 6, colour: '#e8a33d' }
@@ -7739,7 +7815,7 @@ test('a picture starts a shot (D259, D260; proto04_UI WD2): a Bin picture\'s For
   await expect.poll(async () => { made = (await api<{ items: { id: string; versions: V[] }[] }>('GET', '/story/shots')).items.find((s) => !before.has(s.id)); return made?.versions[0].frame_asset_id }).toBe(pic)
   expect(made!.versions[0].takes.at(-1)).toMatchObject({ kind: 'image', id: pic, source: 'bin' })             // marked as brought from the Bin
   const tiles = page.locator('[data-testid="draft-none"]')
-  await expect(tiles.locator('[data-starter]')).toHaveCount(8)                                            // D263: Speaking too
+  await expect(tiles.locator('[data-starter]')).toHaveCount(9)                                            // D263: Speaking too
   await expect(tiles.locator('[data-starter="from_still"] .d-need.ok')).toContainText('a still')                 // its need met
   await expect(tiles.locator('[data-starter="from_keys"] .d-need.no')).toContainText('shot keys')              // not yet: says what it lacks
   await tiles.locator('[data-starter="from_still"] .d-starter-go').click()

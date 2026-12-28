@@ -35,3 +35,22 @@ asked for her facing the camera from the start; the model did not follow that. O
 1. **H3 as From keys' third model**, its form without the strengths, its limits shown.
 2. **A node of its own, *Clip from references*:** up to nine pictures — a character's, a place's — each named in the words, no start picture. `full` only, behind H3's
    licence confirmation (D192).
+
+## Built: KY7, *Clip from references* (2026-12-28)
+
+`scripts/ky7_rig.py` through the app on the scratch copy, one seed each, no GPU fault. The bars are E91's; the bookshop's words were changed (a closer view, a
+simpler thing to do), because E91's words missed the likeness there.
+
+| Run (5.2 s, 4 steps) | Time | Face to her portrait |
+| --- | --- | --- |
+| the woman alone, two pictures, 864×480 | 132 s, engine started cold | 0.61, a face in 16 of 16 |
+| in the bookshop, three pictures | 117 s, engine started cold | 0.57, 16 of 16 |
+| two pictures at 1024×576 | 145 s | 0.73, 16 of 16 |
+| three pictures read at their full size | 111 s | 0.60, 16 of 16 |
+| nine pictures, three of them called | 173 s | 0.55, 15 of 16 |
+| two pictures named in the list, not called in the words | 91 s | 0.60, 16 of 16 |
+
+- In the bookshop she still starts turned away and faces the camera within the first second, in all three runs; the words asked for her face throughout.
+- At 1024×576 the cloak drifts from green to brown and a dark smudge comes in at the top left near the end. 864×480 did neither.
+- Pictures the words do not call and that carry no name changed nothing that could be seen; they cost time.
+- The memory's peak was not recorded in these runs (E91: 8.8–9.8 GB at 864×480).

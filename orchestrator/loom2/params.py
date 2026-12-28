@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict
 # what a job acts on, or a seam between jobs — not a setting
 STRUCTURAL = {
     "kind", "document_id", "layer_id", "asset_id", "stage_id", "camera_id", "final_id", "clip_id", "timeline_id", "group_id", "profile_id", "version",
-    "replace_set_id", "start_asset", "end_asset", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
+    "replace_set_id", "start_asset", "end_asset", "references", "image_blob", "mask_blob", "passes", "items", "mentions", "points", "box", "source", "as_layer", "op",
     "prompt_json", "chain", "frame", "empty", "extend_from", "audio", "bind_refs", "auto_lora", "outpaint", "settings", "voice_id", "step", "scope", "conform",
     "session_id", "sides",
 }

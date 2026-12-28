@@ -28,6 +28,7 @@ import { modelChoices, presetFor, runsLine, unusedOn, type ClipRuns } from './cl
 import { sketchOf, useStage } from '../../suites/stage/stageStore'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
 import { AddWayButton } from './StarterTiles'
+import { ClipReferences } from './ClipReferences'
 import './draft.css'
 import { owedTitle, useShots } from '../shots/shotsStore'
 
@@ -386,9 +387,11 @@ export function DraftInspector() {
   const toClip = node.kind === 'picture_to_clip'
   const clipModel = toClip ? video?.[String(props.model_id ?? k?.props.find((d) => d.key === 'model_id')?.default ?? '')] : undefined
   const unused = unusedOn(clipModel)
+  const saysRuns = toClip || node.kind === 'clip_from_references'               // KY7: what runs is said for a clip from pictures too, with the words as the model reads them
   const holds = toClip && ((planned?.held?.length ?? 0) > 0 || Object.keys(node.inputs).some((i) => i.startsWith('key:')))
   const row = (d: ParamCaps) => {
     if (d.key === 'gap_words') return <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} runs={Number(planned?.runs?.frames ?? 0)} frames0={Number(k?.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} />
+    if (node.kind === 'clip_from_references' && d.key === 'pictures') return <ClipReferences key={`${selected}:${d.key}`} d={d} node={node} flat={selected} />   // KY7
     if (toClip && d.key === 'model_id') return <ClipModel key={`${selected}:${d.key}`} d={d} node={node} holds={holds} onPick={(patch) => void setProps(selected, patch)} />
     const own = d.key === 'preset' && clipModel ? { ...d, options: (d.options ?? []).filter((o) => String(o.value) in clipModel.presets) } : d
     return <Prop key={`${selected}:${d.key}`} d={own} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
@@ -410,10 +413,11 @@ export function DraftInspector() {
         {shownProps.some((d) => unused.has(d.key)) && <details className="d-unused" data-testid="draft-unused">
           <summary>not used by {clipModel?.short} · {shownProps.filter((d) => unused.has(d.key)).length} <Help text={`Settings of other video models. ${clipModel?.short} leaves them alone; what is set here is kept for when the model changes.`} /></summary>
           <div className="d-props">{shownProps.filter((d) => unused.has(d.key)).map(row)}</div></details>}</div>}
-      {toClip && (planned?.runs || planned?.why) && <div className="d-insp-sec" data-testid="draft-runs"><div className="d-insp-h">What runs</div>
+      {saysRuns && (planned?.runs || planned?.why) && <div className="d-insp-sec" data-testid="draft-runs"><div className="d-insp-h">What runs</div>
         {planned.runs ? <div className="d-runs">{runsLine(planned.runs as unknown as ClipRuns)}</div> : <div className="hint warn">{planned.why}</div>}
+        {typeof planned.runs?.words === 'string' && planned.runs.words && <div className="d-words" data-testid="draft-words" title="the words as the model reads them">“{planned.runs.words}”</div>}
         {(planned.notes ?? []).map((n, j) => <div key={j} className="hint">{n}</div>)}</div>}
-      {!toClip && (planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
+      {!saysRuns && (planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
         {(planned?.keys ?? []).map((x) => <div key={String(x.key_id ?? x.frame)} className="d-key-row" data-frame={String(x.scene_frame ?? x.frame)}>
           frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start (held at 1)'}</small>
           {x.frame && x.key_id && x.source === 'shot' ? <KeyStrengthPick keyId={String(x.key_id)} value={x.strength == null ? null : Number(x.strength)} /> : null}</div>)}

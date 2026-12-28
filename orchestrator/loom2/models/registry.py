@@ -66,7 +66,7 @@ def _check(spec: ModelSpec) -> None:
         raise RegistryError(f"{spec.id}: a sample model renders t2i — recipes.sample needs recipes.t2i (D91)")
     if "swatch" in spec.recipes.default_for and not spec.recipes.sample:
         raise RegistryError(f"{spec.id}: the default swatch model must be a sample model (recipes.sample, D91)")
-    if (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync) and spec.video is None:
+    if (spec.recipes.i2v or spec.recipes.animate or spec.recipes.lipsync or spec.recipes.references) and spec.video is None:
         raise RegistryError(f"{spec.id}: an i2v model needs a [model.video] block (negative, presets)")
 
 
@@ -193,6 +193,11 @@ def multishot_specs() -> list[ModelSpec]:
 def lipsync_specs() -> list[ModelSpec]:
     """D88 XL (experimental): the talking-clip models, by `order`."""
     return sorted((s for s in SPECS.values() if s.recipes.lipsync), key=lambda s: s.order)
+
+
+def reference_specs() -> list[ModelSpec]:
+    """D278 (KY7): the models that make a clip from reference pictures and no start picture, by `order`."""
+    return sorted((s for s in SPECS.values() if s.recipes.references), key=lambda s: s.order)
 
 
 def animate_specs() -> list[ModelSpec]:

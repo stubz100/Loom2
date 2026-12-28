@@ -43,6 +43,11 @@ def _dynamic_sub_spec(req: dict, opt: dict, inputs: dict, key: str) -> Any:
         return None
     prefix, sub = key.split(".", 1)
     pspec = req.get(prefix) or opt.get(prefix)
+    if pspec and pspec[0] == "COMFY_AUTOGROW_V3" and len(pspec) > 1:             # KY7: a growing list (`ref_images.ref_image_0`): each item as the template says
+        t = pspec[1].get("template") or {}
+        n = sub.removeprefix(t.get("prefix") or "")
+        one = next(iter(((t.get("input") or {}).get("required") or {}).values()), None)
+        return one if sub.startswith(t.get("prefix") or "") and n.isdigit() and int(n) < int(t.get("max") or 0) else None
     if not pspec or pspec[0] != "COMFY_DYNAMICCOMBO_V3" or len(pspec) < 2 or not isinstance(pspec[1], dict):
         return None
     chosen = inputs.get(prefix)

@@ -28,6 +28,15 @@ describe('starter tiles (WF12)', () => {
     expect(t.flatMap((x) => x.needs).every((n) => n.ok && !n.fix)).toBe(true)
   })
 
+  it('D278 (KY7): From references is there where the build has its model, and waits for its licence and its files', () => {
+    const v = { stage_id: null, frame_asset_id: null, keys: [] }
+    const tile = (m: { short: string; confirmed: boolean; missing: string[] } | null) => starterTiles(v, false, undefined, m).find((x) => x.kind === 'from_references')
+    expect(tile(null)).toBeUndefined()
+    expect(tile({ short: 'H3 references', confirmed: false, missing: [] })!.needs).toEqual([{ label: 'its licence', ok: false, fix: { cmd: 'global.settings', label: 'tick it under Licences' } }])
+    expect(tile({ short: 'H3 references', confirmed: true, missing: ['a.safetensors'] })!.needs[1]).toMatchObject({ ok: false, fix: { cmd: 'global.suite.models' } })
+    expect(ready(tile({ short: 'H3 references', confirmed: true, missing: [] })!)).toBe(true)                 // no scene, no still
+  })
+
   it('D263: Speaking needs a still and a voiced line', () => {
     const sp = (voiced: boolean) => starterTiles({ stage_id: 'stg', frame_asset_id: 'ast_1', keys: [] }, voiced).find((x) => x.kind === 'speaking')!
     expect(ready(sp(false))).toBe(false)

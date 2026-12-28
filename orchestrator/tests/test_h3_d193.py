@@ -45,7 +45,7 @@ def test_the_spec_is_full_only_waits_for_the_confirmation_and_makes_sound():
     assert registry.unconfirmed(spec, S()) == ["h3_licence_confirmed"]
     S.h3_licence_confirmed = True
     assert registry.unconfirmed(spec, S()) == []
-    assert all(registry.unconfirmed(s, object()) == [] for s in registry.SPECS.values() if s.id != H3)   # nothing else waits for a flag
+    assert all(registry.unconfirmed(s, object()) == [] for s in registry.SPECS.values() if s.graph != spec.graph)   # nothing but H3, its reference model with it (KY7), waits for a flag
     assert registry.default_model("i2v") != H3
 
 

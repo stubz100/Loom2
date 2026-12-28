@@ -318,14 +318,27 @@ class AnimateChain(BaseModel):
     offset: int = Field(0, ge=0, le=4000)
 
 
+class ClipReference(BaseModel):
+    """D278 (KY7): a picture a clip is made from without starting on it — who or what it shows is said in the words, by its number (<Picture 1> …)."""
+    asset_id: str
+    name: str = Field("", max_length=160)         # what it shows ("the woman", "the bookshop"): told to the model where the words do not name the picture
+
+
 class I2V(BaseModel):
     """Image-to-video (11 §10; D8 Wan 2.2 I2V-A14B fp8 experts + Lightning, FLF on the same weights; D9 LTX-2.3 distilled
     fp8 with keyframe beats). Sizes and frame counts snap to the model's rule in the compiler (Wan ×16 and 4n+1,
     LTX ×32 and 8n+1); `graphs.i2v_params` shows the UI what will run."""
     kind: Literal["i2v"] = "i2v"
     model_id: str = _default("i2v", "The video model; its card says its frames, rate and size and what it takes (keyframe beats, a first and last frame, sound).")   # Wan 2.2 or LTX-2.3 (the registry's video specs)
-    start_asset: str
+    start_asset: str = ""                         # "": a clip from `references` alone (KY7); every other clip starts on a picture
     end_asset: str | None = None                  # first/last-frame mode
+    references: list[ClipReference] = Field(default_factory=list, max_length=9, description="Pictures of who and what the clip shows — a person, their clothes, a thing, "
+                                            "a place — in the order the words count them (<Picture 1> is the first). The clip does not start on any of them.", json_schema_extra=p("pictures"))   # D278 (KY7): the models whose spec says `references`
+    reference_size: Literal["match", "max"] = Field("match", description="The size the pictures are read at. Their detail is read again at every step, so larger is slower.",
+                                                    json_schema_extra=p("pictures read at", choices={"match": ("the clip's size", "each brought down to the clip's own number of pixels"),
+                                                                                                     "max": ("up to 2048 px", "2048 on the short side at most; can be several times slower")}))
+    turbo_strength: float | None = Field(None, ge=0.0, le=1.5, description="How strongly the model's few-step LoRA is applied. Blank: 1, as it was trained. 0 leaves it out, which wants many more steps.",
+                                         json_schema_extra=p("turbo LoRA", step=0.05, more=True))   # KY7: MiniMax H3's
     prompt_text: str = Field("", description='The motion, the camera and the mood — what happens in the clip.', json_schema_extra=p("prompt"))
     negative: str | None = Field(None, description="What to avoid. Blank: the model's stock list (Wan: the official list; LTX: a short one); it matters only above CFG 1.", json_schema_extra=p("negative"))                   # None = the model's stock negative (Wan: the official list; LTX: a short one)
     frames: int = Field(81, ge=9, le=257, description="The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1, H3 17n + 5).", json_schema_extra=p("frames", step=1))
@@ -353,6 +366,13 @@ class I2V(BaseModel):
     camera: Camera | None = Field(None, description="This model moves the camera as told (D156): a pan, a tilt, a zoom or a roll at a speed — the prompt alone does not move it. Static holds the camera. The clip's tone is matched to the start image on the way out.", json_schema_extra=p("camera"))                              # D156 (E41): the camera's move (the camera model only)
     seeds: list[int] = Field(default_factory=lambda: [0], json_schema_extra=p(same_as="i2i.seeds"))
     loras: list[LoraRef] = Field(default_factory=list, description='LoRAs on Wan 2.2 (D198): each slot names its file, its strength and the expert it goes on — high, low or both; the other video models refuse a slot.', json_schema_extra=p("LoRA slots", more=True))
+
+    @model_validator(mode="after")
+    def _starts_somewhere(self) -> "I2V":
+        """A clip starts on a picture, or is made from reference pictures (KY7) — never from neither."""
+        if not self.start_asset and not self.references:
+            raise ValueError("a clip needs a picture to start on, or reference pictures")
+        return self
 
 
 MOVES = ("left45", "right45", "left90", "right90", "topdown", "closeup", "wide")   # left90 / right90: D282, a prop's sides

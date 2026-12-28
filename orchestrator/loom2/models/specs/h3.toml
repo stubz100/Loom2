@@ -26,3 +26,31 @@ sound = true
 
 [model.video.presets]
 draft = { label = "Draft · 8 steps, turbo LoRA (≈ 2.3 min at 480p)", steps = 8, turbo = true, seconds = 138.0 }   # E64 warm; 151 s cold
+
+# D278 (KY7): the reference model — a clip from up to nine pictures named in its words (<Picture 1> …), no start picture. Its own transformer and
+# 4-step turbo LoRA; the encoder and both VAEs are the hero's. E91 (2026-12-27): 864×480 × 124 f from two and three pictures in 95–96 s, 8.8–9.8 GB.
+# Not one of Picture to clip's models: `references` puts it on *Clip from references* alone.
+[[model]]
+id = "minimax-h3-ref2va-fp8"
+family = "minimax_h3"
+label = "MiniMax H3 · from references, with sound"
+short = "H3 references"
+hint = "Makes a clip of who and what the pictures show, named in the words; no start picture; makes the clip's sound"
+order = 3
+graph = "minimax_h3"
+roles.te = { default = "minimax-h3-encoder-bf16" }
+roles.vae = "minimax-h3-video-vae"
+roles.extra = { audio_vae = "minimax-h3-audio-vae", turbo_lora = "minimax-h3-ref-turbo-4step" }
+sampling = { sampler = "res_multistep", scheduler = "simple" }
+recipes = { references = 9 }
+geometry = { size_mult = 32, frame_step = 17, frame_base = 5, fps = 24, fps_fixed = true, frames = 124, size = [864, 480], max_px = 589824, tiers = { draft = [864, 480], hd = [1024, 576], portrait = [480, 864], square = [640, 640] } }
+estimates = { vram_gb = 10.0, work_exponent = 1.58, source = "baseline (E91 2026-12-27)" }
+
+[model.video]
+label = "MiniMax H3 · from references, with sound"
+negative = ""
+takes_negative = false
+sound = true
+
+[model.video.presets]
+draft = { label = "Draft · 4 steps, turbo LoRA (≈ 1.6 min at 480p)", steps = 4, turbo = true, seconds = 96.0 }   # E91

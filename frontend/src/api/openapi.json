@@ -4266,6 +4266,26 @@
         "title": "ClipRecord",
         "type": "object"
       },
+      "ClipReference": {
+        "description": "D278 (KY7): a picture a clip is made from without starting on it — who or what it shows is said in the words, by its number (<Picture 1> …).",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 160,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "ClipReference",
+        "type": "object"
+      },
       "ClipSettings": {
         "additionalProperties": false,
         "description": "Process's stage clip: LTX's IC-LoRA on a pass (`guided`, depth or pose) or Wan Animate on the pose (`animate`), and its start frame.",
@@ -7348,6 +7368,7 @@
               "from_sketch",
               "from_keys",
               "from_keys_depth",
+              "from_references",
               "speaking",
               "own"
             ],
@@ -16784,6 +16805,43 @@
             "title": "Prompt Text",
             "type": "string"
           },
+          "reference_size": {
+            "default": "match",
+            "description": "The size the pictures are read at. Their detail is read again at every step, so larger is slower.",
+            "enum": [
+              "match",
+              "max"
+            ],
+            "loom": {
+              "choices": [
+                {
+                  "hint": "each brought down to the clip's own number of pixels",
+                  "label": "the clip's size",
+                  "value": "match"
+                },
+                {
+                  "hint": "2048 on the short side at most; can be several times slower",
+                  "label": "up to 2048 px",
+                  "value": "max"
+                }
+              ],
+              "label": "pictures read at"
+            },
+            "title": "Reference Size",
+            "type": "string"
+          },
+          "references": {
+            "description": "Pictures of who and what the clip shows — a person, their clothes, a thing, a place — in the order the words count them (<Picture 1> is the first). The clip does not start on any of them.",
+            "items": {
+              "$ref": "#/components/schemas/ClipReference"
+            },
+            "loom": {
+              "label": "pictures"
+            },
+            "maxItems": 9,
+            "title": "References",
+            "type": "array"
+          },
           "seeds": {
             "items": {
               "type": "integer"
@@ -16845,6 +16903,7 @@
             "title": "Split"
           },
           "start_asset": {
+            "default": "",
             "title": "Start Asset",
             "type": "string"
           },
@@ -16868,6 +16927,26 @@
             },
             "title": "Steps"
           },
+          "turbo_strength": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How strongly the model's few-step LoRA is applied. Blank: 1, as it was trained. 0 leaves it out, which wants many more steps.",
+            "loom": {
+              "label": "turbo LoRA",
+              "more": true,
+              "step": 0.05
+            },
+            "title": "Turbo Strength"
+          },
           "width": {
             "default": 832,
             "description": "The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.",
@@ -16882,9 +16961,6 @@
             "type": "integer"
           }
         },
-        "required": [
-          "start_asset"
-        ],
         "title": "I2V",
         "type": "object"
       },
@@ -17340,6 +17416,16 @@
             },
             "title": "Portrait",
             "type": "object"
+          },
+          "references": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferenceClipCaps"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "square": {
             "additionalProperties": {
@@ -30639,6 +30725,17 @@
             "title": "Reangle Moves",
             "type": "array"
           },
+          "references": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "References"
+          },
           "repair": {
             "default": false,
             "title": "Repair",
@@ -30955,6 +31052,49 @@
           "mention"
         ],
         "title": "RefOut",
+        "type": "object"
+      },
+      "ReferenceClipCaps": {
+        "additionalProperties": true,
+        "description": "D278 (KY7): what *Clip from references* runs on, and what it waits for.",
+        "properties": {
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "short": {
+            "title": "Short",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "label",
+          "short",
+          "max",
+          "confirmed",
+          "missing"
+        ],
+        "title": "ReferenceClipCaps",
         "type": "object"
       },
       "RefineEdge": {

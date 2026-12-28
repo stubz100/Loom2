@@ -71,7 +71,7 @@ function reach(fig: Mannequin, chain: Chain, target: THREE.Vector3): void {
 const turns = (fig: Mannequin, j: Joint) => eulerDeg(fig.joints[j].quaternion)
 
 /** A leg bent so its ankle is at height `y`, its knee bending the way it already does; the hip's and knee's turns (degrees YXZ). */
-function legTo(fig: Mannequin, side: 'r' | 'l', y: number): { hip: number[]; knee: number[] } {
+export function legTo(fig: Mannequin, side: 'r' | 'l', y: number): { hip: number[]; knee: number[] } {
   const ankle = new THREE.Vector3(0, -fig.limbs.shin, 0).applyMatrix4(fig.joints[side === 'r' ? 'r_knee' : 'l_knee'].matrixWorld).setY(y)
   reach(fig, side === 'r' ? 'r_leg' : 'l_leg', toOwn(fig, ankle))
   return { hip: turns(fig, side === 'r' ? 'r_hip' : 'l_hip'), knee: turns(fig, side === 'r' ? 'r_knee' : 'l_knee') }

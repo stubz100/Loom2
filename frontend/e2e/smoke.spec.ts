@@ -8681,3 +8681,48 @@ test("the points of a ground's path and of a scatter dragged in the view (D285):
   expect((await s()).filter((_, i) => i !== 1)).toEqual([[-3, -1], [3, -4], [-3, -4]])
   await page.screenshot({ path: 'node_modules/.e2e/d285-scatter.png' })
 })
+
+test("figures on uneven ground (D286): a scatter's figures go up a slope as they walk, level again when told; a clip put on a figure follows it too, switched in the clip's menu; the floor without a ground is as it was", async ({ page }) => {
+  await clayShot(page, `Uphill ${Date.now().toString(36)}`)
+  type Obj = { id: string; kind: string; transform: { pos: number[] }; pose?: { joints: Record<string, number[]> } | null; scatter?: { follow_ground?: boolean } | null }
+  type Doc = { objects: Obj[]; tracks: Record<string, { follow_ground: boolean }[]>; range: { start: number; end: number } }
+  type Hook = { state: () => { current: Doc }; apply: (f: (d: Doc) => Doc, label: string) => void; select: (id: string | null) => void; sampleAt: (f: number) => Promise<Doc> }
+  const lib = page.locator('.motion-lib')
+  const who = await addCharacter(page)
+  await section(page, 'motion')
+  await lib.locator('.motion-file-head', { hasText: 'test_rig' }).click()
+  await lib.locator('.motion-clip', { hasText: 'Walk_RM' }).click()
+  await lib.locator('label', { hasText: 'foot lock' }).locator('input').uncheck()                                // the test rig glides (as the motion library's test)
+  await expect(lib.locator('label', { hasText: "follow the ground's shape" }).locator('input')).toBeChecked()
+  await lib.locator('button', { hasText: new RegExp(`^Apply to ${who.name}`) }).click()
+  await expect(page.locator('.tl-bar.block', { hasText: 'Walk_RM' })).toBeVisible()
+  const clip = await page.evaluate(() => Object.values((window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.tracks)[0][0] as unknown as { source: object })
+  await page.evaluate((source) => {                                                                              // a slope one in four, rising to the front, and a scatter on it
+    const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage
+    const thing = (id: string, name: string, more: object) => ({ id, name, kind: 'prop', preset: 'block', asset_id: null, parent: null, parent_joint: null, locked: false, visible: true, colour_id: 0, surfaces: {}, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] }, pieces: [], ...more }) as unknown as Obj
+    const ground = { shape: 'heights', strength: 10, size_m: 6, detail: 2, direction_deg: 0, steps: 5, seed: 3, level_m: 0, level_soft_m: 0, samples: 65, n: 2, heights: [0, 0, 1, 1], invert: false, smooth: 0, from_asset_id: null, from_name: '', paths: [] }
+    s.apply((d) => ({ ...d, objects: [...d.objects.map((o) => ({ ...o, transform: { ...o.transform, pos: [0, 0, 0] } })), thing('obj_g', 'Slope', { preset: 'ground', ground, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [40, 1, 40] } }),
+      thing('obj_s', 'Passers', { kind: 'scatter', preset: null, scatter: { what: 'figures', things: [], entities: [], actions: [source], where: 'area', points: [[-3, -1], [3, -1], [3, -4], [-3, -4]], count: 4, seed: 1, heading: 'towards', spread: 0, offset: 0, speed: [1, 1], size: [1, 1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0, foot_lock: false, follow_ground: true } })] }), 'the slope')
+    s.select('obj_s')
+  }, clip.source)
+  const at = (f: number) => page.evaluate(async (fr) => (await (window as unknown as { __loom2Stage: Hook }).__loom2Stage.sampleAt(fr)).objects.filter((o) => o.kind === 'mannequin'), f)
+  /** Over the slope under the hips, how high each figure's floor is at a frame (metres): the crowd's, then the figure's own. */
+  const over = async (f: number) => { const o = await at(f); const h = (x: Obj) => x.transform.pos[1] - x.transform.pos[2] / 4; return { crowd: o.filter((x) => x.id.includes('~')).map(h), own: h(o.find((x) => !x.id.includes('~'))!) } }
+  const [a0, a24] = [await at(0), await at(24)]
+  a0.forEach((o, i) => expect(a24[i].transform.pos[2] - o.transform.pos[2]).toBeGreaterThan(0.5))              // they walk up it
+  const up = await over(24)
+  expect(up.crowd).toHaveLength(4)
+  for (const h of [...up.crowd, up.own]) expect(Math.abs(h)).toBeLessThan(0.15)
+  // told to walk level: each at the height it started from
+  await page.locator('[data-testid="scatter-fields"]').getByLabel('follow the ground').uncheck()
+  await expect.poll(async () => Math.max(...(await over(24)).crowd)).toBeLessThan(-0.12)
+  const flat = await at(24)
+  a0.filter((o) => o.id.includes('~')).forEach((o) => expect(flat.find((x) => x.id === o.id)!.transform.pos[1]).toBeCloseTo(o.transform.pos[1], 1))
+  await page.locator('[data-testid="scatter-fields"]').getByLabel('follow the ground').check()
+  await expect.poll(async () => Math.min(...(await over(24)).crowd)).toBeGreaterThan(-0.12)
+  // the figure's own clip, by its menu
+  await page.locator('.tl-bar.block', { hasText: 'Walk_RM' }).click({ button: 'right' })
+  await page.locator('.ctx-menu button', { hasText: "Follow the ground's shape" }).click()
+  await expect.poll(async () => (await over(24)).own).toBeLessThan(-0.15)
+  expect((await over(24)).crowd.every((h) => Math.abs(h) < 0.15)).toBe(true)
+})

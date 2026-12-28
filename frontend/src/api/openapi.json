@@ -22914,6 +22914,11 @@
             "title": "Blend Out",
             "type": "integer"
           },
+          "follow_ground": {
+            "default": false,
+            "title": "Follow Ground",
+            "type": "boolean"
+          },
           "foot_lock": {
             "default": true,
             "title": "Foot Lock",
@@ -23004,6 +23009,7 @@
           "in_place",
           "foot_lock",
           "ground",
+          "follow_ground",
           "mirror",
           "path",
           "length"
@@ -32262,6 +32268,11 @@
             "title": "Entities",
             "type": "array"
           },
+          "follow_ground": {
+            "default": true,
+            "title": "Follow Ground",
+            "type": "boolean"
+          },
           "foot_lock": {
             "default": true,
             "title": "Foot Lock",
@@ -32419,6 +32430,11 @@
             "title": "Entities",
             "type": "array"
           },
+          "follow_ground": {
+            "default": true,
+            "title": "Follow Ground",
+            "type": "boolean"
+          },
           "foot_lock": {
             "default": true,
             "title": "Foot Lock",
@@ -32552,6 +32568,7 @@
           "offset",
           "speed",
           "foot_lock",
+          "follow_ground",
           "what",
           "things",
           "size",

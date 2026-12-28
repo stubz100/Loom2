@@ -156,7 +156,7 @@ export function instancesOf(o: StageObject, doc: StageDoc, grounds: readonly Sta
       view_layer: (o as { view_layer?: string | null }).view_layer ?? null, scatter: null, repeat: null, surfaces: {}, paint: null, paint_words: {}, pieces: [], pieces_out: false, piece_of: null, ground: null, sky: null,
     } as StageObject)
     tracks[id] = action ? [{ id: `${id}~walk`, source: action, start, trim_in: 0, trim_out: null, loops: 0, speed: Math.round(speed * 100) / 100, blend_in: 0, blend_out: 0,
-      in_place: false, foot_lock: spec.foot_lock ?? true, ground: true, mirror: false, path: true, length: 0 } as Block] : []
+      in_place: false, foot_lock: spec.foot_lock ?? true, ground: true, follow_ground: spec.follow_ground ?? true, mirror: false, path: true, length: 0 } as Block] : []
   }
   return { objects, tracks }
 }

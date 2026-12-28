@@ -102,7 +102,9 @@ export async function saveBlockAsAnimation(oid: string, bid: string): Promise<vo
   if (!doc || !b) return
   const name = await askText({ title: 'Save as an animation', text: 'Kept in the project, in the stage\'s own keys: it applies to any figure, its root scaled to that figure\'s hips.', initial: b.source.clip || 'Animation' })
   if (!name?.trim()) return
-  const keys = await blockKeys(doc, oid, bid)
+  // D286: as it plays on a level floor — it follows whatever ground it is put on next
+  const level = { ...doc, tracks: { ...doc.tracks, [oid]: (doc.tracks?.[oid] ?? []).map((x) => (x.id === bid ? { ...x, follow_ground: false } : x)) } }
+  const keys = await blockKeys(level, oid, bid)
   if (keys?.length) await saveTemplate(name.trim(), keys, oid, { start: b.start, end: b.start + b.length - 1 })
 }
 
@@ -134,7 +136,7 @@ export async function applyTemplate(t: AnimationTemplate, oid?: string, start?: 
   if (!doc || !o || o.kind !== 'mannequin') { toast('Select a figure to apply the animation to', 'info'); return }
   const had = (keyframesOf(doc).objects[o.id]?.length ?? 0) > 0 || (doc.tracks?.[o.id]?.length ?? 0) > 0
   const block = { id: newId('blk'), source: { kind: 'template', id: t.id, clip: t.name }, start: start ?? nextStart(doc, o.id), trim_in: 0, trim_out: null, loops: 1, speed: 1,
-    blend_in: had ? 6 : 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, mirror: false, path: false, length: 0 } as MotionBlock
+    blend_in: had ? 6 : 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: true, mirror: false, path: false, length: 0 } as MotionBlock
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [o.id]: [...(doc.tracks?.[o.id] ?? []), block] } }
   const keys = await blockKeys(probe, o.id, block.id)
   if (!keys?.length) { toast(`${t.name} was not applied: ${useBlocks.getState().errors[block.id] ?? 'it could not be evaluated'}`, 'error'); return }
@@ -176,7 +178,7 @@ export function blockMenu(oid: string, bid: string): MenuItem[] {
   const doc = st().current, b = blockOf(doc, oid, bid), o = doc?.objects.find((x) => x.id === oid)
   if (!doc || !b || !o) return []
   const set = (patch: Partial<MotionBlock>) => () => void editBlock(oid, bid, patch)
-  const flag = (label: string, key: 'mirror' | 'in_place' | 'foot_lock' | 'ground'): MenuItem => ({ label, checked: !!b[key], run: set({ [key]: !b[key] } as Partial<MotionBlock>) })
+  const flag = (label: string, key: 'mirror' | 'in_place' | 'foot_lock' | 'ground' | 'follow_ground'): MenuItem => ({ label, checked: !!b[key], run: set({ [key]: !b[key] } as Partial<MotionBlock>) })
   const hasPath = !!o.path && o.path.length >= 2
   return [
     { heading: `${b.source.clip || 'animation'} · frames ${b.start}–${b.start + Math.max(1, b.length) - 1}` },
@@ -185,7 +187,7 @@ export function blockMenu(oid: string, bid: string): MenuItem[] {
       ...(hasPath ? [{ label: `As far as ${o.name}'s path goes`, checked: b.loops === 0, run: set({ loops: 0, path: true }) } as MenuItem] : [])] },
     { label: 'Blend in', items: [0, 6, 12, 24].map((v): MenuItem => ({ label: v ? `${v} frames` : 'none (a cut)', checked: b.blend_in === v, run: set({ blend_in: v }) })) },
     { sep: true },
-    flag('Mirror', 'mirror'), flag('In place', 'in_place'), flag('Foot lock', 'foot_lock'), flag('Feet on the floor', 'ground'),
+    flag('Mirror', 'mirror'), flag('In place', 'in_place'), flag('Foot lock', 'foot_lock'), flag('Feet on the floor', 'ground'), flag('Follow the ground\'s shape', 'follow_ground'),
     ...(hasPath ? [{ label: `Along ${o.name}'s path`, checked: b.path, run: set({ path: !b.path }) } as MenuItem] : []),
     { sep: true },
     { label: 'Bake to keys', run: () => void bakeBlock(oid, bid) },

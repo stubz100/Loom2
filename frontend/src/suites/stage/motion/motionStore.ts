@@ -19,12 +19,12 @@ interface MotionState {
   open: Record<string, boolean>                                              // the file groups shown open
   filter: MotionFilter; q: string
   picked: MotionClip | null; start: number; end: number | null; speed: number; inPlace: boolean
-  lock: boolean; ground: boolean; alongPath: boolean; blend: number        // foot lock; the feet on the floor (AP1, D141); walk the figure's floor path; frames eased in from what it was doing
+  lock: boolean; ground: boolean; follow: boolean; alongPath: boolean; blend: number        // foot lock; the feet on the floor (AP1, D141); walk the figure's floor path; frames eased in from what it was doing
   applying: boolean
   refresh: () => Promise<void>
   toggle: (file: MotionFile) => void
   pick: (clip: MotionClip | null) => void
-  set: (patch: Partial<Pick<MotionState, 'filter' | 'q' | 'start' | 'end' | 'speed' | 'inPlace' | 'lock' | 'ground' | 'alongPath' | 'blend'>>) => void
+  set: (patch: Partial<Pick<MotionState, 'filter' | 'q' | 'start' | 'end' | 'speed' | 'inPlace' | 'lock' | 'ground' | 'follow' | 'alongPath' | 'blend'>>) => void
   apply: () => Promise<void>
   /** C2 (P10): a clip dropped on a figure's track — the block starts at that frame. */
   applyAt: (oid: string, frame: number, fileId: string, clipName: string) => Promise<void>
@@ -35,7 +35,7 @@ export const singleClip = (f: MotionFile): MotionClip => ({ file: f, name: f.nam
 
 export const useMotion = create<MotionState>((set, get) => ({
   files: [], localDir: null, starterDir: null, loaded: false, error: null, clips: {}, open: {}, filter: 'all', q: '',
-  picked: null, start: 0, end: null, speed: 1, inPlace: false, lock: true, ground: true, alongPath: true, blend: 6, applying: false,
+  picked: null, start: 0, end: null, speed: 1, inPlace: false, lock: true, ground: true, follow: true, alongPath: true, blend: 6, applying: false,
   refresh: async () => {
     try {
       const r = await listFiles()
@@ -81,7 +81,7 @@ async function applyClip(get: Get, set: Set, o: StageObject, doc: StageDoc, clip
     const had = (keyframesOf(doc).objects[o.id]?.length ?? 0) > 0 || (doc.tracks?.[o.id]?.length ?? 0) > 0
     const block: MotionBlock = { id: `blk_${crypto.randomUUID().replace(/-/g, '').slice(0, 8)}`, source: { kind: 'library', id: clip.file.id, clip: clip.name },
       start, trim_in: get().start, trim_out: get().end ?? null, loops: path && /_loop$|loop$/i.test(clip.name) ? 0 : 1, speed: get().speed,
-      blend_in: had ? get().blend : 0, blend_out: 0, in_place: get().inPlace && !path, foot_lock: get().lock, ground: get().ground, mirror: false, path, length: 0 }
+      blend_in: had ? get().blend : 0, blend_out: 0, in_place: get().inPlace && !path, foot_lock: get().lock, ground: get().ground, follow_ground: get().follow, mirror: false, path, length: 0 }
     set({ applying: true })
     try {
       const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [o.id]: [...(doc.tracks?.[o.id] ?? []), block] } }

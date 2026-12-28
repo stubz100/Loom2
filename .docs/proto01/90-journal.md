@@ -21178,3 +21178,19 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Server 1297, Vitest 1113, browser 163 of 163 in four groups, build, lint, audits, CSP clean. After the boxes (a style only): build, and the three scenarios
   that draw points, passed; the whole set was not run again. No model ran, nothing on the graphics card. The author's look owed.
 - Next: scattered figures that follow uneven ground.
+
+## 2026-12-28 15:14 — Figures walk with the ground's shape (D286)
+
+- The third of the small things owed. A figure's evaluated clip is laid on the scene's grounds (`motion/terrain.ts`): each foot up or down by the ground under
+  it, the hips eased so both legs reach, the legs bent by the floor contact's IK, the feet pitched to the slope along their way; nothing moves sideways.
+- `follow_ground`: a box in a scatter's Properties (on), in the Motion section for a clip put on now (on), in a clip's right-click menu; a clip a kept scene has
+  stays level. A kept scatter of figures on a shaped ground changes: its figures walked through the hills.
+- Measured on the starter set's walk, jog, sprint and idle over hills, dunes and terraces 1.5 m high (`terrain.starter.test.ts`, opt-in): no foot aside of where
+  the clip has it, none under the ground, a planted one at most 2.2 cm over it (the walk on dunes), the hips' pace changing at most 2.8 cm a frame a frame (a jog
+  on terraces); 2–15 ms a figure. The first try's hips were abrupt (2.8 cm on a plain slope, over the 2 cm set for it): they start down before a foot needs it now.
+- A figure more than 15 cm over the ground keeps that height; met by the browser scenario itself, whose figure stood at the floor's height over a lower slope.
+- Seen with the real figures, the same frames with it on and off: feet inside the hill before, on it now. The first pictures compared were one frame drawn four
+  times (the drawing script's fault, not loom2's) and were thrown away.
+- Not done: feet do not roll to a slope across their way, no lean into a climb, a figure on a parent plays level.
+- Server 1298, Vitest 1118 (4 opt-in ones skipped), browser 164 of 164 in four groups, build, lint, audits, CSP clean. No model ran. The author's look owed.
+- Next: an imported film clip as a shot's clip.

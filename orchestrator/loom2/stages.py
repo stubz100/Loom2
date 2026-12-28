@@ -561,6 +561,7 @@ class ScatterSpec(BaseModel):
     offset: int = Field(24, ge=0, le=240)                                          # each instance's start, within this many frames
     speed: list[float] = Field(default_factory=lambda: [0.85, 1.15], min_length=2, max_length=2)
     foot_lock: bool = True                                                         # the clips' feet planted as they step (a gliding clip: off), as a clip block's
+    follow_ground: bool = True                                                     # D286: the feet go with a shaped ground, the legs bent to it
     # PW4 (D276): things in place of figures — each instance one of them by the seed, standing still on the ground's shape; scenery
     what: Literal["figures", "things"] = "figures"
     things: "list[StageObject]" = Field(default_factory=list, max_length=16)
@@ -622,6 +623,7 @@ class MotionBlock(BaseModel):
     in_place: bool = False
     foot_lock: bool = True
     ground: bool = True                             # D141: the planted foot on the floor
+    follow_ground: bool = False                     # D286: on a shaped ground the feet go with it (off: level, as before)
     mirror: bool = False
     path: bool = False                              # walks the figure's floor path
     length: int = Field(0, ge=0)

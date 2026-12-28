@@ -10,12 +10,14 @@ import type { StageDoc, StageObject } from '../../api/types'
 import { expanded } from './scatter'
 import { bodyHash, keyframesOf, sampleFigure, setBlockRuns, type BlockRun, type ObjectKey } from './anim'
 import { bodyDims } from './body'
+import { isGround } from './ground'
 import { mirrorJoints } from './ik'
 import { bakeAlongPath, bakeKeys, repeatLoop } from './motion/bake'
 import { footContact } from './motion/contact'
 import { footLock } from './motion/footlock'
 import { listFiles, retargetClip, type MotionFile } from './motion/library'
 import { measure } from './motion/path'
+import { followGround } from './motion/terrain'
 import { walkAlong } from './motion/walkpath'
 
 export type MotionBlock = NonNullable<StageDoc['tracks']>[string][number]
@@ -29,12 +31,24 @@ export function hipOf(o: Pick<StageObject, 'body'>): number {
   return (0.04 + d.limbs.thigh + d.limbs.shin) * d.scale
 }
 
+const groundsMemo = new WeakMap<StageDoc, { list: StageObject[]; key: string }>()
+/** D286: the grounds a figure's clips can follow (the scene's and its places' pieces'), and what of them an evaluation reads: their shape
+ *  and where they stand — not their paths, their paint or their surface. */
+export function groundsOf(doc: StageDoc): { list: StageObject[]; key: string } {
+  const all = expanded(doc), hit = groundsMemo.get(all)
+  if (hit) return hit
+  const list = all.objects.filter(isGround)
+  const out = { list, key: list.length ? bodyHash(list.map((g) => ({ ...g.ground, paths: null, t: g.transform }))) : '' }
+  groundsMemo.set(all, out)
+  return out
+}
+
 const round = (v: number[]) => v.map((x) => Math.round(x * 1000) / 1000)
 /** Everything a block's evaluation reads: a change to any of it evaluates the block again. */
-export function blockKey(doc: Pick<StageDoc, 'size'>, o: Pick<StageObject, 'body' | 'path'>, b: MotionBlock, at: Pick<StageObject, 'transform'>): string {
+export function blockKey(doc: Pick<StageDoc, 'size'>, o: Pick<StageObject, 'body' | 'path'>, b: MotionBlock, at: Pick<StageObject, 'transform'>, ground = ''): string {
   const { id: _id, length: _len, blend_in: _bi, blend_out: _bo, ...made } = b
   void _id; void _len; void _bi; void _bo
-  return JSON.stringify([made, doc.size?.fps ?? 24, bodyHash(o.body ?? null), b.path ? o.path ?? null : null, round(at.transform.pos), round(at.transform.rot), round(at.transform.scale)])
+  return JSON.stringify([made, doc.size?.fps ?? 24, bodyHash(o.body ?? null), b.path ? o.path ?? null : null, round(at.transform.pos), round(at.transform.rot), round(at.transform.scale), b.follow_ground ? ground : ''])
 }
 
 // ---- the cache ----
@@ -125,8 +139,8 @@ export function templateRun(t: Pick<AnimationTemplate, 'frames' | 'hip' | 'keys'
 }
 
 async function evaluate(doc: StageDoc, o: StageObject, b: MotionBlock, at: StageObject): Promise<ObjectKey[]> {
-  if (b.source.kind === 'template') return templateRun(await templateOf(b.source.id), o, b, at)
-  return libraryRun(doc, o, b, at)
+  const keys = b.source.kind === 'template' ? templateRun(await templateOf(b.source.id), o, b, at) : await libraryRun(doc, o, b, at)
+  return b.follow_ground && !o.parent ? followGround(o, keys, groundsOf(doc).list, at) : keys          // D286: on a parent its place is not the scene's
 }
 
 function schedule(key: string, doc: StageDoc, o: StageObject, b: MotionBlock, at: StageObject): void {
@@ -158,7 +172,7 @@ export function blockRuns(doc: StageDoc, objectId: string, layer?: ObjectKey[]):
   const out: BlockRun[] = []
   for (const b of blocks) {
     const at = blockStartAt(o, layer, out, b.start)
-    const key = blockKey(doc, o, b, at)
+    const key = blockKey(doc, o, b, at, b.follow_ground && !o.parent ? groundsOf(doc).key : '')
     const hit = cache.get(key)
     if (!hit) {
       if (!failed.has(key)) schedule(key, doc, o, b, at)

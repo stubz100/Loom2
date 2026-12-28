@@ -63,7 +63,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | A place's set and a prop's model show in 3D in World; the Bench is gone | D270 | D142 |
 | Faces take a colour, a picture, a cast picture or painted words; a ground and a 3D model take a cast too | D273, D283 | |
 | Every still, guide, final and animatic is drawn by a hidden engine apart from Clay's view; the 3D models are read once for both | D284 | |
-| Ground, paths, sky and scattered things belong to the scene and use no graphics card; their points are dragged in the view | D276, D285 | D173, D174 (the old crowds) |
+| Ground, paths, sky and scattered things belong to the scene and use no graphics card; their points are dragged in the view; a figure's clip goes with the ground under its feet | D276, D285, D286 | D173, D174 (the old crowds) |
 | Blocks are part of the background when a shot is split into layers | D226 | |
 | References go to a model at their own shape | D194 | |
 

@@ -69,7 +69,7 @@ export async function openAnimationBench(ref: AnimRef): Promise<boolean> {
   const fig = doc?.objects.find((o) => o.kind === 'mannequin')
   if (!doc || !fig || doc.id !== stage.id) return false
   const block: MotionBlock = { id: newId('blk'), source: t ? { kind: 'template', id: t.id, clip: t.name } : { kind: 'library', id: c!.file.id, clip: c!.clip.name },
-    start: 0, trim_in: 0, trim_out: null, loops: 1, speed: 1, blend_in: 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, mirror: false, path: false, length: 0 } as MotionBlock
+    start: 0, trim_in: 0, trim_out: null, loops: 1, speed: 1, blend_in: 0, blend_out: 0, in_place: false, foot_lock: true, ground: true, follow_ground: false, mirror: false, path: false, length: 0 } as MotionBlock
   const probe = { ...doc, tracks: { ...(doc.tracks ?? {}), [fig.id]: [block] } }
   const keys = await blockKeys(probe, fig.id, block.id)
   if (!keys?.length) { toast(`${name} could not be played on the bench`, 'error'); return false }

@@ -309,6 +309,8 @@ function ScatterFields({ o }: { o: StageObject }) {
         <small> – </small><input type="number" aria-label="fastest" step={0.05} min={0.25} max={4} value={spec.speed[1]} onChange={(e) => { const n = Number(e.target.value); if (n <= 4 && n >= spec.speed[0]) set({ speed: [spec.speed[0], n] }) }} /></span></div>
       <div className="kv"><span>plant the feet <Help text="Each figure's feet stay where they step, as a clip on a figure's track does. Off for a clip whose figure glides without stepping." /></span>
         <input type="checkbox" aria-label="plant the feet" checked={spec.foot_lock ?? true} onChange={(e) => set({ foot_lock: e.target.checked })} /></div>
+      <div className="kv"><span>follow the ground <Help text="On a shaped ground each figure's feet go up and down with it, the legs bent to it. Off: each walks level, at the height of the ground where it starts." /></span>
+        <input type="checkbox" aria-label="follow the ground" checked={spec.follow_ground ?? true} onChange={(e) => set({ follow_ground: e.target.checked })} /></div>
       </>}
       <div className="verbs"><CommandButton id="stage.scatter.makeFigures" text /></div>
     </div>

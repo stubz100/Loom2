@@ -16041,6 +16041,11 @@ export interface components {
              */
             blend_out: number;
             /**
+             * Follow Ground
+             * @default false
+             */
+            follow_ground: boolean;
+            /**
              * Foot Lock
              * @default true
              */
@@ -19679,6 +19684,11 @@ export interface components {
             /** Entities */
             entities?: components["schemas"]["ScatterEntity-Input"][];
             /**
+             * Follow Ground
+             * @default true
+             */
+            follow_ground?: boolean;
+            /**
              * Foot Lock
              * @default true
              */
@@ -19766,6 +19776,11 @@ export interface components {
             count: number;
             /** Entities */
             entities: components["schemas"]["ScatterEntity-Output"][];
+            /**
+             * Follow Ground
+             * @default true
+             */
+            follow_ground: boolean;
             /**
              * Foot Lock
              * @default true

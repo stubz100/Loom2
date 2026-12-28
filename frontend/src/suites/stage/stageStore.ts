@@ -199,7 +199,7 @@ export const newId = (p: string) => `${p}_${Math.random().toString(36).slice(2, 
 /** D110 (PS4): a new light — E23c's strength, white, a slightly soft shadow, aimed a metre above the origin. */
 export const NEW_LIGHT = { intensity: 2.3, colour: '#ffffff', softness: 0.3, shadows: true, target: [0, 1, 0] }
 /** What a new scatter starts as — every value then the author's. */
-const NEW_SCATTER: NonNullable<StageObject['scatter']> = { entities: [], where: 'area', points: [], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], what: 'figures', things: [], size: [0.9, 1.1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0.3, foot_lock: true }
+const NEW_SCATTER: NonNullable<StageObject['scatter']> = { entities: [], where: 'area', points: [], count: 6, seed: 1, actions: [], heading: 'towards', spread: 20, offset: 24, speed: [0.85, 1.15], what: 'figures', things: [], size: [0.9, 1.1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0.3, foot_lock: true, follow_ground: true }
 const NAMES: Record<string, string> = { mannequin: 'Figure', set: 'Set', prop: 'Prop', plane: 'Image', mesh: 'Mesh', light: 'Light' }
 /** D119 (SC2): what a stage template holds — the arrangement, not the cast (figures are bound per shot) nor the cameras. */
 export const TEMPLATE_KINDS: ReadonlySet<string> = new Set(['set', 'prop', 'mesh', 'plane', 'light'])

@@ -21095,3 +21095,21 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - *Frame it in Make* first opened Make without its framing (found by the new scenario); mended.
 - Server 1283, Vitest 1080, browser 158 of 158 in four groups (297 s), build, lint, audits, CSP clean. The run before it had the one failure above.
 - Next: H3 through keys (D278, KY6).
+
+## 2026-12-28 10:39 — KY6: H3 holds a shot's keys (D278)
+
+- **Built:** H3 is the third model of *Picture to clip*'s keys (each later key a chained `MiniMaxH3AddGuide`; an end picture beside keys is the last
+  guide). The model is picked from a list on the clip; *From keys* still starts on LTX-2.3. What a model leaves alone is folded away (H3: 11 settings, key
+  strength among them), and *What runs* says frames, rate, size and steps before the run.
+- A clip whose length snaps down past its last key now takes the next length up (H3 makes 17n + 5; it applies to LTX too).
+- **Rig** (scratch copy, `scripts/ky6_rig.py`, the bars set before it): three keys of 0, 56 and 112 through Clay and Draft: 124 frames at 24, 1024×576, 8 steps,
+  one clip job, 289 s with the engine started cold (asked ≤ 300). Pose at the keys 1.0 / 1.0 / 1.0 (mean asked ≥ 0.90), one figure at frames 14, 42, 70 and 98,
+  sound kept. No GPU fault. The coat turns from grey to black after the second key: the key pictures differ there. The author's look owed.
+- **The first try (10:19) made no clip:** it stopped at a fault of loom2's. Two settings of a node typed one after the other were saved from the same revision;
+  the server refused one twice and it was lost with an error message. A graph's edits take turns now, a run waits for them (▶ pressed at once would have run with
+  the old value), and a read begun before an edit no longer puts the older graph back. Two tests against a server that keeps revisions.
+- **The skeleton bench's scenario** failed once in the full browser run (158 of 159): it pressed the second point 51 ms after a drop whose refit took 107 ms, and took
+  the figure's blue dot instead of the ring. It waits for the refit and for the ring now; three runs clean. No fault of the bench's.
+- `tests_fast.py failures --cause` wrote over an older failure's cause of the same test; it fills empty ones first now. All 13 kept failures have a cause.
+- Server 1289, Vitest 1086, browser 159 of 159 in four groups (349 s), build, lint, audits, CSP clean.
+- Next: *Clip from references* (D278, KY7).

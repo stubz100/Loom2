@@ -57,6 +57,7 @@ class NodeKind:
     land: Callable[..., tuple[Outputs, Info]] | None = None   # GPU: (ctx, props, inputs, job, here) → outputs
     dry: Callable[..., Outputs] | None = None    # K2c: (ctx, props, inputs) → the outputs as they will be — no file made, no job queued
     placeholders: Callable[..., dict[str, Any]] = lambda p, i: {}   # K2c: GPU — the assets `prepare` would make, for an estimate
+    told: Callable[..., dict[str, Any]] | None = None   # D278 (KY6): (props, recipe) → what the plan says of the run — `runs` and `notes`; raises what the model refuses
     perform: Callable[..., tuple[Outputs, Info]] | None = None   # K3e: GPU of several jobs — (ctx, props, inputs, here) → outputs; `recipe` then lists them
     offered: bool = True                         # FB6: in the editor's Add menu (a Frames bench node is placed by the bench's Write back, not by hand)
 
@@ -1041,7 +1042,7 @@ def _picture_to_clip_props() -> type[BaseModel]:
 
     from ..recipes import I2V
     fields = {k: (f.annotation, f) for k, f in I2V.model_fields.items() if k not in PICTURE_TO_CLIP_EXCLUDED}
-    fields["key_strength"] = (float, Field(1.0, ge=0.0, le=1.0, description="How hard a picture held at its frame holds the clip.",
+    fields["key_strength"] = (float, Field(1.0, ge=0.0, le=1.0, description="How hard a picture held at its frame holds the clip (LTX; H3 holds each in full).",
                                            json_schema_extra={"loom": {"label": "held pictures", "step": 0.05}}))
     fields["gap_words"] = (list[str], Field(default_factory=list, max_length=GAP_WORDS_MAX,
                                            description="What happens between each picture and the next, one line a gap (the start, each held picture, the "
@@ -1078,14 +1079,62 @@ def _to_clip_prepare(ctx: Ctx, p: Any, inputs: dict[str, Value], here: Path) -> 
             "keys": {**{f: a for f, a in held.items() if f > 0}, **hand}, "strengths": {f: s for f, s in held_strengths(inputs, held).items() if f > 0}}
 
 
+def clip_frames(p: Any, keys: list[int]) -> int:
+    """D278 (KY6): the length asked, or the model's next one up when the length it would snap down to ends before the last held picture — the
+    picture would be pulled onto the clip's last frame, earlier than its key (a 121-frame shot on H3: 107, its last key 13 frames early)."""
+    from ..models import registry
+    from ..recipes import I2V
+    spec = registry.get(p.model_id)
+    if spec is None or not keys:
+        return p.frames
+    step, base = spec.geometry.frame_step or 1, spec.geometry.frame_base
+    down = base + max(0, (p.frames - base) // step) * step
+    most = next(m.le for m in I2V.model_fields["frames"].metadata if hasattr(m, "le"))
+    return down + step if max(keys) >= down and down + step <= most else p.frames
+
+
+def clip_told(p: Any, r: dict[str, Any]) -> dict[str, Any]:
+    """D278 (KY6, T8): what this clip runs at on its model — the size, the frames and the rate after the model's rules — and a note for
+    each of them that is not what was asked, for strengths the model does not use, and for a length it was measured to do worse at."""
+    from ..engine.graphs import i2v_params
+    from ..models import registry
+    from ..recipes import I2V
+    rec = I2V.model_validate(r)
+    spec = registry.get(rec.model_id)
+    if spec is None:
+        raise ValueError(f"unknown model id {rec.model_id!r}")
+    name, geo = spec.short or spec.label, spec.geometry
+    if rec.beats and not spec.recipes.beats:
+        holds = ", ".join(s.short or s.label for s in sorted(registry.video_specs(), key=lambda s: s.order) if s.recipes.beats)
+        raise ValueError(f"{name} holds no pictures at frames — pick a model that does ({holds})")
+    ep = i2v_params(rec)
+    notes = []
+    if ep["frames"] != p.frames:
+        notes.append(f"{ep['frames']} frames ({p.frames} asked): {name} makes {geo.frame_step}n + {geo.frame_base}")
+    if ep["fps"] != p.fps:
+        notes.append(f"{ep['fps']} fps ({p.fps} asked): {name} runs at its own rate")
+    if (ep["width"], ep["height"]) != (p.width, p.height):
+        notes.append(f"{ep['width']}×{ep['height']} ({p.width}×{p.height} asked): {name} works in steps of {geo.size_mult}")
+    if rec.beats and not spec.recipes.beat_strength:
+        notes.append(f"{name} holds every picture in full: strengths are not used")
+    if geo.long_note and geo.frames and ep["frames"] > geo.frames:
+        notes.append(f"{name}: {geo.long_note}")
+    return {"runs": {"model": name, "width": ep["width"], "height": ep["height"], "frames": ep["frames"], "fps": ep["fps"],
+                     "seconds": round(ep["frames"] / ep["fps"], 2), "steps": ep.get("steps")}, "notes": notes}
+
+
 def picture_to_clip_recipe(p: Any, inputs: dict[str, Value], prepared: dict[str, Any], variant: str = "full") -> dict[str, Any]:
     r = p.model_dump(exclude={"key_strength", "gap_words"})
     r.update({"kind": "i2v", "start_asset": prepared["start"], "end_asset": prepared.get("end")})
     r["prompt_text"] = join_gap_words(r.get("prompt_text") or "", p.gap_words)          # D245: the words of each gap, as the model reads them
     keys = [(f, a) for f, a in sorted((prepared.get("keys") or {}).items()) if 0 < f < p.frames]
     if keys:
-        own = prepared.get("strengths") or {}
-        r["beats"] = [{"frame": f, "asset_id": a, "strength": own.get(f, own.get(str(f), p.key_strength))} for f, a in keys]   # D252
+        from ..models import registry
+        spec = registry.get(p.model_id)
+        full = spec is not None and not spec.recipes.beat_strength                       # D278: held in full, and recorded so
+        own = {} if full else prepared.get("strengths") or {}
+        r["beats"] = [{"frame": f, "asset_id": a, "strength": 1.0 if full else own.get(f, own.get(str(f), p.key_strength))} for f, a in keys]   # D252
+        r["frames"] = clip_frames(p, [f for f, _ in keys])
     return r
 
 
@@ -1106,7 +1155,9 @@ def _dry_asset(make: Callable[..., tuple[Outputs, Info]]) -> Callable[..., Outpu
 
 def _dry_to_clip(ctx: Ctx, p: Any, inputs: dict[str, Value]) -> Outputs:
     meta = {k: v for k, v in _source_meta(inputs).items() if k in ("final_id", "stage_id", "camera_id")}
-    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * p.frames, meta={**meta, "rate": p.fps, "size": [p.width, p.height]})}
+    held = {f: PLAN_ASSET for f in held_keys(inputs)[0] if f > 0}
+    runs = clip_told(p, picture_to_clip_recipe(p, inputs, {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in inputs else None, "keys": held}))["runs"]   # D278: as it will run
+    return {"out": Value(type="clip", clip_id=PLAN_CLIP, paths=[""] * runs["frames"], meta={**meta, "rate": runs["fps"], "size": [runs["width"], runs["height"]]})}
 
 
 def _dry_clip(ctx: Ctx, p: ClipFromDepthProps, inputs: dict[str, Value]) -> Outputs:
@@ -1590,7 +1641,7 @@ KINDS: dict[str, NodeKind] = {k.name: k for k in [
              dry=lambda ctx, p, inputs: {"out": Value(type="frames", meta=dict(inputs["frames"].meta))}, offered=False),   # FB6
     NodeKind("picture_to_clip", "Picture to clip", {"start": "picture", "end": "picture", "keys": "keys", "more_keys": "keys"}, {"out": "clip"}, PictureToClipProps, gpu=True,
              optional=frozenset({"start", "end", "keys", "more_keys"}), keyed="picture", prepare=_to_clip_prepare, recipe=picture_to_clip_recipe, land=lambda *a: _clip_land_from(*a),
-             dry=_dry_to_clip, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
+             dry=_dry_to_clip, told=clip_told, placeholders=lambda p, i: {"start": PLAN_ASSET, "end": PLAN_ASSET if "end" in i else None, "keys": {f: PLAN_ASSET for f in held_keys(i)[0] if f > 0}}),
     NodeKind("shot_keys", "Shot keys", {}, {"out": "keys"}, ShotKeysProps, salt=_shot_keys_salt, make=_shot_keys, dry=_cheap(_shot_keys)),   # D250 (KY4a)
     NodeKind("sketch_keys", "Sketch keys", {}, {"out": "keys"}, SketchKeysProps, salt=_sketch_keys_salt, make=_sketch_keys, dry=_cheap(_sketch_keys)),   # D250 (KY4b)
     NodeKind("scene_sequence", "Scene sequence", {}, {"out": "frames"}, SceneSequenceProps, salt=_scene_sequence_salt, make=_scene_sequence,

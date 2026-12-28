@@ -15,6 +15,7 @@ describe('gap words (D245)', () => {
     const node = { inputs: { start: { node: 'a', out: 'out' }, 'key:56': { node: 'b', out: 'out' }, 'key:200': { node: 'c', out: 'out' } } } as unknown as GraphNode
     expect(gapsOf(node, 113)).toEqual([[0, 56], [56, 112]])
     expect(gapsOf({ inputs: {} } as unknown as GraphNode, 97)).toEqual([[0, 96]])
+    expect(gapsOf({ inputs: {} } as unknown as GraphNode, 25, [12, 24])).toEqual([[0, 12], [12, 24]])   // KY6: a picture on the last frame leaves no gap after it
     expect(gapsOf({ inputs: { keys: { node: 'k', out: 'out' } } } as unknown as GraphNode, 113, [30, 30, 90, 0])).toEqual([[0, 30], [30, 90], [90, 112]])   // D250: the plan's held frames
   })
 })

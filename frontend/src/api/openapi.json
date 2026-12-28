@@ -13101,6 +13101,11 @@
             ],
             "title": "Frames"
           },
+          "long_note": {
+            "default": "",
+            "title": "Long Note",
+            "type": "string"
+          },
           "max_px": {
             "anyOf": [
               {
@@ -13691,6 +13696,18 @@
               }
             ],
             "title": "Notes"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs"
           },
           "state": {
             "title": "State",
@@ -16494,7 +16511,7 @@
             "default": null
           },
           "beats": {
-            "description": "Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.",
+            "description": "Mid-clip keyframes (LTX, H3): pictures held at their frames, on LTX each with a strength of 0.3–1.0 (H3 holds each in full) — the ♦ on the timeline shows where.",
             "items": {
               "$ref": "#/components/schemas/Beat"
             },
@@ -16607,7 +16624,7 @@
           },
           "frames": {
             "default": 81,
-            "description": "The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).",
+            "description": "The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1, H3 17n + 5).",
             "loom": {
               "label": "frames",
               "step": 1
@@ -30340,6 +30357,11 @@
           "animate": {
             "default": false,
             "title": "Animate",
+            "type": "boolean"
+          },
+          "beat_strength": {
+            "default": true,
+            "title": "Beat Strength",
             "type": "boolean"
           },
           "beats": {

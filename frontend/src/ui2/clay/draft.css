@@ -94,3 +94,5 @@
 .d-need.no { color: var(--warn); }
 .d-windows { flex: 1; min-height: 0; display: flex; }   /* D267 F4: the Windows view in place of the viewer */
 .d-windows > * { flex: 1; min-width: 0; }
+.d-unused { grid-column: 1 / -1; } .d-unused > summary { cursor: pointer; color: var(--text-2, inherit); opacity: .75; } .d-unused > .d-props { margin-top: 6px; opacity: .75; }   /* KY6: another model's settings */
+.d-runs { font-variant-numeric: tabular-nums; } [data-testid="draft-runs"] .hint.warn { color: var(--warn); }

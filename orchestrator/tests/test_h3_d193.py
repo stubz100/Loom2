@@ -14,7 +14,7 @@ from loom2.engine import graphs
 from loom2.engine.follow import EngineFollower
 from loom2.engine.graphs import CompileError, FieldError, compile_recipe
 from loom2.models import registry
-from loom2.recipes import I2V, Beat, Camera
+from loom2.recipes import I2V, Camera
 from test_graph_parity_d64 import _pin_review
 from test_lifecycle import Rig
 
@@ -33,7 +33,7 @@ def _nodes(c, cls: str) -> list[dict]:
 
 def test_the_spec_is_full_only_waits_for_the_confirmation_and_makes_sound():
     spec = registry.get(H3)
-    assert spec.recipes.i2v and spec.recipes.flf and not spec.recipes.beats and not spec.recipes.camera and spec.recipes.extend_lead is None
+    assert spec.recipes.i2v and spec.recipes.flf and spec.recipes.beats and not spec.recipes.beat_strength and not spec.recipes.camera and spec.recipes.extend_lead is None
     assert registry.offered(spec, "full") and not registry.offered(spec, "open")                        # D26: community-licensed
     assert spec.video.sound and not spec.video.takes_negative and list(spec.video.presets) == ["draft"]  # one preset (E64)
     assert spec.geometry.fps == 24 and spec.geometry.fps_fixed and (spec.geometry.frame_step, spec.geometry.frame_base) == (17, 5)
@@ -75,10 +75,7 @@ def test_the_graph_is_e64s(roster, object_info):
     assert start_only.problems == [] and "last_frame" not in _nodes(start_only, "MiniMaxH3ImageToVideo")[0]["inputs"]
 
 
-def test_beats_and_a_camera_move_are_refused(roster, object_info):
-    with pytest.raises(CompileError, match="no beats"):
-        compile_recipe(I2V(model_id=H3, start_asset="a", end_asset="b", beats=[Beat(frame=20, asset_id="k")]), roster, object_info, 1, "x",
-                       inputs={**INS, "beats": {"k": INS["start"]}})
+def test_a_camera_move_is_refused(roster, object_info):
     with pytest.raises(CompileError, match="camera"):
         compile_recipe(I2V(model_id=H3, start_asset="a", camera=Camera(move="pan_left")), roster, object_info, 1, "x", inputs={"start": INS["start"]})
 

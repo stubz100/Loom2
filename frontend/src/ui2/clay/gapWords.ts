@@ -8,7 +8,8 @@ import type { GraphNode } from '../../api/types'
 export function gapsOf(node: Pick<GraphNode, 'inputs'>, frames: number, planned?: readonly number[] | null): [number, number][] {
   const own = planned ?? Object.keys(node.inputs ?? {}).filter((k) => k.startsWith('key:')).map((k) => Number(k.slice(4)))
   const held = [...new Set(own)].filter((f) => Number.isFinite(f) && f > 0 && f < frames).sort((a, b) => a - b)
-  const at = [0, ...held, Math.max(1, frames - 1)]
+  const end = Math.max(1, frames - 1)
+  const at = held[held.length - 1] === end ? [0, ...held] : [0, ...held, end]            // a picture on the last frame ends the clip: no gap after it
   return at.slice(1).map((b, i) => [at[i], b])
 }
 

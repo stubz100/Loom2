@@ -11927,6 +11927,11 @@ export interface components {
             frame_step?: number | null;
             /** Frames */
             frames?: number | null;
+            /**
+             * Long Note
+             * @default
+             */
+            long_note?: string;
             /** Max Px */
             max_px?: number | null;
             sample_px?: components["schemas"]["SamplePx"];
@@ -12147,6 +12152,10 @@ export interface components {
             label?: string | null;
             /** Notes */
             notes?: string[] | null;
+            /** Runs */
+            runs?: {
+                [key: string]: unknown;
+            } | null;
             /** State */
             state: string;
             /** Takes */
@@ -13459,7 +13468,7 @@ export interface components {
             audio?: components["schemas"]["AudioRef"] | null;
             /**
              * Beats
-             * @description Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.
+             * @description Mid-clip keyframes (LTX, H3): pictures held at their frames, on LTX each with a strength of 0.3–1.0 (H3 holds each in full) — the ♦ on the timeline shows where.
              */
             beats?: components["schemas"]["Beat"][];
             /**
@@ -13496,7 +13505,7 @@ export interface components {
             fps?: number;
             /**
              * Frames
-             * @description The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).
+             * @description The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1, H3 17n + 5).
              * @default 81
              */
             frames?: number;
@@ -18847,6 +18856,11 @@ export interface components {
              * @default false
              */
             animate?: boolean;
+            /**
+             * Beat Strength
+             * @default true
+             */
+            beat_strength?: boolean;
             /**
              * Beats
              * @default false

@@ -285,8 +285,8 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         out_node = "14"
         g[out_node] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": out_prefix}}
     elif spec.graph == "minimax_h3":                                  # D193 (E64's graph): the core's H3 nodes, the clip and its sound
-        if recipe.beats or recipe.camera:
-            raise CompileError(f"{spec.label} takes a start and an end frame — no beats, no camera move")
+        if recipe.camera:
+            raise CompileError(f"{spec.label} takes pictures at their frames — no camera move")
         _, unet = roster.require(spec.id)
         _, te = roster.require(roles.te.default)
         _, vvae = roster.require(roles.vae)
@@ -303,10 +303,25 @@ def build_i2v(recipe: I2V, roster: Roster, seed: int, out_prefix: str, start_nam
         # the frames scaled and centre-cropped to the canvas first (as for Wan and LTX): the node would stretch the first frame to it
         h3_cond: dict[str, Any] = {"clip": ["2", 0], "vae": ["3", 0], "prompt": recipe.prompt_text, "width": w, "height": h, "length": frames,
                                    "first_frame": load_scaled("100", start_name)}
-        if end_name:
+        if end_name and not recipe.beats:
             h3_cond["last_frame"] = load_scaled("101", end_name)
         g["7"] = {"class_type": "MiniMaxH3ImageToVideo", "inputs": h3_cond}
-        g["14"] = {"class_type": "BasicGuider", "inputs": {"model": h3_model, "conditioning": ["7", 0]}}
+        # D278 (KY6, E91): every later picture an AddGuide at its frame, chained on the conditioning — the end picture among them when there are
+        # keys, as E91's last key at the clip's last frame was; the node takes no strength
+        h3_pos: list = ["7", 0]
+        h3_guides: list[tuple[str, int, str]] = []
+        for i, b in enumerate(recipe.beats):
+            name = (beat_names or {}).get(b.asset_id)
+            if not name:
+                raise CompileError(f"beat at frame {b.frame}: asset {b.asset_id} was not uploaded")
+            h3_guides.append((name, min(b.frame, frames - 1), f"13{i}"))
+        if end_name and recipe.beats:
+            h3_guides.append((end_name, frames - 1, "101"))
+        for k, (name, idx, nid) in enumerate(h3_guides):
+            g[f"guide{k}"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {"positive": h3_pos, "vae": ["3", 0], "latent": ["7", 1], "image": load_scaled(nid, name),
+                                                                          "frame_idx": idx}}
+            h3_pos = [f"guide{k}", 0]
+        g["14"] = {"class_type": "BasicGuider", "inputs": {"model": h3_model, "conditioning": h3_pos}}
         g["15"] = {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}}
         g["16"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": spec.sampling.sampler}}
         g["17"] = {"class_type": "BasicScheduler", "inputs": {"model": h3_model, "scheduler": spec.sampling.scheduler, "steps": ep["steps"], "denoise": 1.0}}

@@ -24,6 +24,7 @@ import { kindLabel, layoutDraft, levelOf, STATE_LABEL, wireOk, type CardT } from
 import { draftWork, nodeAt, shownTake, split, useDraftWindows, useG } from './draftStore'
 import { framesOf, keysOf, nodeValueAt } from './nodeKeys'
 import { gapsOf, joinGapWords } from './gapWords'
+import { modelChoices, presetFor, runsLine, unusedOn, type ClipRuns } from './clipModel'
 import { sketchOf, useStage } from '../../suites/stage/stageStore'
 import { AboveCrumbs } from '../levels/LevelCrumbs'
 import { AddWayButton } from './StarterTiles'
@@ -311,9 +312,9 @@ function KeyFrameRow({ node, frames }: { node: GraphNode; frames: number }) {
 
 /** The picked node: its name, its settings (declared), what feeds it, its takes (one held, or the latest), Remove. */
 /** D245 (WG1): a line of words for each gap between the clip's pictures, labelled by its frames; the words the model reads behind the ?. */
-function GapWords({ d, node, frames0, held, onSet }: { d: ParamCaps; node: GraphNode; frames0: number; held?: number[] | null; onSet: (v: V) => void }) {
+function GapWords({ d, node, frames0, runs, held, onSet }: { d: ParamCaps; node: GraphNode; frames0: number; runs?: number | null; held?: number[] | null; onSet: (v: V) => void }) {
   const props = node.props as Record<string, unknown>
-  const frames = Number(props.frames ?? 0) || frames0
+  const frames = runs || Number(props.frames ?? 0) || frames0                  // KY6: the clip as it runs (H3 makes 39 of 25 asked), the length asked before the plan says
   const gaps = gapsOf(node, frames, held)
   const saved = (Array.isArray(props.gap_words) ? props.gap_words : []) as string[]
   const [draft, setDraft] = useState<Record<number, string>>({})
@@ -342,6 +343,20 @@ function GapWords({ d, node, frames0, held, onSet }: { d: ParamCaps; node: Graph
   </>
 }
 
+/** D278 (KY6): the clip's model, picked from what this build offers — one that holds no pictures is off while the clip holds some; its preset
+ *  goes back to the default where the model picked has not got it. */
+function ClipModel({ d, node, holds, onPick }: { d: ParamCaps; node: GraphNode; holds: boolean; onPick: (patch: Record<string, V>) => void }) {
+  const caps = useSession((s) => s.capabilities?.i2v?.models)
+  const props = node.props as Record<string, V>
+  const cur = String(props[d.key] ?? d.default ?? '')
+  const choices = modelChoices(caps, holds)
+  const hint = choices.find((c) => c.id === cur)?.hint
+  return <><label data-prop-label={d.key}>{d.label} <Help text={[d.help, hint].filter(Boolean).join('\n\n')} /></label>
+    <select data-prop={d.key} aria-label={d.label} value={cur} onChange={(e) => onPick({ [d.key]: e.target.value === d.default ? null : e.target.value, preset: presetFor(caps?.[e.target.value], props.preset) })}>
+      {!choices.some((c) => c.id === cur) && <option value={cur}>{cur} — not offered here</option>}
+      {choices.map((c) => <option key={c.id} value={c.id} disabled={c.off} title={c.hint ?? undefined}>{c.label}</option>)}</select></>
+}
+
 /** D250 (KY4b): a Sketch keys node's layer — picked from the open scene's sketch layers; what it still needs said under it. */
 function SketchLayerPick({ node, onSet, why }: { node: GraphNode; onSet: (v: V) => void; why: string | null }) {
   const current = useStage((s) => s.current)
@@ -357,15 +372,29 @@ function SketchLayerPick({ node, onSet, why }: { node: GraphNode; onSet: (v: V) 
 }
 
 export function DraftInspector() {
-  const { graph, kinds, selected, setProp, setLabel, setTarget, keyFrame, setKeyTarget, plan } = useG()()
+  const { graph, kinds, selected, setProp, setProps, setLabel, setTarget, keyFrame, setKeyTarget, plan } = useG()()
   const node = nodeAt(graph, selected)
   const planned = plan?.nodes.find((x) => x.id === selected)                    // D250 (KY4a): what the node reads of the keys, what the clip holds
   const shownProps = (kinds.find((x) => x.name === node?.kind)?.props ?? []).filter((d) => !(node?.kind === 'sketch_keys' && d.key === 'layer'))   // KY4b: its own picker
   const [name, setName] = useState<string | null>(null)
+  const video = useSession((s) => s.capabilities?.i2v?.models)
   if (!graph || !selected || !node) return <Pane className="d-insp" testId="draft-inspector"><div className="w-empty">Pick a node</div></Pane>
   const k = kinds.find((x) => x.name === node.kind)
   const props = node.props as Record<string, V>
   const target = () => setTarget({ node: selected })
+  // D278 (KY6): Picture to clip's settings its model does not use go in a fold of their own, its presets are the model's
+  const toClip = node.kind === 'picture_to_clip'
+  const clipModel = toClip ? video?.[String(props.model_id ?? k?.props.find((d) => d.key === 'model_id')?.default ?? '')] : undefined
+  const unused = unusedOn(clipModel)
+  const holds = toClip && ((planned?.held?.length ?? 0) > 0 || Object.keys(node.inputs).some((i) => i.startsWith('key:')))
+  const row = (d: ParamCaps) => {
+    if (d.key === 'gap_words') return <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} runs={Number(planned?.runs?.frames ?? 0)} frames0={Number(k?.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} />
+    if (toClip && d.key === 'model_id') return <ClipModel key={`${selected}:${d.key}`} d={d} node={node} holds={holds} onPick={(patch) => void setProps(selected, patch)} />
+    const own = d.key === 'preset' && clipModel ? { ...d, options: (d.options ?? []).filter((o) => String(o.value) in clipModel.presets) } : d
+    return <Prop key={`${selected}:${d.key}`} d={own} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
+      extra={d.keyable ? <NodeKey flat={selected} node={node} d={d} /> : undefined}
+      onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />
+  }
   return (
     <Pane className="d-insp" testId="draft-inspector" data-node={selected} onPointerDownCapture={target}>
       <div className="d-insp-head">
@@ -377,10 +406,14 @@ export function DraftInspector() {
         <CommandButton id="clay.draft.toLibrary" text />{node.source && <CommandButton id="clay.draft.copyAgain" text />}</div>}
       {k && shownProps.length > 0 && <div className="d-insp-sec d-props" data-testid="draft-props">
         {k.props.some((d) => d.keyable) && <KeyFrameRow node={node} frames={framesOf(node, levelOf(graph, split(selected).path))} />}
-        {shownProps.map((d) => d.key === 'gap_words' ? <GapWords key={`${selected}:${d.key}`} d={d} node={node} held={planned?.held ?? null} frames0={Number(k.props.find((x) => x.key === 'frames')?.default ?? 0)} onSet={(v) => void setProp(selected, d.key, v)} /> : <Prop key={`${selected}:${d.key}`} d={d} value={nodeValueAt(node, d.key, keyFrame, props[d.key])} onSet={(v) => void setProp(selected, d.key, v)}
-          extra={d.keyable ? <NodeKey flat={selected} node={node} d={d} /> : undefined}
-          onMenu={(e) => { e.preventDefault(); setKeyTarget({ node: selected, prop: d.key }); showMenu(e, keyMenuItems) }} />)}</div>}
-      {(planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
+        {shownProps.filter((d) => !unused.has(d.key)).map(row)}
+        {shownProps.some((d) => unused.has(d.key)) && <details className="d-unused" data-testid="draft-unused">
+          <summary>not used by {clipModel?.short} · {shownProps.filter((d) => unused.has(d.key)).length} <Help text={`Settings of other video models. ${clipModel?.short} leaves them alone; what is set here is kept for when the model changes.`} /></summary>
+          <div className="d-props">{shownProps.filter((d) => unused.has(d.key)).map(row)}</div></details>}</div>}
+      {toClip && (planned?.runs || planned?.why) && <div className="d-insp-sec" data-testid="draft-runs"><div className="d-insp-h">What runs</div>
+        {planned.runs ? <div className="d-runs">{runsLine(planned.runs as unknown as ClipRuns)}</div> : <div className="hint warn">{planned.why}</div>}
+        {(planned.notes ?? []).map((n, j) => <div key={j} className="hint">{n}</div>)}</div>}
+      {!toClip && (planned?.keys?.length || planned?.notes?.length) ? <div className="d-insp-sec" data-testid="draft-keys"><div className="d-insp-h">{planned?.keys ? 'The keys it reads' : 'Its keys'}</div>
         {(planned?.keys ?? []).map((x) => <div key={String(x.key_id ?? x.frame)} className="d-key-row" data-frame={String(x.scene_frame ?? x.frame)}>
           frame {String(x.scene_frame ?? x.frame)} <small>{String(x.picture ?? '')}{x.frame ? ` · held at ${String(x.frame)}` : ' · the start (held at 1)'}</small>
           {x.frame && x.key_id && x.source === 'shot' ? <KeyStrengthPick keyId={String(x.key_id)} value={x.strength == null ? null : Number(x.strength)} /> : null}</div>)}

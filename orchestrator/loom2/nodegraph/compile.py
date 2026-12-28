@@ -292,7 +292,14 @@ def plan(g: Graph, ctx: Ctx, *, costs: bool = False) -> list[Planned]:
             if n.id in values and (v := values[n.id].get("out")) is not None and v.type == "keys":
                 p.extra = {"notes": list(v.meta.get("notes") or []), "keys": [{k: e[k] for k in ("frame", "scene_frame", "picture", "key_id") if k in e}
                                                                              for e in v.meta.get("keys") or []]}
-            if take is None and kind.gpu:
+            refused = False
+            if known and kind.told is not None:                                  # D278 (KY6): what the run is, after the model's rules
+                try:
+                    said = kind.told(props, kind.recipe(props, ins, kind.placeholders(props, ins), ctx.variant))
+                    p.extra = {**p.extra, "runs": said["runs"], "notes": [*(p.extra.get("notes") or []), *said["notes"]]}
+                except Exception as e:  # noqa: BLE001
+                    p.why, refused = str(e), True
+            if take is None and kind.gpu and not refused:
                 if not known:
                     p.why = p.why or "after what feeds it is known"
                 elif ctx.estimate is None:

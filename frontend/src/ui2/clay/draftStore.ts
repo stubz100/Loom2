@@ -53,6 +53,7 @@ export interface DraftState {
   // these take flat ids (`group/inner`): a node is edited where it sits, whichever level the editor shows
   remove: (flats: string[]) => Promise<boolean>
   setProp: (flat: string, key: string, value: unknown) => Promise<boolean>
+  setProps: (flat: string, patch: Record<string, unknown>) => Promise<boolean>   // KY6: several at once — a model and the preset it has
   setLabel: (flat: string, label: string) => Promise<boolean>
   pickTake: (flat: string, index: number | null) => Promise<boolean>
   move: (flat: string, at: Pos) => Promise<boolean>
@@ -95,6 +96,10 @@ function makeGraphStore(role: 'draft' | 'post') {
   let timer: ReturnType<typeof setTimeout> | null = null
   let starting = false                                // JF2 (review J3): a second ▶ while the first is being asked for is the same click
   const what = role === 'draft' ? 'Draft' : 'Post'
+  // 2026-12-28 (KY6's rig): the edits take their turns — a width and a height typed one after the other were both made from the same revision,
+  // and the one refused twice was lost. A run waits for them too: a value typed and ▶ pressed at once ran with the old one.
+  let turn: Promise<unknown> = Promise.resolve()
+  const inTurn = <T,>(f: () => Promise<T>): Promise<T> => { const mine = turn.then(f); turn = mine.catch(() => undefined); return mine }
   return create<DraftState>()((set, get) => {
   /** The level's node (at the editor's level) in a copy being edited. */
   const at = (nodes: GraphNode[], id: string) => { const n = nodes.find((x) => x.id === id); if (!n) throw new Error(`no node ${id}`); return n }
@@ -113,6 +118,8 @@ function makeGraphStore(role: 'draft' | 'post') {
       try {
         const [graph, plan] = await Promise.all([unwrap(http.GET('/graphs/{gid}', { params: { path: { gid } } })), unwrap(http.GET('/graphs/{gid}/plan', { params: { path: { gid } } }))])
         if (get().gid !== gid) return                                            // the shot moved on meanwhile
+        const now = get().graph
+        if (now && now.revision > graph.revision) return                         // an edit was taken while this was read: its own read follows
         const path = keepPath(graph, get().path)
         set({ graph, plan, path, error: null, reads: readsOf(graph) })
       } catch (e) { set({ error: msg(e) }) }
@@ -123,6 +130,8 @@ function makeGraphStore(role: 'draft' | 'post') {
       if (!gid || starting) return
       starting = true
       try {
+        await turn                                                                // the edits on their way first
+        if (get().gid !== gid) return
         // D250 (KY4c): a scene sequence the blocking moved past is rendered again in Clay first (the page renders it; the run cannot) —
         // the plan read now: a scene edit changes no graph, so the one in hand may be from before it
         if ((get().graph?.nodes ?? []).some((n) => n.kind === 'scene_sequence')) await get().refresh()
@@ -179,12 +188,13 @@ function makeGraphStore(role: 'draft' | 'post') {
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => { timer = null; void get().refresh() }, 120)          // a run's events come in bursts: one fetch for them
     },
-    edit: async (f, where, on) => {
+    edit: (f, where, on) => {
       // the edit belongs to the graph it was made on: another shot may be open by the time an answer is back (the Library's save, a 409's
       // second read), and that shot's graph is neither edited nor replaced by this one
       const its = on ?? get().gid, level = where ?? get().path
-      if (!its) return false
+      if (!its) return Promise.resolve(false)
       const here = () => get().gid === its
+      return inTurn(async () => {
       // K6a (the K3c flake, three times): a run's save can move the graph between the author's read and the edit's PUT (409) — the edit is
       // made again, once, on the record as it stands now, instead of being lost behind an error
       for (let attempt = 0; ; attempt++) {
@@ -204,6 +214,7 @@ function makeGraphStore(role: 'draft' | 'post') {
           toast(`${what}: ${msg(e)}`); if (here()) void get().refresh(); return false
         }
       }
+      })
     },
     addNode: async (kind, pos, wire) => {
       let id: string | null = null
@@ -237,23 +248,33 @@ function makeGraphStore(role: 'draft' | 'post') {
       for (const n of nodes) for (const [k, r] of Object.entries(n.inputs)) if (gone.has(r.node)) delete n.inputs[k]   // their wires go with them
       set({ chosen: [], selected: null })
     }, flats.length ? split(flats[0]).path : undefined),
-    setProp: (flat, key, value) => { const { path, id } = split(flat); return get().edit((nodes) => {
+    setProp: (flat, key, value) => { const { path, id } = split(flat), frame = get().keyFrame; return get().edit((nodes) => {
       const n = at(nodes, id)
-      if (keysOf(n)[key]?.length && typeof value === 'number') { putKey(n, key, get().keyFrame, value); return }   // K7d: a keyed property's keys are what it is
+      if (keysOf(n)[key]?.length && typeof value === 'number') { putKey(n, key, frame, value); return }   // K7d: a keyed property's keys are what it is
       const p = n.props as Record<string, unknown>
       if (value === null || value === undefined) delete p[key]; else p[key] = value                      // none: the declared default
+    }, path) },
+    setProps: (flat, patch) => { const { path, id } = split(flat); return get().edit((nodes) => {
+      const p = at(nodes, id).props as Record<string, unknown>
+      for (const [k, v] of Object.entries(patch)) { if (v === null || v === undefined) delete p[k]; else p[k] = v }
     }, path) },
     setLabel: (flat, label) => { const { path, id } = split(flat); return get().edit((nodes) => { const n = at(nodes, id); n.label = label.trim() || null; if (n.kind === GROUP && n.graph) n.graph.name = label.trim() || n.graph.name }, path) },
     pickTake: (flat, index) => { const { path, id } = split(flat); return get().edit((nodes) => { at(nodes, id).picked = index }, path) },
     move: (flat, pos) => { const { path, id } = split(flat); return get().edit((nodes) => { at(nodes, id).at = [Math.round(pos.x), Math.round(pos.y)] }, path) },
     pack: async (ids) => {
-      const { gid, graph, path } = get()
-      if (!gid || !graph || !ids.length) return false
+      const { gid, path } = get()
+      if (!gid || !get().graph || !ids.length) return false
       const name = await askText({ title: `Group ${ids.length} node${ids.length === 1 ? '' : 's'}`, placeholder: 'the group\'s name', initial: 'a group' })
       if (!name?.trim()) return false
       try {
-        const g = await unwrap(http.POST('/graphs/{gid}/pack', { params: { path: { gid } }, body: { base: graph.revision, path, nodes: ids, name: name.trim() } }))
-        if (get().gid === gid) { set({ graph: g, chosen: [] }); void get().refresh() }
+        const g = await inTurn(async () => {
+          const base = get().gid === gid ? get().graph?.revision : undefined
+          if (base === undefined) throw new Error('another shot was opened meanwhile')
+          const packed = await unwrap(http.POST('/graphs/{gid}/pack', { params: { path: { gid } }, body: { base, path, nodes: ids, name: name.trim() } }))
+          if (get().gid === gid) set({ graph: packed, chosen: [] })
+          return packed
+        })
+        if (get().gid === g.id) void get().refresh()
         return true
       } catch (e) { toast(`Group: ${msg(e)}`); void get().refresh(); return false }
     },
@@ -264,8 +285,8 @@ function makeGraphStore(role: 'draft' | 'post') {
     setOutput: (flat) => get().edit((_nodes, g) => { g.output = flat }, []),
     setKeyFrame: (f) => set({ keyFrame: Math.max(0, Math.round(f)) }),
     setKeyTarget: (t) => set({ keyTarget: t }),
-    keyProp: (flat, prop, value) => { const { path, id } = split(flat); return get().edit((nodes) => putKey(at(nodes, id), prop, get().keyFrame, value), path) },
-    clearKey: (flat, prop) => { const { path, id } = split(flat); return get().edit((nodes) => dropKey(at(nodes, id), prop, get().keyFrame), path) },
+    keyProp: (flat, prop, value) => { const { path, id } = split(flat), frame = get().keyFrame; return get().edit((nodes) => putKey(at(nodes, id), prop, frame, value), path) },
+    clearKey: (flat, prop) => { const { path, id } = split(flat), frame = get().keyFrame; return get().edit((nodes) => dropKey(at(nodes, id), prop, frame), path) },
     loadLibrary: async () => { try { set({ library: (await unwrap(http.GET('/graphs/library'))) as LibraryItem[] }) } catch { /* no project */ } },
     saveToLibrary: async (flat) => {
       const { gid, graph } = get()

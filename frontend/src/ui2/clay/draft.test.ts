@@ -242,3 +242,54 @@ describe('JF2 (review J10, rule 10): a new draft renders only when the author as
     expect(r.posts).toEqual(['/graphs/grf_a/run', '/graphs/grf_a/run'])
   })
 })
+
+describe("KY6's rig: edits made one right after the other", () => {
+  const B = { host: '127.0.0.1', port: 8766, token: 't' }
+  afterEach(() => vi.unstubAllGlobals())
+  /** A server that keeps revisions as the real one does: an edit from an older one is refused; each answer takes a moment. */
+  const serve = async () => {
+    const { setBackend } = await import('../../api/client')
+    const { useSession } = await import('../../store/session')
+    const { useDraft } = await import('./draftStore')
+    let rec = { schema_version: 1, id: 'grf_q', name: 'd', revision: 4, output: null, nodes: [{ id: 'a', kind: 'picture_to_clip', label: null, props: {}, inputs: {}, takes: [], picked: null, at: null, graph: null, keys: {} }] }
+    const said: string[] = [], ran: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input)), method = input instanceof Request ? input.method : init?.method ?? 'GET'
+      const body = method === 'PUT' ? (input instanceof Request ? await input.json() : JSON.parse(String(init?.body))) : null
+      await new Promise((r) => setTimeout(r, 5))
+      if (body) {
+        if (body.base !== rec.revision) { said.push('refused'); return Response.json({ detail: `the graph is at revision ${rec.revision}, the edit was made from ${body.base}` }, { status: 409 }) }
+        rec = { ...body.graph, revision: rec.revision + 1 }; said.push(`took ${rec.revision}`)
+        return Response.json(rec)
+      }
+      if (url.pathname.endsWith('/run')) { ran.push(rec.nodes[0].props); return Response.json({}) }
+      if (url.pathname.endsWith('/plan')) return Response.json({ id: 'grf_q', revision: rec.revision, problems: [], nodes: [], seconds: 0, vram_gb: 0, running: false, node: null })
+      return Response.json(rec)
+    }))
+    setBackend(B); useSession.setState({ backend: B })
+    useDraft.setState({ gid: 'grf_q', graph: structuredClone(rec) as never, path: [] })
+    return { S: useDraft, said, ran, rec: () => rec }
+  }
+  it('keeps every one of them, none refused, and a run pressed at once has them all', async () => {
+    const { S, said, ran, rec } = await serve()
+    const s = S.getState()
+    const all = [s.setProp('a', 'prompt_text', 'she rises'), s.setProp('a', 'width', 1024), s.setProp('a', 'height', 576), s.setProp('a', 'seeds', 7)]
+    await s.run()
+    expect(await Promise.all(all)).toEqual([true, true, true, true])
+    expect(said).toEqual(['took 5', 'took 6', 'took 7', 'took 8'])
+    const want = { prompt_text: 'she rises', width: 1024, height: 576, seeds: 7 }
+    expect(rec().nodes[0].props).toEqual(want)
+    expect(ran).toEqual([want])
+  })
+  it('is not undone on screen by a read that began before it, and one that fails does not hold up the next', async () => {
+    const { S } = await serve()
+    const old = structuredClone(S.getState().graph)
+    const before = S.getState().refresh()                                                // reads revision 4
+    S.setState({ graph: { ...old!, revision: 9 } as never })
+    await before
+    expect(S.getState().graph?.revision).toBe(9)
+    S.setState({ graph: old })
+    const bad = S.getState().edit(() => { throw new Error('no such thing') }), good = S.getState().setProp('a', 'width', 640)
+    expect([await bad, await good]).toEqual([false, true])
+  })
+})

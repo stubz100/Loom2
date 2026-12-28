@@ -31,10 +31,11 @@ the automatic checks. Licences are read for use in the EU (D17).
 | Wan 2.2 S2V | *Speaking* (experimental) | Apache 2.0 | both |
 | **LTX-2.3** | the clip on the clay's depth (*One pass*); from keys | LTX community | full |
 | **LTX-2.5** | from keys; several shots in one pass; *Detail* in Post | LTX community | full |
-| **MiniMax H3** | from a still, or first and last frame, with sound | MiniMax community, for the author as a private individual (D192); offered once ticked in Settings › Licences | full |
+| **MiniMax H3** | from a still, first and last frame, or keys (each held in full, no strength), with sound | MiniMax community, for the author as a private individual (D192); offered once ticked in Settings › Licences | full |
 
 Clips from keys, measured on the same three shots: LTX-2.3 132–161 s, LTX-2.5 325–389 s, H3 204–253 s
-([proto04_keys 09](../proto04_keys/09-h3-keys-and-references.md)). H3 is not yet offered there; it is [planned](05-open.md).
+([proto04_keys 09](../proto04_keys/09-h3-keys-and-references.md)); through the app H3 took 289 s with the engine started cold (KY6). H3 is picked on the clip once its licence is ticked; *From keys* starts on LTX-2.3. It makes
+17n + 5 frames at 24 a second, up to 1024×576; past about 5 s small jumps between keys were seen (two in ten seconds).
 
 ## 3D, masks and helpers
 

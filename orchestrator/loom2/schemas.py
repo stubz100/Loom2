@@ -402,6 +402,7 @@ class GraphPlanNode(Open):
     why: str | None = None
     held: list[int] | None = None                  # D250 (KY4): a clip's frames held from its keys (counted from its first) — Draft's gap words
     notes: list[str] | None = None                 # D250: what the node says of its keys (still clay, a frame two sources share)
+    runs: dict[str, Any] | None = None             # D278 (KY6): what the clip runs at after its model's rules — model, width, height, frames, fps, seconds, steps
     keys: list[dict[str, Any]] | None = None       # D250: a Shot keys node's keys (frame, scene frame, picture, key id)
 
 

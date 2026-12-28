@@ -78,6 +78,7 @@ class Recipes(Strict):
     flf: bool = False                              # first + last frame
     flf_holds: bool = False                        # D193 (E64): a large gap between the two frames does not morph mid-clip — the panel's morph hint is not shown
     beats: bool = False                            # keyframes in between
+    beat_strength: bool = True                     # D278 (KY6): False — a held picture is held in full, its strength is not used (H3's guide node takes none)
     multishot: bool = False                        # D251 (KY5): several consecutive shots in one pass, each shot's first key at its cut
     reangle: str | None = None                     # P14 (D82): the angles method this model implements — angles_lora | klein_prompt
     instruct: bool = False                         # D151: an edit by instruction (Qwen-Image-Edit: the source and the instruction, the whole image back)
@@ -143,6 +144,7 @@ class Geometry(Strict):
     frame_base: int = 1                            # D193: the grid's offset — frames = base + step·n (H3: 17n + 5)
     fps: int | None = None
     fps_fixed: bool = False                        # D193: the clip runs at `fps` whatever the panel asks (H3 makes its sound at 24)
+    long_note: str = ""                            # D278 (KY6): what a clip longer than `frames` was measured to do — said on the node
     max_px: int | None = None                      # D193: no size with more pixels runs (H3: 1024×576 — E64's 768p took 21 min)
     frames: int | None = None
     size: list[int] | None = None                  # video: the Draft size

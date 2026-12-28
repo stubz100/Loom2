@@ -94,6 +94,7 @@ def failures(test: str | None, cause: str | None) -> int:
     rows = kept()
     if test and cause:
         hit = [x for x in rows if test in x["test"]]
+        hit = [x for x in hit if not x.get("cause")] or hit      # an older failure of the same test keeps its own cause
         for x in hit:
             x["cause"] = cause
         (KEPT / "list.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8", newline="\n")

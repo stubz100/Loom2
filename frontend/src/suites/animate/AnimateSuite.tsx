@@ -87,12 +87,12 @@ function InputsTab() {
             {p.beats.map((b, i) => <div key={i} className="beat">
               <input type="number" min={1} max={p.frames - 1} value={b.frame} onChange={(e) => an().set({ beats: p.beats.map((x, k) => k === i ? { ...x, frame: Math.max(1, Math.min(p.frames - 1, Number(e.target.value) || 1)) } : x) })} title="frame index" />
               <span className="row"><img src={api.thumbUrl(b.asset_id, 256)} alt="" /><small>{assets[b.asset_id] ? `${assets[b.asset_id].w}×${assets[b.asset_id].h}` : b.asset_id}</small></span>
-              <input type="range" min={0.1} max={1} step={0.05} value={b.strength} onChange={(e) => an().set({ beats: p.beats.map((x, k) => k === i ? { ...x, strength: Number(e.target.value) } : x) })} title={`strength ${b.strength.toFixed(2)}`} />
+              {cur?.recipes.beat_strength === false ? <small title={`${cur.short} holds every picture in full`}>in full</small> : <input type="range" min={0.1} max={1} step={0.05} value={b.strength} onChange={(e) => an().set({ beats: p.beats.map((x, k) => k === i ? { ...x, strength: Number(e.target.value) } : x) })} title={`strength ${b.strength.toFixed(2)}`} />}
               <button className="quiet" title="Remove beat" aria-label="Remove beat" onClick={() => an().removeBeat(i)}><X size={14} /></button>
             </div>)}
           </div>
           <div ref={beatRef} className={`slot${beatOver ? ' over' : ''}`} style={{ aspectRatio: 'auto', minHeight: 40, marginTop: 6 }}>
-            drop frames here <Help text="Frames dropped here are mid-clip keyframes (strength 0.3–1.0); set each one's frame in its number field — the ♦ on the timeline shows where." />
+            drop frames here <Help text="Frames dropped here are mid-clip keyframes (LTX: strength 0.3–1.0; H3 holds each in full); set each one's frame in its number field — the ♦ on the timeline shows where." />
           </div>
         </div>
       </>}

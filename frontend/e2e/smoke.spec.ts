@@ -3011,11 +3011,19 @@ test('the skeleton bench (proto01_UIcast CS2, D190, D191): Figure | Skeleton ope
   await expect(page.locator('.skel-parts h4')).toContainText(`${name}'s skeleton`)
   await expect(page.locator('.skel-parts .skel-row[data-row="neck"] .mono')).toContainText('cm')
   // a hip dragged down (SDPose put it high): let go, the body is fitted and kept (D191: no Fit again) — a longer torso, shorter legs
-  for (const [n, k] of [8, 11].entries()) {                                                           // by the white ring's edge (the figure's blue dot sits in its middle)
-    const box = (await bench.locator(`.skel-ref circle.white[data-k="${k}"]`).first().boundingBox())!
-    await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2); await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.15, box.y + box.height / 2 + 25, { steps: 5 }); await page.mouse.up()
-    if (n === 0) await expect(bench.locator('[data-testid="skel-kept"]')).toContainText('1 point moved by hand')   // the refit landed before the next drag (under a full run's load it had not, and the second press read as a click: a lock)
+  for (const k of [8, 11]) {                                                                          // by the white ring's edge (the figure's blue dot sits in its middle)
+    // the ring must be what is under the pointer: until a drop's refit lands the figure's blue dot lies off the ring's middle, and a drag that takes
+    // the dot sets and locks a part instead (2026-12-28: pressed 51 ms after a drop whose refit took 107 ms; "1 point moved" is said at the drop)
+    let at = { x: 0, y: 0 }
+    await expect.poll(async () => {
+      const box = (await bench.locator(`.skel-ref circle.white[data-k="${k}"]`).first().boundingBox())!
+      at = { x: box.x + box.width * 0.15, y: box.y + box.height / 2 }
+      return page.evaluate(([x, y, i]) => !!document.elementFromPoint(x as number, y as number)?.matches(`.skel-ref circle.white[data-k="${i}"]`), [at.x, at.y, k])
+    }, { timeout: 10_000 }).toBe(true)
+    const refit = page.waitForResponse((r) => r.url().endsWith('/body/refit'))
+    await page.mouse.move(at.x, at.y); await page.mouse.down()
+    await page.mouse.move(at.x, at.y + 25, { steps: 5 }); await page.mouse.up()
+    await refit
   }
   await expect.poll(async () => (await prof()).body!.torso, { timeout: 10_000 }).toBeGreaterThan(fitted.torso)
   await expect(bench.locator('[data-testid="skel-kept"]')).toContainText('2 points moved by hand')
@@ -4502,7 +4510,7 @@ test("Draft, editing (K3c, D210/D211 · proto03 13): a node added from the Add m
   // the Inspector's rows are the declarations (I2V's own labels); set the clip small and short
   await expect(insp.locator('[data-testid="draft-props"] label', { hasText: /^camera/ })).toHaveCount(1)
   const setText = async (key: string, v: string) => { const f = insp.locator(`[data-prop="${key}"]`); await f.fill(v); await f.blur() }
-  await setText('model_id', caps.defaults.i2v)
+  await insp.locator('[data-prop="model_id"]').selectOption(caps.defaults.i2v)                       // KY6: the model is picked, not typed
   await setText('prompt_text', `drift ${tag}`)
   for (const [k, v] of [['frames', '9'], ['fps', '16'], ['width', '832'], ['height', '480']]) await setText(k, v)
   await expect.poll(async () => (await api<{ nodes: { id: string; props: Record<string, unknown> }[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'picture_to_clip')?.props,
@@ -7574,6 +7582,55 @@ test('a draft from the shot keys (KY3, D246, D241; KY4a, D250): From keys on the
   await page.locator('button', { hasText: /^Draft$/ }).first().click()
   await page.locator('[data-testid="draft-foot"] button', { hasText: /Render the stale/ }).first().click()
   await expect.poll(seqWhy, { timeout: 60_000 }).toBe('')
+})
+
+test("H3 holds a shot's keys (KY6, D278): picked on the clip of From keys once its licence is confirmed — the settings it does not use fold away, what runs is said (its frames, its rate, strengths not used), and the clip is made with a guide for the later key", async ({ page }) => {
+  type Settings = { h3_licence_confirmed: boolean }
+  const s0 = await api<Settings>('GET', '/settings')
+  const tag = Date.now().toString(36)
+  const pics = [await freePicture(`${tag}a`), await freePicture(`${tag}b`)]
+  const a = await api<{ shot_id: string }>('POST', '/story/flow/shots', { title: `H3 keys ${tag}`, scene: 'new' })
+  const made = await api<{ versions: { draft_graph_id: string }[] }>('POST', `/story/shots/${a.shot_id}/versions/v1/draft`, {})
+  const gid = made.versions[0].draft_graph_id
+  try {
+    await api('PUT', '/settings', { h3_licence_confirmed: true })
+    type Caps = { i2v: { models: Record<string, { short: string }> } }
+    const models = (await api<Caps>('GET', '/capabilities')).i2v.models
+    const idOf = (short: string) => Object.entries(models).find(([, m]) => m.short === short)![0]
+    const g = await api<{ revision: number }>('GET', `/graphs/${gid}`)
+    await api('PUT', `/graphs/${gid}`, { base: g.revision, graph: { ...g, nodes: [
+      { id: 'start', kind: 'picture_asset', props: { asset_id: pics[0] } }, { id: 'later', kind: 'picture_asset', props: { asset_id: pics[1] } },
+      { id: 'clip', kind: 'picture_to_clip', props: { model_id: idOf('LTX'), frames: 25, fps: 25, width: 832, height: 480, preset: 'draft', prompt_text: `she rises ${tag}` },
+        inputs: { start: { node: 'start', out: 'out' }, 'key:24': { node: 'later', out: 'out' } } },
+    ] } })
+    await page.goto(`${appUrl()}#clay/shot/${a.shot_id}/draft`)
+    await page.locator('[data-testid="draft-stack"] .d-item[data-id="clip"]').click()
+    const insp = page.locator('[data-testid="draft-inspector"]'), pick = insp.locator('[data-prop="model_id"]'), runs = insp.locator('[data-testid="draft-runs"]')
+    await expect(pick).toHaveValue(idOf('LTX'))
+    await expect(pick.locator('option', { hasText: 'holds no keys' }).first()).toBeDisabled()                // Wan takes none
+    await expect(runs).toContainText('LTX: 25 frames at 25 fps')
+    await expect(insp.locator('[data-testid="gap-words"] .d-gap small')).toHaveText(['0 → 24'])                // the later key ends the clip
+    await pick.selectOption(idOf('H3'))
+    // 25 frames would snap down to 22 and cut the key at 24 off: the next length up
+    await expect(runs).toContainText('H3: 39 frames at 24 fps (1.6 s) · 832×480 · 8 steps')
+    await expect(insp.locator('[data-testid="gap-words"] .d-gap small')).toHaveText(['0 → 24', '24 → 38'])      // the words' gaps are the clip's as it runs
+    await expect(runs).toContainText('39 frames (25 asked)'); await expect(runs).toContainText('strengths are not used')
+    const fold = insp.locator('[data-testid="draft-unused"]')
+    await expect(fold.locator('summary')).toContainText('not used by H3')
+    await expect(fold.locator('[data-prop="key_strength"]')).toBeHidden()
+    await fold.locator('summary').click({ position: { x: 12, y: 8 } })
+    await expect(fold.locator('[data-prop="key_strength"]')).toBeVisible()
+    await expect(fold.locator('[data-prop="shift"]')).toBeVisible()
+    await page.screenshot({ path: 'node_modules/.e2e/ky6-h3-keys.png' })
+    await page.locator('[data-testid="draft-foot"] button', { hasText: 'Render the stale' }).click()
+    await expect(page.locator('[data-testid="draft-stack"] .d-item[data-id="clip"]')).toHaveAttribute('data-state', 'done', { timeout: 60_000 })
+    type Take = { outputs: Record<string, { clip_id: string }> }
+    const take = (await api<{ nodes: { id: string; takes: Take[] }[] }>('GET', `/graphs/${gid}`)).nodes.find((n) => n.id === 'clip')!.takes[0]
+    const clip = await api<{ frames: number; fps: number; beats: { frame: number; strength: number }[] }>('GET', `/clips/${take.outputs.out.clip_id}`)
+    expect(clip).toMatchObject({ frames: 39, fps: 24, beats: [{ frame: 24, strength: 1 }] })
+  } finally {
+    await api('PUT', '/settings', { h3_licence_confirmed: s0.h3_licence_confirmed })
+  }
 })
 
 test('sketch keys for the clip (KY4b, D250): a sketch layer\'s keys drawn for the clip from its lane, a Sketch keys node picks the layer in Draft and reads them; a stroke changed makes them owed again', async ({ page }) => {

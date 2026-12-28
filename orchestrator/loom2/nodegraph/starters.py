@@ -424,7 +424,7 @@ def key_picture(k: Any) -> str | None:
 def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict[str, Any] | None, depth: bool) -> list[Node]:
     """KY3 (D246, D241): *From keys* — the shot's keys (D250: one live *Shot keys* node, read as they are when the graph runs) into the clip:
     the first key its start (it must sit on the range's first frame: the clip's frame 0), each later one held at its frame counted from the
-    range's start. Without the clay's depth: *Picture to clip* on a model that holds pictures at frames (LTX-2.3's beats);
+    range's start. Without the clay's depth: *Picture to clip* on a model that holds pictures at frames (LTX-2.3's beats; LTX-2.5 or H3 picked on the node);
     with it (D241: a switch of LTX-2.3's form): *Clip from depth* on the scene's depth sequence. The words of each gap stay the author's to
     write on the node (D245)."""
     from ..models import registry
@@ -453,7 +453,9 @@ def _from_keys(ws: Any, ctx: Ctx, v: Any, settings: Any, words: str, entry: dict
         out.append(Node(id="clip", kind="clip_from_depth", label="the clip from the keys", props=_props("clip_from_depth", props),
                         inputs={**ins, "guide": Ref(node="depth_sequence")}, at=[520.0, 0.0]))
         return out
-    held = [s for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, ctx.variant)]
+    # by their order, a model behind a licence confirmation last (D278: H3 is picked on the node, never the default)
+    held = sorted((s for s in registry.video_specs() if s.recipes.i2v and s.recipes.beats and registry.offered(s, ctx.variant)),
+                  key=lambda s: (bool(registry.unconfirmed(s, None)), s.order))
     if not held:
         raise ValueError("no video model in this build holds pictures at frames")
     model = kept.get("model_id") if any(s.id == kept.get("model_id") for s in held) else held[0].id

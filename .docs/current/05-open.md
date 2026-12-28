@@ -1,15 +1,14 @@
 # 05 · What is open
 
-As of 2026-12-27, `e7121de0`. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after KY6. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next, in this order
 
-Each of these ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
+It ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
-1. **H3 in *From keys*** (D278, KY6). A third model beside the two LTX ones.
-2. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
+1. ***Clip from references*** (D278, KY7). Its own way in Draft: up to nine pictures of a character, a prop or a place, no start picture.
 
-The details proposed for these are in [proto04_world 06](../proto04_world/06-answers-and-plan.md) and [proto04_keys 04](../proto04_keys/04-plan.md).
+The details proposed are in [proto04_keys 04](../proto04_keys/04-plan.md).
 
 ## Then, small things owed
 

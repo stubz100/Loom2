@@ -328,7 +328,7 @@ class I2V(BaseModel):
     end_asset: str | None = None                  # first/last-frame mode
     prompt_text: str = Field("", description='The motion, the camera and the mood — what happens in the clip.', json_schema_extra=p("prompt"))
     negative: str | None = Field(None, description="What to avoid. Blank: the model's stock list (Wan: the official list; LTX: a short one); it matters only above CFG 1.", json_schema_extra=p("negative"))                   # None = the model's stock negative (Wan: the official list; LTX: a short one)
-    frames: int = Field(81, ge=9, le=257, description="The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1).", json_schema_extra=p("frames", step=1))
+    frames: int = Field(81, ge=9, le=257, description="The clip's length in frames, snapped to the model's rule (Wan 4n + 1, LTX 8n + 1, H3 17n + 5).", json_schema_extra=p("frames", step=1))
     fps: int = Field(16, ge=8, le=48, description="The rate the clip is made at — the model's native one by default; the master keeps it, the cut conforms it to the project's rate.", json_schema_extra=p("fps", step=1))
     width: int = Field(832, ge=128, le=1920, description="The clip's width, snapped to the model's grid (Wan ×16, LTX ×32); the panel shows the size that runs.", json_schema_extra=p("width", unit="px", step=16))
     height: int = Field(480, ge=128, le=1920, description="The clip's height, snapped to the model's grid; the panel shows the size that runs.", json_schema_extra=p("height", unit="px", step=16))
@@ -345,7 +345,7 @@ class I2V(BaseModel):
     cfg_low: float | None = Field(None, ge=1.0, le=12.0, description="The low-noise expert's CFG (Wan). Blank: the preset's.", json_schema_extra=p("low CFG", step=0.5, more=True))      # the low-noise expert's CFG
     lora_high: bool | None = Field(None, description='The 4-step Lightning LoRA on each expert — Draft runs it on both (fast, a little flatter); Quality runs neither (20 steps at CFG). Turning one off or on keeps the steps and CFG you set: a distilled expert wants few steps at CFG 1.', json_schema_extra=p("Lightning", more=True))                             # the Lightning LoRA on the high-noise expert
     lora_low: bool | None = Field(None, json_schema_extra=p("Lightning on the low expert", same_as="i2v.lora_high", more=True))                              # … on the low-noise expert
-    beats: list[Beat] = Field(default_factory=list, description='Mid-clip keyframes (LTX): pictures held at their frames, each with a strength of 0.3–1.0 — the ♦ on the timeline shows where.', json_schema_extra=p("beats"))           # LTX only
+    beats: list[Beat] = Field(default_factory=list, description='Mid-clip keyframes (LTX, H3): pictures held at their frames, on LTX each with a strength of 0.3–1.0 (H3 holds each in full) — the ♦ on the timeline shows where.', json_schema_extra=p("beats"))           # the models whose spec says `beats`
     guide: Guide | None = Field(None, description="A Stage pass sequence — depth or pose — through the model's IC-LoRA (LTX, ST4): the clip follows the scene's depth or its poses.", json_schema_extra=p("guide"))                                # ST4: a Stage pass sequence through the IC-LoRA (LTX only)
     extend_from: ExtendFrom | None = None                     # D88 XE (experimental): continue that clip
     audio: AudioRef | None = None                             # D88 XL (experimental): the line a lip-sync model follows (S2V)

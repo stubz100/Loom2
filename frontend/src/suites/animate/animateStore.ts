@@ -40,6 +40,7 @@ export type AnimView = 'player' | 'compare' | 'windows'                // D99 (U
 /** 04 §9a / 11 §3c: native fps, Draft frame count, tier sizes, the frame rule and keyframe beats of a video model (the server snaps anyway). */
 export interface ModelRules {
   fps: number; frames: number; step: number; mult: number; draft: [number, number]; hd: [number, number]; portrait: [number, number]; square: [number, number]; short: string; beats: boolean; camera: boolean
+  beatStrength: boolean            // D278: a keyframe's strength is used (LTX); H3 holds each in full
   base: number                     // D193: frames = base + step·n (Wan / LTX 1, H3 5)
   fpsFixed: boolean                // D193: the clip runs at `fps` whatever the panel says (H3 makes its sound at 24)
   maxPx: number | null             // D193: no larger size runs (H3: 1024×576)
@@ -56,7 +57,7 @@ export const DEFAULT_PANEL: AnimPanel = {
 }
 
 /** Before the capabilities arrive: the panel's own defaults, no beats (the server snaps and checks anyway). */
-const NEUTRAL: ModelRules = { fps: 16, frames: 81, step: 4, mult: 16, draft: [832, 480], hd: [1280, 720], portrait: [480, 832], square: [640, 640], short: '', beats: false, camera: false,
+const NEUTRAL: ModelRules = { fps: 16, frames: 81, step: 4, mult: 16, draft: [832, 480], hd: [1280, 720], portrait: [480, 832], square: [640, 640], short: '', beats: false, beatStrength: true, camera: false,
   base: 1, fpsFixed: false, maxPx: null, sound: false, loras: false, negative: true, presets: ['draft', 'motion', 'quality'] }
 const PRESET_ORDER: AnimPreset[] = ['draft', 'motion', 'quality']
 /** The model's presets: the named order first, then (review K85) any other key its spec has, in the spec's order. */
@@ -74,7 +75,7 @@ export function modelRules(id: string): ModelRules {
   const pair = (v: number[] | undefined, fallback: [number, number]): [number, number] => (v && v.length === 2 ? [v[0], v[1]] : fallback)
   const draft = pair(t.draft ?? caps?.tiers.draft?.[m.family] ?? m.size, NEUTRAL.draft)
   const presets = presetsOf(m.presets)
-  return { fps: m.fps, frames: m.frames, step: m.frame_step, mult: m.size_mult, short: m.short, beats: !!(m.recipes?.beats ?? m.beats), camera: !!m.recipes?.camera, draft,
+  return { fps: m.fps, frames: m.frames, step: m.frame_step, mult: m.size_mult, short: m.short, beats: !!(m.recipes?.beats ?? m.beats), beatStrength: m.recipes?.beat_strength !== false, camera: !!m.recipes?.camera, draft,
     hd: pair(t.hd ?? caps?.tiers.hd?.[m.family], draft), portrait: pair(t.portrait ?? caps?.portrait?.[m.family], [draft[1], draft[0]]), square: pair(t.square ?? caps?.square?.[m.family], NEUTRAL.square),
     base: m.geometry?.frame_base ?? 1, fpsFixed: !!m.geometry?.fps_fixed, maxPx: m.geometry?.max_px ?? null, sound: !!m.sound, loras: !!m.lora_slots, negative: m.takes_negative !== false,
     presets: presets.length ? presets : NEUTRAL.presets }
@@ -114,7 +115,7 @@ export function recipeFor(p: AnimPanel & { start: string }, seeds?: number[]): I
     kind: 'i2v', model_id, start_asset: p.start, end_asset: p.end || null, prompt_text: p.prompt, negative: p.use_negative && r.negative ? p.negative : null,
     frames: p.frames, fps: p.fps, width: p.width, height: p.height, preset: p.preset, steps: p.steps, cfg: p.cfg, shift: p.shift,
     ...(p.split != null ? { split: p.split } : {}), ...(p.cfg_low != null ? { cfg_low: p.cfg_low } : {}), ...(p.lora_high != null ? { lora_high: p.lora_high } : {}), ...(p.lora_low != null ? { lora_low: p.lora_low } : {}),
-    beats: r.beats ? p.beats : [], seeds: s,
+    beats: !r.beats ? [] : r.beatStrength ? p.beats : p.beats.map((b) => ({ ...b, strength: 1 })), seeds: s,
     camera: r.camera ? (p.camera ?? DEFAULT_CAMERA) : null,      // D156: the camera model always runs a move (static by default); the plain one never
     ...(r.loras && p.loras?.length ? { loras: p.loras } : {}),   // D198: Wan's slots, each on its expert
   }

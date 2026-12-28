@@ -21165,3 +21165,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - `ca1b_skeleton_check.py` asked the view for the renderer; it asks `headless.ts` now, not run.
 - Server 1297, Vitest 1106, browser 162 of 162 in four groups, build, lint, audits, CSP clean.
 - Next: a path's points dragged in the view.
+
+## 2026-12-28 14:50 — A path's points dragged in the view (D285)
+
+- The second of the small things owed. The picked ground's paths and the picked scatter's place show their points in Clay's view, on the ground's shape and as
+  large on the screen at any distance. One is dragged on the ground (never onto what stands there; within its own ground), the path's strip going with it; a
+  right-click adds one after it, on the curve of a curved path, or removes it; the same points stand as numbers in Properties. One undo step each. One set of
+  rules for these and a figure's floor path (`points.ts`, `PointRows.tsx`).
+- The small camera picture shows no guides now: these points, a figure's path and a scatter's outline were drawn over the shot in it. A picked scatter's flat
+  outline and box give way to its points.
+- Seen on the pictures after the full run and mended: the number boxes were too narrow (2.5 read as 2.); the test measures them now.
+- Server 1297, Vitest 1113, browser 163 of 163 in four groups, build, lint, audits, CSP clean. After the boxes (a style only): build, and the three scenarios
+  that draw points, passed; the whole set was not run again. No model ran, nothing on the graphics card. The author's look owed.
+- Next: scattered figures that follow uneven ground.

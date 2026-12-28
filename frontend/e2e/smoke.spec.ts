@@ -8620,3 +8620,64 @@ test("renders for a job leave Clay's view alone (D284): a guide drawn while the 
   await expect(page.locator('canvas.stage-canvas:visible')).toHaveCount(0)
   expect(await page.evaluate(async () => { const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage, r = await s.renderers(); return (await r.passRenderer(s.state().current.cameras[0], 160, 90)).blobs.clay.size })).toBeGreaterThan(200)
 })
+
+test("the points of a ground's path and of a scatter dragged in the view (D285): on the ground's shape, not on what stands there; one more between two, one taken out; numbers; one undo step each", async ({ page }) => {
+  await clayShot(page, `Points ${Date.now().toString(36)}`)
+  type Obj = { id: string; name: string; ground?: { paths: { id: string; points: number[][] }[] } | null; scatter?: { points: number[][] } | null }
+  type Doc = { objects: Obj[] }
+  type Hook = { state: () => { current: Doc }; apply: (f: (d: Doc) => Doc, label: string) => void; select: (id: string | null) => void; frameAll: () => void; pathScreen: (id: string, i: number, path?: string) => { x: number; y: number } | null }
+  await page.evaluate(() => {
+    const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage
+    const thing = (id: string, name: string, pos: number[], scale: number[], more: object) => ({ id, name, kind: 'prop', preset: 'block', asset_id: null, parent: null, parent_joint: null, locked: false, visible: true, colour_id: 0, surfaces: {}, transform: { pos, rot: [0, 0, 0], scale }, pieces: [], ...more }) as unknown as Obj
+    const path = (id: string, points: number[][]) => ({ id, name: id, points, width: 0.6, smooth: false, lift: 0.02, visible: true, surface: { kind: 'colour', colour: '#aa3322' } })
+    const ground = { shape: 'hills', strength: 1.5, size_m: 6, detail: 2, direction_deg: 0, steps: 5, seed: 3, level_m: 0, level_soft_m: 0, samples: 65, n: 0, heights: [], invert: false, smooth: 0, from_asset_id: null, from_name: '', paths: [path('path_a', [[-3, 1], [0, 1], [3, 1]]), path('path_b', [[-3, 3], [3, 3]])] }
+    s.apply((d) => ({ ...d, objects: [{ ...thing('obj_g', 'Land', [0, 0, 0], [10, 1, 10], { preset: 'ground', ground }), transform: { pos: [0, 0, 0], rot: [0, 90, 0], scale: [10, 1, 10] } } as unknown as Obj,
+      thing('obj_box', 'Box', [2.4, 0.4, 1.4], [0.8, 2.4, 0.8], {}),
+      thing('obj_s', 'Trees', [0, 0, 0], [1, 1, 1], { kind: 'scatter', preset: null, scatter: { what: 'things', things: [], entities: [], actions: [], where: 'area', points: [[-3, -1], [3, -1], [3, -4], [-3, -4]], count: 5, seed: 1, heading: 'towards', spread: 0, offset: 0, speed: [1, 1], size: [1, 1], spacing: 0, sink: 0, tilt: 0, jitter: 1, across: 0, foot_lock: true } })] }), 'the scene')
+    s.select('obj_g')
+  })
+  const obj = (id: string) => page.evaluate((i) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects.find((o) => o.id === i)!, id)
+  const a = async () => (await obj('obj_g')).ground!.paths[0].points, b = async () => (await obj('obj_g')).ground!.paths[1].points, s = async () => (await obj('obj_s')).scatter!.points
+  const dot = async (id: string, i: number, path?: string) => { await expect.poll(() => page.evaluate(([id, i, p]) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.pathScreen(id as string, i as number, (p as string) || undefined), [id, i, path ?? '']), { timeout: 10_000 }).not.toBeNull()
+    return (await page.evaluate(([id, i, p]) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.pathScreen(id as string, i as number, (p as string) || undefined), [id, i, path ?? '']))! }
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 }); await page.mouse.move(to.x, to.y, { steps: 4 }); await page.mouse.up() }
+  await page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.frameAll())
+  await page.waitForTimeout(600)
+  // the picked ground's points, on a ground turned a quarter: onto where another path's point is, the drag gives that point's place
+  await drag(await dot('obj_g', 1, 'path_a'), await dot('obj_g', 0, 'path_b'))
+  await expect.poll(async () => (await a())[1].map((v) => Math.round(v))).toEqual([-3, 3])
+  expect((await a())[1][0]).toBeCloseTo(-3, 0); expect((await a())[0]).toEqual([-3, 1]); expect((await a())[2]).toEqual([3, 1]); expect(await b()).toEqual([[-3, 3], [3, 3]])
+  const p = await dot('obj_g', 1, 'path_a'), q = await dot('obj_g', 0, 'path_b')
+  expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(12)                                                                 // under the pointer, at the ground's height there
+  await page.screenshot({ path: 'node_modules/.e2e/d285-ground.png' })
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await a())[1]).toEqual([0, 1])                                                              // one step
+  // a click moves nothing; let go outside the ground: kept on its edge
+  const c = await dot('obj_g', 0, 'path_a'); await page.mouse.click(c.x, c.y)
+  expect((await a())[0]).toEqual([-3, 1])
+  // the menu: one more, one less
+  await page.mouse.click(c.x, c.y, { button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Add a point after 1' }).click()
+  await expect.poll(a).toEqual([[-3, 1], [-1.5, 1], [0, 1], [3, 1]])
+  const m = await dot('obj_g', 1, 'path_a'); await page.mouse.click(m.x, m.y, { button: 'right' })
+  await page.locator('.ctx-menu button.item', { hasText: 'Remove point 2' }).click()
+  await expect.poll(a).toEqual([[-3, 1], [0, 1], [3, 1]])
+  // the same points as numbers, a value past the ground kept on it
+  const fold = page.locator('[data-path="path_a"] [data-testid="points-fold"]')
+  await fold.locator('summary').click()
+  await fold.getByLabel('point 3 x').fill('40'); await page.keyboard.press('Enter')
+  await expect.poll(async () => (await a())[2]).toEqual([5, 1])
+  await fold.getByRole('button', { name: 'add a point after 2' }).click()
+  await expect.poll(async () => (await a()).length).toBe(4)
+  await expect(fold.getByRole('button', { name: 'add a point after 4' })).toBeDisabled()
+  expect(await fold.getByLabel('point 3 x').evaluate((e: HTMLInputElement) => e.clientWidth)).toBeGreaterThan(60)                  // -12.25 is read whole
+  await fold.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'node_modules/.e2e/d285-numbers.png' })
+  // a scatter's corner; the ground's points are gone with its pick
+  await page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.select('obj_s'))
+  const to = await dot('obj_s', 0)
+  expect(await page.evaluate(() => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.pathScreen('obj_g', 0, 'path_a'))).toBeNull()
+  await drag(await dot('obj_s', 1), { x: (to.x + (await dot('obj_s', 1)).x) / 2, y: (to.y + (await dot('obj_s', 1)).y) / 2 })
+  await expect.poll(async () => (await s())[1][0]).toBeLessThan(2)
+  expect((await s()).filter((_, i) => i !== 1)).toEqual([[-3, -1], [3, -4], [-3, -4]])
+  await page.screenshot({ path: 'node_modules/.e2e/d285-scatter.png' })
+})

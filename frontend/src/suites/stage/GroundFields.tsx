@@ -5,6 +5,7 @@ import { CommandButton } from '../../frame/CommandButton'
 import { Help } from '../../frame/Help'
 import { useSession } from '../../store/session'
 import { pathLine, type GroundPath, type GroundSpec, type SkySpec } from './ground'
+import { PointRows } from './PointRows'
 import { SurfaceEditor } from './SurfaceFields'
 import { readHorizon } from './skyHorizon'
 import { useStage } from './stageStore'
@@ -51,7 +52,7 @@ export function GroundFields({ o }: { o: StageObject }) {
         <Num k="samples" label="points a side" help="How finely it is drawn, 9 to 257: more follows small shapes and is heavier." value={g.samples} min={9} max={257} step={8} onSet={(samples) => set({ samples })} /></>}
     </details>
     <details className="arrange-fold paths-fold" open data-testid="paths-fold">
-      <summary>Paths · {g.paths.length || 'none'} <Help text="Strips lying on the ground: a road, a gravel path, a parking line. Draw a path, then click the ground: each click a point. Each has its width and its own surface, tiled along it." /></summary>
+      <summary>Paths · {g.paths.length || 'none'} <Help text="Strips lying on the ground: a road, a gravel path, a parking line. Draw a path, then click the ground: each click a point. With the ground picked, a point is dragged in the view; a right-click on one adds another after it or removes it. Each has its width and its own surface, tiled along it." /></summary>
       <div className="verbs"><CommandButton id="stage.ground.path" text /></div>
       {g.paths.map((p) => <PathRow key={p.id} o={o} p={p} drawing={drawing === p.id} />)}
     </details>
@@ -69,6 +70,7 @@ function PathRow({ o, p, drawing }: { o: StageObject; p: GroundPath; drawing: bo
       <Check k="curve" label="curved" value={p.smooth} onSet={(smooth) => put({ smooth })} />
       <Num k="lift" label="above m" help="Over the ground, so the two do not flicker." value={p.lift} min={0} max={2} step={0.01} onSet={(lift) => put({ lift })} />
       <Check k="shown" label="shown" value={p.visible} onSet={(visible) => put({ visible })} />
+      {p.points.length > 0 && <details className="arrange-fold points-fold" data-testid="points-fold"><summary>Points · {p.points.length} <Help text="Metres from the ground's middle, x · z." /></summary><PointRows o={o} path={p.id} /></details>}
       <SurfaceEditor value={p.surface} onChange={(s) => tiled(s ?? { ...SURFACE_START })} pickLabel={`${o.name} · ${p.name}`} testId={`path-surface-${p.id}`} />
       <div className="verbs">
         <button type="button" className={`cmd-btn text${drawing ? ' active' : ''}`} onClick={() => { useStage.setState({ groundPath: p.id }); st.setTool(drawing ? 'select' : 'path') }}>{drawing ? 'Done drawing' : 'Draw on'}</button>

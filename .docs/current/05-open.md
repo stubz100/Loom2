@@ -1,12 +1,11 @@
 # 05 · What is open
 
-As of 2026-12-28, after D284. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after D285. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: small things owed
 
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
-- A path's points dragged in the view.
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
 - Scattered figures that follow uneven ground.
 - An imported film clip as a shot's clip. Today only clips loom2 made can be one; an imported clip can go into Post and the cut.

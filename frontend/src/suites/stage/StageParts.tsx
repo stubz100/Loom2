@@ -14,6 +14,8 @@ import { repeatTotal, type RepeatSpec } from './repeat'
 import { BlockSurfaces, ModelSurface } from './SurfaceFields'
 import { takesCast, useProjection, type Reach } from './project'
 import { PaintFold } from './PaintFold'
+import { PointRows } from './PointRows'
+import { canInsert, pointsOf, toOwn } from './points'
 import { FACE_NAME, pictureSurface, type BlockFace } from './surface'
 import { saveSetOf } from '../story/setBuilder'
 import { ALIGN_NAME, AXIS_NAME, onStep, useArrange, useSnapSteps, type AlignTo, type Axis } from './arrange'
@@ -284,9 +286,10 @@ function ScatterFields({ o }: { o: StageObject }) {
           {!chars.length && <span className="hint">no characters in World yet</span>}</span></div>}
       <div className="kv"><span>where</span><span className="segmented">{(['area', 'path'] as const).map((w) => <button key={w} type="button" className={spec.where === w ? 'active' : ''}
         onClick={() => set({ where: w, ...(w === 'area' && spec.heading === 'path' ? { heading: 'towards' as const } : {}) })}>{w}</button>)}</span></div>
-      <div className="kv"><span>its place <Help text="Pick the Path tool and click the floor: each click adds a point (an area's corners, a path's bends). Clear the path to draw it again." /></span>
+      <div className="kv"><span>its place <Help text="Pick the Path tool and click the floor: each click adds a point (an area's corners, a path's bends). A point is dragged in the view; a right-click on one adds another after it or removes it. Clear the path to draw it again." /></span>
         <span>{spec.points.length < need ? `${spec.points.length} point${spec.points.length === 1 ? '' : 's'} — click the floor with Path` : `${spec.points.length} points`}
           <CommandButton id="stage.tool.path" /><CommandButton id="stage.path.clear" /></span></div>
+      {spec.points.length > 0 && <details className="arrange-fold points-fold" data-testid="points-fold"><summary>Points · {spec.points.length}</summary><PointRows o={o} /></details>}
       <div className="kv"><span>count</span><input type="number" aria-label="count" min={1} max={spec.what === 'things' ? 500 : 200} value={spec.count} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= (spec.what === 'things' ? 500 : 200)) set({ count: n }) }} /></div>
       <div className="kv"><span>seed <Help text="Which arrangement: the same seed gives the same figures, places, clips and walks." /></span>
         <span><input type="number" aria-label="seed" min={0} value={spec.seed} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 0) set({ seed: n }) }} />
@@ -1584,7 +1587,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
   const canvasHolderRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<StageEngine | null>(null)
   const lastPointer = useRef<{ x: number; y: number } | null>(null)
-  const pathDrag = useRef<{ id: string; index: number; x: number; y: number; moved: boolean } | null>(null)   // C2 (P9): a path point grabbed
+  const pathDrag = useRef<{ id: string; index: number; path?: string; x: number; y: number; moved: boolean } | null>(null)   // C2 (P9): a path point grabbed
   const active = useStageActive()
   const current = useStage((s) => s.current)
   const selected = useStage((s) => s.selected)
@@ -1641,7 +1644,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     viewport.fingerJoint = (bone) => engine.fingerJoint(bone)                                                          // D240
     if (DEV_HOOKS) Object.assign(devHook(), { fingerAt: (bone: string) => engine.fingerScreen(bone), turnHeldFinger: (deg: number) => engine.turnHeldFinger(deg),   // D240
       trailDot: (f: number) => engine.trailDotScreen(f), trailPoints: () => engine.trailPoints(),   // CV2 (D243)
-      worldOf: (id: string) => engine.worldOf(id), heightOf: (id: string) => engine.heightOf(id), screenOf: (at: string) => engine.screenOf(at as Joint), cameraScreen: (id: string) => engine.cameraScreen(id), pathScreen: (id: string, i: number) => engine.pathScreen(id, i), pick: (x: number, y: number) => engine.pick(x, y), gizmoAxis: () => engine.gizmo.axis, pathDragging: () => pathDrag.current, gizmoMode: () => engine.gizmoMode(), pipRect: () => engine.pipRect(), imageSetLayers: (id: string) => engine.imageSetLayers(id),
+      worldOf: (id: string) => engine.worldOf(id), heightOf: (id: string) => engine.heightOf(id), screenOf: (at: string) => engine.screenOf(at as Joint), cameraScreen: (id: string) => engine.cameraScreen(id), pathScreen: (id: string, i: number, path?: string) => engine.pathScreen(id, i, path), pick: (x: number, y: number) => engine.pick(x, y), gizmoAxis: () => engine.gizmo.axis, pathDragging: () => pathDrag.current, gizmoMode: () => engine.gizmoMode(), pipRect: () => engine.pipRect(), imageSetLayers: (id: string) => engine.imageSetLayers(id),
       frameTime: (n: number, on: boolean) => { const was = useStage.getState().pip; engine.setPip(on); const t = engine.measureFrame(n); engine.setPip(was); return t }, meshes: () => ({ loaded: [...engine.meshesLoaded], failed: Object.fromEntries(engine.meshesFailed) }) })   // the smoke test aims the mouse at joints and handles; P18 asks which props loaded
     const ro = new ResizeObserver(() => { const r = host.getBoundingClientRect(); engine.resize(Math.round(r.width), Math.round(r.height)); setRect({ ...engine.frameRect() }); setPipRect(engine.pipRect()) })
     ro.observe(host)
@@ -1726,7 +1729,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
       return
     }
     if (p && p.pathPoint !== undefined && p.id) {                                                              // C2 (P9): grab the point; it follows the floor until let go
-      pathDrag.current = { id: p.id, index: p.pathPoint, x: e.clientX, y: e.clientY, moved: false }
+      pathDrag.current = { id: p.id, index: p.pathPoint, path: p.path, x: e.clientX, y: e.clientY, moved: false }
       eng!.beginPathDrag(); e.currentTarget.setPointerCapture(e.pointerId); down.current = null
       return
     }
@@ -1753,8 +1756,11 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     const d = pathDrag.current, eng = engineRef.current
     if (!d || !eng) return
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 2) d.moved = true
+    if (!d.moved) return
+    const held = st().object(d.id)
+    if (held && held.kind !== 'mannequin') { const at = eng.groundPoint(d.id, e.clientX, e.clientY); if (at) eng.moveHandleTo(d.path, d.index, toOwn(held, at[0], at[1])); return }   // D285
     const at = eng.place(e.clientX, e.clientY)
-    if (at && d.moved) eng.movePathPointTo(d.id, d.index, at[0], at[2])
+    if (at) eng.movePathPointTo(d.id, d.index, at[0], at[2])
   }
   const onUp = (e: ReactPointerEvent) => {
     if (engineRef.current?.isDrawing || erasing.current) {                                       // K5b: the stroke kept, the eraser let go
@@ -1783,8 +1789,15 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
       const eng = engineRef.current; eng?.endPathDrag()
       try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* released */ }
       if (st().selected !== pd.id) st().select(pd.id)
+      const held = st().object(pd.id), q = (v: number) => onStep(v, st().snap)
+      if (held && held.kind !== 'mannequin') {                                                                     // D285: a ground's path, a scatter's place
+        const p = pd.moved && eng ? eng.groundPoint(pd.id, e.clientX, e.clientY) : null
+        if (p) st().setPathPoint(pd.id, pd.index, toOwn(held, q(p[0]), q(p[1])), pd.path)
+        else { const was = pointsOf(held, pd.path)?.[pd.index]; if (was && pd.moved) eng?.moveHandleTo(pd.path, pd.index, was) }   // let go over the sky: back where it was
+        return
+      }
       const at = pd.moved && eng ? eng.place(e.clientX, e.clientY) : null
-      if (at) { const q = (v: number) => onStep(v, st().snap); st().setPathPoint(pd.id, pd.index, [q(at[0]), q(at[2])]) }
+      if (at) { st().setPathPoint(pd.id, pd.index, [q(at[0]), q(at[2])]) }
       else if (eng) { const cur = st().object(pd.id)?.path?.[pd.index]; if (cur) eng.movePathPointTo(pd.id, pd.index, cur[0], cur[1]) }   // a click: the point stays
       return
     }
@@ -1827,7 +1840,8 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
     if (p.camera) { st().selectCamera(p.camera); showMenu(e, cameraMenu()); return }
     const stroke = eng?.strokeAt(e.clientX, e.clientY)                                   // K5b: a stroke under the right-click
     if (stroke) { showMenu(e, [{ label: 'Erase this stroke', danger: true, run: () => st().eraseSketchStrokes(stroke.layer, stroke.frame, [stroke.index]) }, sep, { cmd: 'stage.tool.draw' }, { cmd: 'stage.tool.erase' }, { cmd: 'stage.sketch.layer.add' }]); return }
-    if (p.pathPoint !== undefined && p.id) { const id = p.id, i = p.pathPoint; st().select(id); showMenu(e, [{ label: `Remove point ${i + 1}`, danger: true, run: () => st().removePathPoint(id, i) }, { cmd: 'stage.path.clear' }]); return }   // C2 (P9)
+    if (p.pathPoint !== undefined && p.id) { const id = p.id, i = p.pathPoint, path = p.path, o = st().object(id); if (st().selected !== id) st().select(id)
+      showMenu(e, [...(o && canInsert(o, path, i) ? [{ label: `Add a point after ${i + 1}`, run: () => st().insertPathPoint(id, i, path) }] : []), { label: `Remove point ${i + 1}`, danger: true, run: () => st().removePathPoint(id, i, path) }, ...(path ? [] : [{ cmd: 'stage.path.clear' as const }])]); return }   // C2 (P9)
     const s = st()
     const floor = !!p.id && s.object(p.id)?.kind === 'set' && s.selected !== p.id       // C1 (P11): a set's floor under the right-click is the floor, not a thing to select — its row selects it
     if (p.id && !floor) s.select(p.id)
@@ -1929,10 +1943,7 @@ function PathFields({ o }: { o: StageObject }) {
     <div className="path-fields" data-testid="path-fields">
       <div className="kv"><span>path <Help text="The floor path a clip walks along: its points in metres on the floor (x · z). Drag a point in the viewport, type it here, or right-click it to remove it — the walk re-flows. The Path tool adds points by clicking the floor; with Snap on a point lands on the quarter metre." /></span>
         <span className="hint">{pts.length ? `${pts.length} point${pts.length === 1 ? '' : 's'}` : 'none'}</span></div>
-      {pts.map((p, i) => <div key={i} className="kv path-point" data-point={i}><span>{i + 1}</span><span className="vec">
-        <NumField step={0.05} label={`point ${i + 1} x`} value={p[0]} onCommit={(v) => st().setPathPoint(o.id, i, [v, p[1]])} />
-        <NumField step={0.05} label={`point ${i + 1} z`} value={p[1]} onCommit={(v) => st().setPathPoint(o.id, i, [p[0], v])} />
-        <button type="button" className="quiet danger" title="Remove this point" aria-label={`remove point ${i + 1}`} onClick={() => st().removePathPoint(o.id, i)}>✕</button></span></div>)}
+      <PointRows o={o} />
       <div className="verbs"><CommandButton id="stage.tool.path" text label={pts.length ? 'Add points (click the floor)' : 'Draw a path (click the floor)'} />{pts.length > 0 && <CommandButton id="stage.path.clear" text />}</div>
     </div>
   )

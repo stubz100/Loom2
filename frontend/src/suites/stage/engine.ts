@@ -19,7 +19,8 @@ import { CHAINS, eulerDeg, figureChain, solveTwoBone, type Chain } from './ik'
 import { aimHead, chainOf, holdPins, type Pins } from './motion/contact'
 import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from './motion/contacts'
 import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
-import { groundGeometry, pathGeometry, type SkySpec } from './ground'
+import { groundGeometry, isGround, pathGeometry, type SkySpec } from './ground'
+import { inScene, lineThrough, type P } from './points'
 import { onPatches, triangles } from './shapeParts'
 import { BOX_FACES, boxFaceSize, castShown, surfaceMaterial, surfaceOf, type Surface } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
@@ -54,7 +55,8 @@ export interface EngineHooks {
   onCameraMoved?: (id: string, pos: number[]) => void
   onCameraTurned?: (id: string, target: number[], roll: number) => void     // the camera's body turned with the rotate tool: a new target at the old distance, the roll about it
 }
-export interface Pick { id: string | null; joint?: Joint; ik?: Chain; camera?: string; pathPoint?: number; finger?: string; trailKey?: number }   // CV2 (D243): a trail's key dot (its frame)   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
+const HANDLE_PX = 7                                                                  // D285: a point's handle, from its middle to its edge, on the screen
+export interface Pick { id: string | null; joint?: Joint; ik?: Chain; camera?: string; pathPoint?: number; path?: string; finger?: string; trailKey?: number }   // CV2 (D243): a trail's key dot (its frame)   // D240: a finger joint's bone   // C2 (P9): a point of the figure's floor path
 
 interface Entry { holder: THREE.Group; body: THREE.Object3D; doc: StageObject; figure?: Mannequin; pickers?: THREE.Object3D[]; detailed?: Detailed; proxy?: Proxy; unmark?: () => void; pinKey?: string }
 
@@ -252,7 +254,7 @@ export class StageEngine {
   }
   /** The materials every object shares (V78: kept across rebuilds; freed with the engine). */
   private sharedMaterials(): Set<THREE.Material> {
-    return new Set([this.clayMat, this.ghostMat, this.pickerMat, this.ikMat, this.pinMat, this.setMat, this.camMat, this.camActiveMat, this.catcherMat, this.pathMat, this.pathDot, this.whiteMat, this.aimMat, this.fingerMat].filter(Boolean) as THREE.Material[])
+    return new Set([this.clayMat, this.ghostMat, this.pickerMat, this.ikMat, this.pinMat, this.setMat, this.camMat, this.camActiveMat, this.catcherMat, this.pathMat, this.pathDot, this.whiteMat, this.aimMat, this.fingerMat, this.handleLine, this.handleDot].filter(Boolean) as THREE.Material[])
   }
   /** V78: an entry leaves the scene with its GPU resources (a rebuild, a removal). */
   private disposeEntry(e: Entry): void {
@@ -312,6 +314,7 @@ export class StageEngine {
   drawn(): string[] { return [...this.entries.keys()] }
   /** The pick's box: round the thing — a place's round its set and every piece. */
   private outline(e: Entry): void {
+    if (e.doc.kind === 'scatter' && e.doc.scatter?.points.length) { this.selection.visible = false; return }   // D285: its points show it, on the ground
     const parts = this.partsOf(e.doc.id)
     if (parts.length < 2) { this.selection.setFromObject(e.holder); return }
     const box = new THREE.Box3()
@@ -357,6 +360,7 @@ export class StageEngine {
     if (e) this.outline(e)
     this.showPickers()
     this.refreshGizmo()
+    if (this.lastDoc) this.syncHandles(this.lastDoc)                                // D285
   }
   /** D119 (SC1): a camera as the selection — its body takes the translate gizmo in the free view and the selection box. */
   selectCamera(id: string | null): void {
@@ -369,8 +373,8 @@ export class StageEngine {
     this.refreshGizmo()
   }
   /** C2 (P9): where a path point is on the canvas (client px) — the dev hook and the smoke test aim the mouse at it; null when there is none. */
-  pathScreen(id: string, index: number): { x: number; y: number } | null {
-    const d = this.paths.get(id)?.dots[index]
+  pathScreen(id: string, index: number, path?: string): { x: number; y: number } | null {
+    const d = (path || !this.paths.has(id) ? this.handles.get(path ?? '')?.dots : this.paths.get(id)?.dots)?.[index]
     if (!d) return null
     const v = d.getWorldPosition(new THREE.Vector3()).project(this.camera())
     const r = this.canvas.getBoundingClientRect()
@@ -677,9 +681,9 @@ export class StageEngine {
     }
     const tk = this.trail?.group.visible ? this.ray.intersectObjects(this.trail.dots, false)[0] : undefined   // CV2 (D243): a trail's key dot first — it is small
     if (tk && this.trail) return { id: this.trail.id, trailKey: tk.object.userData.trailKey as number }
-    const dots = [...this.paths.values()].flatMap((p) => (p.obj.visible ? p.dots : []))   // C2 (P9): a path point before the things — it is small and lies on the floor
+    const dots = [...this.paths.values(), ...this.handles.values()].flatMap((p) => (p.obj.visible ? p.dots : []))   // C2 (P9): a path point before the things — it is small and lies on the floor
     const dot = dots.length ? this.ray.intersectObjects(dots, false)[0] : undefined
-    if (dot) { const pp = dot.object.userData.pathPoint as { id: string; index: number }; return { id: pp.id, pathPoint: pp.index } }
+    if (dot) { const pp = dot.object.userData.pathPoint as { id: string; index: number; path?: string }; return { id: pp.id, pathPoint: pp.index, path: pp.path } }
     const shells = [...this.entries.values()].flatMap((e) => (e.doc.visible ? e.proxy?.meshes ?? [] : []))                // CS3: a figure is its shell
     // viewport check: a figure at body scale 1 is its Detailed mannequin alone (the Simple shapes hidden) — it was not pickable; skinned meshes
     // keep the bounding sphere of their first pick, so a shell that moved missed the clicks: recomputed from the bones now
@@ -914,6 +918,7 @@ export class StageEngine {
     this.followAll()
     this.placeHeld()
     this.syncPaths(doc)
+    this.syncHandles(doc)
     // cameras: helpers for the inactive ones, the active one drives the render camera
     const cams = new Set(doc.cameras.map((c) => c.id))
     for (const [id, h] of [...this.camHelpers]) if (!cams.has(id)) { this.scene.remove(h); disposeObject(h, this.sharedMaterials()); this.camHelpers.delete(id) }   // review K93: its box and lens freed
@@ -1387,6 +1392,69 @@ export class StageEngine {
     p.line.geometry.dispose(); p.line.geometry = new THREE.BufferGeometry().setFromPoints(this.pathLine(p.dots.map((m) => [m.position.x, m.position.z])))
     this.dirty = true
   }
+  // ---- D285: the handles of the picked ground's paths and the picked scatter's place ----------------------------------------------
+  /** Per path ('' a scatter's): its line and points lying on the ground, seen through it, their size the same on the screen — a guide, in no pass. */
+  private handles = new Map<string, { of: StageObject; grounds: StageObject[]; obj: THREE.Group; line: THREE.Line; dots: THREE.Mesh[]; pts: P[] }>()
+  private handleLine = new THREE.LineBasicMaterial({ color: 0x5ad0ff, depthTest: false, transparent: true })
+  private handleDot = new THREE.MeshBasicMaterial({ color: 0x5ad0ff, depthTest: false, transparent: true })
+  private syncHandles(doc: StageDoc): void {
+    const o = this.selectedId ? doc.objects.find((x) => x.id === this.selectedId) : undefined
+    const sets: [string, P[]][] = !o || o.visible === false ? [] : o.ground ? o.ground.paths.map((p) => [p.id, p.points as P[]]) : o.kind === 'scatter' && o.scatter ? [['', o.scatter.points as P[]]] : []
+    const grounds = o?.kind === 'scatter' && sets.length ? doc.objects.filter(isGround) : []
+    const same = (a: StageObject, b: StageObject) => a.ground === b.ground && a.scatter === b.scatter && a.transform.pos.join() === b.transform.pos.join() && a.transform.rot.join() === b.transform.rot.join() && a.transform.scale.join() === b.transform.scale.join()
+    for (const [k, h] of [...this.handles]) {
+      if (o && sets.some(([id]) => id === k) && h.of.id === o.id && same(h.of, o) && h.grounds.length === grounds.length && h.grounds.every((g, i) => same(g, grounds[i]))) continue
+      this.scene.remove(h.obj); disposeObject(h.obj, this.sharedMaterials()); this.handles.delete(k); this.dirty = true
+    }
+    for (const e of this.entries.values()) if (e.doc.kind === 'scatter') e.body.visible = !(e.doc.id === o?.id && sets.some(([, p]) => p.length))   // its own flat outline gives way
+    if (!o) return
+    for (const [k, pts] of sets) {
+      if (this.handles.has(k) || !pts.length) continue
+      const obj = new THREE.Group(); obj.userData.helper = 'path'
+      const line = new THREE.Line(new THREE.BufferGeometry(), this.handleLine)
+      line.renderOrder = 13; line.frustumCulled = false; obj.add(line)
+      const dots = pts.map((_, index) => { const d = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), this.handleDot); d.renderOrder = 14; d.userData.pathPoint = { id: o.id, index, path: k || undefined }; obj.add(d); return d })
+      const h = { of: o, grounds, obj, line, dots, pts: pts.map((p) => [p[0], p[1]] as P) }
+      this.layHandles(k, h)
+      this.scene.add(obj); this.handles.set(k, h); this.dirty = true
+    }
+  }
+  private layHandles(k: string, h: { of: StageObject; grounds: StageObject[]; line: THREE.Line; dots: THREE.Mesh[]; pts: P[] }): void {
+    const at = (p: P) => new THREE.Vector3(...inScene(h.of, p, h.grounds)).add(new THREE.Vector3(0, 0.03, 0))
+    h.dots.forEach((d, i) => d.position.copy(at(h.pts[i])))
+    h.line.geometry.dispose()
+    h.line.geometry = new THREE.BufferGeometry().setFromPoints(h.pts.length > 1 ? lineThrough(h.of, k, h.pts).map(at) : [])
+  }
+  /** The points as large on the screen wherever they lie: a ground is 2 m or 200 m wide. */
+  private sizeHandles(camera: THREE.PerspectiveCamera): void {
+    const px = (2 * Math.tan(rad(camera.fov) / 2)) / Math.max(1, this.view === 'camera' ? this.frameRect().h : this.h)
+    for (const h of this.handles.values()) for (const d of h.dots) d.scale.setScalar(Math.max(1e-4, HANDLE_PX * px * d.position.distanceTo(camera.position)))
+  }
+  /** The floor point (x, z in the scene) under the pointer for a point of `id`: on its own ground, or for a scatter on any ground, else the
+   *  floor — never on what stands there, which a dragged point passed under. Null over the sky. */
+  groundPoint(id: string, x: number, y: number): [number, number] | null {
+    const own = this.entries.get(id)
+    if (!own) return null
+    this.ray.setFromCamera(this.ndc(x, y), this.camera())
+    const on = own.doc.ground ? [own] : [...this.entries.values()].filter((e) => isGround(e.doc))
+    const hit = this.ray.intersectObjects(on.flatMap((e) => e.body.children.filter((c) => !c.userData.pathId)), false)[0]
+    const p = hit?.point ?? this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), own.doc.ground ? -own.doc.transform.pos[1] : 0), new THREE.Vector3())
+    return p ? [p.x, p.z] : null
+  }
+  /** A point of the picked ground's path or scatter held at a place of its own frame: its line, and a path's strip, go with it. */
+  moveHandleTo(path: string | undefined, index: number, p: P): void {
+    const k = path ?? '', h = this.handles.get(k)
+    if (!h?.dots[index]) return
+    h.pts[index] = p
+    this.layHandles(k, h)
+    const e = this.entries.get(h.of.id), gp = h.of.ground?.paths.find((q) => q.id === k)
+    if (e && gp) {
+      const m = e.body.children.find((c) => c.userData.pathId === k) as THREE.Mesh | undefined, [w, s, d] = h.of.transform.scale
+      const strip = m && pathGeometry(h.of.ground!, { ...gp, points: h.pts }, w, s, d)
+      if (m && strip) { m.geometry.dispose(); m.geometry = strip.geometry }
+    }
+    this.dirty = true
+  }
   endPathDrag(): void { this.orbit.enabled = this.view === 'free' }
   /** review K108: a press on a joint or a cube is not an orbit — the view holds until the press ends (anywhere: released off the canvas too). */
   holdOrbit(): void {
@@ -1466,7 +1534,10 @@ export class StageEngine {
     g.add(new THREE.Mesh(groundGeometry(s, w, d), top ? surfaceMaterial(top, w, d, this.picture, THREE.DoubleSide) : this.clayMat))
     for (const p of s.paths) {
       const strip = p.visible ? pathGeometry(s, p, w, k, d) : null
-      if (strip) g.add(new THREE.Mesh(strip.geometry, surfaceMaterial(p.surface, p.width, strip.length, this.picture, THREE.DoubleSide)))
+      if (!strip) continue
+      const m = new THREE.Mesh(strip.geometry, surfaceMaterial(p.surface, p.width, strip.length, this.picture, THREE.DoubleSide))
+      m.userData.pathId = p.id                                                       // D285: it follows a point that is dragged
+      g.add(m)
     }
     return g
   }
@@ -1791,7 +1862,7 @@ export class StageEngine {
     for (const [k, x] of this.entries) if (k !== id) { hide(x.holder); x.proxy?.meshes.forEach(hide) }
     hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup); e.pickers?.forEach(hide)
     for (const h of this.camHelpers.values()) hide(h)
-    for (const p of this.paths.values()) hide(p.obj)
+    for (const p of [...this.paths.values(), ...this.handles.values()]) hide(p.obj)
     if (this.trail) hide(this.trail.group)                                             // CV2: the motion trail is a guide
     const bg = this.scene.background
     this.scene.background = new THREE.Color(0x2a2a2e)
@@ -1855,7 +1926,7 @@ export class StageEngine {
     const hide = (o: THREE.Object3D | undefined) => { if (o && o.visible) { o.visible = false; hidden.push(o) } }
     hide(this.grid); hide(this.selection); hide(this.gizmo.getHelper()); hide(this.sketchGroup)
     for (const e of this.entries.values()) if (e.doc.kind === 'light' || e.doc.kind === 'scatter') hide(e.body)   // E23c: a light's marker is a guide; K7b: a scatter's outline too
-    for (const p of this.paths.values()) hide(p.obj)
+    for (const p of [...this.paths.values(), ...this.handles.values()]) hide(p.obj)
     if (this.trail) hide(this.trail.group)                                             // CV2: the motion trail is a guide                                  // CA1: the floor paths are a guide
     for (const l of this.lights.values()) hide(l.aim)                                 // D110: a light's aim line is a guide
     for (const hlp of this.camHelpers.values()) hide(hlp)
@@ -1975,6 +2046,7 @@ export class StageEngine {
   // ---- render ---------------------------------------------------------------------------------------------------------------------
   private renderNow(): void {
     const r = this.renderer
+    if (this.handles.size) this.sizeHandles(this.view === 'camera' && this.activeCam ? this.shot : this.free)   // D285
     for (const e of this.entries.values()) if (e.doc.kind === 'plane' && e.doc.billboard) e.body.lookAt(this.camera().position)
     if (this.view === 'camera' && this.activeCam) {
       const f = this.frameRect()
@@ -2012,7 +2084,8 @@ export class StageEngine {
     hide(this.selection); hide(this.gizmo.getHelper())
     for (const h of this.camHelpers.values()) hide(h)
     for (const l of this.lights.values()) hide(l.aim)
-    for (const e of this.entries.values()) e.pickers?.forEach(hide)                                     // pose mode's joint pickers and handles
+    for (const e of this.entries.values()) { e.pickers?.forEach(hide); if (e.doc.kind === 'scatter') hide(e.body) }   // pose mode's joint pickers and handles; a scatter's outline
+    for (const g of [...this.paths.values(), ...this.handles.values()]) hide(g.obj)                      // D285: drawn over everything, they covered the shot
     if (this.ik) hide(this.ik.proxy)
     for (const e of this.entries.values()) if (e.doc.kind === 'plane' && e.doc.billboard) { e.body.lookAt(this.shot.position); e.body.updateMatrixWorld() }
     const y = this.h - p.y - p.h

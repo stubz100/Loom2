@@ -3,6 +3,7 @@
 // the change is lost and the toast says so). The three.js engine (engine.ts) renders from this store and reports edits back to it;
 // project data never lives in the engine or in component state.
 import { SURFACE_START } from './surface'
+import { inserted, pointsOf, withPoints } from './points'
 import { GROUND_START, onGround, SKY_START, type GroundPath, type GroundSpec } from './ground'
 import { settledPaints } from './paint'
 import { create } from 'zustand'
@@ -374,8 +375,9 @@ interface StageState {
   /** K7b: *Make them figures* — the scatter's instances written as real figures with their walks (unlocked, to move by hand); the scatter goes. */
   makeFigures: (id: string) => void
   /** C2 (P9): the path is an object — a point moved (dragged in the viewport, typed in the Inspector) or removed; the walk along it re-flows. */
-  setPathPoint: (id: string, index: number, p: [number, number]) => void
-  removePathPoint: (id: string, index: number) => void
+  setPathPoint: (id: string, index: number, p: [number, number], path?: string) => void      // D285: `path` — which of a ground's
+  insertPathPoint: (id: string, index: number, path?: string) => void
+  removePathPoint: (id: string, index: number, path?: string) => void
   removeKeyAt: (frame: number) => void
   /** CV1 (D242): how a camera's or an object's key is reached (`cam:<id>` / `obj:<id>` at `frame`): straight, eased, smooth or held. */
   setKeyEase: (row: string, frame: number, ease: Ease) => void
@@ -879,9 +881,10 @@ export const useStage = create<StageState>()((set, get) => ({
     get().apply((d) => ({ ...d, objects: [...d.objects.filter((x) => x.id !== id), ...figs], tracks: { ...(d.tracks ?? {}), ...tracks } }), 'make them figures')
     get().select(figs[0]?.id ?? null)
   },
-  setPathPoint: (id, index, p) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.path && index < o.path.length
-    ? { ...o, path: o.path.map((q, i) => (i === index ? [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000] : q)) } : o)) }), 'path point'),   // C2 (P9)
-  removePathPoint: (id, index) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => { if (o.id !== id || !o.path) return o; const path = o.path.filter((_q, i) => i !== index); return { ...o, path: path.length ? path : null } }) }), 'path point removed'),
+  setPathPoint: (id, index, p, path) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => { const pts = o.id === id ? pointsOf(o, path) : null
+    return pts && index < pts.length ? withPoints(o, path, pts.map((q, i) => (i === index ? p : q))) : o }) }), 'path point'),   // C2 (P9), D285
+  insertPathPoint: (id, index, path) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id ? inserted(o, path, index) : o)) }), 'path point added'),
+  removePathPoint: (id, index, path) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => { const pts = o.id === id ? pointsOf(o, path) : null; return pts ? withPoints(o, path, pts.filter((_q, i) => i !== index)) : o }) }), 'path point removed'),
   setDetail: (id, detail) => get().apply((d) => ({ ...d, objects: d.objects.map((o) => (o.id === id && o.kind === 'mannequin' ? { ...o, detail } : o)) }), detail === 'male' ? 'figure ♂' : 'figure ♀'),
   setExtra: (id, extra, label = 'hand') => editPose(get, id, (p) => ({ preset: p?.preset ?? 'stand', joints: p?.joints ?? {}, extra: { ...(p?.extra ?? {}), ...extra }, ground: p?.ground ?? 0, pins: p?.pins ?? {}, ...rest(p) }), label),
   applyMotion: (id, keys, label) => {

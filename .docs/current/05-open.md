@@ -1,11 +1,14 @@
 # 05 · What is open
 
-As of 2026-12-28, after D287. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-28, after wave 1 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
-**Storyboard first** (D288–D292): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). First wave 1, the storyboard, and beside it the trial T2 on
-consistency; then a stop, so that the author can make six keyframes. Today's version gets repairs only.
+**Storyboard first** (D288–D292): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+
+1. **The author makes six keyframes of their own** in the Storyboard room (*New version* in the top bar). Wave 1 is built; nothing of wave 2 is begun before this, because the answer can change the plan.
+2. **The author's eye on the trial's eight sheets** ([09 §6](../proto05/09-consistency.md)): are the right people in the right places, and are they the same people in the same clothes? The numbers wait in [10](../proto05/10-the-trial.md), to be read afterwards. It decides how the cast is built and which wave comes third.
+3. **T4**: whether the picture editor and the 3D view can both be live in one window.
 
 **For the alpha:** licence ticks ask again, and whether an `open` build is wanted (D290).
 
@@ -14,6 +17,8 @@ consistency; then a stop, so that the author can make six keyframes. Today's ver
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
 
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
+- On Windows a file that is being read cannot be deleted. The Frames bench waits for the reader since 2026-12-29; about 35 other places delete a file directly (`finishers.py`, `cuts.py`, `queue.py` and others).
+  None has failed so far; each wants a look, whether a page can be reading its file (`fsio.unlink` waits).
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 
 ## To decide

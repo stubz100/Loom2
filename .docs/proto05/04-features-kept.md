@@ -148,7 +148,7 @@ Words as in the [dictionary](08-dictionary.md). What has no row here is in [05](
 | N6 | The board as PDF or picture pages; speech balloons | the text tool | 1–2 |
 | N7 | Click something in the picture and pick what to do with it; *Add to the cast* from it; *Make this one Joe* | SAM 3, smart select, cut-out tools, the character records | 2 |
 | N8 | Which member, in which version, from which basis pictures, where in the picture: kept for every keyframe. On it: *Side by side*, *Made with an older one*, *Redo in the picked keyframes* | records written at making (lineage), fill with references | 2 |
-| N9 | The clay in its own colours as a guide and as a source of basis pictures ([09 §4](09-consistency.md)) | the finished shots' colour render (**not tried** as a guide) | 3 |
+| N9 | The clay in its own colours as a guide and as a source of basis pictures ([09 §4](09-consistency.md)) | made for the trial T2 (2026-12-28): each body's own picture on it, lit as the clay is | 3 |
 | N10 | The clay on the keyframe's own frame, laid over the picture | the 3D engine beside the editor's canvas | 3 |
 | N11 | The arrangements of two keyframes become keys of the movement | shot keys, the other way round | 4 |
 | N12 | One timeline from keyframes to frame fixes | three timelines there are | 4–5 |

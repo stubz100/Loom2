@@ -1,8 +1,8 @@
 <!-- markdownlint-disable MD013 -->
 # loom2 · proto05 — storyboard first: a study for a new version
 
-Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; nothing is
-built.** The decisions are D288–D292 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
+Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; wave 1,
+the Storyboard room, is built and waits for the author's six keyframes ([06 §4](06-how-to-build-it.md)).** The decisions are D288–D292 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
 
 ## The request
 
@@ -38,7 +38,7 @@ project has 24 things in it, all of them parts of characters and places, and not
 ![The sketches](img/new-sketches.png)
 
 **Consistency** is what a storyboard stands on. FLUX.2 dev, shown a few accurate pictures, keeps *who* people are; clay keeps *where* they are. Clay is made on demand, from keyframes that exist, to show the model a side
-nobody has drawn yet. No way measured so far keeps both at once, so a trial comes first ([09](09-consistency.md)).
+nobody has drawn yet. No way measured before kept both at once, so a trial came first ([09](09-consistency.md)); it ran on 2026-12-28 and waits for the author's eye ([10](10-the-trial.md)).
 
 **Most of loom2 stays.** The engine side, the image editor's canvas, the 3D engine and the cut are kept and get new surroundings ([06](06-how-to-build-it.md)).
 
@@ -55,6 +55,7 @@ nobody has drawn yet. No way measured so far keeps both at once, so a trial come
 | 07 | [Questions and answers](07-questions.md) | BQ1–BQ10 with the author's answers, and what changed because of them |
 | 08 | [The dictionary](08-dictionary.md) | what each word means, and the words that go |
 | 09 | [Consistency](09-consistency.md) | keeping people, things and places the same: what was measured, basis pictures, clay, the trial |
+| 10 | [The trial](10-the-trial.md) | what the trial of 2026-12-28 measured; to be read after the eight sheets are judged |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

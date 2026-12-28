@@ -21222,3 +21222,24 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   13:56); Klein over the clay kept the arrangement in 10 of 10 (10-12 16:59). No way keeps both yet, so the trial T2 compares five, one of them new: the clay in its own colours as the guide.
 - No code changed, no model ran, no GPU job.
 - Next: wave 1, the storyboard, with T2 beside it, on the author's word.
+
+## 2026-12-29 00:55 — proto05 wave 1 built: the Storyboard room; the consistency trial T2 run (D288–D291)
+
+- **Built, beside today's version** (*New version* in the top bar; *File › Back to today's loom2* leads back; the same project): the Storyboard room in `frontend/src/studio/`. *Sketches*, a wall of
+  every picture; *Keep* puts one on the *Board* as a keyframe, a file of its own with a 16:9 framing over a picture of any shape, a line, a chapter; one picture can be several keyframes, taking off
+  keeps the record. The image editor and the Bin open inside the room. One making bar: the model, every setting behind one fold, and the basis pictures the author adds. One menu bar that holds every command.
+  The board on paper (PDF or pages). Models show size and place on disk. The Shot and Episode rooms say they are not built and lead to today's places.
+- **Server:** `storyboard.py` and `/board`; a job can name the keyframe it is for, and its picture is filed with it. Licence ticks count as given until the alpha (D290; `LOOM2_LICENCES=ask` brings
+  them back, the tests run that way).
+- **For the trial, and kept:** Clay can draw its bodies, models and sets in their own colours. The study had said it could already; it could not.
+- **T2, on a scratch copy, one job at a time, no fault:** eight keyframes in six ways (A, B, C, Ck, D, E), 48 pictures, 4 h 49 min on the card. The mark was right people in right places in 8 of 8 and
+  "the same person" in at least 6 of 8 to the author's eye. The first half is counted, the second is owed: eight sheets that do not say which way made which picture went to the author at 00:29.
+  **The numbers, the faults seen and how far to trust them are in `.docs/proto05/10-the-trial.md`, and are kept out of here on purpose, so the journal does not spoil the sheets.**
+- Slower than planned (two to three hours): redoing one person inside an outline takes about ten minutes. Past five basis pictures FLUX.2 dev is about two to three times slower at 1280 × 720, and not
+  steady; said to the author the evening before as "about five times", from one picture.
+- Wrong on the way: the first picture failed on a mistake in the script and was made again; three pictures were timed while tests ran beside them.
+- **A fault of today's version, found by the test run and mended:** on the Frames bench, *Write back* could fail with an internal error. It deleted a frame's file while the page was still reading it, which
+  Windows refuses. The bench waits for the reader now, in all five places; a test holds a frame open and failed before the fix. Other places that delete files directly were listed, not changed.
+- Three runs. The first: 168 of 169 in the browser, the film's scenario (D287) pressed the older of two messages with the same text, seen in its trace; the test clears the first one now. The second
+  (browser only): 168 of 169, the fault above. The third: server 1320 of 1320, Vitest 1139 with 4 opt-in ones skipped, browser 169 of 169. Causes noted for the three older failures that had none; all were the changes' own. Build, lint, audits, API contract and CSP clean.
+- Next: T4, the picture editor and the 3D view live in one window. Then a stop: the author makes six keyframes of their own and judges the sheets before wave 2.

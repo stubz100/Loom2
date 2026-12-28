@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from ..config import licence_given
 from ..roster import ROSTER_BY_ID
 from ..loras import MAX_SLOTS, lora_options, model_base
 from ..models import registry
@@ -57,7 +58,7 @@ async def models_fetch(svc: Svc, body: FetchRequest):
         raise HTTPException(404, "unknown model id")
     if svc.app.settings.variant == "open" and "open" not in entry.variants:
         raise HTTPException(403, "model is not part of the open variant")
-    if entry.confirm and not getattr(svc.app.settings, entry.confirm, False):   # D193 / K: H3's 80 GB only once Settings' confirmation is on
+    if not licence_given(svc.app.settings, entry.confirm):   # D193 / K: H3's 80 GB only once Settings' confirmation is on
         raise HTTPException(403, f"{entry.name} is fetched once Settings › Licences confirms its licence (D17, D192)")
     job = svc.fetches.get(body.model_id)
     if job and job.status in ("queued", "downloading", "hashing"):

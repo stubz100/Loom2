@@ -29,7 +29,7 @@ raised Klein's face score from 0.66 to 0.89. So today's figures may be better.
 [§6](#6-the-trial-that-decides) is the test for it.
 
 **The price of basis pictures on FLUX.2 dev:** none ≈ ¾ min, four ≈ 2½ min, six ≈ 4 min, eight to ten large ones ≈ 16 min. Two people, a place and a prop reach six
-quickly. So a few accurate pictures beat many.
+quickly. So a few accurate pictures beat many. (Measured again in the trial, at 1280 × 720: past five pictures about two to three times slower, [10 §4](10-the-trial.md).)
 
 ## 2. The loop
 
@@ -63,7 +63,7 @@ Several, because no single one is best for every picture. All in the same making
 | --- | --- | --- | --- |
 | **A** | words + basis pictures, FLUX.2 dev | the first choice: one or two people, known sides | built |
 | **B** | over the grey clay, Klein | many people, exact places; quick | built |
-| **C** | over the clay **in its own colours**: the bodies, models and set with their real surfaces, seen by the keyframe's camera | who and where at once, and **the whole cast in one picture instead of six** | the 3D engine draws such pictures already, for finished shots only. Not tried as a guide |
+| **C** | over the clay **in its own colours**: the bodies, models and set with their real surfaces, seen by the keyframe's camera | who and where at once, and **the whole cast in one picture instead of six** | not built when this was written (the finished shots' render draws bodies grey too); made for the trial, 2026-12-28. Not tried as a guide |
 | **D** | the coloured clay picture *refined*: the model starts from it and changes it only so far | when the clay is good already | the refining tool takes basis pictures; not tried on clay |
 | **E** | B first, then *Redo* each person with FLUX.2 dev inside their outline | the safest: two steps, each looked at | both parts built, not joined |
 
@@ -83,7 +83,9 @@ stain. What the first picture never saw is filled once and stays. The next keyfr
 | **Measured** | how many people, the right one on the right side, the face score, the pose, the time |
 | **Judged** | by the author, on sheets that do not say which way made which row |
 | **A way is good enough when** | the right people in the right places in 8 of 8, and at least 6 of 8 are "the same person, the same coat" to the author |
-| **Costs** | about two to three hours on the card, one job at a time, worked out from the times above |
+| **Costs** | about two to three hours on the card, one job at a time, worked out from the times above (it took 4 h 49 min) |
+
+**Run 2026-12-28.** The counted half is decided, the author's eye on the eight sheets is owed. The result is in [10 · The trial](10-the-trial.md): judge the sheets before opening it, it says which way made which picture.
 
 | If … | then |
 | --- | --- |

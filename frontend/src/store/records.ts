@@ -27,8 +27,8 @@ export function publish(f: RecordFrame): void {
 }
 
 /** Review K83: the story kinds the used-by lines (`usedby.py`: profiles, ideas, the world's styles, the Flow's boards, the library) are
- *  never read from — a shot's record, the panels, a voice, the templates; an unknown kind still refetches. */
-const NOT_USED_BY: ReadonlySet<string> = new Set(['shot', 'panels', 'voice', 'templates'])
+ *  never read from — a shot's record, the panels, a voice, the templates, the board and its keyframes (proto05: read by the Bin itself); an unknown kind still refetches. */
+const NOT_USED_BY: ReadonlySet<string> = new Set(['shot', 'panels', 'voice', 'templates', 'board', 'keyframe'])
 /** Review K83: a burst of story.changed frames (a job's finisher writing a profile several times, the Flow's saves) refetches once. */
 export const BURST_MS = 250
 let burst: { usedBy: boolean; shots: Set<string> } | null = null

@@ -121,6 +121,9 @@ export function heatWeights(pos: THREE.BufferAttribute | THREE.InterleavedBuffer
 
 export interface Proxy {
   meshes: THREE.SkinnedMesh[]; dispose: () => void; segments: Segment[]; ms: number
+  /** T2 (proto05 09): the body's own look, for the coloured clay — each mesh's material as its file has it (null: it carries no colours),
+   *  and where on its picture the hands were before they were folded away (uv pairs), so the hand rig's hands can take their colour. */
+  own: (THREE.Material | null)[]; handUvs: number[]
   /** D191: how far the shell was moved along the figure's facing to sit on its joints (metres, + ahead). */
   depth: number
   /** RG2b: the shoe's ankle and ball turned by a pose's extra (r_ankle, r_ball, l_ankle, l_ball; degrees, toes down + at the ankle, up + at
@@ -404,13 +407,16 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
   const toFig = figureRoot.matrixWorld.clone().invert(), tmp = new THREE.Vector3()
   const inHand = region ? (w: THREE.Vector3) => region(tmp.copy(w).applyMatrix4(toFig)) : null
   const placed: THREE.BufferGeometry[] = []                                // the shell's geometry, placed (and its mittens folded), before weighting
+  const own: (THREE.Material | null)[] = []
   model.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh || !m.geometry) return
     const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone())
     g.applyMatrix4(place.clone().multiply(m.matrixWorld))
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(opts.visible && k === 'color')) g.deleteAttribute(k)
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(opts.visible && (k === 'color' || k === 'uv'))) g.deleteAttribute(k)
     placed.push(g)
+    const mat = Array.isArray(m.material) ? m.material[0] : m.material
+    own.push(opts.visible && ((mat as THREE.MeshStandardMaterial | undefined)?.map || g.attributes.color) ? mat : null)
   })
   // D191: the depth — the front places the shell by its picture, but its depth was its box's middle, which hands held forward pull forward
   // (char01's shell sat 12 cm behind its skeleton, 9 joints outside it); it is set where the most joints lie inside it, centred among them
@@ -420,7 +426,12 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
     .map((o) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(toFigure))
   const depth = depthFit(placed, inner, toFigure)
   if (depth) { const t = facing.clone().multiplyScalar(depth); for (const g of placed) g.translate(t.x, t.y, t.z) }
-  if (opts.hands) for (const g of placed) collapseHands(g.attributes.position as THREE.BufferAttribute, segs, facing, inHand, opts.place ?? {})
+  const handUvs: number[] = []
+  if (opts.hands) for (const g of placed) {
+    const pos = g.attributes.position as THREE.BufferAttribute, uv = g.attributes.uv, before = uv ? pos.array.slice() : null
+    collapseHands(pos, segs, facing, inHand, opts.place ?? {})
+    if (uv && before) for (let i = 0; i < pos.count; i++) if (before[i * 3] !== pos.array[i * 3] || before[i * 3 + 1] !== pos.array[i * 3 + 1]) handUvs.push(uv.getX(i), uv.getY(i))
+  }
   const reach = (p: THREE.Vector3): number => {                            // how far the shell's surface is from a point
     let best = Infinity
     const v = new THREE.Vector3()
@@ -555,6 +566,6 @@ export function bindProxy(model: THREE.Object3D, J: Record<Joint, THREE.Object3D
       f.ball?.quaternion.setFromAxisAngle(f.axis.clone().negate(), rad(extra?.[`${f.side}_ball`]?.[0] ?? 0))   // toes up +
     }
   }
-  return { meshes, segments: segs, ms, landmark, feet, footPoints, depth,
-    dispose: () => { for (const m of meshes) { m.geometry.dispose(); m.removeFromParent() } for (const f of footRig) f.ankle.removeFromParent(); material.dispose() } }
+  return { meshes, segments: segs, ms, landmark, feet, footPoints, depth, own, handUvs,
+    dispose: () => { for (const m of meshes) { m.geometry.dispose(); m.removeFromParent() } for (const f of footRig) f.ankle.removeFromParent(); material.dispose(); for (const o of own) { (o as THREE.MeshStandardMaterial | null)?.map?.dispose(); o?.dispose() } } }
 }

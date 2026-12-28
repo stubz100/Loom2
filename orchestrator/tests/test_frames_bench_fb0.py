@@ -69,6 +69,31 @@ def test_a_layer_opened_and_written_back_as_its_take(tmp_path: Path):
         assert next(x for x in cl.get(f"/finals/{fid}").json()["layers"] if x["id"] == "footage")["source"] == w["id"]   # what it wrote stays
 
 
+def test_written_back_while_a_frame_is_being_read(tmp_path: Path):
+    """The page reads the frames it shows: on Windows a file open for reading cannot be deleted, and Write back answered 500 (the browser run
+    of 2026-12-29). It waits a moment for the reader now."""
+    import threading
+    from test_post_face_po5 import _clip
+    app = _app(tmp_path)
+    with TestClient(app, headers={"X-Loom-Token": app.state.services.app.token}) as cl:
+        assert cl.post("/project", json={"path": str(tmp_path / "p"), "name": "p", "size_cap_gb": 10}).status_code == 200
+        ws = Workspace(tmp_path / "p")
+        sid = cl.post("/story/flow/shots", json={"title": "Read", "scene": "new"}).json()["shot_id"]
+        StoryStore(ws).add_take(sid, "v1", "clip", _clip(ws, tmp_path / "a", 5).id, use=True)
+        fid = cl.post("/finals/from-take", json={"shot_id": sid, "version": "v1"}).json()["id"]
+        assert cl.post(f"/finals/{fid}/composition").status_code == 200
+        s = cl.post("/frames", json={"final_id": fid, "layer_id": "footage", "scope": "layer"}).json()
+        reader = open(tmp_path / "p" / "frames" / s["id"] / "out" / "0003.png", "rb")
+        done = threading.Timer(0.15, reader.close)
+        done.start()
+        try:
+            r = cl.post(f"/frames/{s['id']}/write")
+        finally:
+            done.join()
+        assert r.status_code == 200, r.text
+        assert r.json()["kind"] == "take"
+
+
 async def test_the_stack_opened_by_a_job_and_written_back_as_a_step(tmp_path: Path, object_info: dict):
     import test_lifecycle
     from test_compositions_ae1 import FAKE as EC_FAKE, N, S, _final_assembled

@@ -430,6 +430,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Board Get */
+        get: operations["board_get_board_get"];
+        /** Board Arrange */
+        put: operations["board_arrange_board_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Board Keep */
+        post: operations["board_keep_board_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/keyframes/{kid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Keyframe Get */
+        get: operations["keyframe_get_board_keyframes__kid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Keyframe Patch */
+        patch: operations["keyframe_patch_board_keyframes__kid__patch"];
+        trace?: never;
+    };
+    "/board/keyframes/{kid}/put-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keyframe Put Back */
+        post: operations["keyframe_put_back_board_keyframes__kid__put_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board Off
+         * @description The keyframes taken off the board, the last one first.
+         */
+        get: operations["board_off_board_off_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Board Print
+         * @description The board on paper: one PDF, or its pages as PNG files in a ZIP.
+         */
+        post: operations["board_print_board_print_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/take-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Board Take Off */
+        post: operations["board_take_off_board_take_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board/wall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Board Wall
+         * @description Every finished picture of the project, newest first, with its numbers on the board. `page`: one pile (an album page of the Bin).
+         *     `sketches_only` leaves out the kept ones.
+         */
+        get: operations["board_wall_board_wall_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/capabilities": {
         parameters: {
             query?: never;
@@ -7143,6 +7291,19 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** ArrangeBody */
+        ArrangeBody: {
+            /** Chapters */
+            chapters?: components["schemas"]["Chapter-Input"][] | null;
+            /** Order */
+            order?: string[] | null;
+            /** Revision */
+            revision?: number | null;
+            /** Sizes */
+            sizes?: {
+                [key: string]: "small" | "normal" | "large";
+            } | null;
+        };
         /**
          * AssembleReport
          * @description U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by
@@ -7592,7 +7753,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "version" | "shot" | "stage";
+            kind: "version" | "shot" | "stage" | "keyframe";
             /** Name */
             name: string;
             /** Role */
@@ -7683,6 +7844,62 @@ export interface components {
              * @enum {string}
              */
             kind: "library" | "template";
+        };
+        /** Board */
+        Board: {
+            /** Chapters */
+            chapters: components["schemas"]["Chapter-Output"][];
+            /** Order */
+            order: string[];
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Sizes */
+            sizes: {
+                [key: string]: "small" | "normal" | "large";
+            };
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * BoardPicture
+         * @description What a keyframe's picture is, without asking for the asset: its size, whether it is in the trash or gone.
+         */
+        BoardPicture: {
+            /** H */
+            h: number | null;
+            /**
+             * Has Document
+             * @default false
+             */
+            has_document: boolean;
+            /**
+             * State
+             * @default here
+             * @enum {string}
+             */
+            state: "here" | "trashed" | "gone";
+            /** W */
+            w: number | null;
+        };
+        /** BoardView */
+        BoardView: {
+            /** Aspect */
+            aspect: number;
+            board: components["schemas"]["Board"];
+            /** Keyframes */
+            keyframes: components["schemas"]["Keyframe"][];
+            /** Pictures */
+            pictures: {
+                [key: string]: components["schemas"]["BoardPicture"];
+            };
         };
         /**
          * Body
@@ -8207,6 +8424,30 @@ export interface components {
         ChangedGroups: {
             /** Changed */
             changed: string[];
+        };
+        /**
+         * Chapter
+         * @description A named run of keyframes: from `first` up to the next chapter's.
+         */
+        "Chapter-Input": {
+            /** First */
+            first: string;
+            /** Id */
+            id?: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * Chapter
+         * @description A named run of keyframes: from `first` up to the next chapter's.
+         */
+        "Chapter-Output": {
+            /** First */
+            first: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** ClayBody */
         ClayBody: {
@@ -11873,6 +12114,34 @@ export interface components {
             kind: "step" | "take" | "clip" | "node";
             session: components["schemas"]["FrameSession"];
         };
+        /**
+         * Framing
+         * @description The part of the picture the film shows. `x`, `y` (its top left) and `width` are parts of the picture's own width and height, so a
+         *     larger version of the same picture keeps the framing; the height follows from the project's format. It may reach past the picture: what
+         *     is missing there is `bars` until the picture is extended.
+         */
+        Framing: {
+            /**
+             * Bars
+             * @default #000000
+             */
+            bars: string;
+            /**
+             * Width
+             * @default 1
+             */
+            width: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+        };
         /** Freed */
         Freed: {
             /** Freed */
@@ -14006,6 +14275,11 @@ export interface components {
              */
             skipped: components["schemas"]["FoldSkipped"][];
         };
+        /** IdsBody */
+        IdsBody: {
+            /** Ids */
+            ids: string[];
+        };
         /** IdsReply */
         IdsReply: {
             /** Ids */
@@ -14654,15 +14928,6 @@ export interface components {
             /** Jobs */
             jobs: components["schemas"]["JobRecord"][];
         };
-        /** KeepBody */
-        KeepBody: {
-            /** Name */
-            name?: string | null;
-            /** Profile Id */
-            profile_id?: string | null;
-            /** Variant Id */
-            variant_id: string;
-        };
         /** KeyBody */
         KeyBody: {
             /** Frame */
@@ -14676,6 +14941,63 @@ export interface components {
             image: string;
             /** Mask */
             mask: string;
+        };
+        /** Keyframe */
+        Keyframe: {
+            /** Created At */
+            created_at: string;
+            framing: components["schemas"]["Framing"];
+            /**
+             * Happens
+             * @default
+             */
+            happens: string;
+            /** Id */
+            id: string;
+            /** Lines */
+            lines: components["schemas"]["Line"][];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Off At */
+            off_at: string | null;
+            /** Picture */
+            picture: string;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /**
+             * Seconds
+             * @default 3
+             */
+            seconds: number;
+            /** Sketches */
+            sketches: string[];
+            /** Updated At */
+            updated_at: string;
+        };
+        /** KeyframeList */
+        KeyframeList: {
+            /** Items */
+            items: components["schemas"]["Keyframe"][];
+        };
+        /** KeyframePatch */
+        KeyframePatch: {
+            /** Changes */
+            changes: {
+                [key: string]: unknown;
+            };
+            /** Revision */
+            revision?: number | null;
         };
         /**
          * LaidLine
@@ -15021,6 +15343,22 @@ export interface components {
             softness: number;
             /** Target */
             target: number[];
+        };
+        /**
+         * Line
+         * @description Words spoken in a keyframe, and who speaks them (a name; a member of the cast once there is one).
+         */
+        Line: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Who
+             * @default
+             */
+            who: string;
         };
         /** LineVoiceBody */
         LineVoiceBody: {
@@ -18133,6 +18471,82 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** PrintBody */
+        PrintBody: {
+            /**
+             * As Pages
+             * @default false
+             */
+            as_pages?: boolean;
+            /**
+             * Chapters On New Pages
+             * @default false
+             */
+            chapters_on_new_pages?: boolean;
+            /**
+             * Columns
+             * @default 3
+             */
+            columns?: number;
+            /**
+             * Dpi
+             * @default 150
+             */
+            dpi?: number;
+            /**
+             * Gap Mm
+             * @default 6
+             */
+            gap_mm?: number;
+            /** Ids */
+            ids?: string[] | null;
+            /**
+             * Margin Mm
+             * @default 10
+             */
+            margin_mm?: number;
+            /**
+             * Paper
+             * @default A4
+             * @enum {string}
+             */
+            paper?: "A4" | "A3" | "Letter";
+            /**
+             * Show Happens
+             * @default true
+             */
+            show_happens?: boolean;
+            /**
+             * Show Lines
+             * @default true
+             */
+            show_lines?: boolean;
+            /**
+             * Show Notes
+             * @default false
+             */
+            show_notes?: boolean;
+            /**
+             * Show Seconds
+             * @default true
+             */
+            show_seconds?: boolean;
+            /**
+             * Standing
+             * @default false
+             */
+            standing?: boolean;
+            /**
+             * Text Mm
+             * @default 3.2
+             */
+            text_mm?: number;
+            /**
+             * Whole Picture
+             * @default false
+             */
+            whole_picture?: boolean;
+        };
         /**
          * ProcessingLayer
          * @description D118 (AE4e): a pass over the flattened stack from a layer down — the composition rendered with only that layer and the ones below
@@ -18608,11 +19022,6 @@ export interface components {
             ids: string[];
             /** Purged */
             purged: number;
-        };
-        /** PutBackBody */
-        PutBackBody: {
-            /** Document Id */
-            document_id: string;
         };
         /** QueueState */
         QueueState: {
@@ -24912,6 +25321,21 @@ export interface components {
             /** Plugins */
             plugins: components["schemas"]["VstPlugin"][];
         };
+        /** WallItem */
+        WallItem: {
+            asset: components["schemas"]["AssetRecord"];
+            /** Numbers */
+            numbers: number[];
+        };
+        /** WallPage */
+        WallPage: {
+            /** Items */
+            items: components["schemas"]["WallItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number | null;
+        };
         /**
          * Window
          * @description One pass: its pieces in order, where each starts in the pass, its length and its words.
@@ -25023,15 +25447,56 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** KeepBody */
+        loom2__routes__board__KeepBody: {
+            /** After */
+            after?: string | null;
+            /**
+             * Again
+             * @default false
+             */
+            again?: boolean;
+            /**
+             * First
+             * @default false
+             */
+            first?: boolean;
+            /** Ids */
+            ids: string[];
+        };
+        /** PutBackBody */
+        loom2__routes__board__PutBackBody: {
+            /** After */
+            after?: string | null;
+            /**
+             * First
+             * @default false
+             */
+            first?: boolean;
+        };
         /** SourceBody */
         loom2__routes__finals__SourceBody: {
             /** Take */
             take?: string | null;
         };
+        /** PutBackBody */
+        loom2__routes__frames__PutBackBody: {
+            /** Document Id */
+            document_id: string;
+        };
         /** Deleted */
         loom2__routes__graphs__Deleted: {
             /** Deleted */
             deleted: boolean;
+        };
+        /** KeepBody */
+        loom2__routes__ideas__KeepBody: {
+            /** Name */
+            name?: string | null;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Variant Id */
+            variant_id: string;
         };
         /** Kept */
         loom2__routes__ideas__Kept: {
@@ -25087,6 +25552,8 @@ export interface operations {
                 group_ids?: string[];
                 shelf?: string | null;
                 shelf_class?: string;
+                pictures_only?: boolean;
+                without?: string[];
                 unplaced_too?: boolean;
                 job_id?: string | null;
                 sort?: "created_desc" | "created_asc" | "model" | "size_desc";
@@ -25238,6 +25705,8 @@ export interface operations {
                 group_ids?: string[];
                 shelf?: string | null;
                 shelf_class?: string;
+                pictures_only?: boolean;
+                without?: string[];
                 unplaced_too?: boolean;
                 job_id?: string | null;
                 sort?: "created_desc" | "created_asc" | "model" | "size_desc";
@@ -25910,6 +26379,315 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlobPut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_get_board_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+        };
+    };
+    board_arrange_board_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrangeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_keep_board_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["loom2__routes__board__KeepBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keyframe_get_board_keyframes__kid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Keyframe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keyframe_patch_board_keyframes__kid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyframePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keyframe_put_back_board_keyframes__kid__put_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["loom2__routes__board__PutBackBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_off_board_off_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyframeList"];
+                };
+            };
+        };
+    };
+    board_print_board_print_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_take_off_board_take_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    board_wall_board_wall_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                page?: string | null;
+                search?: string | null;
+                tag?: string | null;
+                sketches_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallPage"];
                 };
             };
             /** @description Validation Error */
@@ -29075,7 +29853,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PutBackBody"];
+                "application/json": components["schemas"]["loom2__routes__frames__PutBackBody"];
             };
         };
         responses: {
@@ -33159,7 +33937,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["KeepBody"];
+                "application/json": components["schemas"]["loom2__routes__ideas__KeepBody"];
             };
         };
         responses: {

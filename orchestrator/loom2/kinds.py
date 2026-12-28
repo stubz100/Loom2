@@ -42,6 +42,7 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "prop-side": "pictures",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
+PICTURE_LINEAGES: tuple[str, ...] = tuple(k for k, s in SHELF_OF_LINEAGE.items() if s in ("pictures", "stills"))   # proto05: what the storyboard's wall shows, beside what has no lineage kind
 # D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)
 _LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies", ("frames-bench", "shot"): "takes", ("multishot", "shot"): "takes"}   # FB6: in a shot's home, a take
 

@@ -22,7 +22,7 @@ OUT = REPO / "frontend" / "src" / "api" / "openapi.json"
 
 def render() -> str:
     os.environ["LOOM2_VARIANT"] = "full"
-    for name in ("LOOM2_MODELS", "HF_HOME", "LOOM2_FILMCRAFT_CLI", "LOOM2_VSTHOST_CLI"):
+    for name in ("LOOM2_LICENCES", "LOOM2_MODELS", "HF_HOME", "LOOM2_FILMCRAFT_CLI", "LOOM2_VSTHOST_CLI"):
         os.environ.pop(name, None)
     sys.path.insert(0, str(REPO / "orchestrator"))
     from loom2.api import create_app   # noqa: E402 — after the environment is pinned

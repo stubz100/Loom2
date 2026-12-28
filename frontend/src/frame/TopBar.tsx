@@ -5,6 +5,7 @@ import { selectRunningJob, useSession } from '../store/session'
 import { runCommand } from './commands'
 import { CommandSearch } from './CommandSearch'
 import { THEMES } from './theme'
+import { useStudio } from '../studio/studioStore'
 
 function useOutside(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null)
@@ -42,6 +43,7 @@ export function TopBar({ tabs }: { tabs: ReactNode }) {
       </nav>
       <CommandSearch />{/* K9e (D210, proto03 19 §3): every command by name */}
       <div className="spacer" />
+      <button className="chip" data-testid="new-version" title="The new version, storyboard first — the same project; a menu there leads back" onClick={() => useStudio.setState({ on: true })}>New version</button>{/* proto05 (D288) */}
       {menu === 'project' && (
         <div className="menu project-menu" style={{ left: 44 }}>
           <button onClick={() => { setMenu(null); s.setProjectDialog('new') }}>New project…</button>

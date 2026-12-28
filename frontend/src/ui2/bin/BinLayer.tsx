@@ -138,12 +138,13 @@ function Preview({ it }: { it: BinThing }) {
   return <img className="w-preview" src={api.thumbUrl(it.asset.id, 512)} alt="" />
 }
 
-type Use = { kind: 'version' | 'shot' | 'stage'; id: string; version: string | null; name: string; role: string }
+type Use = { kind: 'version' | 'shot' | 'stage' | 'keyframe'; id: string; version: string | null; name: string; role: string }
 
 /** Where a use opens: the version in World, the shot in Shots; a stage is named only (its shots are where it is used). */
 function openUse(u: Use): void {
   if (u.kind === 'version') belongs(`world/character/${u.id}/${u.version ?? ''}`)?.open()
   else if (u.kind === 'shot') belongs(`shots/${u.id}/${u.version ?? ''}`)?.open()
+  else if (u.kind === 'keyframe') void Promise.all([import('../../studio/studioStore'), import('../../studio/boardStore')]).then(([s, b]) => { b.useBoard.setState({ picked: [u.id] }); s.useStudio.setState({ on: true }); s.show('board') })   // proto05 (D288)
 }
 
 /** B1 (11 §3): what a thing was made from and what came of it (a click opens that thing in its home), and the records that use it. */

@@ -92,6 +92,36 @@ describe('the shell as the figure (CS3)', () => {
   })
 })
 
+describe('proto05 T2: the clay in its own colours', () => {
+  const bound = (mat: THREE.Material, visible = true, bare = false) => {
+    const fig = mannequin(new THREE.MeshBasicMaterial(), POSES.stand, A_POSE, DEFAULT_BODY), root = new THREE.Group(), statue = new THREE.Group()
+    root.add(fig.root); root.updateMatrixWorld(true)
+    const geo = new THREE.BoxGeometry(1.4, 1.8, 0.3, 14, 18, 3).translate(0, 0.9, 0)
+    if (bare) geo.deleteAttribute('uv')
+    statue.add(new THREE.Mesh(geo, mat))
+    return { px: bindProxy(statue, fig.joints, fig.limbs, root, { preset: 'stand', joints: A_POSE }, { visible, hands: true }), mat }
+  }
+  it("a body keeps its picture and the places on it, beside the grey it is shown in, and where its own hands were", () => {
+    const { px, mat } = bound(new THREE.MeshStandardMaterial({ map: new THREE.Texture() }))
+    expect(px.own).toEqual([mat])
+    expect(px.meshes[0].material).not.toBe(mat)                                                  // grey stays what is seen
+    expect(px.meshes[0].geometry.attributes.uv.count).toBe(px.meshes[0].geometry.attributes.position.count)
+    expect(px.handUvs.length % 2).toBe(0); expect(px.handUvs.length).toBeGreaterThan(0)
+    expect(px.handUvs.every((x) => x >= 0 && x <= 1)).toBe(true)
+  })
+  it('one with no picture stays grey, and an unseen one carries nothing more than before', () => {
+    expect(bound(new THREE.MeshStandardMaterial(), true, true).px.own).toEqual([null])
+    const { px } = bound(new THREE.MeshStandardMaterial({ map: new THREE.Texture() }), false)
+    expect(px.own).toEqual([null]); expect(px.meshes[0].geometry.attributes.uv).toBeUndefined()
+  })
+  it('gives its own material back to the card when it goes', () => {
+    const map = new THREE.Texture(), { px, mat } = bound(new THREE.MeshStandardMaterial({ map })), gone: string[] = []
+    map.addEventListener('dispose', () => gone.push('map')); mat.addEventListener('dispose', () => gone.push('material'))
+    px.dispose()
+    expect(gone.sort()).toEqual(['map', 'material'])
+  })
+})
+
 describe('D191: the shell in depth', () => {
   // a body 25 cm deep standing 12 cm behind its joints, and hands held 40 cm forward: the box's middle is pulled ahead of the body
   const body = () => new THREE.BoxGeometry(0.34, 1.6, 0.25, 4, 16, 2).translate(0, 0.85, -0.12)

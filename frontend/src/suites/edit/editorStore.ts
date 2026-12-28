@@ -6,7 +6,7 @@ import { DEV_HOOKS } from '../../devHooks'
 import { persist } from 'zustand/middleware'
 import { ApiError, fetchRead, http, unwrap } from '../../api/client'
 import type { DocSummary as ApiDocSummary, Document as ApiDocument, DocumentChangedData, DocumentRecipe, RefineEdgeParams } from '../../api/types'
-import { useSession } from '../../store/session'
+import { messages, useSession } from '../../store/session'
 import { LayerPixels, lumaOf, selectionAlphaCanvas, type TileSnapshot } from './layerPixels'
 import { border, changedTiles, combine, contract, expand, feather, selectionValues, smooth, writeSelection, type SelectionMode } from './selectionOps'
 import { maskAlphaCanvas } from './maskDerived'
@@ -455,6 +455,8 @@ function unmixWhite(d: Uint8ClampedArray): void {
 /** D46: the PNG size last written to the OS clipboard — a paste of the same size is our own copy (and keeps its position). */
 let osClipboardSize = -1
 
+/** proto05 (D288): told after Save made (or kept) a version of the open picture — the keyframe it belongs to shows it. */
+export const versionSaved = new Set<(assetId: string) => void>()
 export const useEditor = create<EditorState>()(
   persist(
     (set, get) => {
@@ -954,7 +956,7 @@ export const useEditor = create<EditorState>()(
             const doc = existing ?? asStack(await unwrap(http.POST('/documents', { body: { from_asset: assetId } })))
             navigate({ suite: 'edit' })
             await get().openDocument(doc.id)
-            s.toast(existing ? 'Opened the asset\'s document' : 'Document created from the asset', 'success')
+            if (!messages.plain) s.toast(existing ? 'Opened the asset\'s document' : 'Document created from the asset', 'success')
           } catch (e) { s.toast(`Open in Edit failed: ${(e as ApiError).detail ?? e}`, 'error') }
         },
         /** A Catalogue asset dropped on an open document becomes a new raster layer above the active one (10 §7 import). */
@@ -1100,6 +1102,7 @@ export const useEditor = create<EditorState>()(
             const r = await unwrap(http.POST('/documents/{doc_id}/flatten', { params: { path: { doc_id: doc.id } }, body: { to_catalogue: true, reuse_unchanged: true } }))
             if (!('asset' in r)) return null
             const id = r.asset.id
+            for (const fn of versionSaved) fn(id)
             if (o.forShot) {
               const f = o.forShot
               await unwrap(http.POST('/story/shots/{sid}/versions/{vid}/take', { params: { path: { sid: f.shot_id, vid: f.version } }, body: { kind: 'image', id, use: true } }))

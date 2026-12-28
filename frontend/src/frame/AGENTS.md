@@ -173,3 +173,15 @@ nothing behind (V54); 80+ scenarios in ≈ 6 min, run alone — it flakes under 
 `npm run perf` measures startup to the Bin's first tile, the Bin ↔ World's Edit switches, Edit re-entry and the Bin's scroll pacing into `bench/perf/<date>.json`;
 `scripts/perf_compare.py` diffs the last two. Pure code goes in its own module (not a component file) so it can be tested; WebGPU and
 pixel-exact editor checks stay in `scripts/edit_headed_check.py` (a visible Edge window against the Vite dev server).
+
+## The new version's window (`src/studio/`, D288)
+
+`App.tsx` shows `studio/StudioShell.tsx` in place of `ui2/Shell.tsx` while `useStudio.on` (the top bar's *New version*, `?next=1`; remembered). It is built from this folder's
+services and the suites' parts; nothing of today's shell is changed by it.
+
+- **One menu bar** (`menus.ts`): every `studio.*` and `edit.*` command is in it, or in `LEFT_OUT` with a reason; a right-click menu has at most ten entries. `menus.test.ts` holds
+  both, and refuses the words the dictionary retired (`.docs/proto05/08-dictionary.md`) in anything the folder shows.
+- **State**: `studioStore` (room, view, what is open), `boardStore` (`/board`; words wait 600 ms and go out by field, one request after the other), `wallStore` (`/board/wall`).
+- **Keys**: scope `studio`, outside fields; over an open picture the editor's win. `quiet()` settles the `story` suite, whose keys nothing here mounts.
+- **`navigate()`** from older commands is caught by `follow` in the shell: a picture opens here, the Bin is the Bin, anything else is offered as a way to today's loom2.
+- **`messages.plain`** (`store/session.ts`): no message for what the window itself shows, such as a finished picture.

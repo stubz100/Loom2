@@ -33,6 +33,7 @@ Tauri 2 shell (a window)
 | `story.py`, `stages.py`, `place_sets.py`, `surface_paint.py` | entities, shots and lines; the 3D scenes; places' sets; painted faces |
 | `body.py`, `shell_rig.py`, `motion.py` | skeletons, shells, animations |
 | `finals.py`, `compositions.py`, `post_graph.py`, `frames_bench.py` | the layered shot, Post, Frames |
+| `storyboard.py` | the new version's board: keyframes, their order, chapters and framing (D288) |
 | `cuts.py`, `multishot.py`, `voices.py`, `vsthost.py` | the cut, several shots in one pass, voices, sound effects |
 | `documents.py`, `compose.py`, `heal.py` | the image editor's files and exact compositing |
 | `catalogue.py`, `fsio.py` | the index of everything made; safe writing |
@@ -44,6 +45,7 @@ The full map is in [orchestrator/AGENTS.md](../../orchestrator/AGENTS.md).
 | Part | What it is |
 | --- | --- |
 | `frontend/src/ui2/` | the shell and the eight places |
+| `frontend/src/studio/` | the new version's window and its rooms (D288); it shows the same working parts |
 | `frontend/src/suites/` | the working parts the places show: the 3D scene (`stage`), the timeline and Post (`animate`), the image editor (`edit`), Story and Episode (`story`) |
 | `frontend/src/frame/` | what every place shares: commands, menus, keys, drags, Properties, run forms, the queue |
 | `frontend/src/api/` | types generated from the orchestrator, never written by hand (D38) |
@@ -74,6 +76,7 @@ A project is a folder. Its files are the truth; the index `catalogue.sqlite` can
 | `project.json`, `bins.json` | the project's facts; the Bin's homes |
 | `assets/`, `thumbs/` | every picture, clip, sound and model, each with a record of how it was made |
 | `story/` | entities, shots, lines, the flow |
+| `board.json`, `keyframes/` | the new version's storyboard: the order, chapters and sizes; a file for each keyframe (D288) |
 | `stages/` | the 3D scenes and poses |
 | `clips/`, `finals/`, `timelines/` | clips, layered shots and Post, cuts |
 | `documents/`, `masks/`, `groups/` | the editor's layered files, masks, albums |
@@ -97,9 +100,9 @@ The installers hold only the window; the rest comes from a prepared checkout (D1
 | When | Command (Python is `orchestrator/.venv/Scripts/python.exe`) | Time |
 | --- | --- | --- |
 | while working | `scripts/tests_fast.py everyday` | about 30 s |
-| before a commit | `scripts/tests_fast.py server` (1311 tests) | about 1 min |
-| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (165 scenarios, the whole app against a stand-in engine) | about 5 min |
-| before a commit | `scripts/tests_fast.py unit` (1123 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
+| before a commit | `scripts/tests_fast.py server` (1320 tests) | about 1 min |
+| before a commit | `npm run build:e2e`, then `scripts/tests_fast.py browser` (169 scenarios, the whole app against a stand-in engine) | about 5 min |
+| before a commit | `scripts/tests_fast.py unit` (1139 tests); `npm run lint`, `npm run build`, in `frontend/` | under a minute |
 | before a release | `npm run test:e2e`: the same scenarios one after another, on the graphics card | about 14 min |
 
 None of these runs a model. A model path is done only after a **rig run** on the real card, written in the journal. Rig runs use a copy of a

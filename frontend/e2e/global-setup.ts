@@ -95,7 +95,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     await waitHttp(`http://127.0.0.1:${enginePort}/system_stats`, 30_000, fake, 'fake engine')
 
     orch = spawn(PYTHON, ['-m', 'loom2.main', '--port', String(port), '--state', state, '--project', project, '--parent-pid', String(process.pid)],   // V54: gone with a killed run
-      { cwd: join(REPO, 'orchestrator'), env: { ...env, LOOM2_TOKEN: TOKEN, LOOM2_VARIANT: variant }, stdio: ['ignore', 'pipe', 'pipe'] })
+      { cwd: join(REPO, 'orchestrator'), env: { ...env, LOOM2_TOKEN: TOKEN, LOOM2_VARIANT: variant, LOOM2_LICENCES: 'ask' }, stdio: ['ignore', 'pipe', 'pipe'] })
     const orchLog = createWriteStream(join(state, 'logs', 'orchestrator.e2e.log'))
     orch.stdout!.pipe(orchLog); orch.stderr!.pipe(orchLog)
     await waitHttp(`http://127.0.0.1:${port}/project`, 60_000, orch, 'orchestrator', { 'X-Loom-Token': TOKEN })

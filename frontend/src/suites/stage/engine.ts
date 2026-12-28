@@ -77,6 +77,21 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`
+/** The middle colour (each channel's median) of a model's picture at these places (uv pairs, glTF's way up); null when it cannot be read. */
+function middleColour(map: THREE.Texture, uvs: number[]): THREE.Color | null {
+  const img = map.image as (CanvasImageSource & { width: number; height: number }) | undefined
+  if (!img || !uvs.length) return null
+  const n = 512, c = document.createElement('canvas'), g = (c.width = c.height = n, c.getContext('2d', { willReadFrequently: true }))
+  if (!g) return null
+  g.drawImage(img, 0, 0, n, n)
+  const px = g.getImageData(0, 0, n, n).data, ch: number[][] = [[], [], []]
+  for (let i = 0; i + 1 < uvs.length; i += 2) {
+    const at = (Math.min(n - 1, Math.max(0, Math.floor(uvs[i + 1] * n))) * n + Math.min(n - 1, Math.max(0, Math.floor(uvs[i] * n)))) * 4
+    for (let k = 0; k < 3; k++) ch[k].push(px[at + k])
+  }
+  const [r, gr, b] = ch.map((v) => v.sort((x, y) => x - y)[v.length >> 1] / 255)
+  return new THREE.Color().setRGB(r, gr, b, THREE.SRGBColorSpace)
+}
 const BEAUTY_ENV = 0.8                            // D109: the beauty pass's room-environment intensity (E28c: the models read near the plate's brightness)
 const BACKDROP_MARGIN = 0.06                      // SC3e: the picture behind a set carried on past its edge, a share of its size each side
 
@@ -1742,11 +1757,11 @@ export class StageEngine {
   /** ST4 (16 §8): one pass per frame of an animated range — the scene synced to each frame's sampled document and camera (anim.ts),
    *  the depth (the IC-LoRA guide, D76) or the pose sequence, with every frame's COCO-18 keypoints for the rig's scoring. The scene
    *  is left at `restoreDoc` (the frame the viewport shows). */
-  renderSequence(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'sketch', restoreDoc: StageDoc,
+  renderSequence(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'colour' | 'sketch', restoreDoc: StageDoc,
                  onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     return this.working(() => this.sequenceNow(frames, w, h, kind, restoreDoc, onProgress, depth))                                  // review K62
   }
-  private async sequenceNow(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'sketch', restoreDoc: StageDoc,
+  private async sequenceNow(frames: { cam: StageCamera; doc: StageDoc; frame?: number }[], w: number, h: number, kind: 'depth' | 'pose' | 'clay' | 'proxy' | 'proxymask' | 'beauty' | 'colour' | 'sketch', restoreDoc: StageDoc,
                             onProgress?: (done: number, total: number) => void, depth?: { near: number; far: number } | null): Promise<{ blobs: Blob[]; keypoints: Keypoint[][][]; wholebody: (WholeBody | null)[][] }> {
     if (frames.length) { this.sync(frames[0].doc); await this.settled() }          // SC3e: what the frames show, loaded
     this.depthShared = depth ?? null                                                 // D167: the final's one range, every layer's depth alike
@@ -1755,7 +1770,7 @@ export class StageEngine {
     // D109: a mesh prop's PBR material (Pixal3D bakes metalness) reflects its surroundings — without an environment it renders near
     // black. The beauty pass lights them with three's neutral room (PMREM, made per pass renderer; Lambert clay ignores it)
     let env: THREE.Texture | null = null
-    if (kind === 'beauty') { const pm = new THREE.PMREMGenerator(r); env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose() }
+    if (kind === 'beauty' || kind === 'colour') { const pm = new THREE.PMREMGenerator(r); env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose() }
     try {
       const blobs: Blob[] = []
       const keypoints: Keypoint[][][] = []
@@ -1778,6 +1793,11 @@ export class StageEngine {
         const wb = this.wholebody(camera, w, h)
         wholebody.push(wb)
         if (kind === 'proxymask') { blobs.push(await this.proxyMask(r, camera)); onProgress?.(i + 1, frames.length); continue }   // E23e: the proxies' silhouette
+        if (kind === 'colour') {                                                     // T2: the clay in its own colours — the bodies' pictures on them, on the clay's light ground
+          const back = this.ownColours()
+          try { blobs.push(await this.shotWith(r, camera, null, 0xb8b8b8, false, env)) } finally { back() }
+          onProgress?.(i + 1, frames.length); continue
+        }
         if (kind === 'beauty') {                                                     // D109: every object in its own material (a mesh prop textured), lit, on black
           blobs.push(await this.shotWith(r, camera, null, 0x000000, false, env))
           onProgress?.(i + 1, frames.length); continue
@@ -1989,6 +2009,26 @@ export class StageEngine {
     } else r.render(this.scene, camera)
     this.scene.environment = viewEnv
     return toBlob(r.domElement)
+  }
+  /** T2 (proto05 09): every body in the material its file has — its picture on it — where it carries one, the hand rig's hands in the colour
+   *  its own hands had there; one without stays grey. The undo puts the grey back. */
+  private ownColours(): () => void {
+    const back: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [], made: THREE.Material[] = []
+    const put = (m: THREE.Mesh, mat: THREE.Material) => { back.push([m, m.material]); m.material = mat }
+    for (const e of this.entries.values()) {
+      const px = e.proxy
+      if (!px) continue
+      // its picture alone, lit as the clay is: the file's metal map leaves dark patches on cloth
+      px.meshes.forEach((m, i) => { const o = px.own[m.userData.mesh as number ?? i] as THREE.MeshStandardMaterial | null; if (!o) return
+        const mat = new THREE.MeshLambertMaterial({ map: o.map, vertexColors: !o.map, side: THREE.DoubleSide }); made.push(mat); put(m, mat) })
+      const map = (px.own.find((o) => o) as THREE.MeshStandardMaterial | undefined)?.map
+      const hand = map ? middleColour(map, px.handUvs) : null
+      if (hand && e.detailed) {
+        const mat = new THREE.MeshLambertMaterial({ color: hand }); made.push(mat)
+        e.detailed.object.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.material === this.clayMat) put(m, mat) })
+      }
+    }
+    return () => { for (const [m, mat] of back) m.material = mat; for (const m of made) m.dispose() }
   }
   /** D167: the range a sequence was given (the final's, shared by all its layers), else the figures in this frame (Clay's passes). */
   private depthShared: { near: number; far: number } | null = null

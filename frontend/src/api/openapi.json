@@ -1071,6 +1071,70 @@
         "title": "AnimationsPut",
         "type": "object"
       },
+      "ArrangeBody": {
+        "properties": {
+          "chapters": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Chapter-Input"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapters"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "small",
+                    "normal",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sizes"
+          }
+        },
+        "title": "ArrangeBody",
+        "type": "object"
+      },
       "AssembleReport": {
         "description": "U7b: what *Assemble* did to V1 — the shots placed, kept as they were, kept with a newer output to take (K8a, D214: never swapped by\nAssemble — *Update to the shot's newer output ▸* is the author's), taken off (no longer on the route), those with nothing made (left\nout, or kept as they are when already on the cut), held for their lines, too short for them, the clips renamed after their shots.",
         "properties": {
@@ -2310,7 +2374,8 @@
             "enum": [
               "version",
               "shot",
-              "stage"
+              "stage",
+              "keyframe"
             ],
             "title": "Kind",
             "type": "string"
@@ -2532,6 +2597,143 @@
           "clip"
         ],
         "title": "BlockSource",
+        "type": "object"
+      },
+      "Board": {
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/Chapter-Output"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "sizes": {
+            "additionalProperties": {
+              "enum": [
+                "small",
+                "normal",
+                "large"
+              ],
+              "type": "string"
+            },
+            "title": "Sizes",
+            "type": "object"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "order",
+          "chapters",
+          "sizes",
+          "revision",
+          "updated_at"
+        ],
+        "title": "Board",
+        "type": "object"
+      },
+      "BoardPicture": {
+        "description": "What a keyframe's picture is, without asking for the asset: its size, whether it is in the trash or gone.",
+        "properties": {
+          "h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          },
+          "has_document": {
+            "default": false,
+            "title": "Has Document",
+            "type": "boolean"
+          },
+          "state": {
+            "default": "here",
+            "enum": [
+              "here",
+              "trashed",
+              "gone"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W"
+          }
+        },
+        "required": [
+          "w",
+          "h",
+          "has_document",
+          "state"
+        ],
+        "title": "BoardPicture",
+        "type": "object"
+      },
+      "BoardView": {
+        "properties": {
+          "aspect": {
+            "title": "Aspect",
+            "type": "number"
+          },
+          "board": {
+            "$ref": "#/components/schemas/Board"
+          },
+          "keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/Keyframe"
+            },
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "pictures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BoardPicture"
+            },
+            "title": "Pictures",
+            "type": "object"
+          }
+        },
+        "required": [
+          "board",
+          "keyframes",
+          "pictures",
+          "aspect"
+        ],
+        "title": "BoardView",
         "type": "object"
       },
       "Body-Input": {
@@ -3731,6 +3933,57 @@
           "changed"
         ],
         "title": "ChangedGroups",
+        "type": "object"
+      },
+      "Chapter-Input": {
+        "description": "A named run of keyframes: from `first` up to the next chapter's.",
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "first"
+        ],
+        "title": "Chapter",
+        "type": "object"
+      },
+      "Chapter-Output": {
+        "description": "A named run of keyframes: from `first` up to the next chapter's.",
+        "properties": {
+          "first": {
+            "title": "First",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "first"
+        ],
+        "title": "Chapter",
         "type": "object"
       },
       "ClayBody": {
@@ -12924,6 +13177,46 @@
         "title": "FramesWritten",
         "type": "object"
       },
+      "Framing": {
+        "description": "The part of the picture the film shows. `x`, `y` (its top left) and `width` are parts of the picture's own width and height, so a\nlarger version of the same picture keeps the framing; the height follows from the project's format. It may reach past the picture: what\nis missing there is `bars` until the picture is extended.",
+        "properties": {
+          "bars": {
+            "default": "#000000",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Bars",
+            "type": "string"
+          },
+          "width": {
+            "default": 1.0,
+            "maximum": 8.0,
+            "minimum": 0.02,
+            "title": "Width",
+            "type": "number"
+          },
+          "x": {
+            "default": 0.0,
+            "maximum": 8.0,
+            "minimum": -8.0,
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "default": 0.0,
+            "maximum": 32.0,
+            "minimum": -32.0,
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "bars"
+        ],
+        "title": "Framing",
+        "type": "object"
+      },
       "Freed": {
         "properties": {
           "freed": {
@@ -17910,6 +18203,23 @@
         "title": "IdeasFolded",
         "type": "object"
       },
+      "IdsBody": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "IdsBody",
+        "type": "object"
+      },
       "IdsReply": {
         "properties": {
           "ids": {
@@ -19526,42 +19836,6 @@
         "title": "JobsSubmitted",
         "type": "object"
       },
-      "KeepBody": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "profile_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profile Id"
-          },
-          "variant_id": {
-            "title": "Variant Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "variant_id"
-        ],
-        "title": "KeepBody",
-        "type": "object"
-      },
       "KeyBody": {
         "properties": {
           "frame": {
@@ -19589,6 +19863,142 @@
           "mask"
         ],
         "title": "KeyBody",
+        "type": "object"
+      },
+      "Keyframe": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "framing": {
+            "$ref": "#/components/schemas/Framing"
+          },
+          "happens": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Happens",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "maxItems": 60,
+            "title": "Lines",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "off_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off At"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "revision": {
+            "default": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "seconds": {
+            "default": 3.0,
+            "maximum": 120.0,
+            "minimum": 0.1,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "sketches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sketches",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "happens",
+          "lines",
+          "seconds",
+          "notes",
+          "picture",
+          "framing",
+          "sketches",
+          "off_at",
+          "revision",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Keyframe",
+        "type": "object"
+      },
+      "KeyframeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Keyframe"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "KeyframeList",
+        "type": "object"
+      },
+      "KeyframePatch": {
+        "properties": {
+          "changes": {
+            "additionalProperties": true,
+            "title": "Changes",
+            "type": "object"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "title": "KeyframePatch",
         "type": "object"
       },
       "LaidLine": {
@@ -20415,6 +20825,29 @@
           "target"
         ],
         "title": "LightSpec",
+        "type": "object"
+      },
+      "Line": {
+        "description": "Words spoken in a keyframe, and who speaks them (a name; a member of the cast once there is one).",
+        "properties": {
+          "text": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          },
+          "who": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "text"
+        ],
+        "title": "Line",
         "type": "object"
       },
       "LineVoiceBody": {
@@ -28253,6 +28686,111 @@
         "title": "PresetItem",
         "type": "object"
       },
+      "PrintBody": {
+        "properties": {
+          "as_pages": {
+            "default": false,
+            "title": "As Pages",
+            "type": "boolean"
+          },
+          "chapters_on_new_pages": {
+            "default": false,
+            "title": "Chapters On New Pages",
+            "type": "boolean"
+          },
+          "columns": {
+            "default": 3,
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "dpi": {
+            "default": 150,
+            "maximum": 300.0,
+            "minimum": 72.0,
+            "title": "Dpi",
+            "type": "integer"
+          },
+          "gap_mm": {
+            "default": 6.0,
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Gap Mm",
+            "type": "number"
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids"
+          },
+          "margin_mm": {
+            "default": 10.0,
+            "maximum": 40.0,
+            "minimum": 0.0,
+            "title": "Margin Mm",
+            "type": "number"
+          },
+          "paper": {
+            "default": "A4",
+            "enum": [
+              "A4",
+              "A3",
+              "Letter"
+            ],
+            "title": "Paper",
+            "type": "string"
+          },
+          "show_happens": {
+            "default": true,
+            "title": "Show Happens",
+            "type": "boolean"
+          },
+          "show_lines": {
+            "default": true,
+            "title": "Show Lines",
+            "type": "boolean"
+          },
+          "show_notes": {
+            "default": false,
+            "title": "Show Notes",
+            "type": "boolean"
+          },
+          "show_seconds": {
+            "default": true,
+            "title": "Show Seconds",
+            "type": "boolean"
+          },
+          "standing": {
+            "default": false,
+            "title": "Standing",
+            "type": "boolean"
+          },
+          "text_mm": {
+            "default": 3.2,
+            "maximum": 8.0,
+            "minimum": 1.5,
+            "title": "Text Mm",
+            "type": "number"
+          },
+          "whole_picture": {
+            "default": false,
+            "title": "Whole Picture",
+            "type": "boolean"
+          }
+        },
+        "title": "PrintBody",
+        "type": "object"
+      },
       "ProcessingLayer": {
         "description": "D118 (AE4e): a pass over the flattened stack from a layer down — the composition rendered with only that layer and the ones below\nit, the pass's frames frozen as footage the composition shows right above that layer (`processing/<id>/frames/`). The composition\nsays it is stale when the layers below changed since (their signature).",
         "properties": {
@@ -29708,19 +30246,6 @@
           "failed"
         ],
         "title": "Purged",
-        "type": "object"
-      },
-      "PutBackBody": {
-        "properties": {
-          "document_id": {
-            "title": "Document Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "document_id"
-        ],
-        "title": "PutBackBody",
         "type": "object"
       },
       "QueueState": {
@@ -45098,6 +45623,66 @@
         "title": "VstPluginList",
         "type": "object"
       },
+      "WallItem": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetRecord"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Numbers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "asset",
+          "numbers"
+        ],
+        "title": "WallItem",
+        "type": "object"
+      },
+      "WallPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WallItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "total"
+        ],
+        "title": "WallPage",
+        "type": "object"
+      },
       "Window": {
         "description": "One pass: its pieces in order, where each starts in the pass, its length and its words.",
         "properties": {
@@ -45327,6 +45912,67 @@
         "title": "Kept",
         "type": "object"
       },
+      "loom2__routes__board__KeepBody": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "again": {
+            "default": false,
+            "title": "Again",
+            "type": "boolean"
+          },
+          "first": {
+            "default": false,
+            "title": "First",
+            "type": "boolean"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "KeepBody",
+        "type": "object"
+      },
+      "loom2__routes__board__PutBackBody": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "first": {
+            "default": false,
+            "title": "First",
+            "type": "boolean"
+          }
+        },
+        "title": "PutBackBody",
+        "type": "object"
+      },
       "loom2__routes__finals__SourceBody": {
         "properties": {
           "take": {
@@ -45344,6 +45990,19 @@
         "title": "SourceBody",
         "type": "object"
       },
+      "loom2__routes__frames__PutBackBody": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "PutBackBody",
+        "type": "object"
+      },
       "loom2__routes__graphs__Deleted": {
         "properties": {
           "deleted": {
@@ -45355,6 +46014,42 @@
           "deleted"
         ],
         "title": "Deleted",
+        "type": "object"
+      },
+      "loom2__routes__ideas__KeepBody": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "variant_id": {
+            "title": "Variant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant_id"
+        ],
+        "title": "KeepBody",
         "type": "object"
       },
       "loom2__routes__ideas__Kept": {
@@ -45834,6 +46529,28 @@
               "default": "other",
               "title": "Shelf Class",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pictures_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pictures Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "without",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Without",
+              "type": "array"
             }
           },
           {
@@ -46508,6 +47225,28 @@
               "default": "other",
               "title": "Shelf Class",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pictures_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Pictures Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "without",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Without",
+              "type": "array"
             }
           },
           {
@@ -47578,6 +48317,472 @@
         "summary": "Blob Put",
         "tags": [
           "blobs"
+        ]
+      }
+    },
+    "/board": {
+      "get": {
+        "operationId": "board_get_board_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Board Get",
+        "tags": [
+          "board"
+        ]
+      },
+      "put": {
+        "operationId": "board_arrange_board_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArrangeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Arrange",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/keep": {
+      "post": {
+        "operationId": "board_keep_board_keep_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/loom2__routes__board__KeepBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Keep",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/keyframes/{kid}": {
+      "get": {
+        "operationId": "keyframe_get_board_keyframes__kid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Keyframe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keyframe Get",
+        "tags": [
+          "board"
+        ]
+      },
+      "patch": {
+        "operationId": "keyframe_patch_board_keyframes__kid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyframePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keyframe Patch",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/keyframes/{kid}/put-back": {
+      "post": {
+        "operationId": "keyframe_put_back_board_keyframes__kid__put_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kid",
+            "required": true,
+            "schema": {
+              "title": "Kid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/loom2__routes__board__PutBackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keyframe Put Back",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/off": {
+      "get": {
+        "description": "The keyframes taken off the board, the last one first.",
+        "operationId": "board_off_board_off_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyframeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Board Off",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/print": {
+      "post": {
+        "description": "The board on paper: one PDF, or its pages as PNG files in a ZIP.",
+        "operationId": "board_print_board_print_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Print",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/take-off": {
+      "post": {
+        "operationId": "board_take_off_board_take_off_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Take Off",
+        "tags": [
+          "board"
+        ]
+      }
+    },
+    "/board/wall": {
+      "get": {
+        "description": "Every finished picture of the project, newest first, with its numbers on the board. `page`: one pile (an album page of the Bin).\n`sketches_only` leaves out the kept ones.",
+        "operationId": "board_wall_board_wall_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 120,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Page"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sketches_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Sketches Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WallPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Board Wall",
+        "tags": [
+          "board"
         ]
       }
     },
@@ -52366,7 +53571,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PutBackBody"
+                "$ref": "#/components/schemas/loom2__routes__frames__PutBackBody"
               }
             }
           },
@@ -57922,7 +59127,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeepBody"
+                "$ref": "#/components/schemas/loom2__routes__ideas__KeepBody"
               }
             }
           },

@@ -57,6 +57,7 @@ function ModelsStrip() {
   return (
     <>
       <span>Roster: {n.length} entries · <span className="badge verified">{counts.verified} verified</span> <span className="badge present">{counts.present} present</span> <span className="badge missing">{counts.missing} missing</span></span>
+      <span title="everything below that is on this computer">{gb(n.reduce((a, m) => a + (m.path ? m.size ?? 0 : 0), 0) + s.unlisted.reduce((a, f) => a + f.size, 0))} on disk</span>
       <span className="spacer" />
       {counts.missing > 0 && <CommandButton id="models.fetchAll" text />}
       <CommandButton id="models.rescan" text />
@@ -69,12 +70,13 @@ function ModelsStage() {
   const ui = useModelsUi()
   const rows = s.models.filter((m) => (ui.showRetired || !m.retired) && (!ui.missingOnly || m.health === 'missing') && (ui.family === 'all' || m.family === ui.family) &&
     (!ui.search || `${m.name} ${m.repo} ${m.role} ${m.id}`.toLowerCase().includes(ui.search.toLowerCase())))
+  const others = ui.missingOnly || ui.family !== 'all' ? [] : s.unlisted.filter((f) => !ui.search || `${f.name} ${f.folder}`.toLowerCase().includes(ui.search.toLowerCase()))   // proto05 BQ8: every file, known or not
   if (!s.models.length) return <div className="placeholder"><div><h2>No roster loaded</h2>waiting for the orchestrator…</div></div>
   const fetchCmd = command('models.fetch'); markUsed('models.fetch')                // each row's Fetch runs the command on that row
   return (
     <div>
     <table className="grid">
-      <thead><tr><th>Model</th><th>Family / role</th><th>Licence</th><th>Size</th><th>Health</th><th></th></tr></thead>
+      <thead><tr><th>Model</th><th>Family / role</th><th>Licence</th><th>Size</th><th>Where on disk</th><th>Health</th><th></th></tr></thead>
       <tbody>
         {rows.map((m) => {
           const f = s.fetches[m.id]
@@ -85,6 +87,7 @@ function ModelsStage() {
               <td>{m.family} / {m.role}</td>
               <td>{m.license}{m.variants.includes('open') && <> <span className="badge open">open</span></>}</td>
               <td>{m.size ? gb(m.size) : m.approx_gb ? `≈ ${m.approx_gb} GB` : '—'}</td>
+              <td className="mono where">{m.path ?? '—'}</td>
               <td>
                 <span className={`badge ${m.health}`}>{m.health}</span>
                 {fetching && <> <span className="meter"><i style={{ width: `${Math.round((f.progress ?? 0) * 100)}%` }} /></span> <span className="mono">{gb(f.bytes_done)} · {f.status}</span></>}
@@ -96,6 +99,7 @@ function ModelsStage() {
             </tr>
           )
         })}
+        {others.map((f) => <tr key={f.path} data-unlisted={f.name}><td>{f.name}</td><td>{f.folder}</td><td>—</td><td>{gb(f.size)}</td><td className="mono where">{f.path}</td><td><span className="badge">not on the list</span></td><td></td></tr>)}
       </tbody>
     </table>
     <TrainedTable />

@@ -46,7 +46,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .fsio import atomic_write_json, new_id, read_json, utc_now, utc_now_fine
+from .fsio import atomic_write_json, new_id, read_json, unlink, utc_now, utc_now_fine
 
 SCHEMA_VERSION = 1
 SESSION_ID = re.compile(r"^frs_[0-9a-f]{8}$")
@@ -233,7 +233,7 @@ def render_out(ws: Any, s: FrameSession) -> list[Path]:
     for i in range(s.frames):
         dst = out / f"{i:04d}.png"
         if i not in paint or not dst.is_file():
-            dst.unlink(missing_ok=True)
+            unlink(dst, missing_ok=True)
             _link(st.dir(s.id) / "base" / f"{i:04d}.png", dst)
         files.append(dst)
     return files
@@ -357,7 +357,7 @@ def build_base(ws: Any, s: FrameSession) -> set[int]:
     for f, src in enumerate(frame_map(s)):
         dst = base / f"{f:04d}.png"
         if f in over:                                                  # FB3 / FB4: a picture or a remake stands for the frame
-            dst.unlink(missing_ok=True)
+            unlink(dst, missing_ok=True)
             _link(st.dir(s.id) / over[f], dst)
             changed.add(f)
             continue
@@ -366,7 +366,7 @@ def build_base(ws: Any, s: FrameSession) -> set[int]:
             if dst.is_file() and dst.stat().st_ino == want.stat().st_ino and dst.stat().st_ino != 0:
                 pass
             else:
-                dst.unlink(missing_ok=True)
+                unlink(dst, missing_ok=True)
                 _link(want, dst)
         else:
             acc = None
@@ -474,7 +474,7 @@ def render_frames(ws: Any, ec: Any, s: FrameSession, frames: set[int]) -> None:
 
     def place(n: int) -> None:
         dst = st.out_dir(s.id) / f"{n:04d}.png"
-        dst.unlink(missing_ok=True)
+        unlink(dst, missing_ok=True)
         _link(st.dir(s.id) / "base" / f"{n:04d}.png", dst)
     if not paint & frames:
         for n in sorted(frames):
@@ -636,7 +636,7 @@ def sound(ws: Any, s: FrameSession) -> Path | None:
     if out.is_file():
         return out
     for old in out.parent.glob("sound_*.wav"):
-        old.unlink(missing_ok=True)
+        unlink(old, missing_ok=True)
     timing = [t for t in cs.audio_timing(f, c) if t.get("path")]
     return mix_audio(timing, s.frames / max(1, s.rate), out) if timing else None
 

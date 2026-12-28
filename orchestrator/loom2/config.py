@@ -236,6 +236,16 @@ class SampleSettings(BaseModel):
         return out
 
 
+# D290 (the author, 2026-12-28): until the alpha every licence tick counts as given — nothing asks, nothing waits. TO UNDO AT THE ALPHA: set the
+# default to "ask" (H3's tick is a personal statement of the author's, D192, and holds for nobody else). LOOM2_LICENCES=ask asks again now.
+LICENCES_GIVEN = os.environ.get("LOOM2_LICENCES", "given") != "ask"
+
+
+def licence_given(settings: object, flag: str | None) -> bool:
+    """Whether what waits for this Settings flag may be offered, fetched and run."""
+    return not flag or LICENCES_GIVEN or bool(getattr(settings, flag, False))
+
+
 # D199: the licence confirmations a model waits for (the roster's `confirm` flags), asked once at startup and in Settings › Licences
 LICENCE_CONFIRMATIONS: list[dict[str, str]] = [
     {"flag": "h3_licence_confirmed", "model": "MiniMax H3",

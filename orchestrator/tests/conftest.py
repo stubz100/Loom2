@@ -8,6 +8,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # CE1 (D126): a cut is a FilmCraft project only when FilmCraft is built — the suite never picks up the author's built binary; a test
 # that wants FilmCraft sets Settings › filmcraft.cli to tests/fake_filmcraft.py (read before loom2.config is imported)
 os.environ.setdefault("LOOM2_FILMCRAFT_CLI", str(Path(__file__).parent / "no-filmcraft-cli.exe"))
+os.environ.setdefault("LOOM2_LICENCES", "ask")   # D290: given until the alpha; the suite keeps the gate itself tested (test_storyboard_d288 tests the given state)
 os.environ.setdefault("LOOM2_VSTHOST_CLI", str(Path(__file__).parent / "no-vsthost.exe"))      # D127: the suite never runs a built host
 
 

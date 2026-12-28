@@ -303,6 +303,9 @@ const SURFACE_LABEL: Record<string, string> = {
 export const jobLabel = (job: { id: string; origin?: { surface?: string | null } | null }): string =>
   SURFACE_LABEL[job.origin?.surface ?? ''] ?? `Job ${job.id.slice(4)}`
 
+/** proto05 (D288): what the window itself shows needs no message — in the new version a finished picture appears on its wall. */
+export const messages = { plain: false }
+
 export function applyEvent(f: EventFrame, set: (p: Partial<SessionState>) => void, get: () => SessionState): void {
   const s = get()
   set({ events: [...s.events.slice(-199), f] })
@@ -316,7 +319,8 @@ export function applyEvent(f: EventFrame, set: (p: Partial<SessionState>) => voi
       }
       if (f.type === 'job.updated' && (job.status === 'done' || job.status === 'failed')) {
         const what = jobLabel(job)                                                              // W9: the body fit, not a job id
-        s.toast(job.status === 'done' ? `${what} done in ${job.wall_s} s` : `${what} failed: ${job.error}`, job.status === 'done' ? 'success' : 'error')
+        if (!messages.plain) s.toast(job.status === 'done' ? `${what} done in ${job.wall_s} s` : `${what} failed: ${job.error}`, job.status === 'done' ? 'success' : 'error')
+        else if (job.status === 'failed') s.toast(`Not made: ${job.error}`, 'error')
         fetchQueue(set)
         fetchProject(set)
       }

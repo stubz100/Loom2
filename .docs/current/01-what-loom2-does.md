@@ -89,6 +89,18 @@ steps above are kept (D204).
 Episode assembles a cut from the story's order or from clips dragged in, then renders an MP4 or writes EDL, FCPXML and subtitle files, or a
 package for DaVinci Resolve. Sound has tracks with gain, effects (VST3), width, volume and pan, and one loudness target (D127).
 
+## The new version, beside today's
+
+*New version* in the top bar opens it on the same project; *File › Back to today's loom2* leads back (D288). It will have three rooms, **Storyboard · Shot · Episode**, with the
+Bin beside them; the Storyboard is built, the other two lead to today's places.
+
+- **Sketches**: every picture of the project in its own shape, newest first, in piles if wanted. Nothing is asked of a picture. Files are brought in by a command or dropped from the Explorer.
+- **Board**: the few that are kept, as **keyframes** in the order of the story, in chapters and three sizes. Each has what happens, its lines, how long it holds, notes, and a **framing**: the
+  part of the picture the film sees, in the project's shape. A keyframe taken off the board keeps all of it. The board goes on paper as a PDF or as pictures.
+- **An open picture**: the whole layered editor, with the framing over it and the board under it. Saving gives the keyframe the new picture; the old one stays among its sketches.
+- **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. Over an open picture its other side changes that picture.
+- **The menu bar** holds every command; one that cannot be used now is grey and says why.
+
 ## What it does not do
 
 - No cloud: no picture or word leaves the machine.

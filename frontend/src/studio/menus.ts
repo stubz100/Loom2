@@ -1,0 +1,73 @@
+// proto05 wave 1 (03 §1, §6): the menu bar — every command of the new version by its name, in ten menus; one that cannot be used now is
+// grey and says why. And the right-click menus: at most ten entries, only what can be used, never the only way to anything.
+import { allCommands, command, isEnabled, sep, type MenuItem } from '../frame/commands'
+import { adjustmentMenu, filterMenu, TOOLS } from '../suites/edit/editCommands'
+import { useSession } from '../store/session'
+import * as act from './actions'
+import './studioCommands'
+import { useStudio } from './studioStore'
+import { useWall } from './wallStore'
+
+export interface Menu { id: string; label: string; items: () => MenuItem[] }
+const list = (ids: string[]): MenuItem[] => ids.map((id) => (id ? { cmd: id } : sep))
+const S = () => useStudio.getState()
+
+/** The picture tools' commands were made for toolbars, so most say nothing when they cannot be used. In a menu bar each one does. */
+export function giveReasons(): void {
+  for (const c of allCommands()) if (c.scope === 'edit' && !c.why) c.why = () => (S().view === 'picture' ? 'not possible with what is picked now' : 'open a picture first')
+}
+
+const recent = (): MenuItem[] => useSession.getState().recents.map((r) => ({ label: r.split(/[\\/]/).pop() ?? r, run: () => void useSession.getState().openProject(r) }))
+const piles = (): MenuItem[] => { const w = useWall.getState(), ids = act.pictures()
+  return [...w.piles.map((p) => ({ label: p.name, disabled: !ids.length || p.id === w.pile, run: () => void act.intoPile(p.id, ids, p.name) })), ...(w.piles.length ? [sep] : []), { cmd: 'studio.pile.new' }] }
+
+export const MENUS: Menu[] = [
+  { id: 'file', label: 'File', items: () => [{ cmd: 'global.project.new' }, { cmd: 'global.project.open' }, ...(recent().length ? [{ label: 'Recent projects', items: recent() }] : []), { cmd: 'global.project.notes' }, sep,
+    { cmd: 'studio.bringIn' }, { cmd: 'studio.blank' }, sep, { cmd: 'edit.save' }, { cmd: 'studio.saveSketch' }, { cmd: 'edit.exportPng' }, { cmd: 'edit.exportPsd' }, sep, { cmd: 'studio.print' }, sep,
+    { cmd: 'global.settings' }, { cmd: 'global.refresh' }, { cmd: 'studio.today' }] },
+  { id: 'edit', label: 'Edit', items: () => list(['edit.undo', 'edit.redo', '', 'edit.cut', 'edit.copy', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', '', 'studio.pickAll', 'studio.pickNone', '', 'studio.takeOff', 'studio.trash']) },
+  { id: 'image', label: 'Image', items: () => [...list(['studio.open', 'studio.back', 'studio.previous', 'studio.next', '', 'studio.keep', 'studio.tag']), { label: 'Into a pile', items: piles() }, sep,
+    { label: 'Framing', items: [{ cmd: 'studio.framing.show', checked: S().framing }, { cmd: 'studio.framing.move', checked: S().reframing }, { cmd: 'studio.framing.inside' }, { cmd: 'studio.framing.around' }, { cmd: 'studio.framing.extend' }] },
+    { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
+    { label: 'Crop', items: list(['edit.sel.crop', 'edit.crop.apply', 'edit.crop.cancel']) },
+    { label: 'Brush', items: list(['edit.brush.pick', 'edit.brush.line', '', 'edit.brush.larger', 'edit.brush.smaller', 'edit.brush.harder', 'edit.brush.softer', '', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `edit.brush.opacity.${n}`), '', 'edit.colour.swap', 'edit.colour.default']) },
+    { label: 'Tools', items: TOOLS.map(([t, label]) => ({ cmd: `edit.tool.${t}`, label })) },
+    { label: 'Work as if a key were held', items: [{ cmd: 'edit.latch.shift', label: 'Shift' }, { cmd: 'edit.latch.ctrl', label: 'Ctrl' }, { cmd: 'edit.latch.alt', label: 'Alt' }] }] },
+  { id: 'layer', label: 'Layer', items: () => [...list(['edit.layer.new', 'edit.layer.newGroup']), { label: 'New adjustment', items: adjustmentMenu() }, { label: 'New filter', items: filterMenu() }, sep,
+    ...list(['edit.layer.rename', 'edit.layer.duplicate', 'edit.layer.viaCopy', 'edit.layer.viaCut', 'edit.layer.delete', '', 'edit.layer.visibility', 'edit.layer.solo', 'edit.layer.lock', 'edit.layer.lockAlpha', 'edit.layer.up', 'edit.layer.down']), sep,
+    { label: 'Mask', items: list(['edit.mask.add', 'edit.mask.hideAll', 'edit.mask.fromSelection', 'edit.mask.hideSelection', 'edit.mask.fromTransparency', '', 'edit.mask.edit', 'edit.mask.view', 'edit.mask.toggle', 'edit.mask.link', 'edit.mask.load', 'edit.mask.apply', 'edit.mask.remove']) },
+    { label: 'Text', items: list(['edit.text.edit', 'edit.text.apply', 'edit.text.cancel', 'edit.text.rasterize']) }, { cmd: 'edit.layer.inkFromWhite' }, sep,
+    ...list(['edit.layer.group', 'edit.layer.ungroup', 'edit.layer.mergeDown', 'edit.layer.mergeVisible', 'edit.layer.flatten'])] },
+  { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '', 'edit.ai.subject', 'edit.ai.select', 'edit.sel.fromLayer', '']),
+    { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.clear', '']),
+    { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
+  { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
+    { label: 'Change this picture', items: list(['edit.ai.inpaint', 'edit.ai.refine', 'edit.ai.instruct', 'edit.ai.outpaint', 'edit.ai.upscale', '', 'edit.ai.stage', '', 'edit.ai.rerun', 'edit.ai.copyRecipe', 'edit.ai.angle']) },
+    { cmd: 'edit.ai.clearRefs', label: 'Clear its basis pictures' },
+    { label: 'Its settings', items: list(['edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.instruct', 'edit.ai.show.outpaint', 'edit.ai.show.upscale']) }, sep,
+    { label: 'What was made', items: [...[1, 2, 3, 4].map((n) => ({ cmd: `edit.cand.${n}`, label: `Use number ${n}` })), { cmd: 'edit.cand.keep', label: 'Use the one shown' }] }] },
+  { id: 'board', label: 'Board', items: () => [...list(['studio.earlier', 'studio.later', '', 'studio.size.small', 'studio.size.normal', 'studio.size.large', '', 'studio.chapter.start', 'studio.chapter.rename', 'studio.chapter.remove']), sep,
+    { label: 'Piles of sketches', items: list(['studio.pile.new', 'studio.pile.rename', 'studio.pile.remove']) }] },
+  { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, sep,
+    ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
+  { id: 'help', label: 'Help', items: () => list(['global.palette', 'global.help', 'global.contextMenu', '', 'global.suite.models']) },
+]
+
+/** Picture commands the new version's menus leave out, each with its reason (the menu test reads it). */
+export const LEFT_OUT: Record<string, string> = {
+  'edit.close': 'Back to where it was opened leaves the picture; its layers are kept',
+  'edit.saveForShot': 'a shot takes keyframes, in the Shot room (wave 4)',
+  'edit.frames.putBack': 'today’s Frames bench; the Shot room gets its own (wave 5)',
+  'edit.shotKey.back': 'today’s Clay; the Shot room gets its own (wave 4)',
+}
+
+/** A right-click: what can be done now, and no more. */
+const usable = (items: MenuItem[]): MenuItem[] => {
+  const out = items.filter((i) => !('cmd' in i) || (!!command(i.cmd) && isEnabled(command(i.cmd)!)))
+  return out.filter((i, n) => !('sep' in i) || (n > 0 && n < out.length - 1 && !('sep' in out[n - 1])))
+}
+export const sketchMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.keep' }, sep, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, { cmd: 'studio.angle' }, { cmd: 'studio.basis' }, sep,
+  { label: 'Into a pile', items: piles() }, { cmd: 'studio.tag' }, sep, { cmd: 'studio.trash' }])
+export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' },
+  { label: 'Size', items: usable([{ cmd: 'studio.size.small' }, { cmd: 'studio.size.normal' }, { cmd: 'studio.size.large' }]) }, { cmd: 'studio.chapter.start' }, { cmd: 'studio.chapter.rename' }, { cmd: 'studio.chapter.remove' }, sep, { cmd: 'studio.takeOff' }])
+export const pileMenu = (): MenuItem[] => usable([{ cmd: 'studio.pile.rename' }, { cmd: 'studio.pile.remove' }, { cmd: 'studio.pile.new' }])

@@ -106,7 +106,7 @@ function devHook(): Record<string, unknown> {
     selectCamera: (id: string | null) => st().selectCamera(id),   // D119 (SC1)
     apply: (f: (d: StageDoc) => StageDoc, label: string) => st().apply(f, label),   // D283: a scene laid out as a scenario needs it, and its beauty frame
     renderers: async () => { (await import('./headless')).ensureHeadless(); const { passRenderer, sequenceRenderer, depthRanger } = useStage.getState(); return { passRenderer, sequenceRenderer, depthRanger } },   // D284
-    beauty: async (w: number, h: number) => { (await import('./headless')).ensureHeadless(); const d = st().current, cam = st().activeCamera(), r = useStage.getState().sequenceRenderer; return d && cam && r ? (await r([{ cam, doc: d }], w, h, 'beauty', d)).blobs[0] : null },
+    beauty: async (w: number, h: number, kind: 'beauty' | 'colour' = 'beauty') => { (await import('./headless')).ensureHeadless(); const d = st().current, cam = st().activeCamera(), r = useStage.getState().sequenceRenderer; return d && cam && r ? (await r([{ cam, doc: d }], w, h, kind, d)).blobs[0] : null },
     applyPose: (id: string, preset: string) => st().applyPose(id, preset), keyObject: (id: string) => st().keyObject(id) }   // E85: keys posed by the spike's driver
   return w.__loom2Stage
 }

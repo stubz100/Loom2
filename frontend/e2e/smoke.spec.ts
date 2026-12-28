@@ -8762,7 +8762,9 @@ test("an imported film as a shot's clip (D287): For a shot ▸ The clip of … o
   expect(v.takes.at(-1)).toMatchObject({ kind: 'clip', id: v.clip_id, source: 'bin' })
   const clip = await api<C>('GET', `/clips/${v.clip_id}`)
   expect([clip.frames, clip.fps, clip.w, clip.h, !!clip.sound_path]).toEqual([48, 24, 640, 360, true])
-  await expect(page.locator('.toast', { hasText: 'The clip of quay.mp4 is ready' })).toBeVisible()
+  const ready = page.locator('.toast', { hasText: 'The clip of quay.mp4 is ready' })
+  await ready.getByRole('button', { name: 'dismiss' }).click()                                          // the second clip says the same: only its own message may be there to press
+  await expect(ready).toHaveCount(0)
   await expect(page.locator('[data-testid="shot-clip"]')).toHaveAttribute('src', new RegExp(v.clip_id!))         // no draft: Draft shows the clip the shot has
   await page.screenshot({ path: 'node_modules/.e2e/film-shot.png' })
   // the Bin's own way: a new shot of it, in a frame of another shape
@@ -8782,7 +8784,132 @@ test("an imported film as a shot's clip (D287): For a shot ▸ The clip of … o
   await expect.poll(async () => { made = (await api<{ items: S[] }>('GET', '/story/shots')).items.find((s) => !before.has(s.id)); return made?.versions[0].clip_id }, { timeout: 30_000 }).toBeTruthy()
   const second = await api<C>('GET', `/clips/${made!.versions[0].clip_id}`)
   expect([second.frames, second.w, second.h, second.sound_path]).toEqual([24, 480, 480, null])
-  await page.locator('.toast', { hasText: 'The clip of quay.mp4 is ready' }).last().locator('button', { hasText: 'Open the shot' }).click()
+  await ready.locator('button', { hasText: 'Open the shot' }).click()
   await expect(page.locator('[data-testid="clay-layer"]')).toHaveAttribute('data-mode', 'draft')
   await expect(page).toHaveURL(new RegExp(made!.id))
+})
+
+// ---- proto05 wave 1 (D288): the new version's Storyboard room -------------------------------------------------------------------------------
+type BoardNow = { board: { order: string[]; chapters: { name: string; first: string }[]; sizes: Record<string, string> }; keyframes: { id: string; picture: string; happens: string; seconds: number; sketches: string[]; framing: { x: number; y: number; width: number } }[] }
+const boardNow = () => api<BoardNow>('GET', '/board')
+/** The new version on its Sketches, with `n` pictures of this scenario's own on the wall; the board is this scenario's too (what others kept is taken off). */
+async function studio(page: import('@playwright/test').Page, n: number): Promise<string[]> {
+  const had = (await boardNow()).board.order
+  if (had.length) await api('POST', '/board/take-off', { ids: had })
+  const pics: string[] = []
+  for (let i = 0; i < n; i++) pics.push(await freePicture(`st${i}`))
+  await page.goto(appUrl({ next: '1' }))
+  await expect(page.locator('.frame.st')).toBeVisible()
+  if (pics.length) await expect(page.locator(`.st-sketch[data-id="${pics[pics.length - 1]}"]`)).toBeVisible()
+  return pics
+}
+const barMenu = async (page: import('@playwright/test').Page, menu: string, entry: string) => {
+  await page.locator('.st-menus button', { hasText: new RegExp(`^${menu}$`) }).click()
+  await page.locator('.ctx-menu .item', { hasText: entry }).first().click()
+}
+
+test('proto05: sketches kept on the board, put in order with their words, chapters and sizes, and taken off without a loss', async ({ page }) => {
+  const [a, b, c] = await studio(page, 3)
+  for (const id of [a, b, c]) { const s = page.locator(`.st-sketch[data-id="${id}"]`); await s.hover(); await s.locator('.st-keep').click(); await expect(s.locator('.st-number')).toBeVisible() }
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  const tiles = page.locator('.st-board .st-tile')
+  await expect(tiles).toHaveCount(3)
+  await tiles.nth(2).click()
+  await barMenu(page, 'Board', 'Earlier')
+  await expect.poll(async () => { const v = await boardNow(); return v.board.order.map((k) => v.keyframes.find((x) => x.id === k)!.picture) }).toEqual([a, c, b])
+  await page.locator('.st-side textarea').first().fill('She takes the cup.')
+  await page.locator('.st-side input[type=number]').fill('4.5')
+  await expect.poll(async () => (await boardNow()).keyframes.find((k) => k.picture === c)).toMatchObject({ happens: 'She takes the cup.', seconds: 4.5 })
+  await contextChoose(page, tiles.nth(1), 'Start a chapter here…')
+  await page.locator('.modal input').fill('The café'); await page.locator('.modal button', { hasText: 'Start' }).click()
+  await expect(page.locator('.st-chapter h3', { hasText: 'The café' })).toBeVisible()
+  await tiles.nth(1).click()
+  await barMenu(page, 'Board', 'Large on the board')
+  await expect.poll(async () => Object.values((await boardNow()).board.sizes)).toEqual(['large'])
+  await page.reload()                                                                                          // the board is the project's, not the window's
+  await expect(page.locator('.frame.st')).toBeVisible()
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await expect(page.locator('.st-chapter h3', { hasText: 'The café' })).toBeVisible()
+  await tiles.nth(1).click()
+  await expect(page.locator('.st-side textarea').first()).toHaveValue('She takes the cup.')
+  await contextChoose(page, tiles.nth(1), 'Take off the board')
+  await expect(tiles).toHaveCount(2)
+  await page.locator('.st-off summary').click()
+  await page.locator('.st-off button', { hasText: 'Put back' }).first().click()
+  await expect(tiles).toHaveCount(3)
+  expect((await boardNow()).keyframes.find((k) => k.picture === c)).toMatchObject({ happens: 'She takes the cup.', seconds: 4.5 })
+})
+
+test('proto05: a keyframe opened, its framing moved with the mouse, painted and saved — it shows the new picture and keeps the old one', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await page.locator(`.st-sketch[data-id="${a}"]`).click()
+  await page.keyboard.press('k')
+  await expect.poll(async () => (await boardNow()).board.order.length).toBe(1)
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').dblclick()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  await barMenu(page, 'Image', 'Framing')
+  await page.locator('.ctx-menu .ctx-menu .item, .ctx-menu ~ .ctx-menu .item', { hasText: 'Move the framing' }).first().click()
+  const corner = page.locator('.st-framing-box i.se')
+  const p = await centre(corner)
+  await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move(p.x - 120, p.y - 60, { steps: 4 }); await page.mouse.up()
+  await expect.poll(async () => (await boardNow()).keyframes[0].framing.width).toBeLessThan(0.95)
+  await barMenu(page, 'Image', 'Framing')
+  await page.locator('.ctx-menu .ctx-menu .item, .ctx-menu ~ .ctx-menu .item', { hasText: 'Move the framing' }).first().click()       // out of the hand again
+  await page.locator('.st-which button', { hasText: 'This picture' }).click()                                  // its own tools, in the right column
+  await expect(page.locator('[data-testid="change-picture"]')).toBeVisible()
+  await page.locator('.st-side .tabs2 button', { hasText: 'layers' }).click()
+  await expect(page.locator('.st-new')).toBeVisible()
+  await page.locator('.st-tools .tool', { hasText: 'Brush' }).click()
+  const at = await centre(page.locator('.st-stage'))
+  await page.mouse.move(at.x - 60, at.y); await page.mouse.down(); await page.mouse.move(at.x + 60, at.y + 20, { steps: 6 }); await page.mouse.up()
+  await page.locator('.st-over button.primary', { hasText: 'Save' }).click()
+  await expect.poll(async () => (await boardNow()).keyframes[0].picture !== a, { timeout: 30_000 }).toBe(true)
+  expect((await boardNow()).keyframes[0].sketches).toContain(a)
+  await expect(page.locator('.st-strip .st-tile')).toHaveCount(1)
+  await page.locator('.st-over button', { hasText: 'Board' }).click()
+  await expect(page.locator('.st-board')).toBeVisible()
+})
+
+test('proto05: a picture made from words and a basis lands on the Sketches; every setting is behind one fold', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await contextChoose(page, page.locator(`.st-sketch[data-id="${a}"]`), 'Change by words')
+  await expect(page.locator('.st-basis .st-ref')).toHaveCount(1)
+  await page.locator('#st-words').fill('the same room at night')
+  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+  await page.locator('.st-fold').click()
+  await expect(page.locator('[data-testid="making-settings"] summary', { hasText: 'Model and sampling' })).toBeVisible()
+  await page.locator('.st-fold').click()
+  await page.locator('.st-make button.primary').click()
+  type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[] }; result?: { assets?: string[] } | null }
+  await expect.poll(async () => (await api<{ items: J[] }>('GET', '/jobs')).items.find((j) => j.kind === 't2i')?.status, { timeout: 30_000 }).toBe('done')
+  const j = (await api<{ items: J[] }>('GET', '/jobs')).items.find((x) => x.kind === 't2i')!
+  expect(j.recipe).toMatchObject({ prompt_text: 'the same room at night', refs: [{ asset_id: a }] })
+  await expect(page.locator('.st-sketch').first()).toBeVisible()
+  await expect(page.locator('.st-sketch.coming')).toHaveCount(0)
+})
+
+test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await page.locator('.st-menus button', { hasText: /^Board$/ }).click()
+  await expect(page.locator('.ctx-menu button.item', { hasText: 'Earlier' })).toBeDisabled()
+  await expect(page.locator('.ctx-menu button.item', { hasText: 'Earlier' })).toHaveAttribute('title', /pick a keyframe/)
+  await page.keyboard.press('Escape')
+  await page.locator(`.st-sketch[data-id="${a}"]`).click()
+  await page.keyboard.press('k')
+  await expect.poll(async () => (await boardNow()).board.order.length).toBe(1)
+  await barMenu(page, 'File', 'Board on paper')
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.st-print button.primary').click()])
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/)
+  await expect(page.locator('.st-print')).toHaveCount(0)
+  await page.locator('.st-rooms button', { hasText: 'Bin' }).click()
+  await openHome(page, 'imports', 'pictures')
+  await page.locator(`[data-testid="bin-grid"] .w-tile[data-id="${a}"]`).click()
+  await page.locator('[data-testid="bin-uses"] button', { hasText: 'keyframe 1' }).click()
+  await expect(page.locator('.st-board .st-tile.picked')).toHaveCount(1)
+  await barMenu(page, 'File', 'Back to today')
+  await expect(page.locator('.frame.ui2')).toBeVisible()
+  await page.locator('[data-testid="new-version"]').click()
+  await expect(page.locator('.frame.st')).toBeVisible()
+  await barMenu(page, 'File', 'Back to today')
 })

@@ -142,5 +142,5 @@ export function ContextMenuHost() {
     return () => { window.removeEventListener('pointerdown', onDown, { capture: true }); window.removeEventListener('pointerup', onUp, { capture: true }); window.removeEventListener('wheel', close) }
   }, [open, hide])
   if (!open) return null
-  return <MenuList items={open.items} x={open.x} y={open.y} depth={0} onClose={hide} openerTop={open.opener?.getBoundingClientRect().top} />
+  return <MenuList key={`${open.x}:${open.y}`} items={open.items} x={open.x} y={open.y} depth={0} onClose={hide} openerTop={open.opener?.getBoundingClientRect().top} />
 }

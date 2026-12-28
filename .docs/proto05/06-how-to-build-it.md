@@ -82,6 +82,10 @@ Each ends with something the author makes with it. Nothing old is removed before
 | **6 · The episode** | the board's track, fill from the board, today's cut | watched the whole board, one shot of it moving |
 | **7 · Farewell** | today's interface goes; what was put off is asked about again; documentation | made one minute of film in the new version only |
 
+**Where it stands (2026-12-28).** Wave 1 is built, beside today's version: *New version* in the top bar opens it, *File › Back to today's loom2* goes back. The Shot and Episode rooms say
+that they are not built and lead to today's places. It is used on the same project as today's version; the copy of an older project (§2) comes with the wave that turns shots into keyframes.
+T2 has run ([10](10-the-trial.md), to be read after the sheets are judged) and waits for the author's eye.
+
 **The stop after wave 1 matters most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes before the other waves are built.
 

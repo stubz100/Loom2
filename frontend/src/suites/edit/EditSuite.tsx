@@ -21,7 +21,7 @@ import type { SuiteParts } from '../../frame/suiteParts'
 import { useColumnSync } from '../../frame/columnSync'
 import { useMakeFor } from '../../store/origin'
 import { byOrder } from '../../store/modelCaps'
-import { askConfirm, useSession } from '../../store/session'
+import { askConfirm, messages, useSession } from '../../store/session'
 import { adjustmentMenu, filterMenu, layerMenu, MORE_TOOLS, TOOLS as TOOL_TABLE } from './editCommands'
 import { AI_OP_LABEL, aiModels, aiReason, aiRecipe, opCandidates, selectPlan, type AiCtx } from './aiRecipes'
 import { ModelCards } from '../../frame/ModelCards'
@@ -219,7 +219,7 @@ function Toolbox() {
   )
 }
 
-function ToolOptions() {
+function ToolOptions({ tools = true }: { tools?: boolean }) {
   const tool = useEditor((s) => s.tool)
   const b = useEditor((s) => s.brush)
   const marqueeShape = useEditor((s) => s.marqueeShape)
@@ -243,7 +243,7 @@ function ToolOptions() {
   const featherField = <ValueField label="feather" value={sv.marqueeFeather} min={0} max={250} step={1} unit="px" onChange={(v) => ed().setView({ marqueeFeather: v })} />
   return (
     <div>
-      <Toolbox />
+      {tools && <Toolbox />}
       <h4 className="sect">{TOOLS.find((x) => x.tool === tool)?.label}</h4>
       {(tool === 'brush' || tool === 'eraser') && (
         <div className="tool-opts">
@@ -380,7 +380,7 @@ function RefSlotsAi({ model }: { model: string }) {
   const slots = Array.from({ length: Math.min(10, Math.max(max, p.refs.length)) }, (_, i) => p.refs[i])
   return (
     <>
-      <label>references</label>
+      <label>{messages.plain ? 'basis' : 'references'}</label>
       <div ref={dropRef} className="ref-slots ai-refs" data-max={max}>
         {slots.map((r, i) => (
           <div key={i} className={`ref-slot${over ? ' over' : ''}`} title={r ? `reference image ${i + 1}` : `drop a picture from the Bin here · reference ${i + 1} of ${max}`}
@@ -1312,3 +1312,5 @@ function EmptyDrop({ children }: { children: React.ReactNode }) {
 }
 
 export const EditSuite: SuiteParts = { Panel, Strip, Stage, Inspector, PrimaryAction }
+/** proto05 (D288): the parts the new version lays out its own way — the tools as a column, a tool's options as a bar, the picture's making. */
+export const EditParts = { Toolbox, ToolOptions, AiTab }

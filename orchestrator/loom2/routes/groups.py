@@ -146,7 +146,7 @@ class BinThings(BaseModel):
 class BinUse(BaseModel):
     """B1 (D159): a record that names a thing — `kind` version (an entity's), shot or stage — with the role it gives it."""
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-    kind: Literal["version", "shot", "stage"]
+    kind: Literal["version", "shot", "stage", "keyframe"]
     id: str
     version: str | None = None
     name: str

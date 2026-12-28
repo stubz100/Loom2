@@ -179,8 +179,8 @@ def _stage(svc: Services, variant: str) -> dict:
 
 def licences() -> list[dict[str, str]]:
     """D199: the licence confirmations a model waits for — the startup question and Settings › Licences show these."""
-    from .config import LICENCE_CONFIRMATIONS
-    return [dict(x) for x in LICENCE_CONFIRMATIONS]
+    from .config import LICENCE_CONFIRMATIONS, LICENCES_GIVEN
+    return [] if LICENCES_GIVEN else [dict(x) for x in LICENCE_CONFIRMATIONS]                # D290: nothing asks until the alpha
 
 
 def _plate_run() -> dict:

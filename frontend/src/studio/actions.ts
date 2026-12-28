@@ -1,0 +1,222 @@
+// proto05 wave 1 (D288): what one can do with a picture in the new version — open, keep, make more of it, take it as a basis — over the
+// making panel and the picture editor that exist. The commands (studioCommands.ts), the menus and the screens call these; none of it draws.
+import { api, http, unwrap, type ApiError } from '../api/client'
+import type { Asset, Job, JobOrigin } from '../api/types'
+import { settleSuite, navigate } from '../frame/router'
+import { DEFAULT_PANEL, makeContext, maxRefsOf, useGenerate, type RefSlot } from '../suites/generate/generateStore'
+import { askConfirm, askText, useSession } from '../store/session'
+import { isTauri, pickFiles } from '../shell/tauri'
+import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
+import { show, useStudio } from './studioStore'
+import { pickedSketch, useWall } from './wallStore'
+
+const st = () => useStudio.getState()
+const toast = useSession.getState().toast
+const failed = (what: string, e: unknown) => toast(`${what}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error')
+
+/** The pictures a command acts on: the open one, the picked keyframes' ones, or the picked sketches. The last is the main one. */
+export function pictures(): string[] {
+  const s = st()
+  if (s.room !== 'storyboard') return []
+  if (s.view === 'picture') return s.opened ? [s.opened.picture] : []
+  if (s.view === 'board') return useBoard.getState().picked.map((k) => keyframeOf(k)?.picture).filter((x): x is string => !!x)
+  return useWall.getState().picked
+}
+export const picture = (): string | null => pictures().at(-1) ?? null
+/** The keyframe a command acts on: the open one or the picked one. */
+export const keyframe = (): Keyframe | null => (st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : null)
+export const keyframes = (): string[] => (st().view === 'board' ? useBoard.getState().picked : keyframe() ? [keyframe()!.id] : [])
+const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
+
+// ---- the making panel ------------------------------------------------------------------------------------------------------------------
+/** The bar has a panel of its own: words in one box, the model picked last. Entered when the new version opens. */
+export function ownPanel(): void {
+  const fresh = makeContext.saved('studio') === undefined && makeContext.key !== 'studio'
+  makeContext.enter('studio')
+  if (fresh) useGenerate.getState().set({ ...structuredClone(DEFAULT_PANEL), prompt_mode: 'text', model_id: useGenerate.getState().panel.model_id })
+}
+export const toWords = (): void => { requestAnimationFrame(() => (document.getElementById('st-words') as HTMLTextAreaElement | null)?.focus()) }
+
+/** Basis pictures added to the bar, up to what the model takes; returns how many went in. */
+export function addBasis(ids: string[], first = false): number {
+  const g = useGenerate.getState(), have = new Set(g.panel.refs.map((r) => r.asset_id)), max = maxRefsOf(g.panel)
+  const fresh = ids.filter((x) => !have.has(x)), room = Math.max(0, max - g.panel.refs.length), go = fresh.slice(0, room)
+  if (!max) { toast('This model takes no basis pictures — pick another model in the settings', 'info'); return 0 }
+  const slots: RefSlot[] = go.map((asset_id) => ({ asset_id }))
+  if (go.length) g.set({ refs: first ? [...slots, ...g.panel.refs] : [...g.panel.refs, ...slots] })
+  if (fresh.length > go.length) toast(`This model takes ${max} basis pictures — ${fresh.length - go.length} left out`, 'info')
+  return go.length
+}
+export function useAsBasis(ids: string[]): void {
+  if (!addBasis(ids)) return
+  st().set({ making: 'new' }); toWords()
+}
+/** The nearest size the making takes in the shape of a picture, at about the area the panel has now. */
+export function sizeLike(w: number, h: number, area: number): { width: number; height: number } {
+  const r = w / h, snap = (n: number) => Math.max(256, Math.round(n / 16) * 16)
+  return { width: snap(Math.sqrt(area * r)), height: snap(Math.sqrt(area / r)) }
+}
+/** Its words, model and shape in the bar again; a picture without them (brought in, painted) becomes the basis instead. */
+export async function moreLikeThis(id: string): Promise<void> {
+  try {
+    const a = await assetOf(id), r = (a.params as { recipe?: { kind?: string } } | null)?.recipe, g = useGenerate.getState()
+    st().set({ making: 'new' })
+    if (r?.kind === 't2i') {
+      g.loadFromAsset(a, false)
+      if (st().view !== 'picture') quiet()
+      const p = useGenerate.getState().panel
+      if (p.prompt_mode !== 'text') useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
+    } else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
+    toWords()
+  } catch (e) { failed('Not read', e) }
+}
+/** The picture as the only basis, in its shape, and the words empty for what should be different. */
+export async function changeByWords(id: string): Promise<void> {
+  try {
+    const a = await assetOf(id), g = useGenerate.getState()
+    if (!maxRefsOf(g.panel)) { toast('This model cannot start from a picture — pick another model in the settings', 'info'); st().set({ settings: true }); return }
+    g.set({ prompt_mode: 'text', text: '', refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) })
+    st().set({ making: 'new' }); toWords()
+  } catch (e) { failed('Not read', e) }
+}
+export function anotherAngle(id: string): void { useGenerate.getState().setAngle({ asset_id: id }); useGenerate.setState({ angleOpen: true, angleOrigin: originFor() }) }
+
+/** Where a made picture goes: the open pile (else the Sketches), and the open keyframe's sketches. */
+export function originFor(): JobOrigin {
+  const w = useWall.getState(), page = w.pile ?? w.home, kf = st().view === 'picture' ? st().opened?.keyframe : null
+  return { suite: 'generate', surface: 'sketch', ref: null, payload: { ...(page ? { group_id: page } : {}), ...(kf ? { keyframe_id: kf } : {}) } } as JobOrigin
+}
+export async function make(): Promise<Job[] | null> {
+  const n = useGenerate.getState().panel.count ?? 1
+  return useGenerate.getState().generate(false, originFor(), { text: n === 1 ? 'The picture is being made' : `${n} pictures are being made` })
+}
+
+// ---- the open picture -------------------------------------------------------------------------------------------------------------------
+/** No tool's keys live: the rooms that are not the editor (nothing of `story` is on the new version's screen). */
+export const quiet = (): void => settleSuite({ suite: 'story' })
+const editor = () => import('../suites/edit/editorStore').then((m) => m.useEditor.getState())
+
+/** A picture in the middle, with its tools. A saved version opens the layers it was saved from. */
+export async function openPicture(id: string, kf: string | null = null): Promise<void> {
+  const s = st()
+  try {
+    const [a, ed] = await Promise.all([assetOf(id), editor()])
+    if (a.kind !== 'image') { toast('Only a picture opens here', 'info'); return }
+    s.set({ room: 'storyboard', view: 'picture', from: s.view === 'picture' ? s.from : s.view, opened: { picture: id, keyframe: kf }, drawer: false, reframing: false })
+    const layers = (a.params as { document_id?: string } | null)?.document_id
+    if (layers) {
+      const docs = (await unwrap(http.GET('/documents'))).items
+      const d = docs.find((x) => x.id === layers) as { id: string; meta?: { last_flatten_asset?: string } } | undefined
+      if (d && (d.meta?.last_flatten_asset ?? id) === id) { navigate({ suite: 'edit' }); await ed.openDocument(d.id); return }
+    }
+    await ed.openFromAsset(id)
+  } catch (e) { failed('Not opened', e); show(st().from) }
+}
+/** Back to the board or the Sketches; the picture stays as it was left. */
+export function backFromPicture(): void { const s = st(); show(s.from); s.set({ opened: null }) }
+
+/** The picture before or after the open one, where it was opened from. */
+export function neighbour(d: 1 | -1): (() => void) | null {
+  const s = st()
+  if (s.view !== 'picture' || !s.opened) return null
+  if (s.opened.keyframe) {
+    const o = useBoard.getState().view?.board.order ?? [], k = keyframeOf(o[o.indexOf(s.opened.keyframe) + d])
+    return k ? () => { useBoard.getState().pick(k.id); void openPicture(k.picture, k.id) } : null
+  }
+  const w = useWall.getState().items, n = w[w.findIndex((i) => i.asset.id === s.opened!.picture) + d]
+  return n && w.some((i) => i.asset.id === s.opened!.picture) ? () => { useWall.getState().pick(n.asset.id); void openPicture(n.asset.id) } : null
+}
+/** The editor saved a version: the open keyframe shows it (what it showed before stays among its sketches) — or it only joins them. */
+let onlySketch = false
+export function savedVersion(id: string): void {
+  const o = st().opened
+  if (st().view !== 'picture') return
+  if (!o) { st().set({ opened: { picture: id, keyframe: null } }); return }                     // a blank picture is a sketch from its first save on
+  if (o.keyframe && onlySketch) { const k = keyframeOf(o.keyframe); if (k) void useBoard.getState().change(k.id, { sketches: [id, ...k.sketches.filter((x) => x !== id)] }, true) }
+  else {
+    if (o.keyframe && o.picture !== id) void useBoard.getState().change(o.keyframe, { picture: id }, true)
+    st().set({ opened: { ...o, picture: id } })
+  }
+}
+export async function saveAsSketch(): Promise<void> { onlySketch = true; try { await (await editor()).saveVersion() } finally { onlySketch = false } }
+
+// ---- keep, piles, files, trash -----------------------------------------------------------------------------------------------------------
+export async function keep(ids: string[], at: { id: string; after: boolean } | null = null): Promise<void> {
+  const now = await useBoard.getState().keep(ids, at)
+  const s = st()
+  if (now.length && s.view === 'picture' && s.opened && !s.opened.keyframe) s.set({ opened: { ...s.opened, keyframe: now[0] } })
+  else if (now.length && s.view === 'sketches') {
+    for (const t of useSession.getState().toasts) if (t.text.startsWith('Kept:')) useSession.getState().dismissToast(t.id)          // one of them at a time
+    toast(now.length === 1 ? 'Kept: a keyframe on the board' : `Kept: ${now.length} keyframes on the board`, 'success', { label: 'Show the board', run: () => show('board') })
+  }
+}
+export async function trash(ids: string[]): Promise<void> {
+  const used = ids.filter((x) => useBoard.getState().view?.keyframes.some((k) => k.picture === x))
+  if (used.length) { toast(`${used.length === 1 ? 'It is' : `${used.length} are`} on the board — take ${used.length === 1 ? 'it' : 'them'} off first`, 'info'); return }
+  try {
+    await unwrap(http.POST('/assets/trash', { body: { ids } }))
+    toast(ids.length === 1 ? 'Moved to the Trash' : `${ids.length} pictures moved to the Trash`, 'info', { label: 'Undo', run: () => void unwrap(http.POST('/assets/restore', { body: { ids } })).then(() => useWall.getState().reload(true)) })
+    if (st().view === 'picture') backFromPicture()
+    await useWall.getState().reload(true)
+  } catch (e) { failed('Not moved', e) }
+}
+/** Pictures from the disk — asked for, or dropped on the window (`given`). */
+export async function bringIn(given: string[] = []): Promise<void> {
+  let paths = given
+  if (given.length) { /* dropped */ } else if (isTauri()) paths = await pickFiles('Bring in pictures')
+  else { const t = await askText({ title: 'Bring in pictures', text: 'The full path of a file, one on each line.', multiline: true, okLabel: 'Bring in' }); paths = (t ?? '').split('\n').map((x) => x.trim()).filter(Boolean) }
+  if (!paths.length) return
+  try {
+    const r = await unwrap(http.POST('/assets/import', { body: { paths, to: useWall.getState().pile ?? useWall.getState().home ?? null } }))
+    toast(r.items.length === 1 ? 'One picture brought in' : `${r.items.length} brought in`, 'success')
+    if (st().view !== 'board') show('sketches')
+    await useWall.getState().reload()
+  } catch (e) { failed('Not brought in', e) }
+}
+export async function blankPicture(): Promise<void> {
+  const t = await askText({ title: 'New blank picture', text: 'Width × height, in pixels.', initial: '1920 × 1080', okLabel: 'Open' })
+  const m = t?.match(/(\d+)\D+(\d+)/)
+  if (!m) return
+  st().set({ room: 'storyboard', from: st().view === 'board' ? 'board' : 'sketches', view: 'picture', opened: null, drawer: false })
+  navigate({ suite: 'edit' })
+  await (await editor()).newDocument(Math.min(8192, +m[1]), Math.min(8192, +m[2]), 'Blank picture')
+}
+export async function newPile(ids: string[] = []): Promise<void> {
+  const w = useWall.getState(), name = (await askText({ title: 'New pile', placeholder: 'a name', okLabel: 'Make it' }))?.trim()
+  if (!name || !w.home) return
+  try {
+    const g = await unwrap(http.POST('/groups', { body: { name, parent_id: w.home } }))
+    if (ids.length) await intoPile(g.id, ids, name)
+    await useWall.getState().loadPiles()
+  } catch (e) { failed('No pile made', e) }
+}
+export async function intoPile(id: string, ids: string[], name = 'the pile'): Promise<void> {
+  try {
+    await unwrap(http.POST('/bin/move', { body: { ids, to: id, confirm: false } }))
+    toast(`${ids.length === 1 ? 'One picture' : `${ids.length} pictures`} in ${name}`, 'success'); await useWall.getState().loadPiles()
+  } catch (e) { failed('Not put there', e) }
+}
+export async function renamePile(): Promise<void> {
+  const w = useWall.getState(), p = w.piles.find((x) => x.id === w.pile), name = p && (await askText({ title: 'Rename the pile', initial: p.name, okLabel: 'Rename' }))?.trim()
+  if (!p || !name) return
+  try { await unwrap(http.PATCH('/groups/{gid}', { params: { path: { gid: p.id } }, body: { name } })); await w.loadPiles() } catch (e) { failed('Not renamed', e) }
+}
+export async function removePile(): Promise<void> {
+  const w = useWall.getState(), p = w.piles.find((x) => x.id === w.pile)
+  if (!p || !(await askConfirm({ title: `Remove the pile “${p.name}”?`, text: 'Its pictures stay in the Sketches.', okLabel: 'Remove' }))) return
+  try { await unwrap(http.POST('/groups/{gid}/ungroup', { params: { path: { gid: p.id } } })); w.find({ pile: null }); await w.loadPiles() } catch (e) { failed('Not removed', e) }
+}
+
+// ---- chapters ------------------------------------------------------------------------------------------------------------------------------
+const chapters = () => useBoard.getState().view?.board.chapters ?? []
+export const chapterAt = (kf: string | null | undefined) => chapters().find((c) => c.first === kf) ?? null
+export async function startChapter(kf: string): Promise<void> {
+  const name = (await askText({ title: 'A chapter starts here', placeholder: 'a name', okLabel: 'Start' }))?.trim()
+  if (name) await useBoard.getState().arrange({ chapters: [...chapters(), { id: `ch_${Date.now().toString(36)}`, name, first: kf }] })
+}
+export async function renameChapter(kf: string): Promise<void> {
+  const c = chapterAt(kf), name = c && (await askText({ title: 'Rename the chapter', initial: c.name, okLabel: 'Rename' }))?.trim()
+  if (c && name) await useBoard.getState().arrange({ chapters: chapters().map((x) => (x.id === c.id ? { ...x, name } : x)) })
+}
+export const removeChapter = (kf: string): Promise<void> => useBoard.getState().arrange({ chapters: chapters().filter((c) => c.first !== kf) })
+export const pictureUrl = (id: string, size: 256 | 512 | 1024 = 512): string => api.thumbUrl(id, size)

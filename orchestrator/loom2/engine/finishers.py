@@ -134,6 +134,8 @@ class AssetFinisher:
             await ideas.start_next(q, job, await asyncio.to_thread(ideas.clay_aref_landed, q, job, assets[0].id))   # V22: submitted on the loop
         if assets and job.origin and FOR_IDEA in (job.origin.payload or {}):                 # CW2: made while Image's For chip named an idea
             await asyncio.to_thread(ideas.made_for_landed, q, job, [a.id for a in assets])
+        if assets and job.origin and isinstance(kid := (job.origin.payload or {}).get("keyframe_id"), str):   # D288: made for a keyframe → its sketches
+            await asyncio.to_thread(_keyframe_sketches, q, job, kid, [a.id for a in assets])
         # D161: an A-pose make's pictures land as the version's candidates only — the author picks the front and the back from them
         place = (job.origin.payload or {}).get("group_id") if job.origin else None          # 17 §3b: an Expand's candidates land on the version's page
         if assets and isinstance(place, str) and q.groups is not None and place in q.groups.groups:
@@ -457,6 +459,18 @@ async def _chain(q: JobQueue, payload: dict) -> None:
         await q.flush()
     except Exception as e:                                                                      # noqa: BLE001 — never the job's failure
         q.hub.broadcast("story.changed", {"kind": "shot", "id": t[0], "revision": 0, "error": f"Run stale stopped: {e}"})
+
+
+def _keyframe_sketches(q: JobQueue, job: JobRecord, kid: str, ids: list[str]) -> None:
+    """D288: pictures made for a keyframe of the board join its sketches. Never the job's failure: without the keyframe they are sketches
+    like any other."""
+    from ..fsio import StateError
+    from ..storyboard import BoardStore
+    try:
+        k = BoardStore(q.ws).add_sketches(kid, ids)
+        q.hub.broadcast("story.changed", {"kind": "keyframe", "id": kid, "revision": k.revision})
+    except (KeyError, ValueError, OSError, StateError) as e:
+        job.log_tail.append(f"not among the sketches of {kid}: {e}")
 
 
 def _shot_takes(q: JobQueue, payload: dict, kind: str, ids: list[str], use: bool | None, run: dict[str, Any] | None = None,

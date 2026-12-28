@@ -534,6 +534,10 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
             old = s is not None and f.shot_version and f.shot_version != s.current
             out.append({"kind": "shot", "id": f.shot_id, "version": f.shot_version, "role": "final",
                         "name": f"{s.name if s else f.shot_id}{f' · {earlier_version(f.shot_version)}' if old else ''}"})
+    from .storyboard import BoardStore                                        # proto05: a keyframe shows it, or has it among its sketches
+    for i, k in enumerate(BoardStore(ws).keyframes()):
+        if aid == k.picture or aid in k.sketches:
+            out.append({"kind": "keyframe", "id": k.id, "version": None, "name": f"keyframe {i + 1}", "role": "picture" if aid == k.picture else "sketch"})
     from .stages import StageStore
     for stg in StageStore(ws).list():
         role = None

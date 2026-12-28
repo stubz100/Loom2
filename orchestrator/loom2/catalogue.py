@@ -119,6 +119,8 @@ class AssetQuery(BaseModel):
     group_ids: list[str] = Field(default_factory=list)   # U8: the pages a home's listing reads (set from home_id by the route)
     shelf: str | None = None                    # C6 (D181): a Bin shelf (kinds.SHELF_ORDER) read in the class of the home (`shelf_class`)
     shelf_class: str = "other"
+    pictures_only: bool = False                 # proto05: finished pictures — no pass, mask or face of a set (kinds.PICTURE_LINEAGES)
+    without: list[str] = Field(default_factory=list)   # proto05: all but these (the wall without the kept ones)
     unplaced_too: bool = False                  # U8: with them, what is on no page (the imports home)
     job_id: str | None = None
     sort: Sort = "created_desc"
@@ -498,6 +500,11 @@ class Catalogue:
             from .kinds import shelf_sql
             frag, more = shelf_sql(q.shelf, q.shelf_class)
             where.append(frag); args.extend(more)
+        if q.pictures_only:
+            from .kinds import PICTURE_LINEAGES
+            where.append(f"(lineage_kind IS NULL OR lineage_kind IN ({','.join('?' * len(PICTURE_LINEAGES))}))"); args.extend(PICTURE_LINEAGES)
+        if q.without:
+            where.append(f"id NOT IN ({','.join('?' * len(q.without))})"); args.extend(q.without)
         if q.suite:
             where.append("suite = ?"); args.append(q.suite)
         if q.model_id:

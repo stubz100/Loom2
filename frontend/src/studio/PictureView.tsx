@@ -1,0 +1,73 @@
+// proto05 wave 1 (03 §2.3): a picture open in the middle — the tools at its left, the picked tool's options above it, its layers at the right,
+// the board under it, and over it the framing: the part the film sees. The picture editor itself is the one loom2 has.
+import { useEffect, useRef, useState } from 'react'
+import { CommandButton } from '../frame/CommandButton'
+import { EditParts, EditSuite } from '../suites/edit/EditSuite'
+import { useEditor, versionSaved } from '../suites/edit/editorStore'
+import { savedVersion } from './actions'
+import { BoardStrip } from './Board'
+import { keyframeOf, numberOf, useBoard } from './boardStore'
+import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
+import { Side } from './KeyframePanel'
+import { useStudio } from './studioStore'
+
+/** The framing over the picture: a line around it and the rest dimmed; in hand, its inside moves it and its corners size it. */
+function FramingOver({ kid }: { kid: string }) {
+  const board = useBoard((s) => s.view)
+  const k = board ? keyframeOf(kid) : null
+  const doc = useEditor((s) => s.doc), zoom = useEditor((s) => s.zoom), pan = useEditor((s) => s.pan)
+  const hand = useStudio((s) => s.reframing)
+  const [held, setHeld] = useState<Framing | null>(null)
+  const latest = useRef<Framing | null>(null)
+  if (!k || !doc || !board) return null
+  const f = held ?? k.framing, w = doc.w, h = doc.h, a = board.aspect
+  const x = pan.x + f.x * w * zoom, y = pan.y + f.y * h * zoom, W = f.width * w * zoom, H = framingHeight(f.width, w, h, a) * h * zoom
+  const grab = (grip: Grip) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    e.preventDefault(); e.stopPropagation()
+    const x0 = e.clientX, y0 = e.clientY, from = k.framing
+    const move = (ev: PointerEvent) => { latest.current = dragFraming(from, grip, (ev.clientX - x0) / (w * zoom), (ev.clientY - y0) / (h * zoom), w, h, a); setHeld(latest.current) }
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); if (latest.current) void useBoard.getState().change(kid, { framing: latest.current }, true); latest.current = null; setHeld(null) }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+  return (
+    <div className={`st-framing${hand ? ' hand' : ''}`} data-testid="framing">
+      <div className="st-framing-box" style={{ left: x, top: y, width: W, height: H }} onPointerDown={hand ? grab('move') : undefined}>
+        {hand && (['nw', 'ne', 'sw', 'se'] as const).map((g) => <i key={g} className={g} onPointerDown={grab(g)} aria-label={`corner ${g}`} />)}
+      </div>
+    </div>
+  )
+}
+
+export default function PictureView() {
+  const opened = useStudio((s) => s.opened), framing = useStudio((s) => s.framing), from = useStudio((s) => s.from)
+  const doc = useEditor((s) => s.doc), dirty = useEditor((s) => s.docDirty)
+  const [kept, setKept] = useState<'about' | 'layers'>('about')
+  const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's third tab
+  const setTab = (t: 'about' | 'layers') => { setKept(t); useStudio.setState({ making: 'new' }) }
+  useBoard((s) => s.view)
+  useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
+  const n = opened?.keyframe ? numberOf(opened.keyframe) : 0
+  return (
+    <div className="st-picture">
+      <aside className="st-tools" aria-label="tools"><EditParts.Toolbox /></aside>
+      <section className="st-canvas">
+        <div className="st-over">
+          <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : 'Sketches'} />
+          <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : 'Sketch'}</b><CommandButton id="studio.next" />
+          {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}
+          <span className="spacer" />
+          <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
+        </div>
+        <div className="st-options"><EditParts.ToolOptions tools={false} /></div>
+        <div className="strip st-zoom"><EditSuite.Strip /></div>
+        <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}</div>
+        <BoardStrip />
+      </section>
+      <aside className={`st-side${tab === 'change' ? ' wide' : ''}`}>
+        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
+        {tab === 'about' ? <Side /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
+      </aside>
+    </div>
+  )
+}

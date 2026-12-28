@@ -2,7 +2,8 @@
 // height in metres, offset, turn, tint, lit or as the picture is). Shared by a block's Properties (its faces) and World's Set (a set's faces).
 import { api } from '../../api/client'
 import { Help } from '../../frame/Help'
-import { baked, FACE_NAME, pictureSurface, SURFACE_START, surfaceLine, type BlockFace, type Surface } from './surface'
+import type { StageObject } from '../../api/types'
+import { baked, castShown, FACE_NAME, pictureSurface, SURFACE_START, surfaceLine, type BlockFace, type Surface } from './surface'
 import { askPicture } from './surfacePick'
 
 const num = (v: string, lo: number, hi: number, dflt: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : dflt }
@@ -46,6 +47,24 @@ export function SurfaceEditor({ value, onChange, pickLabel, testId }: { value: S
       {s && <label className="kv"><span>lit <Help text="Lit: the scene's lights shade it like the clay. Off: shown as it is — a picture that carries its own light (a photograph of a wall) reads truer unlit." /></span>
         <input type="checkbox" data-surf="lit" checked={s.lit} onChange={(e) => put({ lit: e.target.checked })} /></label>}
     </div>
+  )
+}
+
+/** D283: what a 3D model shows — its own texture, or the pictures cast onto it; back to its own with one pick (the bakes stay in the Bin). */
+export function ModelSurface({ o, onChange }: { o: StageObject; onChange: (next: Record<string, Surface>) => void }) {
+  const s = o.surfaces?.all ?? null
+  if (!s) return null
+  const here = !!castShown(o)
+  return (
+    <details className="arrange-fold surface-fold" data-testid="model-surface" open>
+      <summary>Surface · {here ? surfaceLine(s) : 'its own texture'} <Help text="What the model shows in the viewport and the beauty pass: its own texture, or a picture cast onto it (Project, below). The cast is this scene's: the model in the Bin and in World keeps its texture." /></summary>
+      {here ? <>
+        <label className="kv"><span>shows</span><select data-surf="kind" value="projected" onChange={(e) => { if (e.target.value === 'own') onChange({}) }}>
+          <option value="projected">a picture, cast from a camera</option><option value="own">its own texture</option></select></label>
+        <div className="kv"><span>cast</span><span className="surface-pic">{s.source_asset_id && <img src={api.thumbUrl(s.source_asset_id, 256)} alt="the picture cast" />}<img src={api.thumbUrl(s.asset_id!, 256)} alt="the model's bake" /></span></div>
+        <label className="kv"><span>lit</span><input type="checkbox" data-surf="lit" checked={s.lit} onChange={(e) => onChange({ all: { ...s, lit: e.target.checked } })} /></label>
+      </> : <div className="kv"><span className="hint">the cast was made on another model — cast again on this one</span><button type="button" className="cmd-btn text" onClick={() => onChange({})}>Forget it</button></div>}
+    </details>
   )
 }
 

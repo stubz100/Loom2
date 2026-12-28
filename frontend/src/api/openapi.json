@@ -40173,6 +40173,14 @@
               }
             ]
           },
+          "casts": {
+            "items": {
+              "$ref": "#/components/schemas/SurfaceCast-Input"
+            },
+            "maxItems": 40,
+            "title": "Casts",
+            "type": "array"
+          },
           "colour": {
             "default": "#9a9a9a",
             "pattern": "^#[0-9a-fA-F]{6}$",
@@ -40190,10 +40198,30 @@
             "title": "Kind",
             "type": "string"
           },
+          "layout": {
+            "default": "own",
+            "enum": [
+              "own",
+              "triangles"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
           "lit": {
             "default": true,
             "title": "Lit",
             "type": "boolean"
+          },
+          "model_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Asset Id"
           },
           "offset_m": {
             "items": {
@@ -40289,6 +40317,14 @@
               }
             ]
           },
+          "casts": {
+            "items": {
+              "$ref": "#/components/schemas/SurfaceCast-Output"
+            },
+            "maxItems": 40,
+            "title": "Casts",
+            "type": "array"
+          },
           "colour": {
             "default": "#9a9a9a",
             "pattern": "^#[0-9a-fA-F]{6}$",
@@ -40306,10 +40342,30 @@
             "title": "Kind",
             "type": "string"
           },
+          "layout": {
+            "default": "own",
+            "enum": [
+              "own",
+              "triangles"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
           "lit": {
             "default": true,
             "title": "Lit",
             "type": "boolean"
+          },
+          "model_asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Asset Id"
           },
           "offset_m": {
             "items": {
@@ -40389,6 +40445,9 @@
           "source_asset_id",
           "camera",
           "texel_m",
+          "casts",
+          "layout",
+          "model_asset_id",
           "words",
           "paint_job_id"
         ],
@@ -40427,6 +40486,7 @@
         "properties": {
           "face": {
             "enum": [
+              "all",
               "top",
               "bottom",
               "front",
@@ -40470,6 +40530,95 @@
           "faces"
         ],
         "title": "SurfaceBaked",
+        "type": "object"
+      },
+      "SurfaceCast-Input": {
+        "description": "D283: one cast a surface's bake holds — the picture, the camera it was cast from, and what it reached: `seen` (what the camera sees:\ntowards it, and hidden by nothing of the thing itself nor of `behind`, the things cast onto with it), `facing` (every part towards it) or\n`all`; no part turned more than `angle_deg` from it (not for `all`).",
+        "properties": {
+          "angle_deg": {
+            "default": 85.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 90.0,
+            "title": "Angle Deg",
+            "type": "number"
+          },
+          "behind": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Behind",
+            "type": "array"
+          },
+          "camera": {
+            "$ref": "#/components/schemas/SourceCamera-Input"
+          },
+          "reach": {
+            "default": "seen",
+            "enum": [
+              "seen",
+              "facing",
+              "all"
+            ],
+            "title": "Reach",
+            "type": "string"
+          },
+          "source_asset_id": {
+            "title": "Source Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_asset_id",
+          "camera"
+        ],
+        "title": "SurfaceCast",
+        "type": "object"
+      },
+      "SurfaceCast-Output": {
+        "description": "D283: one cast a surface's bake holds — the picture, the camera it was cast from, and what it reached: `seen` (what the camera sees:\ntowards it, and hidden by nothing of the thing itself nor of `behind`, the things cast onto with it), `facing` (every part towards it) or\n`all`; no part turned more than `angle_deg` from it (not for `all`).",
+        "properties": {
+          "angle_deg": {
+            "default": 85.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 90.0,
+            "title": "Angle Deg",
+            "type": "number"
+          },
+          "behind": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Behind",
+            "type": "array"
+          },
+          "camera": {
+            "$ref": "#/components/schemas/SourceCamera-Output"
+          },
+          "reach": {
+            "default": "seen",
+            "enum": [
+              "seen",
+              "facing",
+              "all"
+            ],
+            "title": "Reach",
+            "type": "string"
+          },
+          "source_asset_id": {
+            "title": "Source Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_asset_id",
+          "camera",
+          "reach",
+          "angle_deg",
+          "behind"
+        ],
+        "title": "SurfaceCast",
         "type": "object"
       },
       "SurfacePaint-Input": {
@@ -56627,7 +56776,7 @@
     },
     "/stages/{st_id}/surface-bake": {
       "post": {
-        "description": "PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's\npicture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's\nprojected surfaces with its scene (one writer of the document). Nothing on the GPU.",
+        "description": "PW2b (D273), D283: a picture cast from a camera onto a block's faces, a ground or a 3D model, baked in the browser (stage/shapeBake.ts)\n— each face's picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's\nprojected surfaces with its scene (one writer of the document). Nothing on the GPU.",
         "operationId": "stage_surface_bake_stages__st_id__surface_bake_post",
         "parameters": [
           {

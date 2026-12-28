@@ -11,8 +11,8 @@ import { GroundFields, SkyFields } from './GroundFields'
 import { pieceKind } from './pieces'
 import { apartOf, middleOfPlace } from './placePieces'
 import { repeatTotal, type RepeatSpec } from './repeat'
-import { BlockSurfaces } from './SurfaceFields'
-import { useProjection, type Reach } from './project'
+import { BlockSurfaces, ModelSurface } from './SurfaceFields'
+import { takesCast, useProjection, type Reach } from './project'
 import { PaintFold } from './PaintFold'
 import { FACE_NAME, pictureSurface, type BlockFace } from './surface'
 import { saveSetOf } from '../story/setBuilder'
@@ -102,6 +102,8 @@ function devHook(): Record<string, unknown> {
     frameAll: () => st().frameView(null), drawn: () => viewport.drawn?.() ?? [],
     bindFigure: (id: string, pid: string | null, v?: string | null) => st().bindFigure(id, pid, v ?? null), select: (id: string | null) => st().select(id),   // D93 (C8)
     selectCamera: (id: string | null) => st().selectCamera(id),   // D119 (SC1)
+    apply: (f: (d: StageDoc) => StageDoc, label: string) => st().apply(f, label),   // D283: a scene laid out as a scenario needs it, and its beauty frame
+    beauty: async (w: number, h: number) => { (await import('./headless')).ensureHeadless(); const d = st().current, cam = st().activeCamera(), r = useStage.getState().sequenceRenderer; return d && cam && r ? (await r([{ cam, doc: d }], w, h, 'beauty', d)).blobs[0] : null },
     applyPose: (id: string, preset: string) => st().applyPose(id, preset), keyObject: (id: string) => st().keyObject(id) }   // E85: keys posed by the spike's driver
   return w.__loom2Stage
 }
@@ -471,22 +473,31 @@ function ArrangeFold({ count }: { count: number }) {
   )
 }
 
-/** PW2b (D273, D269): casting a picture onto the picked blocks — every setting: the camera, which faces it reaches, the texel, lit. */
-function ProjectFold() {
+/** PW2b (D273, D269), D283: casting a picture onto the picked blocks, grounds and 3D models — every setting. */
+function ProjectFold({ o }: { o: StageObject }) {
   const pr = useProjection()
   const cams = useStage((s) => s.current?.cameras ?? [])
   const active = useStage((s) => s.current?.active_camera ?? null)
   const n = useStage((s) => (s.selected ? 1 : 0) + s.also.length)
   return (
     <details className="arrange-fold project-fold" data-testid="project-fold">
-      <summary>Project <span className="hint">· {n > 1 ? `${n} picked` : 'onto this block'}</span> <Help text="A Bin picture cast from a camera onto the picked blocks' faces and baked into them, as the set builder bakes a place's set picture: stand blocks where the picture shows shelves, a counter, a door — look through the camera that matches the picture — and cast. Where the picture does not reach, a face keeps its own colour. The bakes are Bin pictures; a face's Surfaces row shows what was cast." /></summary>
+      <summary>Project <span className="hint">· {n > 1 ? `${n} picked` : o.ground ? 'onto this ground' : o.kind === 'mesh' ? 'onto this 3D model' : 'onto this block'}</span> <Help text="A Bin picture cast from a camera onto what is picked — blocks, grounds, 3D models — and baked in along its shape: stand things where the picture shows them, look through the camera that matches the picture, and cast. A cut-out's clear parts take nothing, so a label or a figure without its backdrop lands alone. Cast again from another camera for the sides the first did not reach. The bakes are Bin pictures; a thing's Surface shows what was cast." /></summary>
       <label className="kv"><span>camera</span><select data-proj="camera" value={pr.camera ?? ''} onChange={(e) => pr.set({ camera: e.target.value || null })}>
         <option value="">the active one{active ? ` (${cams.find((c) => c.id === active)?.name ?? ''})` : ''}</option>
         {cams.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label className="kv"><span>faces</span><select data-proj="reach" value={pr.reach} onChange={(e) => pr.set({ reach: e.target.value as Reach })}>
-        <option value="facing">those facing the camera</option><option value="all">every face</option></select></label>
-      <label className="kv"><span>texel (m)</span><input type="number" data-proj="texel" min={0.002} max={0.2} step={0.002} value={pr.texel}
-        onChange={(e) => pr.set({ texel: Math.min(0.2, Math.max(0.002, +e.target.value || 0.01)) })} /></label>
+      <label className="kv"><span>reaches <Help text="What the camera sees: the parts towards it that nothing picked stands in front of — a hill hides what is behind it, a chair's seat its back legs. The parts towards it: hidden ones too. Everything: the picture goes through to the far side." /></span><select data-proj="reach" value={pr.reach} onChange={(e) => pr.set({ reach: e.target.value as Reach })}>
+        <option value="seen">what the camera sees</option><option value="facing">the parts towards the camera</option><option value="all">everything</option></select></label>
+      {pr.reach !== 'all' && <label className="kv"><span>steepest (°) <Help text="A part turned further than this from the camera takes nothing: seen that flat, the picture would lie on it stretched. 90: every part towards it." /></span><input type="number" data-proj="angle" min={10} max={90} step={1} value={pr.angle}
+        onChange={(e) => pr.set({ angle: Math.min(90, Math.max(10, +e.target.value || 85)) })} /></label>}
+      <label className="kv"><span>elsewhere <Help text="Where the picture does not reach. What it shows now: its colour, its picture, an earlier cast, a model's own texture stay." /></span><select data-proj="under" value={pr.under} onChange={(e) => pr.set({ under: e.target.value as 'keep' | 'colour' })}>
+        <option value="keep">what it shows now</option><option value="colour">a colour</option></select></label>
+      {pr.under === 'colour' && <label className="kv"><span>colour</span><input type="color" data-proj="colour" value={pr.colour} onChange={(e) => pr.set({ colour: e.target.value })} /></label>}
+      <label className="kv"><span>texel (m)</span><input type="number" data-proj="texel" min={0.0005} max={0.2} step={0.001} value={pr.texel}
+        onChange={(e) => pr.set({ texel: Math.min(0.2, Math.max(0.0005, +e.target.value || 0.01)) })} /></label>
+      <label className="kv"><span>largest side <Help text="A bake's longer side at most, in pixels: a wide ground's texels grow to fit it (its Surface says how large they came out)." /></span><select data-proj="max" value={pr.max} onChange={(e) => pr.set({ max: +e.target.value })}>
+        {[1024, 2048, 4096].map((x) => <option key={x} value={x}>{x} px</option>)}</select></label>
+      {(o.kind === 'mesh' || n > 1) && <label className="kv"><span>on a model <Help text="How the bake lies on a 3D model. Its own layout: as its texture does, sharpest. A patch a triangle: for a model with no texture, or whose parts share one place on it (both sides of a chair). By the model: its own where it can be used." /></span><select data-proj="layout" value={pr.layout} onChange={(e) => pr.set({ layout: e.target.value as 'auto' | 'own' | 'triangles' })}>
+        <option value="auto">by the model</option><option value="own">its own layout</option><option value="triangles">a patch a triangle</option></select></label>}
       <label className="kv"><span>lit</span><input type="checkbox" data-proj="lit" checked={pr.lit} onChange={(e) => pr.set({ lit: e.target.checked })} /></label>
       <div className="verbs"><CommandButton id="stage.surface.project" text /></div>
     </details>
@@ -712,7 +723,8 @@ function ObjectEditor({ o }: { o: StageObject }) {
       {o.repeat && <RepeatFold o={o} />}{/* PW1 (D272) */}
       {o.kind === 'prop' && <BlockSurfaces surfaces={o.surfaces ?? {}} name={o.name} ground={!!o.ground} onChange={(surfaces) => st().updateObject(o.id, { surfaces })} />}{/* PW2a (D273) */}
       {(!!o.pieces?.length || o.pieces_out) && <PiecesFold o={o} />}{/* PW3 (D275) */}
-      {o.kind === 'prop' && !o.ground && <ProjectFold />}{/* PW2b (D273) */}
+      {o.kind === 'mesh' && <ModelSurface o={o} onChange={(surfaces) => st().updateObject(o.id, { surfaces })} />}{/* D283 */}
+      {takesCast(o) && <ProjectFold o={o} />}{/* PW2b (D273), D283 */}
       {o.kind === 'prop' && <PaintFold o={o} onChange={(p) => st().updateObject(o.id, p)} />}{/* PW2c (D273) */}
       {o.kind === 'mannequin' && <FigureCharacter o={o} />}
       {o.kind === 'mesh' && <MeshProp o={o} />}
@@ -1622,7 +1634,7 @@ function Viewport({ look = false }: { look?: boolean } = {}) {
       onMeshThumb: (assetId, view) => void st().uploadMeshThumbnail(assetId, view),
     })
     engineRef.current = engine
-    viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which)
+    viewport.centre = () => engine.centre(); viewport.drawn = () => engine.drawn(); viewport.heightsUnder = (id, n, which) => engine.heightsUnder(id, n, which); viewport.drawnModel = (id) => engine.drawnModel(id)
     viewport.dropToSurface = (id) => engine.dropToSurface(id); viewport.freePose = () => engine.freePose(); viewport.freeTo = (pos, target) => engine.freeTo(pos, target); viewport.frame = (ids) => engine.frame(ids); viewport.snapshot = (id) => engine.snapshotOf(id); useStage.setState({ worldOf: (id) => engine.worldOf(id) })
     useStage.setState({ passRenderer: (cam, w, h) => { const s = st(); if (s.current) engine.sync(sampleDoc(s.current, s.frame)); return engine.renderPasses(cam, w, h, s.frame) },   // K5d: the sketch at the playhead   // U5: the document at the playhead, its blocks evaluated sequenceRenderer: (fr, w, h, kind, restore, on, depth) => engine.renderSequence(fr, w, h, kind, restore, on, depth), depthRanger: (fr, restore) => engine.depthRangeOf(fr, restore),
       plateProjector: (fr, w, h, plate, proj, aspect, restore, on, coverage) => engine.renderProjected(fr, w, h, plate, proj, aspect, restore, on, coverage) })   // ST3 / ST4, D111; D132: coverage

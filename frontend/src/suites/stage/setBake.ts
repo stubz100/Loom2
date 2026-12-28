@@ -53,10 +53,9 @@ export async function bakeSet(ps: PlaceSetDoc, plate: TexImageSource & { width: 
     ...coverageShares(b.buf, unseenCos(b.face.id, ps.kind, rack), rack?.coarse_texels ?? COARSE_TEXELS, rack?.unseen_cos ?? UNSEEN_COS) }))
 }
 
-/** PW2b (D273): faces baked from one picture cast from its camera — any faces (a set's, a block's): each one straight on at `texelM`, its
- *  coverage too (its pixels read back). Where the picture does not reach: transparent, or `background` (a block's own colour). */
-export async function bakeFaces(faces: Face[], plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048,
-                                background: string | null = null): Promise<{ face: Face; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; buf: Uint8Array }[]> {
+/** A set's faces baked from one picture cast from its camera: each one straight on at `texelM`, its coverage too (its pixels read back).
+ *  Where the picture does not reach: transparent. (A block's, a ground's and a model's cast: shapeBake.ts, D283.) */
+async function bakeFaces(faces: Face[], plate: TexImageSource & { width: number; height: number }, cam: SourceCam, texelM = 0.01, maxPx = 2048): Promise<{ face: Face; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; buf: Uint8Array }[]> {
   const aspect = plate.width / plate.height
   const pc = sourceCamera(cam, aspect)
   const projVP = new THREE.Matrix4().multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse)
@@ -74,13 +73,12 @@ export async function bakeFaces(faces: Face[], plate: TexImageSource & { width: 
       'float inside = step(0.0, c.w) * step(0.0, p.x) * step(p.x, 1.0) * step(0.0, p.y) * step(p.y, 1.0); ' +
       'if (coverage > 0.0) { vec3 toCam = projPos - vWorld.xyz; float d = length(toCam); float facing = abs(dot(normalize(vNormal), toCam / d)); ' +
       'float foot = d * pxRad / max(facing, 0.02); gl_FragColor = vec4(inside * facing, inside * min(1.0, foot / texel / ratioScale), 0.0, 1.0); return; } ' +
-      'if (inside <= 0.0) discard; gl_FragColor = vec4(texture2D(plate, p).rgb, 1.0); }',   // PW2b: unseen keeps the clear (transparent, or the background)
+      'if (inside <= 0.0) discard; gl_FragColor = vec4(texture2D(plate, p).rgb, 1.0); }',   // unseen keeps the clear (transparent)
   })
   const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true })
   r.setPixelRatio(1)
   const scene = new THREE.Scene()
   const out: { face: Face; px: [number, number]; texel_m: number; texture: Blob; coverage: Blob; buf: Uint8Array }[] = []
-  const bg = background ? new THREE.Color(background) : null
   try {
     for (const f of faces) {
       const n = normalOf(f)
@@ -97,7 +95,7 @@ export async function bakeFaces(faces: Face[], plate: TexImageSource & { width: 
       r.setSize(W, H, false)
       uniforms.texel.value = tx
       uniforms.coverage.value = 0
-      if (bg) r.setClearColor(bg, 1); else r.setClearColor(0x000000, 0)
+      r.setClearColor(0x000000, 0)
       r.clear(); r.render(scene, cam)
       const texture = await toBlob(r.domElement)
       uniforms.coverage.value = 1

@@ -21,7 +21,8 @@ import { gazeTarget, resolvePins, type Contacts, type Frames, type Gaze } from '
 import { placeSet, setFaces, type PlaceSetDoc } from './placeSet'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { groundGeometry, pathGeometry, type SkySpec } from './ground'
-import { BOX_FACES, boxFaceSize, surfaceMaterial, surfaceOf } from './surface'
+import { onPatches, triangles } from './shapeParts'
+import { BOX_FACES, boxFaceSize, castShown, surfaceMaterial, surfaceOf, type Surface } from './surface'
 import { FINGER_LABEL, makeDetailed, type Detailed, type HandPreset } from './detailed'
 import type { HandShapes } from './clayHand'
 import { measure } from './motion/path'
@@ -868,7 +869,7 @@ export class StageEngine {
         || (e.doc.height_m ?? null) !== (o.height_m ?? null) || JSON.stringify(e.doc.place_set ?? null) !== JSON.stringify(o.place_set ?? null)
         || JSON.stringify(e.doc.surfaces ?? {}) !== JSON.stringify(o.surfaces ?? {})                        // PW2a: a block's faces
         || (e.doc.ground !== o.ground && JSON.stringify(e.doc.ground ?? null) !== JSON.stringify(o.ground ?? null)) || JSON.stringify(e.doc.sky ?? null) !== JSON.stringify(o.sky ?? null)   // PW4
-        || ((Object.keys(o.surfaces ?? {}).length > 0 || o.ground) && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
+        || (((o.kind === 'prop' && Object.keys(o.surfaces ?? {}).length > 0) || o.ground) && e.doc.transform.scale.join() !== o.transform.scale.join())) {   // its tiles follow its size
         if (e) this.disposeEntry(e)                                                  // V78: the old one's GPU resources go with it
         rebuilt = true
         e = this.build(o)
@@ -1021,12 +1022,15 @@ export class StageEngine {
         model.scale.multiplyScalar(s)
         model.position.sub(new THREE.Vector3(c.x, box.min.y, c.z).multiplyScalar(s))   // centred on its footprint, standing on the floor
         model.traverse((m) => { m.userData.stageId = id; const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.receiveShadow = true } })   // D109: the model arrives after build() set the body's shadow flags
+        const cast = castShown(o)                                                // D283: a picture cast onto it, over its own texture
+        if (cast) this.showCast(model, cast)
         group.remove(stub)
         group.add(model)
+        group.userData.model = model
         this.meshesLoaded.add(id)
         if (this.selectedId && this.selectedId === id.split('~p')[0]) this.outline(this.entries.get(this.selectedId) ?? e)
         this.dirty = true
-        if (this.hooks.onMeshThumb && o.asset_id) { const aid = o.asset_id; void this.thumbnailOf(model).then((b) => this.hooks.onMeshThumb?.(aid, b)).catch(() => {}) }
+        if (this.hooks.onMeshThumb && o.asset_id && !cast) { const aid = o.asset_id; void this.thumbnailOf(model).then((b) => this.hooks.onMeshThumb?.(aid, b)).catch(() => {}) }
       }).catch((err: unknown) => { this.meshesFailed.set(id, String(err)); this.dirty = true }))
       body = group
     }
@@ -1441,10 +1445,10 @@ export class StageEngine {
     const sized = Object.keys(surfaces).length ? new Map(setFaces(ps as PlaceSetDoc).map((f) => [f.id, [f.w, f.h] as const])) : null
     const g = placeSet(ps as PlaceSetDoc, grey, (id) => {
       const s = surfaces[id], wh = sized?.get(id)                                    // PW2a (D273): the author's colour or tiled picture over the bake
-      if (s && wh) return surfaceMaterial(s, wh[0], wh[1], (a) => api.assetUrl(a), () => { this.dirty = true })
+      if (s && wh) return surfaceMaterial(s, wh[0], wh[1], this.picture)
       const aid = tex.get(id)
       if (!aid) return null
-      const t = new THREE.TextureLoader().load(api.assetUrl(aid), () => { this.dirty = true })
+      const t = this.picture(aid)
       t.colorSpace = THREE.SRGBColorSpace
       return new THREE.MeshBasicMaterial({ map: t, side: THREE.FrontSide })
     })
@@ -1474,12 +1478,12 @@ export class StageEngine {
   }
   /** PW4 (D276): a ground — its shape (ground.ts) in what its surface shows, and its paths lying on it, each in its own. */
   private buildGround(o: StageObject): THREE.Object3D {
-    const g = new THREE.Group(), s = o.ground!, [w, k, d] = o.transform.scale, url = (a: string) => api.assetUrl(a), again = () => { this.dirty = true }
+    const g = new THREE.Group(), s = o.ground!, [w, k, d] = o.transform.scale
     const top = surfaceOf(o.surfaces, 'top')
-    g.add(new THREE.Mesh(groundGeometry(s, w, d), top ? surfaceMaterial(top, w, d, url, again, THREE.DoubleSide) : this.clayMat))
+    g.add(new THREE.Mesh(groundGeometry(s, w, d), top ? surfaceMaterial(top, w, d, this.picture, THREE.DoubleSide) : this.clayMat))
     for (const p of s.paths) {
       const strip = p.visible ? pathGeometry(s, p, w, k, d) : null
-      if (strip) g.add(new THREE.Mesh(strip.geometry, surfaceMaterial(p.surface, p.width, strip.length, url, again, THREE.DoubleSide)))
+      if (strip) g.add(new THREE.Mesh(strip.geometry, surfaceMaterial(p.surface, p.width, strip.length, this.picture, THREE.DoubleSide)))
     }
     return g
   }
@@ -1542,10 +1546,33 @@ export class StageEngine {
       const s = surfaceOf(o.surfaces, f)
       if (!s) return this.clayMat
       const [w, h] = boxFaceSize(f, o.transform.scale)
-      return surfaceMaterial(s, w, h, (a) => api.assetUrl(a), () => { this.dirty = true })
+      return surfaceMaterial(s, w, h, this.picture)
     })
     const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats); m.position.y = 0.5; g.add(m)
     return g
+  }
+  /** D283: a model's bake in place of its texture — on the layout it was baked on: the model's own, or a patch a triangle (the same patches,
+   *  made again from the same triangles). One material for the whole model: the bake holds every part of it. */
+  private showCast(model: THREE.Object3D, s: Surface): void {
+    const mat = surfaceMaterial(s, 1, 1, this.picture, THREE.DoubleSide), meshes: THREE.Mesh[] = []
+    model.traverse((x) => { if ((x as THREE.Mesh).isMesh) meshes.push(x as THREE.Mesh) })
+    const total = meshes.reduce((n, m) => n + triangles(m.geometry), 0)
+    let first = 0
+    for (const m of meshes) {
+      const n = triangles(m.geometry)
+      if (s.layout === 'triangles') m.geometry = onPatches(m.geometry, first, total)
+      m.material = mat
+      first += n
+    }
+  }
+  /** D283: a 3D model as it is drawn — each mesh with its place in the thing's own frame; null while it loads. */
+  drawnModel(id: string): { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] | null {
+    const e = this.entries.get(id), model = e?.body.userData.model as THREE.Object3D | undefined
+    if (!e || !model) return null
+    e.holder.updateWorldMatrix(true, true)
+    const back = e.holder.matrixWorld.clone().invert(), out: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] = []
+    model.traverse((x) => { const m = x as THREE.Mesh; if (m.isMesh) out.push({ mesh: m, matrix: back.clone().multiply(m.matrixWorld) }) })
+    return out
   }
   /** PW2a: the block face (or a built set's face) under the pointer — for a picture dropped on it; null over anything else. */
   faceAt(x: number, y: number): { id: string; kind: 'block' | 'set'; face: string } | null {
@@ -1643,6 +1670,12 @@ export class StageEngine {
   private track(p: Promise<unknown>): void {
     const q: Promise<void> = p.then(() => undefined, () => undefined).then(() => { this.loading.delete(q) })
     this.loading.add(q)
+  }
+  /** D283: a surface's or a baked face's picture, waited for as a model is — a frame drawn before it landed showed it black. */
+  private picture = (assetId: string): THREE.Texture => {
+    let t!: THREE.Texture
+    this.track(new Promise<void>((ok, no) => { t = this.texLoader.load(api.assetUrl(assetId), () => { this.dirty = true; ok() }, undefined, no) }))
+    return t
   }
   /** SC3e: every load in flight has landed or failed — a load that starts another (a relief, then the picture behind it) is waited for
    *  too; at most `ms`. */

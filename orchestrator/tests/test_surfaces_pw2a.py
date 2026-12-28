@@ -32,7 +32,9 @@ def test_a_blocks_faces_only() -> None:
     assert set(o.surfaces) == {"all", "top"}
     with pytest.raises(ValidationError, match="faces are"):
         StageObject(id="b", kind="prop", name="B", surfaces={"side": {}})
-    for kind in ("mesh", "set", "plane", "mannequin"):
+    with pytest.raises(ValidationError, match="3D model shows"):               # D283: only a picture cast onto it
+        StageObject(id="m", kind="mesh", name="M", surfaces={"all": {}})
+    for kind in ("set", "plane", "mannequin"):
         with pytest.raises(ValidationError, match="block's"):
             StageObject(id="x", kind=kind, name="X", surfaces={"all": {}})
 
@@ -102,4 +104,22 @@ def test_a_picture_cast_onto_a_blocks_faces_is_baked_into_the_bin(tmp_path: Path
         assert st["objects"][0]["surfaces"]["front"]["source_asset_id"] == pic
         assert [u["role"] for u in cl.get(f"/bin/things/{pic}/uses").json()] == ["surface"]   # the picture cast is named among its uses
         assert cl.post(f"/stages/{st['id']}/surface-bake", json={**body, "object_id": "obj_none"}).status_code == 422
+        # D283: a ground takes it on its top, a 3D model whole ('all') — its surface names the model, and every picture cast under it is used
+        first = app.state.services.catalogue.ingest_file(_png(tmp_path / "first.png", 40)).id
+        land = {"id": "obj_land", "kind": "prop", "preset": "ground", "name": "Land", "transform": {"pos": [0, 0, 0], "rot": [0, 0, 0], "scale": [8, 1, 8]}, "ground": {"shape": "hills"}}
+        cup = {"id": "obj_cup", "kind": "mesh", "asset_id": "ast_cup", "name": "Cup"}
+        st = cl.put(f"/stages/{st['id']}", json={**st, "objects": [land, cup]}).json()
+        one = lambda oid, face: cl.post(f"/stages/{st['id']}/surface-bake", json={"object_id": oid, "source_asset_id": pic, "faces": [{"face": face, "image": shas[0], "texel_m": 0.01}]})  # noqa: E731
+        assert one("obj_land", "front").status_code == 422 and one("obj_cup", "top").status_code == 422
+        assert one("obj_land", "top").status_code == 200
+        bake = one("obj_cup", "all").json()["faces"]["all"]
+        casts = [{"source_asset_id": a, "camera": cam, "reach": "seen", "angle_deg": 80, "behind": ["obj_land"]} for a in (first, pic)]
+        shown = {**cast, "asset_id": bake, "casts": casts, "layout": "triangles", "model_asset_id": "ast_cup"}
+        st = cl.put(f"/stages/{st['id']}", json={**st, "objects": [land, {**cup, "surfaces": {"all": shown}}]}).json()
+        assert [c["source_asset_id"] for c in st["objects"][1]["surfaces"]["all"]["casts"]] == [first, pic]
+        assert [u["role"] for u in cl.get(f"/bin/things/{first}/uses").json()] == ["surface"]
+        for wrong in ({"top": shown}, {"all": {**shown, "model_asset_id": None}}, {"all": {"kind": "colour"}}):
+            assert cl.put(f"/stages/{st['id']}", json={**st, "objects": [{**cup, "surfaces": wrong}]}).status_code == 422
+        assert cl.put(f"/stages/{st['id']}", json={**st, "objects": [{**land, "surfaces": {"left": {"kind": "colour"}}}]}).status_code == 422
+        st = cl.put(f"/stages/{st['id']}", json={**st, "objects": [block]}).json()
         assert cl.post(f"/stages/{st['id']}/surface-bake", json={**body, "source_asset_id": "ast_none"}).status_code == 422

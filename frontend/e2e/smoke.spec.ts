@@ -2770,14 +2770,15 @@ async function clayStart(shotId: string): Promise<string> {
 }
 /** RS5, D280 (F3): a plain picture of the test's own. Never take the newest image of the shared project: it can be any scenario's — a
  *  letterboxed one, which a place rightly refuses. A grey PNG, no bars (zlib and a CRC table: no dependency). */
-function plainPng(w: number, h: number, tint = 0): Buffer {
+function plainPng(w: number, h: number, tint = 0, paint: ((x: number, y: number) => number[]) | null = null): Buffer {                       // paint: a pixel's three values, or four (its alpha)
+  const deep = paint?.(0, 0).length === 4 ? 4 : 3
   const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
   const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
   const chunk = (type: string, data: Buffer) => { const t = Buffer.from(type, 'ascii'), len = Buffer.alloc(4), sum = Buffer.alloc(4)
     len.writeUInt32BE(data.length); sum.writeUInt32BE(crc(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, sum]) }
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2                  // 8-bit RGB
-  const row = Buffer.alloc(1 + w * 3, 0x80); row[0] = 0
-  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => { const r = Buffer.from(row); for (let x = 0; x < w; x++) r[1 + x * 3] = 0x60 + ((x + y + tint) % 64); return r }))
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = deep === 4 ? 6 : 2                  // 8-bit RGB
+  const row = Buffer.alloc(1 + w * deep, 0x80); row[0] = 0
+  const raw = Buffer.concat(Array.from({ length: h }, (_, y) => { const r = Buffer.from(row); for (let x = 0; x < w; x++) { if (paint) r.set(paint(x, y), 1 + x * deep); else r[1 + x * 3] = 0x60 + ((x + y + tint) % 64) } return r }))
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
@@ -8465,4 +8466,123 @@ test("a place all round (D279): made from words with the settings shown, painted
   await expect.poll(async () => (await api<{ items: { purpose: string; bound: { profile_id: string } | null; cameras: { pos: number[] }[] }[] }>('GET', '/stages?purpose=bench')).items.find((s) => s.bound?.profile_id === place.id)?.cameras[0].pos.map((x) => Math.round(x * 10) / 10)).toEqual([0, 2, 0])
   await page.waitForTimeout(1500)
   await page.screenshot({ path: 'node_modules/.e2e/d279-stood.png' })
+})
+
+/** D283: a GLB of upright panels — each a middle, a width × height, a depth z, the way it faces — with or without a texture layout (a panel a column). */
+function panelsGlb(panels: { w: number; y: [number, number]; z: number; back?: boolean }[], layout: boolean): Buffer {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = []
+  panels.forEach((p, i) => {
+    const x = p.w / 2, k = i * 4, u = [i / panels.length + 0.01, (i + 1) / panels.length - 0.01]
+    pos.push(-x, p.y[0], p.z, x, p.y[0], p.z, x, p.y[1], p.z, -x, p.y[1], p.z); uv.push(u[0], 0.01, u[1], 0.01, u[1], 0.99, u[0], 0.99)
+    idx.push(...(p.back ? [k, k + 2, k + 1, k, k + 3, k + 2] : [k, k + 1, k + 2, k, k + 2, k + 3]))
+  })
+  const n = pos.length / 3, at = (i: number) => pos.filter((_, k) => k % 3 === i), parts = [Buffer.from(new Float32Array(pos).buffer), Buffer.from(new Float32Array(uv).buffer), Buffer.from(new Uint32Array(idx).buffer)]
+  const bin = Buffer.concat(parts), views = parts.map((b, i) => ({ buffer: 0, byteOffset: parts.slice(0, i).reduce((s, x) => s + x.length, 0), byteLength: b.length }))
+  let json = JSON.stringify({ asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, ...(layout ? { TEXCOORD_0: 1 } : {}) }, indices: 2 }] }], buffers: [{ byteLength: bin.length }], bufferViews: views,
+    accessors: [{ bufferView: 0, componentType: 5126, count: n, type: 'VEC3', min: [0, 1, 2].map((i) => Math.min(...at(i))), max: [0, 1, 2].map((i) => Math.max(...at(i))) }, { bufferView: 1, componentType: 5126, count: n, type: 'VEC2' }, { bufferView: 2, componentType: 5125, count: idx.length, type: 'SCALAR' }] })
+  while (json.length % 4) json += ' '
+  const head = Buffer.alloc(12), c = (type: number, b: Buffer) => { const h = Buffer.alloc(8); h.writeUInt32LE(b.length, 0); h.writeUInt32LE(type, 4); return Buffer.concat([h, b]) }, body = Buffer.concat([c(0x4e4f534a, Buffer.from(json)), c(0x004e4942, bin)])
+  head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + body.length, 8)
+  return Buffer.concat([head, body])
+}
+
+test("a picture cast onto a 3D model and a ground (D283): what the camera sees takes it — not what stands behind, faces away or lies behind a ridge — on the model's own layout and on one with none; a second cast keeps the first; a model's own texture back; every setting in Properties", async ({ page }) => {
+  test.setTimeout(150_000)
+  const tag = Date.now().toString(36), files = [join(tmpdir(), `loom2-e2e-cast-${tag}.png`), join(tmpdir(), `loom2-e2e-own-${tag}.glb`), join(tmpdir(), `loom2-e2e-bare-${tag}.glb`), join(tmpdir(), `loom2-e2e-cut-${tag}.png`)]
+  writeFileSync(files[0], plainPng(640, 360, 0, (x) => (x < 320 ? [220, 20, 20] : [20, 20, 220])))                      // red on the left, blue on the right
+  writeFileSync(files[3], plainPng(640, 360, 0, (x) => [20, 200, 20, x < 320 ? 0 : 255]))                                 // a cut-out: green on the right, clear on the left
+  const panels = [{ w: 0.6, y: [0.3, 0.9] as [number, number], z: 0.5 }, { w: 2, y: [0, 1.2] as [number, number], z: -0.5 }, { w: 2, y: [0, 1.2] as [number, number], z: -0.6, back: true }]
+  writeFileSync(files[1], panelsGlb(panels, true)); writeFileSync(files[2], panelsGlb(panels, false))
+  const [pic, own, bare, cut] = (await api<{ items: { id: string }[] }>('POST', '/assets/import', { paths: files })).items.map((a) => a.id)
+  await clayShot(page, `Cast ${tag}`)
+  await expect(page.locator('canvas.stage-canvas')).toBeVisible()
+  type Surf = { kind: string; asset_id: string; layout: string; model_asset_id: string | null; texel_m: number; casts: { reach: string; angle_deg: number }[] }
+  type Obj = { id: string; kind: string; name: string; surfaces: Record<string, Surf>; transform: object }
+  type Cam = { id: string; pos: number[]; target: number[]; roll: number; focal_mm: number; sensor_mm: number }
+  type Doc = { objects: Obj[]; cameras: Cam[]; active_camera: string }
+  type Hook = { state: () => { current: Doc }; select: (id: string | null) => void; apply: (f: (d: Doc) => Doc, label: string) => void; beauty: (w: number, h: number) => Promise<Blob> }
+  await page.evaluate(([own, bare]) => {
+    const s = (window as unknown as { __loom2Stage: Hook }).__loom2Stage, at = (x: number) => ({ pos: [x, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] })
+    const thing = (id: string, name: string, x: number, more: object) => ({ id, name, kind: 'mesh', preset: null, asset_id: null, parent: null, parent_joint: null, locked: false, visible: true, colour_id: 0, surfaces: {}, transform: at(x), pieces: [], ...more }) as unknown as Obj
+    const heights = Array.from({ length: 81 }, (_, i) => (Math.floor(i / 9) === 4 ? 1 : 0))                             // a ridge across the middle
+    const ground = { shape: 'heights', strength: 1, size_m: 8, detail: 3, direction_deg: 0, steps: 5, seed: 1, level_m: 0, level_soft_m: 0, samples: 65, n: 9, heights, invert: false, smooth: 0, from_asset_id: null, from_name: '', paths: [] }
+    s.apply((d) => ({ ...d, cameras: d.cameras.map((c, i) => (i ? c : { ...c, pos: [0, 0.6, 5], target: [0, 0.6, 0], roll: 0, focal_mm: 35, sensor_mm: 36 })), active_camera: d.cameras[0].id,
+      objects: [thing('obj_own', 'Own', 0, { asset_id: own }), thing('obj_bare', 'Bare', 0, { asset_id: bare, visible: false }),
+        thing('obj_land', 'Ridge', 0, { kind: 'prop', preset: 'ground', visible: false, ground, transform: { pos: [0, 0, 0], rot: [0, 0, 0], scale: [8, 1, 8] } })] }), 'the scene')
+  }, [own, bare])
+  const pick = (id: string) => page.evaluate((i) => { const h = (window as unknown as { __loom2Stage: Hook }).__loom2Stage
+    h.apply((d) => ({ ...d, objects: d.objects.map((o) => ({ ...o, visible: o.id === i })) }), 'show one'); h.select(i) }, id)
+  const surf = (id: string, face: string) => page.evaluate(([i, f]) => (window as unknown as { __loom2Stage: Hook }).__loom2Stage.state().current.objects.find((o) => o.id === i)!.surfaces?.[f] ?? null, [id, face])
+  const name = (c: number[]) => (c[0] > 150 && c[1] < 90 ? 'red' : c[2] > 150 && c[1] < 90 ? 'blue' : c[1] > 150 && c[0] < 90 ? 'green' : 'other')
+  // the bake read at places of its layout (u across, v up)
+  const read = async (aid: string, at: [number, number][]) => (await page.evaluate(async ([aid, at]) => {
+    const q = new URLSearchParams(location.search), bmp = await createImageBitmap(await (await fetch(`http://127.0.0.1:${q.get('port')}/assets/${aid}/file`, { headers: { 'X-Loom-Token': q.get('token')! } })).blob())
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d')!; g.drawImage(bmp, 0, 0)
+    return (at as [number, number][]).map(([u, v]) => [...g.getImageData(Math.floor(u * bmp.width), Math.floor((1 - v) * bmp.height), 1, 1).data])
+  }, [aid, at] as const)).map(name)
+  // … and the scene drawn from the cast's camera (the beauty pass), read at places of the frame
+  const seen = async (at: [number, number][]) => (await page.evaluate(async (at) => {
+    const bmp = await createImageBitmap(await (window as unknown as { __loom2Stage: Hook }).__loom2Stage.beauty(640, 360)), c = new OffscreenCanvas(640, 360), g = c.getContext('2d')!; g.drawImage(bmp, 0, 0)
+    return (at as [number, number][]).map(([x, y]) => [...g.getImageData(Math.floor(x * 640), Math.floor(y * 360), 1, 1).data])
+  }, at)).map(name)
+  const fold = page.locator('[data-testid="project-fold"]'), bin = page.locator('.dock .bin')
+  const cast = async (label: string, picture = pic) => {
+    await fold.getByRole('button', { name: 'Cast a picture onto it…' }).click()
+    await expect(bin.locator('.bin-bar .picking')).toContainText(`picking for: Cast onto ${label}`)
+    await drawerHome(page, 'imports')
+    await bin.locator(`.bin-grid .w-tile[data-id="${picture}"] .b-corner[aria-label="Cast onto ${label}"]`).click()
+  }
+  // the model with a layout of its own: every setting set in Properties
+  await pick('obj_own')
+  await fold.locator('summary').first().click()
+  await expect(fold.locator('select[data-proj="reach"]')).toHaveValue('seen')
+  await fold.locator('select[data-proj="under"]').selectOption('colour')
+  await fold.locator('input[data-proj="colour"]').fill('#14c814')
+  await fold.locator('input[data-proj="angle"]').fill('80')
+  await fold.locator('select[data-proj="max"]').selectOption('1024')
+  await cast('Own')
+  await expect.poll(async () => (await surf('obj_own', 'all'))?.kind ?? null, { timeout: 30_000 }).toBe('projected')
+  const a = (await surf('obj_own', 'all'))!
+  expect([a.layout, a.model_asset_id, a.casts.length, a.casts[0].reach, a.casts[0].angle_deg]).toEqual(['own', own, 1, 'seen', 80])
+  // the front panel all of it, the back one only past the front one's edge, the one facing away not at all
+  expect(await read(a.asset_id, [[0.1, 0.5], [0.25, 0.5], [0.36, 0.5], [0.64, 0.5], [0.5, 0.5], [0.83, 0.5]])).toEqual(['red', 'blue', 'red', 'blue', 'green', 'green'])
+  await expect(page.locator('[data-testid="model-surface"] summary').first()).toContainText('cast from a camera')
+  expect(await seen([[0.47, 0.5], [0.53, 0.5], [0.36, 0.5], [0.64, 0.5]])).toEqual(['red', 'blue', 'red', 'blue'])   // the first frame has it: a render waits for its picture
+  await page.screenshot({ path: 'node_modules/.e2e/d283-model.png' })
+  // again, everything reached, over what it shows: two casts, the far side too
+  await fold.locator('select[data-proj="under"]').selectOption('keep')
+  await fold.locator('select[data-proj="reach"]').selectOption('all')
+  await cast('Own')
+  await expect.poll(async () => (await surf('obj_own', 'all'))?.casts.length ?? 0, { timeout: 30_000 }).toBe(2)
+  expect(await read((await surf('obj_own', 'all'))!.asset_id, [[0.42, 0.5], [0.83, 0.5]])).not.toContain('green')
+  // its own texture back
+  await page.locator('[data-testid="model-surface"] select[data-surf="kind"]').selectOption('own')
+  await expect.poll(async () => await surf('obj_own', 'all')).toBeNull()
+  // the model with no layout: a patch a triangle, drawn the same
+  await fold.locator('select[data-proj="reach"]').selectOption('seen')
+  await fold.locator('select[data-proj="under"]').selectOption('colour')
+  await pick('obj_bare')
+  await cast('Bare')
+  await expect.poll(async () => (await surf('obj_bare', 'all'))?.layout ?? null, { timeout: 30_000 }).toBe('triangles')
+  expect(await seen([[0.47, 0.5], [0.53, 0.5], [0.36, 0.5], [0.64, 0.5]])).toEqual(['red', 'blue', 'red', 'blue'])   // the first frame has it: a render waits for its picture
+  // a cut-out over it: its clear half takes nothing
+  await fold.locator('select[data-proj="under"]').selectOption('keep')
+  await cast('Bare', cut)
+  await expect.poll(async () => (await surf('obj_bare', 'all'))?.casts.length ?? 0, { timeout: 30_000 }).toBe(2)
+  expect(await seen([[0.47, 0.5], [0.53, 0.5], [0.36, 0.5], [0.64, 0.5]])).toEqual(['red', 'green', 'red', 'green'])
+  await fold.locator('select[data-proj="under"]').selectOption('colour')
+  // the ground: the slope towards the camera takes it, behind the ridge keeps its colour — with everything reached, not
+  await pick('obj_land')
+  await expect(fold.locator('select[data-proj="layout"]')).toHaveCount(0)                                              // a ground has one layout
+  await cast('Ridge')
+  await expect.poll(async () => (await surf('obj_land', 'top'))?.kind ?? null, { timeout: 30_000 }).toBe('projected')
+  const land = (await surf('obj_land', 'top'))!
+  expect(await read(land.asset_id, [[0.45, 0.42], [0.55, 0.42], [0.45, 0.75], [0.55, 0.6]])).toEqual(['red', 'blue', 'green', 'green'])
+  await page.screenshot({ path: 'node_modules/.e2e/d283-ground.png' })
+  await fold.locator('select[data-proj="reach"]').selectOption('all')
+  await cast('Ridge')
+  await expect.poll(async () => (await surf('obj_land', 'top'))!.asset_id !== land.asset_id, { timeout: 30_000 }).toBe(true)
+  expect(await read((await surf('obj_land', 'top'))!.asset_id, [[0.45, 0.75], [0.55, 0.6]])).toEqual(['red', 'blue'])
+  // kept with the scene
+  await expect.poll(async () => (await api<{ items: { objects: Obj[] }[] }>('GET', '/stages')).items.some((s) => s.objects.some((o) => o.id === 'obj_bare' && o.surfaces.all?.model_asset_id === bare)), { timeout: 10_000 }).toBe(true)
 })

@@ -550,7 +550,7 @@ async def stage_thing_remove(svc: Svc, st_id: str, set_id: str, thing_id: str):
 
 
 class SurfaceBakeFace(BaseModel):
-    face: Literal["top", "bottom", "front", "back", "left", "right"]
+    face: Literal["all", "top", "bottom", "front", "back", "left", "right"]   # D283: a 3D model's is 'all', a ground's its top
     image: str                                     # the face straight on with the picture cast on it (a blob's sha256, PNG)
     texel_m: float = Field(gt=0.0, le=1.0)
 
@@ -567,8 +567,8 @@ class SurfaceBaked(BaseModel):
 
 @router.post("/stages/{st_id}/surface-bake", response_model=SurfaceBaked)
 async def stage_surface_bake(svc: Svc, st_id: str, body: SurfaceBake):
-    """PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's
-    picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
+    """PW2b (D273), D283: a picture cast from a camera onto a block's faces, a ground or a 3D model, baked in the browser (stage/shapeBake.ts)
+    — each face's picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
     projected surfaces with its scene (one writer of the document). Nothing on the GPU."""
     from .finals import _blob
     ws, catalogue, _ = svc.require_project()
@@ -577,8 +577,11 @@ async def stage_surface_bake(svc: Svc, st_id: str, body: SurfaceBake):
     if st is None:
         raise HTTPException(404, "stage not found")
     o = next((x for x in st.objects if x.id == body.object_id), None)
-    if o is None or o.kind != "prop":
-        raise HTTPException(422, f"{body.object_id!r} is not a block of the stage (a picture is cast onto a block's faces)")
+    if o is None or o.kind not in ("prop", "mesh"):
+        raise HTTPException(422, f"{body.object_id!r} is not a block, a ground or a 3D model of the stage: a picture is cast onto those")
+    takes = {"all"} if o.kind == "mesh" else {"top"} if o.ground is not None else {"top", "bottom", "front", "back", "left", "right"}
+    if wrong := sorted({f.face for f in body.faces} - takes):
+        raise HTTPException(422, f"{o.name} has no face {', '.join(wrong)} (it has {', '.join(sorted(takes))})")
     if catalogue.get(body.source_asset_id) is None:
         raise HTTPException(422, f"{body.source_asset_id!r} is not in the Bin")
     files = [(f, _blob(ws, f.image)) for f in body.faces]

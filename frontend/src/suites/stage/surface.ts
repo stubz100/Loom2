@@ -15,10 +15,16 @@ export const FACE_NAME: Record<'all' | BlockFace, string> = { all: 'all its face
 export const baked = (s: Surface): boolean => s.kind === 'projected' || s.kind === 'painted'
 
 /** What a new surface starts as — then every value the author's. */
-export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null }
+export const SURFACE_START: Surface = { kind: 'colour', colour: '#9a9a9a', asset_id: null, tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0, lit: true, source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], layout: 'own', model_asset_id: null }
 export const pictureSurface = (assetId: string, prev?: Surface | null): Surface =>
   ({ ...SURFACE_START, ...(prev ?? {}), kind: 'picture', asset_id: assetId, colour: prev?.kind === 'picture' ? prev.colour : '#ffffff',
-    source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, ...(prev && baked(prev) ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's or a paint's record goes
+    source_asset_id: null, camera: null, texel_m: null, words: '', paint_job_id: null, casts: [], ...(prev && baked(prev) ? { tile_m: [1, 1], offset_m: [0, 0], rotation_deg: 0 } : {}) })   // a cast's or a paint's record goes
+
+/** D283: the cast a 3D model shows — while it is the model the cast was baked for. */
+export const castShown = (o: Pick<StageObject, 'kind' | 'asset_id' | 'surfaces'>): Surface | null => {
+  const s = o.kind === 'mesh' ? o.surfaces?.all : null
+  return s?.asset_id && s.model_asset_id === o.asset_id ? s : null
+}
 
 /** A face's own surface, else 'all''s, else none (clay). */
 export function surfaceOf(surfaces: Record<string, Surface> | null | undefined, face: BlockFace): Surface | null {
@@ -42,24 +48,25 @@ export function tiling(s: Surface, w: number, h: number): { repeat: [number, num
 export function surfaceLine(s: Surface | null): string {
   if (!s) return 'clay'
   if (s.paint_job_id) return 'being painted…'
-  if (s.kind === 'projected') return 'cast from a camera'
+  if (s.kind === 'projected') return `cast from a camera${s.casts.length > 1 ? ` · ${s.casts.length} casts` : ''}${s.texel_m ? ` · ${+(s.texel_m * 100).toFixed(2)} cm a texel` : ''}`
   if (s.kind === 'painted') return `painted: ${s.words}`
   return s.kind === 'colour' ? `colour ${s.colour}` : `picture · tile ${s.tile_m[0]}×${s.tile_m[1]} m${s.rotation_deg ? ` · ${s.rotation_deg}°` : ''}`
 }
 
-/** The three.js material for a surface on a face `w × h` metres; a picture loads through `load` (the asset's URL) and calls `onLoad`. */
-export function surfaceMaterial(s: Surface, w: number, h: number, url: (assetId: string) => string, onLoad: () => void, side: THREE.Side = THREE.FrontSide): THREE.Material {
+/** The three.js material for a surface on a face `w × h` metres; its picture is `load`'s (the engine's, which a render waits for). */
+export function surfaceMaterial(s: Surface, w: number, h: number, load: (assetId: string) => THREE.Texture, side: THREE.Side = THREE.FrontSide): THREE.Material {
   const colour = new THREE.Color(s.colour)
   const mat = s.lit ? new THREE.MeshLambertMaterial({ color: colour, side }) : new THREE.MeshBasicMaterial({ color: colour, side })
   if ((s.kind === 'picture' || baked(s)) && s.asset_id) {
     const t = baked(s) ? { repeat: [1, 1], offset: [0, 0], rotation: 0 } : tiling(s, w, h)   // PW2b: a bake covers its face once
-    const tex = new THREE.TextureLoader().load(url(s.asset_id), () => { mat.needsUpdate = true; onLoad() })
+    const tex = load(s.asset_id)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
     tex.repeat.set(t.repeat[0], t.repeat[1])
     tex.offset.set(t.offset[0], t.offset[1])
     tex.center.set(0.5, 0.5)
     tex.rotation = t.rotation
+    if (s.layout === 'triangles') { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter }   // D283: a smaller copy would mix one patch with the next
     mat.map = tex
   }
   return mat

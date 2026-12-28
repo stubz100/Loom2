@@ -57,6 +57,7 @@ From Story, from Clay's shot rail, from a picture, from several pictures at once
 Clay's left column is the toolbox (D272): World's characters, props and places, simple shapes, pictures and lights, dragged onto any
 surface. Arranging tools line things up, spread, repeat, snap and group them. Ground with a shape, paths, a sky and scattered things
 are scene things too (D276). Any face of a shape takes a colour, a tiled picture, a picture cast from a camera, or a surface painted from words.
+A shaped ground and a 3D model take a cast too, along their shape, from as many cameras as needed (D283).
 
 ### A shot's clip
 

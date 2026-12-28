@@ -159,6 +159,18 @@ class SourceCamera(BaseModel):
     sensor_mm: float = 36.0
 
 
+class SurfaceCast(BaseModel):
+    """D283: one cast a surface's bake holds — the picture, the camera it was cast from, and what it reached: `seen` (what the camera sees:
+    towards it, and hidden by nothing of the thing itself nor of `behind`, the things cast onto with it), `facing` (every part towards it) or
+    `all`; no part turned more than `angle_deg` from it (not for `all`)."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    source_asset_id: str
+    camera: SourceCamera
+    reach: Literal["seen", "facing", "all"] = "seen"
+    angle_deg: float = Field(85.0, gt=0.0, le=90.0)
+    behind: list[str] = Field(default_factory=list, max_length=200)
+
+
 class Surface(BaseModel):
     """PW2a (D273, D269): what a face shows — a flat colour, or a Bin picture tiled on it at a size in metres, offset and turned; lit by the
     scene's lights, or as the picture is (unlit: the picture carries its own light). Shown in the viewport and the beauty pass; the clay,
@@ -174,6 +186,9 @@ class Surface(BaseModel):
     source_asset_id: str | None = None             # PW2b (projected): the picture cast onto the face — `asset_id` is the face it baked
     camera: SourceCamera | None = None             # PW2b: the camera it was cast from (the scene's frame), so it can be cast again
     texel_m: float | None = Field(None, gt=0.0, le=1.0)   # PW2b: the bake's texel
+    casts: list[SurfaceCast] = Field(default_factory=list, max_length=40)   # D283 (projected): every cast the bake holds, the first first — one over another keeps what it does not reach
+    layout: Literal["own", "triangles"] = "own"    # D283: how the bake lies on a 3D model — on the model's own texture layout, or a patch a triangle
+    model_asset_id: str | None = None              # D283: the 3D model the bake was made for (another model shows its own texture)
     words: str = Field("", max_length=1000)        # PW2c (painted): what the face was painted as
     paint_job_id: str | None = None                # PW2c: the face's paint while it runs — the job's picture takes its place (surface_paint.settle)
 
@@ -449,8 +464,13 @@ class StageObject(BaseModel):
         if self.pieces and not (self.kind == "set" and self.preset == "built"):
             raise ValueError("only a place's set holds pieces")
         check_pieces(self.pieces)
-        if self.surfaces and self.kind != "prop":
-            raise ValueError("faces' surfaces are a block's (a set's are its place's; a model keeps its own texture)")
+        if self.kind == "mesh":
+            if any(k != "all" or s.kind != "projected" or not s.model_asset_id for k, s in self.surfaces.items()):
+                raise ValueError("a 3D model shows its own texture, or a picture cast onto it (surface 'all', its bake naming the model)")
+        elif self.surfaces and self.kind != "prop":
+            raise ValueError("faces' surfaces are a block's or a 3D model's (a set's are its place's)")
+        if self.ground is not None and set(self.surfaces) - {"all", "top"}:
+            raise ValueError("a ground has one face, its top")
         if any(k not in BLOCK_FACES or len(w) > 1000 for k, w in self.paint_words.items()):
             raise ValueError(f"a face's words are at most 1000 characters, by face: {', '.join(BLOCK_FACES)}")
         if any(k not in BLOCK_FACES for k in self.surfaces):

@@ -493,7 +493,7 @@ def pictures_of(o: Any) -> set[str]:
     if o.ground is not None:
         out.add(o.ground.from_asset_id)
         faces += [x.surface for x in o.ground.paths]
-    out |= {y for s in faces for y in (s.asset_id, s.source_asset_id)}
+    out |= {y for s in faces for y in (s.asset_id, s.source_asset_id, *(c.source_asset_id for c in s.casts))}
     for x in [*(o.scatter.things if o.scatter is not None else []), *o.pieces]:
         out |= pictures_of(x)
     return {x for x in out if x}
@@ -542,7 +542,7 @@ def uses_of(ws: Any, aid: str) -> list[dict[str, Any]]:
                 role = "plane" if o.kind == "plane" else "model" if o.kind == "mesh" else o.kind
             elif getattr(o, "plate_asset_id", None) == aid:
                 role = "plate"
-            elif any(aid in (s.asset_id, s.source_asset_id) for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b: a block's face, or the picture cast on it
+            elif any(aid in (s.asset_id, s.source_asset_id, *(c.source_asset_id for c in s.casts)) for s in (getattr(o, "surfaces", None) or {}).values()):   # PW2a/b, D283: a face, or a picture cast on it
                 role = "surface"
             elif aid in pictures_of(o):                                        # PW4: a sky, a ground's heights or path, a scattered thing
                 role = "sky" if o.sky is not None else "ground" if o.ground is not None else "piece" if o.scatter is None else "scatter"

@@ -61,7 +61,7 @@ reasons; this page has what still holds. If the two disagree, the higher number 
 | A place all round is five tools, each its own button and form; its surface is a piece of the place | D279 | — |
 | A place has one sky, a piece of it: a dome or a band, from a picture made for it or any other | D281 | — |
 | A place's set and a prop's model show in 3D in World; the Bench is gone | D270 | D142 |
-| Faces take a colour, a picture, a cast picture or painted words | D273 | |
+| Faces take a colour, a picture, a cast picture or painted words; a ground and a 3D model take a cast too | D273, D283 | |
 | Ground, paths, sky and scattered things belong to the scene and use no graphics card | D276 | D173, D174 (the old crowds) |
 | Blocks are part of the background when a shot is split into layers | D226 | |
 | References go to a model at their own shape | D194 | |

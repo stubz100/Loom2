@@ -3834,8 +3834,8 @@ export interface paths {
         put?: never;
         /**
          * Stage Surface Bake
-         * @description PW2b (D273): a picture cast from a camera onto a block's faces, baked in the browser (stage/setBake.ts `bakeFaces`) — each face's
-         *     picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
+         * @description PW2b (D273), D283: a picture cast from a camera onto a block's faces, a ground or a 3D model, baked in the browser (stage/shapeBake.ts)
+         *     — each face's picture becomes a Bin image (lineage `surface-bake` ← the picture cast) in the stage's home; the client then writes the block's
          *     projected surfaces with its scene (one writer of the document). Nothing on the GPU.
          */
         post: operations["stage_surface_bake_stages__st_id__surface_bake_post"];
@@ -22846,6 +22846,8 @@ export interface components {
             /** Asset Id */
             asset_id?: string | null;
             camera?: components["schemas"]["SourceCamera-Input"] | null;
+            /** Casts */
+            casts?: components["schemas"]["SurfaceCast-Input"][];
             /**
              * Colour
              * @default #9a9a9a
@@ -22858,10 +22860,18 @@ export interface components {
              */
             kind?: "colour" | "picture" | "projected" | "painted";
             /**
+             * Layout
+             * @default own
+             * @enum {string}
+             */
+            layout?: "own" | "triangles";
+            /**
              * Lit
              * @default true
              */
             lit?: boolean;
+            /** Model Asset Id */
+            model_asset_id?: string | null;
             /** Offset M */
             offset_m?: number[];
             /** Paint Job Id */
@@ -22893,6 +22903,8 @@ export interface components {
             /** Asset Id */
             asset_id: string | null;
             camera: components["schemas"]["SourceCamera-Output"] | null;
+            /** Casts */
+            casts: components["schemas"]["SurfaceCast-Output"][];
             /**
              * Colour
              * @default #9a9a9a
@@ -22905,10 +22917,18 @@ export interface components {
              */
             kind: "colour" | "picture" | "projected" | "painted";
             /**
+             * Layout
+             * @default own
+             * @enum {string}
+             */
+            layout: "own" | "triangles";
+            /**
              * Lit
              * @default true
              */
             lit: boolean;
+            /** Model Asset Id */
+            model_asset_id: string | null;
             /** Offset M */
             offset_m: number[];
             /** Paint Job Id */
@@ -22945,7 +22965,7 @@ export interface components {
              * Face
              * @enum {string}
              */
-            face: "top" | "bottom" | "front" | "back" | "left" | "right";
+            face: "all" | "top" | "bottom" | "front" | "back" | "left" | "right";
             /** Image */
             image: string;
             /** Texel M */
@@ -22957,6 +22977,54 @@ export interface components {
             faces: {
                 [key: string]: string;
             };
+        };
+        /**
+         * SurfaceCast
+         * @description D283: one cast a surface's bake holds — the picture, the camera it was cast from, and what it reached: `seen` (what the camera sees:
+         *     towards it, and hidden by nothing of the thing itself nor of `behind`, the things cast onto with it), `facing` (every part towards it) or
+         *     `all`; no part turned more than `angle_deg` from it (not for `all`).
+         */
+        "SurfaceCast-Input": {
+            /**
+             * Angle Deg
+             * @default 85
+             */
+            angle_deg?: number;
+            /** Behind */
+            behind?: string[];
+            camera: components["schemas"]["SourceCamera-Input"];
+            /**
+             * Reach
+             * @default seen
+             * @enum {string}
+             */
+            reach?: "seen" | "facing" | "all";
+            /** Source Asset Id */
+            source_asset_id: string;
+        };
+        /**
+         * SurfaceCast
+         * @description D283: one cast a surface's bake holds — the picture, the camera it was cast from, and what it reached: `seen` (what the camera sees:
+         *     towards it, and hidden by nothing of the thing itself nor of `behind`, the things cast onto with it), `facing` (every part towards it) or
+         *     `all`; no part turned more than `angle_deg` from it (not for `all`).
+         */
+        "SurfaceCast-Output": {
+            /**
+             * Angle Deg
+             * @default 85
+             */
+            angle_deg: number;
+            /** Behind */
+            behind: string[];
+            camera: components["schemas"]["SourceCamera-Output"];
+            /**
+             * Reach
+             * @default seen
+             * @enum {string}
+             */
+            reach: "seen" | "facing" | "all";
+            /** Source Asset Id */
+            source_asset_id: string;
         };
         /**
          * SurfacePaint

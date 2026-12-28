@@ -21131,3 +21131,21 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Server 1297, Vitest 1092, build, lint, audits, CSP clean. Browser 159 of 160 in four groups (301 s): the one that failed counted eight starter tiles, there are
   nine; corrected, it and the new scenario pass on their own, the whole set was not run again.
 - Next: the small things owed (05-open).
+
+## 2026-12-28 12:37 — A picture cast onto a shaped ground and a 3D model (D283)
+
+- The first of the small things owed, on the author's go ("start on the leftovers in that order"). Properties › Project takes blocks, grounds and 3D models, one or
+  several picked at once: what the picture reaches (what the camera sees, the parts towards it, everything), the steepest angle, what stays elsewhere, the texel, the
+  largest side, how it lies on a model, lit. One baker for all three (`shapeBake.ts`, `shapeParts.ts`); the old one stays with World's sets.
+- A model is baked on its own texture layout, or a patch a triangle when it has none or its parts share a place on it. A cast over a cast keeps the first. A cut-out's
+  clear parts take nothing. The cast is the scene's; the model in the Bin and in World keeps its texture.
+- Tried in the browser, on the processor, with the scratch copy's own things: the bare coat figure (49 279 triangles, no layout) with the picture it was made from
+  0.8 s; the petrol pump (its own layout, 4096 px) 2.4 s; a 30 m hilly ground with an alley picture 0.9 s. No model ran, no rig on the graphics card. The author's look owed.
+- **Mended on the way:** a render did not wait for the pictures of surfaces and of a set's baked faces, so the first frame drawn after a scene loaded could show them
+  black (since PW2a; blocks too). A block standing on a parent was cast onto where it would stand without it.
+- **A fault of this work, found by its own scenario in the full run:** a second cast onto a model with no layout took the first one's patches for the model's own, and
+  the model was drawn black. Mended; a unit test holds it.
+- **Found and left:** since 2026-10-29 the viewport's own frame renderer is not registered (a comment swallows it); guides, finals and the animatic draw through the
+  hidden second engine. What they draw is right. Written down in 05-open.
+- Server 1297, Vitest 1102, browser 161 of 161 in four groups, build, lint, audits, CSP clean.
+- Next: a path's points dragged in the view.

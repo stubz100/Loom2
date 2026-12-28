@@ -4,7 +4,7 @@
 // surface_paint.settle does the same for a scene not open here). Every setting is the block's own (`StageObject.paint`, Properties' Paint).
 import { api, http, sha256Hex, unwrap } from '../../api/client'
 import type { Job, StageDoc, StageObject } from '../../api/types'
-import { blockFaces } from './project'
+import { castAgain, castsOf } from './project'
 import { BOX_FACES, boxFaceSize, SURFACE_START, type BlockFace, type Surface } from './surface'
 
 export type SurfacePaint = NonNullable<StageObject['paint']>
@@ -36,17 +36,10 @@ export function facePx(w: number, h: number, texel: number): { px: [number, numb
   return { px: [Math.max(MIN_PX, Math.round(w / t)), Math.max(MIN_PX, Math.round(h / t))], texel: +t.toFixed(5) }
 }
 
-async function faceImage(o: StageObject, face: BlockFace, paint: SurfacePaint): Promise<{ blob: Blob; texel: number }> {
+async function faceImage(objects: readonly StageObject[], o: StageObject, face: BlockFace, paint: SurfacePaint): Promise<{ blob: Blob; texel: number }> {
   const s = (o.surfaces ?? {})[face]
-  if (paint.what === 'unseen' && s?.kind === 'projected' && s.source_asset_id && s.camera) {        // the cast again, clear where it does not reach
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.src = api.assetUrl(s.source_asset_id)
-    await img.decode()
-    const { bakeFaces } = await import('./setBake')
-    const [b] = await bakeFaces([blockFaces(o).find((f) => f.id === face)!], img, s.camera, paint.texel_m, MAX_PX)
-    return { blob: b.texture, texel: b.texel_m }
-  }
+  if (paint.what === 'unseen' && s?.kind === 'projected' && castsOf(s).length)                      // its casts again, clear where none reaches
+    return castAgain(objects, o, face, s, { texel: paint.texel_m, max: MAX_PX, layout: 'own' })
   const [w, h] = boxFaceSize(face, o.transform.scale), { px, texel } = facePx(w, h, paint.texel_m)
   const c = document.createElement('canvas')
   c.width = px[0]; c.height = px[1]
@@ -56,10 +49,10 @@ async function faceImage(o: StageObject, face: BlockFace, paint: SurfacePaint): 
 }
 
 /** The jobs queued: face → job id. */
-export async function queuePaint(stageId: string, o: StageObject, faces: { face: BlockFace; words: string }[], paint: SurfacePaint): Promise<Record<string, string>> {
+export async function queuePaint(stageId: string, objects: readonly StageObject[], o: StageObject, faces: { face: BlockFace; words: string }[], paint: SurfacePaint): Promise<Record<string, string>> {
   const body = []
   for (const f of faces) {
-    const { blob, texel } = await faceImage(o, f.face, paint)
+    const { blob, texel } = await faceImage(objects, o, f.face, paint)
     const sha = await sha256Hex(await blob.arrayBuffer())
     await api.putBlob(sha, blob)
     body.push({ face: f.face, image: sha, words: f.words, texel_m: texel })

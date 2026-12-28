@@ -2,7 +2,7 @@
 // right-click menu) per D32; G / R / S / W, F, Delete, Ctrl+Z / Ctrl+Shift+Z are accelerators.
 import { groundFromPicture, groundFromScene } from './groundPick'
 import { AlignHorizontalJustifyCenter, AlignHorizontalSpaceAround, ArrowDownFromLine, ArrowDownToLine, ArrowUpFromLine, CloudSun, Group, Hammer, ImageUp, LocateFixed, MapPinPlus, Mountain, Sprout, Waypoints, Paintbrush, Projector, Rows3, SquarePlus, Ungroup } from 'lucide-react'
-import { castOnto, useProjection } from './project'
+import { castOnto, takesCast, useProjection, type DrawnModel } from './project'
 import { addToPlace, makePlaceOf, middleOfPlace, placeOf, putBack, takeApart, whyNotPieces } from './placePieces'
 import { facesToPaint, marked, queuePaint, runnable, type SurfacePaint } from './paint'
 import { defaultModel } from '../../store/modelCaps'
@@ -58,7 +58,7 @@ const hasSel = () => !!sel()
 /** review K59 (T8): the selected object as the viewport shows it at the playhead — a keyed one's own transform is only its unkeyed base. */
 const shown = () => { const id = st().selected; return id ? st().sampledDoc()?.objects.find((o) => o.id === id) ?? sel() : undefined }
 /** The viewport engine registers itself so the commands can place, frame and read the free view (engine.ts is not a store). */
-export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
+export const viewport: { centre?: () => number[]; drawn?: () => string[]; heightsUnder?: (id: string, n: number, which: 'highest' | 'lowest') => (number | null)[] | null; drawnModel?: DrawnModel; dropToSurface?: (id: string) => number[] | null; freePose?: () => { pos: number[]; target: number[] }; frame?: (ids: string[] | null) => void; lookThrough?: () => void; freeTo?: (pos: number[], target: number[]) => void
   snapshot?: (id: string) => Promise<Blob | null>                                                       // CW3: one object alone, for Prototype ▸
   handPreset?: (id: string, side: 'r' | 'l', preset: HandPreset) => Record<string, number[]> | null
   fingerJoint?: (bone: string) => { side: 'r' | 'l'; finger: 'thumb' | 'index' | 'middle' | 'ring' | 'pinky'; k: number } | null } = {}   // D240   // CA1: the mounted viewport's Detailed figures
@@ -113,7 +113,7 @@ async function paintSelected(face: BlockFace | null): Promise<void> {
   const paint = runnable(kept, caps?.models?.[kept.model_id ?? defaultModel('inpaint', caps) ?? ''])
   try {
     await st().flush()                                                                                  // the server reads the block as the page shows it
-    const jobs = await queuePaint(doc.id, o, faces, paint)
+    const jobs = await queuePaint(doc.id, doc.objects, o, faces, paint)
     if (st().current?.id !== doc.id) return                                                             // another scene opened meanwhile: the pictures are in the Bin
     st().apply((d) => ({ ...d, objects: d.objects.map((x) => (x.id === o.id ? { ...x, surfaces: marked(x.surfaces ?? {}, jobs) } : x)) }), 'Paint faces')
   } catch (e) { useSession.getState().toast(`Paint ${o.name}: ${(e as { detail?: string }).detail ?? e}`, 'error') }
@@ -123,7 +123,7 @@ const pickedThings = (): StageObject[] => picked().map((id) => st().object(id)).
 /** PW3: the one place's set picked, and the rest. */
 const placeAndOthers = () => { const all = pickedThings(), set = all.find((o) => placeOf(o)); return { set, others: all.filter((o) => o !== set) } }
 
-/** PW2b: the cast itself — the camera picked (else the active one), the blocks as they stand now, one undo step for their new faces. */
+/** PW2b, D283: the cast itself — the camera picked (else the active one), the things as they stand now, one undo step for what they show. */
 async function castPicked(ids: string[], assetId: string): Promise<void> {
   const doc = st().current
   if (!doc) return
@@ -131,7 +131,9 @@ async function castPicked(ids: string[], assetId: string): Promise<void> {
   const cam = doc.cameras.find((c) => c.id === (pr.camera ?? doc.active_camera)) ?? doc.cameras[0]
   const blocks = ids.map((id) => doc.objects.find((o) => o.id === id)).filter((o): o is NonNullable<typeof o> => !!o)
   try {
-    const next = await castOnto(doc.id, blocks, assetId, cam, { reach: pr.reach, texel: pr.texel, lit: pr.lit })
+    await st().flush()                                                                                  // the server reads the things as the page shows them
+    const next = await castOnto(doc.id, doc.objects, blocks, assetId, cam, pr, viewport.drawnModel)
+    if (st().current?.id !== doc.id) return                                                             // another scene opened meanwhile: the bakes are in the Bin
     if (Object.keys(next).length) st().apply((d) => ({ ...d, objects: d.objects.map((o) => (next[o.id] ? { ...o, surfaces: next[o.id] } : o)) }), 'Cast a picture')
   } catch (e) { useSession.getState().toast(`Cast a picture: ${(e as { detail?: string }).detail ?? e}`, 'error') }
 }
@@ -223,14 +225,14 @@ registerCommands([
   { id: 'stage.arrange.distribute', scope: 'stage', label: 'Distribute', icon: AlignHorizontalSpaceAround, placement: ['toolbar', 'inspector', 'context'], when: () => picked().length > 1,
     hint: "the things picked spread along one axis in their order — evenly between the first and the last, or at a gap (Properties' Arrange)",
     run: () => { const a = useArrange.getState(); st().placeAll(distributed(pickedPlaced(), a.axis, a.gap), 'Distribute') } },
-  // PW2b (D273): a Bin picture cast from a camera onto the picked blocks' faces and baked into them — its settings in Properties' Project fold
+  // PW2b (D273), D283: a Bin picture cast from a camera onto the picked blocks, grounds and 3D models and baked into them — its settings in Properties' Project fold
   { id: 'stage.surface.project', scope: 'stage', label: 'Cast a picture onto it…', icon: Projector, placement: ['inspector', 'context'],
-    hint: "pick a picture in the Bin: it is cast from the camera (Properties' Project fold: which camera, which faces, the texel, lit) onto the picked blocks' faces and baked in — no GPU",
-    when: () => picked().some((id) => { const o = st().object(id); return o?.kind === 'prop' && !o.ground }) && !!st().current?.cameras.length,
+    hint: "pick a picture in the Bin: it is cast from the camera onto the picked blocks, grounds and 3D models and baked in, along their shape (every setting in Properties' Project fold) — no GPU",
+    when: () => picked().some((id) => takesCast(st().object(id))) && !!st().current?.cameras.length,
     run: () => {
-      const blocks = picked().map((id) => st().object(id)).filter((o): o is NonNullable<typeof o> => o?.kind === 'prop' && !o.ground)
-      const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} blocks`
-      askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto the faces and baked in')
+      const blocks = picked().map((id) => st().object(id)).filter((o): o is NonNullable<typeof o> => takesCast(o))
+      const names = blocks.length === 1 ? blocks[0].name : `${blocks.length} things`
+      askPicture(`Cast onto ${names}`, (assetId) => void castPicked(blocks.map((b) => b.id), assetId), 'it is cast from the camera onto them and baked in')
     } },
   // PW4 (D276): ground, sky, and things scattered — no GPU
   { id: 'stage.add.ground', scope: 'stage', label: 'Add ground', icon: Mountain, placement: ['panel', 'context'], when: hasStage, run: () => { st().addGround() },

@@ -21256,3 +21256,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   canvas that drew it is gone, and used again. Shown in a browser test of its own. Not mended yet: what T4 turns up waits for the author, as agreed. In `.docs/current/05-open.md`.
 - Vitest 1139, types, lint and audits clean; nothing the app loads was changed.
 - Next: the author's six keyframes and their eye on the eight sheets. Nothing of wave 2 before that.
+
+## 2026-12-29 10:06 — The author judged the trial's eight sheets: the clay in its own colours goes into the cast (D293)
+
+- The author looked at the eight blind sheets (T2, run 2026-12-28) and named every fault by letter; the key was opened afterwards. Somebody twice, by way: A in 1, 3, 5, 6 · B in 5, 8 · C none · Ck in 5 · D none · E in 1, 3, 5, 8. The same eleven
+  pictures the agent had counted, and no others.
+- Other faults named: 2 Ck shelves outside the window (minor) · 3 D her hair through the coat · 3 B and E her left side missing · 4 B and E a lamp in mid-air · 7 A and C the people far too small, on the desk. In no picture did somebody look like
+  another person ("the characters are consistent").
+- **C and D meet the mark** set before the run (8 of 8 the right people in the right places, at least 6 of 8 the same person). Read strictly, C's people on the desk in 7 make it 7 of 8; D is 8 of 8 either way, and the decision is the same: clay
+  assets become part of the cast, waves 3 and 4 keep their order, no LoRA training now. E's side and lamp were already in B's picture.
+- Why the desk: only A and C used the basis picture of the bookshop, taken from another height and distance than the keyframe's camera; the clay had no room to say how large it is. The place as a clay set (D283) may answer that. Not tried.
+- The author's idea that a double shows by two very different sizes, checked on the faces already found, no new picture: more than 2.5 times as tall finds 3 of 11 doubles; more faces than people asked for finds 8 of 11; each with the same one false
+  alarm (6 D). A note for later, never a mend by itself.
+- Documents only: no code, no model, no graphics job. Next: the author's six keyframes; nothing of wave 2 before that.

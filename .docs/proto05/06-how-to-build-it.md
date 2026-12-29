@@ -58,6 +58,9 @@ Five trials, one at a time on the card, on copies, each with its pass mark writt
 | **T1** | Can the figures of a finished picture be read into poses? | **SAM 3D Body.** ComfyUI v0.39.0, which loom2 has, already holds the nodes. The weights are about 2.8 GB (2.0 GB in 8-bit). On 12 pictures: one person, two, sitting, from behind, cut by the frame, small in a wide view | visible joints within 5 % of the figure's height on at least 9 of 12, under a minute each, no fault on the card | posing by hand over the picture, as planned anyway | at the start of wave 3 |
 | **T5** | Does a clip follow from one arrangement to the next? | two keyframes, 5 s, on the clay's depth, with and without the pictures as keys | both keyframes reached, one body throughout | the keyframes alone, or more of them | in wave 4 |
 
+**T2 passed, 2026-12-29, for two of its ways** (D293): FLUX.2 dev shown the clay in its own colours, as a guide (C) or refined (D). Both had the right people in the right places in 8 of 8, and to the author's eye nobody looked like somebody else.
+Basis pictures alone (A) had somebody twice in 4 of 8. So clay assets are part of the cast, and no LoRA is needed now. [10](10-the-trial.md) has the rest.
+
 **T4 passed, 2026-12-29: both can be live in one window.** A 1920 × 1080 picture with ten layers on the left, the clay of two people and a pump on the right, on the author's 4K screen:
 
 | | Mark | Measured |
@@ -90,8 +93,8 @@ Each ends with something the author makes with it. Nothing old is removed before
 | Wave | What | Done when the author has |
 | --- | --- | --- |
 | **1 · The storyboard** | Sketches, Board, *Keep*, framing, the editor, the making bar with basis pictures added by hand, the Bin, the menu bar, bringing pictures in, PDF, the list of all models, licences taken as accepted. T2 beside it, T4 | made many sketches and kept a board of six keyframes of their own |
-| **2 · The cast** | clicking things, *Add to the cast*, the basis, the look, *Side by side*, *Redo in the picked keyframes*. As much clay in it as T2 calls for | changed a coat and had six keyframes agree |
-| **3 · The clay** | bodies, models and sets out of the cast, arrangements, the clay in its own colours as a guide, a keyframe cast on its place, basis pictures from any side. T1 | made a keyframe from behind or above that agrees with the others |
+| **2 · The cast** | clicking things, *Add to the cast*, the basis, the look, *Side by side*, *Redo in the picked keyframes*. From T2: a member of the cast can hold a clay asset beside its basis pictures, and the making bar can take the clay in its own colours (C and D) | changed a coat and had six keyframes agree |
+| **3 · The clay** | bodies, models and sets out of the cast, arrangements made in the room itself, a keyframe cast on its place, basis pictures from any side. T1 | made a keyframe from behind or above that agrees with the others |
 | **4 · The shot, moving** | one timeline; first *From the keyframes* without any clay, then the clay's movement; *Open as a graph*. T5 | made a first shot from two keyframes |
 | **5 · The shot, finished** | finishing, frame fixes, voices, lip-sync, colour, several shots in one pass, *Layered* | finished that shot without leaving the room |
 | **6 · The episode** | the board's track, fill from the board, today's cut | watched the whole board, one shot of it moving |
@@ -99,12 +102,12 @@ Each ends with something the author makes with it. Nothing old is removed before
 
 **Where it stands (2026-12-28).** Wave 1 is built, beside today's version: *New version* in the top bar opens it, *File › Back to today's loom2* goes back. The Shot and Episode rooms say
 that they are not built and lead to today's places. It is used on the same project as today's version; the copy of an older project (§2) comes with the wave that turns shots into keyframes.
-T2 has run ([10](10-the-trial.md), to be read after the sheets are judged) and waits for the author's eye.
+T2 has run and is judged ([10](10-the-trial.md)). What is still owed before wave 2 is the author's six keyframes.
 
 **The stop after wave 1 matters most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes before the other waves are built.
 
-**Waves 3 and 4 can change places.** From the keyframes to a clip needs no clay. If T2 shows that basis pictures alone keep the storyboard together, the first moving shot comes before the clay.
+**Waves 3 and 4 keep their order.** They could have changed places if basis pictures alone had kept the storyboard together. T2 says they do not. From the keyframes to a clip still needs no clay.
 
 ## 5. Risks
 
@@ -113,8 +116,8 @@ keyframes. If they still get lost, the plan changes before the other waves are b
 | It becomes one more reshuffle | the keyframe is new, not only the rooms; wave 1 is tried before wave 2 is built |
 | Two interfaces to keep alive for a while | today's gets repairs only, no new features. The server serves both |
 | The new version grows the same thicket | the seven rules in [03 §1](03-the-rooms.md), two of them as tests: ten entries in a right-click menu, no retired words |
-| No way keeps both who and where | T2 is first, so it is known before the cast is built. The two-step way (E in [09 §4](09-consistency.md)) uses only what works today |
-| Faithful pictures are slow (2½ to 4 minutes) | quick models for sketches; one coloured clay picture in place of six basis pictures, if T2 supports it; several keyframes queued together |
+| No way keeps both who and where | answered by T2 for two people, one place and one prop: C and D do. More people were not tried |
+| Faithful pictures are slow (5 to 6½ minutes in T2, up to 10) | quick models for sketches; fewer basis pictures beside the coloured clay, which was not tried yet; several keyframes queued together |
 | Reading figures fails on this card | nothing depends on it |
 | A timeline with everything on it is as crowded as five tabs | empty tracks are not drawn, groups fold, tools follow what is shown |
 | Features the author misses | [05](05-features-left-out.md) is the list to go through; today's version still has them |

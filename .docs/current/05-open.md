@@ -4,10 +4,12 @@ As of 2026-12-29, after wave 1 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D292): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D293): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
-1. **The author makes six keyframes of their own** in the Storyboard room (*New version* in the top bar). Wave 1 is built; nothing of wave 2 is begun before this, because the answer can change the plan.
-2. **The author's eye on the trial's eight sheets** ([09 §6](../proto05/09-consistency.md)): are the right people in the right places, and are they the same people in the same clothes? The numbers wait in [10](../proto05/10-the-trial.md), to be read afterwards. It decides how the cast is built and which wave comes third.
+**The author makes six keyframes of their own** in the Storyboard room (*New version* in the top bar). Wave 1 is built; nothing of wave 2 is begun before this, because the answer can change the plan.
+
+The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 ([10](../proto05/10-the-trial.md)). Not tried
+yet, and worth a small trial before one way is made the default: the same with the place as a clay set.
 
 T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in one window ([06 §3](../proto05/06-how-to-build-it.md)).
 

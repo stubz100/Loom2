@@ -55,7 +55,7 @@ Words as in the [dictionary](08-dictionary.md). What has no row here is in [05](
 | The look: styles with samples, default style | World › Look | as is, plus a grade over the board | 2 |
 | *Used in shots* | World | changed: *Side by side* | 2 |
 | Standing-pose pictures (front, back, side) | World › Make | as is, offered when a 3D body is wanted | 3 |
-| LoRA training from a character's pictures | the server only (its door went with D157) | the door comes back, **if T2 shows it is needed** (BQ9) | after T2 |
+| LoRA training from a character's pictures | the server only (its door went with D157) | put off: T2 shows it is not needed now (BQ9, D293) | – |
 | Body fitted from the picture; 3D shell; skeleton, hands and feet corrected; weights, cut, clean, smooth | World › Clay | as is: *3D body* of a character | 3 |
 | Pose library, poses saved for a character | Clay, World | as is | 3 |
 | Mouth shapes | World | as is | 5 |
@@ -148,7 +148,7 @@ Words as in the [dictionary](08-dictionary.md). What has no row here is in [05](
 | N6 | The board as PDF or picture pages; speech balloons | the text tool | 1–2 |
 | N7 | Click something in the picture and pick what to do with it; *Add to the cast* from it; *Make this one Joe* | SAM 3, smart select, cut-out tools, the character records | 2 |
 | N8 | Which member, in which version, from which basis pictures, where in the picture: kept for every keyframe. On it: *Side by side*, *Made with an older one*, *Redo in the picked keyframes* | records written at making (lineage), fill with references | 2 |
-| N9 | The clay in its own colours as a guide and as a source of basis pictures ([09 §4](09-consistency.md)) | made for the trial T2 (2026-12-28): each body's own picture on it, lit as the clay is | 3 |
+| N9 | The clay in its own colours as a guide and as a source of basis pictures ([09 §4](09-consistency.md)) | made for the trial T2 (2026-12-28): each body's own picture on it, lit as the clay is. In the making bar with the cast (D293) | 2, 3 |
 | N10 | The clay on the keyframe's own frame, laid over the picture | the 3D engine beside the editor's canvas | 3 |
 | N11 | The arrangements of two keyframes become keys of the movement | shot keys, the other way round | 4 |
 | N12 | One timeline from keyframes to frame fixes | three timelines there are | 4–5 |

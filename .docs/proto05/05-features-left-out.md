@@ -41,7 +41,7 @@ The Flow is settled by the author (BQ2). The author has not objected to the othe
 | Feature | Why later | Until then |
 | --- | --- | --- |
 | Crowds as scattered figures | rare; scattering things stays | figures placed one by one |
-| LoRA training | the trial T2 says whether it is needed (BQ9) | LoRA files can be used |
+| LoRA training | the trial T2 shows it is not needed now (BQ9, D293) | LoRA files can be used |
 | Kits: ready sets of things | put off by the author (D273) | – |
 | Detached windows, sizes of tiles, page of keyboard maps | comfort | – |
 

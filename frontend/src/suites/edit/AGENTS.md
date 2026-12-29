@@ -94,7 +94,12 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
     ≠ 1 (zoom × dpr) a blend mode drew a shifted ghost of the backdrop on screen (`compareWithExact` renders at document size and
     cannot see it — check on the stage, headed). On WebGL2 Pixi skips every `blendRequired` filter without a back buffer, so blend
     modes and adjustments drew as Normal. Open on WebGL2 (the fallback): `cmpdiag` fails 38 cases — semi-transparent results come
-    back premultiplied, and the view sticks after an invert with a feathered mask.
+    back premultiplied, and the view sticks after an invert with a feathered mask. And since 2026-12-29 it is known that no adjustment or
+    filter layer draws there at all: the shader's `uint` noise does not compile without `#version 300 es`. A browser scenario (WebGL2 on the
+    processor) can therefore not judge their colours; `edit_headed_check.py adjback` does.
+18. **What Pixi made belongs to one canvas (2026-12-29).** Leaving the editor, or switching its renderer, destroys the `Application` and every
+    filter its blend-mode pipe made. A module that outlives the canvas keeps numbers and tables, never the filter: `adjustFilters.ts` holds the
+    living ones in a set that each leaves in its own `destroy()`. Updating a destroyed one throws, and the editor could not be shown.
 
 ## Renderer selection
 

@@ -257,10 +257,13 @@ export function channelMap(type: string, p: Record<string, unknown>): (x: number
 }
 
 // ---- registry ---------------------------------------------------------------------------------------------
-interface AdjState { name: string; type: string; kind: 'adjustment' | 'filter'; p: Float32Array[]; lut: BufferImageSource; lutData: Uint8Array; filter: AdjFilter | null }
+interface AdjState { name: string; type: string; kind: 'adjustment' | 'filter'; p: Float32Array[]; lut: BufferImageSource; lutData: Uint8Array; filters: Set<AdjFilter> }
 const STATES = new Map<string, AdjState>()
 
+/** One canvas's filter for an adjustment. The canvas makes it when it first draws the layer and destroys it when it goes; the adjustment's
+ *  numbers and table (AdjState) stay for the next canvas, so a filter that goes has to be forgotten here — updating a destroyed one throws. */
 class AdjFilter extends Filter {
+  private readonly st: AdjState
   constructor(st: AdjState) {
     const [glMain, wgMain] = mains(st.type, st.kind)
     const wgsl = WGSL.replace('{BLEND}', BLEND_WGSL).replace('{MAIN}', wgMain)
@@ -275,8 +278,10 @@ class AdjFilter extends Filter {
       },
     })
     this.blendMode = 'none'
-    st.filter = this
+    this.st = st
+    st.filters.add(this)
   }
+  override destroy(destroyPrograms?: boolean): void { this.st.filters.delete(this); super.destroy(destroyPrograms) }
   touch(): void { (this.resources.adjUniforms as { update: () => void }).update() }
 }
 
@@ -296,7 +301,7 @@ export function ensureAdjustment(n: Node): string {
   if (!st) {
     const lutData = new Uint8Array(256 * 4)
     const lut = new BufferImageSource({ resource: lutData, width: 256, height: 1, format: 'rgba8unorm', alphaMode: 'no-premultiply-alpha', scaleMode: 'nearest' })
-    st = { name, type, kind, p: [new Float32Array(4), new Float32Array(4), new Float32Array(4), new Float32Array(4)], lut, lutData, filter: null }
+    st = { name, type, kind, p: [new Float32Array(4), new Float32Array(4), new Float32Array(4), new Float32Array(4)], lut, lutData, filters: new Set() }
     STATES.set(name, st)
     const state = st
     extensions.add({ name, type: ExtensionType.BlendMode, ref: class extends AdjFilter { constructor() { super(state) } } })
@@ -326,6 +331,6 @@ export function ensureAdjustment(n: Node): string {
       if (type === 'sharpen') p1.set([num(p, 'amount', 100) / 100, num(p, 'threshold', 0) / 255])
     }
   }
-  st.filter?.touch()
+  for (const f of st.filters) f.touch()
   return name
 }

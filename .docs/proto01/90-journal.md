@@ -21269,3 +21269,15 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - The author's idea that a double shows by two very different sizes, checked on the faces already found, no new picture: more than 2.5 times as tall finds 3 of 11 doubles; more faces than people asked for finds 8 of 11; each with the same one false
   alarm (6 D). A note for later, never a mend by itself.
 - Documents only: no code, no model, no graphics job. Next: the author's six keyframes; nothing of wave 2 before that.
+
+## 2026-12-29 10:36 — A picture with an adjustment layer can be left and come back to; WebGL2 found not to draw such layers
+
+- The crash T4 found (01:13), mended on the author's word. `adjustFilters.ts` kept one filter per adjustment for good, but Pixi destroys a canvas's filters with the canvas, and the next canvas updated the dead one. The adjustment now holds the
+  living filters in a set and each leaves it in its own `destroy()`, so two canvases at once are right too. Its numbers and table stay for the next canvas. It also came when the renderer was switched with the strip's badge.
+- Tests, each seen to fail on the old code with the crash's own error: two unit tests, and two browser scenarios (today's version left for the Bin; the Storyboard room), three times each after the fix.
+- `edit_headed_check.py adjback`, new, in a visible window on the graphics card (WebGPU): curves, brightness, hue and a blur, left for the Bin and come back to twice. The screen's colours the same to the last value, a change made afterwards
+  drawn as before leaving, the preview the exact flatten (p99 2, at most 4).
+- **Found on the way:** with WebGL2 no adjustment or filter layer is drawn, and has not been since the first day of that shader (2026-10-06): it uses `uint` for the noise and does not say `#version 300 es`, so it is compiled for an older language and
+  refused. The same check with `renderer=webgl` fails on the colours only. Saved pictures come from the server and are not touched by it. October's *adjscreen passes on WebGL2* passed because nothing was drawn. Written into `05-open.md`; the
+  author said go.
+- Offline 1320, Vitest 1141, browser 171 of 171, first run; build, lint, audits and CSP clean. The API was not touched. No model ran.

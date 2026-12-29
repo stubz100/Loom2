@@ -8871,6 +8871,58 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await expect(page.locator('.st-board')).toBeVisible()
 })
 
+/** Two adjustment layers over the open picture, one drawn from its table and one from its numbers: `leave` and `back` keep the editor and both
+ *  layers, and they still take a change. A filter goes with the canvas that drew it (found by T4, 2026-12-29). The colours are looked at by
+ *  scripts/edit_headed_check.py adjback: the browser scenarios draw with WebGL2, which does not draw adjustment layers (.docs/current/05-open.md). */
+async function adjustedAndBack(page: import('@playwright/test').Page, leave: () => Promise<void>, back: () => Promise<void>): Promise<void> {
+  type Ed = { getState: () => { extractor: (() => HTMLCanvasElement | null) | null; addLayer: (k: string, extra?: Record<string, unknown>) => unknown; updateNode: (id: string, p: Record<string, unknown>) => void; doc: { layers: { id: string; type?: string; params?: Record<string, number> }[] } | null } }
+  const drawn = () => page.evaluate(() => !!(window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.())      // the scene built and drawn once, into a picture of its own
+  const layers = () => page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc!.layers.map((n) => [n.type, n.params?.brightness ?? n.params?.hue]))
+  const turn = (brightness: number, hue: number) => page.evaluate(([b, h]) => {
+    const s = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState()
+    s.updateNode(s.doc!.layers.find((n) => n.type === 'brightness_contrast')!.id, { params: { brightness: b, contrast: 0 } })
+    s.updateNode(s.doc!.layers.find((n) => n.type === 'hue_saturation')!.id, { params: { hue: h, saturation: 60, lightness: 0 } })
+  }, [brightness, hue] as const)
+  await expect.poll(drawn, { timeout: 30_000 }).toBe(true)
+  await page.evaluate(() => {
+    const s = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState()
+    s.addLayer('adjustment', { type: 'brightness_contrast', params: { brightness: -20, contrast: 0 } })
+    s.addLayer('adjustment', { type: 'hue_saturation', params: { hue: 200, saturation: 60, lightness: 0 } })
+  })
+  await expect.poll(drawn).toBe(true)
+  for (let i = 1; i <= 2; i++) {
+    await leave()
+    await expect(page.locator('.edit-canvas canvas')).toHaveCount(0)
+    await back()
+    await expect(page.locator('.edit-canvas canvas')).toBeVisible()
+    await expect.poll(drawn).toBe(true)
+    await turn(10 * i, 40 * i)
+    await expect.poll(drawn).toBe(true)
+    expect(await layers()).toEqual([['hue_saturation', 40 * i], ['brightness_contrast', 10 * i], [undefined, undefined]])
+    await expect(page.getByText('could not be shown')).toHaveCount(0)
+  }
+}
+
+test('a picture with adjustment layers, left for another place and come back to, opens again and takes a change; so does it after the renderer is switched', async ({ page }) => {
+  await openShell(page, 'world', { suite: 'edit', tool: 'brush', asset: await freePicture('adj') })
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  const tab = (id: string) => page.locator(`nav.tabs button.tab[data-layer="${id}"]`).click()
+  await adjustedAndBack(page, () => tab('bin'), () => tab('edit'))
+  type Ed = { getState: () => { setRendererPref: (p: string) => void; extractor: (() => HTMLCanvasElement | null) | null } }
+  await page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().setRendererPref('webgl'))     // the badge in the strip: a new canvas for the same picture
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.())).toBe(true)
+  await expect(page.locator('.edit-canvas canvas')).toBeVisible()
+  await expect(page.getByText('could not be shown')).toHaveCount(0)
+})
+
+test('proto05: a picture with adjustment layers in the Storyboard room, left for the Bin and come back to', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await page.locator(`.st-sketch[data-id="${a}"]`).dblclick()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  const room = (name: string) => page.locator('.st-rooms button', { hasText: name }).click()
+  await adjustedAndBack(page, () => room('Bin'), () => room('Storyboard'))
+})
+
 test('proto05: a picture made from words and a basis lands on the Sketches; every setting is behind one fold', async ({ page }) => {
   const [a] = await studio(page, 1)
   await contextChoose(page, page.locator(`.st-sketch[data-id="${a}"]`), 'Change by words')

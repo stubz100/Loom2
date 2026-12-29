@@ -17,9 +17,12 @@ T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in 
 
 ## A fault to mend
 
-**Coming back to a picture with an adjustment layer crashes the editor**, in today's version and in the new one: *Edit could not be shown*. Open such a picture, go to another place, come back. Found by T4 on
-2026-12-29, seen again in a test of its own. `adjustFilters.ts` keeps each adjustment's filter for good, but the filter is destroyed with the canvas that drew it, and the next canvas uses the dead one. Mending it is
-small: forget the filter when it is destroyed, with a browser scenario that leaves and comes back. It waits for the author's word.
+**With the WebGL2 renderer, adjustment and filter layers are not drawn.** The picture on the screen looks as if they were not there; the saved picture is right, because the server makes it. loom2 uses WebGPU where it can, as Edge does on
+the author's machine, and WebGL2 only when WebGPU draws nothing or when it is picked with the badge in the strip. The shader counts in whole numbers for its noise, and Pixi compiles it for an older shader language that has none
+(`'uint' : syntax error`). Found and seen on the author's card on 2026-12-29, while the crash below was mended. A first step is small, saying in `adjustFilters.ts` which shader language it is. Whether that is all is not known: an
+older note counts 38 comparisons that differ with WebGL2 (`frontend/src/suites/edit/AGENTS.md`, 17). Once it draws, the browser scenarios can look at the colours too. The author said go on 2026-12-29; it is next.
+
+Mended on 2026-12-29: the crash when a picture with an adjustment layer was left and come back to.
 
 ## Small things owed
 

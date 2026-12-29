@@ -43,6 +43,8 @@ editor's stage. This script drives a headed Edge — the same Chromium as WebVie
   pip                D121 (AW4): the active camera's picture-in-picture at Animate · Clay — the viewport's frame time with and without
                      it on a busy stage (a room, three figures, a stand-in; CPU and GPU, a pixel read-back per frame), and the PiP's
                      picture following a figure moved on the stage
+  adjback            a picture with adjustment and filter layers, left for the Bin and come back to twice: the same colours on the screen, a
+                     change after coming back drawn, the preview still the exact flatten
   tour               runs every Edit command (tools, view, layers, masks, selection, transform, brush, files) through
                      the dev command hook with a document open, checks the resulting state, answers the in-app
                      dialogs, and reports any page exception or crash overlay per step
@@ -51,7 +53,7 @@ Needs the orchestrator venv (PIL, websockets) and the frontend dev server on 142
 `npx vite --host 127.0.0.1 --port 1420 --strictPort`). Starts its own orchestrator (port 8769, temp state) and closes
 everything afterwards. Env: EXTRA="&renderer=webgl" (or "&probe=0") appends dev deep-link flags; OUT= output folder.
 
-    orchestrator/.venv/Scripts/python.exe scripts/edit_headed_check.py [render|paint|kit|layers|props|transform|smartsel|heal|masks|tour|cmpdiag|grid|brush|selection|psd|animate|perf|pip|text]
+    orchestrator/.venv/Scripts/python.exe scripts/edit_headed_check.py [render|paint|kit|layers|props|transform|smartsel|heal|masks|tour|cmpdiag|grid|brush|selection|psd|animate|perf|pip|adjback|text]
 """
 from __future__ import annotations
 
@@ -2340,6 +2342,56 @@ def main() -> int:
             time.sleep(0.5)
             b1 = black_rows("after-compare")
             check(b0 == 0 and b1 == 0, f"an adjustment layer fills the document on screen, before and after a compare (black rows {b0}, {b1})")
+        elif mode == "adjback":
+            # a picture with adjustment and filter layers, left for the Bin and come back to twice (found by T4, 2026-12-29: the editor could
+            # not be shown): the same colours on the screen as before, a change after coming back is drawn, and the preview is the exact flatten
+            S = STORE
+            import numpy as np
+            def look(name: str) -> "np.ndarray":
+                time.sleep(0.8)
+                z, px, py, w, h = (cdp.eval(f"{S}.{k}") for k in ("zoom", "pan.x", "pan.y", "doc.w", "doc.h"))
+                a = np.asarray(cdp.shot(OUT / f"adjback{tag}-{name}.png")).astype(int)[..., :3]
+                x0, x1, y0, y1 = (int(v * dpr) for v in (canvas["x"] + px + w * z * 0.1, canvas["x"] + px + w * z * 0.9, canvas["y"] + py + h * z * 0.1, canvas["y"] + py + h * z * 0.9))
+                return a[y0:y1, x0:x1]                                       # the picture's inside, not the brush's ring at its edge
+            def tab(layer: str) -> None:
+                cdp.eval(f"document.querySelector('nav.tabs button.tab[data-layer=\"{layer}\"]').click(); 1")
+            def turn(brightness: int, hue: int) -> None:
+                cdp.eval(f"(() => {{ const s = {S}; const of = (t) => s.doc.layers.find((n) => n.type === t).id; s.updateNode(of('brightness_contrast'), {{ params: {{ brightness: {brightness}, contrast: 0 }} }}); s.updateNode(of('hue_saturation'), {{ params: {{ hue: {hue}, saturation: 40, lightness: 0 }} }}); return 1 }})()")
+            plain = look("plain")
+            for layer in ("('adjustment', { type: 'curves', params: { rgb: [[0, 0], [120, 160], [255, 255]], interp: 'spline' } })", "('adjustment', { type: 'brightness_contrast', params: { brightness: 0, contrast: 0 } })",
+                          "('adjustment', { type: 'hue_saturation', params: { hue: 0, saturation: 40, lightness: 0 } })", "('filter', { type: 'gaussian_blur', params: { radius: 6 }, opacity: 0.5 })"):
+                cdp.eval(f"{S}.addLayer{layer}; 1")
+            turn(-20, 140)
+            other = look("other")
+            turn(15, 40)
+            left = look("left")
+            far = lambda a, b: float(np.abs(a - b).mean())
+            check(far(left, plain) > 5 and far(left, other) > 5, f"the layers are drawn, and a change of them too (mean difference {far(left, plain):.1f} from the plain picture, {far(left, other):.1f} between two settings)")
+            for i in (1, 2):
+                tab("bin"); time.sleep(1.0)
+                check(cdp.eval("document.querySelectorAll('.edit-canvas canvas').length") == 0, f"round {i}: the editor is left")
+                tab("edit")
+                t0 = time.time()
+                while time.time() - t0 < 15 and not cdp.eval(f"!!document.querySelector('.edit-canvas canvas') && !!{S}.extractor"):
+                    time.sleep(0.2)
+                back = cdp.eval("!!document.querySelector('.edit-canvas canvas') && !document.body.innerText.includes('could not be shown')")
+                check(bool(back), f"round {i}: the editor is back")
+                if not back:
+                    break
+                again = look(f"back{i}")
+                check(again.shape == left.shape and far(again, left) < 0.5, f"round {i}: the same colours as before leaving (mean difference {far(again, left) if again.shape == left.shape else 'another size'})")
+                turn(-20, 140)
+                d = far(look(f"change{i}"), other)
+                check(d < 0.5, f"round {i}: a change after coming back is drawn as it was before leaving (mean difference {d:.2f})")
+                turn(15, 40)
+            cdp.eval(f"window.__c = 0; {S}.compareWithExact().then(() => {{ window.__c = 1 }}); 1")
+            t0 = time.time()
+            while time.time() - t0 < 40 and not cdp.eval("window.__c"):
+                time.sleep(0.3)
+            p99 = cdp.eval(f"{S}.lastCompare && {S}.lastCompare.rgb_p99")
+            check(p99 is not None and p99 <= 4, f"the preview is the exact flatten after it all (p99 {p99}, at most 4)")
+            errs = cdp.page_errors()
+            check(not errs, "no page errors" + "".join("\n       " + x for x in errs))
         elif mode == "aipanel":
             # the AI panel fits its column: for each operation (and Inpaint's modes) nothing reaches past the panel's right edge, no
             # control is squeezed below its content, and the body scrolls vertically instead of spilling (the author's report 2026-10-11)

@@ -87,7 +87,7 @@ The author's idea: a double can be told by two people of very different, impossi
 | there are more faces than people asked for | 8 of 11 | 1 (D in 6) |
 
 Sizes tell which of the two is the wrong one, but most doubles are as large as the original. Counting finds more of them. The three it missed (Ck in 5, B and E in 8) hide one of the faces; counting whole figures may find those, which was not
-tried. Whatever it becomes, it is a note beside the picture, never a mend by itself (D269).
+tried here. (It was on the same day, with step 2e: all 11, and none named wrongly, [11](11-the-cast.md).) Whatever it becomes, it is a note beside the picture, never a mend by itself (D269).
 
 ## 4. Time and basis pictures
 

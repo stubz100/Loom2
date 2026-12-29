@@ -25,11 +25,11 @@ from PIL import Image
 from .. import native, panorama
 from ..documents import RasterLayer
 from ..edit_ai import RegionPlan, crop_inputs, dilate, layer_plan, outpaint_inputs, outpaint_plan, plan_region, whole_plan
-from ..recipes import I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
+from ..recipes import inpaint_model_id, I2I, I2V, T2I, TTS, EnhanceWords, AssembleFinal, CompRender, FramesOpen, FramesWords, FilmClip, ImageToMesh, FrameSides, ImageToSet, Panorama, Inpaint, Instruct, Keypoints, LayerPass, MatteSequence, Reangle, Render, Segment, StageShot, Upscale, reangle_method, reangle_model_id, stage_model_id, warm_group, TrainLora
 from ..models import registry
 from ..roster import Roster
 from .graphs import STAGE_DRAFT_PX, STAGE_GUEST_REF_STEP_S  # D186: a guest model's stage estimate
-from .graphs import (kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
+from .graphs import (inpaint_words, kept_refs, panorama_params, panorama_refs, CompileError, Compiled, compile_recipe, doc_estimate_seconds, effective_params, estimate_i2v_seconds, estimate_seconds,
                      estimate_vram_gb, i2v_params, reangle_prompt, recipe_weights, stage_binds, stage_bindings, stage_pass_for, stage_prompt, stage_refs)
 
 if TYPE_CHECKING:
@@ -250,10 +250,12 @@ def plan(recipe: AnyRecipe, variant: str = "full", history: list[dict] | None = 
         keep = ("mode", "model_id", "source", "strength", "margin_pct", "min_size", "feather", "expand", "blend", "refine", "refine_model_id", "as_layer", "op", "max_size")
         params = {k: v for k, v in recipe.model_dump().items() if k in keep}
         if isinstance(recipe, (Inpaint, I2I)):                        # D152: the deck the model takes, and what it leaves out
-            spec = registry.get(recipe.model_id)
+            spec = registry.get(inpaint_model_id(recipe, variant) if isinstance(recipe, Inpaint) else recipe.model_id)   # the model that runs: Fill Hero takes ten
             kept = kept_refs(recipe, spec) if spec else []
             params |= {"refs": len(kept), "max_refs": (spec.inputs.refs_max if spec and spec.graph in registry.FLUX_GRAPHS else 0), "refs_dropped": max(0, len(recipe.refs) - len(kept))}
-        est = doc_estimate_seconds(recipe, variant)
+            if isinstance(recipe, Inpaint) and recipe.mentions and spec:
+                params["words"] = inpaint_words(recipe, spec)          # D295 (2e): the words with the names' pictures said, as the engine gets them
+        est = doc_estimate_seconds(recipe, variant, history)
     resolved = isinstance(recipe, (Reangle, StageShot))               # the model the method runs in this build, not the property's `full` answer
     return Plan(kind=recipe.kind, model_id=None if quick else str(params["model_id"]) if resolved else getattr(recipe, "model_id", None), engine=not quick,
                 warm_group=warm_group(recipe, variant), vram_gb=estimate_vram_gb(recipe, variant), estimate=est, params=params, needs=needs,
@@ -383,7 +385,7 @@ async def finalize(job: JobRecord, recipe: AnyRecipe, q: JobQueue) -> Submission
     refs = getattr(recipe, "refs", []) or []
     if isinstance(recipe, Panorama) and (spec := registry.get(recipe.model_id)):
         refs = panorama_refs(recipe, spec)                             # D279: the picture painted on first, when the author asked for it
-    elif isinstance(recipe, (T2I, Inpaint, I2I)) and (spec := registry.get(recipe.model_id)):
+    elif isinstance(recipe, (T2I, Inpaint, I2I)) and (spec := registry.get(inpaint_model_id(recipe, q.app.settings.variant) if isinstance(recipe, Inpaint) else recipe.model_id)):
         refs = kept_refs(recipe, spec)                                 # D73 / D152: references over the model's limit are not uploaded (preview says so)
     for ref in refs:
         key = ref.asset_id or ref.blob or ""

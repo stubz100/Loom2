@@ -13,8 +13,14 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
+from .. import redo
 from ..cast import CastStore, InPicture, basis_ids, box_of, cut_out, older, tile, words_of
 from ..catalogue import AssetRecord
+from ..models import registry
+from ..recipes import parse_recipe
+from ..redo import CastFind, CastRedo
+from ..schemas import Estimate, JobsSubmitted
+from ..origin import JobOrigin
 from ..storyboard import BoardStore, format_aspect
 from ..story import BasisPicture, Profile, ProfileClass, SheetColour, StaleProfile, StoryStore, VersionLocked
 from .deps import Svc
@@ -72,6 +78,15 @@ class WhoView(BaseModel):
     left: bool = False                             # older, and left as it is
 
 
+class RedoneView(BaseModel):
+    """A picture somebody was made again in, offered beside the one the keyframe shows."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    picture: str
+    who: str                                       # them, in that picture
+    version: str
+    revision: int                                  # the picture's record
+
+
 class KeyframeCast(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
     keyframe: str
@@ -79,7 +94,7 @@ class KeyframeCast(BaseModel):
     revision: int                                  # the picture's record
     who: list[WhoView]
     asked: dict[str, str]                          # a member → the version the keyframe asks for
-    redone: dict[str, list[str]]                   # a member → its sketches in which they were made again, the newest first
+    redone: dict[str, list[RedoneView]]            # a member → its sketches in which they were made again, the newest first
 
 
 class CastView(BaseModel):
@@ -147,6 +162,52 @@ class SayBody(BaseModel):
 class WhoPatch(BaseModel):
     version: str | None = None
     leave: bool | None = None                      # True: leave it as it is; False: mark it again
+    outline: Literal[False] | None = None          # False: *That is not them* — they are in it, but not there
+    offer: Literal[False] | None = None            # False: a redone one is no longer offered beside the old; it stays a sketch
+
+
+class RedoBody(BaseModel):
+    """Somebody painted again: in these keyframes, or (`document_id`) in the open picture, inside its selection."""
+    member: str
+    version: str | None = None                     # None: the one a keyframe asks for, else the one its picture shows
+    keyframes: list[str] = Field(default_factory=list, max_length=200)
+    document_id: str | None = None
+    picture: str | None = None                     # the open picture (with `document_id`)
+    without: list[str] = Field(default_factory=list)   # basis pictures left out this time
+    group_id: str | None = None                    # the page the new pictures go to (the Sketches, or an open pile)
+    settings: CastRedo = Field(default_factory=CastRedo)
+    find: CastFind = Field(default_factory=CastFind)   # how the new outline is looked for afterwards (`settings.look_after`)
+
+
+class RedoOne(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    keyframe: str | None
+    picture: str
+    version: str
+    why: str | None = None                         # why it cannot be made again now
+    basis: list[str] = Field(default_factory=list)
+    no_room: list[str] = Field(default_factory=list)
+    words: str = ""                                # what the model is told
+
+
+class RedoPlan(BaseModel):
+    """What a run would do, before it is started: the same as it will."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    model_id: str
+    max_refs: int
+    items: list[RedoOne]
+    estimate: Estimate | None = None               # of one picture
+
+
+class RedoStarted(JobsSubmitted):
+    left_out: list[RedoOne] = Field(default_factory=list)
+
+
+class FindBody(BaseModel):
+    """Somebody's outline looked for in these keyframes: by words where there is none, else inside the one there is."""
+    member: str
+    keyframes: list[str] = Field(..., min_length=1, max_length=200)
+    settings: CastFind = Field(default_factory=CastFind)
 
 
 def _store(svc) -> tuple[Any, Any, Any, CastStore, StoryStore]:
@@ -244,12 +305,13 @@ def _view(svc) -> CastView:
     for k in keyframes:
         rec = recs.get(k.picture)
         rev, who = r.who(rec, k.cast) if rec else (0, [])
-        redone: dict[str, list[str]] = {}
+        redone: dict[str, list[RedoneView]] = {}
         for s in k.sketches:
             if s in kept and (sr := recs.get(s)) is not None and sr.trashed_at is None:
-                for e in r.cast.of(sr).people:
-                    if e.redone_from == k.picture:
-                        redone.setdefault(e.member, []).append(s)
+                c = r.cast.of(sr)
+                for e in c.people:
+                    if e.redone_from == k.picture and e.member in r.profiles:
+                        redone.setdefault(e.member, []).append(RedoneView(picture=s, who=e.id, version=e.version, revision=c.revision))
         out.append(KeyframeCast(keyframe=k.id, picture=k.picture, revision=rev, who=who, asked=k.cast, redone=redone))
     return CastView(members=sorted((r.member(p) for p in r.profiles.values()), key=lambda m: m.name.casefold()), keyframes=out)
 
@@ -396,6 +458,10 @@ async def picture_who_patch(svc: Svc, aid: str, eid: str, body: WhoPatch, keyfra
         if body.leave is not None:
             asked = BoardStore(r.ws).keyframe(keyframe).cast.get(e.member) if keyframe else None
             return r.cast.change(rec, eid, {"left": older(e, p, asked, r.basis)[1] if body.leave else None}).revision
+        if body.outline is False:
+            return r.cast.set_outline(rec, eid, None).revision
+        if body.offer is False:
+            return r.cast.change(rec, eid, {"redone_from": None}).revision
         return r.cast.of(rec).revision
     _changed(svc, aid, await _do(work))
     return await picture_cast(svc, aid)
@@ -438,3 +504,121 @@ async def picture_who_outline(svc: Svc, aid: str, eid: str):
     m = await _do(work)
     return Response(content=m.tobytes(), media_type="application/octet-stream",
                     headers={"X-Loom-Width": str(m.shape[1]), "X-Loom-Height": str(m.shape[0]), "X-Loom-Channels": "1", "Cache-Control": "no-store"})
+
+
+# ---- 2e: painted again, and their outline looked for ------------------------------------------------------------------------------------------
+
+def _asked(svc, body: RedoBody, planning: bool = False) -> tuple[Any, list[tuple[redo.Asked, Any, Any, np.ndarray | None]]]:
+    """Every picture somebody is to be painted again in: what it gets, its version, its record and the outline."""
+    ws, cat, _, casts, store = _store(svc)
+    q, out = svc.require_project()[2], []
+    p, _ = _member(store, body.member, body.version)
+    if body.document_id:
+        rec = _picture(cat, body.picture or "")
+        od = svc.require_documents().get(body.document_id)
+        who = next((e for e in casts.of(rec).people if e.member == p.id), None)
+        v = _member(store, p.id, body.version)[1]
+        has = planning or (od.selection is not None and bool(od.selection.any()))   # a plan is asked while the author still draws: the editor knows what is picked
+        return p, [(redo.ask(q, p, v, rec, None, body.settings, body.without, has, who), v, rec, None)]
+    if not body.keyframes:
+        raise ValueError("pick keyframes first")
+    board = BoardStore(ws)
+    for kid in body.keyframes:
+        k = board.keyframe(kid)
+        rec = _picture(cat, k.picture)
+        mine = [e for e in casts.of(rec).people if e.member == p.id]
+        who = next((e for e in mine if e.box is not None), mine[0] if mine else None)
+        vid = body.version or k.cast.get(p.id) or (who.version if who else p.current)
+        v = next((x for x in p.versions if x.id == vid), None) or p.version()
+        mask = casts.outline(rec.id, who.id) if who is not None and who.box is not None else None
+        a = redo.ask(q, p, v, rec, kid, body.settings, body.without, mask is not None, who)
+        if who is None:
+            a.why = f"{p.name} is not in it"
+        out.append((a, v, rec, mask))
+    return p, out
+
+
+def _one(a: redo.Asked) -> RedoOne:
+    return RedoOne(keyframe=a.keyframe, picture=a.picture, version=a.version, why=a.why, basis=a.basis, no_room=a.no_room, words=a.words)
+
+
+@router.post("/cast/redo/plan", response_model=RedoPlan)
+async def redo_plan(svc: Svc, body: RedoBody):
+    """What a redo would do: for each keyframe the version, the basis pictures that go and the words, and how long one takes."""
+    def work() -> RedoPlan:
+        q = svc.require_project()[2]
+        p, asked = _asked(svc, body, planning=True)
+        model = redo.model_of(body.settings, svc.app.settings.variant)
+        spec = registry.get(model)
+        first = next((x for x in asked if x[0].why is None), None) or (asked[0] if asked else None)
+        est = q.estimate(parse_recipe(redo.recipe_of(q, first[0], p, first[1], body.settings, "doc_plan", [1]))) if first else None
+        return RedoPlan(model_id=model, max_refs=spec.inputs.refs_max if spec else 0, items=[_one(x[0]) for x in asked], estimate=est)
+    return await _do(work)
+
+
+@router.post("/cast/redo", response_model=RedoStarted)
+async def redo_run(svc: Svc, body: RedoBody):
+    """Somebody painted again, one job for each new picture. In a keyframe the result is one of its sketches; on the open picture a layer."""
+    q = svc.require_project()[2]
+    p, asked = await _do(_asked, svc, body)
+    left = [_one(x[0]) for x in asked if x[0].why]
+    go = [x for x in asked if x[0].why is None]
+    if not go:
+        raise HTTPException(422, "; ".join(dict.fromkeys(x.why or "" for x in left)) or "pick keyframes first")
+    jobs: list[Any] = []
+    await asyncio.to_thread(redo.sweep, q)
+    look = body.find if body.settings.look_after else None
+    try:
+        for a, v, rec, mask in go:
+            seeds = redo.seeds_of(body.settings)
+            if a.keyframe is None:
+                jobs += q.submit(redo.recipe_of(q, a, p, v, body.settings, str(body.document_id), seeds), origin=JobOrigin(suite="edit", surface="ai", ref=body.document_id))
+                continue
+            for seed in seeds:                                                 # each on a working copy of its own: they are pictures, not layers
+                od = await asyncio.to_thread(redo.working_copy, q, rec, f"{p.name} · redo", mask)
+                try:
+                    jobs += q.submit(redo.recipe_of(q, a, p, v, body.settings, od.doc.id, [seed]), origin=redo.redo_origin(a, p, body.group_id, look))
+                except Exception:
+                    await asyncio.to_thread(q.documents.delete, od.doc.id)
+                    raise
+    except ValueError as e:                                                    # refused as it is started (a model that is not here): nothing half begun stays
+        for j in jobs:
+            await q.cancel(j.id)
+        await asyncio.to_thread(redo.sweep, q)
+        raise HTTPException(422, str(e)) from e
+    out = {"jobs": [j.model_dump() for j in jobs], "left_out": [x.model_dump() for x in left]}
+    await q.flush()
+    return out
+
+
+@router.post("/cast/find", response_model=RedoStarted)
+async def find_run(svc: Svc, body: FindBody):
+    """Somebody's outline looked for in these keyframes, one job each; what is found is kept with the picture, what is not changes nothing."""
+    q = svc.require_project()[2]
+    plan = RedoBody(member=body.member, keyframes=body.keyframes)
+    p, asked = await _do(_asked, svc, plan)
+    _, _, _, casts, _ = _store(svc)
+    left, jobs = [], []
+    await asyncio.to_thread(redo.sweep, q)
+    try:
+        for a, _v, rec, mask in asked:
+            if a.who is None:
+                left.append(_one(a))
+                continue
+            od = await asyncio.to_thread(redo.working_copy, q, rec, f"{p.name} · find", None)
+            box = box_of(mask) if mask is not None else None
+            try:
+                jobs += q.submit(redo.find_recipe(od.doc.id, p, body.settings, box, od.doc.w, od.doc.h), origin=redo.find_origin(rec.id, a.who.id))
+            except Exception:
+                await asyncio.to_thread(q.documents.delete, od.doc.id)
+                raise
+    except ValueError as e:
+        for j in jobs:
+            await q.cancel(j.id)
+        await asyncio.to_thread(redo.sweep, q)
+        raise HTTPException(422, str(e)) from e
+    if not jobs:
+        raise HTTPException(422, f"{p.name} is in none of them")
+    out = {"jobs": [j.model_dump() for j in jobs], "left_out": [x.model_dump() for x in left]}
+    await q.flush()
+    return out

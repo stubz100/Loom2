@@ -1,10 +1,11 @@
 // proto05 wave 2 (D295): the cast's commands — each in the Cast menu, most of them on the screen or in a right-click as well (D32).
-import { ArrowLeftToLine, AtSign, Box, Check, GalleryVerticalEnd, HardDriveUpload, Images, LayoutGrid, MapPin, Package, RotateCcw, Sparkles, SquareCheck, Trash2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowLeftToLine, AtSign, Box, Check, GalleryVerticalEnd, HardDriveUpload, Images, LayoutGrid, MapPin, Package, RefreshCw, RotateCcw, ScanSearch, Sparkles, SquareCheck, Trash2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { registerCommands, type Command } from '../frame/commands'
 import { useSession } from '../store/session'
 import * as act from './castActions'
 import { pickedPlaces, plain, shown, useCast, whereIs } from './castStore'
 import { askName, nobody } from './names'
+import { lookIn, newest, openForm, takeNew, useRedo } from './redo'
 import { show, useStudio } from './studioStore'
 
 const st = () => useStudio.getState()
@@ -17,6 +18,7 @@ const basis = () => here() && !!useCast.getState().pick
 const noBasis = () => (here() ? 'pick a basis picture first' : noOne())
 const at = () => (here() ? shown()!.v.basis.findIndex((b) => b.asset_id === useCast.getState().pick) : -1)
 const older = () => (here() ? whereIs(shown()!.m.id).filter((p) => p.who.older.length) : [])
+const fresh = () => (here() ? newest(whereIs(shown()!.m.id)) : [])
 const offer = (o: 'sketches' | 'board') => useCast.setState({ offer: useCast.getState().offer === o ? null : o })
 
 const C = (c: Omit<Command, 'scope' | 'placement'> & { placement?: Command['placement'] }): Command => ({ scope: 'studio', placement: ['topbar'], ...c })
@@ -44,6 +46,11 @@ registerCommands([
   C({ id: 'studio.cast.leave', label: 'Leave them as they are', icon: Check, placement: ['context', 'toolbar', 'topbar'], when: () => here() && pickedPlaces().some((p) => p.who.older.length), why: () => (here() ? 'pick keyframes made with an older one first' : noOne()), hint: 'the mark comes back when something else changes', run: () => void useCast.getState().leave(pickedPlaces().filter((p) => p.who.older.length), true) }),
   C({ id: 'studio.cast.mark', label: 'Mark them as older again', icon: RotateCcw, placement: ['context', 'topbar'], when: () => here() && pickedPlaces().some((p) => p.who.left), why: () => (here() ? 'pick keyframes that were left as they are' : noOne()), run: () => void useCast.getState().leave(pickedPlaces().filter((p) => p.who.left), false) }),
   C({ id: 'studio.cast.notThere', label: 'They are not in it', icon: Trash2, placement: ['context', 'topbar'], when: () => here() && pickedPlaces().length > 0, why: () => (here() ? 'pick a keyframe first' : noOne()), hint: 'the picture is not changed', run: () => { for (const p of pickedPlaces()) void useCast.getState().notThere(p.picture, p.who.id) } }),
+  C({ id: 'studio.cast.notThem', label: 'That is not them', icon: X, placement: ['context', 'panel', 'topbar'], when: () => here() && pickedPlaces().some((p) => p.who.box), why: () => (here() ? 'pick a keyframe with their outline first' : noOne()), hint: 'they stay in the picture, but the outline there is not theirs and goes', run: () => void useCast.getState().noOutline(pickedPlaces().filter((p) => p.who.box).map((p) => ({ picture: p.picture, who: p.who.id }))) }),
+  C({ id: 'studio.cast.redo', label: 'Redo in the picked keyframes…', icon: RefreshCw, placement: ['context', 'toolbar', 'topbar'], when: () => here() && (pickedPlaces().length > 0 || useRedo.getState().form === 'redo'), why: () => (here() ? 'pick keyframes first' : noOne()), hint: 'the settings for painting them again from their basis open at the right; nothing runs yet', run: () => openForm('redo') }),
+  C({ id: 'studio.cast.find', label: 'Find them…', icon: ScanSearch, placement: ['context', 'toolbar', 'panel', 'topbar'], when: () => here() && (lookIn().length > 0 || useRedo.getState().form === 'find'), why: () => (here() ? 'pick a keyframe first: where they are is known in all of them' : noOne()), hint: 'their outline in the picked keyframes, or in those where it is not known; the settings open at the right', run: () => openForm('find') }),
+  C({ id: 'studio.cast.useNew', label: 'Use the new picture', icon: ArrowLeftRight, placement: ['context', 'topbar'], when: () => here() && newest(pickedPlaces()).length > 0, why: () => (here() ? 'pick a keyframe with a new picture first' : noOne()), hint: 'the newest one goes onto the board; the old one stays among the keyframe’s sketches', run: () => void takeNew(shown()!.m.id, newest(pickedPlaces())) }),
+  C({ id: 'studio.cast.useNew.all', label: 'Use all the new ones', icon: Check, placement: ['toolbar', 'topbar'], when: () => here() && fresh().length > 0, why: () => (here() ? 'there are no new ones' : noOne()), hint: 'in each keyframe the newest', run: () => void takeNew(shown()!.m.id, fresh()) }),
   // what today's loom2 does
   C({ id: 'studio.cast.clay', label: 'Their clay, in today’s loom2', icon: Box, placement: ['context', 'panel', 'topbar'], when: here, why: noOne, run: () => act.inToday('clay') }),
   C({ id: 'studio.cast.today', label: 'All about them, in today’s loom2', icon: Users, placement: ['context', 'panel', 'topbar'], when: here, why: noOne, run: () => act.inToday('page') }),

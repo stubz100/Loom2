@@ -202,6 +202,7 @@ class Inpaint(BaseModel):
     outpaint: dict[str, Annotated[int, Field(ge=0, le=4096)]] | None = None   # {left, top, right, bottom} for mode == outpaint
     refs: list[RefImage] = Field(default_factory=list, description=REFS_HELP, json_schema_extra=p("references"))   # D152: chained after the source's ReferenceLatent
     ref_max_px: int = Field(1024, description=REF_MAX_HELP, json_schema_extra=p("reference size", unit="px", step=64, more=True))
+    mentions: list[Mention] = Field(default_factory=list)   # D295 (2e): somebody of the cast named in the words, or painted again: their basis after the author's own references
     image_blob: str | None = None                 # 10 §13 shape kept for blob-fed callers; unused with document_id
     mask_blob: str | None = None
     te_device: str | None = Field(None, json_schema_extra=p("encoder on", kind="choice", more=True, choices={"default": ("the GPU", "as measured — the default"), "cpu": ("the CPU", "keeps the text encoder out of VRAM; slower to encode")}),

@@ -13,10 +13,13 @@ import { memberOf, useCast } from './castStore'
 import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
 import { Side } from './KeyframePanel'
 import { pictureMenu, TOOL_NAMES } from './menus'
-import { followPicks } from './pick'
+import { followPicks, usePick } from './pick'
 import { PickBar, PickOptions } from './PickBar'
 import { useStudio } from './studioStore'
 import { CastTab } from './WhoIsIn'
+import { ChangeWords } from './WordsBar'
+import { inChange } from './names'
+import { aiNames } from '../suites/edit/aiRecipes'
 
 /** The framing over the picture: a line around it and the rest dimmed; in hand, its inside moves it and its corners size it. */
 function FramingOver({ kid }: { kid: string }) {
@@ -56,8 +59,8 @@ export default function PictureView() {
   useBoard((s) => s.view)
   const of = useCast((s) => (s.view && opened?.basisOf ? memberOf(opened.basisOf.member)?.name ?? null : null))
   useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
-  useEffect(() => { setCanvasMenu(pictureMenu); setShowAi(() => useStudio.setState({ making: 'this', reframing: false })); const off = followPicks(); return () => { setCanvasMenu(null); setShowAi(null); off(); void useCast.getState().look(null) } }, [])
-  const shown = opened?.picture ?? null
+  useEffect(() => { setCanvasMenu(pictureMenu); setShowAi(() => useStudio.setState({ making: 'this', reframing: false })); aiNames.of = inChange; const off = followPicks(); return () => { aiNames.of = null; setCanvasMenu(null); setShowAi(null); off(); void useCast.getState().look(null) } }, [])
+  const shown = opened?.picture ?? null, again = usePick((s) => !!s.again)
   useEffect(() => { void useCast.getState().look(shown) }, [shown])
   const n = opened?.keyframe ? numberOf(opened.keyframe) : 0
   return (
@@ -76,9 +79,9 @@ export default function PictureView() {
         <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}<PickBar /></div>
         <BoardStrip />
       </section>
-      <aside className={`st-side${tab === 'change' ? ' wide' : ''}`}>
+      <aside className={`st-side${tab === 'change' || (tab === 'cast' && again) ? ' wide' : ''}`}>
         <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'cast' ? 'active' : ''} onClick={() => setTab('cast')}>cast</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
-        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
+        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab words={ChangeWords} /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
       </aside>
     </div>
   )

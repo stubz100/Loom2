@@ -7,7 +7,7 @@ import { useSession } from '../store/session'
 import { openPicture } from './actions'
 import { Framed } from './Board'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
-import { BasisPanel, MemberPanel } from './Cast'
+import { BasisPanel, CastSide } from './Cast'
 import { pastEdge } from './framing'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
@@ -74,7 +74,7 @@ export function Side() {
   const board = useBoard((s) => s.view), kid = useBoard((s) => s.picked.at(-1)), sketch = useWall((s) => s.picked.at(-1))
   const id = view === 'picture' ? opened?.keyframe : view === 'board' ? kid : null
   const k = board && id ? keyframeOf(id) : null
-  if (view === 'cast') return <MemberPanel />
+  if (view === 'cast') return <CastSide />
   if (k) return <KeyframePanel key={k.id} k={k} />
   if (view === 'picture' && opened?.basisOf) return <BasisPanel id={opened.picture} of={opened.basisOf} />
   const s = view === 'picture' ? opened?.picture : view === 'sketches' ? sketch : null

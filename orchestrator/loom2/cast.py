@@ -198,6 +198,19 @@ class CastStore:
             new = InPicture.model_validate({**e.model_dump(), **changes})
             return self._write(c.model_copy(update={"people": [new if x.id == eid else x for x in c.people]}))
 
+    def set_outline(self, rec: "AssetRecord", eid: str, mask: np.ndarray | None) -> PictureCast:
+        """Where somebody in the picture is, in another outline; None: *That is not them*, they are in it and nobody knows where."""
+        with _LOCK:
+            c = self.of(rec)
+            c.who(eid)
+            if mask is not None and mask.shape != (c.h, c.w):
+                raise ValueError(f"the outline is {mask.shape[1]} × {mask.shape[0]}, the picture {c.w} × {c.h}")
+            box = self._keep_outline(rec.id, eid, mask) if mask is not None else None
+            c = self._write(c.model_copy(update={"people": [x.model_copy(update={"box": box}) if x.id == eid else x for x in c.people]}))
+            if mask is None:
+                unlink(self._mask(rec.id, eid), missing_ok=True)
+            return c
+
     def not_there(self, rec: "AssetRecord", eid: str) -> PictureCast:
         with _LOCK:
             c = self.of(rec)
@@ -208,7 +221,7 @@ class CastStore:
 
     def carry(self, old: "AssetRecord", new: "AssetRecord", redone: list[tuple[InPicture, np.ndarray]] | None = None) -> PictureCast | None:
         """A later save of the same picture takes who is in it along, outlines too, when the size is the same. `redone`: members made again on
-        the way; each takes the place of the entry with its id, or of whoever has nearly the same outline."""
+        the way; each takes the place of the entry with its id, of whoever has nearly the same outline, or else of their own entry that has none yet."""
         if (old.w, old.h) != (new.w, new.h) or not new.w or not new.h:
             return None
         with _LOCK:
@@ -216,9 +229,11 @@ class CastStore:
             people: list[InPicture] = []
             masks = {e.id: self.outline(old.id, e.id) for e in was.people if e.box is not None}
             again = list(redone or [])
-            for e in was.people:
-                if not any(e.id == r.id or _overlap(masks.get(e.id), m) > 0.5 for r, m in again):
-                    people.append(e)
+            gone: set[str] = set()
+            for r, m in again:
+                there = [e.id for e in was.people if e.id == r.id or _overlap(masks.get(e.id), m) > 0.5]
+                gone.update(there or [e.id for e in was.people if e.member == r.member and e.box is None and e.id not in gone][:1])
+            people += [e for e in was.people if e.id not in gone]
             for r, m in again:
                 masks[r.id] = m
                 people.append(r.model_copy(update={"redone_from": old.id, "box": box_of(m)}))

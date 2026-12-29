@@ -22,9 +22,10 @@ export const CUT: CutLook = { surroundings: false, ground: '#c8c8c8', margin: 6 
 interface PickState extends CutLook {
   atOnce: boolean                                          // every click looks at once; off: only *Look for it*
   form: boolean                                            // *Add to the cast* is open, at the head of the Cast beside the layers
+  again: { member: string; version: string } | null        // … or *Make this one …* is: who the picked one is to be (redo.ts)
   looking: string | null                                   // the job that looks, or 'asked' until it has a name
 }
-export const usePick = create<PickState>()(persist(() => ({ atOnce: true, form: false, looking: null, ...CUT }) as PickState,
+export const usePick = create<PickState>()(persist(() => ({ atOnce: true, form: false, again: null, looking: null, ...CUT }) as PickState,
   { name: 'loom2.studio.pick', partialize: (s) => ({ atOnce: s.atOnce, surroundings: s.surroundings, ground: s.ground, margin: s.margin }) as never }))
 
 const ed = () => useEditor.getState()
@@ -76,17 +77,17 @@ const forget = () => { if (ed().aiPrompt.points.length || ed().aiPrompt.box) ed(
 /** While a picture is open: a click of *Pick a thing* looks at once, and what was clicked is forgotten with the selection or the tool. */
 export function followPicks(): () => void {
   const off = [useEditor.subscribe((s, was) => {
-    if (s.doc?.id !== was.doc?.id) { again = false; usePick.setState({ form: false }); return }
+    if (s.doc?.id !== was.doc?.id) { again = false; usePick.setState({ form: false, again: null }); return }
     if ((was.selection && !s.selection) || (was.tool === 'ai' && s.tool !== 'ai')) { queueMicrotask(forget); return }
     if (s.aiPrompt !== was.aiPrompt && s.tool === 'ai' && usePick.getState().atOnce && asks(s.aiPrompt)
       && (s.aiPrompt.points.length > was.aiPrompt.points.length || (s.aiPrompt.box && s.aiPrompt.box !== was.aiPrompt.box))) queueMicrotask(() => void look())   // the tool says after the click what it was
   }), useSession.subscribe((s, was) => { if (s.jobs !== was.jobs) looked() })]
-  return () => { off.forEach((f) => f()); again = false; usePick.setState({ form: false, looking: null }) }
+  return () => { off.forEach((f) => f()); again = false; usePick.setState({ form: false, again: null, looking: null }) }
 }
 
 // ---- what to do with it --------------------------------------------------------------------------------------------------------------------
 /** The layers and the selection as they are now are what the cast's records are made from. */
-async function sent(): Promise<{ picture: string; doc: string } | null> {
+export async function sent(): Promise<{ picture: string; doc: string } | null> {
   const why = noCast(), picture = saved(), doc = ed().doc?.id
   if (why || !picture || !doc) { toast(why ?? 'open a picture first', 'info'); return null }
   try { return (await ed().sync()) ? { picture, doc } : null } catch (e) { failed('Not sent', e); return null }
@@ -103,7 +104,12 @@ export async function thisIs(m: Member, version: string | null = null): Promise<
 /** *Add to the cast…* opens at the right, where it hides nothing of the picture; again, and it closes. */
 export function addForm(): void {
   const s = useStudio.getState(), there = s.column === 'cast' && s.making === 'new'
-  usePick.setState({ form: !(there && usePick.getState().form) })
+  usePick.setState({ form: !(there && usePick.getState().form), again: null })
+  useStudio.setState({ column: 'cast', making: 'new' })
+}
+/** *Make this one Mara*: the settings for painting them there open at the right; nothing runs yet. */
+export function makeThis(member: string, version: string): void {
+  usePick.setState({ form: false, again: { member, version } })
   useStudio.setState({ column: 'cast', making: 'new' })
 }
 /** Cut it out of the picture, into the cast. */
@@ -123,7 +129,7 @@ export async function addToCast(to: CutTo, shows: string): Promise<boolean> {
 }
 /** The column at the right on changing the picked part: nothing runs until its button is pressed. */
 export function changeIt(mode: AiPanelState['mode']): void {
-  usePick.setState({ form: false })
+  usePick.setState({ form: false, again: null })
   useAiPanel.getState().set({ mode })
   showAiOp('inpaint')
 }
@@ -139,6 +145,14 @@ export async function selectThem(picture: string, who: string): Promise<void> {
 }
 
 // ---- menus made of who is there ------------------------------------------------------------------------------------------------------------
+/** The version of somebody a picture is to show: what its keyframe asks for, else the one their name means. */
+const versionHere = (m: Member): string => useCast.getState().view?.keyframes.find((k) => k.keyframe === useStudio.getState().opened?.keyframe)?.asked[m.id] ?? m.current
+/** *Make this one ▸*: everyone; somebody with several versions opens them. */
+export const makeThisItems = (): MenuItem[] => {
+  const all = inOrder(useCast.getState().view?.members ?? []), why = noCast()
+  if (!all.length) return [{ label: 'Nobody is in the cast yet', disabled: true, run: () => undefined }]
+  return all.map((m) => (m.versions.length > 1 ? { label: m.name, items: m.versions.map((v) => ({ label: v.label, disabled: !!why, run: () => makeThis(m.id, v.id) })) } : { label: m.name, disabled: !!why, run: () => makeThis(m.id, versionHere(m)) }))
+}
 /** *This is ▸*: everyone; somebody with several versions opens them. */
 export const thisIsItems = (): MenuItem[] => {
   const all = inOrder(useCast.getState().view?.members ?? []), why = noCast()

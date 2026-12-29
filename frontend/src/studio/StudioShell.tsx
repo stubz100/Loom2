@@ -31,6 +31,7 @@ import { Board } from './Board'
 import { followBoard, useBoard } from './boardStore'
 import { Cast, CastHead } from './Cast'
 import { followCast, useCast } from './castStore'
+import { followRedo, useRedo } from './redo'
 import { Side } from './KeyframePanel'
 import { MakeBar } from './MakeBar'
 import { MenuBar } from './MenuBar'
@@ -50,7 +51,7 @@ const ROOMS: [Room, string][] = [['storyboard', 'Storyboard'], ['shot', 'Shot'],
 const today = (layer: 'clay' | 'episode') => { useStudio.setState({ on: false }); useLayer.getState().setLayer(layer) }
 
 function Storyboard() {
-  const view = useStudio((s) => s.view)
+  const view = useStudio((s) => s.view), form = useRedo((s) => s.form)
   return (
     <div className="st-room">
       {view === 'picture' ? <Suspense fallback={<div className="st-empty">Opening…</div>}><PictureView /></Suspense> : <div className="st-two">
@@ -59,7 +60,7 @@ function Storyboard() {
             {view === 'cast' ? <CastHead /> : <><span className="spacer" /><CommandButton id="studio.bringIn" /><CommandButton id="studio.blank" /><CommandButton id="studio.print" /></>}<CommandButton id="studio.smaller" /><CommandButton id="studio.larger" /></div>
           {view === 'sketches' ? <Wall /> : view === 'board' ? <Board /> : <Cast />}
         </section>
-        <aside className="st-side"><Side /></aside>
+        <aside className={`st-side${view === 'cast' && form ? ' wide' : ''}`}><Side /></aside>
       </div>}
       <MakeBar />
     </div>
@@ -108,8 +109,8 @@ export function StudioShell() {
     if (!path) return
     landing = performance.now() + 1500
     void useBoard.getState().load(); void useBoard.getState().loadOff(); void useCast.getState().load(); void useWall.getState().reload(); void useWall.getState().loadPiles()
-    const a = followBoard(), b = followWall(), c = followCast()
-    return () => { a(); b(); c() }
+    const a = followBoard(), b = followWall(), c = followCast(), d = followRedo()
+    return () => { a(); b(); c(); d() }
   }, [path])
   // whose keys are live: the Bin's while it shows, the picture's tools while one is open, else only the new version's own
   useEffect(() => {

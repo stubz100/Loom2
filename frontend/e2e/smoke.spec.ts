@@ -9300,6 +9300,125 @@ test('proto05: @ in the words names somebody of the cast; the bar shows which of
   await expect(page.locator('.st-fold')).toContainText('1 changed')
 })
 
+/** Somebody in two keyframes, said to be there by name only, with two versions: `v1` from the first picture, *red* from the other two. */
+async function inTwo(page: import('@playwright/test').Page) {
+  const [a, b, c, d] = await studio(page, 4), name = `Mara ${Date.now().toString(36)}`
+  await api('POST', '/board/keep', { ids: [a, b], after: null, first: false, again: false })
+  const made = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  const basis = (v: string, ids: string[]) => api('PUT', `/cast/${made.id}/versions/${v}/basis`, { basis: ids.map((asset_id, i) => ({ asset_id, shows: ['front', 'back'][i] ?? '', cut_from: null })) })
+  await basis(made.current, [c])
+  const red = (await api<{ current: string }>('POST', `/story/profiles/${made.id}/versions`, {})).current
+  await api('PATCH', `/story/profiles/${made.id}`, { versions: [{ id: red, label: 'red', appearance: 'a wiry woman in a red raincoat' }], current: made.current })
+  await basis(red, [c, d])
+  for (const id of [a, b]) await api('POST', `/cast/pictures/${id}/who`, { member: made.id, version: made.current, document_id: null })
+  const kids = (await boardNow()).board.order
+  return { a, b, c, d, name, id: made.id, v1: made.current, red, kids }
+}
+type JobNow = { id: string; kind: string; status: string; recipe: { model_id?: string; prompt_text?: string; seeds?: number[]; refs?: { asset_id: string }[]; mentions?: { profile_id: string; version: string; without: string[] }[] }; origin?: { surface?: string } }
+const jobsOf = async (surface: string) => (await api<{ items: JobNow[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.origin?.surface === surface)
+
+test('proto05: somebody is found in the keyframes and made again in the picked ones; the new pictures stand beside the old and go onto the board only when they are used', async ({ page }) => {
+  const { a, b, c, d, name, id, v1, red, kids } = await inTwo(page)
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await page.locator('.st-member', { hasText: name }).click()
+  const side = page.locator('.st-cast-part[aria-label="side by side"]'), old = side.locator('.st-part[role="option"]'), fresh = side.locator('.st-part.new')
+  const boxes = async () => (await castNow()).keyframes.map((k) => !!k.who.find((w) => w.member === id)?.box)
+  // where they are is not known: looked for by words that find nobody, then by better ones
+  await expect(side).toContainText('is not known yet in 2 keyframes')
+  await side.locator('button', { hasText: 'Find them' }).click()
+  const find = page.getByTestId('find-form'), words = find.locator('[data-field="words"] input')
+  await expect(words).toHaveAttribute('placeholder', 'person')
+  await words.fill('nobody'); await words.blur()
+  await find.locator('button.primary', { hasText: 'Look in 2 keyframes' }).click()
+  await expect(page.locator('.toast', { hasText: 'Not found in keyframes 1, 2' })).toBeVisible({ timeout: 30_000 })
+  expect(await boxes()).toEqual([false, false])
+  await words.fill('the woman'); await words.blur()
+  await find.locator('button.primary', { hasText: 'Look in 2 keyframes' }).click()
+  await expect.poll(boxes, { timeout: 30_000 }).toEqual([true, true])
+  // made again: the settings open first, and nothing runs until their own button is pressed
+  await old.nth(0).click()
+  for (let i = 0; i < 3; i++) await old.nth(1).click({ modifiers: ['Control'] })                                   // in, out and in: Edge took Ctrl twice over a picture for its own
+  await side.locator('button', { hasText: 'Redo in the picked keyframes' }).click()
+  const form = page.getByTestId('redo-form'), sent = form.locator('.st-as-sent .st-words')
+  await expect(sent).toContainText(name)
+  await form.locator('#st-redo-version').selectOption({ label: 'red' })
+  await expect(sent).toContainText('a wiry woman in a red raincoat')
+  await expect(sent).toContainText('images 2 and 3')
+  await form.locator(`.st-with-one[data-id="${c}"]`).click()                                                     // the first of the two stays out this time
+  await expect(sent).toContainText('in image 2')
+  await form.locator('#st-redo-sentence').fill('{who} in red, as in {pictures}.'); await form.locator('#st-redo-sentence').blur()
+  await expect(sent).toHaveText(`${name} in red, as in image 2.`)
+  expect(await jobsOf('cast-redo')).toEqual([])
+  await form.locator('button.primary', { hasText: 'Redo in 2 keyframes' }).click()
+  await expect(fresh).toHaveCount(2, { timeout: 60_000 })
+  const jobs = await jobsOf('cast-redo')
+  expect(jobs.map((j) => j.recipe.prompt_text)).toEqual(Array(2).fill(`${name} in red, as in image 2.`))
+  expect(jobs[0].recipe.refs!.map((r) => r.asset_id)).toEqual([d])
+  expect((await boardNow()).keyframes.map((k) => k.picture)).toEqual([a, b])                                       // the board has not changed
+  // one is used, and taken back; one is not wanted; then all that are left
+  await fresh.first().locator('button', { hasText: 'Use it' }).click()
+  const shows = async (n: number) => (await boardNow()).keyframes.find((k) => k.id === kids[n])!.picture
+  await expect.poll(() => shows(0)).not.toBe(a)
+  await expect(fresh).toHaveCount(1)
+  await expect.poll(async () => (await castNow()).keyframes[0].who.map((w) => [w.how, w.version])).toEqual([['redone', red]])
+  await page.locator('.toast', { hasText: 'Keyframe 1 shows the new one' }).locator('button', { hasText: 'Undo' }).click()
+  await expect.poll(() => shows(0)).toBe(a)
+  await expect(fresh).toHaveCount(2)
+  await fresh.nth(1).getByLabel('not this one for keyframe 2').click()
+  await expect(fresh).toHaveCount(1)
+  await page.getByTestId('new-ones').locator('button').click()
+  await expect.poll(() => shows(0)).not.toBe(a)
+  expect(await shows(1)).toBe(b)
+  expect((await boardNow()).keyframes.find((k) => k.id === kids[1])!.sketches.length).toBe(1)                       // the one not wanted is still among its sketches
+  // that is not them: the outline goes, they stay
+  await old.nth(1).click()                                                                                        // it acts on what is picked: this one
+  await contextSub(page, old.nth(1), 'Their outline', 'That is not them')
+  await expect.poll(boxes).toEqual([true, false])
+  expect((await castNow()).keyframes[1].who.map((w) => w.version)).toEqual([v1])
+})
+
+test('proto05: a picked one is made somebody of the cast on the open picture, noted when it is saved; and a name in the words of a change brings their basis along', async ({ page }) => {
+  const { a, c, d, name, id, red } = await inTwo(page)
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').first().dblclick()
+  await expect(page.locator('.st-stage canvas').first()).toBeVisible()
+  const bar = page.getByTestId('pick-bar'), pick = async (x: number) => { await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click(); const b = (await page.locator('.st-framing-box').boundingBox())!; await page.mouse.click(b.x + b.width * x, b.y + b.height * 0.5); await expect(bar).toContainText('Picked', { timeout: 30_000 }) }
+  await pick(0.3)
+  const before = (await jobsOf('ai')).length
+  await bar.locator('button', { hasText: 'Make this one' }).click()
+  await page.locator('.ctx-menu .item', { hasText: name }).hover()
+  await page.locator('.ctx-menu button.item', { hasText: 'red' }).click()
+  const form = page.getByTestId('redo-form')
+  await expect(form).toContainText('it comes as a layer')
+  await expect(form.locator('#st-redo-version')).toHaveValue(red)
+  await expect(form.locator('.st-as-sent .st-words')).toContainText('images 2 and 3')
+  expect((await jobsOf('ai')).length).toBe(before)
+  await form.locator('button.primary', { hasText: `Make this ${name}` }).click()
+  await expect.poll(async () => (await jobsOf('ai')).filter((j) => j.kind === 'inpaint' && j.status === 'done').length, { timeout: 60_000 }).toBeGreaterThan(0)
+  await page.locator('.st-side .tabs2 button', { hasText: 'layers' }).click()
+  await expect(page.locator('.st-layers .layer-row')).toHaveCount(3)                                              // the group, its layer, and the picture
+  await page.locator('.st-canvas .st-over button.primary').click()
+  await expect.poll(async () => (await castNow()).keyframes[0].who.map((w) => [w.member, w.how, w.version, !!w.box]), { timeout: 30_000 }).toEqual([[id, 'redone', red, true]])
+  expect((await castNow()).keyframes[0].picture).not.toBe(a)
+  // a name in the words of Change it: the list, the pictures that go, and one left out
+  await pick(0.75)
+  await bar.locator('button', { hasText: 'Change it' }).click()
+  const words = page.locator('#st-change-words'), row = page.getByTestId('change-picture').locator(`.st-with[data-member="${name}"]`)
+  await words.fill(''); await words.pressSequentially('@mara')
+  await page.locator('.st-names button', { hasText: name }).click()
+  await expect(words).toHaveValue(`@${name} `)
+  await words.pressSequentially('leans in')
+  await expect(row.locator('.st-with-one.goes')).toHaveAttribute('data-id', c)
+  await expect(page.locator('#st-words')).toHaveCount(0)                                                          // the making bar's words are another thing
+  const ran = (await jobsOf('ai')).length
+  await page.getByTestId('change-picture').locator('button', { hasText: /▶ Inpaint/ }).click()                       // the button at the foot, not the row of kinds
+  await expect.poll(async () => (await jobsOf('ai')).length).toBeGreaterThan(ran)
+  const job = (await jobsOf('ai')).find((j) => j.recipe.prompt_text === `@${name} leans in`)!
+  expect(job.recipe.refs!.map((r) => r.asset_id)).toEqual([c])
+  expect(job.recipe.mentions).toMatchObject([{ profile_id: id }])
+  expect(d).not.toBe(c)
+})
+
 test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {
   const [a] = await studio(page, 1)
   await page.locator('.st-menus button', { hasText: /^Board$/ }).click()

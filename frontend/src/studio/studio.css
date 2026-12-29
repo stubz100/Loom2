@@ -25,6 +25,9 @@
 .frame.st > .toasts .toast { flex-wrap: wrap; }
 .frame.st > .dock:not(.open) { display: none; }
 .st-side .tabs2 { margin: 0; padding: 6px 8px 0; }
+/* a picture in a tile is the tile's own: Edge enlarges a picture under the pointer when Ctrl goes down twice, which Ctrl+click on two does, and
+   the page gets no more clicks then */
+.st-sketch img, .st-tile img, .st-part img { pointer-events: none; }
 /* the Sketches */
 .st-wall { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .st-wall-head { display: flex; align-items: center; gap: 12px; padding: 6px 10px; flex: none; }
@@ -206,3 +209,21 @@
 .st-options .st-pick-fold .tool-opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
 .st-options:has(.st-pick-fold) { overflow: visible; }
 .st-cast-row { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); }
+/* made again (2e): the new one beside the old, and the form at the right */
+.st-pair { display: flex; gap: 3px; padding: 3px; margin: -3px; border: 1px solid var(--line2); border-radius: 6px; }
+.st-part.new { background: var(--bg3); }
+.st-part.new .st-number { background: var(--accent); color: var(--accent-fg, #000); }
+.st-new-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 5px 5px; display: grid; gap: 4px; font-size: 12px; color: #fff; background: linear-gradient(transparent, #000d); }
+.st-new-foot > span:last-child { display: flex; gap: 3px; flex-wrap: wrap; }
+.st-new-foot button { padding: 2px 7px; min-height: 0; font-size: 12px; }
+.st-now { position: absolute; left: 0; right: 0; top: 40%; padding: 4px 6px; text-align: center; font-size: 12px; background: #000b; color: #fff; pointer-events: none; }
+.st-redo { display: flex; flex-direction: column; gap: 6px; }
+.st-redo > label { color: var(--fg2); margin-top: 6px; font-size: 12px; }
+.st-redo textarea, .st-redo > select { width: 100%; box-sizing: border-box; font: inherit; }
+.st-redo textarea { resize: vertical; }
+.st-redo .kv { grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+.st-redo .kv select { width: 100%; min-width: 0; }
+.st-form-head { display: flex; align-items: center; justify-content: space-between; }
+.st-form-head h3 { margin: 0; }
+.st-cannot { padding: 6px 8px; border-left: 3px solid var(--warn, #d9a441); display: grid; gap: 4px; justify-items: start; }
+.st-cannot p { margin: 0; }

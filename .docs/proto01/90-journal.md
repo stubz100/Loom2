@@ -21376,3 +21376,23 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Found by the scenario: the list closed for good when the name was typed in the moment somebody was just coming into the cast; it stays ready now.
 - Full run: server 1335, unit 1189 (4 skipped, as before), browser 179 of 179; build, lint, the audits, the CSP check, the versions and the API contract clean. No model ran.
 - Next: 2e, *Redo in the picked keyframes*, *Make this one …* and *Find them*, with the wave's own test on the card: one coat changed in six keyframes.
+
+## 2026-12-29 18:47 — Wave 2 of the new version, step 2e: *Redo in the picked keyframes*, *Make this one …* and *Find them* (D295); one coat changed on the card
+
+- **Redo in the picked keyframes…** (*Side by side* in the Cast): pick the tiles, open the form, start it. Each keyframe's picture is painted inside the member's outline only, from the basis pictures of the version asked for (`redo.py`, `routes/cast.py`). The new picture stands
+  beside the old one with *Use it*; both stay among the keyframe's sketches. **Make this one ▸** does the same to the picked thing in an open picture, as a layer. **Find them…** looks for outlines by words. `@` in the words of *Change it…* brings the basis along as well.
+  One form for all of it (`RedoForm.tsx`): version, basis pictures, the sentence and how the model gets it, the model and every setting of the painting. Only its button starts a run.
+- **The test on the card**, marks set before the first run (`11-the-cast.md`), on a copy of the trial's project, one job at a time, no fault: her black raincoat to a red one in keyframes 1, 2, 3, 4, 6 and 8. **Klein 9B 5 of 6 (the mark is 5), 98–113 s each; FLUX.2 dev 2 of 6, 644–753 s.**
+  First reading by the agent, the author's eye is owed. FLUX.2 dev gives her a new pose (arms, a turned head, standing instead of crouching); Klein keeps it. Both failed 3, from behind: she turned round. In all twelve not one pixel changed outside the grown outline.
+- Keyframe 3 once more with only her view from behind, as a second try that does not count: Klein right (73 s), FLUX.2 dev turned her round again (448 s).
+- *Find them* with *woman in a black raincoat*: 6 of 6, 13 s together. **Counting whole figures** (*person:8*, at least a fifth of the tallest) over the trial's 48 pictures: all 11 doubles the author had named, none of the other 37, 13 s. The note itself is not built.
+- The first red view from behind had a face at the back of the hood, because my sentence asked for "the same face" there too; made again with words for a view from behind, before any redo.
+- **The time** said 28 s for Klein and 270 s for FLUX.2 dev: a change did not count its basis pictures. `doc_ref_seconds` in the model's file (6.4 and 35, from these runs), and after two runs of the same kind the measured time (`doc_estimate_seconds`).
+- **Found by the scenarios, each mended with a test:**
+  - Edge's own *magnify image* opened when Ctrl was pressed twice over a tile, and the page took no more clicks. The tiles of the Storyboard room are not seen as pictures by the browser any more; the Bin's are as they were (`05-open.md`).
+  - Somebody known to be in a picture, nobody knew where, was noted a second time by *Make this one …*.
+  - **Letters typed right after taking a name from the list landed in front of it** (*@Mara ns inlea*): the caret was put behind the name one frame later. On main since 2d, in the making bar too.
+- Found beside it and mended: *Fill Hero* in the Edit suite held FLUX.2 dev's basis pictures to the panel model's 4 instead of its own 10, and failed with five or more.
+- My own mistakes in the scenarios: a wrong count of layer rows, and a click on the *Inpaint* tab instead of the button at the foot.
+- Full run: server 1348 (13 new), unit 1199 (10 new; 4 skipped, as before), browser 181 of 181 (two new); after it only the words behind one ? changed, and the two new scenarios, the unit tests of the room, build, lint and the CSP check ran again. The audits, the versions and the API contract clean.
+- Next: 2f, the clay in its own colours in the making bar, and the member's clay beside the basis.

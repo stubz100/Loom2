@@ -162,14 +162,23 @@ class FakeComfy:
 
     def _pointed(self, graph: dict) -> Image.Image | None:
         """D295 (2c): SAM 3 on clicked points answers with what was clicked: a standing thing a fifth of the picture wide around the points
-        taken, without the part around those left out. None for any other graph."""
-        det = next((n for n in graph.values() if n.get("class_type") == "SAM3_Detect" and "positive_coords" in n["inputs"]), None)
+        taken, without the part around those left out. 2e: inside a box, what fills four fifths of it; by words, somebody standing in the
+        middle (nobody, when the words name one). None for any other graph."""
+        det = next((n for n in graph.values() if n.get("class_type") == "SAM3_Detect"), None)
         data = self.uploaded(graph_image_name(graph) or "") if det else []
         if not data:
             return None
         with Image.open(io.BytesIO(data[-1])) as im:
             w, h = im.size
         out = Image.new("RGB", (w, h), (0, 0, 0))
+        if "bboxes" in det["inputs"]:
+            [b] = json.loads(graph[det["inputs"]["bboxes"][0]]["inputs"]["bboxes"])
+            out.paste((255, 255, 255), (b["x"] + b["width"] // 10, b["y"] + b["height"] // 10, b["x"] + b["width"] - b["width"] // 10, b["y"] + b["height"] - b["height"] // 10))
+            return out
+        if "positive_coords" not in det["inputs"]:
+            if "nobody" not in str(graph[det["inputs"]["conditioning"][0]]["inputs"]["text"]):
+                out.paste((255, 255, 255), (w * 2 // 5, h // 5, w * 3 // 5, h * 9 // 10))
+            return out
         pos, neg = json.loads(det["inputs"]["positive_coords"]), json.loads(det["inputs"].get("negative_coords", "[]"))
         out.paste((255, 255, 255), (max(0, min(p["x"] for p in pos) - w // 10), max(0, min(p["y"] for p in pos) - h // 4),
                                     min(w, max(p["x"] for p in pos) + w // 10), min(h, max(p["y"] for p in pos) + h // 4)))

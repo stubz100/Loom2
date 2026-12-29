@@ -99,4 +99,17 @@ describe('the list while a name is written', () => {
     expect(now().text).toBe('here @Mara by the window')
     expect(useNames.getState().at).toBeNull()
   })
+  it('lets the letters typed right after a name land behind it, and leaves the caret alone then', async () => {
+    const f = document.body.appendChild(document.createElement('textarea')); f.id = 'zz-words'
+    const bar = { id: f.id, text: () => f.value, write: (t: string) => { f.value = t; f.setSelectionRange(0, 0) } } as unknown as Parameters<typeof take>[1]
+    const type = (t: string) => f.setRangeText(t, f.selectionStart, f.selectionEnd, 'end')
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)))
+    f.value = '@ma'; f.focus(); useNames.setState({ at: 0, q: 'ma', i: 0 })
+    take(mara, bar); type('lea'); await frame(); type('ns in')
+    expect(f.value).toBe('@Mara leans in')
+    f.value = '@ma'; f.blur(); useNames.setState({ at: 0, q: 'ma', i: 0 })
+    take(mara, bar); await frame()                                                                           // from a menu: the field has the caret once that has closed
+    expect([document.activeElement === f, f.selectionStart]).toEqual([true, 6])
+    f.remove()
+  })
 })

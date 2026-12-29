@@ -622,6 +622,16 @@ def ref_notes(recipe: T2I, spec: ModelSpec, bound: set[int] | None = None) -> li
     return [(i + 1, r.note.strip()) for i, r in enumerate(kept_refs(recipe, spec)) if r.note and r.note.strip() and (i + 1) not in (bound or set())]
 
 
+def inpaint_words(recipe: Inpaint, spec: ModelSpec) -> str:
+    """The words of a masked change as the engine gets them. D295 (2e): a name from the cast loses its @, and what each basis picture it
+    brought shows follows the words; the picture itself is image 1, so they start at 2. Without names: the words as written."""
+    text = recipe.prompt_text.strip()
+    if not recipe.mentions:
+        return text
+    notes = [(i + 2, r.note.strip().rstrip(".")) for i, r in enumerate(kept_refs(recipe, spec)) if r.mention and r.note and r.note.strip()]
+    return _then(_unmention(text, [m.name for m in recipe.mentions if m.name]), " ".join(f"Image {i} shows {n}." for i, n in notes))
+
+
 def binds_refs(recipe: T2I, spec: ModelSpec) -> bool:
     """D93 (A3): whether the prompt binds linked subjects to their references — the recipe's choice, else the model's spec."""
     return bool(spec.inputs.refs_max) and (recipe.bind_refs if recipe.bind_refs is not None else spec.inputs.bind_refs)
@@ -957,7 +967,7 @@ def build_inpaint(recipe: Inpaint, roster: Roster, seed: int, out_prefix: str, i
     g: dict[str, Any] = {}
     model_link = _flux2_loaders(g, roster, model_id, spec, recipe.te_device, recipe.te_id)
     model_link, _ = _lora_chain(g, model_link, recipe.loras, roster, 300)           # LT1: the slots, after the Turbo LoRA the loaders chain
-    prompt = recipe.prompt_text.strip()
+    prompt = inpaint_words(recipe, spec)
     g["100"] = {"class_type": "LoadImage", "inputs": {"image": image_name}}
     g["102"] = {"class_type": "LoadImageMask", "inputs": {"image": mask_name, "channel": "red"}}
     image, mask = ["100", 0], ["102", 0]
@@ -2354,9 +2364,16 @@ def recipe_weights(recipe: T2I | I2I | Inpaint | Upscale | Segment | I2V | Reang
 CPU_SECONDS = 1.0
 
 
-def doc_estimate_seconds(recipe: I2I | Inpaint | Upscale | Segment, variant: str = "full") -> dict[str, Any]:
+def painted_like(recipe: Inpaint, variant: str = "full") -> dict[str, Any]:
+    """What the time of a masked change goes by: the model that runs, how it paints, the size it paints at and its basis pictures."""
+    spec = registry.get(mid := inpaint_model_id(recipe, variant))
+    return {"kind": "inpaint", "model_id": mid, "mode": recipe.mode, "max_pixels": recipe.max_pixels, "ref_load": ref_load(min(len(recipe.refs), spec.inputs.refs_max if spec else 0), recipe.ref_max_px)}
+
+
+def doc_estimate_seconds(recipe: I2I | Inpaint | Upscale | Segment, variant: str = "full", history: list[dict] | None = None) -> dict[str, Any]:
     """ETA of one document job (per candidate), from the spec of the model that runs. A tiled refine adds about one `tile_seconds` per
-    tile of the upscaled image — the region is not known before the document is read, so the source says so."""
+    tile of the upscaled image — the region is not known before the document is read, so the source says so. A masked change goes by this
+    project's own ones with as many basis pictures (`painted_like`) once there are two, else its basis pictures are reckoned on top."""
     if isinstance(recipe, Inpaint) and recipe.mode == "quick_remove":
         return {"seconds": CPU_SECONDS, "source": "baseline (D62 rig, CPU)"}
     if isinstance(recipe, Segment):
@@ -2370,6 +2387,15 @@ def doc_estimate_seconds(recipe: I2I | Inpaint | Upscale | Segment, variant: str
             tile = ref.estimates.tile_seconds if ref and ref.estimates.tile_seconds else None
             out["source"] += f"; tiled refine adds ≈ {tile:.0f} s per {recipe.tile}² tile" if tile else "; tiled refine adds time per tile"
         return out
+    if isinstance(recipe, Inpaint) and recipe.mode != "remove":
+        like = painted_like(recipe, variant)
+        load, spec = like["ref_load"], registry.get(like["model_id"])
+        same = [h for h in history or [] if all(h.get(k) == v for k, v in like.items() if k != "ref_load") and abs(h["ref_load"] - load) <= 0.25 * load][-5:]
+        if len(same) >= 2:
+            return {"seconds": round(sum(h["wall_s"] for h in same) / len(same), 1), "source": f"measured ({len(same)} jobs)"}
+        per = spec.estimates.doc_ref_seconds if spec else None
+        if load and per and spec.estimates.doc_seconds is not None:
+            return {"seconds": round(spec.estimates.doc_seconds + load * per, 1), "source": f"baseline (rig, warm, incl. model swap); basis pictures ≈ {load * per:.0f} s", "refs_seconds": round(load * per, 1)}
     mid = inpaint_model_id(recipe, variant) if isinstance(recipe, Inpaint) else recipe.model_id
     spec = registry.get(mid)
     return {"seconds": spec.estimates.doc_seconds if spec else None, "source": "baseline (rig, warm, incl. model swap)"}

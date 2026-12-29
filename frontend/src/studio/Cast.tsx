@@ -14,8 +14,11 @@ import { openPicture } from './actions'
 import { Framed } from './Board'
 import { numberOf, useBoard, type BoardView } from './boardStore'
 import { memberPicture, toBasis, versionItems } from './castActions'
-import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type VersionWords } from './castStore'
+import { goingOn, newest, openForm, takeNew, useRedo } from './redo'
+import { FindForm, RedoForm } from './RedoForm'
+import { inOrder, memberOf, olderShort, olderWhy, plain, SHOWS, showsKey, showsWords, tileUrl, useCast, versionOf, whereIs, type Basis, type Member, type MemberVersion, type Place, type Redone, type VersionWords } from './castStore'
 import { basisMenu, castTileMenu, memberMenu } from './menus'
+import { useSession } from '../store/session'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
@@ -44,8 +47,9 @@ function List({ ms, member }: { ms: Member[]; member: string | null }) {
 }
 
 // ---- side by side -----------------------------------------------------------------------------------------------------------------------
+const tall = (cell: number) => [180, 360, 540, 1080].find((h) => h >= cell * window.devicePixelRatio) ?? 1080
 function Tile({ p, m, v, view, cell, picked, main }: { p: Place; m: Member; v: MemberVersion | null; view: BoardView | null; cell: number; picked: boolean; main: boolean }) {
-  const n = numberOf(p.keyframe), older = p.who.older.length > 0, high = [180, 360, 540, 1080].find((h) => h >= cell * window.devicePixelRatio) ?? 1080
+  const n = numberOf(p.keyframe), older = p.who.older.length > 0, high = tall(cell), now = useSession((s) => goingOn(s.jobs, p))
   const pick = useCast.getState().pickTile
   return (
     <div className={`st-part${picked ? ' picked' : ''}${main ? ' main' : ''}${older ? ' older' : ''}`} role="option" aria-selected={picked} data-id={p.keyframe} style={{ height: cell, aspectRatio: p.who.box ? '0.8' : String(view?.aspect ?? 16 / 9) }}
@@ -55,19 +59,37 @@ function Tile({ p, m, v, view, cell, picked, main }: { p: Place; m: Member; v: M
       <img src={tileUrl(p, high)} alt={`${m.name} in keyframe ${n}`} draggable={false} />
       <span className="st-number">{n}</span>
       <span className="st-part-foot">{m.versions.length > 1 && <span>{v?.label ?? p.who.version}</span>}{older ? <em>{olderShort(m, p.who, p.asked)}</em> : p.who.left ? <span>left as it is</span> : null}</span>
+      {now && <span className="st-now">{now}</span>}
+    </div>
+  )
+}
+/** A new picture of them beside the old one: taken into the keyframe, or not. */
+function NewTile({ p, one, m, view, cell }: { p: Place; one: Redone; m: Member; view: BoardView | null; cell: number }) {
+  const [whole, setWhole] = useState(false), n = numberOf(p.keyframe), v = versionOf(m, one.version)
+  return (
+    <div className="st-part new" role="group" aria-label={`the new one for keyframe ${n}`} data-picture={one.picture} style={{ height: cell, aspectRatio: whole || !p.who.box ? String(view?.aspect ?? 16 / 9) : '0.8' }} onDoubleClick={() => void openPicture(one.picture)}>
+      <img src={whole ? api.thumbUrl(one.picture, cell * window.devicePixelRatio > 300 ? 1024 : 512) : tileUrl({ picture: one.picture, revision: one.revision, who: { id: one.who } }, tall(cell))} alt={`${m.name} made again for keyframe ${n}`} draggable={false} />
+      <span className="st-number">new</span>
+      <span className="st-new-foot">{m.versions.length > 1 && <span>{v?.label ?? one.version}</span>}
+        <span><button className="primary" title={`Keyframe ${n} shows this one`} onClick={(e) => { e.stopPropagation(); void takeNew(m.id, [{ keyframe: p.keyframe, one }]) }}>Use it</button>
+          <button aria-pressed={whole} title={whole ? `Only ${m.name}` : 'The whole picture'} onClick={() => setWhole(!whole)}>{whole ? 'closer' : 'whole'}</button>
+          <button title="Not this one: it stays among the sketches" aria-label={`not this one for keyframe ${n}`} onClick={() => void useCast.getState().notWanted([one])}><X size={12} /></button></span></span>
     </div>
   )
 }
 function SideBySide({ m, v }: { m: Member; v: MemberVersion }) {
   const view = useCast((s) => s.view), tiles = useCast((s) => s.tiles), cell = useStudio((s) => s.cell)
   const board = useBoard((s) => s.view)
-  const at = whereIs(m.id, view), old = at.filter((p) => p.who.older.length).length, chosen = new Set(tiles)
+  const at = whereIs(m.id, view), old = at.filter((p) => p.who.older.length).length, chosen = new Set(tiles), fresh = newest(at).length, blind = at.filter((p) => !p.who.box).length
   const rest = (board?.keyframes ?? []).filter((k) => !at.some((p) => p.keyframe === k.id))
   return (
     <section className="st-cast-part" aria-label="side by side">
       <h3>On the board · {at.length === 1 ? 'one keyframe' : `${at.length} keyframes`}{at.length > 1 ? ', side by side' : ''}</h3>
       {at.length > 0 && <div className="st-parts" role="listbox" aria-label={`${m.name} in the keyframes`} aria-multiselectable onClick={(e) => { if (e.target === e.currentTarget) useCast.getState().pickTile(null) }}>
-        {at.map((p) => <Tile key={p.keyframe} p={p} m={m} v={versionOf(m, p.who.version)} view={board} cell={cell} picked={chosen.has(p.keyframe)} main={tiles.at(-1) === p.keyframe} />)}</div>}
+        {at.map((p) => { const t = <Tile key={p.keyframe} p={p} m={m} v={versionOf(m, p.who.version)} view={board} cell={cell} picked={chosen.has(p.keyframe)} main={tiles.at(-1) === p.keyframe} />
+          return p.redone.length ? <div key={p.keyframe} className="st-pair">{t}{p.redone.map((one) => <NewTile key={one.picture} p={p} one={one} m={m} view={board} cell={cell} />)}</div> : t })}</div>}
+      {at.length > 0 && <div className="st-row st-older"><CommandButton id="studio.cast.redo" text /><CommandButton id="studio.cast.find" text />{blind > 0 && <span>Where {m.name} is, is not known yet in {blind === 1 ? 'one keyframe' : `${blind} keyframes`}.</span>}</div>}
+      {fresh > 0 && <div className="st-row st-older" data-testid="new-ones"><span>{fresh === 1 ? 'One keyframe has a new picture' : `${fresh} keyframes have new pictures`} beside the old.</span><CommandButton id="studio.cast.useNew.all" text label={fresh === 1 ? 'Use it' : undefined} /></div>}
       {old > 0 && <div className="st-row st-older"><span>{old === 1 ? 'One shows' : `${old} show`} an older {m.name}, or another version than it should.</span><CommandButton id="studio.cast.pickOlder" text label={old === 1 ? 'Pick it' : 'Pick them'} /><CommandButton id="studio.cast.leave" text label={tiles.length === 1 ? 'Leave it as it is' : undefined} /></div>}
       {rest.length > 0 && <details className="st-also"><summary>Is {m.name} in another keyframe?</summary>
         <div className="st-its">{rest.map((k) => <button key={k.id} className="st-also-one" style={{ aspectRatio: String(board!.aspect) }} title={`Yes, ${m.name} is in keyframe ${numberOf(k.id)}${k.happens ? ` — ${k.happens}` : ''}`} aria-label={`${m.name} is in keyframe ${numberOf(k.id)}`}
@@ -164,6 +186,13 @@ export function Cast() {
       </div>
     </div>
   )
+}
+
+/** At the Cast's right: the words about them, or the form that was opened over them. */
+export function CastSide() {
+  const form = useRedo((s) => s.form)
+  useEffect(() => () => { if (useRedo.getState().form) openForm(null) }, [])
+  return form ? <div className="st-panel">{form === 'redo' ? <RedoForm /> : <FindForm />}</div> : <MemberPanel />
 }
 
 // ---- the words --------------------------------------------------------------------------------------------------------------------------

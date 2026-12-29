@@ -35,7 +35,7 @@ from ..roster import ROSTER_BY_ID
 from ..fsio import utc_now
 from ..finals import FINAL_LAYER_SURFACE, FINAL_PLATE_KEY_SURFACE, FINAL_PLATE_PATH_SURFACE, FINAL_PLATE_SURFACE
 from ..story import BODY_FIT_SURFACE, FOR_SHOT, PROP_MODEL_SURFACE, SHELL_SURFACE, SHOT_KEY_SURFACE
-from .. import ideas, panorama, sides, place_sets, place_things, surface_paint
+from .. import ideas, panorama, redo, sides, place_sets, place_things, surface_paint
 from ..ideas import FOR_IDEA, IDEA_CLAY_SURFACE
 from ..timelines import TimelineStore, at, duration, starts
 from ..tools import facesim
@@ -173,6 +173,8 @@ class SelectionFinisher:
         job.result["selection"] = {"w": od.doc.w, "h": od.doc.h, "coverage": round(coverage, 4), "op": recipe.op}
         job.log_tail.append(f"selection {recipe.op}: {coverage * 100:.1f} % of the canvas")
         q.hub.broadcast("document.changed", {"id": od.doc.id, "job_id": job.id, "selection": True, "coverage": round(coverage, 4)})
+        if getattr(job, "origin", None) and job.origin.surface == redo.FIND_SURFACE:       # D295 (2e): somebody's outline, kept with their picture
+            await asyncio.to_thread(redo.found, q, job, od)
 
 
 class DocumentFinisher:
@@ -251,6 +253,10 @@ class DocumentFinisher:
                 await place_sets.fill_next(q, job, rest)                                       # V22: the next face submitted on the loop
         if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == surface_paint.PAINT_SURFACE:   # PW2c (D273): a block's face
             await asyncio.to_thread(surface_paint.landed, q, job, od)
+        if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == redo.REDO_SURFACE:   # D295 (2e): somebody painted again in a keyframe
+            look = await asyncio.to_thread(redo.landed, q, job, od)
+            if look:
+                job.result["find_job_id"] = q.submit(look["recipe"], origin=look["origin"])[0].id        # V22: the look for the new outline, submitted on the loop
         if isinstance(recipe, Inpaint) and getattr(job, "origin", None) and job.origin.surface == place_things.CLEAN_SURFACE:   # D180: a built set's picture cleaned
             p = await asyncio.to_thread(place_things.clean_landed, q, job, od)
             if p is not None:

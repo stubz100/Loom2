@@ -31,8 +31,8 @@ describe('the cast', () => {
     expect(inOrder([member('1', 'Quay', 'place'), member('2', 'Pump', 'prop'), member('3', 'Zoe'), member('4', 'Al')]).map((m) => m.name)).toEqual(['Al', 'Zoe', 'Pump', 'Quay'])
   })
   it('finds a member in the keyframes, in the order of the board, with what each asks for', () => {
-    const v = view({ keyframes: [{ keyframe: 'k1', picture: 'p1', revision: 0, who: [who('e2', 'm2')], asked: {}, redone: {} }, { keyframe: 'k2', picture: 'p2', revision: 3, who: [who('e2', 'm2'), who('e1', 'm1')], asked: { m1: 'v2' }, redone: { m1: ['s1'] } }] } as never)
-    expect(whereIs('m1', v)).toMatchObject([{ keyframe: 'k2', picture: 'p2', revision: 3, asked: 'v2', redone: ['s1'] }])
+    const v = view({ keyframes: [{ keyframe: 'k1', picture: 'p1', revision: 0, who: [who('e2', 'm2')], asked: {}, redone: {} }, { keyframe: 'k2', picture: 'p2', revision: 3, who: [who('e2', 'm2'), who('e1', 'm1')], asked: { m1: 'v2' }, redone: { m1: [{ picture: 's1', who: 'e1', version: 'v2', revision: 1 }] } }] } as never)
+    expect(whereIs('m1', v)).toMatchObject([{ keyframe: 'k2', picture: 'p2', revision: 3, asked: 'v2', redone: [{ picture: 's1', version: 'v2' }] }])
     expect(whereIs('m2', v).map((p) => p.keyframe)).toEqual(['k1', 'k2'])
     expect(whereIs(null, v)).toEqual([])
   })

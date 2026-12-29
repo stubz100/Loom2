@@ -11,6 +11,7 @@ import { memberPicture, startWith, whoItems } from './castActions'
 import { inOrder, olderShort, olderWhy, showsWords, useCast, versionOf, whoIn, type Member } from './castStore'
 import { noCast, selectThem, thisIs, usePick } from './pick'
 import { AddForm } from './PickBar'
+import { RedoForm } from './RedoForm'
 import { show, useStudio } from './studioStore'
 import { useEditor } from '../suites/edit/editorStore'
 
@@ -47,9 +48,10 @@ function Row({ m, picked }: { m: Member; picked: boolean }) {
 export function CastTab() {
   const opened = useStudio((s) => s.opened), view = useCast((s) => s.view)
   useBoard((s) => s.view); useEditor((s) => `${!!s.selection}${s.quickMask}${s.editingMask}${!!s.transform}`)
-  const all = inOrder(view?.members ?? []), picked = noCast() === null, form = usePick((s) => s.form)
+  const all = inOrder(view?.members ?? []), picked = noCast() === null, form = usePick((s) => s.form), again = usePick((s) => s.again)
   return (
     <div className="st-panel" data-testid="cast-tab">
+      {again && <RedoForm />}
       {form && picked && <><h3>Add to the cast</h3><AddForm /></>}
       {opened && <WhoIsIn picture={opened.picture} k={keyframeOf(opened.keyframe)} />}
       <label>The cast</label>

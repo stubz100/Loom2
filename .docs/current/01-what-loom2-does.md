@@ -101,7 +101,9 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
   models are shown, in order, each with what it shows. Versions, words, colours and voice beside it. A keyframe says who is in it, and marks a member made with an older basis or older words.
 - **An open picture**: the whole layered editor, with the framing over it and the board under it. Saving gives the keyframe the new picture; the old one stays among its sketches.
 - **Pick a thing** in an open picture: a click, a box dragged around it or words find its outline. A bar at the foot of the picture then says who it is, adds it to the cast (somebody new, a version, one more basis picture; cut out or
-  with its surroundings), opens the settings for changing it or taking it out, or puts it on a layer of its own. The lasso, the brush and the quick mask lead to the same bar.
+  with its surroundings), opens the settings for changing it or taking it out, makes it into somebody of the cast, or puts it on a layer of its own. The lasso, the brush and the quick mask lead to the same bar.
+- **Redo in the picked keyframes**: a member in another version, or after a change to their basis, made again in as many keyframes as are picked, inside their outline and nowhere else. The new picture stands beside the old one until it is used.
+  *Find them* looks for the outlines by words. The model, the sentence, the basis pictures and every setting of the painting are in one form.
 - **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. `@` in the words names somebody of the cast: a row under them shows the version and which of their
   basis pictures go along, each can be left out. When the pictures are too many for the card, the bar says so and offers to read them smaller. Over an open picture its other side changes that picture.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.

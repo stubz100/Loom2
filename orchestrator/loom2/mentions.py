@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .recipes import Mention, RefImage, StageShot, T2I, LoraRef
+from .recipes import Inpaint, Mention, RefImage, StageShot, T2I, LoraRef
 
 if TYPE_CHECKING:
     from .catalogue import Catalogue
@@ -48,10 +48,11 @@ def candidates(groups: GroupStore, catalogue: Catalogue, gid: str) -> list[str]:
     return out
 
 
-def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogue | None, refs_max: int, story: StoryStore | None = None, roster: Any = None) -> T2I:
+def resolve_mentions(recipe: T2I | Inpaint, groups: GroupStore | None, catalogue: Catalogue | None, refs_max: int, story: StoryStore | None = None, roster: Any = None) -> T2I | Inpaint:
     """The recipe with its unresolved mentions turned into references and stamped. Without mentions it is returned unchanged. D85: a
     profile mention is first pointed at its version's reference group (the current one unless pinned), and its note carries the
-    version's prompt stub ('Image 2 shows Mara, a wiry courier in a grey coat')."""
+    version's prompt stub ('Image 2 shows Mara, a wiry courier in a grey coat'). D295: a masked change (Inpaint) takes names the same way,
+    without a LoRA of theirs: there is no switch for it there."""
     todo = [m for m in recipe.mentions if m.revision is None]
     if not todo:
         return recipe
@@ -87,7 +88,7 @@ def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogu
         added = None
         if v.lora and v.lora in trained and roster is not None:               # LT3: the version's LoRA rides along when the model takes its base
             fits = trained[v.lora]["base"] == base
-            if fits and recipe.auto_lora and v.lora not in {l.model_id for l in loras} and len(loras) < MAX_SLOTS:
+            if fits and getattr(recipe, "auto_lora", False) and v.lora not in {l.model_id for l in loras} and len(loras) < MAX_SLOTS:
                 loras.append(LoraRef(model_id=v.lora, strength=1.0))
                 added = v.lora
                 if v.trigger:
@@ -97,7 +98,7 @@ def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogu
             text = composed[m.subject] = compose_sheet(v, m.shot, p.name, p.cls)   # D93 (B4): the sheet of the version chosen + this shot
         elif m.held_by is not None and isinstance(subs, list) and m.held_by < len(subs) and isinstance(subs[m.held_by], dict) and m.held_by not in holding:
             text = holding[m.held_by] = compose_sheet(v, None, p.name, p.cls)   # D93 (C6): the prop's clause, said as "holding …" by the serialiser
-        elif m.scene and isinstance(recipe.prompt_json, dict) and recipe.prompt_mode in ("tree", "json") and scene is None:
+        elif m.scene and isinstance(getattr(recipe, "prompt_json", None), dict) and recipe.prompt_mode in ("tree", "json") and scene is None:
             text = scene = compose_sheet(v, m.shot, p.name, p.cls)              # D93 (C6): the place's sheet + this shot's line is the scene
         pinned[i] = Mention(group_id=v.group_id, name=m.name or p.name, profile_id=p.id, version=v.id, lora=added, lora_available=v.lora if v.lora in trained else None,
                             subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, sheet=compose_sheet(v, None, "", p.cls))

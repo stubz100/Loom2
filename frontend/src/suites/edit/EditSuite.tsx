@@ -7,7 +7,7 @@ import { paramOf } from '../../frame/params'
 import { Ellipsis, Eye, EyeOff, Link2, Lock, LockOpen, SlidersHorizontal, Sparkles, Trash2, Unlink2, X } from 'lucide-react'
 import { Help } from '../../frame/Help'
 import { PresetPanel } from '../../frame/PresetPanel'
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { api, http, unwrap } from '../../api/client'
 import { isDocumentPreview, type DocumentPreview, type DocumentRecipe } from '../../api/types'
@@ -516,7 +516,8 @@ function useDocPreview(recipe: DocumentRecipe | null): DocumentPreview | null {
   return pv && pv.key === key ? pv.value : null
 }
 
-function AiTab() {
+/** `words`: what the words of a masked change are written in, where that is not the plain box (proto05: with names from the cast). */
+function AiTab({ words: Words }: { words?: ComponentType<{ placeholder: string }> } = {}) {
   const c = useAiCtx()
   const { p, doc, caps } = c
   const setP = p.set
@@ -575,7 +576,7 @@ function AiTab() {
           {mode === 'remove' && contentAware && <DeclField plain kind="inpaint" k="prefill" value={p.prefill} onChange={(v) => setP({ prefill: !!v })} />}
           {mode === 'quick_remove' && <Help className="full" text={"PhotoCraft's content-aware fill on the CPU — no model, no GPU, a few seconds; best on small or textured areas, it smears large ones."} />}
           {mode !== 'quick_remove' && mode !== 'remove' && <RefSlotsAi model={inpaintModel} />}
-          {mode !== 'quick_remove' && <><label>prompt</label><textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : 'what to paint there'} onChange={(e) => setP({ prompt: e.target.value })} />
+          {mode !== 'quick_remove' && <><label>prompt</label>{Words && mode !== 'remove' ? <Words placeholder="what to paint there; @ names somebody of the cast" /> : <textarea value={p.prompt} rows={3} placeholder={p.mode === 'remove' ? 'what is behind: "wet cobblestones and a brick wall"' : 'what to paint there'} onChange={(e) => setP({ prompt: e.target.value })} />}
 </>}
           {advanced('inpaint', <>
           {mode !== 'quick_remove' && <EncoderPick model={inpaintModel} />}

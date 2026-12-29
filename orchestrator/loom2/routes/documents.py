@@ -26,6 +26,7 @@ from ..compose import srgb_delta
 from ..documents import Document
 from ..schemas import Closed, CompareReply, Deleted, DocList, DocumentPutReply, FlattenedToCatalogue, FlattenedToFile, JobsSubmitted, PixelsPut, RefineReply, SelectionReply
 from ..recipes import RefineEdge
+from ..redo import made_here
 from .deps import Svc, attachment
 from .jobs import JobSubmit
 
@@ -154,8 +155,10 @@ async def documents_flatten(svc: Svc, doc_id: str, body: FlattenRequest):
                                   params={"document_id": doc_id, "document_name": body.name or od.doc.name, "layers": len(list(od.doc.walk()))})
     rec = await asyncio.to_thread(cat.make_thumbs, rec)
     was = await asyncio.to_thread(cat.get, od.doc.meta.get("last_flatten_asset") or od.doc.source_asset_id or "")
-    if was is not None:                                      # D295: who is in the picture goes along
-        await asyncio.to_thread(CastStore(svc.ws).carry, was, rec)   # type: ignore[arg-type]
+    if was is not None:                                      # D295: who is in the picture goes along; whom a visible layer made again is noted so (2e)
+        again, layers = await asyncio.to_thread(made_here, od)
+        await asyncio.to_thread(CastStore(svc.ws).carry, was, rec, again)   # type: ignore[arg-type]
+        od.doc.meta["cast_layers"] = [*(od.doc.meta.get("cast_layers") or []), *layers]
     if src:
         updated = await asyncio.to_thread(cat.patch, src.id, {"has_document": True})
         svc.hub.broadcast("asset.updated", updated.model_dump())   # type: ignore[union-attr]

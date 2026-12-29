@@ -635,6 +635,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cast/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Run
+         * @description Somebody's outline looked for in these keyframes, one job each; what is found is kept with the picture, what is not changes nothing.
+         */
+        post: operations["find_run_cast_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cast/pictures/{aid}": {
         parameters: {
             query?: never;
@@ -733,6 +753,46 @@ export interface paths {
         get: operations["picture_who_tile_cast_pictures__aid__who__eid__tile_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Run
+         * @description Somebody painted again, one job for each new picture. In a keyframe the result is one of its sketches; on the open picture a layer.
+         */
+        post: operations["redo_run_cast_redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/redo/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redo Plan
+         * @description What a redo would do: for each keyframe the version, the basis pictures that go and the words, and how long one takes.
+         */
+        post: operations["redo_plan_cast_redo_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8593,6 +8653,49 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * CastFind
+         * @description How somebody's outline is looked for.
+         */
+        CastFind: {
+            /**
+             * Expand
+             * @default 0
+             */
+            expand?: number;
+            /**
+             * Feather
+             * @default 0
+             */
+            feather?: number;
+            /**
+             * Grow
+             * @description Where there is an outline already it is looked for inside it, and this far around it.
+             * @default 24
+             */
+            grow?: number;
+            /**
+             * Max Size
+             * @default 1024
+             */
+            max_size?: number;
+            /**
+             * Refine Iterations
+             * @default 1
+             */
+            refine_iterations?: number;
+            /**
+             * Threshold
+             * @default 0.5
+             */
+            threshold?: number;
+            /**
+             * Words
+             * @description What SAM 3 looks for where there is no outline yet: a few plain words (woman in a black raincoat). Blank: person, or the thing's name.
+             * @default
+             */
+            words?: string;
+        };
         /** CastReadiness */
         CastReadiness: {
             /** Profile Id */
@@ -8608,6 +8711,89 @@ export interface components {
         CastReadinessList: {
             /** Items */
             items: components["schemas"]["CastReadiness"][];
+        };
+        /**
+         * CastRedo
+         * @description What somebody is painted again with: the form's fields. The painting's own (their labels and help) are the inpaint recipe's.
+         */
+        CastRedo: {
+            /**
+             * Blend
+             * @default feather
+             * @enum {string}
+             */
+            blend?: "feather" | "seamless";
+            /**
+             * Count
+             * @description New pictures for each keyframe, each with its own seed.
+             * @default 1
+             */
+            count?: number;
+            /**
+             * Expand
+             * @default 16
+             */
+            expand?: number;
+            /**
+             * Feather
+             * @default 8
+             */
+            feather?: number;
+            /**
+             * Look After
+             * @description After each new picture the outline is looked for again inside the painted place (SAM 3): a longer coat needs a larger one. Off, the old outline stays.
+             * @default true
+             */
+            look_after?: boolean;
+            /** Loras */
+            loras?: components["schemas"]["LoraRef"][];
+            /**
+             * Margin Pct
+             * @default 25
+             */
+            margin_pct?: number;
+            /**
+             * Max Pixels
+             * @default 1048576
+             */
+            max_pixels?: number;
+            /**
+             * Min Size
+             * @default 1024
+             */
+            min_size?: number;
+            /**
+             * Model Id
+             * @description The model that paints; none picked: the Fill default.
+             */
+            model_id?: string | null;
+            /**
+             * Prompt Mode
+             * @default image_first
+             * @enum {string}
+             */
+            prompt_mode?: "image_first" | "prompt_first";
+            /**
+             * Ref Max Px
+             * @default 1024
+             */
+            ref_max_px?: number;
+            /**
+             * Seed
+             * @description 0: another each time. The same seed and settings paint the same.
+             * @default 0
+             */
+            seed?: number;
+            /**
+             * Sentence
+             * @description What the model is told. {who}: the name. {looks}: the words about them. {pictures}: which images are their basis (the picture itself is image 1). A sentence whose {looks} or {pictures} has nothing to say is left out.
+             * @default {who}: {looks}. Exactly as {who} looks in {pictures}. The same pose, the same size and the same place as before, in the light of the picture around.
+             */
+            sentence?: string;
+            /** Te Device */
+            te_device?: string | null;
+            /** Te Id */
+            te_id?: string | null;
         };
         /**
          * CastUse
@@ -11203,6 +11389,17 @@ export interface components {
             seconds_owed: number;
             /** Source */
             source: string;
+        };
+        /**
+         * FindBody
+         * @description Somebody's outline looked for in these keyframes: by words where there is none, else inside the one there is.
+         */
+        FindBody: {
+            /** Keyframes */
+            keyframes: string[];
+            /** Member */
+            member: string;
+            settings?: components["schemas"]["CastFind"];
         };
         /**
          * Finger
@@ -14769,6 +14966,8 @@ export interface components {
              * @default 1048576
              */
             max_pixels?: number;
+            /** Mentions */
+            mentions?: components["schemas"]["Mention"][];
             /**
              * Min Size
              * @description A small region is scaled up to at least this on its longer side before it is painted, then scaled back.
@@ -15283,7 +15482,7 @@ export interface components {
             picture: string;
             /** Redone */
             redone: {
-                [key: string]: string[];
+                [key: string]: components["schemas"]["RedoneView"][];
             };
             /** Revision */
             revision: number;
@@ -19877,6 +20076,82 @@ export interface components {
             train?: components["schemas"]["Train"] | null;
             /** Upscale Factor */
             upscale_factor?: number | null;
+        };
+        /**
+         * RedoBody
+         * @description Somebody painted again: in these keyframes, or (`document_id`) in the open picture, inside its selection.
+         */
+        RedoBody: {
+            /** Document Id */
+            document_id?: string | null;
+            find?: components["schemas"]["CastFind"];
+            /** Group Id */
+            group_id?: string | null;
+            /** Keyframes */
+            keyframes?: string[];
+            /** Member */
+            member: string;
+            /** Picture */
+            picture?: string | null;
+            settings?: components["schemas"]["CastRedo"];
+            /** Version */
+            version?: string | null;
+            /** Without */
+            without?: string[];
+        };
+        /** RedoOne */
+        RedoOne: {
+            /** Basis */
+            basis: string[];
+            /** Keyframe */
+            keyframe: string | null;
+            /** No Room */
+            no_room: string[];
+            /** Picture */
+            picture: string;
+            /** Version */
+            version: string;
+            /** Why */
+            why: string | null;
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+        };
+        /**
+         * RedoPlan
+         * @description What a run would do, before it is started: the same as it will.
+         */
+        RedoPlan: {
+            estimate: components["schemas"]["Estimate"] | null;
+            /** Items */
+            items: components["schemas"]["RedoOne"][];
+            /** Max Refs */
+            max_refs: number;
+            /** Model Id */
+            model_id: string;
+        };
+        /** RedoStarted */
+        RedoStarted: {
+            /** Jobs */
+            jobs: components["schemas"]["JobRecord"][];
+            /** Left Out */
+            left_out: components["schemas"]["RedoOne"][];
+        };
+        /**
+         * RedoneView
+         * @description A picture somebody was made again in, offered beside the one the keyframe shows.
+         */
+        RedoneView: {
+            /** Picture */
+            picture: string;
+            /** Revision */
+            revision: number;
+            /** Version */
+            version: string;
+            /** Who */
+            who: string;
         };
         /**
          * Redraft
@@ -25782,6 +26057,10 @@ export interface components {
         WhoPatch: {
             /** Leave */
             leave?: boolean | null;
+            /** Offer */
+            offer?: false | null;
+            /** Outline */
+            outline?: false | null;
             /** Version */
             version?: string | null;
         };
@@ -27249,6 +27528,39 @@ export interface operations {
             };
         };
     };
+    find_run_cast_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedoStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     picture_cast_cast_pictures__aid__get: {
         parameters: {
             query?: never;
@@ -27440,6 +27752,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_run_cast_redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedoBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedoStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_plan_cast_redo_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedoBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedoPlan"];
                 };
             };
             /** @description Validation Error */

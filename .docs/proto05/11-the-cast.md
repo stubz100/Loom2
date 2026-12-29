@@ -53,7 +53,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 
 ## 3. In which order
 
-Each step can be used by itself, and is tested before the next. **2a to 2d are built** (2026-12-29).
+Each step can be used by itself, and is tested before the next. **2a to 2e are built** (2026-12-29).
 
 | Step | What | Checked by |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Each step can be used by itself, and is tested before the next. **2a to 2d are b
 | **2b** | the Cast as the third view: the list, one member, *Side by side*, the basis, the versions, the sheet of words | browser tests, pictures |
 | **2c** | picking a thing in a picture, and what to do with it | browser tests; SAM 3 on the card |
 | **2d** | `@Mara` in the making bar, with the basis pictures that go along | browser tests |
-| **2e** | *Redo in the picked keyframes*, *Make this one …* | on the card: one coat changed in six keyframes, with FLUX.2 dev and with Klein |
+| **2e** | *Redo in the picked keyframes*, *Make this one …* | on the card: one coat changed in six keyframes. Klein 5 of 6, FLUX.2 dev 2 of 6 |
 | **2f** | the coloured clay in the making bar, C and D; the member's clay shown beside the basis, and a basis picture taken from it | on the card, the same keyframes as the trial's |
 | **2g** | the look | browser tests, pictures |
 
@@ -110,8 +110,64 @@ Each step can be used by itself, and is tested before the next. **2a to 2d are b
   The bar then says *too many for the card* and offers *read them at 768 px*. That is the size under *Basis pictures* in the settings, and counts as changed.
 - *More like this* brings the people back in the version, and without the pictures, the first one was made with.
 
+### How 2e is built (planned 2026-12-29, before the code)
+
+- **One set of settings for both tools.** *Redo in the picked keyframes…* and *Make this one …* paint inside an outline from the member's basis pictures. They share one form: the model, the sentence the model is told, which basis pictures go, how many, and
+  everything the painting takes. The form opens at the right; only its button starts a run.
+- **The sentence is the author's.** It starts with a proposal, with the name, the look and the pictures' numbers put in for *{who}*, *{looks}* and *{pictures}*. The form shows it as it will be sent.
+- **Redo works on a copy.** Each keyframe's picture becomes a working picture of its own, with the outline as its selection. What comes back is a new picture among the keyframe's sketches. It notes the version, the basis, the words and which picture
+  it was made from. Everything outside the outline (and what it was grown by) stays as it was, and everybody else in it keeps their outline.
+- **The version** is the one the keyframe asks for, else the one the picture shows; the form can say another for all of them. *Use it* then also makes the keyframe ask for that one, where it asked for something else.
+- ***Make this one …*** runs on the open picture. The result is a layer like any other change there, and *Save* notes who it is, for the layer that is left visible.
+- ***@Mara* in the words of *Change it…*** brings her basis along as well, as in the making bar.
+- ***Find them…*** looks by words in the keyframes where they have no outline yet, and inside the outline where there is one, which is also how the outline of a redone one is made to fit a longer coat. Words and settings are in its form. A wrong one goes with *That is
+  not them*, and the picture stays.
+
+**The test on the card, set before the first run.** Six keyframes of the trial with the woman in them, all made by way C: 1, 2, 3 (from behind), 4 (from above), 6 (over his shoulder) and 8 (she crouches). Her outline is found with *Find them*. Her raincoat is black there;
+her new version *red raincoat* gets basis pictures of her in a red one. Then the redo with Klein, and with FLUX.2 dev, one seed, on a copy of the trial's project. A keyframe passes when all four hold:
+
+1. the raincoat is red, and nothing of the black one is left;
+2. she is there once;
+3. it is still her, in the pose and at the size she had (by eye);
+4. outside the grown outline no pixel differs.
+
+**The mark for a model: at least 5 of 6.** The author's eye decides on 1 to 3 in the end; the count is a first reading by the agent, and says so.
+
+### What 2e has
+
+- **Redo in the picked keyframes…** in *Side by side*: pick the tiles, open the form, look at what each keyframe will be given, start it. One new picture for each keyframe, or up to four. The new one stands beside the old one with *Use it* and a cross
+  that stops offering it. Both ways it stays among the keyframe's sketches. *Use all the new ones* takes them together, and *Undo* brings the old ones back.
+- **Find them…** in the same place. *Side by side* says in how many keyframes it is not known where somebody is. After a redo the new outline is looked for by itself, unless that is switched off in the form.
+- **Make this one ▸** in the bar of a picked thing, in the right-click menu and in the *Select* menu. The same form, with the result as a layer.
+- **`@` in the words of *Change it…*** with the same list and the same row of basis pictures as the making bar.
+- **The form** keeps the author's settings between uses and marks what differs from the start. *As the model gets it* shows the sentence with the name, the look and the pictures' numbers put in. A keyframe that cannot be done says why, and the others go ahead.
+- **Somebody known to be in a picture, nobody knew where**: when a place in it is made into her, that is where she is. She is not noted a second time.
+
+### What the card said about 2e (2026-12-29)
+
+Her black raincoat was changed for a red one, with three basis pictures of her in it (face, front, from behind). The count is a first reading by the agent; the author's eye decides.
+
+| Keyframe | Klein 9B | FLUX.2 dev |
+| --- | --- | --- |
+| 1, facing each other | passes | fails: her head turns to the camera |
+| 2, sides crossed | passes (she looks into the camera now) | fails: her arms are not crossed any more |
+| 3, from behind | fails: she faces the camera, and is smaller | fails: the same |
+| 4, from above | passes (a faint red glow on the floor) | passes |
+| 6, over his shoulder | passes | passes |
+| 8, she crouches | passes | fails: she stands, and is smaller |
+| **of 6, the mark is 5** | **5** | **2** |
+| each picture | 98 to 113 s | 644 to 753 s |
+
+- **Klein is the model to start with, and it is the one the form starts with.** It keeps the pose, FLUX.2 dev makes a new one. In a new picture it is the other way round: there FLUX.2 dev holds people best ([10](10-the-trial.md)).
+- **Outside the outline nothing changed**, not by one pixel, in all twelve.
+- **Somebody seen from behind needs only the view from behind.** Keyframe 3 was made again with the two pictures of her face left out: Klein got it right (73 s), FLUX.2 dev turned her round again (448 s). This was a second try and does not count towards the mark.
+- ***Find them*** found her in all six with *woman in a black raincoat*, in 13 s together.
+- **Somebody there twice** can be seen by counting. SAM 3, asked for *person*, up to eight of them, at least a fifth as tall as the tallest, found all 11 doubles the author had named in the trial's 48 pictures and named no other, in 13 s together.
+  It has to know how many people there should be; in loom2 that is who is named in the words. The note itself is not built yet.
+- **The time** was announced as 28 s, because basis pictures were not counted for a change. They are now, and after two runs of the same kind loom2 goes by what those took.
+
 ## 4. What wave 2 leaves for later
 
 - Making the clay bodies, models and sets in this room, and arranging them: wave 3. Until then those offers lead to today's World and Clay, and say so.
 - Telling by itself who somebody in a picture is. loom2 has a face score, which works from the front only; the author says it with one click.
-- The note about somebody standing there twice ([10 §3](10-the-trial.md#3-what-this-means-for-the-plan)) is tried in 2e, where the outlines are looked for anyway. It stays a note.
+- The note about somebody standing there twice ([10 §3](10-the-trial.md#3-what-this-means-for-the-plan)): counting works (see above), and pictures made from words are where it happens, so it fits 2f best. It stays a note.

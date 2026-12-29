@@ -17,13 +17,15 @@ export type BasisIn = { asset_id: string; shows: string; cut_from: string | null
 export type Who = S['WhoView']
 export type KeyframeCast = S['KeyframeCast']
 export type PictureCast = S['PictureCastView']
+/** A new picture of a keyframe, with somebody made again in it. */
+export type Redone = S['RedoneView']
 export type Kind = Member['cls']
 /** What can be written about a member, and about one version of it. */
 export type MemberWords = { name?: string; cls?: Kind; voice_id?: string | null; current?: string }
 export type VersionWords = Partial<Pick<MemberVersion, 'label' | 'appearance' | 'outfit' | 'colours' | 'marks' | 'height_m'>>
 
 /** One keyframe a member is in. */
-export interface Place { keyframe: string; picture: string; revision: number; who: Who; asked: string | null; redone: string[] }
+export interface Place { keyframe: string; picture: string; revision: number; who: Who; asked: string | null; redone: Redone[] }
 
 interface CastState {
   view: CastView | null
@@ -52,6 +54,10 @@ interface CastState {
   itIs: (picture: string, who: string, version: string) => Promise<void>
   notThere: (picture: string, who: string) => Promise<void>
   leave: (at: Place[], leave: boolean) => Promise<void>
+  /** *That is not them*: they stay in the picture, their outline there goes. */
+  noOutline: (at: { picture: string; who: string }[]) => Promise<void>
+  /** New pictures no longer offered beside the old ones; they stay among the sketches. */
+  notWanted: (at: Redone[]) => Promise<void>
 }
 
 const tell = (what: string, e: unknown) => useSession.getState().toast(`${what}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error')
@@ -180,6 +186,8 @@ export const useCast = create<CastState>()((set, get) => {
     say: (aid, member, version = null, doc = null) => change('Not noted', () => unwrap(http.POST('/cast/pictures/{aid}/who', { params: { path: { aid } }, body: { member, version, document_id: doc } }))),
     itIs: async (aid, eid, version) => { await change('Not noted', () => unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid, eid } }, body: { version } }))) },
     notThere: async (aid, eid) => { await change('Not noted', () => unwrap(http.DELETE('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid, eid } } }))) },
+    noOutline: async (at) => { await change('Not changed', async () => { for (const p of at) await unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid: p.picture, eid: p.who } }, body: { outline: false } })) }) },
+    notWanted: async (at) => { await change('Not changed', async () => { for (const p of at) await unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid: p.picture, eid: p.who } }, body: { offer: false } })) }) },
     leave: async (at, leave) => { await change('Not marked', async () => {
       for (const p of at) await unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid: p.picture, eid: p.who.id }, query: { keyframe: p.keyframe } }, body: { leave } }))
     }) },
@@ -222,7 +230,7 @@ export function basisWith(now: BasisIn[], ids: string[], at: string | null = nul
 }
 
 /** The member cut out of a keyframe's picture (the whole picture while nobody has said where they are). */
-export const tileUrl = (p: Pick<Place, 'picture' | 'revision' | 'who'>, high: number): string =>
+export const tileUrl = (p: { picture: string; revision: number; who: { id: string } }, high: number): string =>
   api.fileUrl(`/cast/pictures/${p.picture}/who/${encodeURIComponent(p.who.id)}/tile?h=${high}&aspect=0.8&r=${p.revision}`)
 
 /** Changes made elsewhere: read again, at most every 300 ms. */

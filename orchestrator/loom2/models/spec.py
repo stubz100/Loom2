@@ -179,6 +179,7 @@ class Estimates(Strict):
     base_seconds: float | None = None              # one image at 960×544 (E0 / E8 spikes)
     turbo_seconds: float | None = None
     doc_seconds: float | None = None               # one Edit candidate, warm, incl. the model swap (D64)
+    doc_ref_seconds: float | None = None           # 2e: a masked change, one basis picture at ≤ 512² (a ≤ 1024² one four times it): each painting step reads them several times
     tile_seconds: float | None = None              # one 1024² tile of a tiled refine
     cold_seconds: float | None = None              # P18: the same job with nothing resident (shown beside the warm figure)
     ref_step_seconds: float | None = None          # F27 (U0): one reference at ≤ 512² adds this per sampling step (a ≤ 1024² one four times it)

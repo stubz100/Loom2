@@ -6,7 +6,7 @@ import { useSession } from '../store/session'
 import * as act from './actions'
 import { addItems, versionItems, whoItems } from './castActions'
 import { shown } from './castStore'
-import { notPicked, thisIsItems, usePick } from './pick'
+import { makeThisItems, notPicked, thisIsItems, usePick } from './pick'
 import './studioCommands'
 import './castCommands'
 import './pickCommands'
@@ -46,7 +46,7 @@ export const MENUS: Menu[] = [
     { label: 'Text', items: list(['edit.text.edit', 'edit.text.apply', 'edit.text.cancel', 'edit.text.rasterize']) }, { cmd: 'edit.layer.inkFromWhite' }, sep,
     ...list(['edit.layer.group', 'edit.layer.ungroup', 'edit.layer.mergeDown', 'edit.layer.mergeVisible', 'edit.layer.flatten'])] },
   { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '']), { cmd: 'edit.tool.ai', label: TOOL_NAMES.ai }, { cmd: 'studio.pick.look' }, ...list(['edit.ai.subject', 'edit.sel.fromLayer', '']),
-    { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, ...list(['studio.pick.add', 'studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
+    { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add' }, { label: 'Make this one', items: makeThisItems() }, ...list(['studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
   { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', 'studio.name', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
@@ -59,7 +59,7 @@ export const MENUS: Menu[] = [
   { id: 'cast', label: 'Cast', items: () => [...list(['studio.cast', '', 'studio.cast.new.character', 'studio.cast.new.prop', 'studio.cast.new.place']), { label: 'Add what is picked', items: addItems() }, sep,
     { cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, ...((shown()?.m.versions.length ?? 0) > 1 ? [{ label: 'Version', items: versionItems() }] : []), { cmd: 'studio.cast.version.mean' }, sep,
     { label: 'Basis', items: list(['studio.cast.basis.sketches', 'studio.cast.basis.board', 'studio.cast.basis.bin', 'studio.cast.basis.disk', '', 'studio.earlier', 'studio.later', 'studio.cast.basis.first', 'studio.cast.basis.remove', '', 'studio.cast.basis.all']) },
-    { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.leave', 'studio.cast.mark', 'studio.cast.notThere']) }, sep,
+    { label: 'In the keyframes', items: list(['studio.cast.pickOlder', 'studio.cast.redo', 'studio.cast.useNew', 'studio.cast.useNew.all', '', 'studio.cast.leave', 'studio.cast.mark', '', 'studio.cast.find', 'studio.cast.notThem', 'studio.cast.notThere']) }, sep,
     ...list(['studio.cast.clay', 'studio.cast.today', '', 'studio.cast.remove'])] },
   { id: 'view', label: 'View', items: () => [...list(['studio.sketches', 'studio.board', 'studio.cast', 'studio.bin']), { cmd: 'studio.drawer', checked: S().drawer }, sep, { cmd: 'studio.larger' }, { cmd: 'studio.smaller' }, { cmd: 'studio.sketchesOnly', checked: S().sketchesOnly }, sep,
     ...list(['edit.view.zoomIn', 'edit.view.zoomOut', 'edit.view.fit', 'edit.view.100', 'edit.view.200', '', 'edit.view.before', 'edit.view.overlay', 'edit.view.grid', 'edit.compare', '', 'global.density', 'global.dock'])] },
@@ -89,13 +89,14 @@ export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { 
 export const pictureMenu = (): MenuItem[] => {
   const own = canvasMenu(true).filter((i) => !('label' in i && ['Document', 'Tool'].includes(i.label ?? '')))          // File and the column at the left have those
   if (notPicked()) return usable(own)
-  return usable([{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add', checked: usePick.getState().form }, { cmd: 'studio.pick.change' }, { cmd: 'studio.pick.out' }, { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }, sep,
+  return usable([{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add', checked: usePick.getState().form }, { label: 'Make this one', items: makeThisItems() }, { cmd: 'studio.pick.change' }, { cmd: 'studio.pick.out' }, { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }, sep,
     ...own.filter((i) => 'items' in i)])
 }
 export const pileMenu = (): MenuItem[] => usable([{ cmd: 'studio.pile.rename' }, { cmd: 'studio.pile.remove' }, { cmd: 'studio.pile.new' }])
 /** Somebody in the Cast's list. */
 export const memberMenu = (): MenuItem[] => usable([{ cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, sep, { cmd: 'studio.cast.clay' }, { cmd: 'studio.cast.today' }, sep, { cmd: 'studio.cast.remove' }])
 /** A keyframe they are in, side by side. */
-export const castTileMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.cast.leave' }, { cmd: 'studio.cast.mark' }, { cmd: 'studio.cast.notThere' }])
+export const castTileMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.cast.redo' }, { cmd: 'studio.cast.useNew' }, { cmd: 'studio.cast.leave' }, { cmd: 'studio.cast.mark' }, sep,
+  { label: 'Their outline', items: usable([{ cmd: 'studio.cast.find' }, { cmd: 'studio.cast.notThem' }]) }, { cmd: 'studio.cast.notThere' }])
 /** A basis picture. */
 export const basisMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.changeWords' }, { cmd: 'studio.angle' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' }, { cmd: 'studio.cast.basis.first' }, sep, { cmd: 'studio.cast.basis.remove' }])

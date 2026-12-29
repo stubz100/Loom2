@@ -1,7 +1,7 @@
 // proto05 wave 2, step 2c (D295): the bar at the picture's foot while something in it is picked — who it is, into the cast, change it, take
 // it out, onto its own layer; the form of *Add to the cast*, which opens at the right; and the options of *Pick a thing* above the picture.
 import { useEffect, useState } from 'react'
-import { ChevronDown, ChevronUp, UserCheck, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, RefreshCw, UserCheck, X } from 'lucide-react'
 import { CommandButton, MenuButton } from '../frame/CommandButton'
 import { runCommand } from '../frame/commands'
 import { Help } from '../frame/Help'
@@ -12,7 +12,7 @@ import { EditParts } from '../suites/edit/EditSuite'
 import { useEditor } from '../suites/edit/editorStore'
 import { api } from '../api/client'
 import { inOrder, SHOWS, showsKey, useCast, versionOf, type Kind } from './castStore'
-import { addToCast, CUT, look, thisIsItems, usePick, type CutTo } from './pick'
+import { addToCast, CUT, look, makeThisItems, thisIsItems, usePick, type CutTo } from './pick'
 
 const ed = () => useEditor.getState()
 
@@ -64,7 +64,7 @@ export function PickBar() {
       <div className="mask-main">
         {looking ? <span className="mask-says">{waits ? 'Waiting for its turn to look …' : 'Looking for the outline …'}</span> : <b>Picked</b>}
         {open && <><MenuButton label="This is" icon={UserCheck} text items={thisIsItems} />
-          <CommandButton id="studio.pick.add" text active={form} /><CommandButton id="studio.pick.change" text /><CommandButton id="studio.pick.out" text /><CommandButton id="edit.layer.viaCopy" text label="Onto its own layer" />
+          <CommandButton id="studio.pick.add" text active={form} /><MenuButton label="Make this one" icon={RefreshCw} text items={makeThisItems} /><CommandButton id="studio.pick.change" text /><CommandButton id="studio.pick.out" text /><CommandButton id="edit.layer.viaCopy" text label="Onto its own layer" />
           <button className="quiet" title="Let go of it (Ctrl+D)" aria-label="let go of it" onClick={() => runCommand('edit.sel.none')}><X size={13} /></button></>}
       </div>
     </div>

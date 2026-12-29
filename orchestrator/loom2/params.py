@@ -147,6 +147,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
     from .shell_rig import SHELL_WEIGHTS, ShellRig
     from .story import AnimTestSettings, FitSettings, GuideSettings, SetRun
     from .surface_paint import SurfacePaint
+    from .redo import CastFind, CastRedo
     from .panorama import PanoStand
     from .recipes import PanoDepth, PanoRun
     return {"perform": (PerformSettings, None), "layer_run": (RunBody, ("seed",)), "plate_run": (PlateRun, None), "matte": (MatteSettings, None),
@@ -154,6 +155,7 @@ def settings_models() -> dict[str, tuple[type[BaseModel], tuple[str, ...] | None
             "body_fit": (FitSettings, None),                           # D232: the body fit's run form
             "guide": (GuideSettings, None), "shell_rig": (ShellRig, SHELL_WEIGHTS),   # D234: the guide's and the shell weights' racks
             "surface_paint": (SurfacePaint, None),                    # PW2c (D273): a block's faces painted from words
+            "cast_redo": (CastRedo, None), "cast_find": (CastFind, None),   # D295 (2e): somebody painted again; their outline looked for
             "pano": (PanoRun, None), "pano_depth": (PanoDepth, None), "pano_stand": (PanoStand, None),   # D279: a place all round
             "figure_motion": (FigureMotion, None),                    # D236: the figure in scenes
             "edit_calc": (EditCalc, None)}                            # D237: Edit's retouch calculation

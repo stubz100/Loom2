@@ -3960,6 +3960,91 @@
         "title": "Capabilities",
         "type": "object"
       },
+      "CastFind": {
+        "description": "How somebody's outline is looked for.",
+        "properties": {
+          "expand": {
+            "default": 0,
+            "loom": {
+              "more": true,
+              "same_as": "segment.expand"
+            },
+            "maximum": 256.0,
+            "minimum": -256.0,
+            "title": "Expand",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 0,
+            "loom": {
+              "more": true,
+              "same_as": "segment.feather"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Feather",
+            "type": "integer"
+          },
+          "grow": {
+            "default": 24,
+            "description": "Where there is an outline already it is looked for inside it, and this far around it.",
+            "loom": {
+              "label": "look around",
+              "step": 1,
+              "unit": "px"
+            },
+            "maximum": 512.0,
+            "minimum": 0.0,
+            "title": "Grow",
+            "type": "integer"
+          },
+          "max_size": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "segment.max_size"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Max Size",
+            "type": "integer"
+          },
+          "refine_iterations": {
+            "default": 1,
+            "loom": {
+              "more": true,
+              "same_as": "segment.refine_iterations"
+            },
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Refine Iterations",
+            "type": "integer"
+          },
+          "threshold": {
+            "default": 0.5,
+            "loom": {
+              "more": true,
+              "same_as": "segment.threshold"
+            },
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "type": "number"
+          },
+          "words": {
+            "default": "",
+            "description": "What SAM 3 looks for where there is no outline yet: a few plain words (woman in a black raincoat). Blank: person, or the thing's name.",
+            "loom": {
+              "label": "look for"
+            },
+            "maxLength": 200,
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "title": "CastFind",
+        "type": "object"
+      },
       "CastReadiness": {
         "properties": {
           "profile_id": {
@@ -4003,6 +4088,204 @@
           "items"
         ],
         "title": "CastReadinessList",
+        "type": "object"
+      },
+      "CastRedo": {
+        "description": "What somebody is painted again with: the form's fields. The painting's own (their labels and help) are the inpaint recipe's.",
+        "properties": {
+          "blend": {
+            "default": "feather",
+            "enum": [
+              "feather",
+              "seamless"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.blend"
+            },
+            "title": "Blend",
+            "type": "string"
+          },
+          "count": {
+            "default": 1,
+            "description": "New pictures for each keyframe, each with its own seed.",
+            "loom": {
+              "label": "how many",
+              "step": 1
+            },
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "expand": {
+            "default": 16,
+            "loom": {
+              "same_as": "inpaint.expand"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Expand",
+            "type": "integer"
+          },
+          "feather": {
+            "default": 8,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.feather"
+            },
+            "maximum": 256.0,
+            "minimum": 0.0,
+            "title": "Feather",
+            "type": "integer"
+          },
+          "look_after": {
+            "default": true,
+            "description": "After each new picture the outline is looked for again inside the painted place (SAM 3): a longer coat needs a larger one. Off, the old outline stays.",
+            "loom": {
+              "label": "find the new outline"
+            },
+            "title": "Look After",
+            "type": "boolean"
+          },
+          "loras": {
+            "items": {
+              "$ref": "#/components/schemas/LoraRef"
+            },
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.loras"
+            },
+            "title": "Loras",
+            "type": "array"
+          },
+          "margin_pct": {
+            "default": 25,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.margin_pct"
+            },
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Margin Pct",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "default": 1048576,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.max_pixels"
+            },
+            "maximum": 4194304.0,
+            "minimum": 65536.0,
+            "title": "Max Pixels",
+            "type": "integer"
+          },
+          "min_size": {
+            "default": 1024,
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.min_size"
+            },
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "Min Size",
+            "type": "integer"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model that paints; none picked: the Fill default.",
+            "loom": {
+              "label": "model"
+            },
+            "title": "Model Id"
+          },
+          "prompt_mode": {
+            "default": "image_first",
+            "enum": [
+              "image_first",
+              "prompt_first"
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.prompt_mode"
+            },
+            "title": "Prompt Mode",
+            "type": "string"
+          },
+          "ref_max_px": {
+            "default": 1024,
+            "loom": {
+              "label": "basis size",
+              "more": true,
+              "same_as": "inpaint.ref_max_px"
+            },
+            "maximum": 2048.0,
+            "minimum": 256.0,
+            "title": "Ref Max Px",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 0,
+            "description": "0: another each time. The same seed and settings paint the same.",
+            "loom": {
+              "label": "seed",
+              "step": 1
+            },
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sentence": {
+            "default": "{who}: {looks}. Exactly as {who} looks in {pictures}. The same pose, the same size and the same place as before, in the light of the picture around.",
+            "description": "What the model is told. {who}: the name. {looks}: the words about them. {pictures}: which images are their basis (the picture itself is image 1). A sentence whose {looks} or {pictures} has nothing to say is left out.",
+            "loom": {
+              "label": "sentence"
+            },
+            "maxLength": 2000,
+            "title": "Sentence",
+            "type": "string"
+          },
+          "te_device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_device"
+            },
+            "title": "Te Device"
+          },
+          "te_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "loom": {
+              "more": true,
+              "same_as": "inpaint.te_id"
+            },
+            "title": "Te Id"
+          }
+        },
+        "title": "CastRedo",
         "type": "object"
       },
       "CastUse": {
@@ -10662,6 +10945,33 @@
           "source"
         ],
         "title": "FinalPlan",
+        "type": "object"
+      },
+      "FindBody": {
+        "description": "Somebody's outline looked for in these keyframes: by words where there is none, else inside the one there is.",
+        "properties": {
+          "keyframes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CastFind"
+          }
+        },
+        "required": [
+          "member",
+          "keyframes"
+        ],
+        "title": "FindBody",
         "type": "object"
       },
       "Finger-Input": {
@@ -19095,6 +19405,13 @@
             "title": "Max Pixels",
             "type": "integer"
           },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
           "min_size": {
             "default": 1024,
             "description": "A small region is scaled up to at least this on its longer side before it is painted, then scaled back.",
@@ -20316,7 +20633,7 @@
           "redone": {
             "additionalProperties": {
               "items": {
-                "type": "string"
+                "$ref": "#/components/schemas/RedoneView"
               },
               "type": "array"
             },
@@ -32032,6 +32349,240 @@
           }
         },
         "title": "Recipes",
+        "type": "object"
+      },
+      "RedoBody": {
+        "description": "Somebody painted again: in these keyframes, or (`document_id`) in the open picture, inside its selection.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "find": {
+            "$ref": "#/components/schemas/CastFind"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "keyframes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CastRedo"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "without": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without",
+            "type": "array"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "RedoBody",
+        "type": "object"
+      },
+      "RedoOne": {
+        "properties": {
+          "basis": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Basis",
+            "type": "array"
+          },
+          "keyframe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keyframe"
+          },
+          "no_room": {
+            "items": {
+              "type": "string"
+            },
+            "title": "No Room",
+            "type": "array"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          },
+          "words": {
+            "default": "",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyframe",
+          "picture",
+          "version",
+          "why",
+          "basis",
+          "no_room",
+          "words"
+        ],
+        "title": "RedoOne",
+        "type": "object"
+      },
+      "RedoPlan": {
+        "description": "What a run would do, before it is started: the same as it will.",
+        "properties": {
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Estimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RedoOne"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_refs": {
+            "title": "Max Refs",
+            "type": "integer"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "max_refs",
+          "items",
+          "estimate"
+        ],
+        "title": "RedoPlan",
+        "type": "object"
+      },
+      "RedoStarted": {
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRecord"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/RedoOne"
+            },
+            "title": "Left Out",
+            "type": "array"
+          }
+        },
+        "required": [
+          "jobs",
+          "left_out"
+        ],
+        "title": "RedoStarted",
+        "type": "object"
+      },
+      "RedoneView": {
+        "description": "A picture somebody was made again in, offered beside the one the keyframe shows.",
+        "properties": {
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "picture",
+          "who",
+          "version",
+          "revision"
+        ],
+        "title": "RedoneView",
         "type": "object"
       },
       "Redraft": {
@@ -46443,6 +46994,30 @@
             ],
             "title": "Leave"
           },
+          "offer": {
+            "anyOf": [
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer"
+          },
+          "outline": {
+            "anyOf": [
+              {
+                "const": false,
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outline"
+          },
           "version": {
             "anyOf": [
               {
@@ -49714,6 +50289,48 @@
         ]
       }
     },
+    "/cast/find": {
+      "post": {
+        "description": "Somebody's outline looked for in these keyframes, one job each; what is found is kept with the picture, what is not changes nothing.",
+        "operationId": "find_run_cast_find_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedoStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Run",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
     "/cast/pictures/{aid}": {
       "get": {
         "description": "Who is in one picture.",
@@ -50069,6 +50686,90 @@
           }
         },
         "summary": "Picture Who Tile",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/redo": {
+      "post": {
+        "description": "Somebody painted again, one job for each new picture. In a keyframe the result is one of its sketches; on the open picture a layer.",
+        "operationId": "redo_run_cast_redo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedoStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redo Run",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/redo/plan": {
+      "post": {
+        "description": "What a redo would do: for each keyframe the version, the basis pictures that go and the words, and how long one takes.",
+        "operationId": "redo_plan_cast_redo_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedoBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedoPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Redo Plan",
         "tags": [
           "cast"
         ]

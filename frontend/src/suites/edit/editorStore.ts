@@ -151,6 +151,8 @@ export interface EditorState {
   candPreview: string | null
   previewCandidate: (id: string | null) => void
   runAi: (recipe: DocumentRecipe, stage?: boolean) => Promise<void>
+  /** Jobs that will bring layers to the open picture: several of one run come as a group to choose from. */
+  awaitAi: (jobs: { id: string; batch_id?: string | null }[]) => void
   onDocumentChanged: (d: DocumentChangedData) => void
   mergeServerLayers: (added: string[], group?: string, shift?: { left: number; top: number }) => Promise<void>
   pickCandidate: (keepId: string | null) => void
@@ -733,11 +735,16 @@ export const useEditor = create<EditorState>()(
             // is in flight — a yield only waited behind a busy frame (≈ 50 ms on the headed aiclick run)
             const r = await unwrap(http.POST('/documents/{doc_id}/ai', { params: { path: { doc_id: doc.id } }, body: { recipe, stage } }))
             const jobs = r.jobs
-            aiFollow = { docId: doc.id, activeId: get().activeId }        // review K116
-            set({ aiBatch: jobs[0]?.batch_id ?? jobs[0]?.id ?? null, candidates: null, candPreview: null })
+            get().awaitAi(jobs)
             s.toast(stage ? `Queued ${jobs.length} AI job${jobs.length > 1 ? 's' : ''} for later — Run now in the Dock` : `Queued ${jobs.length} AI job${jobs.length > 1 ? 's' : ''} — results arrive as layers`, 'info')
             void s.refreshAll()
           } catch (e) { s.toast(`AI job failed to start: ${(e as ApiError).detail ?? (e as Error).message}`, 'error') }
+        },
+        awaitAi: (jobs) => {
+          const doc = get().doc
+          if (!doc) return
+          aiFollow = { docId: doc.id, activeId: get().activeId }          // review K116
+          set({ aiBatch: jobs[0]?.batch_id ?? jobs[0]?.id ?? null, candidates: null, candPreview: null })
         },
         onDocumentChanged: (d) => {
           const doc = get().doc

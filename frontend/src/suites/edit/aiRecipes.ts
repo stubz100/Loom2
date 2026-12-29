@@ -112,6 +112,9 @@ export function aiSeeds(p: AiPanelState, random: () => number = Math.random): nu
   return Array.from({ length: n }, (_, i) => (p.seedMode === 'random' ? Math.floor(random() * 2 ** 31) : p.seed + i))
 }
 
+/** proto05 2e (D295): who the words of a change name — the new version's cast says so while a picture is open there; today's loom2 names nobody. */
+export const aiNames: { of: ((words: string) => { group_id: string; name: string }[]) | null } = { of: null }
+
 /** The recipe a run sends — the same object the tab's preview plans (D64). */
 export function aiRecipe(c: AiCtx, op: AiOp, seeds: number[] = aiSeeds(c.p)): DocumentRecipe {
   if (op === 'select') return selectPlan(c).recipe()
@@ -119,8 +122,9 @@ export function aiRecipe(c: AiCtx, op: AiOp, seeds: number[] = aiSeeds(c.p)): Do
   const m = aiModels(c)
   const base = { seeds, prompt_text: p.prompt }
   const deck = (mid: string) => (m.refsMax(mid) > 0 && p.refs.length ? { refs: p.refs.map((r) => ({ asset_id: r.asset_id, note: r.note ?? null })), ref_max_px: p.refMaxPx } : {})   // D152
+  const named = () => { const mentions = aiNames.of?.(p.prompt) ?? []; return mentions.length ? { mentions } : {} }
   const lora = (l: AiPanelState['inpaintLoras']) => (l.length ? { loras: l } : {})                     // K1e: the AI tab's LoRA slots
-  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), te_device: m.teDevice(m.inpaintModel), max_pixels: set(p.inpaintMaxPx), ...(m.mode === 'quick_remove' ? {} : lora(p.inpaintLoras)), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : deck(m.inpaintModel)), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
+  if (op === 'inpaint') return { kind: 'inpaint', mode: m.mode, model_id: m.inpaintModel, te_id: m.teId(m.inpaintModel), te_device: m.teDevice(m.inpaintModel), max_pixels: set(p.inpaintMaxPx), ...(m.mode === 'quick_remove' ? {} : lora(p.inpaintLoras)), margin_pct: p.margin, min_size: p.minSize, feather: p.feather, expand: p.expand, blend: p.blend, prompt_mode: p.promptMode, prefill: m.mode === 'remove' && p.prefill && m.contentAware, ...(m.mode === 'remove' || m.mode === 'quick_remove' ? {} : { ...deck(m.inpaintModel), ...named() }), ...base } as DocumentRecipe   // D186: the card's model (the hero picked is Fill Hero)
   if (op === 'outpaint') return { kind: 'inpaint', mode: 'outpaint', model_id: m.outpaintId, te_id: m.teId(m.outpaintId), te_device: m.teDevice(m.outpaintId), max_pixels: set(p.inpaintMaxPx), ...lora(p.inpaintLoras), outpaint: p.pad, feather: p.feather, prompt_mode: p.promptMode, ...deck(m.outpaintId), ...base } as DocumentRecipe
   if (op === 'refine') return { kind: 'i2i', model_id: m.refineModel, te_id: m.teId(m.refineModel), te_device: m.teDevice(m.refineModel), steps: set(p.refineSteps), ...lora(p.refineLoras), source: p.refineSource, layer_id: activeId, strength: p.strength, margin_pct: p.margin, feather: p.feather, match_colour: p.matchColour, ...deck(m.refineModel), ...base } as DocumentRecipe
   if (op === 'instruct') return { kind: 'instruct', model_id: m.instructModel ?? '', source: p.instructSource, layer_id: activeId, max_pixels: set(p.instructMaxPx), ...base } as DocumentRecipe   // D151

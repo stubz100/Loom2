@@ -50,7 +50,7 @@ else {
 
 Write-Host ""
 Write-Host "[setup] done. Next:"
-Write-Host "  scripts/dev.ps1              # the app (Tauri shell → orchestrator → engine on the first job)"
+Write-Host "  scripts/dev.ps1              # the app (Tauri shell → orchestrator → engine on the first job); -Today for today's version"
 Write-Host "  scripts/dev.ps1 -Browser     # orchestrator + Vite only, open the printed URL"
 Write-Host "  Models suite → Fetch          # generation weights (or scripts/fetch_weights.py); the roster lists licences and sizes"
 Write-Host "  orchestrator/.venv/Scripts/python.exe -m pytest orchestrator -q --timeout 120   # offline tests"

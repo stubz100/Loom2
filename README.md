@@ -37,7 +37,7 @@ git clone --recurse-submodules https://github.com/stubz100/Loom2
 cd Loom2
 .\scripts\setup.ps1              # both venvs, frontend, engine checkout + ROCm torch, FaceSim weights (-SkipEngine without the GPU)
 engine\.venv\Scripts\python.exe scripts\fetch_weights.py    # weights into F:\loom2-models (ComfyUI layout, sha256 ledger)
-.\scripts\dev.ps1                # Vite + shell + orchestrator (engine starts on the first job)
+.\scripts\dev.ps1                # Vite + shell + orchestrator (engine starts on the first job); the new version, -Today for the other one
 ```
 
 Tests: `orchestrator\.venv\Scripts\python.exe scripts\tests_fast.py everyday` (about 30 s); before a commit `… server` and `… browser`.

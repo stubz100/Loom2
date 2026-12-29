@@ -1,5 +1,6 @@
 // proto05 wave 1 (D288): where one is in the new version — the room, the view of the Storyboard room, the picture that is open — and
-// whether the new version or today's loom2 is on the screen (`on`, remembered; `?next=1` and `?next=0` choose it in the address).
+// whether the new version or today's loom2 is on the screen (`on`, remembered; `?next=1` and `?next=0` choose it in the address, and
+// `scripts/dev.ps1` chooses it for a start).
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -41,6 +42,17 @@ export const useStudio = create<StudioState>()(persist((set) => ({
   partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell }) as never,
   merge: (kept, now) => ({ ...now, ...(kept as Partial<StudioState>), ...(asked === '1' || asked === '0' ? { on: asked === '1' } : {}) }),
 }))
+
+/** What the start script asks for (`new@<stamp>` or `today@<stamp>`), once for each start: after a reload the author's own choice stands.
+ *  Nothing when the address chooses, or in a window of its own (the loupe). */
+export function startWish(start: string | undefined, address: string, kept: Pick<Storage, 'getItem' | 'setItem'>): boolean | null {
+  const q = new URLSearchParams(address), which = start?.split('@')[0]
+  if (!start || (which !== 'new' && which !== 'today') || q.has('next') || q.has('view') || kept.getItem('loom2.start') === start) return null
+  kept.setItem('loom2.start', start)
+  return which === 'new'
+}
+const wish = import.meta.env.DEV ? startWish(import.meta.env.VITE_LOOM2_START as string | undefined, location.search, sessionStorage) : null
+if (wish !== null) useStudio.setState({ on: wish })
 
 export const ROW = { min: 100, max: 480, step: 40 }, UNIT = { min: 80, max: 320, step: 30 }, CELL = { min: 140, max: 480, step: 40 }
 

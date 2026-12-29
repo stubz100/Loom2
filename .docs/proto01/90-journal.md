@@ -21355,3 +21355,10 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Found beside it, **not mended**: *Extend the picture…* in the new version opens its settings without the sides it worked out (`05-open.md`).
 - The full run after that: offline 1335 (three new), Vitest 1174 (eleven new; four more only run when asked, as before), browser 177 of 177 (one new); build, lint, audits, CSP and the API contract clean.
 - Next: 2d, `@Mara` in the making bar with the basis pictures that go along.
+
+## 2026-12-29 15:54 — `scripts/dev.ps1` opens the new version
+
+- The author: the script "still starts the old UI". It hands the app its wish now (`VITE_LOOM2_START`, *new* or *today* with a stamp of that start); the app follows it once for each start, so *Back to today's loom2* holds after a reload and the next start
+  opens the new version again. `-Today` opens today's version, and so does `-Suite`, whose places are there. An address with `?next=` still decides for itself. A built app takes no notice of any of it.
+- Tried with the real window on a scratch project and with its own browser memory: plain → new, *Back to today's loom2* and a reload → today's, `-Today` → today's, plain again → new; `-Browser` the same at the address it prints.
+- Offline 1335, Vitest 1177 (three new), browser 177 of 177; build, lint, audits and CSP clean; neither the setting nor its code is in the built app.

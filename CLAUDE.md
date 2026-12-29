@@ -27,7 +27,7 @@ the engine. The author works mouse-first and is EU-based.
 | Photoshop oracle (D40) | `python scripts/fetch_corpus.py` once, then `… -m pytest orchestrator -m corpus -s` (needs `--extra oracle`); floor in `bench/corpus/psd-tools.floor.json` |
 | Frontend typecheck + build | `cd frontend; npm run build` (`tsc -b` + `vite build`) |
 | Lint (frontend) | `cd frontend; npm run lint` (oxlint) |
-| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1174 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 177 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
+| Frontend tests (D68) | `cd frontend; npm test` (Vitest, 1177 tests) · `npm run build:e2e; npm run test:e2e` (Playwright on Edge against the orchestrator + fake engine, 177 scenarios, ≈ 14 min; needs 1420 free — run it alone, it flakes under load) · `npm run perf` then `python scripts/perf_compare.py` |
 | Token filter (rtk) | The project's .claude/settings.json hooks Bash through `rtk hook claude` (`git`, `ls`, `cat`, `grep`, `find`, `npm run build` … come back compacted; the PowerShell tool is untouched). Raw output: `rtk proxy <cmd>`; savings: `rtk gain`. `npm run lint` is excluded in `%APPDATA%\rtk\config.toml` (`rtk lint` reads ESLint JSON and hides oxlint's output) |
 | Agent-doc path check | `orchestrator/.venv/Scripts/python.exe scripts/agents_check.py` |
 | Settings audit (D60) | `orchestrator/.venv/Scripts/python.exe scripts/settings_audit.py` — every Settings field, recipe field and `/capabilities` parameter must reach the code that runs (allow-list with reasons) |
@@ -35,7 +35,7 @@ the engine. The author works mouse-first and is EU-based.
 | Model specs (D65) | `orchestrator/loom2/models/specs/*.toml` hold every model's knowledge; `orchestrator/.venv/Scripts/python.exe scripts/model_literals_check.py` (CI) fails on a model id in code. Add a model: `orchestrator/loom2/engine/AGENTS.md` |
 | API contract (D38) | `orchestrator/.venv/Scripts/python.exe scripts/export_openapi.py` then `cd frontend; npm run api:types` after any API change |
 | Versions (D36) | `python scripts/bump_version.py --check` · `… patch\|minor\|major\|X.Y.Z` (rewrites every location from `VERSION`) |
-| Whole app | `scripts/dev.ps1` (Vite + shell + orchestrator; the engine starts on the first job) |
+| Whole app | `scripts/dev.ps1` (Vite + shell + orchestrator; the engine starts on the first job). It opens the new version; `-Today` opens today's, and so does `-Suite <name>` |
 | Browser dev | `scripts/dev.ps1 -Browser` → `http://127.0.0.1:1420/?token=devtoken&port=8766` |
 | Rig acceptance (GPU) | `scripts/m1_acceptance.py`, `m3_`, `m4_`, `m5_`, `m6_acceptance.py`, `m7_durability.py`, `lt_acceptance.py` (LoRA wave), `cn_acceptance.py --parts voice,animate,episode,extend,lipsync` (wave CN, D88), `cr_acceptance.py` (D89), `sm_acceptance.py` (sample models, D91); every later wave has its own (`st_`, `sy_`, `ca0_`–`ca5_`, `cs1_`, `cs3_`, `cw6_`, `cw7_`, `pf1_`, `ae5_`, `au_`, `ce1_`–`ce5_acceptance.py`); one GPU job at a time (rule 10) |
 | Engine by hand | `scripts/engine-start.ps1` runs the orchestrator's own launch (`python -m loom2.engine.supervisor --argv`, V44) so a hand-started engine writes where the finishers read; `engine-stop.ps1` |

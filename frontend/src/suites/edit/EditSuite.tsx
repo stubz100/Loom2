@@ -33,6 +33,8 @@ import { readout, rotateAboutPivot, scaleAboutPivot, type Interp, type Transform
 import { magnetic } from './smartselect/magnetic'
 import { probe as probeSmartSelect } from './smartselect/client'
 import { EditorCanvas } from './EditorCanvas'
+import { MaskBar } from './MaskBar'
+import { QuickMaskIcon } from './QuickMaskIcon'
 import { ADJUSTMENT_DEFAULTS, BLEND_MODES, countRasters, ensureEditorAutosave, FILTER_DEFAULTS, findNode, useEditor, walk, type BrushPreset, type DocSummary, type DocumentStack, type Node } from './editorStore'
 import { useAiPanel, type AiOp, type AiPanelState } from './aiPanelStore'
 import { planSize } from './planSize'
@@ -201,8 +203,17 @@ function MagneticOptions() {
 
 /** D90 (02 §9, §10): the storyboard essentials up front; Magic wand, Spot healing and Eyedropper behind More tools, whose slot shows the
  * active tool when it is one of them. Every tool keeps its key and its place in the canvas menu's Tool ▸. */
+/** D294: the quick mask among the tools, a small icon of its own (it is a state, not a tool: the tool in hand stays marked beside it). */
+function QuickMaskTool({ on, able }: { on: boolean; able: boolean }) {
+  const c = command('edit.sel.quickMask')
+  if (!c) return null
+  markUsed('edit.sel.quickMask')
+  return <button type="button" className={`tool quick-mask${on ? ' active' : ''}`} aria-pressed={on} disabled={!able} title={titleFor(c, on ? 'Leave the quick mask' : 'Quick mask: paint the selection')} onClick={() => runCommand('edit.sel.quickMask')}><b><QuickMaskIcon size={16} /></b><span>Quick mask</span></button>
+}
+
 function Toolbox() {
   const tool = useEditor((s) => s.tool)
+  const quickMask = useEditor((s) => s.quickMask), hasDoc = useEditor((s) => !!s.doc)
   useKeymap((k) => k.version)                                          // D72: the tooltips follow a remap
   const label = (x: (typeof TOOLS)[number]) => { const c = command(`edit.tool.${x.tool}`); return c ? titleFor(c, x.label) : x.label }
   const more = TOOLS.filter((x) => MORE_TOOLS.includes(x.tool)), shown = more.find((x) => x.tool === tool)
@@ -215,6 +226,7 @@ function Toolbox() {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') openPressMenu({ button: 0, currentTarget: e.currentTarget, preventDefault: () => e.preventDefault() }, moreMenu, true) }}>
         <b>{shown ? shown.key || <shown.icon size={14} /> : <Ellipsis size={14} />}</b><span>{shown ? shown.label : 'More tools'} ▾</span>
       </button>
+      <QuickMaskTool on={quickMask} able={hasDoc} />
     </div>
   )
 }
@@ -356,7 +368,7 @@ function SelectionTab() {
       <label>select</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', 'edit.sel.fromLayer'].map((id) => <CommandButton key={id} id={id} text />)}</div>
       <ValueField label="amount" value={px} min={1} max={500} step={1} unit="px" onChange={(v) => ed().setView({ selModifyPx: v })} />
       <label>modify</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['expand', 'contract', 'border', 'smooth', 'feather'].map((op) => <CommandButton key={op} id={`edit.sel.${op}`} text label={op[0].toUpperCase() + op.slice(1)} />)}</div>
-      <label>Quick mask</label><button className={quickMask ? 'active' : ''} onClick={() => runCommand('edit.sel.quickMask')} title="Quick mask (Q)">{quickMask ? 'painting the selection (red = unselected)' : 'paint the selection with the brush'}</button>
+      <label>Quick mask</label><button className={quickMask ? 'active' : ''} onClick={() => runCommand('edit.sel.quickMask')} title="Quick mask (Q)">{quickMask ? 'painting the selection' : 'paint the selection with the brush'}</button>
       <label>mask</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['edit.mask.fromSelection', 'edit.mask.load', 'edit.sel.crop'].map((id) => <CommandButton key={id} id={id} text />)}</div>
       {/* D90 (01 §11.3): the clipboard's panel home (also the canvas menu); Ctrl+V still arrives as the browser's paste event (D46) */}
       <label>clipboard</label><div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>{['edit.copy', 'edit.cut', 'edit.copyMerged', 'edit.paste', 'edit.pasteInPlace', 'edit.layer.viaCopy', 'edit.layer.viaCut'].map((id) => <CommandButton key={id} id={id} text />)}</div>
@@ -855,7 +867,7 @@ function Strip() {
       <button className={`quiet${before ? ' active' : ''}`} aria-pressed={before} onPointerDown={beforeDown} onPointerUp={beforeUp} onPointerLeave={() => { if (held.current) { held.current = null; ed().setView({ before: false }) } }}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); runCommand('edit.view.before') } }}
         disabled={!doc} title={`${beforeCmd ? titleFor(beforeCmd) : 'Before'}: a click toggles; press and hold (or hold the key) to peek`}>before</button>
-      <button className={`quiet${quickMask ? ' active' : ''}`} onClick={() => { markUsed('edit.sel.quickMask'); runCommand('edit.sel.quickMask') }} disabled={!doc} title="Quick mask (Q)">Quick mask</button>
+      <CommandButton id="edit.sel.quickMask" active={quickMask} />
       <span className="spacer" />
       {cursor && <span className="mono">{cursor.x}, {cursor.y}</span>}
       {/* D90 (01 §11.6): the renderer badge is developer-facing — dev builds only; everyone has it in Info › Diagnostics */}
@@ -889,7 +901,7 @@ function Stage() {
       {error && <p style={{ color: 'var(--error)' }}>{error}</p>}
     </div></EmptyDrop>
   )
-  return <><EditorCanvas key={epoch} /><TextEditOverlay /><CandidateStrip /></>
+  return <><EditorCanvas key={epoch} /><TextEditOverlay /><CandidateStrip /><MaskBar /></>
 }
 
 // ------------------------------------------------------------------ Inspector
@@ -1030,9 +1042,6 @@ function LayersTab() {
   return (
     <div>
       <div ref={dropRef} className={`layers${dropOver ? ' drop-over' : ''}`}>{rows(doc.layers, 0)}</div>
-      {/* review K94 (rule 11): a short status, the explanation behind the ? */}
-      {editingMask && active?.mask && <div className="mask-hint">Editing the <b>mask</b> <Help text={"The mask colours are live: the brush paints the foreground (black hides, white shows), the eraser the background — X swaps them; G fills, Delete clears to the background. Alt-click the mask thumbnail to see it alone."} />{' '}
-        {active.kind === 'raster' && <button className="quiet" onClick={() => { ed().setActive(active.id, false); ed().setView({ maskView: 'off' }) }}>Edit pixels instead</button>}</div>}
       {active && (
         <div className="tool-opts" style={{ marginTop: 10 }}>
           <label>blend</label><BlendSelect value={active.blend} options={(active.kind === 'group' ? ['pass-through', ...BLEND_MODES] : BLEND_MODES).map((m) => ({ value: m, label: blendLabel(m) }))}

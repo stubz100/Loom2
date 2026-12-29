@@ -6,7 +6,7 @@ As of 2026-12-29, after wave 1 of the new version. When something here is done, 
 
 **Storyboard first** (D288–D293): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
-**The author makes six keyframes of their own** in the Storyboard room (*New version* in the top bar). Wave 1 is built; nothing of wave 2 is begun before this, because the answer can change the plan.
+**Wave 2, the cast**, comes next: the author asked for it on 2026-12-29, so it does not wait for their six keyframes. Those are still wanted, no rush: what the author finds while making them in the Storyboard room (*New version* in the top bar) can change the plan.
 
 The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 ([10](../proto05/10-the-trial.md)). Not tried
 yet, and worth a small trial before one way is made the default: the same with the place as a clay set.

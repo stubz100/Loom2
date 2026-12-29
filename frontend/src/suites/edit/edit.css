@@ -111,8 +111,16 @@
 .tool-opts .slider .num i { font-style: normal; color: var(--fg3); font-size: 11px; width: 16px; }
 
 /* mask editing hint under the layer list (10 §6) */
-.mask-hint { margin: 6px 0 2px; padding: 6px 8px; border: 1px dashed var(--line2); border-radius: 6px; font-size: 12px; line-height: 1.4; }
-.mask-hint button { margin-left: 4px; }
+.mask-bar { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }   /* D294: over the picture's foot, so nothing moves */
+.mask-bar > * { pointer-events: auto; background: color-mix(in srgb, var(--bg2) 94%, transparent); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: 0 4px 14px var(--shadow); }
+.mask-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; padding: 5px 8px 5px 12px; max-width: calc(100% - 24px); box-sizing: border-box; font-size: 12px; }
+.mask-main > b { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mask-says { display: inline-flex; align-items: center; gap: 5px; color: var(--fg2); white-space: nowrap; }
+.mask-says i { width: 10px; height: 10px; border-radius: 50%; }
+.mask-fold { width: 330px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px; }
+.mask-row { display: flex; align-items: center; gap: 10px; }
+.mask-row .sw { position: relative; width: 26px; height: 20px; flex: none; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; }
+.mask-row .sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* D46: an OS file dragged over the canvas */
 .edit-canvas.file-over { outline: 2px dashed var(--accent); outline-offset: -4px; }

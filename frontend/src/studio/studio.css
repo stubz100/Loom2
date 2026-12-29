@@ -80,6 +80,7 @@
 .st-side.wide { width: 380px; }
 /* an open picture */
 .st-tools .toolbox { grid-template-columns: 1fr; }
+.st-tools .tool.quick-mask { margin-top: 6px; }   /* a state, not a tool: a little apart */
 .st-options h3, .st-options h4 { display: none; }
 .st-options .tool-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .st-options .tool-opts > label:empty { display: none; }

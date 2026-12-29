@@ -8939,6 +8939,97 @@ test('the merged picture on WebGL2 keeps a half-transparent colour as it was pai
   for (const i of [0, 1, 2]) expect(Math.abs(half[i] - full[i])).toBeLessThanOrEqual(3)                      // 8 bits at 40 %: at most 2 or 3 steps are lost
 })
 
+/** D294: the masks by mouse — what is on the screen (the overlay is not in the extractor's picture), the bar, and the store's own words. */
+async function maskHands(page: import('@playwright/test').Page) {
+  type S = { selection: { ctx: CanvasRenderingContext2D; width: number; height: number } | null; quickMask: boolean; editingMask: boolean; tool: string; brush: { color: string }; history: { label: string }[]; zoom: number; pan: { x: number; y: number }
+    doc: { w: number; h: number }; setBrush: (b: Record<string, unknown>) => void }
+  type W = { __loom2Editor: { getState: () => S } }
+  await expect.poll(() => page.evaluate(() => { const s = (window as unknown as W).__loom2Editor?.getState() as (S & { extractor: unknown }) | undefined; return !!s?.doc && !!s.extractor }), { timeout: 30_000 }).toBe(true)
+  await page.evaluate(() => (window as unknown as W).__loom2Editor.getState().setBrush({ size: 60, hardness: 1, flow: 1, opacity: 1, smoothing: 0 }))
+  /** A place in the picture (0–1), in the window's pixels: the view's offset and the canvas's own place read now. */
+  const at = (x: number, y: number) => page.evaluate(([fx, fy]) => { const s = (window as unknown as W).__loom2Editor.getState(), r = document.querySelector('.edit-canvas')!.getBoundingClientRect()
+    return { x: r.left + s.pan.x + fx * s.doc.w * s.zoom, y: r.top + s.pan.y + fy * s.doc.h * s.zoom } }, [x, y] as const)
+  const seen = async (x: number, y: number) => { const p = await at(x, y)
+    const png = (await page.screenshot({ clip: { x: Math.round(p.x) - 1, y: Math.round(p.y) - 1, width: 3, height: 3 } })).toString('base64')
+    return page.evaluate(async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 3; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); return [...g.getImageData(1, 1, 1, 1).data].slice(0, 3) }, png) }
+  return {
+    at, seen, bar: page.locator('[data-testid="mask-bar"]'),
+    stroke: async (y: number) => { const a = await at(0.3, y), b = await at(0.7, y); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 12 }); await page.mouse.up() },
+    /** How the colour at half strength changes what was there. */
+    red: (was: number[]) => [255, 32, 32].map((v, i) => Math.round((v + was[i]) / 2)),
+    far: (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))),
+    state: () => page.evaluate(() => { const s = (window as unknown as W).__loom2Editor.getState(); let on = 0
+      if (s.selection) { const d = s.selection.ctx.getImageData(0, 0, s.selection.width, s.selection.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] * d[i + 3] > 127 * 255) on++; on = Math.round((on / (d.length / 4)) * 100) }
+      return { quick: s.quickMask, mask: s.editingMask, tool: s.tool, colour: s.brush.color, selected: s.selection ? on : null, last: s.history[s.history.length - 1]?.label ?? '' } }),
+  }
+}
+
+test('the quick mask is seen as it is painted, starts again with Delete, takes a fill, and gives the tool back (D294)', async ({ page }) => {
+  await openShell(page, 'world', { suite: 'edit', tool: 'marquee', asset: await freePicture('quick') })
+  const m = await maskHands(page)
+  const plain = await m.seen(0.5, 0.5), corner = await m.seen(0.1, 0.1)
+  await page.locator('.toolbox .quick-mask').click()                                                            // the icon among the tools; the strip has it too
+  await expect(m.bar).toContainText('Quick mask')
+  await expect(m.bar.locator('button[aria-pressed="true"]')).toHaveText('Select')
+  expect(await m.state()).toMatchObject({ quick: true, tool: 'brush', selected: null })
+  await m.stroke(0.5)                                                                                          // the first stroke is seen, and it selects
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.5), m.red(plain))).toBeLessThanOrEqual(4)
+  expect(m.far(await m.seen(0.1, 0.1), corner)).toBeLessThanOrEqual(1)
+  expect((await m.state()).selected).toBeGreaterThan(2)
+  await page.keyboard.press('Delete')                                                                          // the mask, not the picture under it
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.5), plain)).toBeLessThanOrEqual(1)
+  expect(await m.state()).toMatchObject({ quick: true, selected: null })
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.5), m.red(plain))).toBeLessThanOrEqual(4)
+  await page.keyboard.press('g')                                                                               // a fill is not held in by the mask it fills
+  const p = await m.at(0.1, 0.1); await page.mouse.click(p.x, p.y)
+  await expect.poll(async () => m.far(await m.seen(0.1, 0.1), m.red(corner))).toBeLessThanOrEqual(4)
+  expect((await m.state()).selected).toBe(100)
+  await page.keyboard.press('Control+z'); await page.keyboard.press('b')
+  await m.bar.locator('[data-testid="mask-settings"]').click()                                                 // every setting of the colour behind one fold
+  await m.bar.locator('button', { hasText: 'what is not' }).click()
+  await expect.poll(async () => [m.far(await m.seen(0.5, 0.5), plain) <= 1, m.far(await m.seen(0.1, 0.1), m.red(corner)) <= 4]).toEqual([true, true])
+  await m.bar.locator('button', { hasText: 'defaults' }).click()
+  await m.bar.locator('[data-testid="mask-done"]').click()
+  await expect(m.bar).toHaveCount(0)
+  const left = await m.state()
+  expect(left).toMatchObject({ quick: false, tool: 'marquee' }); expect(left.selected).toBeGreaterThan(2)
+})
+
+test('proto05: a quick mask becomes a layer mask in the Storyboard room; the bar says what each stroke does, and the picture stays where it is', async ({ page }) => {
+  const [a] = await studio(page, 1)
+  await page.locator(`.st-sketch[data-id="${a}"]`).dblclick()
+  const m = await maskHands(page)
+  await page.locator('.st-tools .tool', { hasText: 'Marquee' }).click()
+  const top = async () => Math.round((await m.at(0, 0)).y)
+  await expect.poll(async () => { const t = await top(); await page.waitForTimeout(100); return (await top()) - t }).toBe(0)
+  const before = await top(), options = (await page.locator('.st-options').boundingBox())!.height
+  await expect(page.locator('.st-tools .quick-mask svg')).toBeVisible()
+  await page.locator('.st-zoom button[aria-label="Quick mask"]').click()
+  await expect(page.locator('.st-tools .quick-mask')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => (await page.locator('.st-options').boundingBox())!.height).toBeGreaterThan(options)   // the brush's options take two rows
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+  const plain = await m.seen(0.5, 0.3)
+  await m.stroke(0.5)
+  await m.bar.locator('button', { hasText: 'To a layer mask' }).click()                                        // shows what was selected, and the selection goes with it
+  await expect(m.bar).toContainText('Mask ·')
+  expect(await m.state()).toMatchObject({ quick: false, mask: true, tool: 'brush', selected: null, last: 'mask from selection' })
+  await expect(m.bar.locator('button[aria-pressed="true"]')).toHaveText('Show')
+  expect(m.far(await m.seen(0.5, 0.3), plain)).toBeGreaterThan(20)                                             // hidden there
+  await m.stroke(0.3)
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.3), plain)).toBeLessThanOrEqual(1)                    // and shown again by the first stroke
+  await m.bar.locator('button', { hasText: 'Invert' }).click()
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.3), plain)).toBeGreaterThan(20)
+  await m.bar.locator('button', { hasText: 'Hide' }).click(); expect((await m.state()).colour).toBe('#000000')
+  await m.bar.locator('button', { hasText: 'Alone' }).click()
+  await expect.poll(async () => m.far(await m.seen(0.5, 0.3), [0, 0, 0])).toBeLessThanOrEqual(1)
+  await m.bar.locator('[data-testid="mask-done"]').click()                                                     // Done from the grey view too
+  await expect(m.bar).toHaveCount(0)
+  expect(await m.state()).toMatchObject({ mask: false })
+  await page.locator('.st-menus button', { hasText: /^Layer$/ }).click(); await page.locator('.ctx-menu .item', { hasText: /^Mask/ }).first().hover()
+  await expect(page.locator('.ctx-menu button.item', { hasText: 'Invert mask' })).toBeVisible()
+})
+
 test('proto05: a picture with adjustment layers in the Storyboard room, left for the Bin and come back to', async ({ page }) => {
   const [a] = await studio(page, 1)
   await page.locator(`.st-sketch[data-id="${a}"]`).dblclick()

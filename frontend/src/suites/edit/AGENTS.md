@@ -15,6 +15,7 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
 | `adjustFilters.ts` | adjustment and filter layers previewed as per-layer filters |
 | `straightAlpha.ts` | the merged picture read back from WebGL2: colours divided by their alpha |
 | `brushEngine.ts` | D50 / D51: per-stroke coverage buffer recomposited from the undo snapshots (`LayerPixels.preStroke`), tip falloff, `PathWalker`, pulled-string `Smoother` |
+| `maskMode.ts`, `MaskBar.tsx`, `QuickMaskIcon.tsx` | D294: what a mask in hand means (its first greys, the colour over the picture, the words), the bar on the picture that says it, and the quick mask's icon |
 | `maskDerived.ts` | D52: a mask as it renders (feather = three-box Gaussian, then density), cached per mask canvas and re-derived around a stroke's damaged rect only |
 | `widgets.tsx` | D55: `ValueField` (type, scrub, ▾ pop-up slider; one gesture = one `onStart` / `onCommit`), `BlendSelect` (wheel steps, hover previews through `blendPreview`), `LatchButton` |
 | `curves.ts` | D57: PhotoCraft's natural-spline curve LUT (4096 entries, flat ends, clamped) — the same code as `compose.spline_lut`; the shader table and the Curves editor use it |
@@ -61,7 +62,7 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
    result at opacity × mask. Moving or transforming a layer must `markPassesDirty()`: it may sit inside a pass.
 9. **Selection changes go through `editSelection` (D43).** It diffs the selection before / after by tile and records presence, so undo
    restores "no selection" too. An all-zero selection is no selection: `editSelection` drops it after the edit and `setView` on leaving
-   Quick Mask (V90 — a subtract with nothing selected used to leave one that showed no ants while every verb did nothing until Esc). Tools build a document-sized shape and call `applySelectionShape(shape, mode, label, feather)`; read
+   the quick mask, as an undo step of its own (`quick`, D294; V90 — a subtract with nothing selected used to leave one that showed no ants while every verb did nothing until Esc). Tools build a document-sized shape and call `applySelectionShape(shape, mode, label, feather)`; read
    values with `selectionValues()` / `toRaw()` (red × alpha), never the red channel alone.
 10. **`Ctrl+V` is not a registry key path (D46).** The key handler lets it through so the browser fires `paste` (which carries images
    from other apps without a permission prompt); `handleKeyFor` would `preventDefault` it. The Paste command keeps `Ctrl+V` as its
@@ -73,9 +74,12 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
    density, as `compose.py` pads (D54, V89): `maskSprite` pads with a pass when the content reaches past the extent and the value is
    not zero, `maskAlphaCanvas` does the same for baking.
 12. **Mask target and colours (D54).** `editingMask` is app-wide; a store subscription clears it when the active layer has no mask and
-   swaps `brush.color / background` with `otherColours` whenever the live target changes between pixels and a mask (or Quick Mask) —
-   so tools just read `brush`; mask strokes paint `lumaOf(colour)`, never a fixed white / black. Persisted state keeps the image pair in
-   `brush` and the mask pair in `maskColours`.
+   swaps the colour pair in `brush` whenever the target (`pairKey`: `image`, `quick`, or one key per layer mask) changes; the others wait
+   in `pairs` — so tools just read `brush`; mask strokes paint `lumaOf(colour)`, never a fixed white / black. Only the image pair is kept
+   over a restart. What a mask in hand means lives in `maskMode.ts` (D294): the pair it starts with (the grey whose first stroke lays or
+   lifts the colour), the matrix of the colour over the picture (`maskOver` lays it on with normal blending, never added), the words of the
+   bar (`MaskBar.tsx`). In the quick mask `selection === null` is one just opened, not one left: `paintTarget` makes its canvas with the
+   first step (`fresh`: that step's undo takes the canvas away), and the selection never fences strokes, fills or gradients on itself.
 13. **Canvas gestures read `mods(e)`, not `e.shiftKey` (D55).** `mods` ORs the strip's latched ⇧ / Ctrl / Alt into the event; a new
    canvas modifier gesture must go through it so it stays reachable by mouse. The blend dropdown's hover preview is `blendPreview`
    (rendered, never recorded) — the scene renders `doc` with it applied.

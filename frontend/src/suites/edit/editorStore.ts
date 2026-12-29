@@ -10,6 +10,7 @@ import { messages, useSession } from '../../store/session'
 import { LayerPixels, lumaOf, selectionAlphaCanvas, type TileSnapshot } from './layerPixels'
 import { border, changedTiles, combine, contract, expand, feather, selectionValues, smooth, writeSelection, type SelectionMode } from './selectionOps'
 import { maskAlphaCanvas } from './maskDerived'
+import { layerPair, MASK_TINT, quickPair, quickStart, type MaskTint, type Pair } from './maskMode'
 import { compositeOver, Homography, homographyOf, isIdentity, premultiply, rectCorners, splitSelected, toStraight8, warpGray, warpRaster, type Raster, type Xform } from './transform'
 import { typeLabel } from './labels'
 import { flattenBlocker, flattenCounts, flattenedStack } from './flatten'
@@ -71,6 +72,8 @@ export interface HistoryEntry {
   label: string; layerId: string; kind: 'image' | 'mask'; tiles: TileSnapshot[]; stack?: DocumentStack; at: number; swap?: { layerId: string; lp: LayerPixels; mask: LayerPixels | null }
   /** D43: a selection edit — whether a selection existed before and after it (undo / redo restore its presence too). */
   sel?: { had: boolean; has: boolean }
+  /** D294: the step that left the quick mask with nothing in it — undo goes back into it, redo leaves again. */
+  quick?: boolean
   /** D43: consecutive entries with the same key within a couple of seconds merge into one history row (one gesture). */
   coalesce?: string
   /** review K116: the active layer before the step, recorded where the step moved it — undo (and redo, the other way) put it back where
@@ -101,16 +104,18 @@ export function trimHistory(h: HistoryEntry[], maxEntries = HISTORY_MAX_ENTRIES,
   return { kept: h.slice(start), dropped: h.slice(0, start) }
 }
 export type SelectionModify = 'expand' | 'contract' | 'border' | 'smooth' | 'feather'
-type ViewKeys = 'zoom' | 'pan' | 'overlay' | 'before' | 'pixelGrid' | 'quickMask' | 'marqueeShape' | 'selectionMode' | 'tolerance' | 'fillMode' | 'maskView'
+type ViewKeys = 'zoom' | 'pan' | 'overlay' | 'before' | 'pixelGrid' | 'quickMask' | 'marqueeShape' | 'selectionMode' | 'tolerance' | 'fillMode' | 'maskView' | 'maskTint'
   | 'latched' | 'blendPreview' | 'quickSize' | 'quickSampleAll' | 'magWidth' | 'magContrast' | 'magFrequency' | 'healSize' | 'healSampleAll'
   | 'marqueeFeather' | 'marqueeStyle' | 'marqueeW' | 'marqueeH' | 'lassoKind' | 'wandContiguous' | 'wandMerged' | 'wandAA' | 'selModifyPx' | 'brushLine' | 'pickOnce'
 
 export interface EditorState {
   doc: DocumentStack | null; docDirty: boolean; loading: boolean; saving: boolean; error: string | null
   activeId: string | null; editingMask: boolean
-  // D54: the inactive colour pair (the image pair while a mask is the target, the mask pair otherwise) and which pair is live;
-  // maskView 'gray' shows the active layer's mask alone
-  otherColours: { color: string; background: string }; maskPairActive: boolean; maskView: 'off' | 'gray'
+  // D54 → D294: every target keeps its own colour pair — 'image', 'quick', and one per layer mask (`maskKey`); `pairKey` says whose is in the
+  // brush now, `pairs` holds the others; `maskPairActive`: it is a mask's. maskView 'gray' shows the active layer's mask alone
+  pairs: Record<string, Pair>; pairKey: string; maskPairActive: boolean; maskView: 'off' | 'gray'
+  // D294: the colour over the picture while a mask is in hand; the tool the quick mask was opened from (back when it is left)
+  maskTint: MaskTint; quickFrom: Tool | null
   // D55: latched modifiers (the strip's ⇧ / Ctrl / Alt; canvas tools read them OR'ed with the keyboard, until clicked off) and the
   // blend mode the dropdown is hovering (the canvas renders it; nothing is recorded)
   latched: { shift: boolean; ctrl: boolean; alt: boolean }; blendPreview: { id: string; mode: string } | null
@@ -230,6 +235,8 @@ export interface EditorState {
   removeMask: (id: string) => void
   toggleMaskLink: (id: string) => void
   applyMask: (id: string) => void
+  /** D294: the greys of a mask turned round (the quick mask's when it is in hand), inside the selection when there is one. */
+  invertMask: (id: string) => void
   maskFromTransparency: (id: string) => void
   resizeCanvas: (w: number, h: number, ax?: number, ay?: number) => void
   cropToSelection: () => void
@@ -396,13 +403,13 @@ const fontReady = async (t: TextBlock, then: () => void): Promise<void> => {
   then()
 }
 // 10 §6: entering mask editing from a tool that cannot paint or select (Move, Crop, Zoom, Hand, Eyedropper) switches to the
-// brush, so the first click paints the mask instead of dragging the layer; a one-time toast explains white/black.
-const PAINTS_MASK: Tool[] = ['brush', 'eraser', 'fill', 'marquee', 'lasso', 'wand', 'quick', 'ai']
-let maskHintShown = false
-const maskEditExtras = (tool: Tool): { tool?: Tool } => {
-  if (!maskHintShown) { maskHintShown = true; useSession.getState().toast('Editing the mask — the mask colours are live: the brush paints the foreground (black hides, white shows), the eraser the background; X swaps them. Click the layer thumbnail to edit its pixels again.', 'info') }
-  return PAINTS_MASK.includes(tool) ? {} : { tool: 'brush' }
-}
+// brush, so the first click paints the mask instead of dragging the layer. D294: a mask taken in hand on purpose (added, its thumbnail
+// clicked, the quick mask) always takes the brush; the bar on the picture says what it does (it was a toast that passed).
+const PAINTS: Tool[] = ['brush', 'eraser', 'fill']
+const PAINTS_MASK: Tool[] = [...PAINTS, 'marquee', 'lasso', 'wand', 'quick', 'ai']
+const maskTool = (tool: Tool, meant: boolean): { tool?: Tool } => ((meant ? PAINTS : PAINTS_MASK).includes(tool) ? {} : { tool: 'brush' })
+/** D294: whose colour pair a layer's mask uses. */
+const maskKey = (docId: string, id: string) => `mask:${docId}:${id}`
 let openSeq = 0                                                   // C31: the latest openDocument() wins; a superseded load frees what it fetched
 /** review K116: the active layer when the last AI job was sent — its first result takes the active layer only while that is still the
  *  active one (a result arriving while another layer is being painted no longer takes the brush away); later results never do. */
@@ -477,7 +484,7 @@ export const useEditor = create<EditorState>()(
       /** F5 / D58: put the entry's selection canvas back (null: no selection) and return the one it replaced. */
       const swapSelection = (s: NonNullable<HistoryEntry['selSwap']>): NonNullable<HistoryEntry['selSwap']> => {
         const cur = get().selection
-        set({ selection: s.lp, ...(s.lp ? {} : { quickMask: false }) })
+        set({ selection: s.lp })                                       // D294: a quick mask with nothing selected is one just opened, not one left
         return { lp: cur }
       }
       /** Destroy the canvases that only these (dropped) history entries referenced: swapped-out transform sources. */
@@ -525,7 +532,7 @@ export const useEditor = create<EditorState>()(
       const setSelectionPresence = (present: boolean) => {
         if (present || !get().selection) return
         get().selection!.destroy()
-        set({ selection: null, quickMask: false })
+        set({ selection: null })
       }
       /** review K116: `{ active: was }` when the step moved the active layer away from `was` (undo puts it back), else nothing. */
       const movedFrom = (was: string | null): Partial<HistoryEntry> => (get().activeId !== was ? { active: was } : {})
@@ -551,6 +558,8 @@ export const useEditor = create<EditorState>()(
         set({ doc: next, docDirty: true, revision: get().revision + 1, ...extra })
         get().pushHistory({ label, layerId, kind: 'image', tiles: [], stack: before, at: Date.now(), coalesce, ...movedFrom(was), ...entry })
       }
+      /** D294: a new mask starts with its own colours, not with those of the one that was removed from this layer. */
+      const freshPair = (id: string): Pick<EditorState, 'pairs'> => { const pairs = { ...get().pairs }; delete pairs[maskKey(get().doc?.id ?? '', id)]; return { pairs } }
       const transformOpen = (): boolean => { if (!get().transform) return false; useSession.getState().toast(TRANSFORM_OPEN, 'info'); return true }
       /** review K64: a pixel operation on text layers (a transform, a flip, Clear, Cut, Ink from white, Apply mask, a brush) left their
        *  block describing pixels it no longer makes — the next Edit text… re-rasterised the change away. They are rasterised first, asked
@@ -670,12 +679,13 @@ export const useEditor = create<EditorState>()(
        * with lock transparency (D50, F15) they take the background colour where they have alpha instead (source-atop: transparent
        * stays transparent, as Photoshop's Delete does); a mask takes the mask background's grey (D54). */
       const clearTarget = (n: Node, target: 'image' | 'mask', label: string): boolean => {
-        const { selection, brush, otherColours, maskPairActive } = get()
+        const { selection, brush, pairs, pairKey, doc } = get()
         const lp = target === 'mask' ? get().masks.get(n.id) : get().pixels.get(n.id)
         if (!lp) return false
         const off = target === 'mask' ? maskOffset(n) : { x: n.x ?? 0, y: n.y ?? 0 }
-        // the target's own colour pair, whichever is live (D54: the brush holds the mask pair while a mask or Quick Mask is the target)
-        const bgHex = (target === 'mask') === maskPairActive ? brush.background : otherColours.background
+        // the target's own colour pair, whichever is in the brush (D54, D294)
+        const key = target === 'mask' ? maskKey(doc?.id ?? '', n.id) : 'image'
+        const bgHex = key === pairKey ? brush.background : (pairs[key] ?? (target === 'mask' ? layerPair(n.mask?.default) : brush)).background
         const g = lumaOf(bgHex), fill = target === 'mask' ? `rgb(${g}, ${g}, ${g})` : bgHex
         const lockAlpha = target === 'image' && !!n.lock_alpha
         lp.beginStroke(); lp.touch(0, 0, lp.width, lp.height)
@@ -700,7 +710,7 @@ export const useEditor = create<EditorState>()(
       }
       return {
         doc: null, docDirty: false, loading: false, saving: false, error: null, activeId: null, editingMask: false,
-        otherColours: { color: '#000000', background: '#ffffff' }, maskPairActive: false, maskView: 'off',
+        pairs: {}, pairKey: 'image', maskPairActive: false, maskView: 'off', maskTint: MASK_TINT, quickFrom: null,
         latched: { shift: false, ctrl: false, alt: false }, blendPreview: null, selectedIds: [], anchorId: null,
         tool: 'brush', brush: DEFAULT_BRUSH, marqueeShape: 'rect', selectionMode: 'replace', tolerance: 32, fillMode: 'solid',
         marqueeFeather: 0, marqueeStyle: 'normal', marqueeW: 16, marqueeH: 9, lassoKind: 'freehand', lassoPoly: null, quickSize: 30, quickSampleAll: false, magWidth: 10, magContrast: 10, magFrequency: 57, healSize: 40, healSampleAll: true, wandContiguous: true, wandMerged: false, wandAA: true, selModifyPx: 4, refineEdge: {}, clipboard: null, brushLine: false, pickOnce: false, editingText: null, textDefaults: { font: 'Inter', size: 48, colour: '#ffffff', weight: 'normal', italic: false, outline: null },
@@ -1145,8 +1155,14 @@ export const useEditor = create<EditorState>()(
         deleteBrushPreset: (name) => set({ brushPresets: get().brushPresets.filter((x) => x.name !== name) }),
         applyBrushPreset: (p) => set({ brush: { ...get().brush, size: p.size, hardness: p.hardness, opacity: p.opacity, flow: p.flow, spacing: p.spacing, smoothing: p.smoothing } }),
         setView: (p) => {
+          const { quickMask, selection } = get()
           set(p)
-          if (p.quickMask === false) { const s = get().selection; if (s && !selectionValues(s).some((v) => v)) { s.destroy(); set({ selection: null }) } }   // V90: leaving Quick Mask with nothing painted leaves no selection
+          if (!quickMask || p.quickMask !== false || !selection) return
+          // V90, D294: leaving the quick mask with nothing in it leaves no selection — an undo step, for the strokes before it are steps too
+          const v = selectionValues(selection), full = quickStart(get().maskTint) === 255
+          if (v.some((x) => x) && !(full && v.every((x) => x === 255))) return
+          set({ selection: null })
+          get().pushHistory({ label: 'leave quick mask', layerId: 'selection', kind: 'image', tiles: [], at: Date.now(), selSwap: { lp: selection }, quick: true })
         },
         requestFit: () => set({ fitRequested: get().fitRequested + 1 }),
         zoomTo: (z) => {
@@ -1163,9 +1179,10 @@ export const useEditor = create<EditorState>()(
 
         // ---- stack -----------------------------------------------------------------------------------
         setActive: (id, mask) => {
+          if (mask && get().quickMask) get().setView({ quickMask: false })   // D294: one mask in hand at a time
           const n = findNode(get().doc, id)
           const editing = !!n?.mask && (mask ?? (n.kind === 'adjustment' || n.kind === 'filter' ? true : get().editingMask))
-          set({ activeId: id, editingMask: editing, ...(editing && !get().editingMask ? maskEditExtras(get().tool) : {}),
+          set({ activeId: id, editingMask: editing, ...(editing && (mask || !get().editingMask) ? maskTool(get().tool, !!mask) : {}),
             ...(id && get().selectedIds.includes(id) ? {} : { selectedIds: id ? [id] : [], anchorId: id }) })
         },
         selectLayer: (id, how = 'replace') => {
@@ -1501,6 +1518,7 @@ export const useEditor = create<EditorState>()(
           const doc = get().doc
           const n = findNode(doc, id)
           if (!doc || !n || n.mask) return
+          if (get().quickMask) get().setView({ quickMask: false })     // D294: the new mask is the one in hand
           const sel = get().selection
           if ((how === 'revealSelection' || how === 'hideSelection') && !sel) how = how === 'revealSelection' ? 'reveal' : 'hide'
           const before = clone(doc)
@@ -1528,8 +1546,35 @@ export const useEditor = create<EditorState>()(
           const next = clone(doc)
           walk(next.layers, (m) => { if (m.id === id) { m.mask = { enabled: true, linked: !!px, x: 0, y: 0, density: 1, feather: 0, default: white ? 255 : 0 }; return true } })
           const label = { reveal: 'add mask', hide: 'add mask (hide all)', revealSelection: 'mask from selection', hideSelection: 'mask hiding the selection' }[how]
-          commit(next, before, label, id, { activeId: id, editingMask: true, ...maskEditExtras(get().tool) }, undefined, { maskSwap: { layerId: id, mask: replaced } })
-          if (how === 'hideSelection') get().deselect()                // PhotoCraft's Hide Selection drops the selection
+          // D294: the selection went into the mask and goes with it, in the same undo step — left standing it cut off every stroke outside it
+          const used = sel && (how === 'revealSelection' || how === 'hideSelection') ? sel : null
+          commit(next, before, label, id, { activeId: id, editingMask: true, ...maskTool(get().tool, true), ...freshPair(id), ...(used ? { selection: null } : {}) }, undefined,
+            { maskSwap: { layerId: id, mask: replaced }, ...(used ? { selSwap: { lp: used } } : {}) })
+        },
+        invertMask: (id) => {
+          const doc = get().doc
+          if (!doc) return
+          if (get().quickMask) { get().invertSelection(); return }
+          const n = findNode(doc, id), m = n?.mask ? get().masks.get(id) : undefined
+          if (!n?.mask || !m) { useSession.getState().toast('The active layer has no mask', 'info'); return }
+          if (n.locked) { useSession.getState().toast('Layer is locked', 'info'); return }
+          if (transformOpen()) return
+          const before = clone(doc), off = maskOffset(n)
+          const sel = get().selection ? selectionValues(get().selection!) : null    // with a selection only its part, as a stroke would
+          m.beginStroke(); m.touch(0, 0, m.width, m.height)
+          const img = m.ctx.getImageData(0, 0, m.width, m.height), d = img.data
+          for (let y = 0; y < m.height; y++) for (let x = 0; x < m.width; x++) {
+            const i = (y * m.width + x) * 4, dx = x + off.x, dy = y + off.y
+            const a = !sel ? 255 : dx >= 0 && dy >= 0 && dx < doc.w && dy < doc.h ? sel[dy * doc.w + dx] : 0
+            const v = d[i]
+            d[i] = d[i + 1] = d[i + 2] = Math.round(v + ((255 - 2 * v) * a) / 255)
+          }
+          m.ctx.putImageData(img, 0, 0); m.refresh(); m.dirty = true
+          const tiles = m.endStroke()
+          const next = clone(doc)
+          if (!sel) walk(next.layers, (x) => { if (x.id === id) { x.mask = { ...x.mask!, default: 255 - (x.mask!.default ?? 0) }; return true } })   // what it says outside its extent turns too
+          set({ doc: next, docDirty: true, revision: get().revision + 1 })
+          get().pushHistory({ label: 'invert mask', layerId: id, kind: 'mask', tiles, stack: before, at: Date.now() })
         },
         removeMask: (id) => {
           const doc = get().doc
@@ -1594,7 +1639,7 @@ export const useEditor = create<EditorState>()(
           get().masks.set(id, mask)
           const next = clone(doc)
           walk(next.layers, (x) => { if (x.id === id) { x.mask = { enabled: true, linked: true, x: 0, y: 0, density: 1, feather: 0, default: 0 }; return true } })
-          set({ doc: next, editingMask: true, docDirty: true, revision: get().revision + 1 })
+          set({ doc: next, activeId: id, editingMask: true, ...maskTool(get().tool, true), ...freshPair(id), docDirty: true, revision: get().revision + 1 })
           get().pushHistory({ label: 'mask from transparency', layerId: id, kind: 'image', tiles, stack: before, at: Date.now(), maskSwap: { layerId: id, mask: replaced } })
         },
         resizeCanvas: (w, h, ax = 0.5, ay = 0.5) => {
@@ -1612,7 +1657,13 @@ export const useEditor = create<EditorState>()(
           setCanvas(x1 - x0 + 1, y1 - y0 + 1, -x0, -y0, 'crop', true)   // F5: the selection goes in the same undo step
         },
         clearSelected: () => {
-          const { doc, activeId, editingMask } = get()
+          const { doc, activeId, editingMask, quickMask, selection } = get()
+          if (quickMask) {                                              // D294: Delete starts the quick mask again; the pixels under it stay
+            if (!doc || !selection || transformOpen()) return
+            set({ selection: null, revision: get().revision + 1 })
+            get().pushHistory({ label: 'start quick mask again', layerId: 'selection', kind: 'image', tiles: [], at: Date.now(), selSwap: { lp: selection } })
+            return
+          }
           const n = findNode(doc, activeId)
           if (!doc || !n || n.locked || (n.kind !== 'raster' && !(editingMask && n.mask))) return
           if (transformOpen()) return                                   // F10: the transform bakes from the pixels as they are at apply
@@ -1655,6 +1706,7 @@ export const useEditor = create<EditorState>()(
           if (e.more) redoEntry.more = e.more.map(swapPixels)
           if (e.maskSwap) redoEntry.maskSwap = swapMask(e.maskSwap)
           if (e.selSwap) redoEntry.selSwap = swapSelection(e.selSwap)
+          if (e.quick) set({ quickMask: true })
           redoEntry.active = undefined
           if (e.stack) restoreStack(e.stack, e, redoEntry)
           endTransformState()                                             // F16: undo ends an open transform
@@ -1674,6 +1726,7 @@ export const useEditor = create<EditorState>()(
           if (e.more) undoEntry.more = e.more.map(swapPixels)
           if (e.maskSwap) undoEntry.maskSwap = swapMask(e.maskSwap)
           if (e.selSwap) undoEntry.selSwap = swapSelection(e.selSwap)
+          if (e.quick) set({ quickMask: false })
           undoEntry.active = undefined
           if (e.stack) restoreStack(e.stack, e, undoEntry)
           endTransformState()
@@ -1686,7 +1739,11 @@ export const useEditor = create<EditorState>()(
         ensureSelection: () => {
           const doc = get().doc!
           let sel = get().selection
-          if (!sel) { sel = new LayerPixels(doc.w, doc.h, true); set({ selection: sel }) }
+          if (!sel) {
+            sel = new LayerPixels(doc.w, doc.h, true)
+            if (get().quickMask && quickStart(get().maskTint) === 255) { sel.ctx.fillStyle = '#ffffff'; sel.ctx.fillRect(0, 0, doc.w, doc.h); sel.refresh() }   // D294: a quick mask whose colour marks what is not selected starts with everything selected
+            set({ selection: sel })
+          }
           return sel
         },
         clearSelection: () => { get().selection?.destroy(); set({ selection: null, quickMask: false, revision: get().revision + 1 }) },
@@ -1698,7 +1755,8 @@ export const useEditor = create<EditorState>()(
           const beforeImg = prev ? prev.ctx.getImageData(0, 0, prev.width, prev.height) : null
           const before = prev ? selectionValues(prev) : null
           fn()
-          { const s = get().selection; if (s && !selectionValues(s).some((v) => v)) { s.destroy(); set({ selection: null, quickMask: false }) } }   // V90: an all-zero selection is no selection (ants showed nothing, every verb did nothing until Esc)
+          // V90: an all-zero selection is no selection (ants showed nothing, every verb did nothing until Esc) — but for a quick mask that starts full (D294)
+          { const s = get().selection; if (s && !(get().quickMask && quickStart(get().maskTint) === 255) && !selectionValues(s).some((v) => v)) { s.destroy(); set({ selection: null }) } }
           const cur = get().selection
           const after = cur ? selectionValues(cur) : null
           const sameSize = (!prev || (prev.width === doc.w && prev.height === doc.h)) && (!cur || (cur.width === doc.w && cur.height === doc.h))
@@ -1711,8 +1769,8 @@ export const useEditor = create<EditorState>()(
           if (!doc || shape.length !== doc.w * doc.h) return
           const s = featherPx > 0 ? feather(shape, doc.w, doc.h, featherPx) : shape
           get().editSelection(label, () => {
-            const cur = get().selection ? selectionValues(get().selection!) : null
-            writeSelection(get().ensureSelection(), combine(cur, s, mode))
+            const had = !!get().selection || get().quickMask, sel = get().ensureSelection()
+            writeSelection(sel, combine(had ? selectionValues(sel) : null, s, mode))
           })
         },
         selectLayerAlpha: (id) => {
@@ -1976,28 +2034,34 @@ export const useEditor = create<EditorState>()(
       }
     },
     { name: 'loom2.edit',
-      // D54: the image pair is stored as `brush`, the mask pair as `maskColours`, whichever is live
-      merge: (p, c) => { const q = (p ?? {}) as Partial<EditorState> & { maskColours?: { color: string; background: string } }; return { ...c, ...q, otherColours: q.maskColours ?? c.otherColours } },
-      partialize: (s) => ({ tool: s.tool, brush: s.maskPairActive ? { ...s.brush, ...s.otherColours } : s.brush, maskColours: s.maskPairActive ? { color: s.brush.color, background: s.brush.background } : s.otherColours, overlay: s.overlay, pixelGrid: s.pixelGrid, tolerance: s.tolerance, fillMode: s.fillMode, rendererPref: s.rendererPref, brushPresets: s.brushPresets,
+      // D54, D294: the image pair is stored, whichever is in the brush; the masks' pairs live as long as the app
+      merge: (p, c) => { const { maskColours: _old, ...q } = (p ?? {}) as Partial<EditorState> & { maskColours?: unknown }; return { ...c, ...q, maskTint: { ...c.maskTint, ...q.maskTint } } },
+      partialize: (s) => ({ tool: s.quickFrom ?? s.tool, brush: s.maskPairActive ? { ...s.brush, ...s.pairs.image } : s.brush, maskTint: s.maskTint, overlay: s.overlay, pixelGrid: s.pixelGrid, tolerance: s.tolerance, fillMode: s.fillMode, rendererPref: s.rendererPref, brushPresets: s.brushPresets,
       marqueeFeather: s.marqueeFeather, marqueeStyle: s.marqueeStyle, marqueeW: s.marqueeW, marqueeH: s.marqueeH, lassoKind: s.lassoKind, quickSize: s.quickSize, quickSampleAll: s.quickSampleAll, magWidth: s.magWidth, magContrast: s.magContrast, magFrequency: s.magFrequency, healSize: s.healSize, healSampleAll: s.healSampleAll, wandContiguous: s.wandContiguous, wandMerged: s.wandMerged, wandAA: s.wandAA, selModifyPx: s.selModifyPx, refineEdge: s.refineEdge }) as never },
   ),
 )
 
 /** D54 (PhotoCraft sync_mask_targets / ToolState::target_mask): the mask target needs a mask (undo, delete, another layer clear it);
- * the grey view forces it; and the colour pairs swap whenever the live target changes between pixels and a mask (or Quick Mask). */
-useEditor.subscribe((s) => {
+ * the grey view forces it; and the colour pairs swap whenever the live target changes between pixels, a layer's mask and the quick mask.
+ * D294: a quick mask opens with its colour shown, the brush in hand and the grey that lays the colour down; left, it gives the tool back. */
+useEditor.subscribe((s, prev) => {
   const n = findNode(s.doc, s.activeId)
   const patch: Partial<EditorState> = {}
   if (s.editingMask && !n?.mask) patch.editingMask = false
   if (s.maskView !== 'off' && !n?.mask) patch.maskView = 'off'
   if (s.maskView === 'gray' && n?.mask && !s.editingMask) patch.editingMask = true
   const editing = patch.editingMask ?? s.editingMask
-  const want = (editing && !!n?.mask) || s.quickMask
-  if (want !== s.maskPairActive) {
-    patch.brush = { ...s.brush, color: s.otherColours.color, background: s.otherColours.background }
-    patch.otherColours = { color: s.brush.color, background: s.brush.background }
-    patch.maskPairActive = want
+  const key = s.quickMask ? 'quick' : editing && n?.mask ? maskKey(s.doc!.id, n.id) : 'image'
+  if (key !== s.pairKey) {
+    const own = { color: s.brush.color, background: s.brush.background }
+    patch.brush = { ...s.brush, ...(key === 'quick' ? quickPair(s.maskTint) : s.pairs[key] ?? (key === 'image' ? own : layerPair(n!.mask!.default))) }
+    patch.pairs = { ...s.pairs, [s.pairKey]: own }
+    patch.pairKey = key; patch.maskPairActive = key !== 'image'
   }
+  if (s.quickMask && !prev.quickMask) {
+    if (!s.overlay) patch.overlay = true
+    if (!PAINTS.includes(s.tool)) { patch.tool = 'brush'; patch.quickFrom = s.tool }
+  } else if (!s.quickMask && s.quickFrom) { if (s.tool === 'brush') patch.tool = s.quickFrom; patch.quickFrom = null }
   if (Object.keys(patch).length) useEditor.setState(patch)
 })
 

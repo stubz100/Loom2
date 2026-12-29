@@ -102,10 +102,12 @@ Each ends with something the author makes with it. Nothing old is removed before
 
 **Where it stands (2026-12-28).** Wave 1 is built, beside today's version: *New version* in the top bar opens it, *File › Back to today's loom2* goes back. The Shot and Episode rooms say
 that they are not built and lead to today's places. It is used on the same project as today's version; the copy of an older project (§2) comes with the wave that turns shots into keyframes.
-T2 has run and is judged ([10](10-the-trial.md)). What is still owed before wave 2 is the author's six keyframes.
+T2 has run and is judged ([10](10-the-trial.md)).
 
-**The stop after wave 1 matters most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
-keyframes. If they still get lost, the plan changes before the other waves are built.
+**On 2026-12-29 the author asked for wave 2**, so it does not wait for their six keyframes. The masks of the picture editor were made easier to work with first (D294).
+
+**The author's own six keyframes still matter most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
+keyframes. If they still get lost, the plan changes, whichever wave is being built then.
 
 **Waves 3 and 4 keep their order.** They could have changed places if basis pictures alone had kept the storyboard together. T2 says they do not. From the keyframes to a clip still needs no clay.
 
@@ -113,7 +115,7 @@ keyframes. If they still get lost, the plan changes before the other waves are b
 
 | Risk | What is done about it |
 | --- | --- |
-| It becomes one more reshuffle | the keyframe is new, not only the rooms; wave 1 is tried before wave 2 is built |
+| It becomes one more reshuffle | the keyframe is new, not only the rooms; wave 1 can be tried by itself, and what the author finds in it goes before the wave being built |
 | Two interfaces to keep alive for a while | today's gets repairs only, no new features. The server serves both |
 | The new version grows the same thicket | the seven rules in [03 §1](03-the-rooms.md), two of them as tests: ten entries in a right-click menu, no retired words |
 | No way keeps both who and where | answered by T2 for two people, one place and one prop: C and D do. More people were not tried |

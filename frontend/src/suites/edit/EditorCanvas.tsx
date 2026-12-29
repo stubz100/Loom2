@@ -17,7 +17,8 @@ import { canvasMenu } from './editCommands'
 import { findNode, transformPreview, useEditor, viewDoc, walk, type EditorState, type MaskRef, type Node, setInteracting } from './editorStore'
 import { derivedMask, maskParamsActive, outsideValue } from './maskDerived'
 import { useAiPanel } from './aiPanelStore'
-import { lumaOf, selectionAlphaCanvas, setPartialUpload, type LayerPixels } from './layerPixels'
+import { lumaOf, selectionAlphaCanvas, setPartialUpload, type LayerPixels, type TileSnapshot } from './layerPixels'
+import { tintMatrix } from './maskMode'
 import { PathWalker, Smoother, Stroke } from './brushEngine'
 import { magnetic } from './smartselect/magnetic'
 import { quickSelect } from './smartselect/client'
@@ -31,8 +32,16 @@ import { listenFileDrop } from '../../shell/tauri'
 import { useStageActive } from '../../frame/stageKeep'
 import { DEV_HOOKS } from '../../devHooks'
 
-/** Inverts RGB (keeps alpha) and adds: red where a mask/selection is black, nothing where it is white. */
-function negativeAdd(): ColorMatrixFilter { const f = new ColorMatrixFilter(); f.negative(false); f.blendMode = 'add'; return f }
+/** D294: the colour over the picture while a mask is in hand — the mask's greys inside `area` (its value outside the canvas `lp` under them)
+ *  turned into the colour by one matrix and laid over the picture. It was added to it, negated, and hardly showed on WebGPU. */
+function maskOver(texture: Texture, at: Pt, area: Rectangle, outside: number, matrix: number[]): Container {
+  const c = new Container()
+  const s = new Sprite(texture); s.position.set(at.x, at.y)
+  c.addChild(new Graphics().rect(area.x, area.y, area.width, area.height).fill({ r: outside, g: outside, b: outside }), s)
+  const f = new ColorMatrixFilter({ resolution: 'inherit' }); f.matrix = matrix as ColorMatrixFilter['matrix']
+  c.filters = [f]; c.filterArea = area
+  return c
+}
 
 function checkerTexture(): Texture {
   const c = document.createElement('canvas'); c.width = c.height = 16
@@ -106,7 +115,6 @@ export function EditorCanvas() {
   // every outline segment every 120 ms)
   const antsRef = useRef<{ key: string; segs: number[]; zoom: number; phases: (Graphics | null)[] }>({ key: '', segs: [], zoom: -1, phases: [] })
   const [ready, setReady] = useState(0)                                  // the renderer exists: the scene is built
-  const negRef = useRef<ColorMatrixFilter[] | null>(null)              // C21: the two overlay filters are made once, not per rebuild
   const phaseRef = useRef(0)
   /** Render every dirty pass (inner passes were pushed first, so nesting resolves bottom-up). */
   const renderPasses = () => {
@@ -161,6 +169,7 @@ export function EditorCanvas() {
   const quickMask = useEditor((s) => s.quickMask)
   const editingMask = useEditor((s) => s.editingMask)
   const maskView = useEditor((s) => s.maskView)
+  const maskTint = useEditor((s) => s.maskTint)
   const activeId = useEditor((s) => s.activeId)
   const pixelGrid = useEditor((s) => s.pixelGrid)
   const hasSel = useEditor((s) => !!s.selection)
@@ -364,7 +373,16 @@ export function EditorCanvas() {
         requestRender()                                                  // the extract leaves the screen with a frame at the extract's size
         return c
       })
-      ro = new ResizeObserver(() => { if (!host.clientWidth || !host.clientHeight) return; app.renderer.resize(host.clientWidth, host.clientHeight); requestRender() })   // D69: a hidden stage reports 0 × 0
+      let top = host.getBoundingClientRect().top
+      ro = new ResizeObserver(() => {
+        if (!host.clientWidth || !host.clientHeight) return              // D69: a hidden stage reports 0 × 0
+        app.renderer.resize(host.clientWidth, host.clientHeight)
+        // D294: a row above the picture grew or went (the brush's options take two) — the picture stays where it is on the screen
+        const now = host.getBoundingClientRect().top, moved = now - top, st = useEditor.getState()
+        top = now
+        if (moved && st.doc && !fitPending.current) st.setView({ pan: { x: st.pan.x, y: st.pan.y - moved } })
+        requestRender()
+      })
       unsubTheme = useSession.subscribe((s, p) => {                    // Settings › Theme while a document is open
         if (s.ui.theme === p.ui.theme) return
         app.renderer.background.color = CANVAS_COLOURS[s.ui.theme].background
@@ -386,7 +404,6 @@ export function EditorCanvas() {
       setPartialUpload(null)
       for (const p of passesRef.current) { p.content.destroy({ children: true }); p.rt.destroy(true) }
       passesRef.current = []
-      negRef.current?.forEach((f) => f.destroy()); negRef.current = null
       appRef.current?.destroy(KEEP_SHARED, { children: true }); appRef.current = null
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -606,16 +623,11 @@ export function EditorCanvas() {
     const ov = overlayRef.current!
     for (const child of [...ov.children]) {                                  // C21: keep the labelled Graphics, destroy the sprites
       if (child.label && OVERLAY_GRAPHICS.includes(child.label)) continue
-      ov.removeChild(child); child.destroy()
+      ov.removeChild(child); for (const f of child.filters ?? []) f.destroy(); child.destroy({ children: true })
     }
-    const neg = negRef.current ?? (negRef.current = [negativeAdd(), negativeAdd()])
-    const sel = st.selection
-    if (sel && overlay && quickMask) {
-      // quick mask: additive red where NOT selected
-      const s = new Sprite(sel.texture)
-      s.blendMode = 'add'; s.filters = [neg[0]]; s.tint = 0xff2020; s.alpha = 0.5
-      ov.addChild(s)
-    }
+    const sel = st.selection, tint = st.maskTint
+    // the quick mask: nothing selected is a mask just opened, and an opened one starts with nothing coloured (quickStart)
+    if (sel && overlay && quickMask) ov.addChild(maskOver(sel.texture, { x: 0, y: 0 }, new Rectangle(0, 0, doc.w, doc.h), 0, tintMatrix('quick', tint)))
     // D54: Alt-click on a mask thumbnail — the mask alone in grey (its default outside the extent); painting continues on it
     if (maskView === 'gray' && activeNode?.mask) {
       const m = st.masks.get(activeNode.id)
@@ -626,13 +638,14 @@ export function EditorCanvas() {
         s.position.set((activeNode.mask.linked ? (activeNode.x ?? 0) : 0) + activeNode.mask.x, (activeNode.mask.linked ? (activeNode.y ?? 0) : 0) + activeNode.mask.y)
         ov.addChild(g, s)
       }
-    } else if (editingMask && activeNode?.mask && overlay) {
+    } else if (editingMask && !quickMask && activeNode?.mask && overlay) {
       const m = st.masks.get(activeNode.id)
       if (m) {
-        const s = new Sprite(m.texture)
-        s.position.set((activeNode.mask.linked ? (activeNode.x ?? 0) : 0) + activeNode.mask.x, (activeNode.mask.linked ? (activeNode.y ?? 0) : 0) + activeNode.mask.y)
-        s.blendMode = 'add'; s.filters = [neg[1]]; s.tint = 0xff2020; s.alpha = 0.45
-        ov.addChild(s)
+        const at = { x: (activeNode.mask.linked ? (activeNode.x ?? 0) : 0) + activeNode.mask.x, y: (activeNode.mask.linked ? (activeNode.y ?? 0) : 0) + activeNode.mask.y }
+        // a pixel layer's mask means something on the layer only; a group's, an adjustment's and a filter's over the whole picture
+        const x0 = activeNode.kind === 'raster' ? Math.max(0, at.x) : 0, y0 = activeNode.kind === 'raster' ? Math.max(0, at.y) : 0
+        const x1 = activeNode.kind === 'raster' ? Math.min(doc.w, at.x + m.width) : doc.w, y1 = activeNode.kind === 'raster' ? Math.min(doc.h, at.y + m.height) : doc.h
+        if (x1 > x0 && y1 > y0) ov.addChild(maskOver(m.texture, at, new Rectangle(x0, y0, x1 - x0, y1 - y0), activeNode.mask.default ?? 0, tintMatrix('layer', tint)))
       }
     }
     for (const label of OVERLAY_GRAPHICS.slice(1)) { const g = ov.getChildByLabel(label); if (g) ov.addChild(g) }   // the kept Graphics draw above the sprites, in their old order
@@ -655,7 +668,7 @@ export function EditorCanvas() {
     })
     return parts.join('|')
   }, [docState, revision]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { buildScene(false) }, [doc, sceneKey, ready, before, overlay, quickMask, editingMask, activeId, maskView, transformId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { buildScene(false) }, [doc, sceneKey, ready, before, overlay, quickMask, editingMask, activeId, maskView, maskTint, transformId]) // eslint-disable-line react-hooks/exhaustive-deps
   // pixels painted in place (a stroke's end, a fill, undo's tiles, a heal) — the passes they sit in render again, one frame
   useEffect(() => { markPassesDirty(); requestRender() }, [revision]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -686,6 +699,7 @@ export function EditorCanvas() {
     if (!app || !host || !doc) return
     const w = host.clientWidth, h = host.clientHeight
     if (!w || !h) { fitPending.current = true; return }                 // V91: hidden (kept alive) — a fit now would be a negative zoom; on the return instead
+    fitPending.current = false
     const z = Math.min((w - 40) / doc.w, (h - 40) / doc.h)
     useEditor.getState().setView({ zoom: z, pan: { x: (w - doc.w * z) / 2, y: (h - doc.h * z) / 2 } })
   }, [fitRequested, doc?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -709,7 +723,7 @@ export function EditorCanvas() {
     }
     type Drag = { kind: 'pan' | 'paint' | 'move' | 'marquee' | 'crop' | 'lasso' | 'quick' | 'heal' | 'xform' | 'aibox' | 'gradient' | 'textbox'; start: Pt; last: Pt; startPan?: Pt; nodeStart?: Pt; pts?: Pt[]; target?: LayerPixels; hit?: Hit; quad0?: Quad; pivot0?: Pt; alt?: boolean
       // D50 / D51 painting: the stroke, its smoother and dab walker (layer coordinates), straight-line mode, the pointer's last move time
-      stroke?: Stroke; smoother?: Smoother; walker?: PathWalker; brushAt?: Pt; offset?: Pt; line?: boolean; movedAt?: number; targetId?: string; targetKind?: 'image' | 'mask' }
+      stroke?: Stroke; smoother?: Smoother; walker?: PathWalker; brushAt?: Pt; offset?: Pt; line?: boolean; movedAt?: number; targetId?: string; targetKind?: 'image' | 'mask'; fresh?: boolean }
     let drag: Drag | null = null
     let spaceHeld = false
     let busy = false                                                     // a Quick Selection / Spot Healing request in flight: the progress pointer
@@ -743,11 +757,11 @@ export function EditorCanvas() {
     const onBlur = () => { spaceHeld = false; applyCursor() }
     window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('blur', onBlur)
 
-    const paintTarget = (): { lp: LayerPixels; kind: 'image' | 'mask'; offset: Pt; id: string } | null => {
+    const paintTarget = (): { lp: LayerPixels; kind: 'image' | 'mask'; offset: Pt; id: string; fresh?: boolean } | null => {
       const st = useEditor.getState()
       const doc = st.doc
       if (!doc) return null
-      if (st.quickMask) return { lp: st.ensureSelection(), kind: 'mask', offset: { x: 0, y: 0 }, id: 'selection' }
+      if (st.quickMask) return { fresh: !st.selection, lp: st.ensureSelection(), kind: 'mask', offset: { x: 0, y: 0 }, id: 'selection' }   // D294: fresh — the canvas comes with this step and goes with its undo
       const n = findNode(doc, st.activeId)
       if (!n || n.locked) { useSession.getState().toast(n?.locked ? 'Layer is locked' : 'Select a raster layer to paint on', 'info'); return null }
       if (st.editingMask && n.mask) { const m = st.masks.get(n.id); return m ? { lp: m, kind: 'mask', offset: { x: (n.mask.linked ? (n.x ?? 0) : 0) + n.mask.x, y: (n.mask.linked ? (n.y ?? 0) : 0) + n.mask.y }, id: n.id } : null }
@@ -774,13 +788,15 @@ export function EditorCanvas() {
         selection: st.selection && t.id !== 'selection' ? selectionValues(st.selection) : null,
       })
     }
+    /** What undo needs of a painted target: its tiles — or, for a quick mask the step began, that there was none. */
+    const undoOf = (t: { fresh?: boolean }, tiles: TileSnapshot[]) => (t.fresh ? { tiles: [], selSwap: { lp: null } } : { tiles })
     /** End a stroke: one history entry, the layer marked for upload, and the point Shift-click lines continue from. */
-    const endStroke = (stroke: Stroke, t: { id: string; kind: 'image' | 'mask' }, endAt: Pt) => {
+    const endStroke = (stroke: Stroke, t: { id: string; kind: 'image' | 'mask'; fresh?: boolean }, endAt: Pt) => {
       const st = useEditor.getState()
       stroke.flush()
       const tiles = stroke.s.lp.endStroke()
       stroke.s.lp.dirty = true
-      st.pushHistory({ label: st.tool === 'eraser' ? 'erase' : st.quickMask ? 'quick mask' : t.kind === 'mask' ? 'paint mask' : 'brush', layerId: t.id, kind: t.kind, tiles, at: Date.now() })
+      st.pushHistory({ label: st.quickMask ? 'quick mask' : t.kind === 'mask' ? 'paint mask' : st.tool === 'eraser' ? 'erase' : 'brush', layerId: t.id, kind: t.kind, at: Date.now(), ...undoOf(t, tiles) })
       lastPaint = { id: t.id, at: endAt }
       st.touch(); st.bump()
       markPassesDirty(); requestRender()
@@ -842,7 +858,7 @@ export function EditorCanvas() {
           endStroke(stroke, t, p)
           return
         }
-        drag = { kind: 'paint', start: p, last: p, target: t.lp, stroke, offset: t.offset, brushAt: p, movedAt: performance.now(), targetId: t.id, targetKind: t.kind,
+        drag = { kind: 'paint', start: p, last: p, target: t.lp, stroke, offset: t.offset, brushAt: p, movedAt: performance.now(), targetId: t.id, targetKind: t.kind, fresh: t.fresh,
           line: st.brushLine, smoother: new Smoother(p, (st.brush.smoothing * 100) / Math.max(1e-3, st.zoom)), walker: new PathWalker(Math.max(1, st.brush.size * st.brush.spacing)) }
         stroke.dab(local.x, local.y); stroke.flush()
         markPassesDirty(); requestRender()
@@ -957,7 +973,7 @@ export function EditorCanvas() {
           const end = drag.smoother.finish()
           drag.walker!.walk({ x: prev.x - o.x, y: prev.y - o.y }, { x: end.x - o.x, y: end.y - o.y }, (x, y) => drag!.stroke!.dab(x, y))
         }
-        endStroke(drag.stroke, { id: drag.targetId!, kind: drag.targetKind! }, drag.line ? drag.last : drag.smoother?.brush ?? drag.last)
+        endStroke(drag.stroke, { id: drag.targetId!, kind: drag.targetKind!, fresh: drag.fresh }, drag.line ? drag.last : drag.smoother?.brush ?? drag.last)
       }
       if (drag.kind === 'move') { const n = findNode(st.doc, st.activeId); if (n && (drag.last.x !== drag.nodeStart!.x || drag.last.y !== drag.nodeStart!.y)) st.updateNode(n.id, { x: drag.last.x, y: drag.last.y }, 'move layer') }
       if (drag.kind === 'marquee') commitMarquee(drag.start, drag.last, modeFor(mods(e), st.selectionMode))
@@ -1312,14 +1328,14 @@ export function EditorCanvas() {
       const [c0, c1] = t.kind === 'mask' ? [grey(st.brush.color), grey(st.brush.background)] : [st.brush.color, st.brush.background]   // D54
       grad.addColorStop(0, c0); grad.addColorStop(1, c1)
       tc.fillStyle = grad; tc.fillRect(0, 0, doc.w, doc.h)
-      if (st.selection) { tc.globalCompositeOperation = 'destination-in'; tc.drawImage(selectionAlphaCanvas(st.selection), 0, 0) }
+      if (st.selection && t.id !== 'selection') { tc.globalCompositeOperation = 'destination-in'; tc.drawImage(selectionAlphaCanvas(st.selection), 0, 0) }   // D294: the quick mask is no fence for itself
       t.lp.beginStroke(); t.lp.touch(0, 0, t.lp.width, t.lp.height)
       const ctx = t.lp.ctx
       ctx.save(); ctx.globalAlpha = st.brush.opacity
       if (lockAlpha(t)) ctx.globalCompositeOperation = 'source-atop'      // F15 / D50: transparent pixels stay transparent
       ctx.drawImage(tmp, -t.offset.x, -t.offset.y); ctx.restore()
       t.lp.refresh(); t.lp.dirty = true
-      st.pushHistory({ label: `${st.fillMode} gradient`, layerId: t.id, kind: t.kind, tiles: t.lp.endStroke(), at: Date.now() })
+      st.pushHistory({ label: `${st.fillMode} gradient`, layerId: t.id, kind: t.kind, at: Date.now(), ...undoOf(t, t.lp.endStroke()) })
       st.touch(); st.bump(); markPassesDirty(); requestRender()
     }
     const fillAt = (p: Pt) => {
@@ -1333,7 +1349,7 @@ export function EditorCanvas() {
       if (lockAlpha(t)) ctx.globalCompositeOperation = 'source-atop'      // F15 / D50: transparent pixels stay transparent
       const fv = lumaOf(st.brush.color)
       ctx.fillStyle = t.kind === 'mask' ? `rgb(${fv}, ${fv}, ${fv})` : st.brush.color   // D54: a mask takes the foreground's grey
-      if (st.selection) {
+      if (st.selection && t.id !== 'selection') {
         // fill only inside the selection: a canvas whose alpha is the selection value, filled with the colour
         const tmp = selectionAlphaCanvas(st.selection)
         const tc = tmp.getContext('2d')!
@@ -1343,7 +1359,7 @@ export function EditorCanvas() {
       ctx.restore()
       void p
       t.lp.refresh(); t.lp.dirty = true
-      st.pushHistory({ label: 'fill', layerId: t.id, kind: t.kind, tiles: t.lp.endStroke(), at: Date.now() })
+      st.pushHistory({ label: 'fill', layerId: t.id, kind: t.kind, at: Date.now(), ...undoOf(t, t.lp.endStroke()) })
       st.touch(); st.bump()
     }
     const unregDrop = registerDropTarget(host, { accept: (p) => onlyAssets(p) && layerDrop(p).verdict.ok, drop: (p) => layerDrop(p).take.forEach((id) => void useEditor.getState().addLayerFromAsset(id)), describe: (p) => layerDrop(p).verdict })   // tiles become layers (D71: clips skipped, said on the ghost)

@@ -21294,3 +21294,30 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Read on the way, not tried: *Pick colour* with WebGPU may divide once too often on a half-transparent spot. In `05-open.md`.
 - Offline 1320, Vitest 1142, browser 172 of 172, first run; build, lint, audits and CSP clean. The API was not touched. No model ran.
 - Next, on the author's word: masks and the quick mask, "a bit clunky to operate"; then wave 2 of the new version. That lifts the stop after wave 1 (D288): the six keyframes are no longer waited for.
+
+## 2026-12-29 11:31 — Masks and the quick mask say what they do, and show it (D294)
+
+- The author: "they were a bit clunky to operate before". Walked through first, in the Storyboard room, on WebGL2 and in a visible window on WebGPU. What was wrong:
+  - **The colour over the picture hardly showed on WebGPU** and was teal, not red, on WebGL2. It was the mask turned round and *added* to the picture. A mask nobody can see explains most of the clumsiness.
+  - A quick mask with nothing selected gave no sign but a pressed button; its first stroke, in black, selected nothing.
+  - *Delete* in it erased the layer's pixels. A fill stayed inside the selection it was meant to change (read, not tried).
+  - White left over from the quick mask went into the next layer mask; its first stroke did nothing.
+  - A mask made from a selection left the selection standing, and it cut off every stroke outside it.
+- Now (D294, changes D54): the colour lies *over* the picture; taking a mask up takes the brush, and its first stroke always does something one sees; a bar at the picture's foot says whose mask it is and what the next stroke does
+  (*Select / Unselect*, *Hide / Show*), with *Invert*, *Start again*, *Alone*, *To a layer mask*, *Done*, and the colour, its strength and what it marks behind one fold; every mask keeps its own greys; the quick mask gives the tool back;
+  *Invert mask* is a command (Ctrl+I). When the options row above the picture grows, the picture stays where it is. In both versions.
+- **Different from Photoshop and PhotoCraft by default:** the colour marks what is selected, because the commonest use here is to paint what a model should change. Their way is a setting.
+- Checked in a visible window, one after another: `masks` 22 of 22 on WebGPU and on WebGL2 (the stroke is the colour at half strength over the picture, within 6 of 255), `selection` 51, `brush` 17, `paint` 7, all clean.
+- **`tour` failed in four places.** One was this change and is meant (the selection goes into the mask). Three fail on the code pushed this morning too, run for comparison: the check still expected an empty selection to stand (V90, October)
+  and closing to ask (K6, November). The four steps say what the app does now; `tour` 107, clean.
+- A mistake of mine on the way: I took the picture for still jumping by 35 px and looked for a cause. My walk had measured before the page had settled; it held. The line changed while looking (a fit asked for while hidden is forgotten once a fit has run) is right by itself and stays.
+- Offline 1320, Vitest 1152 (ten new), browser 174 of 174 (two new), first run; build, lint, audits, CSP clean. The API was not touched. No model ran.
+- Next: wave 2 of the new version, the cast.
+
+## 2026-12-29 11:48 — The quick mask has an icon of its own (D294)
+
+- The author's word on the masks: the quick mask must be on the screen as a small icon too, nothing may work by a key alone (D32).
+- It is a small icon now, lit while the quick mask is on, in two places in both versions: among the tools, and in the strip above the picture, where it was a text button.
+- All 66 commands with a key in the picture editor and the new version were gone through for the same fault: none works by its key only. Six of the new version have no button but stand in its menu bar (*Open*, *Take off the board*, *Earlier*,
+  *Later*, the help and the settings).
+- The whole run again with the icon in: offline 1320, Vitest 1152, browser 174 of 174, no failure; build, lint, audits, CSP clean. No model ran.

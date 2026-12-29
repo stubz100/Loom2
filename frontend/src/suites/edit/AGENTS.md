@@ -13,6 +13,7 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
 | `layerPixels.ts` | `LayerPixels`: a 2D canvas per raster layer or mask (the CPU truth), its Pixi texture, 256² tile snapshots for undo, raw RGBA transfer |
 | `blendModes.ts` | 24 blend modes (W3C formula, Photoshop's Soft / Vivid Light, Hard Mix, Burn / Dodge edges) as `BlendModeFilter` subclasses (GLSL + WGSL) with alternate `-b` names; `w3c-opaque` for clip-run bases; `BLEND_GL` / `BLEND_WGSL` (`w3_blendBy`) for the adjustment filters |
 | `adjustFilters.ts` | adjustment and filter layers previewed as per-layer filters |
+| `straightAlpha.ts` | the merged picture read back from WebGL2: colours divided by their alpha |
 | `brushEngine.ts` | D50 / D51: per-stroke coverage buffer recomposited from the undo snapshots (`LayerPixels.preStroke`), tip falloff, `PathWalker`, pulled-string `Smoother` |
 | `maskDerived.ts` | D52: a mask as it renders (feather = three-box Gaussian, then density), cached per mask canvas and re-derived around a stroke's damaged rect only |
 | `widgets.tsx` | D55: `ValueField` (type, scrub, ▾ pop-up slider; one gesture = one `onStart` / `onCommit`), `BlendSelect` (wheel steps, hover previews through `blendPreview`), `LatchButton` |
@@ -93,10 +94,10 @@ Verified at e66a779 on 2026-10-27. Specs: `.docs/proto01/10-ui-suite-edit.md` (l
     Pixi's `BlendModeFilter` passes no resolution (default 1), while the backdrop copy is at the target's resolution: at a view scale
     ≠ 1 (zoom × dpr) a blend mode drew a shifted ghost of the backdrop on screen (`compareWithExact` renders at document size and
     cannot see it — check on the stage, headed). On WebGL2 Pixi skips every `blendRequired` filter without a back buffer, so blend
-    modes and adjustments drew as Normal. Open on WebGL2 (the fallback): `cmpdiag` fails 38 cases — semi-transparent results come
-    back premultiplied, and the view sticks after an invert with a feathered mask. And since 2026-12-29 it is known that no adjustment or
-    filter layer draws there at all: the shader's `uint` noise does not compile without `#version 300 es`. A browser scenario (WebGL2 on the
-    processor) can therefore not judge their colours; `edit_headed_check.py adjback` does.
+    modes drew as Normal. **WebGL2 is the fallback and has to draw the same** (`cmpdiag`, `grid` and `adjback` with
+    `EXTRA="&renderer=webgl"`, all clean since 2026-12-29). Two things it needs: our own GLSL says `#version 300 es`, or Pixi compiles it
+    for the older language (no `uint`), draws nothing and leaves the picture stuck; and what it reads back is multiplied by alpha
+    (`straightAlpha.ts` in the extractor), where WebGPU's is not. The browser scenarios draw with WebGL2, so their colours can be judged.
 18. **What Pixi made belongs to one canvas (2026-12-29).** Leaving the editor, or switching its renderer, destroys the `Application` and every
     filter its blend-mode pipe made. A module that outlives the canvas keeps numbers and tables, never the filter: `adjustFilters.ts` holds the
     living ones in a set that each leaves in its own `destroy()`. Updating a destroyed one throws, and the editor could not be shown.

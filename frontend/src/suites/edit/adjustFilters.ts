@@ -15,7 +15,10 @@ import type { Node } from './editorStore'
 
 const MAX_TAPS = 12
 
-const GL_VERT = /* glsl */ `in vec2 aPosition;
+// WebGL2: both shaders say `#version 300 es`. Pixi compiles a shader that does not for the older language, which has no `uint` (the noise), and a
+// refused shader draws nothing and leaves the picture stuck (found 2026-12-29). highp: the noise counts in 32 bits, as compose.py does.
+const GL_VERT = /* glsl */ `#version 300 es
+in vec2 aPosition;
 out vec2 vTextureCoord;
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
@@ -29,7 +32,9 @@ vec4 filterVertexPosition(void) {
 void main(void) { gl_Position = filterVertexPosition(); vTextureCoord = aPosition * (uOutputFrame.zw * uInputSize.zw); }
 `
 
-const GL_FRAG = /* glsl */ `in vec2 vTextureCoord;
+const GL_FRAG = /* glsl */ `#version 300 es
+precision highp int;
+in vec2 vTextureCoord;
 out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform sampler2D uBackTexture;
@@ -268,7 +273,7 @@ class AdjFilter extends Filter {
     const [glMain, wgMain] = mains(st.type, st.kind)
     const wgsl = WGSL.replace('{BLEND}', BLEND_WGSL).replace('{MAIN}', wgMain)
     const gpuProgram = GpuProgram.from({ vertex: { source: wgsl, entryPoint: 'mainVertex' }, fragment: { source: wgsl, entryPoint: 'mainFragment' } })
-    const glProgram = GlProgram.from({ vertex: GL_VERT, fragment: GL_FRAG.replace('{BLEND}', BLEND_GL).replace('{MAIN}', glMain) })
+    const glProgram = GlProgram.from({ vertex: GL_VERT, fragment: GL_FRAG.replace('{BLEND}', BLEND_GL).replace('{MAIN}', glMain), preferredFragmentPrecision: 'highp' })
     super({
       gpuProgram, glProgram, blendRequired: true,
       resolution: 'inherit',                                             // the backdrop copy is at the target's resolution; the input must match (screen ≠ 1 at 150 % display scaling)

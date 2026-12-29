@@ -15,15 +15,6 @@ T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in 
 
 **For the alpha:** licence ticks ask again, and whether an `open` build is wanted (D290).
 
-## A fault to mend
-
-**With the WebGL2 renderer, adjustment and filter layers are not drawn.** The picture on the screen looks as if they were not there; the saved picture is right, because the server makes it. loom2 uses WebGPU where it can, as Edge does on
-the author's machine, and WebGL2 only when WebGPU draws nothing or when it is picked with the badge in the strip. The shader counts in whole numbers for its noise, and Pixi compiles it for an older shader language that has none
-(`'uint' : syntax error`). Found and seen on the author's card on 2026-12-29, while the crash below was mended. A first step is small, saying in `adjustFilters.ts` which shader language it is. Whether that is all is not known: an
-older note counts 38 comparisons that differ with WebGL2 (`frontend/src/suites/edit/AGENTS.md`, 17). Once it draws, the browser scenarios can look at the colours too. The author said go on 2026-12-29; it is next.
-
-Mended on 2026-12-29: the crash when a picture with an adjustment layer was left and come back to.
-
 ## Small things owed
 
 What draws on a model ends with a run on the graphics card, one job at a time, and pictures or clips for the author.
@@ -31,6 +22,7 @@ What draws on a model ends with a run on the graphics card, one job at a time, a
 - Pixal3D 4 sides spends about 11 of its 12 minutes reading the pictures, in one step of the engine's. Whether that can be made faster was not looked at.
 - On Windows a file that is being read cannot be deleted. The Frames bench waits for the reader since 2026-12-29; about 35 other places delete a file directly (`finishers.py`, `cuts.py`, `queue.py` and others).
   None has failed so far; each wants a look, whether a page can be reading its file (`fsio.unlink` waits).
+- The editor's *Pick colour* divides by the transparency once more than it should with WebGPU, so a colour picked from a half-transparent spot with nothing behind it would come out too bright. Read in the code on 2026-12-29, not tried.
 - A picture made by another node of the draft as one of *Clip from references*' pictures: not built for today's version, the new version's basis pictures answer it.
 
 ## To decide

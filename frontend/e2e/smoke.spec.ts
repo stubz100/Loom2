@@ -8871,48 +8871,72 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await expect(page.locator('.st-board')).toBeVisible()
 })
 
-/** Two adjustment layers over the open picture, one drawn from its table and one from its numbers: `leave` and `back` keep the editor and both
- *  layers, and they still take a change. A filter goes with the canvas that drew it (found by T4, 2026-12-29). The colours are looked at by
- *  scripts/edit_headed_check.py adjback: the browser scenarios draw with WebGL2, which does not draw adjustment layers (.docs/current/05-open.md). */
-async function adjustedAndBack(page: import('@playwright/test').Page, leave: () => Promise<void>, back: () => Promise<void>): Promise<void> {
-  type Ed = { getState: () => { extractor: (() => HTMLCanvasElement | null) | null; addLayer: (k: string, extra?: Record<string, unknown>) => unknown; updateNode: (id: string, p: Record<string, unknown>) => void; doc: { layers: { id: string; type?: string; params?: Record<string, number> }[] } | null } }
-  const drawn = () => page.evaluate(() => !!(window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.())      // the scene built and drawn once, into a picture of its own
-  const layers = () => page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().doc!.layers.map((n) => [n.type, n.params?.brightness ?? n.params?.hue]))
+/** Two adjustment layers over the open picture, one drawn from its table and one from its numbers: after `leave` and `back` the picture has the
+ *  same colours, and a change is drawn as it was before. A filter goes with the canvas that drew it (found by T4, 2026-12-29). The scenarios draw
+ *  with WebGL2, which drew no adjustment layer until the same day; WebGPU is looked at by scripts/edit_headed_check.py adjback. */
+async function adjustedAndBack(page: import('@playwright/test').Page, leave: () => Promise<void>, back: () => Promise<void>): Promise<() => Promise<number>> {
+  type Ed = { getState: () => { extractor: (() => HTMLCanvasElement | null) | null; addLayer: (k: string, extra?: Record<string, unknown>) => unknown; updateNode: (id: string, p: Record<string, unknown>) => void; doc: { layers: { id: string; type?: string }[] } | null } }
+  const colour = () => page.evaluate(() => {                                                                    // the middle of the picture as the editor draws it
+    const c = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.()
+    return c ? [...c.getContext('2d')!.getImageData(c.width >> 1, c.height >> 1, 1, 1).data] : null
+  })
+  const far = (a: number[] | null, b: number[] | null) => (a && b ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 255)
   const turn = (brightness: number, hue: number) => page.evaluate(([b, h]) => {
     const s = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState()
     s.updateNode(s.doc!.layers.find((n) => n.type === 'brightness_contrast')!.id, { params: { brightness: b, contrast: 0 } })
     s.updateNode(s.doc!.layers.find((n) => n.type === 'hue_saturation')!.id, { params: { hue: h, saturation: 60, lightness: 0 } })
   }, [brightness, hue] as const)
-  await expect.poll(drawn, { timeout: 30_000 }).toBe(true)
+  await expect.poll(async () => (await colour())?.[3], { timeout: 30_000 }).toBe(255)                             // the picture is there, not a clear canvas
+  const plain = await colour()
   await page.evaluate(() => {
     const s = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState()
-    s.addLayer('adjustment', { type: 'brightness_contrast', params: { brightness: -20, contrast: 0 } })
-    s.addLayer('adjustment', { type: 'hue_saturation', params: { hue: 200, saturation: 60, lightness: 0 } })
+    s.addLayer('adjustment', { type: 'brightness_contrast', params: { brightness: 0, contrast: 0 } })
+    s.addLayer('adjustment', { type: 'hue_saturation', params: { hue: 0, saturation: 0, lightness: 0 } })
   })
-  await expect.poll(drawn).toBe(true)
+  await turn(-20, 200)
+  await expect.poll(async () => far(await colour(), plain), { message: 'the adjustments are drawn' }).toBeGreaterThan(20)
+  const other = await colour()
+  await turn(25, 40)
+  await expect.poll(async () => far(await colour(), other), { message: 'a change of them is drawn' }).toBeGreaterThan(20)
+  const set = await colour()
   for (let i = 1; i <= 2; i++) {
     await leave()
     await expect(page.locator('.edit-canvas canvas')).toHaveCount(0)
     await back()
     await expect(page.locator('.edit-canvas canvas')).toBeVisible()
-    await expect.poll(drawn).toBe(true)
-    await turn(10 * i, 40 * i)
-    await expect.poll(drawn).toBe(true)
-    expect(await layers()).toEqual([['hue_saturation', 40 * i], ['brightness_contrast', 10 * i], [undefined, undefined]])
+    await expect.poll(async () => far(await colour(), set), { message: 'the colours as they were left' }).toBeLessThanOrEqual(1)
+    await turn(-20, 200)
+    await expect.poll(async () => far(await colour(), other), { message: 'a change after coming back' }).toBeLessThanOrEqual(1)
+    await turn(25, 40)
+    await expect.poll(async () => far(await colour(), set)).toBeLessThanOrEqual(1)
     await expect(page.getByText('could not be shown')).toHaveCount(0)
   }
+  return async () => far(await colour(), set)
 }
 
-test('a picture with adjustment layers, left for another place and come back to, opens again and takes a change; so does it after the renderer is switched', async ({ page }) => {
+test('a picture with adjustment layers, left for another place and come back to, looks as it did and still follows a change; so does it after the renderer is switched', async ({ page }) => {
   await openShell(page, 'world', { suite: 'edit', tool: 'brush', asset: await freePicture('adj') })
   await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
   const tab = (id: string) => page.locator(`nav.tabs button.tab[data-layer="${id}"]`).click()
-  await adjustedAndBack(page, () => tab('bin'), () => tab('edit'))
-  type Ed = { getState: () => { setRendererPref: (p: string) => void; extractor: (() => HTMLCanvasElement | null) | null } }
+  const changed = await adjustedAndBack(page, () => tab('bin'), () => tab('edit'))
+  type Ed = { getState: () => { setRendererPref: (p: string) => void } }
   await page.evaluate(() => (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().setRendererPref('webgl'))     // the badge in the strip: a new canvas for the same picture
-  await expect.poll(() => page.evaluate(() => !!(window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.())).toBe(true)
+  await expect.poll(changed).toBeLessThanOrEqual(1)
   await expect(page.locator('.edit-canvas canvas')).toBeVisible()
   await expect(page.getByText('could not be shown')).toHaveCount(0)
+})
+
+test('the merged picture on WebGL2 keeps a half-transparent colour as it was painted (what Copy merged, Sample all layers and the PSD read)', async ({ page }) => {
+  await openShell(page, 'world', { suite: 'edit', tool: 'brush', asset: await freePicture('half'), renderer: 'webgl' })
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  type Ed = { getState: () => { extractor: (() => HTMLCanvasElement | null) | null; updateNode: (id: string, p: Record<string, unknown>) => void; doc: { layers: { id: string }[] } } }
+  const colour = () => page.evaluate(() => { const c = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState().extractor?.(); return c ? [...c.getContext('2d')!.getImageData(c.width >> 1, c.height >> 1, 1, 1).data] : null })
+  await expect.poll(async () => (await colour())?.[3], { timeout: 30_000 }).toBe(255)
+  const full = (await colour())!
+  await page.evaluate(() => { const s = (window as unknown as { __loom2Editor: Ed }).__loom2Editor.getState(); s.updateNode(s.doc.layers[0].id, { opacity: 0.4 }) })
+  await expect.poll(async () => (await colour())![3]).toBe(102)
+  const half = (await colour())!
+  for (const i of [0, 1, 2]) expect(Math.abs(half[i] - full[i])).toBeLessThanOrEqual(3)                      // 8 bits at 40 %: at most 2 or 3 steps are lost
 })
 
 test('proto05: a picture with adjustment layers in the Storyboard room, left for the Bin and come back to', async ({ page }) => {

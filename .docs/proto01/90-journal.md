@@ -21281,3 +21281,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   refused. The same check with `renderer=webgl` fails on the colours only. Saved pictures come from the server and are not touched by it. October's *adjscreen passes on WebGL2* passed because nothing was drawn. Written into `05-open.md`; the
   author said go.
 - Offline 1320, Vitest 1141, browser 171 of 171, first run; build, lint, audits and CSP clean. The API was not touched. No model ran.
+
+## 2026-12-29 10:59 — The editor's fallback renderer, WebGL2, draws and reads back the same as WebGPU
+
+- On the author's word. Measured first, `edit_headed_check.py cmpdiag` with `renderer=webgl` on the graphics card: 38 of 47 comparisons with the exact picture differed, the same 38 as in October. Two causes:
+  - **The shader of the adjustment and filter layers** does not say `#version 300 es`, so Pixi compiled it for the older language, which has no `uint` (the noise). Nothing was drawn, and the picture stayed stuck for every step after it. Said now, with
+    32-bit counting for the noise: 38 → 6.
+  - **Reading the picture back:** WebGL2 hands the colours over multiplied by their alpha, and Pixi's own correction is switched off, so half-transparent pixels came out too dark. *Copy merged*, sampling from all layers and the PSD's merged picture read
+    this way. `straightAlpha.ts` divides once, on the raw values: 6 → 0.
+- After it, both renderers one after the other: cmpdiag 47 of 47 each, the blend grid 120 of 120 each, adjback clean on both, adjscreen clean on WebGL2 (in October it passed there because nothing was drawn).
+- The browser scenarios draw with WebGL2, so the two of this morning compare colours now, and a third one is about a half-transparent layer. All three fail on the old code.
+- Read on the way, not tried: *Pick colour* with WebGPU may divide once too often on a half-transparent spot. In `05-open.md`.
+- Offline 1320, Vitest 1142, browser 172 of 172, first run; build, lint, audits and CSP clean. The API was not touched. No model ran.
+- Next, on the author's word: masks and the quick mask, "a bit clunky to operate"; then wave 2 of the new version. That lifts the stop after wave 1 (D288): the six keyframes are no longer waited for.

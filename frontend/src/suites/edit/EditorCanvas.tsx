@@ -11,6 +11,7 @@ import { segmentTool } from '../../store/modelCaps'
 import { CANVAS_COLOURS } from '../../frame/theme'
 import { showMenu } from '../../frame/ContextMenu'
 import { ensureAdjustment } from './adjustFilters'
+import { straighten } from './straightAlpha'
 import { blendName, OPAQUE_BLEND } from './blendModes'
 import { canvasMenu } from './editCommands'
 import { findNode, transformPreview, useEditor, viewDoc, walk, type EditorState, type MaskRef, type Node, setInteracting } from './editorStore'
@@ -345,12 +346,20 @@ export function EditorCanvas() {
         // (Before hiding the active layer, the text being edited, a hovered blend mode or candidate, a free transform's preview)
         const viewOnly = st.before || !!st.editingText || !!st.blendPreview || !!st.candPreview || !!st.transform
         if (viewOnly) buildSceneRef.current(true)
-        // extract.canvas() may hand back a WebGPU/bitmap canvas (no 2D context); redraw it into a plain 2D canvas,
-        // which also leaves the browser to convert premultiplied → straight alpha
         refreshDerived(); markPassesDirty(); renderPasses()
-        const src = app.renderer.extract.canvas({ target: layersRef.current, frame: new Rectangle(0, 0, d.w, d.h), resolution: 1 }) as HTMLCanvasElement
+        const what = { target: layersRef.current, frame: new Rectangle(0, 0, d.w, d.h), resolution: 1 }
         const c = document.createElement('canvas'); c.width = d.w; c.height = d.h
-        c.getContext('2d')!.drawImage(src, 0, 0)
+        if (app.renderer.type === RendererType.WEBGL) {
+          // the frame buffer's own values, multiplied by alpha: Pixi puts them on its canvas as if they were straight, which darkened every
+          // half-transparent pixel (cmpdiag on WebGL2, 2026-12-29)
+          const { pixels, width, height } = app.renderer.extract.pixels(what)
+          const img = new ImageData(width, height); img.data.set(pixels); straighten(img.data)
+          c.getContext('2d')!.putImageData(img, 0, 0)
+        } else {
+          // extract.canvas() may hand back a WebGPU/bitmap canvas (no 2D context); redraw it into a plain 2D canvas,
+          // which also leaves the browser to convert premultiplied → straight alpha
+          c.getContext('2d')!.drawImage(app.renderer.extract.canvas(what) as HTMLCanvasElement, 0, 0)
+        }
         if (viewOnly) buildSceneRef.current(false)                       // the view back as it was
         requestRender()                                                  // the extract leaves the screen with a frame at the extract's size
         return c

@@ -894,7 +894,7 @@ export const useEditor = create<EditorState>()(
         flipLayer: (axis) => preset(axis === 'h' ? 'flipH' : 'flipV'),
         rotateLayer: (deg) => preset(deg === 180 ? 'rot180' : deg === 90 ? 'rot90cw' : 'rot90ccw'),
 
-        /** GPU composite vs the orchestrator's exact flatten (10 §14 item 1); PixiJS un-premultiplies on extract. */
+        /** GPU composite vs the orchestrator's exact flatten (10 §14 item 1); the extractor hands back straight alpha on both renderers. */
         compareWithExact: async () => {
           if (!(await get().sync())) return null                          // D70: the exact flatten reads the open document
           const { doc, extractor } = get()

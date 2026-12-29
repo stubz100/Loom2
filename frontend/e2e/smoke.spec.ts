@@ -9057,8 +9057,8 @@ test('proto05: a picture made from words and a basis lands on the Sketches; ever
 })
 
 // ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
-type CastNow = { members: { id: string; name: string; cls: string; current: string; versions: { id: string; label: string; chosen: boolean; appearance: string; outfit: string; colours: { hex: string; object: string }[]; basis: { asset_id: string; shows: string }[] }[] }[]
-  keyframes: { keyframe: string; picture: string; who: { member: string; version: string; how: string; older: string[]; left: boolean }[] }[] }
+type CastNow = { members: { id: string; name: string; cls: string; current: string; versions: { id: string; label: string; chosen: boolean; appearance: string; outfit: string; colours: { hex: string; object: string }[]; basis: { asset_id: string; shows: string; cut_from: string | null }[] }[] }[]
+  keyframes: { keyframe: string; picture: string; who: { member: string; version: string; how: string; older: string[]; left: boolean; box: number[] | null }[] }[] }
 const castNow = () => api<CastNow>('GET', '/cast')
 const answer = async (page: import('@playwright/test').Page, text: string) => { await page.locator('.modal.ask input').fill(text); await page.locator('.modal.ask button.primary').click() }
 const inSketches = (page: import('@playwright/test').Page, id: string) => page.locator(`.st-sketch[data-id="${id}"]`)
@@ -9133,6 +9133,62 @@ test('proto05: somebody comes into the cast from a sketch, gets a basis, a secon
   await page.locator('.modal.ask button.danger').click()
   await expect.poll(async () => (await castNow()).members.some((m) => m.name === name)).toBe(false)
   expect((await boardNow()).board.order.length).toBe(2)
+})
+
+test('proto05: a click finds the outline of a thing in an open picture; it goes into the cast, is somebody, or opens the settings for changing it', async ({ page }) => {
+  const [a] = await studio(page, 1), stamp = Date.now().toString(36), name = `Mara ${stamp}`, joe = `Joe ${stamp}`
+  await api('POST', '/story/profiles', { name: joe, cls: 'character' })
+  await inSketches(page, a).click(); await page.keyboard.press('k')
+  await expect(inSketches(page, a).locator('.st-number')).toBeVisible()
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').first().dblclick()
+  const canvas = page.locator('.st-stage canvas').first(), bar = page.getByTestId('pick-bar')
+  await expect(canvas).toBeVisible()
+  await page.locator('.st-tools button', { hasText: 'Pick a thing' }).click()
+  const looks = async () => (await api<{ items: { recipe: { kind: string; points?: unknown[] }; status: string; result?: { selection?: { coverage: number } } }[] }>('GET', '/jobs?limit=200')).items.filter((j) => j.recipe.kind === 'segment')
+  const before = (await looks()).length
+  /** A click on the picture, as parts of it; the picture stands where its framing is drawn (a keyframe's, the whole picture here). */
+  const at = async (x: number, y: number) => { const b = (await page.locator('.st-framing-box').boundingBox())!; await page.mouse.click(b.x + b.width * x, b.y + b.height * y) }
+  const found = async (n: number) => { await expect.poll(async () => (await looks()).filter((j) => j.status === 'done').length).toBe(before + n); await expect(bar).toContainText('Picked') }
+  await at(0.3, 0.5); await found(1)
+  // a part left out, by the mouse alone
+  await page.getByTestId('pick-options').locator('button', { hasText: 'click leaves it out' }).click()
+  await at(0.3, 0.4); await found(2)
+  const covers = async (clicks: number) => (await looks()).find((j) => j.recipe.points?.length === clicks)!.result!.selection!.coverage
+  const [less, whole] = [await covers(2), await covers(1)]
+  expect(less).toBeLessThan(whole)
+  await page.getByTestId('pick-options').locator('button', { hasText: 'click takes it' }).click()
+  // into the cast, cut out
+  await bar.locator('button', { hasText: 'Add to the cast' }).click()
+  const form = page.getByTestId('add-to-cast')
+  await expect(form.locator('button.primary')).toBeDisabled()
+  await form.locator('#st-add-name').fill(name)
+  await form.locator('#st-add-shows').fill('From the front')
+  await form.locator('button.primary').click()
+  await expect(page.locator('.toast', { hasText: `${name} is in the cast` })).toBeVisible()
+  const me = async () => (await castNow()).members.find((m) => m.name === name)!
+  const seen = async (n: string) => { const c = await castNow(), id = c.members.find((m) => m.name === n)!.id; return c.keyframes.find((k) => k.picture === a)?.who.find((w) => w.member === id)?.box ?? null }
+  expect((await me()).versions[0].basis).toMatchObject([{ shows: 'front', cut_from: a }])
+  const box = (await seen(name))!
+  for (const [i, want] of [0.2, 0.25, 0.4, 0.75].entries()) expect(Math.abs(box[i] - want)).toBeLessThan(0.02)          // where the click was, not the whole picture
+  // the next click picks the next one, who is Joe
+  await at(0.75, 0.5); await found(3)
+  await bar.locator('button', { hasText: 'This is' }).click()
+  await page.locator('.ctx-menu button.item', { hasText: joe }).click()
+  await expect.poll(async () => Math.round(((await seen(joe))?.[0] ?? 0) * 100)).toBe(65)
+  expect((await seen(name))![0]).toBeCloseTo(box[0], 5)
+  // the Cast beside the layers: both are in it, and an outline can be taken again
+  await page.locator('.st-side .tabs2 button', { hasText: 'cast' }).click()
+  await expect(page.getByTestId('who-is-in').locator('> div')).toHaveCount(2)
+  await bar.getByLabel('let go of it').click()
+  await expect(bar).toBeHidden()
+  await page.getByLabel(`select ${name}`).click()
+  await expect(bar).toContainText('Picked')
+  // taking it out opens the settings for that and runs nothing
+  const jobs = (await api<{ items: unknown[] }>('GET', '/jobs?limit=200')).items.length
+  await contextChoose(page, page.locator('.st-stage canvas').first(), 'Take it out…')
+  await expect(page.getByTestId('change-picture').locator('select').first()).toHaveValue('remove')
+  expect((await api<{ items: unknown[] }>('GET', '/jobs?limit=200')).items.length).toBe(jobs)
 })
 
 test('proto05: a picture made with somebody’s name is drawn from their basis, and is marked when a basis picture goes', async ({ page }) => {

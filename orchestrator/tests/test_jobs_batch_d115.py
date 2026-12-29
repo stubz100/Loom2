@@ -38,3 +38,12 @@ def test_jobs_batch(tmp_path: Path):
         assert r.status_code == 422                                                      # a refused item refuses the submit …
         assert len(cl.get("/jobs", headers=H).json()["items"]) == before               # … and leaves no job behind (every item checked first)
         assert cl.post("/jobs/batch", json={"items": []}, headers=H).status_code == 422
+
+
+def test_of_two_jobs_of_the_same_second_the_later_one_is_listed_first(tmp_path: Path):
+    from loom2.queue import JobQueue, JobRecord
+    q = JobQueue.__new__(JobQueue)
+    same = "2026-12-29T15:12:07+00:00"
+    q.jobs = {j.id: j for j in (JobRecord(id=i, kind="t2i", recipe={"kind": "t2i"}, status="done", created_at=t)
+                                for i, t in (("job_first", same), ("job_second", same), ("job_old", "2026-12-29T15:12:01+00:00"), ("job_third", same)))}
+    assert [j["id"] for j in q.list()] == ["job_third", "job_second", "job_first", "job_old"]

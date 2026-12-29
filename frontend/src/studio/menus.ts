@@ -1,19 +1,23 @@
 // proto05 wave 1 (03 §1, §6): the menu bar — every command of the new version by its name, in ten menus; one that cannot be used now is
 // grey and says why. And the right-click menus: at most ten entries, only what can be used, never the only way to anything.
 import { allCommands, command, isEnabled, sep, type MenuItem } from '../frame/commands'
-import { adjustmentMenu, filterMenu, TOOLS } from '../suites/edit/editCommands'
+import { adjustmentMenu, canvasMenu, filterMenu, TOOLS } from '../suites/edit/editCommands'
 import { useSession } from '../store/session'
 import * as act from './actions'
 import { addItems, versionItems, whoItems } from './castActions'
 import { shown } from './castStore'
+import { notPicked, thisIsItems, usePick } from './pick'
 import './studioCommands'
 import './castCommands'
+import './pickCommands'
 import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
 
 export interface Menu { id: string; label: string; items: () => MenuItem[] }
 const list = (ids: string[]): MenuItem[] => ids.map((id) => (id ? { cmd: id } : sep))
 const S = () => useStudio.getState()
+/** What the new version calls a tool of the editor, where that is another word. */
+export const TOOL_NAMES: Partial<Record<string, string>> = { ai: 'Pick a thing' }
 
 /** The picture tools' commands were made for toolbars, so most say nothing when they cannot be used. In a menu bar each one does. */
 export function giveReasons(): void {
@@ -34,14 +38,15 @@ export const MENUS: Menu[] = [
     { label: 'Transform', items: list(['edit.transform', 'edit.transform.mode.free', 'edit.transform.mode.skew', 'edit.transform.mode.distort', 'edit.transform.mode.perspective', '', 'edit.transform.apply', 'edit.transform.cancel', '', 'edit.layer.flipH', 'edit.layer.flipV', 'edit.layer.rot90', 'edit.layer.rot270', 'edit.layer.rot180']) },
     { label: 'Crop', items: list(['edit.sel.crop', 'edit.crop.apply', 'edit.crop.cancel']) },
     { label: 'Brush', items: list(['edit.brush.pick', 'edit.brush.line', '', 'edit.brush.larger', 'edit.brush.smaller', 'edit.brush.harder', 'edit.brush.softer', '', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => `edit.brush.opacity.${n}`), '', 'edit.colour.swap', 'edit.colour.default']) },
-    { label: 'Tools', items: TOOLS.map(([t, label]) => ({ cmd: `edit.tool.${t}`, label })) },
+    { label: 'Tools', items: TOOLS.map(([t, label]) => ({ cmd: `edit.tool.${t}`, label: TOOL_NAMES[t] ?? label })) },
     { label: 'Work as if a key were held', items: [{ cmd: 'edit.latch.shift', label: 'Shift' }, { cmd: 'edit.latch.ctrl', label: 'Ctrl' }, { cmd: 'edit.latch.alt', label: 'Alt' }] }] },
   { id: 'layer', label: 'Layer', items: () => [...list(['edit.layer.new', 'edit.layer.newGroup']), { label: 'New adjustment', items: adjustmentMenu() }, { label: 'New filter', items: filterMenu() }, sep,
     ...list(['edit.layer.rename', 'edit.layer.duplicate', 'edit.layer.viaCopy', 'edit.layer.viaCut', 'edit.layer.delete', '', 'edit.layer.visibility', 'edit.layer.solo', 'edit.layer.lock', 'edit.layer.lockAlpha', 'edit.layer.up', 'edit.layer.down']), sep,
     { label: 'Mask', items: list(['edit.mask.add', 'edit.mask.hideAll', 'edit.mask.fromSelection', 'edit.mask.hideSelection', 'edit.mask.fromTransparency', '', 'edit.mask.edit', 'edit.mask.view', 'edit.mask.invert', 'edit.mask.toggle', 'edit.mask.link', 'edit.mask.load', 'edit.mask.apply', 'edit.mask.remove']) },
     { label: 'Text', items: list(['edit.text.edit', 'edit.text.apply', 'edit.text.cancel', 'edit.text.rasterize']) }, { cmd: 'edit.layer.inkFromWhite' }, sep,
     ...list(['edit.layer.group', 'edit.layer.ungroup', 'edit.layer.mergeDown', 'edit.layer.mergeVisible', 'edit.layer.flatten'])] },
-  { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '', 'edit.ai.subject', 'edit.ai.select', 'edit.sel.fromLayer', '']),
+  { id: 'select', label: 'Select', items: () => [...list(['edit.sel.all', 'edit.sel.none', 'edit.sel.invert', '']), { cmd: 'edit.tool.ai', label: TOOL_NAMES.ai }, { cmd: 'studio.pick.look' }, ...list(['edit.ai.subject', 'edit.sel.fromLayer', '']),
+    { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, ...list(['studio.pick.add', 'studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
   { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
@@ -63,6 +68,7 @@ export const MENUS: Menu[] = [
 
 /** Picture commands the new version's menus leave out, each with its reason (the menu test reads it). */
 export const LEFT_OUT: Record<string, string> = {
+  'edit.ai.select': 'Pick a thing looks for the outline (Look for it), and says so on the picture',
   'edit.close': 'Back to where it was opened leaves the picture; its layers are kept',
   'edit.saveForShot': 'a shot takes keyframes, in the Shot room (wave 4)',
   'edit.frames.putBack': 'today’s Frames bench; the Shot room gets its own (wave 5)',
@@ -78,7 +84,14 @@ export const sketchMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cm
   { label: 'Add to the cast', items: addItems() }, { label: 'Into a pile', items: piles() }, { cmd: 'studio.tag' }, sep, { cmd: 'studio.trash' }])
 export const keyframeMenu = (): MenuItem[] => usable([{ cmd: 'studio.open' }, { cmd: 'studio.moreLike' }, { cmd: 'studio.changeWords' }, sep, { cmd: 'studio.earlier' }, { cmd: 'studio.later' },
   { label: 'Size', items: usable([{ cmd: 'studio.size.small' }, { cmd: 'studio.size.normal' }, { cmd: 'studio.size.large' }]) }, { label: 'Chapter', items: usable([{ cmd: 'studio.chapter.start' }, { cmd: 'studio.chapter.rename' }, { cmd: 'studio.chapter.remove' }]) }, sep,
-  { label: 'Who is in it', items: whoItems(act.keyframe()?.id ?? null) }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.takeOff' }])
+  { label: 'Who is in it', items: whoItems(act.keyframe()?.picture ?? null, act.keyframe()?.id ?? null) }, { label: 'Add to the cast', items: addItems() }, sep, { cmd: 'studio.takeOff' }])
+/** In the open picture: what is picked first, then the picture's own, each group one entry. */
+export const pictureMenu = (): MenuItem[] => {
+  const own = canvasMenu(true).filter((i) => !('label' in i && ['Document', 'Tool'].includes(i.label ?? '')))          // File and the column at the left have those
+  if (notPicked()) return usable(own)
+  return usable([{ label: 'This is', items: thisIsItems() }, { cmd: 'studio.pick.add', checked: usePick.getState().form }, { cmd: 'studio.pick.change' }, { cmd: 'studio.pick.out' }, { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }, sep,
+    ...own.filter((i) => 'items' in i)])
+}
 export const pileMenu = (): MenuItem[] => usable([{ cmd: 'studio.pile.rename' }, { cmd: 'studio.pile.remove' }, { cmd: 'studio.pile.new' }])
 /** Somebody in the Cast's list. */
 export const memberMenu = (): MenuItem[] => usable([{ cmd: 'studio.cast.use' }, { cmd: 'studio.cast.version.new' }, sep, { cmd: 'studio.cast.clay' }, { cmd: 'studio.cast.today' }, sep, { cmd: 'studio.cast.remove' }])

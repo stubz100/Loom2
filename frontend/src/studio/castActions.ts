@@ -8,7 +8,7 @@ import { askConfirm, askText, useSession } from '../store/session'
 import { useGenerate } from '../suites/generate/generateStore'
 import { pictures, toWords } from './actions'
 import { keyframeOf } from './boardStore'
-import { basisWith, inOrder, memberOf, plain, shown, useCast, versionOf, whereIs, type Kind, type Member } from './castStore'
+import { basisWith, inOrder, memberOf, plain, shown, useCast, versionOf, whereIs, whoIn, type Kind, type Member } from './castStore'
 import { show, useStudio } from './studioStore'
 
 const toast = useSession.getState().toast
@@ -70,7 +70,7 @@ export async function removeMember(): Promise<void> {
 }
 
 /** Their name in the making bar's words: they are drawn from their basis. */
-export function useInNew(m: Member): void {
+export function startWith(m: Member): void {
   const g = useGenerate.getState(), p = g.panel, v = versionOf(m), has = p.text.includes(`@${m.name}`)
   if (!v) return
   g.addMention({ group_id: v.group, name: m.name, profile_id: m.id })
@@ -100,11 +100,11 @@ export const addItems = (ids: () => string[] = pictures): MenuItem[] => {
     ...(members().length ? [sep, { heading: 'One more basis picture of' } as MenuItem] : []),
     ...members().map((m) => ({ label: m.name, disabled: none || !!versionOf(m)?.final, run: () => void toBasis(ids(), m.id) }))]
 }
-/** *Who is in it ▸*: everyone, ticked when they are in the keyframe; a click says so or takes it back. */
-export const whoItems = (kf: string | null): MenuItem[] => {
-  const k = keyframeOf(kf), here = cast().view?.keyframes.find((x) => x.keyframe === kf)
-  const all = members().map((m) => { const w = here?.who.find((x) => x.member === m.id)
-    return { label: m.name, disabled: !k, checked: !!w, run: () => void (w ? cast().notThere(k!.picture, w.id) : cast().say(k!.picture, m.id, here?.asked[m.id] ?? null)) } })
+/** *Who is in it ▸*: everyone, ticked when they are in the picture; a click says so or takes it back. */
+export const whoItems = (picture: string | null, kf: string | null): MenuItem[] => {
+  const who = whoIn(picture, kf), asked = keyframeOf(kf)?.cast ?? {}
+  const all = members().map((m) => { const w = who.find((x) => x.member === m.id)
+    return { label: m.name, disabled: !picture, checked: !!w, run: () => void (w ? cast().notThere(picture!, w.id) : cast().say(picture!, m.id, asked[m.id] ?? null)) } })
   return all.length ? all : [{ label: 'Nobody is in the cast yet', disabled: true, run: () => undefined }]
 }
 export const versionItems = (): MenuItem[] => { const s = shown()

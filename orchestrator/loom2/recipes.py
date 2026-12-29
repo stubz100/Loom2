@@ -256,13 +256,14 @@ class Segment(BaseModel):
     mode: Literal["subject", "text", "points", "box"] = Field("subject", json_schema_extra=p("prompt", choices={"subject": ("subject", "the main subject"),
         "text": ("text", "what you describe"), "points": ("points", "click includes, Alt-click excludes"), "box": ("box", "drag a box")}),
         description="What SAM 3 is told: the main subject, words, points clicked on the canvas or a box dragged on it.")
-    text: str = Field("", description="What to select, in words (SAM 3) — empty: the main subject.", json_schema_extra=p("find"))
+    text: str = Field("", description="What to select, in words (SAM 3) — empty: the main subject. One thing is found; person:3 finds up to three, a comma separates several things.", json_schema_extra=p("find"))
     points: list[dict[str, int]] = Field(default_factory=list)   # {x, y, label}: label 1 = include, 0 = exclude
     box: list[int] | None = None                  # [x0, y0, x1, y1]
     threshold: float = Field(0.5, ge=0.0, le=1.0, json_schema_extra=p("threshold", step=0.05),
                              description="How sure SAM 3 must be of what it finds — lower takes more, higher less.")
-    refine_iterations: int = Field(2, ge=0, le=5, json_schema_extra=p("refine passes", step=1, more=True),
-                                   description="How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.")
+    refine_iterations: int = Field(1, ge=0, le=5, json_schema_extra=p("refine passes", step=1, more=True),
+                                   description="How many times SAM 3 goes over its mask before it joins the selection (0–5). Only the first pass sees the "
+                                   "clicks or the box: the later ones see the mask alone, and left stray specks and lost parts of what was clicked. By words it makes no difference.")
     op: Literal["replace", "add", "subtract", "intersect"] = "replace"   # how the mask joins the current selection
     expand: int = Field(0, ge=-256, le=256, description="The mask grown (more than 0) or shrunk (less) by this many pixels.", json_schema_extra=p("expand", unit="px", step=1))   # px
     feather: int = Field(0, ge=0, le=256, description="The mask's edge softened over this many pixels.", json_schema_extra=p("feather", unit="px", step=1))

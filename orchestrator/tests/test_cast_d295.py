@@ -285,3 +285,26 @@ def test_the_view_has_the_words_field_by_field(rig):
     assert (v["appearance"], v["outfit"], v["marks"], len(v["colours"])) == ("a young woman", "a raincoat", "a scar", 2)
     assert "#141414 raincoat" in v["words"] and m["voice_id"] is None and v["height_m"] is None
     assert v["group"] == p["versions"][0]["group_id"]
+
+
+def test_a_speck_far_away_does_not_stretch_the_box():
+    """The engine's outline of somebody can leave a few pixels at the other side of the picture; the cut-out is still of the person."""
+    m = outline((40, 30, 100, 150))                             # 60 × 120
+    assert cast.box_of(m) == [40, 30, 100, 150]
+    m[5:7, 300:303] = 255                                       # up right
+    m[176:178, 2:4] = 255                                       # down left
+    assert cast.box_of(m) == [40, 30, 100, 150]
+    m[60:62, 100:140] = 255                                     # a thin arm, joined to the rest: it stays
+    assert cast.box_of(m) == [40, 30, 140, 150]
+    m[80:100, 200:210] = 255                                    # a separate piece of some size (a bag at arm's length) stays too
+    assert cast.box_of(m) == [40, 30, 210, 150]
+
+
+def test_a_speck_alone_is_still_a_box():
+    m = np.zeros((H, W), np.uint8)
+    m[10:12, 20:23] = 255
+    assert cast.box_of(m) == [20, 10, 23, 12]
+    m[100:102, 200:203] = 255                                   # two of the same size: neither is the stray one
+    assert cast.box_of(m) == [20, 10, 203, 102]
+    with pytest.raises(ValueError):
+        cast.box_of(np.zeros((H, W), np.uint8))

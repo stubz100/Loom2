@@ -211,16 +211,17 @@ function QuickMaskTool({ on, able }: { on: boolean; able: boolean }) {
   return <button type="button" className={`tool quick-mask${on ? ' active' : ''}`} aria-pressed={on} disabled={!able} title={titleFor(c, on ? 'Leave the quick mask' : 'Quick mask: paint the selection')} onClick={() => runCommand('edit.sel.quickMask')}><b><QuickMaskIcon size={16} /></b><span>Quick mask</span></button>
 }
 
-function Toolbox() {
+/** `names`: what the new version calls a tool, where that is another word (proto05). */
+function Toolbox({ names = {} }: { names?: Partial<Record<string, string>> }) {
   const tool = useEditor((s) => s.tool)
   const quickMask = useEditor((s) => s.quickMask), hasDoc = useEditor((s) => !!s.doc)
   useKeymap((k) => k.version)                                          // D72: the tooltips follow a remap
-  const label = (x: (typeof TOOLS)[number]) => { const c = command(`edit.tool.${x.tool}`); return c ? titleFor(c, x.label) : x.label }
+  const label = (x: (typeof TOOLS)[number]) => { const c = command(`edit.tool.${x.tool}`); return c ? titleFor(c, names[x.tool] ?? x.label) : names[x.tool] ?? x.label }
   const more = TOOLS.filter((x) => MORE_TOOLS.includes(x.tool)), shown = more.find((x) => x.tool === tool)
   const moreMenu = (): MenuItem[] => more.map((x) => ({ cmd: `edit.tool.${x.tool}`, label: x.label, checked: x.tool === tool }))
   return (
     <div className="toolbox">
-      {TOOLS.filter((x) => !MORE_TOOLS.includes(x.tool)).map((x) => { markUsed(`edit.tool.${x.tool}`); return <button key={x.tool} className={`tool${tool === x.tool ? ' active' : ''}`} title={label(x)} onClick={() => runCommand(`edit.tool.${x.tool}`)}><b>{x.key || <x.icon size={14} />}</b><span>{x.label}</span></button> })}
+      {TOOLS.filter((x) => !MORE_TOOLS.includes(x.tool)).map((x) => { markUsed(`edit.tool.${x.tool}`); return <button key={x.tool} className={`tool${tool === x.tool ? ' active' : ''}`} title={label(x)} onClick={() => runCommand(`edit.tool.${x.tool}`)}><b>{x.key || <x.icon size={14} />}</b><span>{names[x.tool] ?? x.label}</span></button> })}
       <button type="button" className={`tool more${shown ? ' active' : ''}`} aria-haspopup="menu" title={`${shown ? `${label(shown)} · ` : ''}More tools: ${more.map((x) => x.label).join(', ')} — press and drag to one, or click`}
         onPointerDown={(e) => openPressMenu(e, moreMenu)} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') openPressMenu({ button: 0, currentTarget: e.currentTarget, preventDefault: () => e.preventDefault() }, moreMenu, true) }}>
@@ -457,7 +458,8 @@ function useAiCtx(): AiCtx & { p: ReturnType<typeof useAiPanel.getState>; doc: D
   const aiPrompt = useEditor((s) => s.aiPrompt)
   return { p, caps, health: (id) => models.find((m) => m.id === id)?.health ?? 'missing', doc, hasSel, activeId, activeKind: findNode(doc, activeId)?.kind ?? null, aiPrompt, refineParams: () => ({ ...ed().refineParams() }) }
 }
-function SelectControls({ compact = false }: { compact?: boolean }) {
+/** `settings`: only what is set — the new version has the words, the clicks and the start in the row above (proto05). */
+function SelectControls({ compact = false, settings = false }: { compact?: boolean; settings?: boolean }) {
   const c = useAiCtx()
   const { p, caps, aiPrompt } = c
   const setP = p.set
@@ -472,14 +474,14 @@ function SelectControls({ compact = false }: { compact?: boolean }) {
   const find = (text: string) => setP(text.trim() && promptId ? { selText: text, selModel: promptId, selMode: 'text' } : p.selMode === 'text' ? { selText: text, selModel: subjectId, selMode: 'subject' } : { selText: text })
   return (
     <div className="tool-opts">
-      {promptId && <><label>find</label><input type="text" className="sel-find" value={p.selText} placeholder='what to select, e.g. "the crates" · empty: the main subject'
+      {promptId && !settings && <><label>find</label><input type="text" className="sel-find" value={p.selText} placeholder='what to select, e.g. "the crates" · empty: the main subject'
         title="SAM 3 finds what you describe · Enter runs Select" onChange={(e) => find(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter' && !reason) { e.preventDefault(); run() } }} /></>}
       <label>model</label><div className="segmented">{tools.map(([id, t]) => { const modes = t.recipes.segment ?? []
         return <button key={id} className={toolId === id ? 'active' : ''} onClick={() => setP({ selModel: id, selMode: (modes.includes('subject') ? 'subject' : modes.includes(p.selMode) ? p.selMode : modes[0]) as AiPanelState['selMode'] })}>{t.label}</button> })}</div>
       {sam && <>
         <label>prompt</label><div className="segmented">{promptModes.map((m) => <button key={m} className={p.selMode === m ? 'active' : ''} onClick={() => setP({ selMode: m })}>{m}</button>)}</div>
-        {p.selMode === 'points' && <><label>points</label><div>{pos} include · {neg} exclude <button className="quiet" disabled={!aiPrompt.points.length} onClick={() => ed().setAiPrompt({ points: [] })}>Clear</button></div></>}
+        {p.selMode === 'points' && !settings && <><label>points</label><div>{pos} include · {neg} exclude <button className="quiet" disabled={!aiPrompt.points.length} onClick={() => ed().setAiPrompt({ points: [] })}>Clear</button></div></>}
         {p.selMode === 'box' && <><label>box</label><div>{aiPrompt.box ? `${aiPrompt.box[2] - aiPrompt.box[0]}×${aiPrompt.box[3] - aiPrompt.box[1]} at ${aiPrompt.box[0]},${aiPrompt.box[1]}` : 'none'} <button className="quiet" disabled={!aiPrompt.box} onClick={() => ed().setAiPrompt({ box: null })}>clear</button></div></>}
         <DeclField plain kind="segment" k="threshold" value={p.selThreshold} min={0.05} max={0.95} onChange={(v) => setP({ selThreshold: Number(v) })} />
       </>}
@@ -491,8 +493,8 @@ function SelectControls({ compact = false }: { compact?: boolean }) {
         {sam && <DeclField kind="segment" k="refine_iterations" value={p.selRefineIter} onChange={(v) => setP({ selRefineIter: v as number | null })} />}
         <DeclField kind="segment" k="max_size" value={p.selMaxSize} onChange={(v) => setP({ selMaxSize: v as number | null })} />
       </div></Section></div>
-      <label /><div style={{ display: 'flex', gap: 6 }}><AiRunButton id="edit.ai.select" reason={reason} className="primary" title="AI Select">Select ▶</AiRunButton>{!compact && <AiRunButton id="edit.ai.stage" reason={reason} title="add to the queue and run it later — Run now in the Dock">Queue</AiRunButton>}</div>
-      {reason && <span className="hint full">{reason}</span>}
+      {!settings && <><label /><div style={{ display: 'flex', gap: 6 }}><AiRunButton id="edit.ai.select" reason={reason} className="primary" title="AI Select">Select ▶</AiRunButton>{!compact && <AiRunButton id="edit.ai.stage" reason={reason} title="add to the queue and run it later — Run now in the Dock">Queue</AiRunButton>}</div>
+      {reason && <span className="hint full">{reason}</span>}</>}
       <Help className="full" text={sam ? 'A tool on the canvas: click adds an include point, Alt-click an exclude point, drag draws a box · the mask joins the selection as chosen (SAM 3 ≈ 3 s warm)' : 'BiRefNet matte of the main subject (≈ 2 s warm) · for a background swap: Select, then invert the selection (Selection panel) and Inpaint'} />
     </div>
   )
@@ -1322,4 +1324,4 @@ function EmptyDrop({ children }: { children: React.ReactNode }) {
 
 export const EditSuite: SuiteParts = { Panel, Strip, Stage, Inspector, PrimaryAction }
 /** proto05 (D288): the parts the new version lays out its own way — the tools as a column, a tool's options as a bar, the picture's making. */
-export const EditParts = { Toolbox, ToolOptions, AiTab }
+export const EditParts = { Toolbox, ToolOptions, AiTab, SelectControls }

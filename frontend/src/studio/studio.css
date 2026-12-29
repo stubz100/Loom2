@@ -127,7 +127,7 @@
 .st-who > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .st-who > div > button:first-child { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
 .st-who img { width: 28px; height: 26px; object-fit: cover; object-position: 50% 15%; border-radius: 3px; }
-.st-who .older small { flex-basis: 100%; color: var(--warn, #d9a441); }
+.st-who small.why { flex-basis: 100%; color: var(--warn, #d9a441); }
 /* an open picture */
 .st-tools .toolbox { grid-template-columns: 1fr; }
 .st-tools .tool.quick-mask { margin-top: 6px; }   /* a state, not a tool: a little apart */
@@ -176,3 +176,15 @@
 .st-print .st-form { display: grid; grid-template-columns: 100px 1fr; gap: 10px 12px; align-items: center; }
 .st-ticks { display: flex; flex-direction: column; gap: 4px; }
 .st-print input[type=number] { width: 80px; }
+/* 2c: a thing picked in the open picture */
+.st-stage > .mask-bar { flex: none; }
+.st-add-form { grid-template-columns: max-content minmax(0, 1fr); margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.st-add-form input[type=text], .st-add-form select { width: 100%; min-width: 0; box-sizing: border-box; }
+.st-add-form .segmented { flex-wrap: wrap; }
+.st-add-form input[type=number] { width: 64px; }
+.st-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; position: relative; }
+.st-pick-words { width: 210px; }
+.st-pick-fold { position: absolute; top: calc(100% + 5px); left: 0; z-index: 8; width: 420px; max-width: 100%; max-height: 60vh; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--radius); box-shadow: 0 4px 14px var(--shadow); }
+.st-options .st-pick-fold .tool-opts { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
+.st-options:has(.st-pick-fold) { overflow: visible; }
+.st-cast-row { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); }

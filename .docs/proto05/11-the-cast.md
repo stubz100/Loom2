@@ -38,7 +38,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 | Tool | Where | What it does |
 | --- | --- | --- |
 | **Pick a thing** | tools of an open picture | a click finds the outline of what is there (SAM 3), another click adds to it or takes away. Any other way of selecting leads to the same place: lasso, smart select, brush, quick mask |
-| **What to do with it** | a small bar at the selection, and the right-click menu | *Add to the cast… · This is … · Make this one … · Change it · Take it out · Onto its own layer* |
+| **What to do with it** | a small bar at the foot of the picture, and the right-click menu | *Add to the cast… · This is … · Make this one … · Change it · Take it out · Onto its own layer* |
 | **Add to the cast…** | there, and in the Cast | a new member, a new version of one, or one more basis picture. Cut out on a plain ground, or left in its surroundings; the ground's colour and the margin can be set |
 | **This is …** | there, and in *Side by side* | says who somebody in the picture is. No picture is made |
 | **Make this one …** | there | the person inside the outline becomes that member, from their basis |
@@ -53,7 +53,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 
 ## 3. In which order
 
-Each step can be used by itself, and is tested before the next. **2a and 2b are built** (2026-12-29).
+Each step can be used by itself, and is tested before the next. **2a, 2b and 2c are built** (2026-12-29).
 
 | Step | What | Checked by |
 | --- | --- | --- |
@@ -68,11 +68,36 @@ Each step can be used by itself, and is tested before the next. **2a and 2b are 
 ### What 2b has
 
 - *Cast* beside *Sketches* and *Board*, and a **Cast** menu. Somebody new comes in by name, or from any picture: right-click, *Add to the cast*.
-- *Side by side* shows a member in every keyframe they are in, in the order of the board. Until 2c brings the outlines, somebody who was only *said* to be in a picture shows as the whole picture.
+- *Side by side* shows a member in every keyframe they are in, in the order of the board. Somebody who was only *said* to be in a picture shows as the whole picture until an outline is given (2c).
 - The basis takes pictures from the Sketches, the board, the Bin or the disk, by click or by dragging. Their order counts: a model that takes only a few gets the first ones. *Save* on an opened basis picture puts the new one in its place, with *Undo*.
 - A keyframe says *who is in it* and can ask for another version of them; the picture then says *should be: soaked*.
 - *Make a picture with Mara* puts her name into the words of the making bar. Her basis goes along; seeing it there, and leaving a picture out, is 2d.
 - A character's height is left to wave 3, with the clay body it belongs to. A prop's is there.
+
+### What 2c has
+
+- **Pick a thing** is the click tool of an open picture. A click finds the outline, another adds to it, *click leaves it out* (or Alt) takes away. *At every click* can be switched off: then click first and look
+  afterwards. Words work too, and every setting of the looking is behind *settings* in the same row.
+- **The bar is at the foot of the picture**, where the mask's bar is, not at the selection as planned: there it covered what had been picked. It comes for any selection, from the lasso or the quick mask as well.
+  *This is … · Add to the cast… · Change it… · Take it out… · Onto its own layer*, and the same in the right-click menu and the *Select* menu.
+- **Add to the cast…** opens its form in the right column, so the picture stays free: somebody new, a new version or one more basis picture; cut out on a plain ground or with what is around it; the ground's colour; the margin.
+- **The Cast is beside the layers** of an open picture: who is in it, *This is Mara*, and her basis pictures to drag in. *This is …* keeps the outline, so *Side by side* shows her cut out.
+- *Change it…* and *Take it out…* only open their settings. *Make this one …* comes with 2e, and until then nothing on the screen promises it.
+
+**Measured on the card** (SAM 3, the eight pictures of the trial, 17 people and pumps, `scripts/pick_rig.py`). *Whole* means the outline and a box drawn by eye agree for 70 % or more, set before the first run.
+
+| | with two passes, as before | with one pass, now |
+| --- | --- | --- |
+| one click in the middle | 1 of 17 | 10 of 17 |
+| three clicks: head, middle, foot | 3 of 17 | 14 of 17 |
+| a box dragged around it | 4 of 17 | **17 of 17** |
+
+- **Two passes were the engine's own starting value, and wrong for clicks.** The second pass sees only the first one's outline, not the click: it left specks all over the picture and lost parts. (The specks also stretch the measured box, so the left column is harsher than the eye would be.) loom2 starts with one now, in today's version too;
+  the setting stays (0 to 5). Looking by words gives the same outline at none, one or two.
+- **One click can mean a part.** On the old man it found only the jumper in six of eight pictures, which is a fair answer to that click. A box around him is the sure way, and the ? beside the tool says so.
+- *person* finds one person; *person:3* found everyone in all eight pictures, and in two of them a small spot that is nobody.
+- An outline takes 0.8 s, the first after a start 15 to 32 s.
+- A speck that is left does not stretch a cut-out any more: a separate piece under half a percent of the outline does not count for its box.
 
 ## 4. What wave 2 leaves for later
 

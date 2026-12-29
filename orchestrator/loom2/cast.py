@@ -30,6 +30,7 @@ if TYPE_CHECKING:
 
 CAST_SCHEMA_VERSION = 1
 SEEN = 24                                          # a mask value from here on belongs to the outline's box (a soft edge's last trace does not)
+SPECK = 0.005                                      # a separate piece under this part of the outline does not stretch its box
 _LOCK = threading.RLock()
 How = Literal["said", "made", "redone"]
 
@@ -241,10 +242,32 @@ class CastStore:
 # ---- outlines and cut-outs --------------------------------------------------------------------------------------------------------------------
 
 def box_of(mask: np.ndarray) -> list[int]:
-    b = mask_bbox((mask >= SEEN).astype(np.uint8) * 255)
+    """The outline's box. A speck far from the rest (under half a percent of it, with nothing between) does not stretch the box."""
+    seen = mask >= SEEN
+    b = mask_bbox(seen.astype(np.uint8) * 255)
     if b is None:
         raise ValueError("nothing is selected")
-    return [int(x) for x in b]
+    box, least = [int(x) for x in b], seen.sum() * SPECK
+    while True:                                    # what falls away along one side can open a gap along the other
+        l, t, r, b_ = box
+        part = seen[t:b_, l:r]
+        x0, x1 = _without_specks(part.sum(axis=0), least)
+        y0, y1 = _without_specks(part.sum(axis=1), least)
+        new = [l + x0, t + y0, l + x1, t + y1]
+        if new == box:
+            return box
+        box = new
+
+
+def _without_specks(line: np.ndarray, least: float) -> tuple[int, int]:
+    """Where a row of counts begins and ends, once the small separate runs at either end are left out."""
+    on = np.flatnonzero(np.diff(np.concatenate(([0], (line > 0).astype(np.int8), [0]))))
+    runs = list(zip(on[::2].tolist(), on[1::2].tolist()))
+    while len(runs) > 1 and line[runs[0][0]:runs[0][1]].sum() < least:
+        runs.pop(0)
+    while len(runs) > 1 and line[runs[-1][0]:runs[-1][1]].sum() < least:
+        runs.pop()
+    return runs[0][0], runs[-1][1]
 
 
 def _overlap(a: np.ndarray | None, b: np.ndarray) -> float:

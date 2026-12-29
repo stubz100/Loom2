@@ -37,10 +37,14 @@ export const aiCtx = (): AiCtx => {
 /** Run an AI operation with the AI tab's settings (or stage it: queued for later). */
 const runAiOp = (op: AiOp, stage = false) => { const c = aiCtx(); if (!aiReason(c, op)) void ed().runAi(aiRecipe(c, op), stage) }
 /** Panel › AI on an operation (the canvas menu's AI ▸ entries that need more input: a prompt, a model, the sides to grow). */
-const showAiOp = (op: AiOp) => {
+let onShowAi: (() => void) | null = null
+/** proto05: where the new version has these settings, they are opened by this. */
+export const setShowAi = (f: (() => void) | null): void => { onShowAi = f }
+export const showAiOp = (op: AiOp) => {
   const a = useAiPanel.getState()
   if (a.op !== op) a.set({ op, candidates: opCandidates(aiCtx(), op) })
   setRailTab('edit', 'ai')
+  onShowAi?.()
 }
 const AI_RUNS: [AiOp, string, typeof Hand, string][] = [
   ['select', 'AI select ▶', ScanFace, 'with the AI tab\'s model and prompt; the mask joins the selection'],
@@ -292,7 +296,12 @@ const transformItems = (): MenuItem[] => [{ cmd: 'edit.transform' }, { cmd: 'edi
 if (DEV_HOOKS) setTimeout(() => { (window as unknown as { __loom2EditMenus?: unknown }).__loom2EditMenus = { layerMenu, canvasMenu } })
 
 /** Right-click on the canvas: tool-aware. */
-export function canvasMenu(): MenuItem[] {
+/** The picture's right-click menu: loom2's own, or the one the new version puts in its place (proto05). */
+let menuOf: (() => MenuItem[]) | null = null
+export const setCanvasMenu = (f: (() => MenuItem[]) | null): void => { menuOf = f }
+export const canvasMenuNow = (): MenuItem[] => (menuOf ?? canvasMenu)()
+/** `folded`: every group one entry that opens, whatever is selected. */
+export function canvasMenu(folded = false): MenuItem[] {
   const st = ed()
   const px = st.selModifyPx
   const modify: MenuItem[] = (['expand', 'contract', 'border', 'smooth', 'feather'] as const).map((op) => ({ cmd: `edit.sel.${op}`, label: `${op[0].toUpperCase()}${op.slice(1)} by ${px} px` }))
@@ -312,8 +321,8 @@ export function canvasMenu(): MenuItem[] {
     ...(st.lassoPoly || magnetic.active ? [{ heading: magnetic.active ? 'magnetic lasso' : 'polygonal lasso' }, { cmd: 'edit.sel.polyClose' }, ...(magnetic.active ? [{ cmd: 'edit.sel.magBack' }] : []), { cmd: 'edit.sel.polyCancel' }, sep] : []),
     ...brush,
     { cmd: 'edit.undo' }, { cmd: 'edit.redo' }, sep,
-    ...(st.quickMask || hasSel() ? [{ heading: 'selection' }, ...selection, ai, sep] : [{ label: 'Selection', icon: SquareDashed, items: selection }, ai]),
-    ...(hasSel() ? [{ heading: 'clipboard' }, { cmd: 'edit.layer.viaCopy' }, { cmd: 'edit.layer.viaCut' }, { cmd: 'edit.copy' }, { cmd: 'edit.cut' }, { cmd: 'edit.copyMerged' }, { cmd: 'edit.paste' }, { cmd: 'edit.pasteInPlace' }, sep]
+    ...(!folded && (st.quickMask || hasSel()) ? [{ heading: 'selection' }, ...selection, ai, sep] : [{ label: 'Selection', icon: SquareDashed, items: selection }, ai]),
+    ...(!folded && hasSel() ? [{ heading: 'clipboard' }, { cmd: 'edit.layer.viaCopy' }, { cmd: 'edit.layer.viaCut' }, { cmd: 'edit.copy' }, { cmd: 'edit.cut' }, { cmd: 'edit.copyMerged' }, { cmd: 'edit.paste' }, { cmd: 'edit.pasteInPlace' }, sep]
       : [{ label: 'Clipboard', icon: ClipboardPaste, items: [{ cmd: 'edit.copy' }, { cmd: 'edit.copyMerged' }, { cmd: 'edit.paste' }, { cmd: 'edit.pasteInPlace' }] }]),
     { label: 'Layer', icon: Copy, items: layer }, { label: 'View', icon: Maximize, items: view }, { label: 'Tool', icon: MousePointer2, items: tools }, { label: 'Document', icon: Save, items: files },
   ]

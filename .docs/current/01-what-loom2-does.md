@@ -100,6 +100,8 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **Cast**: everyone and everything in the story, the same characters, props and places as today's World. One of them is seen in every keyframe they are in, side by side, above their **basis**: the few pictures the
   models are shown, in order, each with what it shows. Versions, words, colours and voice beside it. A keyframe says who is in it, and marks a member made with an older basis or older words.
 - **An open picture**: the whole layered editor, with the framing over it and the board under it. Saving gives the keyframe the new picture; the old one stays among its sketches.
+- **Pick a thing** in an open picture: a click, a box dragged around it or words find its outline. A bar at the foot of the picture then says who it is, adds it to the cast (somebody new, a version, one more basis picture; cut out or
+  with its surroundings), opens the settings for changing it or taking it out, or puts it on a layer of its own. The lasso, the brush and the quick mask lead to the same bar.
 - **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. Over an open picture its other side changes that picture.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 

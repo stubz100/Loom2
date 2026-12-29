@@ -20801,15 +20801,15 @@ export interface components {
             }[];
             /**
              * Refine Iterations
-             * @description How many times SAM 3 refines its mask before it joins the selection (0–5); 2 is the node's default.
-             * @default 2
+             * @description How many times SAM 3 goes over its mask before it joins the selection (0–5). Only the first pass sees the clicks or the box: the later ones see the mask alone, and left stray specks and lost parts of what was clicked. By words it makes no difference.
+             * @default 1
              */
             refine_iterations?: number;
             /** Seeds */
             seeds?: number[];
             /**
              * Text
-             * @description What to select, in words (SAM 3) — empty: the main subject.
+             * @description What to select, in words (SAM 3) — empty: the main subject. One thing is found; person:3 finds up to three, a comma separates several things.
              * @default
              */
             text?: string;

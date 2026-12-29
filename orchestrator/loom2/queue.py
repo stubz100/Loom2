@@ -531,7 +531,8 @@ class JobQueue:
         return self.jobs.get(job_id)
 
     def list(self, status: str | None = None) -> list[dict]:
-        rows = [j.model_dump() for j in self.jobs.values() if not status or j.status == status]
+        """The newest first. A job's time is kept to the second: of two of the same second the one made later comes first as well."""
+        rows = [j.model_dump() for j in reversed(self.jobs.values()) if not status or j.status == status]
         return sorted(rows, key=lambda j: j["created_at"], reverse=True)
 
     def counts(self) -> dict:

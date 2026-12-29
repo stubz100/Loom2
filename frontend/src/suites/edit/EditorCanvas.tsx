@@ -13,7 +13,7 @@ import { showMenu } from '../../frame/ContextMenu'
 import { ensureAdjustment } from './adjustFilters'
 import { straighten } from './straightAlpha'
 import { blendName, OPAQUE_BLEND } from './blendModes'
-import { canvasMenu } from './editCommands'
+import { canvasMenuNow } from './editCommands'
 import { findNode, transformPreview, useEditor, viewDoc, walk, type EditorState, type MaskRef, type Node, setInteracting } from './editorStore'
 import { derivedMask, maskParamsActive, outsideValue } from './maskDerived'
 import { useAiPanel } from './aiPanelStore'
@@ -1383,7 +1383,7 @@ export function EditorCanvas() {
     host.addEventListener('pointercancel', onUp)
     host.addEventListener('dblclick', onDouble)
     host.addEventListener('wheel', onWheel, { passive: false })
-    const onContext = (e: MouseEvent) => { e.preventDefault(); if (drag) return; showMenu(e, canvasMenu()) }
+    const onContext = (e: MouseEvent) => { e.preventDefault(); if (drag) return; showMenu(e, canvasMenuNow()) }
     host.addEventListener('contextmenu', onContext)
     return () => {
       unregDrop(); unlistenFiles()

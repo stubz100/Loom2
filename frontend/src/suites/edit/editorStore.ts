@@ -158,6 +158,8 @@ export interface EditorState {
   aiPrompt: { points: { x: number; y: number; label: 1 | 0 }[]; box: [number, number, number, number] | null }
   setAiPrompt: (p: Partial<EditorState['aiPrompt']>) => void
   loadSelectionFromServer: (label?: string) => Promise<void>
+  /** proto05 (D295): an outline kept elsewhere (grey, the document's size) as the selection; false when it does not fit now. */
+  takeSelection: (w: number, h: number, grey: Uint8Array, label: string) => boolean
   // free transform (10 §4): live numbers for the preview; applied by resampling the layer (and a linked mask)
   transform: Xform | null
   /** `patch`: the box's first settings (a mode) — applied once it opens (after a text layer's rasterising is answered, K64). */
@@ -760,8 +762,15 @@ export const useEditor = create<EditorState>()(
             const sel = LayerPixels.fromRaw(w, h, bytes, 1)
             get().editSelection(label, () => { get().selection?.destroy(); set({ selection: sel, quickMask: false }) })
             if (get().selection === sel) selectionUploaded = `${doc.id}:${selectionKey(sel)}`   // D70: it came from the server
-            if (label === 'AI select') useSession.getState().toast('AI Select: selection updated', 'success')
+            if (label === 'AI select' && !messages.plain) useSession.getState().toast('AI Select: selection updated', 'success')
           } catch (e) { useSession.getState().toast(`Could not load the selection: ${(e as Error).message}`, 'error') }
+        },
+        takeSelection: (w, h, grey, label) => {
+          const doc = get().doc
+          if (!doc || doc.w !== w || doc.h !== h || transformOpen()) return false
+          const sel = LayerPixels.fromRaw(w, h, grey as Uint8Array<ArrayBuffer>, 1)
+          get().editSelection(label, () => { get().selection?.destroy(); set({ selection: sel, quickMask: false }) })
+          return true
         },
         mergeServerLayers: async (added, group, shift) => {
           const doc = get().doc

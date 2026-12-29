@@ -160,6 +160,23 @@ class FakeComfy:
                     return im.size if im.width == 2 * im.height else None
         return None
 
+    def _pointed(self, graph: dict) -> Image.Image | None:
+        """D295 (2c): SAM 3 on clicked points answers with what was clicked: a standing thing a fifth of the picture wide around the points
+        taken, without the part around those left out. None for any other graph."""
+        det = next((n for n in graph.values() if n.get("class_type") == "SAM3_Detect" and "positive_coords" in n["inputs"]), None)
+        data = self.uploaded(graph_image_name(graph) or "") if det else []
+        if not data:
+            return None
+        with Image.open(io.BytesIO(data[-1])) as im:
+            w, h = im.size
+        out = Image.new("RGB", (w, h), (0, 0, 0))
+        pos, neg = json.loads(det["inputs"]["positive_coords"]), json.loads(det["inputs"].get("negative_coords", "[]"))
+        out.paste((255, 255, 255), (max(0, min(p["x"] for p in pos) - w // 10), max(0, min(p["y"] for p in pos) - h // 4),
+                                    min(w, max(p["x"] for p in pos) + w // 10), min(h, max(p["y"] for p in pos) + h // 4)))
+        for p in neg:
+            out.paste((0, 0, 0), (max(0, p["x"] - w // 20), max(0, p["y"] - h // 20), min(w, p["x"] + w // 20), min(h, p["y"] + h // 20)))
+        return out
+
     def _side_cutouts(self, graph: dict) -> dict[str, tuple[str, tuple[int, int]]]:
         """D282: a framing's graph — {save node: (its prefix, the uploaded picture's size)}, empty for any other."""
         out = {}
@@ -219,6 +236,7 @@ class FakeComfy:
             (w, h), count = allround, 1
         else:
             (w, h), count = self._output_size(), 1
+        pointed = None if sam_video else self._pointed(graph)
         out_dir = self.output_dir / subfolder if subfolder else self.output_dir
         out_dir.mkdir(parents=True, exist_ok=True)
         n0 = sum(1 for p in out_dir.glob(f"{base}_*"))
@@ -229,6 +247,8 @@ class FakeComfy:
                 im = Image.new("RGB", (w, h), (0, 0, 0))
                 im.paste((255, 255, 255), (w * 2 // 5, h // 5, w * 3 // 5, h * 9 // 10))
                 im.save(out_dir / fname)
+            elif pointed is not None:
+                pointed.save(out_dir / fname)
             elif getattr(self, "matte", None) is not None and any(n.get("class_type") == "RemoveBackground" for n in graph.values()):
                 self.matte.save(out_dir / fname)                 # RG1: the subject matte a test drew (a hand, a foot)
             else:

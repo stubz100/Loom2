@@ -21337,3 +21337,21 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Offline 1332 (twelve new), Vitest 1163 (eleven new; four more need the starter set's clips and only run when asked, as before), browser 176 of 176 (two new); build, lint, audits, CSP and the API contract clean.
 - Known limits: somebody who was only said to be in a picture shows as the whole picture until 2c brings the outlines; seeing a basis in the making bar and leaving a picture out is 2d; *Redo* is 2e, and the wave's own test (one coat, six keyframes) with it.
 - Next: 2c, picking a thing in an open picture and what to do with it.
+
+## 2026-12-29 15:27 — Wave 2 of the new version, step 2c: picking a thing in an open picture (D295)
+
+- **Pick a thing** is the click tool of an open picture in the Storyboard room: a click finds the outline, another adds, *click leaves it out* (or Alt) takes away, a box or words work too. All settings are behind *settings* in the same row.
+- **A bar at the foot of the picture** says what can be done with whatever is selected, from the lasso and the quick mask as well: *This is … · Add to the cast… · Change it… · Take it out… · Onto its own layer*. The same is in the right-click menu
+  and the *Select* menu. *Change it* and *Take it out* open their settings and run nothing. It was planned at the selection itself; there it covered what had been picked.
+- **Add to the cast…** opens its form in the right column: somebody new, a new version or one more basis picture; cut out on a plain ground or with what is around it. **The Cast stands beside the layers** now, with who is in the picture; the outline is kept, so *Side by side* shows them cut out.
+- **On the card** (`scripts/pick_rig.py`, SAM 3, the eight pictures of the trial, 17 people and pumps, the mark of 70 % set before the first run; one job at a time, no fault): the first run found 1 of 17 whole with one click, 3 with three clicks, 4 with a box.
+  The outlines were better than that to the eye, but had specks all over the picture. The cause was the engine's own starting value of two passes: the second sees the first one's outline and not the click. **With one pass: 10, 14 and 17 of 17**, against the same mark, and again
+  the same with loom2's own starting values. `Segment.refine_iterations` starts at 1 now, for today's version too; it is still a setting from 0 to 5. By words the outline is the same at none, one or two.
+- One click on the old man finds only his jumper in six of eight pictures; a box finds all of him. *person* finds one, *person:3* everyone in all eight (and in two a small spot that is nobody). 0.8 s each, the first after a start 15 to 32 s.
+- A speck far away does not stretch the box of a cut-out any more (`cast.box_of`).
+- **Found by the scenario:** *select them* in the Cast had no access key and was refused; mended. The *AI* entries of the right-click menu did nothing to be seen in the new version, because the column with their settings stayed shut; they open it now.
+- **The first full run failed twice, both with a cause:** the guard on the engine's graphs, which is meant to notice exactly this change (renewed; only *segment sam3 text* differs); and the new scenario, because the list of jobs gave two of the same second oldest first. The list is right now, with a test, and the
+  scenario names the search it means. In between, a small script of mine that was to show the new test failing on the old order crashed and left the old order in the file; noticed at once from its message and put back.
+- Found beside it, **not mended**: *Extend the picture…* in the new version opens its settings without the sides it worked out (`05-open.md`).
+- The full run after that: offline 1335 (three new), Vitest 1174 (eleven new; four more only run when asked, as before), browser 177 of 177 (one new); build, lint, audits, CSP and the API contract clean.
+- Next: 2d, `@Mara` in the making bar with the basis pictures that go along.

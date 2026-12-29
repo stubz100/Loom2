@@ -2,32 +2,16 @@
 // its sketches. Of a sketch: how it was made.
 import { Plus, X } from 'lucide-react'
 import { api } from '../api/client'
-import { CommandButton, MenuButton } from '../frame/CommandButton'
+import { CommandButton } from '../frame/CommandButton'
 import { useSession } from '../store/session'
 import { openPicture } from './actions'
 import { Framed } from './Board'
 import { keyframeOf, numberOf, useBoard, type Keyframe } from './boardStore'
 import { BasisPanel, MemberPanel } from './Cast'
-import { memberPicture, whoItems } from './castActions'
-import { olderShort, olderWhy, useCast } from './castStore'
 import { pastEdge } from './framing'
-import { show, useStudio } from './studioStore'
+import { useStudio } from './studioStore'
 import { useWall } from './wallStore'
-
-/** Who is in a keyframe, in which version — and the version it should show, when that is another one. */
-function WhoIsIn({ k }: { k: Keyframe }) {
-  const view = useCast((s) => s.view), who = view?.keyframes.find((x) => x.keyframe === k.id && x.picture === k.picture)?.who ?? []
-  return (
-    <><label>Who is in it</label><div className="st-who">
-      {who.map((w) => { const m = view!.members.find((x) => x.id === w.member)!, pic = memberPicture(m)
-        return <div key={w.id} className={w.older.length ? 'older' : ''} data-id={m.id}>
-          <button className="quiet" title={`Show ${m.name} in the Cast`} onClick={() => { useCast.getState().show(m.id); show('cast') }}>{pic && <img src={pic} alt="" />}{m.name}</button>
-          {m.versions.length > 1 && <select aria-label={`${m.name}: the version it should show`} value={k.cast[m.id] ?? w.version} onChange={(e) => { const cast = { ...k.cast }; if (e.target.value === w.version) delete cast[m.id]; else cast[m.id] = e.target.value; void useBoard.getState().change(k.id, { cast }, true) }}>{m.versions.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select>}
-          <button className="quiet" title="Not in this picture" aria-label={`${m.name} is not in it`} onClick={() => void useCast.getState().notThere(k.picture, w.id)}><X size={12} /></button>
-          {w.older.length > 0 && <small title={olderWhy(w)}>{olderShort(m, w, k.cast[m.id])}</small>}</div> })}
-      <MenuButton label="who" icon={Plus} size={12} text items={() => whoItems(k.id)} /></div></>
-  )
-}
+import { WhoIsIn } from './WhoIsIn'
 
 export function KeyframePanel({ k }: { k: Keyframe }) {
   const view = useBoard((s) => s.view)!
@@ -40,7 +24,7 @@ export function KeyframePanel({ k }: { k: Keyframe }) {
       {!inPicture && <button className="st-shown" style={{ aspectRatio: String(view.aspect) }} title="Open" aria-label="open the picture" onClick={() => void openPicture(k.picture, k.id)}><Framed k={k} view={view} /></button>}
       <label htmlFor="st-happens">What happens</label>
       <textarea id="st-happens" rows={4} value={k.happens} onChange={(e) => void change(k.id, { happens: e.target.value })} />
-      <WhoIsIn k={k} />
+      <WhoIsIn picture={k.picture} k={k} />
       <label>Lines</label>
       {k.lines.map((l, i) => (
         <div key={i} className="st-line">

@@ -1,7 +1,9 @@
 // proto05 wave 1 (03 §2.3): a picture open in the middle — the tools at its left, the picked tool's options above it, its layers at the right,
-// the board under it, and over it the framing: the part the film sees. The picture editor itself is the one loom2 has.
+// the board under it, and over it the framing: the part the film sees. The picture editor itself is the one loom2 has. Wave 2 (2c): what is
+// picked in it has a bar at its foot, and the Cast stands beside the layers.
 import { useEffect, useRef, useState } from 'react'
 import { CommandButton } from '../frame/CommandButton'
+import { setCanvasMenu, setShowAi } from '../suites/edit/editCommands'
 import { EditParts, EditSuite } from '../suites/edit/EditSuite'
 import { useEditor, versionSaved } from '../suites/edit/editorStore'
 import { savedVersion } from './actions'
@@ -10,7 +12,11 @@ import { keyframeOf, numberOf, useBoard } from './boardStore'
 import { memberOf, useCast } from './castStore'
 import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
 import { Side } from './KeyframePanel'
+import { pictureMenu, TOOL_NAMES } from './menus'
+import { followPicks } from './pick'
+import { PickBar, PickOptions } from './PickBar'
 import { useStudio } from './studioStore'
+import { CastTab } from './WhoIsIn'
 
 /** The framing over the picture: a line around it and the rest dimmed; in hand, its inside moves it and its corners size it. */
 function FramingOver({ kid }: { kid: string }) {
@@ -43,16 +49,20 @@ function FramingOver({ kid }: { kid: string }) {
 export default function PictureView() {
   const opened = useStudio((s) => s.opened), framing = useStudio((s) => s.framing), from = useStudio((s) => s.from)
   const doc = useEditor((s) => s.doc), dirty = useEditor((s) => s.docDirty)
-  const [kept, setKept] = useState<'about' | 'layers'>('about')
-  const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's third tab
-  const setTab = (t: 'about' | 'layers') => { setKept(t); useStudio.setState({ making: 'new' }) }
+  const tool = useEditor((s) => s.tool)
+  const kept = useStudio((s) => s.column)
+  const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's last tab
+  const setTab = (t: 'about' | 'layers' | 'cast') => useStudio.setState({ column: t, making: 'new' })
   useBoard((s) => s.view)
   const of = useCast((s) => (s.view && opened?.basisOf ? memberOf(opened.basisOf.member)?.name ?? null : null))
   useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
+  useEffect(() => { setCanvasMenu(pictureMenu); setShowAi(() => useStudio.setState({ making: 'this', reframing: false })); const off = followPicks(); return () => { setCanvasMenu(null); setShowAi(null); off(); void useCast.getState().look(null) } }, [])
+  const shown = opened?.picture ?? null
+  useEffect(() => { void useCast.getState().look(shown) }, [shown])
   const n = opened?.keyframe ? numberOf(opened.keyframe) : 0
   return (
     <div className="st-picture">
-      <aside className="st-tools" aria-label="tools"><EditParts.Toolbox /></aside>
+      <aside className="st-tools" aria-label="tools"><EditParts.Toolbox names={TOOL_NAMES} /></aside>
       <section className="st-canvas">
         <div className="st-over">
           <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : 'Sketches'} />
@@ -61,14 +71,14 @@ export default function PictureView() {
           <span className="spacer" />
           <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
         </div>
-        <div className="st-options"><EditParts.ToolOptions tools={false} /></div>
+        <div className="st-options">{tool === 'ai' ? <PickOptions /> : <EditParts.ToolOptions tools={false} />}</div>
         <div className="strip st-zoom"><EditSuite.Strip /></div>
-        <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}</div>
+        <div className="st-stage"><EditSuite.Stage />{framing && opened?.keyframe && <FramingOver kid={opened.keyframe} />}<PickBar /></div>
         <BoardStrip />
       </section>
       <aside className={`st-side${tab === 'change' ? ' wide' : ''}`}>
-        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
-        {tab === 'about' ? <Side /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
+        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'cast' ? 'active' : ''} onClick={() => setTab('cast')}>cast</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
+        {tab === 'about' ? <Side /> : tab === 'cast' ? <CastTab /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
       </aside>
     </div>
   )

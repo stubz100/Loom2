@@ -16,6 +16,7 @@ export type Basis = S['BasisView']
 export type BasisIn = { asset_id: string; shows: string; cut_from: string | null }
 export type Who = S['WhoView']
 export type KeyframeCast = S['KeyframeCast']
+export type PictureCast = S['PictureCastView']
 export type Kind = Member['cls']
 /** What can be written about a member, and about one version of it. */
 export type MemberWords = { name?: string; cls?: Kind; voice_id?: string | null; current?: string }
@@ -32,6 +33,8 @@ interface CastState {
   tiles: string[]                                          // keyframes picked in Side by side, the last one the main one
   pick: string | null                                      // a basis picture picked (never together with tiles)
   offer: 'sketches' | 'board' | null                       // the row of pictures to add from, open or not
+  open: PictureCast | null                                 // who is in the open picture, when no keyframe shows it
+  look: (picture: string | null) => Promise<void>
   load: () => Promise<void>
   show: (member: string | null, version?: string | null) => void
   pickTile: (id: string | null, how?: 'one' | 'toggle' | 'range') => void
@@ -43,7 +46,10 @@ interface CastState {
   make: (name: string, cls: Kind, pictures?: string[]) => Promise<string | null>
   newVersion: (member: string, label: string) => Promise<string | null>
   remove: (member: string) => Promise<boolean>
-  say: (picture: string, member: string, version?: string | null) => Promise<void>
+  /** This is Mara (`doc`: the open picture, whose selection is her outline), or only that she is in it. */
+  say: (picture: string, member: string, version?: string | null, doc?: string | null) => Promise<boolean>
+  /** The version somebody in a picture is. */
+  itIs: (picture: string, who: string, version: string) => Promise<void>
   notThere: (picture: string, who: string) => Promise<void>
   leave: (at: Place[], leave: boolean) => Promise<void>
 }
@@ -53,7 +59,7 @@ const tell = (what: string, e: unknown) => useSession.getState().toast(`${what}:
 const waiting = new Map<string, ProfileBody>(), sending = new Map<string, ProfileBody>()
 /** A basis on its way, by member/version: shown at once, so the next change starts from it and not from the one before. */
 const newBasis = new Map<string, BasisIn[]>()
-let timer: ReturnType<typeof setTimeout> | null = null, asked = 0
+let timer: ReturnType<typeof setTimeout> | null = null, asked = 0, looksAt: string | null = null
 let line: Promise<unknown> = Promise.resolve()
 const inLine = <T>(fn: () => Promise<T>): Promise<T> => { const p = line.then(fn, fn); line = p.catch(() => undefined); return p }
 
@@ -96,11 +102,20 @@ export const useCast = create<CastState>()((set, get) => {
     await get().load()
     return true
   }
+  /** Who is in the open picture; a picture that is gone has nobody in it. */
+  const openAgain = async () => {
+    const id = looksAt
+    if (!id) return
+    const v = await inLine(() => unwrap(http.GET('/cast/pictures/{aid}', { params: { path: { aid: id } } }))).catch(() => null)
+    if (looksAt === id) set({ open: v })
+  }
   return {
-    view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null,
+    view: null, error: null, member: null, version: null, tiles: [], pick: null, offer: null, open: null,
+    look: async (picture) => { if (picture !== looksAt) set({ open: null }); looksAt = picture; await openAgain() },
     load: async () => {
       const n = ++asked
       try { const v = await inLine(() => unwrap(http.GET('/cast'))); if (n === asked) take(v) } catch (e) { if (n === asked) set({ error: (e as ApiError).detail ?? String(e) }) }
+      await openAgain()
     },
     show: (member, version = null) => set({ member, version, tiles: [], pick: null, offer: null }),
     pickTile: (id, how = 'one') => {
@@ -162,7 +177,8 @@ export const useCast = create<CastState>()((set, get) => {
       return id
     },
     remove: async (pid) => { waiting.delete(pid); return change('Not taken out', () => unwrap(http.DELETE('/story/profiles/{pid}', { params: { path: { pid } } }))) },
-    say: async (aid, member, version = null) => { await change('Not noted', () => unwrap(http.POST('/cast/pictures/{aid}/who', { params: { path: { aid } }, body: { member, version } }))) },
+    say: (aid, member, version = null, doc = null) => change('Not noted', () => unwrap(http.POST('/cast/pictures/{aid}/who', { params: { path: { aid } }, body: { member, version, document_id: doc } }))),
+    itIs: async (aid, eid, version) => { await change('Not noted', () => unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid, eid } }, body: { version } }))) },
     notThere: async (aid, eid) => { await change('Not noted', () => unwrap(http.DELETE('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid, eid } } }))) },
     leave: async (at, leave) => { await change('Not marked', async () => {
       for (const p of at) await unwrap(http.PATCH('/cast/pictures/{aid}/who/{eid}', { params: { path: { aid: p.picture, eid: p.who.id }, query: { keyframe: p.keyframe } }, body: { leave } }))
@@ -177,6 +193,11 @@ export const shown = (): { m: Member; v: MemberVersion } | null => { const s = u
 /** The keyframes a member is in, in the order of the board. */
 export function whereIs(member: string | null, view: CastView | null = useCast.getState().view): Place[] {
   return (view?.keyframes ?? []).flatMap((k) => k.who.filter((w) => w.member === member).map((who) => ({ keyframe: k.keyframe, picture: k.picture, revision: k.revision, who, asked: k.asked[who.member] ?? null, redone: k.redone[who.member] ?? [] })))
+}
+/** Who is in a picture: as the keyframe has it that shows it, else as the picture itself says. */
+export function whoIn(picture: string | null, keyframe: string | null = null): Who[] {
+  const s = useCast.getState(), k = keyframe ? s.view?.keyframes.find((x) => x.keyframe === keyframe && x.picture === picture) : null
+  return k?.who ?? (picture && s.open?.picture === picture ? s.open.who : [])
 }
 export const pickedPlaces = (): Place[] => { const s = useCast.getState(); return whereIs(s.member).filter((p) => s.tiles.includes(p.keyframe)) }
 

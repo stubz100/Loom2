@@ -21,6 +21,7 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from .. import matting
+from ..cast import CastStore
 from ..compose import srgb_delta
 from ..documents import Document
 from ..schemas import Closed, CompareReply, Deleted, DocList, DocumentPutReply, FlattenedToCatalogue, FlattenedToFile, JobsSubmitted, PixelsPut, RefineReply, SelectionReply
@@ -152,6 +153,9 @@ async def documents_flatten(svc: Svc, doc_id: str, body: FlattenRequest):
                                   model_id=src.model_id if src else None, seed=src.seed if src else None, prompt_text=src.prompt_text if src else None,
                                   params={"document_id": doc_id, "document_name": body.name or od.doc.name, "layers": len(list(od.doc.walk()))})
     rec = await asyncio.to_thread(cat.make_thumbs, rec)
+    was = await asyncio.to_thread(cat.get, od.doc.meta.get("last_flatten_asset") or od.doc.source_asset_id or "")
+    if was is not None:                                      # D295: who is in the picture goes along
+        await asyncio.to_thread(CastStore(svc.ws).carry, was, rec)   # type: ignore[arg-type]
     if src:
         updated = await asyncio.to_thread(cat.patch, src.id, {"has_document": True})
         svc.hub.broadcast("asset.updated", updated.model_dump())   # type: ignore[union-attr]

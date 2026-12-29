@@ -178,7 +178,7 @@ MOUTH_SHAPES = ("rest", "MBP", "AI", "E", "O", "UW", "FV", "LTh", "CDG")   # FB5
 MOUTH_KEYS = ("closeup", *MOUTH_SHAPES)
 VERSION_CARRIED = ("anim_ref_asset_id", "anim_ref_back_asset_id", "anim_ref_side_asset_id", "anim_ref_note", "hand_ref_asset_id", "feet_ref_asset_id",
                    "hand_words", "feet_words", "hand_points", "feet_points", "hand_note", "feet_note", "body_fit_from", "body_points",
-                   "shell_asset_id", "shell_from", "model_asset_id", "model_from", "model_sides", "sides", "mouth")
+                   "shell_asset_id", "shell_from", "model_asset_id", "model_from", "model_sides", "sides", "mouth", "basis")
 PART_WORDS = ("hand_words", "feet_words")       # RG1 (Q4): the hand and feet pictures' own words, patched like the sheet
 
 
@@ -544,6 +544,22 @@ def mesh_recipe(v: "ProfileVersion", asset_id: str, variant: str | None, sides: 
             **{k: getattr(m, k) for k in MESH_GRAPH_FIELDS}}             # D232: the graph's own values
 
 
+BASIS_SHOWS = {"face": "the face", "front": "seen from the front", "side": "seen from the side", "back": "seen from behind", "detail": "a detail"}
+
+
+class BasisPicture(BaseModel):
+    """D295 (proto05 wave 2): one of the few pictures a version is drawn from. `shows`: a key of BASIS_SHOWS or the author's own words — said to the
+    model with the picture; `cut_from`: the picture it was cut out of."""
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+    asset_id: str
+    shows: str = Field("", max_length=120)
+    cut_from: str | None = None
+
+    @property
+    def said(self) -> str:
+        return BASIS_SHOWS.get(self.shows, self.shows.strip())
+
+
 class ProfileVersion(BaseModel):
     """One version of a profile (loom §3.4): its reference set is an album group (`group_id`), its expansion candidates another; `open`
     is editable and expandable, `final` locks the group and the fields (a retake is a new version). `trigger` and `lora` wait for the
@@ -600,6 +616,7 @@ class ProfileVersion(BaseModel):
     place_set: PlaceSet | None = None             # CW6 (04 §2; D143): a place version's set — fitted to its set picture, baked, filled (place_sets.py)
     pieces: list[StageObject] = Field(default_factory=list, max_length=200)   # PW3 (D275): what stands with the set (or makes the place alone), each in the place's frame
     pano: PlacePano | None = None                 # D279: a place all round — its panorama, its surface and each step's settings (panorama.py)
+    basis: list[BasisPicture] | None = Field(None, max_length=24)   # D295: what the models are shown of it, in this order; None = its reference set
     derived_from: str | None = None
     from_idea: IdeaRef | None = None              # CW1 (D136 U1): the idea and variant *Keep ▶* made this version from (the idea records it too)
     created_at: str = Field(default_factory=utc_now)
@@ -3678,6 +3695,25 @@ class StoryStore(_ShotMixin, _FlowMixin):
             groups.set_locked(v.group_id, True)
             versions = [x.model_copy(update={"state": "final", "locked_at": utc_now()}) if x.id == vid else x for x in cur.versions]
             return self._change_profile(pid, lambda c: c.model_copy(update={"versions": versions}))
+
+    def set_basis(self, pid: str, vid: str, basis: list[BasisPicture] | None, revision: int | None, cat: Catalogue) -> Profile:
+        """D295: the pictures a version is drawn from, in the order the models get them (None: its reference set again). They stay where they are
+        in the Bin."""
+        ids = [b.asset_id for b in basis or []]
+        if len(set(ids)) != len(ids):
+            raise ValueError("a picture is in the basis once")
+        recs = {r.id: r for r in cat.get_many(ids)}
+
+        def put(v: ProfileVersion, cur: Profile) -> None:
+            if revision is not None and revision != cur.revision:
+                raise StaleProfile(f"the profile is at revision {cur.revision}, the change is based on {revision} — reload it first")
+            if v.state != "open":
+                raise VersionLocked(f"{cur.name} {v.label or v.id} is final — its look is fixed; make a new version to change its basis")
+            had = {b.asset_id for b in v.basis or []}
+            if bad := [i for i in ids if i not in had and ((r := recs.get(i)) is None or r.trashed_at is not None or r.kind != "image")]:
+                raise ValueError(f"not a picture of this project: {', '.join(bad)}")
+            v.basis = basis
+        return self._change_version(pid, vid, put)
 
     def set_candidates(self, pid: str, vid: str, group_id: str) -> Profile:
         return self._change_version(pid, vid, lambda v, cur: setattr(v, "candidates_group_id", group_id))   # review K30

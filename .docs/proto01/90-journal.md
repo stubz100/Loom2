@@ -21321,3 +21321,19 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - All 66 commands with a key in the picture editor and the new version were gone through for the same fault: none works by its key only. Six of the new version have no button but stand in its menu bar (*Open*, *Take off the board*, *Earlier*,
   *Later*, the help and the settings).
 - The whole run again with the icon in: offline 1320, Vitest 1152, browser 174 of 174, no failure; build, lint, audits, CSP clean. No model ran.
+
+## 2026-12-29 12:31 — Wave 2 of the new version: who is in the cast, and the Cast on the screen (D295, steps 2a and 2b)
+
+- The plan for the wave is written down first: `.docs/proto05/11-the-cast.md`, seven steps, 2a to 2g. This is the first two. No model ran.
+- **The records (2a).** A member of the cast is the character, prop or place loom2 has already; nothing is copied. Each version has a basis: a short list of pictures in the order the models get them, each saying what it shows. A version nobody chose
+  a basis for goes on with its reference pictures, as before. Who is in a picture is kept with the picture (`cast/<picture>.json`, the outline beside it), with the basis and the words it was made with, and goes along when the picture is saved again.
+- **"Made with an older one"** is said when a basis picture it was made from is no longer used, when the keyframe asks for another version, or when the words changed. A picture added to a basis marks nothing.
+- **The Cast (2b)** is the third view beside *Sketches* and *Board*: the list, one member side by side in every keyframe they are in, the basis, the versions, the words. Somebody comes in by name or from any picture. A new *Cast* menu; every command in it
+  has a place on the screen.
+- **Found by the browser scenario:** two changes to a basis made quickly both started from the old order, so the second undid the first. A change shows at once now and the next one starts from it; a unit test holds it.
+- **Found by looking:** with the trial's two people in it, basis pictures were cut at the sides, small faces cropped badly, and *made with an older Mara* stood where another version was asked for; all put right. An opened basis picture was called *Sketch*;
+  it says whose basis it is now, and its column shows the others.
+- One full run was stopped half way because that last change came in, and started again from the beginning.
+- Offline 1332 (twelve new), Vitest 1163 (eleven new; four more need the starter set's clips and only run when asked, as before), browser 176 of 176 (two new); build, lint, audits, CSP and the API contract clean.
+- Known limits: somebody who was only said to be in a picture shows as the whole picture until 2c brings the outlines; seeing a basis in the making bar and leaving a picture out is 2d; *Redo* is 2e, and the wave's own test (one coat, six keyframes) with it.
+- Next: 2c, picking a thing in an open picture and what to do with it.

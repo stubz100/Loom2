@@ -96,6 +96,8 @@ class Mention(BaseModel):
     composed: str | None = None                   # D93 (B4): the description the linked subject carried — the version's sheet + the shot (stamped)
     scene: bool = False                           # D93 (C6): a Cast place linked to the Tree's scene — its sheet (+ `shot.note`) is the scene's text
     held_by: int | None = Field(None, ge=0)       # D93 (C6): a Cast prop held by that subject card ("holding <the prop's clause>"), bound to it
+    without: list[str] = Field(default_factory=list)   # D295: pictures of its basis left out of this one (the making bar's ×)
+    sheet: str | None = None                      # D295: the version's words as they were when it was resolved (stamped) — *made with an older one* reads them
     figure: str | None = None                     # D93 (C8): a Stage figure (its object id) bound to this character — StageShot's figures, left to right
 
 

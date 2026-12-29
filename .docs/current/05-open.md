@@ -4,11 +4,12 @@ As of 2026-12-29, after wave 1 of the new version. When something here is done, 
 
 ## Next: the new version
 
-**Storyboard first** (D288–D293): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
+**Storyboard first** (D288–D295): the plan, its seven waves and its trials are in [proto05](../proto05/06-how-to-build-it.md). Today's version gets repairs only.
 
-**Wave 2, the cast**, comes next: the author asked for it on 2026-12-29, so it does not wait for their six keyframes. Those are still wanted, no rush: what the author finds while making them in the Storyboard room (*New version* in the top bar) can change the plan.
+**Wave 2, the cast**, is being built: the author asked for it on 2026-12-29, so it does not wait for their six keyframes. Of its seven steps ([11](../proto05/11-the-cast.md)) the records and the Cast view are done; next is
+picking a thing in a picture and saying who it is. The six keyframes are still wanted, no rush: what the author finds while making them in the Storyboard room (*New version* in the top bar) can change the plan.
 
-The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 ([10](../proto05/10-the-trial.md)). Not tried
+The trial on consistency is judged (2026-12-29, D293): FLUX.2 dev shown the clay in its own colours keeps who people are and where they stand, so clay assets become part of the cast in wave 2 (step 2f) ([10](../proto05/10-the-trial.md)). Not tried
 yet, and worth a small trial before one way is made the default: the same with the place as a clay set.
 
 T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in one window ([06 §3](../proto05/06-how-to-build-it.md)).

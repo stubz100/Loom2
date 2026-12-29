@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from ..cast import CastStore
 from ..catalogue import AssetPage, AssetQuery, AssetRecord, Catalogue, GroupHeader
 from ..schemas import AssetList, Deleted, IdsReply, Lineage, LineageTree, Purged, RebuildReply, Restored, TagList, Trashed
 from ..tools.pngmeta import parse_image_metadata
@@ -110,6 +111,7 @@ async def assets_purge(svc: Svc, body: PurgeRequest):
     gone = await asyncio.to_thread(cat.purge, body.ids, body.older_than_days, failed)   # V4: a held file keeps its asset, the rest go
     if gone and (changed := await asyncio.to_thread(svc.require_groups().forget_assets, gone)):
         svc.group_changed(changed)
+    await asyncio.to_thread(CastStore(svc.ws).forget, gone)   # D295: who was in them
     if len(gone) > 50:                                # emptying a 10k trash: one event, the clients reload (not 10k frames)
         svc.hub.broadcast("catalogue.changed", {"purged": len(gone)})
     else:
@@ -179,6 +181,7 @@ async def asset_delete(svc: Svc, asset_id: str):
         raise HTTPException(404, "asset not found")
     if changed := await asyncio.to_thread(svc.require_groups().forget_assets, [asset_id]):
         svc.group_changed(changed)
+    await asyncio.to_thread(CastStore(svc.ws).forget, [asset_id])
     svc.hub.broadcast("asset.deleted", {"id": asset_id})
     return {"deleted": asset_id}
 

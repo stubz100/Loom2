@@ -4,15 +4,17 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type Room = 'storyboard' | 'shot' | 'episode' | 'bin'
-export type View = 'sketches' | 'board' | 'picture'
-export interface Opened { picture: string; keyframe: string | null }
+export type View = 'sketches' | 'board' | 'cast' | 'picture'
+export type Home = Exclude<View, 'picture'>
+/** An open picture, and what it was opened as: a keyframe's, or a basis picture of somebody in the cast. */
+export interface Opened { picture: string; keyframe: string | null; basisOf?: { member: string; version: string } | null }
 
 export interface StudioState {
   on: boolean
   room: Room
   view: View
   /** Where an open picture goes back to. */
-  from: 'sketches' | 'board'
+  from: Home
   opened: Opened | null
   drawer: boolean                                          // the Bin over the room
   settings: boolean                                        // the making bar's settings are open
@@ -23,6 +25,7 @@ export interface StudioState {
   sketchesOnly: boolean                                    // the wall leaves out the kept ones
   row: number                                              // the wall's row height
   unit: number                                             // a small keyframe's width on the board
+  cell: number                                             // the height of a picture in the Cast
   set: (p: Partial<Omit<StudioState, 'set'>>) => void
 }
 
@@ -30,17 +33,19 @@ const asked = new URLSearchParams(location.search).get('next')
 
 export const useStudio = create<StudioState>()(persist((set) => ({
   on: asked === '1', room: 'storyboard', view: 'sketches', from: 'sketches', opened: null, drawer: false, settings: false, making: 'new', framing: true, reframing: false, printing: false,
-  sketchesOnly: false, row: 220, unit: 150,
+  sketchesOnly: false, row: 220, unit: 150, cell: 240,
   set: (p) => set(p),
 }), {
   name: 'loom2.studio',
-  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit }) as never,
+  partialize: (s) => ({ on: s.on, framing: s.framing, sketchesOnly: s.sketchesOnly, row: s.row, unit: s.unit, cell: s.cell }) as never,
   merge: (kept, now) => ({ ...now, ...(kept as Partial<StudioState>), ...(asked === '1' || asked === '0' ? { on: asked === '1' } : {}) }),
 }))
 
-export const ROW = { min: 100, max: 480, step: 40 }, UNIT = { min: 80, max: 320, step: 30 }
+export const ROW = { min: 100, max: 480, step: 40 }, UNIT = { min: 80, max: 320, step: 30 }, CELL = { min: 140, max: 480, step: 40 }
 
-/** Show the Sketches or the board. */
-export const show = (view: 'sketches' | 'board'): void => { useStudio.setState({ room: 'storyboard', view, from: view, reframing: false }) }
+/** Show the Sketches, the board or the cast. */
+export const show = (view: Home): void => { useStudio.setState({ room: 'storyboard', view, from: view, reframing: false }) }
 /** Another room, or the Bin. */
 export const enter = (room: Room): void => { useStudio.setState({ room, drawer: false, reframing: false }) }
+/** Where a picture opened now goes back to. */
+export const homeNow = (): Home => { const s = useStudio.getState(); return s.view === 'picture' ? s.from : s.view }

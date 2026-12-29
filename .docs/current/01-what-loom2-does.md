@@ -97,6 +97,8 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **Sketches**: every picture of the project in its own shape, newest first, in piles if wanted. Nothing is asked of a picture. Files are brought in by a command or dropped from the Explorer.
 - **Board**: the few that are kept, as **keyframes** in the order of the story, in chapters and three sizes. Each has what happens, its lines, how long it holds, notes, and a **framing**: the
   part of the picture the film sees, in the project's shape. A keyframe taken off the board keeps all of it. The board goes on paper as a PDF or as pictures.
+- **Cast**: everyone and everything in the story, the same characters, props and places as today's World. One of them is seen in every keyframe they are in, side by side, above their **basis**: the few pictures the
+  models are shown, in order, each with what it shows. Versions, words, colours and voice beside it. A keyframe says who is in it, and marks a member made with an older basis or older words.
 - **An open picture**: the whole layered editor, with the framing over it and the board under it. Saving gives the keyframe the new picture; the old one stays among its sketches.
 - **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. Over an open picture its other side changes that picture.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.

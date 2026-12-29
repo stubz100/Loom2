@@ -17,7 +17,7 @@ function visible(src: string): string[] {
 }
 
 let menus: typeof import('./menus'), commands: typeof import('../frame/commands')
-beforeAll(async () => { menus = await import('./menus'); await import('./studioCommands'); await import('../suites/edit/editCommands'); await import('../frame/globalCommands'); commands = await import('../frame/commands') })
+beforeAll(async () => { menus = await import('./menus'); await import('./studioCommands'); await import('./castCommands'); await import('../suites/edit/editCommands'); await import('../frame/globalCommands'); commands = await import('../frame/commands') })
 const flat = (items: MenuItem[]): MenuItem[] => items.flatMap((i) => ('items' in i && i.items ? [i, ...flat(i.items as MenuItem[])] : [i]))
 const ids = (items: MenuItem[]) => flat(items).flatMap((i) => ('cmd' in i ? [i.cmd] : []))
 const all = () => menus.MENUS.flatMap((m) => m.items())
@@ -41,7 +41,7 @@ describe('the menu bar', () => {
 describe('the right-click menus', () => {
   it('have at most ten entries, all of them in the menu bar as well', () => {
     const src = SOURCES['./menus.ts'], bar = new Set(ids(all()))
-    for (const name of ['sketchMenu', 'keyframeMenu', 'pileMenu']) {
+    for (const name of ['sketchMenu', 'keyframeMenu', 'pileMenu', 'memberMenu', 'castTileMenu', 'basisMenu']) {
       const body = src.slice(src.indexOf(`export const ${name}`)).split(/\n(?=export const)/)[0], top = body.replace(/items: usable\(\[[^\]]*\]\)/g, '')
       const cmds = [...top.matchAll(/cmd: '([^']+)'/g)].map((m) => m[1])
       expect(cmds.length + [...top.matchAll(/label: '/g)].length, name).toBeLessThanOrEqual(10)                    // a submenu is one

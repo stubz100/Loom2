@@ -55,6 +55,15 @@ export async function contextChoose(page: Page, target: Locator, label: string):
   await item.click()
 }
 
+/** … and an entry of one of its submenus. */
+export async function contextSub(page: Page, target: Locator, menu: string, label: string): Promise<void> {
+  await target.click({ button: 'right' })
+  await page.locator('.ctx-menu .item.sub').filter({ has: page.locator('.lbl', { hasText: menu }) }).first().hover()
+  const item = page.locator('.ctx-menu .ctx-menu button.item').filter({ has: page.locator('.lbl', { hasText: label }) }).first()
+  await expect(item).toBeEnabled()
+  await item.click()
+}
+
 /** A wait until the first `n` visible thumbnails of `sel` have decoded (naturalWidth > 0). */
 export async function thumbsLoaded(page: Page, n: number, sel = '[data-testid="bin-grid"] .w-tile img'): Promise<number> {
   const handle = await page.waitForFunction(([want, q]) => {

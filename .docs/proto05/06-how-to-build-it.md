@@ -105,6 +105,7 @@ that they are not built and lead to today's places. It is used on the same proje
 T2 has run and is judged ([10](10-the-trial.md)).
 
 **On 2026-12-29 the author asked for wave 2**, so it does not wait for their six keyframes. The masks of the picture editor were made easier to work with first (D294).
+It is built in seven steps; the first two, the records and the Cast view, are done ([11](11-the-cast.md)).
 
 **The author's own six keyframes still matter most.** Three earlier reorganisations were judged from plans and pictures. This one should be judged by the author making six
 keyframes. If they still get lost, the plan changes, whichever wave is being built then.

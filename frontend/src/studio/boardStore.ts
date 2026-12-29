@@ -12,7 +12,7 @@ type S = components['schemas']
 export type Keyframe = S['Keyframe']
 export type BoardView = S['BoardView']
 export type Chapter = BoardView['board']['chapters'][number]
-export type Changes = Partial<Pick<Keyframe, 'happens' | 'lines' | 'seconds' | 'notes' | 'picture' | 'framing' | 'sketches'>>
+export type Changes = Partial<Pick<Keyframe, 'happens' | 'lines' | 'seconds' | 'notes' | 'picture' | 'framing' | 'sketches' | 'cast'>>
 
 interface BoardState {
   view: BoardView | null

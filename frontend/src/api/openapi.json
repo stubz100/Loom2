@@ -1925,6 +1925,177 @@
         "title": "AudioSettings",
         "type": "object"
       },
+      "BasisBody": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BasisPicture-Input"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "title": "BasisBody",
+        "type": "object"
+      },
+      "BasisPicture-Input": {
+        "additionalProperties": false,
+        "description": "D295 (proto05 wave 2): one of the few pictures a version is drawn from. `shows`: a key of BASIS_SHOWS or the author's own words — said to the\nmodel with the picture; `cut_from`: the picture it was cut out of.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "cut_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut From"
+          },
+          "shows": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Shows",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "BasisPicture",
+        "type": "object"
+      },
+      "BasisPicture-Output": {
+        "additionalProperties": false,
+        "description": "D295 (proto05 wave 2): one of the few pictures a version is drawn from. `shows`: a key of BASIS_SHOWS or the author's own words — said to the\nmodel with the picture; `cut_from`: the picture it was cut out of.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "cut_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut From"
+          },
+          "shows": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Shows",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "shows",
+          "cut_from"
+        ],
+        "title": "BasisPicture",
+        "type": "object"
+      },
+      "BasisView": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "copy_of_basis": {
+            "default": false,
+            "title": "Copy Of Basis",
+            "type": "boolean"
+          },
+          "cut_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut From"
+          },
+          "h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          },
+          "shows": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Shows",
+            "type": "string"
+          },
+          "state": {
+            "default": "here",
+            "enum": [
+              "here",
+              "trashed",
+              "gone"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W"
+          }
+        },
+        "required": [
+          "asset_id",
+          "shows",
+          "cut_from",
+          "w",
+          "h",
+          "state",
+          "copy_of_basis"
+        ],
+        "title": "BasisView",
+        "type": "object"
+      },
       "Beat": {
         "description": "LTX keyframe guide (11 §3b): the asset is encoded as a guide at `frame` with `strength`.",
         "properties": {
@@ -3877,6 +4048,30 @@
         "title": "CastUse",
         "type": "object"
       },
+      "CastView": {
+        "properties": {
+          "keyframes": {
+            "items": {
+              "$ref": "#/components/schemas/KeyframeCast"
+            },
+            "title": "Keyframes",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberView"
+            },
+            "title": "Members",
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "keyframes"
+        ],
+        "title": "CastView",
+        "type": "object"
+      },
       "CatalogueChanged": {
         "properties": {
           "purged": {
@@ -5573,6 +5768,101 @@
         "title": "CutAssembled",
         "type": "object"
       },
+      "CutBody": {
+        "description": "What to cut and whom it shows. The outline is the open picture's selection (`document_id`), or the one kept for `who`.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "ground": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "#c8c8c8",
+            "title": "Ground"
+          },
+          "margin_pct": {
+            "default": 6,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Margin Pct",
+            "type": "integer"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "say": {
+            "default": true,
+            "title": "Say",
+            "type": "boolean"
+          },
+          "shows": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Shows",
+            "type": "string"
+          },
+          "surroundings": {
+            "default": false,
+            "title": "Surroundings",
+            "type": "boolean"
+          },
+          "to": {
+            "discriminator": {
+              "mapping": {
+                "member": "#/components/schemas/OldMember",
+                "new": "#/components/schemas/NewMember",
+                "version": "#/components/schemas/NewVersion"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NewMember"
+              },
+              {
+                "$ref": "#/components/schemas/NewVersion"
+              },
+              {
+                "$ref": "#/components/schemas/OldMember"
+              }
+            ],
+            "title": "To"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          }
+        },
+        "required": [
+          "picture",
+          "to"
+        ],
+        "title": "CutBody",
+        "type": "object"
+      },
       "CutCaps": {
         "additionalProperties": true,
         "description": "U7c (06 §3, rule 5): the cut editor's facts — FilmCraft and loom2's VST3 host built, RIFE there to conform a 16 fps take as it\nlands, the channel strip's and the grade's ranges.",
@@ -6488,6 +6778,33 @@
           "clip_id"
         ],
         "title": "CutReplace",
+        "type": "object"
+      },
+      "CutReply": {
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetRecord"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          }
+        },
+        "required": [
+          "asset",
+          "profile"
+        ],
+        "title": "CutReply",
         "type": "object"
       },
       "CutRole": {
@@ -19867,6 +20184,13 @@
       },
       "Keyframe": {
         "properties": {
+          "cast": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Cast",
+            "type": "object"
+          },
           "created_at": {
             "title": "Created At",
             "type": "string"
@@ -19951,6 +20275,7 @@
           "notes",
           "picture",
           "framing",
+          "cast",
           "sketches",
           "off_at",
           "revision",
@@ -19958,6 +20283,56 @@
           "updated_at"
         ],
         "title": "Keyframe",
+        "type": "object"
+      },
+      "KeyframeCast": {
+        "properties": {
+          "asked": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Asked",
+            "type": "object"
+          },
+          "keyframe": {
+            "title": "Keyframe",
+            "type": "string"
+          },
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "redone": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Redone",
+            "type": "object"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "who": {
+            "items": {
+              "$ref": "#/components/schemas/WhoView"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keyframe",
+          "picture",
+          "revision",
+          "who",
+          "asked",
+          "redone"
+        ],
+        "title": "KeyframeCast",
         "type": "object"
       },
       "KeyframeList": {
@@ -22223,6 +22598,76 @@
         "title": "MatteSettings",
         "type": "object"
       },
+      "MemberView": {
+        "properties": {
+          "cls": {
+            "enum": [
+              "character",
+              "place",
+              "prop"
+            ],
+            "title": "Cls",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionView"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cls",
+          "current",
+          "revision",
+          "picture",
+          "voice_id",
+          "versions"
+        ],
+        "title": "MemberView",
+        "type": "object"
+      },
       "Mention": {
         "description": "D73: an @mention of an album group. The client sends the id (and the name it shows); the server resolves it into references and\nstamps the group's revision and the asset ids it gave — a stamped mention is not resolved again. D85: a Story profile mention names\nthe profile (and a version, or its current one); the server swaps the version's reference group in and stamps both — the\n`asset@version` pin of loom R98.",
         "properties": {
@@ -22340,6 +22785,18 @@
             "title": "Scene",
             "type": "boolean"
           },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sheet"
+          },
           "shot": {
             "anyOf": [
               {
@@ -22387,6 +22844,13 @@
             ],
             "default": null,
             "title": "Version"
+          },
+          "without": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Without",
+            "type": "array"
           }
         },
         "title": "Mention",
@@ -23837,6 +24301,69 @@
         "title": "MultishotSettings",
         "type": "object"
       },
+      "NewMember": {
+        "properties": {
+          "cls": {
+            "default": "character",
+            "enum": [
+              "character",
+              "place",
+              "prop"
+            ],
+            "title": "Cls",
+            "type": "string"
+          },
+          "kind": {
+            "const": "new",
+            "default": "new",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewMember",
+        "type": "object"
+      },
+      "NewVersion": {
+        "properties": {
+          "keep": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keep",
+            "type": "array"
+          },
+          "kind": {
+            "const": "version",
+            "default": "version",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "NewVersion",
+        "type": "object"
+      },
       "Node-Input": {
         "additionalProperties": false,
         "properties": {
@@ -24277,6 +24804,36 @@
           "revision"
         ],
         "title": "NodeSource",
+        "type": "object"
+      },
+      "OldMember": {
+        "properties": {
+          "kind": {
+            "const": "member",
+            "default": "member",
+            "title": "Kind",
+            "type": "string"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "OldMember",
         "type": "object"
       },
       "OwedItem": {
@@ -26601,6 +27158,32 @@
           "window_margin"
         ],
         "title": "PerformSettings",
+        "type": "object"
+      },
+      "PictureCastView": {
+        "properties": {
+          "picture": {
+            "title": "Picture",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "who": {
+            "items": {
+              "$ref": "#/components/schemas/WhoView"
+            },
+            "title": "Who",
+            "type": "array"
+          }
+        },
+        "required": [
+          "picture",
+          "revision",
+          "who"
+        ],
+        "title": "PictureCastView",
         "type": "object"
       },
       "Piece": {
@@ -29245,6 +29828,21 @@
             "title": "Appearance",
             "type": "string"
           },
+          "basis": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BasisPicture-Output"
+                },
+                "maxItems": 24,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
           "body": {
             "anyOf": [
               {
@@ -29702,6 +30300,7 @@
           "place_set",
           "pieces",
           "pano",
+          "basis",
           "derived_from",
           "from_idea",
           "created_at",
@@ -32637,6 +33236,41 @@
           "last"
         ],
         "title": "SavedPanels",
+        "type": "object"
+      },
+      "SayBody": {
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "member"
+        ],
+        "title": "SayBody",
         "type": "object"
       },
       "ScatterEntity-Input": {
@@ -44932,6 +45566,108 @@
         "title": "VersionInfo",
         "type": "object"
       },
+      "VersionView": {
+        "properties": {
+          "appearance": {
+            "default": "",
+            "title": "Appearance",
+            "type": "string"
+          },
+          "basis": {
+            "items": {
+              "$ref": "#/components/schemas/BasisView"
+            },
+            "title": "Basis",
+            "type": "array"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "clay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clay"
+          },
+          "colours": {
+            "items": {
+              "$ref": "#/components/schemas/SheetColour-Output"
+            },
+            "title": "Colours",
+            "type": "array"
+          },
+          "final": {
+            "title": "Final",
+            "type": "boolean"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "has_set": {
+            "default": false,
+            "title": "Has Set",
+            "type": "boolean"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "marks": {
+            "default": "",
+            "title": "Marks",
+            "type": "string"
+          },
+          "outfit": {
+            "default": "",
+            "title": "Outfit",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "group",
+          "final",
+          "chosen",
+          "basis",
+          "words",
+          "appearance",
+          "outfit",
+          "colours",
+          "marks",
+          "height_m",
+          "clay",
+          "has_set"
+        ],
+        "title": "VersionView",
+        "type": "object"
+      },
       "VideoPreset": {
         "additionalProperties": false,
         "properties": {
@@ -45681,6 +46417,102 @@
           "total"
         ],
         "title": "WallPage",
+        "type": "object"
+      },
+      "WhoPatch": {
+        "properties": {
+          "leave": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leave"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "WhoPatch",
+        "type": "object"
+      },
+      "WhoView": {
+        "description": "One member in one picture, as the screens need it.",
+        "properties": {
+          "box": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Box"
+          },
+          "how": {
+            "enum": [
+              "said",
+              "made",
+              "redone"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "left": {
+            "default": false,
+            "title": "Left",
+            "type": "boolean"
+          },
+          "member": {
+            "title": "Member",
+            "type": "string"
+          },
+          "older": {
+            "items": {
+              "enum": [
+                "version",
+                "basis",
+                "words"
+              ],
+              "type": "string"
+            },
+            "title": "Older",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "member",
+          "version",
+          "how",
+          "box",
+          "older",
+          "left"
+        ],
+        "title": "WhoView",
         "type": "object"
       },
       "Window": {
@@ -48804,6 +49636,491 @@
         "summary": "Capabilities",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/cast": {
+      "get": {
+        "description": "Everyone in the cast with every version's basis, and who is in each keyframe of the board.",
+        "operationId": "cast_get_cast_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cast Get",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/cut": {
+      "post": {
+        "description": "Somebody or something cut out of a picture: a new member of the cast, a new version of one, or one more basis picture.",
+        "operationId": "cast_cut_cast_cut_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CutBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CutReply"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cast Cut",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}": {
+      "get": {
+        "description": "Who is in one picture.",
+        "operationId": "picture_cast_cast_pictures__aid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureCastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Cast",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}/who": {
+      "post": {
+        "description": "This is Mara: with the open picture's selection as her outline, or only that she is in it.",
+        "operationId": "picture_say_cast_pictures__aid__who_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SayBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureCastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Say",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}/who/{eid}": {
+      "delete": {
+        "description": "Not in this picture after all.",
+        "operationId": "picture_who_delete_cast_pictures__aid__who__eid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureCastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Who Delete",
+        "tags": [
+          "cast"
+        ]
+      },
+      "patch": {
+        "description": "Another version, or *Leave it as it is* (in `keyframe`, which may ask for a version of its own).",
+        "operationId": "picture_who_patch_cast_pictures__aid__who__eid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyframe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Keyframe"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhoPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureCastView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Who Patch",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}/who/{eid}/outline": {
+      "get": {
+        "description": "Their outline as grey bytes in the picture's size, for the editor's selection.",
+        "operationId": "picture_who_outline_cast_pictures__aid__who__eid__outline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Who Outline",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/pictures/{aid}/who/{eid}/tile": {
+      "get": {
+        "description": "The member in their picture, cut to one shape for *Side by side*; without an outline the whole picture.",
+        "operationId": "picture_who_tile_cast_pictures__aid__who__eid__tile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aid",
+            "required": true,
+            "schema": {
+              "title": "Aid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eid",
+            "required": true,
+            "schema": {
+              "title": "Eid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "h",
+            "required": false,
+            "schema": {
+              "default": 360,
+              "maximum": 1080,
+              "minimum": 64,
+              "title": "H",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "aspect",
+            "required": false,
+            "schema": {
+              "default": 0.8,
+              "maximum": 5.0,
+              "minimum": 0.2,
+              "title": "Aspect",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "margin",
+            "required": false,
+            "schema": {
+              "default": 12,
+              "maximum": 100,
+              "minimum": 0,
+              "title": "Margin",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture Who Tile",
+        "tags": [
+          "cast"
+        ]
+      }
+    },
+    "/cast/{pid}/versions/{vid}/basis": {
+      "put": {
+        "operationId": "basis_put_cast__pid__versions__vid__basis_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vid",
+            "required": true,
+            "schema": {
+              "title": "Vid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BasisBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Basis Put",
+        "tags": [
+          "cast"
         ]
       }
     },

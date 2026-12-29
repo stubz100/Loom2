@@ -31,6 +31,8 @@ Three words are the author's own, taken from how they describe the work: *keyfra
 | **Guide** | a picture made from the clay that tells the model where things stand | |
 | **Side by side** | one member cut out of every keyframe they are in, in a row | |
 | **Redo** | make one member again inside its outline; the rest of the keyframe stays | |
+| **Who is in it** | the members of the cast in one picture. Said by the author, or known because the picture was made with their name | what a program guesses |
+| **Older** | a picture made from a basis picture that is no longer used, or with words that have changed since. Only a mark: nothing is changed by itself | wrong |
 
 ## 3. Clay
 

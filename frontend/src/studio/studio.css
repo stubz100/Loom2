@@ -76,8 +76,58 @@
 .st-its button { padding: 0; }
 .st-its img { height: 56px; max-width: 120px; object-fit: cover; display: block; }
 .st-words { margin: 0; white-space: pre-wrap; user-select: text; }
+.st-col .cmd-btn { text-align: left; }
 .st-col { display: grid; gap: 4px; margin-top: 12px; justify-items: start; }
 .st-side.wide { width: 380px; }
+/* the cast */
+.st-cast { flex: 1; min-height: 0; display: flex; }
+.st-members { width: 230px; flex: none; border-right: 1px solid var(--line); background: var(--bg1); overflow-y: auto; padding: 8px; }
+.st-member { display: grid; grid-template-columns: 46px 1fr auto; gap: 8px; align-items: center; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; padding: 4px; color: var(--fg); }
+.st-member:hover { background: var(--bg3); }
+.st-member.active { background: var(--bg4); }
+.st-member.over { border-color: var(--accent); }
+.st-member b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.st-member > span:last-child { color: var(--fg3); font-size: 12px; white-space: nowrap; }
+.st-member img, .st-member-none { width: 46px; height: 40px; object-fit: cover; object-position: 50% 15%; border-radius: 3px; background: var(--bg3); display: block; }
+.st-cast-one { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 16px 24px; background: var(--canvas-bg); }
+.st-cast-name { margin-left: 10px; font-size: 14px; }
+.st-cast-part { margin-bottom: 26px; }
+.st-cast-part h3 { margin: 0 0 10px; font-size: 14px; }
+.st-parts { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.st-part { position: relative; flex: none; overflow: hidden; background: #000; }
+.st-part img { height: 100%; max-width: none; display: block; }
+.st-part.older { box-shadow: inset 0 -3px 0 var(--warn, #d9a441); }
+.st-part.picked { outline: 2px solid var(--accent-dim); outline-offset: 1px; }
+.st-part.main { outline-color: var(--accent); }
+.st-part.over { outline: 2px solid var(--accent); }
+.st-part:hover .st-keep { display: block; }
+.st-part-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; display: grid; gap: 1px; font-size: 12px; color: #fff; background: linear-gradient(transparent, #000c); pointer-events: none; }
+.st-part-foot:empty { display: none; }
+.st-part-foot em { font-style: normal; color: #ffc766; }
+.st-older { margin-top: 10px; gap: 8px; }
+.st-also { margin-top: 12px; color: var(--fg2); }
+.st-also .st-its { margin-top: 8px; }
+.st-also-one { position: relative; overflow: hidden; height: 64px; }
+.st-basis-row { min-height: 80px; border-radius: 4px; }
+.st-basis-row.over { box-shadow: 0 0 0 2px var(--accent); }
+.st-basis-one { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.st-basis-one figcaption { display: grid; gap: 2px; width: 100%; }
+.st-basis-one figcaption input { width: 100%; box-sizing: border-box; }
+.st-basis-one small, .st-who small { color: var(--fg3); }
+.st-add-basis { min-width: 130px; display: grid; place-content: center; justify-items: center; gap: 6px; border: 1px dashed var(--line2); border-radius: 4px; color: var(--fg3); font-size: 12px; }
+.st-offer { margin-top: 14px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg1); }
+.st-offer .spacer { flex: 1; }
+.st-offer .st-its { margin-top: 8px; max-height: 210px; overflow-y: auto; }
+.st-offer .st-its button.active { opacity: .45; }
+.st-colour { display: grid; grid-template-columns: 34px 1fr auto; gap: 4px; align-items: center; }
+.st-colour input[type=color] { width: 34px; padding: 0; }
+.st-colour input.unset { opacity: .4; }
+.st-as-sent { margin-top: 8px; color: var(--fg2); }
+.st-who { display: grid; gap: 4px; justify-items: start; }
+.st-who > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.st-who > div > button:first-child { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.st-who img { width: 28px; height: 26px; object-fit: cover; object-position: 50% 15%; border-radius: 3px; }
+.st-who .older small { flex-basis: 100%; color: var(--warn, #d9a441); }
 /* an open picture */
 .st-tools .toolbox { grid-template-columns: 1fr; }
 .st-tools .tool.quick-mask { margin-top: 6px; }   /* a state, not a tool: a little apart */

@@ -7,25 +7,28 @@ import { DEFAULT_PANEL, makeContext, maxRefsOf, useGenerate, type RefSlot } from
 import { askConfirm, askText, useSession } from '../store/session'
 import { isTauri, pickFiles } from '../shell/tauri'
 import { keyframeOf, pickedKeyframe, useBoard, type Keyframe } from './boardStore'
-import { show, useStudio } from './studioStore'
+import { memberOf, plain, useCast, versionOf } from './castStore'
+import { homeNow, show, useStudio } from './studioStore'
 import { pickedSketch, useWall } from './wallStore'
 
 const st = () => useStudio.getState()
 const toast = useSession.getState().toast
 const failed = (what: string, e: unknown) => toast(`${what}: ${(e as ApiError).detail ?? (e as Error).message ?? e}`, 'error')
 
-/** The pictures a command acts on: the open one, the picked keyframes' ones, or the picked sketches. The last is the main one. */
+/** The pictures a command acts on: the open one, the picked keyframes' ones (on the board or in the Cast), a picked basis picture, or the
+ *  picked sketches. The last is the main one. */
 export function pictures(): string[] {
   const s = st()
   if (s.room !== 'storyboard') return []
   if (s.view === 'picture') return s.opened ? [s.opened.picture] : []
-  if (s.view === 'board') return useBoard.getState().picked.map((k) => keyframeOf(k)?.picture).filter((x): x is string => !!x)
+  if (s.view === 'cast' && useCast.getState().pick) return [useCast.getState().pick!]
+  if (s.view !== 'sketches') return (s.view === 'board' ? useBoard.getState().picked : useCast.getState().tiles).map((k) => keyframeOf(k)?.picture).filter((x): x is string => !!x)
   return useWall.getState().picked
 }
 export const picture = (): string | null => pictures().at(-1) ?? null
 /** The keyframe a command acts on: the open one or the picked one. */
-export const keyframe = (): Keyframe | null => (st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : null)
-export const keyframes = (): string[] => (st().view === 'board' ? useBoard.getState().picked : keyframe() ? [keyframe()!.id] : [])
+export const keyframe = (): Keyframe | null => (st().view === 'picture' ? keyframeOf(st().opened?.keyframe) : st().view === 'board' ? pickedKeyframe() : st().view === 'cast' ? keyframeOf(useCast.getState().tiles.at(-1)) : null)
+export const keyframes = (): string[] => (st().view === 'board' ? useBoard.getState().picked : st().view === 'cast' ? useCast.getState().tiles : keyframe() ? [keyframe()!.id] : [])
 const assetOf = async (id: string): Promise<Asset> => { const p = pickedSketch(); return p?.id === id ? p : (await unwrap(http.GET('/assets/{asset_id}', { params: { path: { asset_id: id } } }))) as Asset }
 
 // ---- the making panel ------------------------------------------------------------------------------------------------------------------
@@ -97,12 +100,12 @@ export const quiet = (): void => settleSuite({ suite: 'story' })
 const editor = () => import('../suites/edit/editorStore').then((m) => m.useEditor.getState())
 
 /** A picture in the middle, with its tools. A saved version opens the layers it was saved from. */
-export async function openPicture(id: string, kf: string | null = null): Promise<void> {
+export async function openPicture(id: string, kf: string | null = null, basisOf: { member: string; version: string } | null = null): Promise<void> {
   const s = st()
   try {
     const [a, ed] = await Promise.all([assetOf(id), editor()])
     if (a.kind !== 'image') { toast('Only a picture opens here', 'info'); return }
-    s.set({ room: 'storyboard', view: 'picture', from: s.view === 'picture' ? s.from : s.view, opened: { picture: id, keyframe: kf }, drawer: false, reframing: false })
+    s.set({ room: 'storyboard', view: 'picture', from: homeNow(), opened: { picture: id, keyframe: kf, basisOf }, drawer: false, reframing: false })
     const layers = (a.params as { document_id?: string } | null)?.document_id
     if (layers) {
       const docs = (await unwrap(http.GET('/documents'))).items
@@ -123,10 +126,15 @@ export function neighbour(d: 1 | -1): (() => void) | null {
     const o = useBoard.getState().view?.board.order ?? [], k = keyframeOf(o[o.indexOf(s.opened.keyframe) + d])
     return k ? () => { useBoard.getState().pick(k.id); void openPicture(k.picture, k.id) } : null
   }
+  if (s.opened.basisOf) {
+    const of = s.opened.basisOf, b = versionOf(memberOf(of.member), of.version)?.basis ?? [], n = b[b.findIndex((x) => x.asset_id === s.opened!.picture) + d]
+    return n && b.some((x) => x.asset_id === s.opened!.picture) ? () => { useCast.getState().pickBasis(n.asset_id); void openPicture(n.asset_id, null, of) } : null
+  }
   const w = useWall.getState().items, n = w[w.findIndex((i) => i.asset.id === s.opened!.picture) + d]
   return n && w.some((i) => i.asset.id === s.opened!.picture) ? () => { useWall.getState().pick(n.asset.id); void openPicture(n.asset.id) } : null
 }
-/** The editor saved a version: the open keyframe shows it (what it showed before stays among its sketches) — or it only joins them. */
+/** The editor saved a version: the open keyframe shows it (what it showed before stays among its sketches) — or it only joins them. A basis
+ *  picture's new version takes its place in the basis, so whoever was made from the old one is marked. */
 let onlySketch = false
 export function savedVersion(id: string): void {
   const o = st().opened
@@ -135,8 +143,15 @@ export function savedVersion(id: string): void {
   if (o.keyframe && onlySketch) { const k = keyframeOf(o.keyframe); if (k) void useBoard.getState().change(k.id, { sketches: [id, ...k.sketches.filter((x) => x !== id)] }, true) }
   else {
     if (o.keyframe && o.picture !== id) void useBoard.getState().change(o.keyframe, { picture: id }, true)
+    if (o.basisOf && o.picture !== id) void newBasisPicture(o.basisOf, o.picture, id)
     st().set({ opened: { ...o, picture: id } })
   }
+}
+async function newBasisPicture(of: { member: string; version: string }, old: string, id: string): Promise<void> {
+  const m = memberOf(of.member), was = versionOf(m, of.version)?.basis.map(plain)
+  if (!m || !was?.some((b) => b.asset_id === old)) return
+  if (await useCast.getState().setBasis(of.member, of.version, was.map((b) => (b.asset_id === old ? { ...b, asset_id: id } : b))))
+    toast(`${m.name} is drawn from the new one now`, 'success', { label: 'Undo', run: () => void useCast.getState().setBasis(of.member, of.version, was) })
 }
 export async function saveAsSketch(): Promise<void> { onlySketch = true; try { await (await editor()).saveVersion() } finally { onlySketch = false } }
 
@@ -145,7 +160,7 @@ export async function keep(ids: string[], at: { id: string; after: boolean } | n
   const now = await useBoard.getState().keep(ids, at)
   const s = st()
   if (now.length && s.view === 'picture' && s.opened && !s.opened.keyframe) s.set({ opened: { ...s.opened, keyframe: now[0] } })
-  else if (now.length && s.view === 'sketches') {
+  else if (now.length && s.view !== 'board') {
     for (const t of useSession.getState().toasts) if (t.text.startsWith('Kept:')) useSession.getState().dismissToast(t.id)          // one of them at a time
     toast(now.length === 1 ? 'Kept: a keyframe on the board' : `Kept: ${now.length} keyframes on the board`, 'success', { label: 'Show the board', run: () => show('board') })
   }
@@ -177,7 +192,7 @@ export async function blankPicture(): Promise<void> {
   const t = await askText({ title: 'New blank picture', text: 'Width × height, in pixels.', initial: '1920 × 1080', okLabel: 'Open' })
   const m = t?.match(/(\d+)\D+(\d+)/)
   if (!m) return
-  st().set({ room: 'storyboard', from: st().view === 'board' ? 'board' : 'sketches', view: 'picture', opened: null, drawer: false })
+  st().set({ room: 'storyboard', from: homeNow(), view: 'picture', opened: null, drawer: false })
   navigate({ suite: 'edit' })
   await (await editor()).newDocument(Math.min(8192, +m[1]), Math.min(8192, +m[2]), 'Blank picture')
 }

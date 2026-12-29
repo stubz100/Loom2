@@ -65,6 +65,7 @@ class Keyframe(BaseModel):
     notes: str = Field("", max_length=4000)
     picture: str                                   # the asset shown
     framing: Framing = Field(default_factory=Framing)
+    cast: dict[str, str] = Field(default_factory=dict)   # D295: a member of the cast → the version asked for here (only where it was said)
     sketches: list[str] = Field(default_factory=list)   # other pictures made for it, newest first (what it showed before among them)
     off_at: str | None = None                      # taken off the board (its words stay)
     revision: int = 0
@@ -97,7 +98,7 @@ class Board(BaseModel):
     updated_at: str = Field(default_factory=utc_now)
 
 
-KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches"}
+KEYFRAME_CHANGES = {"happens", "lines", "seconds", "notes", "picture", "framing", "sketches", "cast"}
 SKETCHES_KEPT = 200
 
 

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Locator } from '@playwright/test'
-import { api, appUrl, binTiles, centre, contextChoose, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
+import { api, appUrl, binTiles, centre, contextChoose, contextSub, env, expect, openHome, openShell, test, thumbsLoaded } from './fixtures'
 
 interface AssetLite { id: string; job_id: string | null }
 interface Group { id: string; name: string; items: { kind: string; id: string }[] }
@@ -8820,7 +8820,7 @@ test('proto05: sketches kept on the board, put in order with their words, chapte
   await page.locator('.st-side textarea').first().fill('She takes the cup.')
   await page.locator('.st-side input[type=number]').fill('4.5')
   await expect.poll(async () => (await boardNow()).keyframes.find((k) => k.picture === c)).toMatchObject({ happens: 'She takes the cup.', seconds: 4.5 })
-  await contextChoose(page, tiles.nth(1), 'Start a chapter here…')
+  await contextSub(page, tiles.nth(1), 'Chapter', 'Start a chapter here…')
   await page.locator('.modal input').fill('The café'); await page.locator('.modal button', { hasText: 'Start' }).click()
   await expect(page.locator('.st-chapter h3', { hasText: 'The café' })).toBeVisible()
   await tiles.nth(1).click()
@@ -9054,6 +9054,118 @@ test('proto05: a picture made from words and a basis lands on the Sketches; ever
   expect(j.recipe).toMatchObject({ prompt_text: 'the same room at night', refs: [{ asset_id: a }] })
   await expect(page.locator('.st-sketch').first()).toBeVisible()
   await expect(page.locator('.st-sketch.coming')).toHaveCount(0)
+})
+
+// ---- proto05 wave 2 (D295): the Cast --------------------------------------------------------------------------------------------------------------
+type CastNow = { members: { id: string; name: string; cls: string; current: string; versions: { id: string; label: string; chosen: boolean; appearance: string; outfit: string; colours: { hex: string; object: string }[]; basis: { asset_id: string; shows: string }[] }[] }[]
+  keyframes: { keyframe: string; picture: string; who: { member: string; version: string; how: string; older: string[]; left: boolean }[] }[] }
+const castNow = () => api<CastNow>('GET', '/cast')
+const answer = async (page: import('@playwright/test').Page, text: string) => { await page.locator('.modal.ask input').fill(text); await page.locator('.modal.ask button.primary').click() }
+const inSketches = (page: import('@playwright/test').Page, id: string) => page.locator(`.st-sketch[data-id="${id}"]`)
+
+test('proto05: somebody comes into the cast from a sketch, gets a basis, a second version and words, and is found in the keyframes', async ({ page }) => {
+  const [a, b, c] = await studio(page, 3), name = `Mara ${Date.now().toString(36)}`
+  for (const id of [b, c]) { await inSketches(page, id).click(); await page.keyboard.press('k'); await expect(inSketches(page, id).locator('.st-number')).toBeVisible() }
+  await contextSub(page, inSketches(page, a), 'Add to the cast', 'New character')
+  await answer(page, name)
+  await page.locator('.toast', { hasText: `${name} is in the cast` }).locator('button', { hasText: /^Show$/ }).click()   // not the keeping's “Show the board”
+  await expect(page.locator('.st-member.active')).toContainText(name)
+  const me = async () => (await castNow()).members.find((m) => m.name === name)!
+  const basis = page.locator('.st-basis-row .st-part')
+  await expect(basis).toHaveCount(1)
+  // the basis: more pictures, their order, what each shows
+  await page.locator('.st-add-basis button').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Add from the board' }).click()
+  await page.locator(`.st-offer button[data-id="${c}"]`).click()
+  await expect(basis).toHaveCount(2)
+  await contextChoose(page, page.locator(`.st-basis-row .st-part[data-id="${c}"]`), 'Make it the first')
+  await expect.poll(async () => (await me()).versions[0].basis.map((x) => x.asset_id)).toEqual([c, a])
+  await page.locator('.st-basis-one input').nth(1).fill('From the front')
+  await page.locator('.st-basis-one input').nth(1).press('Enter')
+  await expect.poll(async () => (await me()).versions[0].basis.map((x) => x.shows)).toEqual(['', 'front'])
+  // one opened, changed and saved: the new one takes its place, and can be undone
+  await page.locator(`.st-basis-row .st-part[data-id="${a}"]`).dblclick()
+  await expect(page.locator('.st-canvas .st-over b')).toHaveText(`Basis of ${name}`)
+  await expect(page.getByTestId('basis-panel')).toContainText('From the front')
+  await expect(page.locator('.st-stage canvas').first()).toBeVisible()
+  await barMenu(page, 'Layer', 'New layer')
+  await page.locator('.st-canvas .st-over button.primary').click()
+  await expect(page.locator('.toast', { hasText: `${name} is drawn from the new one now` })).toBeVisible({ timeout: 20_000 })
+  await expect.poll(async () => { const b = (await me()).versions[0].basis; return [b.length, b[0].asset_id === c, b[1].asset_id !== a, b[1].shows] }).toEqual([2, true, true, 'front'])
+  await page.locator('.toast', { hasText: 'is drawn from the new one now' }).locator('button', { hasText: 'Undo' }).click()
+  await expect.poll(async () => (await me()).versions[0].basis.map((x) => x.asset_id)).toEqual([c, a])
+  await page.locator('.st-canvas .st-over button', { hasText: 'Cast' }).click()
+  await expect(basis).toHaveCount(2)
+  // the words, written by field
+  await page.locator('#st-m-look').fill('a wiry woman, short black hair')
+  await page.locator('#st-m-wears').fill('a yellow raincoat')
+  await expect.poll(async () => (await me()).versions[0]).toMatchObject({ appearance: 'a wiry woman, short black hair', outfit: 'a yellow raincoat' })
+  // said to be in both keyframes: side by side, in the order of the board
+  await page.locator('.st-also summary').click()
+  await page.locator('.st-also-one').first().click()
+  await expect(page.locator('.st-cast-part[aria-label="side by side"] .st-part')).toHaveCount(1)
+  if (!(await page.locator('.st-also[open]').count())) await page.locator('.st-also summary').click()
+  await page.locator('.st-also-one').first().click()
+  const parts = page.locator('.st-cast-part[aria-label="side by side"] .st-part')
+  await expect(parts).toHaveCount(2)
+  await expect(parts.nth(1).locator('.st-number')).toHaveText('2')
+  await expect(parts.first().locator('img')).toHaveJSProperty('complete', true)
+  expect(await parts.first().locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  // another version, asked for in the second keyframe: that one was made with an older one, until it is left as it is
+  await page.locator('.st-over button', { hasText: 'New version' }).click()
+  await answer(page, 'soaked')
+  await expect(page.locator('.st-over button', { hasText: 'Version: soaked' })).toBeVisible()
+  expect((await me()).versions[1]).toMatchObject({ label: 'soaked', outfit: 'a yellow raincoat', basis: [{ asset_id: c }, { asset_id: a }] })
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').nth(1).click()
+  await page.locator('.st-who select').selectOption({ label: 'soaked' })
+  await expect(page.locator('.st-who .older small')).toHaveText('should be: soaked')
+  await page.locator('.st-who button', { hasText: name }).first().click()                                      // … and back to them in the Cast
+  await expect(page.locator('.st-part.older')).toHaveCount(1)
+  await page.locator('.st-older button', { hasText: 'Pick it' }).click()
+  await page.locator('.st-older button', { hasText: 'Leave it as it is' }).click()
+  await expect(page.locator('.st-part.older')).toHaveCount(0)
+  await expect(parts.nth(1)).toContainText('left as it is')
+  await contextChoose(page, parts.nth(1), 'They are not in it')
+  await expect(parts).toHaveCount(1)
+  // out of the cast: the pictures stay
+  await barMenu(page, 'Cast', 'Take out of the cast')
+  await page.locator('.modal.ask button.danger').click()
+  await expect.poll(async () => (await castNow()).members.some((m) => m.name === name)).toBe(false)
+  expect((await boardNow()).board.order.length).toBe(2)
+})
+
+test('proto05: a picture made with somebody’s name is drawn from their basis, and is marked when a basis picture goes', async ({ page }) => {
+  const [a, b] = await studio(page, 2), name = `Bo${Date.now().toString(36)}`
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await barMenu(page, 'Cast', 'New character')
+  await answer(page, name)
+  await expect(page.locator('.st-member.active')).toContainText(name)
+  await page.locator('.st-add-basis button').click()
+  await page.locator('.ctx-menu button.item', { hasText: 'Add from the Sketches' }).click()
+  for (const id of [a, b]) { await page.locator(`.st-offer button[data-id="${id}"]`).click(); await expect(page.locator(`.st-basis-row .st-part[data-id="${id}"]`)).toBeVisible() }
+  await page.locator('.st-over button', { hasText: 'Make a picture with' }).click()
+  await expect(page.locator('#st-words')).toBeFocused()
+  await page.locator('#st-words').pressSequentially('waits at the window')
+  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+  await page.locator('.st-make button.primary').click()
+  type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[] }; result?: { asset_ids?: string[]; assets?: string[] } | null }
+  const mine = async () => (await api<{ items: J[] }>('GET', '/jobs')).items.find((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(name))
+  await expect.poll(async () => (await mine())?.status, { timeout: 30_000 }).toBe('done')
+  expect((await mine())!.recipe.refs!.map((r) => r.asset_id)).toEqual([a, b])
+  await page.locator('.st-over .segmented button', { hasText: 'Sketches' }).click()
+  const made = (await api<{ items: { asset: { id: string; prompt_text: string | null } }[] }>('GET', '/board/wall?limit=20')).items.find((i) => i.asset.prompt_text?.includes(name))!.asset.id
+  await inSketches(page, made).click()                                                                       // this one, once it is on the wall
+  await page.keyboard.press('k')
+  await expect.poll(async () => (await castNow()).keyframes.flatMap((k) => k.who).map((w) => [w.how, w.older.length])).toEqual([['made', 0]])
+  await page.locator('.st-over .segmented button', { hasText: 'Cast' }).click()
+  await expect(page.locator('.st-cast-part[aria-label="side by side"] .st-part')).toHaveCount(1)
+  await page.locator(`.st-basis-row .st-part[data-id="${b}"]`).click()
+  await page.keyboard.press('Delete')
+  await expect(page.locator('.st-part.older')).toContainText(`made with an older ${name}`)
+  await expect(page.locator('.st-part.older')).toHaveAttribute('title', /no longer used/)
+  await page.locator('.toast', { hasText: 'Out of the basis' }).locator('button', { hasText: 'Undo' }).click()
+  await expect(page.locator('.st-part.older')).toHaveCount(0)
 })
 
 test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {

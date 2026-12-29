@@ -595,6 +595,167 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cast Get
+         * @description Everyone in the cast with every version's basis, and who is in each keyframe of the board.
+         */
+        get: operations["cast_get_cast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/cut": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast Cut
+         * @description Somebody or something cut out of a picture: a new member of the cast, a new version of one, or one more basis picture.
+         */
+        post: operations["cast_cut_cast_cut_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/pictures/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Cast
+         * @description Who is in one picture.
+         */
+        get: operations["picture_cast_cast_pictures__aid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/pictures/{aid}/who": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Picture Say
+         * @description This is Mara: with the open picture's selection as her outline, or only that she is in it.
+         */
+        post: operations["picture_say_cast_pictures__aid__who_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/pictures/{aid}/who/{eid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Picture Who Delete
+         * @description Not in this picture after all.
+         */
+        delete: operations["picture_who_delete_cast_pictures__aid__who__eid__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Picture Who Patch
+         * @description Another version, or *Leave it as it is* (in `keyframe`, which may ask for a version of its own).
+         */
+        patch: operations["picture_who_patch_cast_pictures__aid__who__eid__patch"];
+        trace?: never;
+    };
+    "/cast/pictures/{aid}/who/{eid}/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Who Outline
+         * @description Their outline as grey bytes in the picture's size, for the editor's selection.
+         */
+        get: operations["picture_who_outline_cast_pictures__aid__who__eid__outline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/pictures/{aid}/who/{eid}/tile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture Who Tile
+         * @description The member in their picture, cut to one shape for *Side by side*; without an outline the whole picture.
+         */
+        get: operations["picture_who_tile_cast_pictures__aid__who__eid__tile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cast/{pid}/versions/{vid}/basis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Basis Put */
+        put: operations["basis_put_cast__pid__versions__vid__basis_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalogue/rebuild": {
         parameters: {
             query?: never;
@@ -7559,6 +7720,72 @@ export interface components {
             loudness_lufs: number | null;
             music: components["schemas"]["TrackStrip"];
         };
+        /** BasisBody */
+        BasisBody: {
+            /** Basis */
+            basis?: components["schemas"]["BasisPicture-Input"][] | null;
+            /** Revision */
+            revision?: number | null;
+        };
+        /**
+         * BasisPicture
+         * @description D295 (proto05 wave 2): one of the few pictures a version is drawn from. `shows`: a key of BASIS_SHOWS or the author's own words — said to the
+         *     model with the picture; `cut_from`: the picture it was cut out of.
+         */
+        "BasisPicture-Input": {
+            /** Asset Id */
+            asset_id: string;
+            /** Cut From */
+            cut_from?: string | null;
+            /**
+             * Shows
+             * @default
+             */
+            shows?: string;
+        };
+        /**
+         * BasisPicture
+         * @description D295 (proto05 wave 2): one of the few pictures a version is drawn from. `shows`: a key of BASIS_SHOWS or the author's own words — said to the
+         *     model with the picture; `cut_from`: the picture it was cut out of.
+         */
+        "BasisPicture-Output": {
+            /** Asset Id */
+            asset_id: string;
+            /** Cut From */
+            cut_from: string | null;
+            /**
+             * Shows
+             * @default
+             */
+            shows: string;
+        };
+        /** BasisView */
+        BasisView: {
+            /** Asset Id */
+            asset_id: string;
+            /**
+             * Copy Of Basis
+             * @default false
+             */
+            copy_of_basis: boolean;
+            /** Cut From */
+            cut_from: string | null;
+            /** H */
+            h: number | null;
+            /**
+             * Shows
+             * @default
+             */
+            shows: string;
+            /**
+             * State
+             * @default here
+             * @enum {string}
+             */
+            state: "here" | "trashed" | "gone";
+            /** W */
+            w: number | null;
+        };
         /**
          * Beat
          * @description LTX keyframe guide (11 §3b): the asset is encoded as a guide at `frame` with `strength`.
@@ -8399,6 +8626,13 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** CastView */
+        CastView: {
+            /** Keyframes */
+            keyframes: components["schemas"]["KeyframeCast"][];
+            /** Members */
+            members: components["schemas"]["MemberView"][];
+        };
         /** CatalogueChanged */
         CatalogueChanged: {
             /** Purged */
@@ -9066,6 +9300,45 @@ export interface components {
             tracks: components["schemas"]["CutTracks"];
         };
         /**
+         * CutBody
+         * @description What to cut and whom it shows. The outline is the open picture's selection (`document_id`), or the one kept for `who`.
+         */
+        CutBody: {
+            /** Document Id */
+            document_id?: string | null;
+            /**
+             * Ground
+             * @default #c8c8c8
+             */
+            ground?: string | null;
+            /**
+             * Margin Pct
+             * @default 6
+             */
+            margin_pct?: number;
+            /** Picture */
+            picture: string;
+            /**
+             * Say
+             * @default true
+             */
+            say?: boolean;
+            /**
+             * Shows
+             * @default
+             */
+            shows?: string;
+            /**
+             * Surroundings
+             * @default false
+             */
+            surroundings?: boolean;
+            /** To */
+            to: components["schemas"]["NewMember"] | components["schemas"]["NewVersion"] | components["schemas"]["OldMember"];
+            /** Who */
+            who?: string | null;
+        };
+        /**
          * CutCaps
          * @description U7c (06 §3, rule 5): the cut editor's facts — FilmCraft and loom2's VST3 host built, RIFE there to conform a 16 fps take as it
          *     lands, the channel strip's and the grade's ranges.
@@ -9429,6 +9702,13 @@ export interface components {
             shot_id?: string | null;
             /** Shot Version */
             shot_version?: string | null;
+        };
+        /** CutReply */
+        CutReply: {
+            asset: components["schemas"]["AssetRecord"];
+            profile: components["schemas"]["Profile"];
+            /** Who */
+            who?: string | null;
         };
         /** CutRole */
         CutRole: {
@@ -14944,6 +15224,10 @@ export interface components {
         };
         /** Keyframe */
         Keyframe: {
+            /** Cast */
+            cast: {
+                [key: string]: string;
+            };
             /** Created At */
             created_at: string;
             framing: components["schemas"]["Framing"];
@@ -14984,6 +15268,25 @@ export interface components {
             sketches: string[];
             /** Updated At */
             updated_at: string;
+        };
+        /** KeyframeCast */
+        KeyframeCast: {
+            /** Asked */
+            asked: {
+                [key: string]: string;
+            };
+            /** Keyframe */
+            keyframe: string;
+            /** Picture */
+            picture: string;
+            /** Redone */
+            redone: {
+                [key: string]: string[];
+            };
+            /** Revision */
+            revision: number;
+            /** Who */
+            who: components["schemas"]["WhoView"][];
         };
         /** KeyframeList */
         KeyframeList: {
@@ -15923,6 +16226,28 @@ export interface components {
              */
             threshold: number;
         };
+        /** MemberView */
+        MemberView: {
+            /**
+             * Cls
+             * @enum {string}
+             */
+            cls: "character" | "place" | "prop";
+            /** Current */
+            current: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Picture */
+            picture: string | null;
+            /** Revision */
+            revision: number;
+            /** Versions */
+            versions: components["schemas"]["VersionView"][];
+            /** Voice Id */
+            voice_id: string | null;
+        };
         /**
          * Mention
          * @description D73: an @mention of an album group. The client sends the id (and the name it shows); the server resolves it into references and
@@ -15983,6 +16308,11 @@ export interface components {
              * @default false
              */
             scene?: boolean;
+            /**
+             * Sheet
+             * @default null
+             */
+            sheet?: string | null;
             /** @default null */
             shot?: components["schemas"]["SubjectShot"] | null;
             /**
@@ -16000,6 +16330,8 @@ export interface components {
              * @default null
              */
             version?: string | null;
+            /** Without */
+            without?: string[];
         };
         /** MentionOut */
         MentionOut: {
@@ -16616,6 +16948,39 @@ export interface components {
              */
             tier?: "draft" | "hd";
         };
+        /** NewMember */
+        NewMember: {
+            /**
+             * Cls
+             * @default character
+             * @enum {string}
+             */
+            cls?: "character" | "place" | "prop";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "new";
+            /** Name */
+            name: string;
+        };
+        /** NewVersion */
+        NewVersion: {
+            /** Keep */
+            keep?: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "version";
+            /**
+             * Label
+             * @default
+             */
+            label?: string;
+            /** Member */
+            member: string;
+        };
         /** Node */
         "Node-Input": {
             /** At */
@@ -16793,6 +17158,18 @@ export interface components {
              * @default 1
              */
             revision: number;
+        };
+        /** OldMember */
+        OldMember: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "member";
+            /** Member */
+            member: string;
+            /** Version */
+            version?: string | null;
         };
         /** OwedItem */
         OwedItem: {
@@ -17668,6 +18045,15 @@ export interface components {
              * @default 0.1
              */
             window_top: number;
+        };
+        /** PictureCastView */
+        PictureCastView: {
+            /** Picture */
+            picture: string;
+            /** Revision */
+            revision: number;
+            /** Who */
+            who: components["schemas"]["WhoView"][];
         };
         /**
          * Piece
@@ -18710,6 +19096,8 @@ export interface components {
              * @default
              */
             appearance: string;
+            /** Basis */
+            basis: components["schemas"]["BasisPicture-Output"][] | null;
             body: components["schemas"]["Body-Output"] | null;
             /** Body Fit From */
             body_fit_from: string | null;
@@ -20042,6 +20430,15 @@ export interface components {
              * @default 1
              */
             schema_version: number;
+        };
+        /** SayBody */
+        SayBody: {
+            /** Document Id */
+            document_id?: string | null;
+            /** Member */
+            member: string;
+            /** Version */
+            version?: string | null;
         };
         /**
          * ScatterEntity
@@ -24994,6 +25391,49 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** VersionView */
+        VersionView: {
+            /**
+             * Appearance
+             * @default
+             */
+            appearance: string;
+            /** Basis */
+            basis: components["schemas"]["BasisView"][];
+            /** Chosen */
+            chosen: boolean;
+            /** Clay */
+            clay: string | null;
+            /** Colours */
+            colours: components["schemas"]["SheetColour-Output"][];
+            /** Final */
+            final: boolean;
+            /** Group */
+            group: string;
+            /**
+             * Has Set
+             * @default false
+             */
+            has_set: boolean;
+            /** Height M */
+            height_m: number | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Marks
+             * @default
+             */
+            marks: string;
+            /**
+             * Outfit
+             * @default
+             */
+            outfit: string;
+            /** Words */
+            words: string;
+        };
         /** VideoPreset */
         VideoPreset: {
             /** Cfg High */
@@ -25335,6 +25775,39 @@ export interface components {
             next_cursor: string | null;
             /** Total */
             total: number | null;
+        };
+        /** WhoPatch */
+        WhoPatch: {
+            /** Leave */
+            leave?: boolean | null;
+            /** Version */
+            version?: string | null;
+        };
+        /**
+         * WhoView
+         * @description One member in one picture, as the screens need it.
+         */
+        WhoView: {
+            /** Box */
+            box: number[] | null;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "said" | "made" | "redone";
+            /** Id */
+            id: string;
+            /**
+             * Left
+             * @default false
+             */
+            left: boolean;
+            /** Member */
+            member: string;
+            /** Older */
+            older: ("version" | "basis" | "words")[];
+            /** Version */
+            version: string;
         };
         /**
          * Window
@@ -26717,6 +27190,299 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+        };
+    };
+    cast_get_cast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CastView"];
+                };
+            };
+        };
+    };
+    cast_cut_cast_cut_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CutBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CutReply"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_cast_cast_pictures__aid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCastView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_say_cast_pictures__aid__who_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SayBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCastView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_who_delete_cast_pictures__aid__who__eid__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCastView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_who_patch_cast_pictures__aid__who__eid__patch: {
+        parameters: {
+            query?: {
+                keyframe?: string | null;
+            };
+            header?: never;
+            path: {
+                aid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhoPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCastView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_who_outline_cast_pictures__aid__who__eid__outline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_who_tile_cast_pictures__aid__who__eid__tile_get: {
+        parameters: {
+            query?: {
+                h?: number;
+                aspect?: number;
+                margin?: number;
+            };
+            header?: never;
+            path: {
+                aid: string;
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    basis_put_cast__pid__versions__vid__basis_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasisBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

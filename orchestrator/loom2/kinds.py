@@ -22,10 +22,11 @@ LINEAGE_KINDS: tuple[str, ...] = (
     "multishot",                                                              # D251 (KY5): a shot's piece of a multishot pass (a take in its home)
     "surface-bake", "surface-paint",                                          # PW2b, PW2c (D273): a block's face — a picture cast onto it, or painted from words
     "prop-side",                                                              # D282: a prop's side picture, cut out and framed
+    "cast-cut",                                                               # D295: somebody or something cut out of a picture, a member's basis
     "panorama",                                                               # D279: a place's picture all round
 )
 LineageKind = Literal["stage-pass", "clay-view", "plate-key", "frame-extract", "stage-shot", "reangle", "render", "final", "animatic", "shell", "animation-thumb", "image-to-mesh",
-                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench", "multishot", "surface-bake", "surface-paint", "prop-side", "panorama"]
+                      "image-to-set", "set-fill", "set-bake", "set-coverage", "set-thing", "set-thing-cutout", "place-thing", "clean-plate", "set-crowd", "set-walkers", "voice-clone", "frames-bench", "multishot", "surface-bake", "surface-paint", "prop-side", "cast-cut", "panorama"]
 
 SHELF_OF_LINEAGE: dict[str, str] = {
     "stage-pass": "passes", "clay-view": "passes", "plate-key": "passes",
@@ -39,10 +40,11 @@ SHELF_OF_LINEAGE: dict[str, str] = {
     "multishot": "clips",
     "surface-bake": "set", "surface-paint": "set",
     "panorama": "pictures",
+    "cast-cut": "pictures",
     "prop-side": "pictures",
 }
 assert set(SHELF_OF_LINEAGE) == set(LINEAGE_KINDS)
-PICTURE_LINEAGES: tuple[str, ...] = tuple(k for k, s in SHELF_OF_LINEAGE.items() if s in ("pictures", "stills"))   # proto05: what the storyboard's wall shows, beside what has no lineage kind
+PICTURE_LINEAGES: tuple[str, ...] = tuple(k for k, s in SHELF_OF_LINEAGE.items() if s in ("pictures", "stills") and k != "cast-cut")   # proto05: what the storyboard's wall shows, beside what has no lineage kind (D295: a cut-out is the cast's)
 # D204: a lineage read in a class of home — a render in a cut's home is its movie (in a shot's, the Post's render)
 _LINEAGE_IN_CLASS: dict[tuple[str, str], str] = {("render", "episode"): "movies", ("frames-bench", "shot"): "takes", ("multishot", "shot"): "takes"}   # FB6: in a shot's home, a take
 

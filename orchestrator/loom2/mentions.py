@@ -27,6 +27,14 @@ if TYPE_CHECKING:
     from .story import StoryStore
 
 
+def shown(v: Any, groups: GroupStore, catalogue: Catalogue, without: list[str]) -> tuple[list[str], dict[str, str]]:
+    """D295: the pictures a version brings, in order — its basis when it has one, else its reference set — without those left out of this
+    picture; and what each of the basis shows, said with it."""
+    from .cast import basis_ids
+    ids = [a for a in basis_ids(v, groups, catalogue) if a not in set(without)]
+    return ids, {b.asset_id: b.said for b in v.basis or [] if b.said}
+
+
 def candidates(groups: GroupStore, catalogue: Catalogue, gid: str) -> list[str]:
     """A group's assets as references: the cover, then the page's assets by position (y, then x); trashed ones skipped."""
     g = groups.groups.get(gid)
@@ -57,6 +65,7 @@ def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogu
     holding: dict[int, str] = {}                                                # D93 (C6): subject index → the clause of the prop it holds (one each)
     scene: str | None = None                                                    # D93 (C6): the linked place's composed scene
     triggers: dict[str, str] = {}                                               # LT3 (18 §3f): group id → the trigger of the LoRA the mention added
+    own: dict[str, tuple[list[str], dict[str, str]]] = {}                       # D295: group id → what its version brings
     loras = list(recipe.loras)
     trained = getattr(roster, "trained", {}) or {}
     base = None
@@ -91,7 +100,8 @@ def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogu
         elif m.scene and isinstance(recipe.prompt_json, dict) and recipe.prompt_mode in ("tree", "json") and scene is None:
             text = scene = compose_sheet(v, m.shot, p.name, p.cls)              # D93 (C6): the place's sheet + this shot's line is the scene
         pinned[i] = Mention(group_id=v.group_id, name=m.name or p.name, profile_id=p.id, version=v.id, lora=added, lora_available=v.lora if v.lora in trained else None,
-                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by)
+                            subject=m.subject, shot=m.shot, composed=text, scene=m.scene, held_by=m.held_by, without=m.without, sheet=compose_sheet(v, None, "", p.cls))
+        own[v.group_id] = shown(v, groups, catalogue, m.without)
         sheet = compose_sheet(v, None, "", p.cls)                               # D85: the clause the references' note carries (the sheet, no shot)
         if sheet and sheet.lower() != (m.name or p.name).strip().lower():
             stubs[v.group_id] = sheet
@@ -108,7 +118,7 @@ def resolve_mentions(recipe: T2I, groups: GroupStore | None, catalogue: Catalogu
         todo = [m for m in recipe.mentions if m.revision is None]
     if any(not m.group_id for m in todo):
         raise ValueError("a mention names a group or a profile")
-    refs, stamped = _fill(recipe.refs, recipe.mentions, todo, groups, catalogue, refs_max, stubs, triggers, _bind_order)
+    refs, stamped = _fill(recipe.refs, recipe.mentions, todo, groups, catalogue, refs_max, stubs, triggers, _bind_order, own)
     return recipe.model_copy(update={"refs": refs, "mentions": stamped, "loras": loras})
 
 
@@ -123,13 +133,14 @@ def _bind_order(m: Mention, i: int) -> tuple:
 
 
 def _fill(explicit: list[RefImage], mentions: list[Mention], todo: list[Mention], groups: GroupStore, catalogue: Catalogue, room_max: int,
-          stubs: dict[str, str], triggers: dict[str, str], order_key: Any) -> tuple[list[RefImage], list[Mention]]:
+          stubs: dict[str, str], triggers: dict[str, str], order_key: Any, own: dict[str, tuple[list[str], dict[str, str]]] | None = None) -> tuple[list[RefImage], list[Mention]]:
     """The unresolved mentions' images after the explicit references, within `room_max`: the mentions take turns (each group's next image),
     then each mention's images sit together in `order_key` order (D93 A3: so a subject or a figure can name its own range); every mention is
     stamped with its group's revision, the images it gave and how many of its set were left out (`skipped`)."""
     refs = [r for r in explicit if not (r.mention and any(m.group_id == r.mention for m in todo))]   # a re-resolve replaces its own
     taken = {r.asset_id for r in refs if r.asset_id}
-    queues = {m.group_id: [a for a in candidates(groups, catalogue, m.group_id)] for m in todo}
+    own = own or {}
+    queues = {m.group_id: list(own[m.group_id][0]) if m.group_id in own else candidates(groups, catalogue, m.group_id) for m in todo}
     given: dict[str, list[str]] = {m.group_id: [] for m in todo}
     names = {m.group_id: (m.name or groups.groups[m.group_id].name) for m in todo}
     room = max(0, room_max - len(refs))
@@ -147,6 +158,8 @@ def _fill(explicit: list[RefImage], mentions: list[Mention], todo: list[Mention]
             note = names[m.group_id] if not stub else stub if stub.lower().startswith(names[m.group_id].lower()) else f"{names[m.group_id]}, {stub}"
             if m.group_id in triggers:                                          # LT3: the trigger word leads the note the prompt carries
                 note = f"{triggers[m.group_id]}, {note}"
+            if m.group_id in own and (says := own[m.group_id][1].get(aid)):       # D295: "…, seen from behind"
+                note = f"{note}, {says}"
             refs.append(RefImage(asset_id=aid, note=note, mention=m.group_id))
             room -= 1
     # D93 (A3): the turns share the room fairly; then each mention's images sit together, so a subject can name its own range
@@ -172,6 +185,7 @@ def resolve_figures(recipe: StageShot, groups: GroupStore | None, catalogue: Cat
         raise ValueError("bound figures need an open project")
     from .story import compose_sheet
     stubs: dict[str, str] = {}
+    own: dict[str, tuple[list[str], dict[str, str]]] = {}
     pinned: list[Mention] = []
     for m in recipe.mentions:
         if m.revision is not None:
@@ -189,11 +203,12 @@ def resolve_figures(recipe: StageShot, groups: GroupStore | None, catalogue: Cat
         sheet = compose_sheet(v, None, "", p.cls)
         if sheet and sheet.lower() != p.name.strip().lower():
             stubs[v.group_id] = sheet
-        pinned.append(m.model_copy(update={"group_id": v.group_id, "name": m.name or p.name, "version": v.id, "composed": compose_sheet(v, m.shot, p.name, p.cls)}))
+        pinned.append(m.model_copy(update={"group_id": v.group_id, "name": m.name or p.name, "version": v.id, "composed": compose_sheet(v, m.shot, p.name, p.cls), "sheet": sheet}))
+        own[v.group_id] = shown(v, groups, catalogue, m.without)
     if len({m.group_id for m in pinned}) != len(pinned):
         raise ValueError("two figures are bound to the same character version — one figure per character")
     todo = [m for m in pinned if m.revision is None]
-    refs, stamped = _fill(recipe.refs, pinned, todo, groups, catalogue, room, stubs, {}, lambda m, i: (i,))
+    refs, stamped = _fill(recipe.refs, pinned, todo, groups, catalogue, room, stubs, {}, lambda m, i: (i,), own)
     return recipe.model_copy(update={"refs": refs, "mentions": stamped})
 
 

@@ -7,6 +7,7 @@ import { useEditor, versionSaved } from '../suites/edit/editorStore'
 import { savedVersion } from './actions'
 import { BoardStrip } from './Board'
 import { keyframeOf, numberOf, useBoard } from './boardStore'
+import { memberOf, useCast } from './castStore'
 import { dragFraming, framingHeight, type Framing, type Grip } from './framing'
 import { Side } from './KeyframePanel'
 import { useStudio } from './studioStore'
@@ -46,6 +47,7 @@ export default function PictureView() {
   const tab = useStudio((s) => s.making) === 'this' ? 'change' : kept                                   // the making bar's *This picture* is this column's third tab
   const setTab = (t: 'about' | 'layers') => { setKept(t); useStudio.setState({ making: 'new' }) }
   useBoard((s) => s.view)
+  const of = useCast((s) => (s.view && opened?.basisOf ? memberOf(opened.basisOf.member)?.name ?? null : null))
   useEffect(() => { versionSaved.add(savedVersion); return () => { versionSaved.delete(savedVersion) } }, [])
   const n = opened?.keyframe ? numberOf(opened.keyframe) : 0
   return (
@@ -53,8 +55,8 @@ export default function PictureView() {
       <aside className="st-tools" aria-label="tools"><EditParts.Toolbox /></aside>
       <section className="st-canvas">
         <div className="st-over">
-          <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : 'Sketches'} />
-          <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : 'Sketch'}</b><CommandButton id="studio.next" />
+          <CommandButton id="studio.back" text label={from === 'board' ? 'Board' : from === 'cast' ? 'Cast' : 'Sketches'} />
+          <CommandButton id="studio.previous" /><b>{n ? `Keyframe ${n}` : of ? `Basis of ${of}` : 'Sketch'}</b><CommandButton id="studio.next" />
           {n ? <><CommandButton id="studio.framing.show" active={framing} /><CommandButton id="studio.framing.move" /></> : <CommandButton id="studio.keep" text />}
           <span className="spacer" />
           <button className="primary" disabled={!doc} onClick={() => void useEditor.getState().saveVersion()} title="Save (Ctrl+S)">{dirty ? 'Save •' : 'Save'}</button>
@@ -65,7 +67,7 @@ export default function PictureView() {
         <BoardStrip />
       </section>
       <aside className={`st-side${tab === 'change' ? ' wide' : ''}`}>
-        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
+        <div className="tabs2"><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}>{n ? 'keyframe' : of ? 'basis' : 'sketch'}</button><button className={tab === 'layers' ? 'active' : ''} onClick={() => setTab('layers')}>layers</button><button className={tab === 'change' ? 'active' : ''} onClick={() => useStudio.setState({ making: 'this' })}>change</button></div>
         {tab === 'about' ? <Side /> : tab === 'change' ? <div className="st-layers" data-testid="change-picture"><EditParts.AiTab /></div> : <div className="st-layers"><EditSuite.Inspector /></div>}
       </aside>
     </div>

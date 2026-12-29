@@ -2,7 +2,7 @@
 # loom2 · proto05 — storyboard first: a study for a new version
 
 Written 2026-12-28 at `a35f0ab9` (D287). **Status: answered by the author the same day ([07](07-questions.md)) and revised; the trial on consistency is
-judged (2026-12-29); wave 1, the Storyboard room, is built, and wave 2, the cast, is next on the author's word ([06 §4](06-how-to-build-it.md)).** The decisions are D288–D293 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
+judged (2026-12-29); wave 1, the Storyboard room, is built, and wave 2, the cast, is being built on the author's word ([11](11-the-cast.md)).** The decisions are D288–D295 in the [decision log](../proto01/13-decision-log-and-open-questions.md).
 
 ## The request
 
@@ -56,6 +56,7 @@ nobody has drawn yet. No way measured before kept both at once, so a trial came 
 | 08 | [The dictionary](08-dictionary.md) | what each word means, and the words that go |
 | 09 | [Consistency](09-consistency.md) | keeping people, things and places the same: what was measured, basis pictures, clay, the trial |
 | 10 | [The trial](10-the-trial.md) | what the trial of 2026-12-28 measured, the author's verdict on its eight blind sheets, and what follows |
+| 11 | [The cast](11-the-cast.md) | wave 2: what is kept about the cast, its tools, and the seven steps it is built in |
 
 The mock-ups are drawn by hand in [mock/rooms.html](mock/rooms.html) (open it with `?m=sketches`, `board`, `keyframe`, `clay`, `cast`, `shot` or `episode`). They
 show an idea, not a finished design; the pictures in them are drawings.

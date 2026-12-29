@@ -58,6 +58,21 @@ Five trials, one at a time on the card, on copies, each with its pass mark writt
 | **T1** | Can the figures of a finished picture be read into poses? | **SAM 3D Body.** ComfyUI v0.39.0, which loom2 has, already holds the nodes. The weights are about 2.8 GB (2.0 GB in 8-bit). On 12 pictures: one person, two, sitting, from behind, cut by the frame, small in a wide view | visible joints within 5 % of the figure's height on at least 9 of 12, under a minute each, no fault on the card | posing by hand over the picture, as planned anyway | at the start of wave 3 |
 | **T5** | Does a clip follow from one arrangement to the next? | two keyframes, 5 s, on the clay's depth, with and without the pictures as keys | both keyframes reached, one body throughout | the keyframes alone, or more of them | in wave 4 |
 
+**T4 passed, 2026-12-29: both can be live in one window.** A 1920 × 1080 picture with ten layers on the left, the clay of two people and a pump on the right, on the author's 4K screen:
+
+| | Mark | Measured |
+| --- | --- | --- |
+| The clay turned beside the open picture | at least 30 pictures a second, 95 of 100 frames within 33.3 ms | 643 a second, 1.8 ms, with the display's own rate switched off |
+| The brush, mouse to picture, middle | at most 1 ms slower with the clay there | 6.0 ms without, 6.0 ms with |
+| The brush, 95 of 100 | at most 1 ms slower | 7.0 ms without, 7.1 ms with |
+| The clay put away and brought back five times | both still drawn, no error | yes |
+
+While the clay turns, the brush takes 6.3 ms (8.5 ms for 95 of 100). The clay adds about 300 MB on the graphics card. At the screen's own rate everything follows the screen, which ran at 29 pictures a second: the clay
+turns at 29 and the brush takes 39 ms, with or without the clay. Not measured: a clay with a full set around the people, and a graphics job running at the same time.
+
+The first two runs were thrown away, both for mistakes in the check: the clay had covered the picture instead of standing beside it, then the added layers lay under the photograph. The check now stops unless both are seen.
+The marks were not changed. The script is `scripts/t4_both_rig.py`.
+
 T3 of the first version (a picture over the clay with the right person in the right place) is now part of T2.
 
 **T1 moved.** The study first wanted it early, because every picture was to get a clay read from it. Now clay is made for a few keyframes and mostly arranged by hand or copied, so T1 decides about a help, not about

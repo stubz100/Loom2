@@ -21243,3 +21243,16 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
 - Three runs. The first: 168 of 169 in the browser, the film's scenario (D287) pressed the older of two messages with the same text, seen in its trace; the test clears the first one now. The second
   (browser only): 168 of 169, the fault above. The third: server 1320 of 1320, Vitest 1139 with 4 opt-in ones skipped, browser 169 of 169. Causes noted for the three older failures that had none; all were the changes' own. Build, lint, audits, API contract and CSP clean.
 - Next: T4, the picture editor and the 3D view live in one window. Then a stop: the author makes six keyframes of their own and judges the sheets before wave 2.
+
+## 2026-12-29 01:13 — T4: the picture editor and the 3D view work in one window; a crash found in the editor
+
+- `scripts/t4_both_rig.py` with `frontend/src/spikes/t4Both.tsx`, a visible Edge window, on the trial's scratch copy, no model. A 1920 × 1080 picture with ten layers in the left half, the clay of two people and a
+  pump in the right half. The marks were set the evening before and not changed. **Passed:** the clay turns at 643 pictures a second (mark 30), 95 of 100 frames within 1.8 ms (mark 33.3); the brush 6.0 ms without the
+  clay and with it, 95 of 100 at 7.0 and 7.1 ms; both still drawn after the clay was put away and brought back five times; no error. The brush while the clay turns 6.3 ms, 8.5 for 95 of 100. The card's memory 495 → 799 MB.
+- At the 4K screen's own rate (29 a second) the clay turns at 29 and the brush takes 39 ms, with or without the clay: the screen sets it. Not measured: a clay with a full set, and a graphics job at the same time.
+- Two runs thrown away, both the check's own mistakes, seen on its pictures: the clay covered the picture instead of standing beside it; then the nine added layers lay under the photograph. The check now stops unless
+  both are seen side by side. The three runs' numbers are alike.
+- **A crash in the picture editor, today's version and the new one:** a picture with an adjustment layer, left for another place and come back to, gives *Edit could not be shown*. The adjustment's filter is kept after the
+  canvas that drew it is gone, and used again. Shown in a browser test of its own. Not mended yet: what T4 turns up waits for the author, as agreed. In `.docs/current/05-open.md`.
+- Vitest 1139, types, lint and audits clean; nothing the app loads was changed.
+- Next: the author's six keyframes and their eye on the eight sheets. Nothing of wave 2 before that.

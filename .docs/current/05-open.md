@@ -1,6 +1,6 @@
 # 05 · What is open
 
-As of 2026-12-28, after wave 1 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
+As of 2026-12-29, after wave 1 of the new version. When something here is done, it leaves this page and its result goes into 01–04.
 
 ## Next: the new version
 
@@ -8,9 +8,16 @@ As of 2026-12-28, after wave 1 of the new version. When something here is done, 
 
 1. **The author makes six keyframes of their own** in the Storyboard room (*New version* in the top bar). Wave 1 is built; nothing of wave 2 is begun before this, because the answer can change the plan.
 2. **The author's eye on the trial's eight sheets** ([09 §6](../proto05/09-consistency.md)): are the right people in the right places, and are they the same people in the same clothes? The numbers wait in [10](../proto05/10-the-trial.md), to be read afterwards. It decides how the cast is built and which wave comes third.
-3. **T4**: whether the picture editor and the 3D view can both be live in one window.
+
+T4 passed on 2026-12-29: the picture editor and the 3D view can both be live in one window ([06 §3](../proto05/06-how-to-build-it.md)).
 
 **For the alpha:** licence ticks ask again, and whether an `open` build is wanted (D290).
+
+## A fault to mend
+
+**Coming back to a picture with an adjustment layer crashes the editor**, in today's version and in the new one: *Edit could not be shown*. Open such a picture, go to another place, come back. Found by T4 on
+2026-12-29, seen again in a test of its own. `adjustFilters.ts` keeps each adjustment's filter for good, but the filter is destroyed with the canvas that drew it, and the next canvas uses the dead one. Mending it is
+small: forget the filter when it is destroyed, with a browser scenario that leaves and comes back. It waits for the author's word.
 
 ## Small things owed
 

@@ -10414,6 +10414,8 @@ export interface components {
             refs_fit?: ("ok" | "spill") | null;
             /** Refs Fit Px */
             refs_fit_px?: number | null;
+            /** Refs Seconds */
+            refs_seconds?: number | null;
             /** Seconds */
             seconds?: number | null;
             /** Source */

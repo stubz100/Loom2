@@ -53,7 +53,7 @@ Each is a button with its model and all its settings behind a fold (D269). Nothi
 
 ## 3. In which order
 
-Each step can be used by itself, and is tested before the next. **2a, 2b and 2c are built** (2026-12-29).
+Each step can be used by itself, and is tested before the next. **2a to 2d are built** (2026-12-29).
 
 | Step | What | Checked by |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Each step can be used by itself, and is tested before the next. **2a, 2b and 2c 
 - *Side by side* shows a member in every keyframe they are in, in the order of the board. Somebody who was only *said* to be in a picture shows as the whole picture until an outline is given (2c).
 - The basis takes pictures from the Sketches, the board, the Bin or the disk, by click or by dragging. Their order counts: a model that takes only a few gets the first ones. *Save* on an opened basis picture puts the new one in its place, with *Undo*.
 - A keyframe says *who is in it* and can ask for another version of them; the picture then says *should be: soaked*.
-- *Make a picture with Mara* puts her name into the words of the making bar. Her basis goes along; seeing it there, and leaving a picture out, is 2d.
+- *Make a picture with Mara* puts her name into the words of the making bar, in the version on the screen. Her basis goes along (2d).
 - A character's height is left to wave 3, with the clay body it belongs to. A prop's is there.
 
 ### What 2c has
@@ -98,6 +98,17 @@ Each step can be used by itself, and is tested before the next. **2a, 2b and 2c 
 - *person* finds one person; *person:3* found everyone in all eight pictures, and in two of them a small spot that is nobody.
 - An outline takes 0.8 s, the first after a start 15 to 32 s.
 - A speck that is left does not stretch a cut-out any more: a separate piece under half a percent of the outline does not count for its box.
+
+### What 2d has
+
+- **`@` in the words** opens the list of the cast above the words: letters narrow it, the arrow keys and *Enter* or a click take a name. The small **@** beside the model does the same by the mouse, and so does the *Make* menu.
+  A name typed in full counts as well. The words are the only place that says who is in the picture: take the name out, and their pictures go with it.
+- **Under the words, a row for each one named**: their version, and the basis pictures. A framed one goes along; a click leaves it out of this picture (crossed through), another takes it back. One that does not go says why: it is a basis
+  picture of the bar already, or the model takes no more.
+- **The name's own menu**: which version they are in this picture, all their pictures again, only the name without them, and the way to the Cast. Over an open keyframe that asks for a version, that version is taken.
+- **What it costs.** The time reads in minutes when it is long, and says how much of it is for the basis pictures. FLUX.2 dev holds about six or seven at 1024 px beside itself; with eight, one picture is reckoned at 17 minutes instead of 3.
+  The bar then says *too many for the card* and offers *read them at 768 px*. That is the size under *Basis pictures* in the settings, and counts as changed.
+- *More like this* brings the people back in the version, and without the pictures, the first one was made with.
 
 ## 4. What wave 2 leaves for later
 

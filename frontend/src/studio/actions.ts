@@ -67,7 +67,8 @@ export async function moreLikeThis(id: string): Promise<void> {
     if (r?.kind === 't2i') {
       g.loadFromAsset(a, false)
       if (st().view !== 'picture') quiet()
-      const p = useGenerate.getState().panel
+      const p = useGenerate.getState().panel, { asMade } = await import('./names')
+      g.set({ mentions: asMade(p.mentions ?? [], (r as { mentions?: { profile_id?: string | null; version?: string | null; without?: string[] }[] }).mentions) })
       if (p.prompt_mode !== 'text') useGenerate.getState().set({ prompt_mode: 'text', text: a.prompt_text ?? p.text })
     } else { g.set({ refs: [{ asset_id: id }], ...(a.w && a.h ? sizeLike(a.w, a.h, g.panel.width * g.panel.height) : {}) }) }
     toWords()

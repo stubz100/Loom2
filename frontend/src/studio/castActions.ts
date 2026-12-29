@@ -9,6 +9,7 @@ import { useGenerate } from '../suites/generate/generateStore'
 import { pictures, toWords } from './actions'
 import { keyframeOf } from './boardStore'
 import { basisWith, inOrder, memberOf, plain, shown, useCast, versionOf, whereIs, whoIn, type Kind, type Member } from './castStore'
+import { followWords, inVersion, namesIn } from './names'
 import { show, useStudio } from './studioStore'
 
 const toast = useSession.getState().toast
@@ -69,12 +70,12 @@ export async function removeMember(): Promise<void> {
   if (await cast().remove(m.id)) toast(`${m.name} is out of the cast`, 'info')
 }
 
-/** Their name in the making bar's words: they are drawn from their basis. */
-export function startWith(m: Member): void {
-  const g = useGenerate.getState(), p = g.panel, v = versionOf(m), has = p.text.includes(`@${m.name}`)
+/** Their name in the making bar's words, in this version (the one the name means): they are drawn from its basis. */
+export function startWith(m: Member, version: string | null = null): void {
+  const g = useGenerate.getState(), p = g.panel, v = versionOf(m, version)
   if (!v) return
-  g.addMention({ group_id: v.group, name: m.name, profile_id: m.id })
-  g.set({ prompt_mode: 'text', text: has ? p.text : `${p.text.trimEnd()}${p.text.trim() ? ' ' : ''}@${m.name} ` })
+  g.set({ prompt_mode: 'text', text: namesIn(p.text, [m]).length ? p.text : `${p.text.trimEnd()}${p.text.trim() ? ' ' : ''}@${m.name} ` })
+  followWords(); inVersion(m.id, v.id)
   useStudio.getState().set({ making: 'new' })
   toWords()
 }

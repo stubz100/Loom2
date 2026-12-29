@@ -8871,6 +8871,25 @@ test('proto05: a keyframe opened, its framing moved with the mouse, painted and 
   await expect(page.locator('.st-board')).toBeVisible()
 })
 
+test('proto05: Extend the picture opens its settings with the sides its framing needs', async ({ page }) => {
+  const [a] = await studio(page, 1)                                                                             // 640 × 360
+  await page.locator(`.st-sketch[data-id="${a}"]`).click()
+  await page.keyboard.press('k')
+  await expect.poll(async () => (await boardNow()).board.order.length).toBe(1)
+  const k = (await boardNow()).keyframes[0]
+  await api('PATCH', `/board/keyframes/${k.id}`, { changes: { framing: { ...k.framing, x: -0.25, y: -0.1, width: 1.5 } } })     // past the left, the right and mostly the lower edge
+  await page.reload()
+  await page.locator('.st-over .segmented button', { hasText: 'Board' }).click()
+  await page.locator('.st-board .st-tile').dblclick()
+  await expect.poll(() => editorTool(page), { timeout: 30_000 }).toMatchObject({ doc: true })
+  const jobs = (await api<{ items: unknown[] }>('GET', '/jobs?limit=200')).items.length
+  await page.locator('.st-side button', { hasText: 'Extend the picture' }).click()
+  const grow = page.locator('[data-testid="change-picture"] .grow-grid input')
+  await expect(grow).toHaveCount(4)
+  expect(await grow.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['160', '48', '160', '144'])       // left, top, right, bottom, in steps of 16
+  expect((await api<{ items: unknown[] }>('GET', '/jobs?limit=200')).items.length).toBe(jobs)                    // opened, not run
+})
+
 /** Two adjustment layers over the open picture, one drawn from its table and one from its numbers: after `leave` and `back` the picture has the
  *  same colours, and a change is drawn as it was before. A filter goes with the canvas that drew it (found by T4, 2026-12-29). The scenarios draw
  *  with WebGL2, which drew no adjustment layer until the same day; WebGPU is looked at by scripts/edit_headed_check.py adjback. */
@@ -9222,6 +9241,63 @@ test('proto05: a picture made with somebody’s name is drawn from their basis, 
   await expect(page.locator('.st-part.older')).toHaveAttribute('title', /no longer used/)
   await page.locator('.toast', { hasText: 'Out of the basis' }).locator('button', { hasText: 'Undo' }).click()
   await expect(page.locator('.st-part.older')).toHaveCount(0)
+})
+
+test('proto05: @ in the words names somebody of the cast; the bar shows which of their pictures go, leaves one out, and takes another version', async ({ page }) => {
+  const [a, b, c] = await studio(page, 3), stamp = Date.now().toString(36), name = `Mara ${stamp}`
+  const made = await api<{ id: string; current: string }>('POST', '/story/profiles', { name, cls: 'character' })
+  const basis = (ids: string[]) => ids.map((asset_id, i) => ({ asset_id, shows: ['front', 'back'][i] ?? '', cut_from: null }))
+  const setBasis = (v: string, ids: string[]) => api('PUT', `/cast/${made.id}/versions/${v}/basis`, { basis: basis(ids) })
+  await setBasis(made.current, [a, b])
+  const words = page.locator('#st-words'), list = page.locator('.st-names'), row = page.locator(`.st-with[data-member="${name}"]`)
+  // typed: the list opens at the @, the arrow keys and Enter take the name
+  await expect.poll(async () => (await castNow()).members.some((m) => m.name === name)).toBe(true)
+  await words.click()
+  await words.pressSequentially(`the shop, @mara ${stamp}`)
+  await expect(list.locator('button')).toHaveText([new RegExp(name)])
+  await words.press('Enter')
+  await expect(words).toHaveValue(`the shop, @${name} `)
+  await expect(list).toHaveCount(0)
+  await expect(row.locator('.st-with-one.goes')).toHaveCount(2)
+  // by the mouse alone: the @ button, then the name
+  await words.fill('')
+  await expect(row).toHaveCount(0)
+  await page.locator('.st-new-row button[aria-label*="Somebody from the cast"]').click()
+  await list.locator('button', { hasText: name }).click()
+  await expect(words).toHaveValue(`@${name} `)
+  // one picture left out
+  await row.locator(`.st-with-one[data-id="${a}"]`).click()
+  await expect(row.locator('.st-with-one.out')).toHaveAttribute('data-id', a)
+  await words.pressSequentially('waits')
+  await page.locator('.st-new .stepper button[aria-label="fewer"]').click({ clickCount: 3 })
+  type J = { id: string; kind: string; status: string; recipe: { prompt_text?: string; refs?: { asset_id: string }[]; mentions?: { version: string; without: string[] }[] } }
+  const jobs = async () => (await api<{ items: J[] }>('GET', '/jobs')).items.filter((j) => j.kind === 't2i' && JSON.stringify(j.recipe).includes(name))
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await jobs()).map((j) => j.status), { timeout: 30_000 }).toEqual(['done'])
+  expect((await jobs())[0].recipe).toMatchObject({ refs: [{ asset_id: b }], mentions: [{ version: made.current, without: [a] }] })
+  // another version, from the name's own menu
+  const v2 = (await api<{ current: string }>('POST', `/story/profiles/${made.id}/versions`, {})).current
+  await api('PATCH', `/story/profiles/${made.id}`, { versions: [{ id: v2, label: 'soaked' }], current: made.current })
+  await setBasis(v2, [c])
+  await expect(row.locator('button').first()).toHaveAttribute('aria-haspopup', 'menu')
+  await expect.poll(async () => (await castNow()).members.find((m) => m.name === name)!.versions.length).toBe(2)
+  await expect(async () => { await page.keyboard.press('Escape'); await row.locator('button').first().click(); await expect(page.locator('.ctx-menu button.item', { hasText: 'soaked' })).toBeVisible({ timeout: 500 }) }).toPass()
+  await page.locator('.ctx-menu button.item', { hasText: 'soaked' }).click()
+  await expect(row.locator('.st-with-one')).toHaveCount(1)
+  await page.locator('.st-make button.primary').click()
+  await expect.poll(async () => (await jobs()).filter((j) => j.status === 'done').length, { timeout: 30_000 }).toBe(2)
+  expect((await jobs())[0].recipe).toMatchObject({ refs: [{ asset_id: c }], mentions: [{ version: v2, without: [] }] })
+  // more pictures than the card holds beside the model: the bar says so, and one click reads them smaller
+  const many = [c]
+  for (let i = 0; i < 7; i++) many.push(await freePicture(`many${i}`))
+  await setBasis(v2, many)
+  await expect(row.locator('.st-with-one')).toHaveCount(8)
+  const heavy = page.locator('.st-heavy')
+  await expect(heavy).toContainText('too many for the card')
+  await expect(page.locator('.st-time')).toContainText('min')
+  await heavy.locator('button', { hasText: 'read them at 768 px' }).click()
+  await expect(heavy).toHaveCount(0)
+  await expect(page.locator('.st-fold')).toContainText('1 changed')
 })
 
 test('proto05: the menus say why an entry is grey; the board goes on paper; the Bin names the keyframe a picture is used by; and the way back', async ({ page }) => {

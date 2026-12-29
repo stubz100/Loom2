@@ -5,19 +5,22 @@ import { ChevronDown, ChevronUp, Minus, Plus, Square, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { api } from '../api/client'
 
+import { CommandButton } from '../frame/CommandButton'
 import { runCommand } from '../frame/commands'
 import { assetIds, onlyAssets, useDropTarget } from '../frame/drag'
 import { imageModelItems } from '../frame/modelCardItems'
 import { useSession } from '../store/session'
 import { CameraSection, LookSection, ModelSection, PreviewSection, PromptSection, RefsSection, SizeSection } from '../suites/generate/GenerateColumn'
 import { DEFAULT_PANEL, panelModelOf, submitBlock, useGenerate, type Panel } from '../suites/generate/generateStore'
+import { secs as said } from '../suites/story/runStale'
 import { addBasis, ownPanel } from './actions'
+import { AlongRow, Words } from './WordsBar'
 import { useStudio } from './studioStore'
 
 const SHAPES: [string, number, number][] = [['16:9', 16, 9], ['3:2', 3, 2], ['4:3', 4, 3], ['1:1', 1, 1], ['3:4', 3, 4], ['2:3', 2, 3], ['9:16', 9, 16], ['21:9', 21, 9]]
 const snap = (n: number) => Math.max(256, Math.round(n / 16) * 16)
 /** How many settings behind the fold are not what they are by default — said on the fold, so nothing acts unseen. */
-const FOLDED: (keyof Panel)[] = ['steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'seed_mode', 'turbo', 'loras', 'negative', 'base_shift', 'max_shift', 'weight_dtype', 'te_id', 'te_device', 'tiled_vae']
+const FOLDED: (keyof Panel)[] = ['ref_max_px', 'steps', 'guidance', 'cfg', 'sampler', 'scheduler', 'seed_mode', 'turbo', 'loras', 'negative', 'base_shift', 'max_shift', 'weight_dtype', 'te_id', 'te_device', 'tiled_vae']
 const changed = (p: Panel): number => FOLDED.filter((k) => JSON.stringify(p[k] ?? null) !== JSON.stringify(DEFAULT_PANEL[k] ?? null)).length
 
 function Basis() {
@@ -39,22 +42,24 @@ function New() {
   const project = useSession((s) => !!s.project?.open)
   const mid = panelModelOf(p, caps), models = imageModelItems(caps, (c) => !!c.recipes.t2i)
   const set = useStudio.getState().set
-  const why = submitBlock(g, project), n = changed(p), secs = g.preview?.estimate.seconds, r = p.width / p.height
+  const why = submitBlock(g, project), n = changed(p), secs = g.preview?.estimate.seconds, refSecs = g.preview?.estimate.refs_seconds, heavy = g.preview?.estimate.refs_fit === 'spill', fits = g.preview?.estimate.refs_fit_px, r = p.width / p.height
   const shape = SHAPES.find(([, w, h]) => Math.abs(r - w / h) < 0.02)
   return (
     <div className="st-new">
       <Basis />
       {p.prompt_mode === 'text'
-        ? <textarea id="st-words" rows={2} value={p.text} onChange={(e) => g.set({ text: e.target.value })} aria-label="words" placeholder={p.refs.length ? 'What should be different?' : 'What do you see?'}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCommand('studio.make') } }} />
+        ? <Words />
         : <button className="st-tree" onClick={() => set({ settings: true })}>The words are in the settings, field by field.</button>}
+      <AlongRow />
       <div className="st-new-row">
+        <CommandButton id="studio.name" />
         <select value={mid} onChange={(e) => g.setModel(e.target.value)} aria-label="model" title={models.find((m) => m.id === mid)?.hint ?? undefined}>{models.map((m) => <option key={m.id} value={m.id} disabled={!!m.off}>{m.label.replace(/ · JSON$/, '')}{m.health === 'missing' ? ' (not on this computer)' : ''}</option>)}</select>
         <select value={shape?.[0] ?? ''} aria-label="shape" title={`${p.width} × ${p.height}`} onChange={(e) => { const s = SHAPES.find(([x]) => x === e.target.value); if (s) { const a = p.width * p.height, w = Math.sqrt((a * s[1]) / s[2]); g.set({ width: snap(w), height: snap((w * s[2]) / s[1]), tier: 'custom' }) } }}>
           {!shape && <option value="">{p.width} × {p.height}</option>}{SHAPES.map(([x]) => <option key={x}>{x}</option>)}</select>
         <span className="stepper" title="how many"><button aria-label="fewer" disabled={p.count <= 1} onClick={() => g.set({ count: p.count - 1 })}><Minus size={12} /></button><b>{p.count}</b><button aria-label="more" disabled={p.count >= 16} onClick={() => g.set({ count: p.count + 1 })}><Plus size={12} /></button></span>
         <button className={`st-fold${open ? ' active' : ''}`} aria-expanded={open} onClick={() => runCommand('studio.settings')} title="Every setting of the making">{open ? <ChevronDown size={13} /> : <ChevronUp size={13} />} settings{n ? ` · ${n} changed` : ''}</button>
-        <span className="st-time">{secs ? `about ${Math.round(secs * p.count)} s` : ''}</span>
+        {heavy && <span className="st-heavy" title="The basis pictures do not fit on the graphics card beside the model, so each step waits for the computer's memory.">too many for the card{fits ? <button title="Smaller copies are shown to the model; the size is in the settings, under Basis pictures" onClick={() => g.set({ ref_max_px: fits })}>read them at {fits} px</button> : ' — leave some out'}</span>}
+        <span className="st-time" title={refSecs ? `about ${said(Math.max(1, refSecs))} of each picture is for its ${g.preview!.refs} basis picture${g.preview!.refs === 1 ? '' : 's'}` : undefined}>{secs ? `about ${said(secs * p.count)}` : ''}</span>
         <button className="primary" disabled={!!why} title={why ?? 'Make (Ctrl+Enter)'} onClick={() => runCommand('studio.make')}>Make{p.count > 1 ? ` ${p.count}` : ''}</button>
       </div>
     </div>

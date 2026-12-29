@@ -2399,7 +2399,9 @@ def estimate_seconds(recipe: T2I, history: list[dict] | None = None) -> dict[str
     load = ref_load(n, recipe.ref_max_px)
     fit = est.ref_fit if est else None
     spill = fit is not None and load > fit
-    refs: dict[str, Any] = {"refs_fit": ("spill" if spill else "ok") if n else None,
+    per = est.ref_step_seconds if est else None
+    ref_s = load * per * ep["steps"] if per is not None else 4 * load
+    refs: dict[str, Any] = {"refs_fit": ("spill" if spill else "ok") if n else None, "refs_seconds": round(ref_s * (REF_SPILL if spill else 1.0), 1) if n else None,
                             "refs_fit_px": next((s for s in (768, 512) if ref_load(n, s) <= fit), None) if spill and fit is not None else None}
     matches = [h for h in (history or []) if h.get("model_id") == recipe.model_id and h.get("wall_s") and abs(h.get("px", 0) - px) / px < 0.25 and h.get("steps") == ep["steps"]
                and abs(h.get("ref_load", 0.0) - load) <= 0.25 * load]
@@ -2410,8 +2412,6 @@ def estimate_seconds(recipe: T2I, history: list[dict] | None = None) -> dict[str
     base = base if base is not None else 60.0
     turbo = spec.sampling.turbo if spec else None
     base_steps = (turbo.steps if ep["turbo"] and turbo else (spec.sampling.steps if spec else 20))
-    per = est.ref_step_seconds if est else None
-    ref_s = load * per * ep["steps"] if per is not None else 4 * load
     seconds = (base * (px / (960 * 544)) * (ep["steps"] / max(1, base_steps)) + ref_s) * (REF_SPILL if spill else 1.0)
     source = "baseline (spikes)" + (f"; {n} reference{'s' if n > 1 else ''} ≈ {ref_s:.0f} s" if n else "") + ("; they spill out of VRAM" if spill else "")
     return {"seconds": round(seconds, 1), "source": source, **refs}

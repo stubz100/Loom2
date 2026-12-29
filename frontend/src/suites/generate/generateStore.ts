@@ -38,7 +38,7 @@ export type SeedMode = 'random' | 'fixed' | 'increment'
 export interface RefSlot { asset_id: string; note?: string }
 /** D73: an @mention of an album group — the server turns it into references (the cover first, then page order) when the panel previews or
  *  submits, and stamps the group's revision into the recipe. */
-export interface MentionRef { group_id: string; name: string; profile_id?: string }
+export interface MentionRef { group_id: string; name: string; profile_id?: string; version?: string; without?: string[] }   // D295: the making bar's version, and the basis pictures left out of this one
 /** LT1 (18 §3e): one entry of the LoRA slots' picker, as GET /loras lists it for the panel's model. */
 export type LoraOption = components['schemas']['LoraOption']   // D85: a Story profile (the server swaps its current version's group in)
 
@@ -223,13 +223,13 @@ export function recipeFromPanel(p: Panel, seeds?: number[]): T2IRecipe {
     seeds: seedList, refs: p.refs.map((r) => ({ asset_id: r.asset_id, note: r.note })), ref_max_px: p.ref_max_px, loras: p.loras, auto_lora: p.auto_lora,
     mentions: mentionsInUse(p).map((m) => { const li = linkedSubject(p, m.profile_id), si = sentIndex(p.tree.subjects ?? [], li), s = p.tree.subjects?.[li]   // D85: a profile mention names its profile; D92: and the card it links (D93: its index among the subjects sent)
       const shot = s && (s.shot_outfit?.trim() || s.shot_note?.trim()) ? { outfit: s.shot_outfit?.trim() ?? '', note: s.shot_note?.trim() ?? '' } : null   // D93 (B4): this shot's words; (B5) the chip's version
-      const base = { group_id: m.group_id, name: m.name, ...(m.profile_id ? { profile_id: m.profile_id } : {}) }
+      const base = { group_id: m.group_id, name: m.name, ...(m.profile_id ? { profile_id: m.profile_id } : {}), ...(m.without?.length ? { without: m.without } : {}) }
       if (si >= 0) return { ...base, subject: si, ...(s?.version ? { version: s.version } : {}), ...(shot ? { shot } : {}) }
       const hi = sentIndex(p.tree.subjects ?? [], holderOf(p, m.profile_id))                 // D93 (C6): a prop held by that card (its index among the subjects sent)
       if (hi >= 0) return { ...base, held_by: hi }
       const sc = sceneOf(p, m.profile_id) ? p.tree.scene_link : undefined                    // D93 (C6): the place of the scene, its version and this shot's line
       if (sc) return { ...base, scene: true, ...(sc.version ? { version: sc.version } : {}), ...(sc.note?.trim() ? { shot: { outfit: '', note: sc.note.trim() } } : {}) }
-      return base }),
+      return { ...base, ...(m.version ? { version: m.version } : {}) } }),
     style_id: p.ref_framing && p.ref_framing !== 'set_picture' && p.ref_framing !== 'sky' ? null : styleFor(p.style_id),            // D85: resolved to its fragment by the server at preview and submit; D176: a reference make leaves the Look out (a set picture keeps it)
   }
   // D281: a wide sky is its framing's sentence and this picture's words — not the place (its sheet and its pictures would draw it); the Look stays

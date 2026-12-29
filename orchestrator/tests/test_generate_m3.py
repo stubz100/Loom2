@@ -98,7 +98,10 @@ def test_estimate_counts_references():
         e = graphs.estimate_seconds(r(n, mx))
         assert lo <= e["seconds"] <= hi and e["refs_fit"] == "ok", (n, mx, e)
     like = [{"model_id": "flux2-dev-fp8mixed", "px": 960 * 544, "steps": 8, "wall_s": w, "ref_load": 8.0} for w in (87.1, 89.9)]
-    assert graphs.estimate_seconds(r(8, 512), plain + like) == {"seconds": 88.5, "source": "measured (2 jobs)", "refs_fit": "ok", "refs_fit_px": None}
+    measured = graphs.estimate_seconds(r(8, 512), plain + like)
+    assert 20 < measured.pop("refs_seconds") < 70                                          # D295 (2d): the part the pictures take, measured job or not
+    assert measured == {"seconds": 88.5, "source": "measured (2 jobs)", "refs_fit": "ok", "refs_fit_px": None}
+    assert graphs.estimate_seconds(r(0, 512))["refs_seconds"] is None and graphs.estimate_seconds(r(4, 512))["refs_seconds"] < graphs.estimate_seconds(r(8, 512))["refs_seconds"]
     assert graphs.ref_load(2, 0) == 18.0                                                   # original size counts as 1536 squared
 
 

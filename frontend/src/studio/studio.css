@@ -154,8 +154,26 @@
 .st-which { flex: none; }
 .st-new { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; }
 .st-new textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; min-height: 44px; }
+.st-words { position: relative; }
+.st-names { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 30; min-width: 220px; max-height: 320px; overflow-y: auto; display: grid; padding: 4px; background: var(--bg2, var(--bg1)); border: 1px solid var(--line2); border-radius: 6px; box-shadow: 0 6px 24px var(--shadow); }
+.st-names button { display: flex; align-items: center; gap: 8px; text-align: left; border: none; background: none; padding: 3px 8px 3px 4px; }
+.st-names button.active { background: var(--bg3, #ffffff14); }
+.st-names img, .st-names .none { width: 32px; height: 32px; object-fit: cover; object-position: top; border-radius: 3px; flex: none; }
+.st-names small { margin-left: auto; color: var(--fg3); }
+.st-along { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; max-height: 116px; overflow-y: auto; }
+.st-with { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.st-with > button:first-child { display: inline-flex; align-items: center; gap: 4px; }
+.st-with span, .st-with small, .st-full { color: var(--fg3); }
+.st-with-one { position: relative; padding: 0; border: 2px solid transparent; background: none; min-height: 0; border-radius: 4px; overflow: hidden; line-height: 0; }
+.st-with-one img { height: 40px; max-width: 72px; object-fit: cover; object-position: top; border-radius: 2px; }
+.st-with-one.goes { border-color: var(--accent); }
+.st-with-one.goes:hover img { opacity: .6; }
+.st-with-one.out img, .st-with-one.room img, .st-with-one.there img { opacity: .3; filter: grayscale(1); }
+.st-with-one.out:hover img { opacity: .7; }
+.st-with-one.out::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px solid var(--fg2, #ccc); transform: rotate(-20deg); }
 .st-new-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .st-new-row.this { flex: 1; }
+.st-heavy { color: var(--warn); display: inline-flex; align-items: center; gap: 8px; }
 .st-time { flex: 1; text-align: right; color: var(--fg3); }
 .st-basis { display: flex; gap: 4px; align-items: center; min-width: 52px; min-height: 44px; padding: 3px; border: 1px dashed var(--line2); border-radius: 4px; }
 .st-basis.over { border-color: var(--accent); }

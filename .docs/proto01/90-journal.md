@@ -21362,3 +21362,17 @@ run at a time; no kits until the waves are done). Plan: `.docs/proto04_world/06-
   opens the new version again. `-Today` opens today's version, and so does `-Suite`, whose places are there. An address with `?next=` still decides for itself. A built app takes no notice of any of it.
 - Tried with the real window on a scratch project and with its own browser memory: plain → new, *Back to today's loom2* and a reload → today's, `-Today` → today's, plain again → new; `-Browser` the same at the address it prints.
 - Offline 1335, Vitest 1177 (three new), browser 177 of 177; build, lint, audits and CSP clean; neither the setting nor its code is in the built app.
+
+## 2026-12-29 16:18 — Wave 2 of the new version, step 2d: names from the cast in the words (D295); *Extend the picture* mended
+
+- ***Extend the picture…*** opened with the 256 px on the right it always starts with, whatever the framing needed: the sides were handed over under a wrong name. A scenario of its own, seen to fail before; the type check would notice it now.
+- **`@` in the making bar's words** opens the list of the cast; keys or a click take a name, and the small **@** button beside the model and the *Make* menu do the same by the mouse. The words alone say who is in the picture (`studio/names.ts`): a name typed in full counts,
+  the longest that fits is taken (*@The pump*, not *@The*), one taken out takes their pictures along.
+- **A row for each one named** (`WordsBar.tsx`): the version, and the basis pictures that go; a click leaves one out of this picture, another takes it back. One that does not go says why. The name's menu chooses the version; over an open keyframe that asks for one, that one is taken.
+  *Make a picture with them* takes the version on the screen now, not the one the name means. *More like this* brings version and left-out pictures back.
+- **Seen in the first look at it:** four pictures with eight basis pictures were announced as "about 3686 s". That is right: they do not fit on the card beside FLUX.2 dev at 1024 px, and one picture is reckoned at 17 minutes instead of under 3 at 768 px.
+  The bar says *too many for the card* and offers *read them at 768 px* (the setting under *Basis pictures*, counted as changed); long times read in minutes, and the estimate says how much of it is for the pictures (`refs_seconds`).
+  These are loom2's reckoned times, from earlier measurements; nothing was run on the card for this step.
+- Found by the scenario: the list closed for good when the name was typed in the moment somebody was just coming into the cast; it stays ready now.
+- Full run: server 1335, unit 1189 (4 skipped, as before), browser 179 of 179; build, lint, the audits, the CSP check, the versions and the API contract clean. No model ran.
+- Next: 2e, *Redo in the picked keyframes*, *Make this one …* and *Find them*, with the wave's own test on the card: one coat changed in six keyframes.

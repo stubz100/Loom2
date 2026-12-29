@@ -545,6 +545,7 @@ class Estimate(Open):
     vram_budget_gb: float | None = None
     vram_fit: Literal["ok", "tight", "over"] | None = None
     refs_fit: Literal["ok", "spill"] | None = None                  # F27 (U0): the references' load against the model's measured fit
+    refs_seconds: float | None = None                                # D295 (2d): how much of the seconds the basis pictures take, about
     refs_fit_px: int | None = None                                   # the panel's largest downscale (768 or 512) that fits, when they spill
 
 

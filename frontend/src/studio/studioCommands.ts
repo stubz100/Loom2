@@ -45,7 +45,7 @@ async function extend(): Promise<void> {
   const p = past()
   if (!p) return
   const { useAiPanel } = await import('../suites/edit/aiPanelStore')
-  useAiPanel.getState().set({ op: 'outpaint', outpaint: p } as never)
+  useAiPanel.getState().set({ op: 'outpaint', pad: p })
   st().set({ making: 'this', reframing: false })
 }
 const sizeNow = (): BoardSize | null => { const k = kf(); return k ? ((useBoard.getState().view?.board.sizes[k.id] as BoardSize | undefined) ?? 'normal') : null }

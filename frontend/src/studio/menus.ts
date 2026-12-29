@@ -49,7 +49,7 @@ export const MENUS: Menu[] = [
     { label: 'What is picked', items: [{ label: 'This is', items: thisIsItems() }, ...list(['studio.pick.add', 'studio.pick.change', 'studio.pick.out']), { cmd: 'edit.layer.viaCopy', label: 'Onto its own layer' }] }, sep,
     { label: 'Change', items: list(['edit.sel.expand', 'edit.sel.contract', 'edit.sel.border', 'edit.sel.smooth', 'edit.sel.feather']) }, ...list(['edit.sel.refine', 'edit.sel.quickMask', 'edit.sel.quickToLayer', 'edit.sel.clear', '']),
     { label: 'Drawing one', items: list(['edit.sel.polyClose', 'edit.sel.magBack', 'edit.sel.polyCancel']) }] },
-  { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
+  { id: 'make', label: 'Make', items: () => [...list(['studio.make', 'studio.settings', 'studio.name', '', 'studio.moreLike', 'studio.changeWords', 'studio.angle', 'studio.basis']), sep,
     { label: 'Change this picture', items: list(['edit.ai.inpaint', 'edit.ai.refine', 'edit.ai.instruct', 'edit.ai.outpaint', 'edit.ai.upscale', '', 'edit.ai.stage', '', 'edit.ai.rerun', 'edit.ai.copyRecipe', 'edit.ai.angle']) },
     { cmd: 'edit.ai.clearRefs', label: 'Clear its basis pictures' },
     { label: 'Its settings', items: list(['edit.ai.show.inpaint', 'edit.ai.show.refine', 'edit.ai.show.instruct', 'edit.ai.show.outpaint', 'edit.ai.show.upscale']) }, sep,

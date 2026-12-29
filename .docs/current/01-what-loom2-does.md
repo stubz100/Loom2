@@ -102,7 +102,8 @@ Bin beside them; the Storyboard is built, the other two lead to today's places.
 - **An open picture**: the whole layered editor, with the framing over it and the board under it. Saving gives the keyframe the new picture; the old one stays among its sketches.
 - **Pick a thing** in an open picture: a click, a box dragged around it or words find its outline. A bar at the foot of the picture then says who it is, adds it to the cast (somebody new, a version, one more basis picture; cut out or
   with its surroundings), opens the settings for changing it or taking it out, or puts it on a layer of its own. The lasso, the brush and the quick mask lead to the same bar.
-- **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. Over an open picture its other side changes that picture.
+- **Making**: one bar at the foot, with the words, basis pictures, the model, the shape and how many; every other setting behind one fold. `@` in the words names somebody of the cast: a row under them shows the version and which of their
+  basis pictures go along, each can be left out. When the pictures are too many for the card, the bar says so and offers to read them smaller. Over an open picture its other side changes that picture.
 - **The menu bar** holds every command; one that cannot be used now is grey and says why.
 
 ## What it does not do
